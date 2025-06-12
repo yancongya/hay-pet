@@ -6,10 +6,12 @@ CREATE TABLE IF NOT EXISTS public.pets (
     id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
     user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
     name TEXT NOT NULL,
-    species TEXT NOT NULL,
-    age INTEGER,
+    type TEXT NOT NULL, -- 宠物类型，例如：猫、狗
+    species TEXT, -- 宠物品种
+    birth_date DATE, -- 出生日期
     gender TEXT CHECK (gender IN ('male', 'female', 'unknown')),
     avatar_url TEXT,
+    avatar_path TEXT,
     notes TEXT,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
@@ -20,34 +22,52 @@ CREATE TABLE IF NOT EXISTS public.weight_records (
     id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
     pet_id UUID REFERENCES public.pets(id) ON DELETE CASCADE,
     weight DECIMAL(5,2) NOT NULL,
-    record_date DATE NOT NULL DEFAULT CURRENT_DATE,
+    date DATE NOT NULL DEFAULT CURRENT_DATE,
     notes TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 创建宠物照片表
+CREATE TABLE IF NOT EXISTS public.photos (
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    pet_id UUID REFERENCES public.pets(id) ON DELETE CASCADE,
+    url TEXT NOT NULL,
+    name TEXT NOT NULL,
+    size INTEGER,
+    type TEXT,
+    storage_path TEXT NOT NULL,
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
 -- 启用行级安全策略 (RLS)
 ALTER TABLE public.pets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.weight_records ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.photos ENABLE ROW LEVEL SECURITY;
 
 -- 创建宠物表的RLS策略
 -- 用户只能查看自己的宠物
+DROP POLICY IF EXISTS "Users can view own pets" ON public.pets;
 CREATE POLICY "Users can view own pets" ON public.pets
     FOR SELECT USING (auth.uid() = user_id);
 
 -- 用户只能插入自己的宠物
+DROP POLICY IF EXISTS "Users can insert own pets" ON public.pets;
 CREATE POLICY "Users can insert own pets" ON public.pets
     FOR INSERT WITH CHECK (auth.uid() = user_id);
 
 -- 用户只能更新自己的宠物
+DROP POLICY IF EXISTS "Users can update own pets" ON public.pets;
 CREATE POLICY "Users can update own pets" ON public.pets
     FOR UPDATE USING (auth.uid() = user_id);
 
 -- 用户只能删除自己的宠物
+DROP POLICY IF EXISTS "Users can delete own pets" ON public.pets;
 CREATE POLICY "Users can delete own pets" ON public.pets
     FOR DELETE USING (auth.uid() = user_id);
 
 -- 创建体重记录表的RLS策略
 -- 用户只能查看自己宠物的体重记录
+DROP POLICY IF EXISTS "Users can view own pet weight records" ON public.weight_records;
 CREATE POLICY "Users can view own pet weight records" ON public.weight_records
     FOR SELECT USING (
         EXISTS (
@@ -58,6 +78,7 @@ CREATE POLICY "Users can view own pet weight records" ON public.weight_records
     );
 
 -- 用户只能为自己的宠物添加体重记录
+DROP POLICY IF EXISTS "Users can insert weight records for own pets" ON public.weight_records;
 CREATE POLICY "Users can insert weight records for own pets" ON public.weight_records
     FOR INSERT WITH CHECK (
         EXISTS (
@@ -68,6 +89,7 @@ CREATE POLICY "Users can insert weight records for own pets" ON public.weight_re
     );
 
 -- 用户只能更新自己宠物的体重记录
+DROP POLICY IF EXISTS "Users can update own pet weight records" ON public.weight_records;
 CREATE POLICY "Users can update own pet weight records" ON public.weight_records
     FOR UPDATE USING (
         EXISTS (
@@ -78,11 +100,173 @@ CREATE POLICY "Users can update own pet weight records" ON public.weight_records
     );
 
 -- 用户只能删除自己宠物的体重记录
+DROP POLICY IF EXISTS "Users can delete own pet weight records" ON public.weight_records;
 CREATE POLICY "Users can delete own pet weight records" ON public.weight_records
     FOR DELETE USING (
         EXISTS (
             SELECT 1 FROM public.pets 
             WHERE pets.id = weight_records.pet_id 
+            AND pets.user_id = auth.uid()
+        )
+    );
+
+-- 创建健康记录表
+CREATE TABLE IF NOT EXISTS public.health_records (
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    pet_id UUID REFERENCES public.pets(id) ON DELETE CASCADE,
+    record_type TEXT NOT NULL, -- 例如: 'vaccination', 'checkup', 'medication'
+    date DATE NOT NULL DEFAULT CURRENT_DATE,
+    description TEXT, -- 详细描述或医生备注
+    next_due_date DATE, -- 下次复查或接种日期
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+ALTER TABLE public.health_records ENABLE ROW LEVEL SECURITY;
+
+-- 创建提醒事项表
+CREATE TABLE IF NOT EXISTS public.reminders (
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    pet_id UUID REFERENCES public.pets(id) ON DELETE CASCADE,
+    title TEXT NOT NULL, -- 提醒标题
+    notes TEXT, -- 详细描述
+    due_date TIMESTAMPTZ NOT NULL, -- 提醒日期和时间
+    is_completed BOOLEAN DEFAULT FALSE,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+ALTER TABLE public.reminders ENABLE ROW LEVEL SECURITY;
+
+-- 创建宠物照片表的RLS策略
+-- 用户只能查看自己宠物的照片
+DROP POLICY IF EXISTS "Users can view own pet photos" ON public.photos;
+CREATE POLICY "Users can view own pet photos" ON public.photos
+    FOR SELECT USING (
+        EXISTS (
+            SELECT 1 FROM public.pets 
+            WHERE pets.id = photos.pet_id 
+            AND pets.user_id = auth.uid()
+        )
+    );
+
+-- 用户只能为自己的宠物添加照片
+DROP POLICY IF EXISTS "Users can insert photos for own pets" ON public.photos;
+CREATE POLICY "Users can insert photos for own pets" ON public.photos
+    FOR INSERT WITH CHECK (
+        EXISTS (
+            SELECT 1 FROM public.pets 
+            WHERE pets.id = photos.pet_id 
+            AND pets.user_id = auth.uid()
+        )
+    );
+
+-- 用户只能更新自己宠物的照片
+DROP POLICY IF EXISTS "Users can update own pet photos" ON public.photos;
+CREATE POLICY "Users can update own pet photos" ON public.photos
+    FOR UPDATE USING (
+        EXISTS (
+            SELECT 1 FROM public.pets 
+            WHERE pets.id = photos.pet_id 
+            AND pets.user_id = auth.uid()
+        )
+    );
+
+-- 用户只能删除自己宠物的照片
+DROP POLICY IF EXISTS "Users can delete own pet photos" ON public.photos;
+CREATE POLICY "Users can delete own pet photos" ON public.photos
+    FOR DELETE USING (
+        EXISTS (
+            SELECT 1 FROM public.pets 
+            WHERE pets.id = photos.pet_id 
+            AND pets.user_id = auth.uid()
+        )
+    );
+
+-- 创建健康记录表的RLS策略
+-- 用户只能查看自己宠物的健康记录
+DROP POLICY IF EXISTS "Users can view own pet health records" ON public.health_records;
+CREATE POLICY "Users can view own pet health records" ON public.health_records
+    FOR SELECT USING (
+        EXISTS (
+            SELECT 1 FROM public.pets
+            WHERE pets.id = health_records.pet_id
+            AND pets.user_id = auth.uid()
+        )
+    );
+
+-- 用户只能为自己的宠物添加健康记录
+DROP POLICY IF EXISTS "Users can insert health records for own pets" ON public.health_records;
+CREATE POLICY "Users can insert health records for own pets" ON public.health_records
+    FOR INSERT WITH CHECK (
+        EXISTS (
+            SELECT 1 FROM public.pets
+            WHERE pets.id = health_records.pet_id
+            AND pets.user_id = auth.uid()
+        )
+    );
+
+-- 用户只能更新自己宠物的健康记录
+DROP POLICY IF EXISTS "Users can update own pet health records" ON public.health_records;
+CREATE POLICY "Users can update own pet health records" ON public.health_records
+    FOR UPDATE USING (
+        EXISTS (
+            SELECT 1 FROM public.pets
+            WHERE pets.id = health_records.pet_id
+            AND pets.user_id = auth.uid()
+        )
+    );
+
+-- 用户只能删除自己宠物的健康记录
+DROP POLICY IF EXISTS "Users can delete own pet health records" ON public.health_records;
+CREATE POLICY "Users can delete own pet health records" ON public.health_records
+    FOR DELETE USING (
+        EXISTS (
+            SELECT 1 FROM public.pets
+            WHERE pets.id = health_records.pet_id
+            AND pets.user_id = auth.uid()
+        )
+    );
+
+-- 创建提醒事项表的RLS策略
+-- 用户只能查看自己宠物的提醒事项
+DROP POLICY IF EXISTS "Users can view own pet reminders" ON public.reminders;
+CREATE POLICY "Users can view own pet reminders" ON public.reminders
+    FOR SELECT USING (
+        EXISTS (
+            SELECT 1 FROM public.pets
+            WHERE pets.id = reminders.pet_id
+            AND pets.user_id = auth.uid()
+        )
+    );
+
+-- 用户只能为自己的宠物添加提醒事项
+DROP POLICY IF EXISTS "Users can insert reminders for own pets" ON public.reminders;
+CREATE POLICY "Users can insert reminders for own pets" ON public.reminders
+    FOR INSERT WITH CHECK (
+        EXISTS (
+            SELECT 1 FROM public.pets
+            WHERE pets.id = reminders.pet_id
+            AND pets.user_id = auth.uid()
+        )
+    );
+
+-- 用户只能更新自己宠物的提醒事项
+DROP POLICY IF EXISTS "Users can update own pet reminders" ON public.reminders;
+CREATE POLICY "Users can update own pet reminders" ON public.reminders
+    FOR UPDATE USING (
+        EXISTS (
+            SELECT 1 FROM public.pets
+            WHERE pets.id = reminders.pet_id
+            AND pets.user_id = auth.uid()
+        )
+    );
+
+-- 用户只能删除自己宠物的提醒事项
+DROP POLICY IF EXISTS "Users can delete own pet reminders" ON public.reminders;
+CREATE POLICY "Users can delete own pet reminders" ON public.reminders
+    FOR DELETE USING (
+        EXISTS (
+            SELECT 1 FROM public.pets
+            WHERE pets.id = reminders.pet_id
             AND pets.user_id = auth.uid()
         )
     );
@@ -114,18 +298,42 @@ END;
 $$ language 'plpgsql';
 
 -- 为pets表创建更新时间戳的触发器
+DROP TRIGGER IF EXISTS update_pets_updated_at ON public.pets;
 CREATE TRIGGER update_pets_updated_at
     BEFORE UPDATE ON public.pets
+    FOR EACH ROW
+    EXECUTE FUNCTION update_updated_at_column();
+
+-- 为health_records表创建更新时间戳的触发器
+DROP TRIGGER IF EXISTS update_health_records_updated_at ON public.health_records;
+CREATE TRIGGER update_health_records_updated_at
+    BEFORE UPDATE ON public.health_records
+    FOR EACH ROW
+    EXECUTE FUNCTION update_updated_at_column();
+
+-- 为reminders表创建更新时间戳的触发器
+DROP TRIGGER IF EXISTS update_reminders_updated_at ON public.reminders;
+CREATE TRIGGER update_reminders_updated_at
+    BEFORE UPDATE ON public.reminders
     FOR EACH ROW
     EXECUTE FUNCTION update_updated_at_column();
 
 -- 创建索引以提高查询性能
 CREATE INDEX IF NOT EXISTS idx_pets_user_id ON public.pets(user_id);
 CREATE INDEX IF NOT EXISTS idx_weight_records_pet_id ON public.weight_records(pet_id);
-CREATE INDEX IF NOT EXISTS idx_weight_records_date ON public.weight_records(record_date);
+CREATE INDEX IF NOT EXISTS idx_weight_records_date ON public.weight_records(date);
+CREATE INDEX IF NOT EXISTS idx_photos_pet_id ON public.photos(pet_id);
+CREATE INDEX IF NOT EXISTS idx_photos_created_at ON public.photos(created_at);
+CREATE INDEX IF NOT EXISTS idx_health_records_pet_id ON public.health_records(pet_id);
+CREATE INDEX IF NOT EXISTS idx_health_records_date ON public.health_records(date);
+CREATE INDEX IF NOT EXISTS idx_reminders_pet_id ON public.reminders(pet_id);
+CREATE INDEX IF NOT EXISTS idx_reminders_due_date ON public.reminders(due_date);
 
 -- 完成提示
 -- 执行完成后，您的数据库将包含以下表：
 -- 1. pets - 宠物信息表
 -- 2. weight_records - 体重记录表
+-- 3. photos - 宠物照片表
+-- 4. health_records - 健康记录表
+-- 5. reminders - 提醒事项表
 -- 以及相应的RLS策略确保数据安全

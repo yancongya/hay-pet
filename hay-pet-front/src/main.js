@@ -4,6 +4,7 @@ import ElementPlus from 'element-plus'
 import 'element-plus/dist/index.css'
 import './style.css'
 import App from './App.vue'
+import router from './router' // 导入路由
 
 // Supabase配置 - 需要替换为实际的URL和密钥
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://placeholder.supabase.co'
@@ -95,5 +96,7 @@ app.use(ElementPlus)
 
 // 提供Supabase实例给所有组件
 app.provide('supabase', supabase)
+
+app.use(router) // 使用路由
 
 app.mount('#app')

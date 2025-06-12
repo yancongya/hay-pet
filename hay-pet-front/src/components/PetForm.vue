@@ -223,7 +223,7 @@ const submitForm = async () => {
         }
         
         await supabase
-          .from('weights')
+          .from('weight_records')
           .insert([weightData])
       }
       

@@ -69,7 +69,7 @@
             </template>
           </el-table-column>
           
-          <el-table-column label="操作" width="200">
+          <el-table-column label="操作" width="280">
             <template #default="scope">
               <el-button
                 size="small"
@@ -87,6 +87,14 @@
               </el-button>
               <el-button
                 size="small"
+                @click="showPhotoGallery(scope.row)"
+                :icon="Picture"
+                type="success"
+              >
+                相册
+              </el-button>
+              <el-button
+                size="small"
                 type="danger"
                 @click="deletePet(scope.row)"
                 :icon="Delete"
@@ -98,6 +106,19 @@
         </el-table>
       </div>
     </el-card>
+    
+    <!-- 宠物编辑对话框 -->
+    <PetEditDialog
+      v-model:visible="editDialogVisible"
+      :pet="selectedPet"
+      @pet-updated="handlePetUpdated"
+    />
+    
+    <!-- 照片相册对话框 -->
+    <PetPhotoGallery
+      v-model:visible="photoGalleryVisible"
+      :pet="selectedPet"
+    />
     
     <!-- 宠物详情对话框 -->
     <el-dialog
@@ -179,7 +200,9 @@
 <script setup>
 import { ref, inject } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Refresh, View, Edit, Delete, UserFilled } from '@element-plus/icons-vue'
+import { Refresh, View, Edit, Delete, UserFilled, Picture } from '@element-plus/icons-vue'
+import PetEditDialog from './PetEditDialog.vue'
+import PetPhotoGallery from './PetPhotoGallery.vue'
 
 const props = defineProps({
   pets: {
@@ -192,6 +215,8 @@ const emit = defineEmits(['refresh', 'add-pet'])
 
 const supabase = inject('supabase')
 const detailDialogVisible = ref(false)
+const editDialogVisible = ref(false)
+const photoGalleryVisible = ref(false)
 const selectedPet = ref(null)
 const weightRecords = ref([])
 const newWeight = ref({
@@ -233,7 +258,7 @@ const showPetDetail = async (pet) => {
 // 加载体重记录
 const loadWeightRecords = async (petId) => {
   const { data, error } = await supabase
-    .from('weights')
+    .from('weight_records')
     .select('*')
     .eq('pet_id', petId)
     .order('record_date', { ascending: false })
@@ -260,7 +285,7 @@ const addWeight = async () => {
   }
   
   const { error } = await supabase
-    .from('weights')
+    .from('weight_records')
     .insert([weightData])
   
   if (error) {
@@ -281,7 +306,7 @@ const deleteWeight = async (weight) => {
     })
     
     const { error } = await supabase
-      .from('weights')
+      .from('weight_records')
       .delete()
       .eq('id', weight.id)
     
@@ -297,9 +322,22 @@ const deleteWeight = async (weight) => {
   }
 }
 
-// 编辑宠物（暂时只是提示）
+// 编辑宠物
 const editPet = (pet) => {
-  ElMessage.info('编辑功能开发中...')
+  selectedPet.value = pet
+  editDialogVisible.value = true
+}
+
+// 处理宠物更新
+const handlePetUpdated = () => {
+  emit('refresh')
+  editDialogVisible.value = false
+}
+
+// 显示照片相册
+const showPhotoGallery = (pet) => {
+  selectedPet.value = pet
+  photoGalleryVisible.value = true
 }
 
 // 删除宠物
@@ -317,7 +355,7 @@ const deletePet = async (pet) => {
     
     // 先删除体重记录
     await supabase
-      .from('weights')
+      .from('weight_records')
       .delete()
       .eq('pet_id', pet.id)
     
