@@ -38,8 +38,26 @@
         </el-col>
       </el-row>
 
-      <h3>历史记录</h3>
-      <el-table :data="weightRecords" style="width: 100%" v-if="weightRecords.length > 0">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+        <h3 style="margin: 0;">历史记录</h3>
+        <div v-if="weightRecords.length > 0">
+          <el-button 
+            type="danger" 
+            size="small" 
+            :disabled="selectedRecords.length === 0"
+            @click="batchDeleteRecords"
+          >
+            批量删除 ({{ selectedRecords.length }})
+          </el-button>
+        </div>
+      </div>
+      <el-table 
+        :data="weightRecords" 
+        style="width: 100%" 
+        v-if="weightRecords.length > 0"
+        @selection-change="handleSelectionChange"
+      >
+        <el-table-column type="selection" width="55"></el-table-column>
         <el-table-column prop="date" label="日期" width="180">
           <template #default="scope">
             {{ formatDate(scope.row.date) }}
@@ -96,6 +114,7 @@ const supabase = inject('supabase');
 const currentPetId = ref(localStorage.getItem('currentPetId'));
 
 const weightRecords = ref([]);
+const selectedRecords = ref([]);
 const showDialog = ref(false);
 const isEditMode = ref(false);
 const currentRecord = ref({
@@ -268,6 +287,51 @@ const deleteRecord = async (id) => {
     if (error !== 'cancel') {
       console.error('删除体重记录失败:', error.message);
       ElMessage.error('删除体重记录失败: ' + error.message);
+    }
+  }
+};
+
+// 处理表格选择变化
+const handleSelectionChange = (selection) => {
+  selectedRecords.value = selection;
+};
+
+// 批量删除记录
+const batchDeleteRecords = async () => {
+  if (selectedRecords.value.length === 0) {
+    ElMessage.warning('请先选择要删除的记录');
+    return;
+  }
+
+  try {
+    await ElMessageBox.confirm(
+      `确定要删除选中的 ${selectedRecords.value.length} 条体重记录吗？此操作不可恢复。`,
+      '批量删除确认',
+      {
+        confirmButtonText: '确定删除',
+        cancelButtonText: '取消',
+        type: 'warning',
+      }
+    );
+
+    const idsToDelete = selectedRecords.value.map(record => record.id);
+    
+    const { error } = await supabase
+      .from('weight_records')
+      .delete()
+      .in('id', idsToDelete);
+
+    if (error) throw error;
+
+    ElMessage.success(`成功删除 ${selectedRecords.value.length} 条记录`);
+    selectedRecords.value = [];
+    fetchWeightRecords();
+    // 通知主页更新体重显示
+    window.dispatchEvent(new CustomEvent('weightUpdated'));
+  } catch (error) {
+    if (error !== 'cancel') {
+      console.error('批量删除记录失败:', error.message);
+      ElMessage.error('批量删除记录失败: ' + error.message);
     }
   }
 };

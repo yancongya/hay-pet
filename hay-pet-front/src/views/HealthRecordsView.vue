@@ -165,12 +165,12 @@ const getRecordTypeTag = (type) => {
     'vaccination': 'success',
     'deworming': 'warning', 
     'checkup': 'info',
-    'medication': 'primary',
+    'medication': 'info',
     'allergy': 'danger',
     'surgery': 'danger',
-    'other': ''
+    'other': 'info'
   };
-  return tagMap[type] || '';
+  return tagMap[type] || 'info';
 };
 
 // 获取记录类型标签文本

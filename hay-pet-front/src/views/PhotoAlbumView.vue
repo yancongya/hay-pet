@@ -29,11 +29,12 @@
         <el-col :xs="24" :sm="12" :md="8" :lg="6" v-for="photo in photos" :key="photo.id" style="margin-bottom: 20px;">
           <el-card :body-style="{ padding: '0px' }">
             <div class="photo-header">
-              <el-checkbox 
-                v-model="selectedPhotos" 
-                :value="photo.id"
-                class="photo-checkbox"
-              />
+              <el-checkbox-group v-model="selectedPhotos">
+                <el-checkbox 
+                  :value="photo.id"
+                  class="photo-checkbox"
+                />
+              </el-checkbox-group>
             </div>
             <el-image :src="photo.url" class="image" style="width: 100%; height: 200px; display: block;" fit="cover" :preview-src-list="[photo.url]">
               <template #error>

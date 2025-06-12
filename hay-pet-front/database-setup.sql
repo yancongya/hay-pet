@@ -130,6 +130,7 @@ CREATE TABLE IF NOT EXISTS public.reminders (
     title TEXT NOT NULL, -- 提醒标题
     notes TEXT, -- 详细描述
     due_date TIMESTAMPTZ NOT NULL, -- 提醒日期和时间
+    priority TEXT DEFAULT '中' CHECK (priority IN ('高', '中', '低')), -- 优先级
     is_completed BOOLEAN DEFAULT FALSE,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
