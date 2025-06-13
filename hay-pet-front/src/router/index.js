@@ -6,7 +6,7 @@ import PhotoAlbumView from '../views/PhotoAlbumView.vue';
 import RemindersView from '../views/RemindersView.vue';
 import WeightTrackingView from '../views/WeightTrackingView.vue'; // 新增
 // import ExpenseTrackingView from '../views/ExpenseTrackingView.vue'; // 暂时移除
-// import SettingsView from '../views/SettingsView.vue'; // 暂时移除
+import SettingsView from '../views/SettingsView.vue';
 
 const routes = [
   {
@@ -44,11 +44,11 @@ const routes = [
   //   name: 'ExpenseTracking',
   //   component: ExpenseTrackingView,
   // },
-  // {
-  //   path: '/settings',
-  //   name: 'Settings',
-  //   component: SettingsView,
-  // },
+  {
+    path: '/settings',
+    name: 'Settings',
+    component: SettingsView,
+  },
 ];
 
 const router = createRouter({

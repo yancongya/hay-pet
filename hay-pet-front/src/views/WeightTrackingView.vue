@@ -27,7 +27,7 @@
             </template>
             <div v-if="latestWeight">
               <p style="font-size: 24px; text-align: center;">
-                {{ (latestWeight.weight / 1000).toFixed(2) }} kg
+                {{ formatWeight(latestWeight.weight / 1000) }}
               </p>
               <p style="font-size: 14px; text-align: center; color: #909399;">
                 记录于: {{ formatDate(latestWeight.date) }}
@@ -63,9 +63,9 @@
             {{ formatDate(scope.row.date) }}
           </template>
         </el-table-column>
-        <el-table-column prop="weight" label="体重 (kg)" width="120">
+        <el-table-column prop="weight" :label="`体重 (${globalSettings.weightUnit})`" width="120">
           <template #default="scope">
-            {{ (scope.row.weight / 1000).toFixed(2) }}
+            {{ convertWeight(scope.row.weight / 1000, 'kg', globalSettings.weightUnit) }}
           </template>
         </el-table-column>
         <el-table-column prop="notes" label="备注" show-overflow-tooltip></el-table-column>
@@ -83,7 +83,7 @@
           <el-form-item label="日期" prop="date" :rules="[{ required: true, message: '请选择日期', trigger: 'change' }]">
             <el-date-picker v-model="currentRecord.date" type="date" placeholder="选择日期" style="width: 100%;" value-format="YYYY-MM-DD"></el-date-picker>
           </el-form-item>
-          <el-form-item label="体重(kg)" prop="weight" :rules="[{ required: true, message: '请输入体重', trigger: 'blur' }]">
+          <el-form-item :label="`体重(${globalSettings.weightUnit})`" prop="weight" :rules="[{ required: true, message: '请输入体重', trigger: 'blur' }]">
             <el-input-number v-model="currentRecord.weight" :precision="2" :step="0.1" :min="0" style="width: 100%;"></el-input-number>
           </el-form-item>
           <el-form-item label="备注" prop="notes">
@@ -107,6 +107,7 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 // 导入 Chart.js 相关库，如果之前没有在 HomeView 中全局注册，则需要在此处导入
 import { Line } from 'vue-chartjs';
 import { Chart as ChartJS, Title, Tooltip, Legend, LineElement, CategoryScale, LinearScale, PointElement } from 'chart.js';
+import { globalSettings, formatWeight, convertWeight, getWeightUnitLabel } from '@/utils/settings';
 
 ChartJS.register(Title, Tooltip, Legend, LineElement, CategoryScale, LinearScale, PointElement);
 
@@ -131,7 +132,7 @@ const chartData = computed(() => {
       labels: [],
       datasets: [
         {
-          label: '体重 (kg)',
+          label: `体重 (${globalSettings.weightUnit})`,
           backgroundColor: '#f87979',
           borderColor: '#f87979',
           data: [],
@@ -147,10 +148,10 @@ const chartData = computed(() => {
     labels: sortedRecords.map(r => formatDate(r.date)),
     datasets: [
       {
-        label: '体重 (kg)',
+        label: `体重 (${globalSettings.weightUnit})`,
         backgroundColor: '#409EFF', // Element Plus 主题色
         borderColor: '#409EFF',
-        data: sortedRecords.map(r => (r.weight / 1000).toFixed(2)),
+        data: sortedRecords.map(r => convertWeight(r.weight / 1000, 'kg', globalSettings.weightUnit)),
         fill: false,
         tension: 0.1
       }

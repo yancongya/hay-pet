@@ -72,6 +72,7 @@ import {
   Tooltip,
   Legend
 } from 'chart.js';
+import { globalSettings, formatWeight as formatWeightWithUnit, convertWeight } from '@/utils/settings';
 
 ChartJS.register(
   CategoryScale,
@@ -197,19 +198,19 @@ const formatDate = (dateString) => {
 
 const formatWeight = (weightInGrams) => {
   if (!weightInGrams || weightInGrams === null) return 'N/A';
-  // 体重存储单位为克，转换为千克显示
-  const weightInKg = (weightInGrams / 1000).toFixed(2);
-  return `${weightInKg} kg`;
+  // 体重存储单位为克，转换为设置的单位显示
+  const weightInKg = weightInGrams / 1000;
+  return formatWeightWithUnit(weightInKg);
 };
 
 const weightChartData = computed(() => ({
   labels: weightData.value.map(d => formatDate(d.date)),
   datasets: [
     {
-      label: '体重 (kg)',
+      label: `体重 (${globalSettings.weightUnit})`,
       backgroundColor: 'rgba(54, 162, 235, 0.2)',
       borderColor: 'rgba(54, 162, 235, 1)',
-      data: weightData.value.map(d => (d.weight / 1000).toFixed(2)), // 转换为千克
+      data: weightData.value.map(d => convertWeight(d.weight / 1000, 'kg', globalSettings.weightUnit)), // 转换为设置的单位
       fill: false,
     }
   ]

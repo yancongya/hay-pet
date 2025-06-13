@@ -69,12 +69,12 @@
             <span>花费记录</span>
           </el-menu-item>
         </router-link> -->
-        <!-- <router-link to="/settings" custom v-slot="{ navigate, isActive }">
+        <router-link to="/settings" custom v-slot="{ navigate, isActive }">
           <el-menu-item index="/settings" @click="navigate" :class="{ 'is-active': isActive }">
-            <el-icon><icon-setting /></el-icon>
+            <el-icon><IconSetting /></el-icon>
             <span>设置</span>
           </el-menu-item>
-        </router-link> -->
+        </router-link>
     </el-menu>
   </div>
 

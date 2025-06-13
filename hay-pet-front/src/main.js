@@ -5,6 +5,7 @@ import 'element-plus/dist/index.css'
 import './style.css'
 import App from './App.vue'
 import router from './router' // 导入路由
+import { initSettings } from './utils/settings' // 导入设置初始化函数
 
 // Supabase配置 - 需要替换为实际的URL和密钥
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://placeholder.supabase.co'
@@ -89,6 +90,9 @@ try {
   }
 }
 
+// 初始化全局设置
+initSettings()
+
 const app = createApp(App)
 
 // 注册Element Plus
@@ -97,6 +101,7 @@ app.use(ElementPlus)
 // 提供Supabase实例给所有组件
 app.provide('supabase', supabase)
 
+// 提供全局设置给所有组件
 app.use(router) // 使用路由
 
 app.mount('#app')

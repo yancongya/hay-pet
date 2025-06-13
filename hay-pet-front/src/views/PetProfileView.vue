@@ -40,18 +40,17 @@
             <el-radio-button value="week">周/天</el-radio-button>
           </el-radio-group>
         </el-form-item>
-        <el-form-item label="体重">
+        <el-form-item :label="`体重 (${weightUnit})`">
           <el-input-number 
             v-model="displayWeight" 
             :min="0" 
             :precision="weightUnit === 'g' ? 0 : 2" 
             @change="handleDisplayWeightChange"
+            style="width: 200px;"
           />
-          <el-radio-group v-model="weightUnit" style="margin-left: 20px;">
-            <el-radio-button value="g">克 (g)</el-radio-button>
-            <el-radio-button value="kg">千克 (kg)</el-radio-button>
-            <el-radio-button value="lb">磅 (lb)</el-radio-button>
-          </el-radio-group>
+          <div style="margin-top: 8px; color: #909399; font-size: 12px;">
+            体重单位可在设置页面统一配置
+          </div>
         </el-form-item>
         <el-form-item label="头像">
           <div class="avatar-section">
@@ -104,6 +103,7 @@ import { ref, computed, onMounted, inject, watch } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { useRouter } from 'vue-router';
 import { UserFilled, Upload, Delete } from '@element-plus/icons-vue';
+import { globalSettings, convertWeight } from '@/utils/settings';
 
 const supabase = inject('supabase');
 const router = useRouter();
@@ -121,17 +121,23 @@ const pet = ref({
 
 const currentPetId = ref(localStorage.getItem('currentPetId'));
 const ageUnit = ref('year'); // year, month, week
-const weightUnit = ref('g'); // g, kg, lb
+// 使用全局设置的体重单位
+const weightUnit = ref(globalSettings.weightUnit);
 const displayWeight = ref(0);
+
+// 监听全局设置变化
+watch(() => globalSettings.weightUnit, (newUnit) => {
+  weightUnit.value = newUnit;
+}, { immediate: true });
 
 watch(weightUnit, (newUnit) => {
   if (pet.value.weight === null) {
     displayWeight.value = 0;
     return;
   }
-  if (newUnit === 'g') displayWeight.value = Number(pet.value.weight);
-  else if (newUnit === 'kg') displayWeight.value = Number((pet.value.weight / 1000).toFixed(2));
-  else if (newUnit === 'lb') displayWeight.value = Number((pet.value.weight / 453.592).toFixed(2));
+  // 使用全局转换函数
+  const weightInKg = pet.value.weight / 1000;
+  displayWeight.value = Number(convertWeight(weightInKg, 'kg', newUnit));
 });
 
 watch(() => pet.value.weight, (newRawWeight) => {
@@ -139,9 +145,9 @@ watch(() => pet.value.weight, (newRawWeight) => {
         displayWeight.value = 0;
         return;
     }
-    if (weightUnit.value === 'g') displayWeight.value = Number(newRawWeight);
-    else if (weightUnit.value === 'kg') displayWeight.value = Number((newRawWeight / 1000).toFixed(2));
-    else if (weightUnit.value === 'lb') displayWeight.value = Number((newRawWeight / 453.592).toFixed(2));
+    // 使用全局转换函数
+    const weightInKg = newRawWeight / 1000;
+    displayWeight.value = Number(convertWeight(weightInKg, 'kg', weightUnit.value));
 }, { immediate: true });
 
 const handleDisplayWeightChange = (value) => {
@@ -149,9 +155,9 @@ const handleDisplayWeightChange = (value) => {
         pet.value.weight = null;
         return;
     }
-    if (weightUnit.value === 'g') pet.value.weight = Math.round(value);
-    else if (weightUnit.value === 'kg') pet.value.weight = Math.round(value * 1000);
-    else if (weightUnit.value === 'lb') pet.value.weight = Math.round(value * 453.592);
+    // 使用全局转换函数，先转换为千克，再转换为克存储
+    const weightInKg = convertWeight(value, weightUnit.value, 'kg');
+    pet.value.weight = Math.round(weightInKg * 1000);
 };
 
 const calculatedAge = computed(() => {

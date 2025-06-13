@@ -5,17 +5,37 @@
     <el-tabs v-model="activeTab" class="settings-tabs">
       <el-tab-pane label="通用设置" name="general">
         <el-form label-width="150px" style="max-width: 600px;">
+          <el-form-item label="体重单位">
+            <el-radio-group v-model="settings.weightUnit" @change="handleWeightUnitChange">
+              <el-radio value="g">克 (g)</el-radio>
+              <el-radio value="kg">千克 (kg)</el-radio>
+              <el-radio value="lb">磅 (lb)</el-radio>
+            </el-radio-group>
+            <div style="margin-top: 8px; color: #909399; font-size: 12px;">
+              此设置将应用于所有体重相关的显示和输入
+            </div>
+          </el-form-item>
+          
+          <el-form-item label="日期格式">
+            <el-radio-group v-model="settings.dateFormat">
+              <el-radio value="YYYY-MM-DD">YYYY-MM-DD</el-radio>
+              <el-radio value="MM/DD/YYYY">MM/DD/YYYY</el-radio>
+              <el-radio value="DD/MM/YYYY">DD/MM/YYYY</el-radio>
+            </el-radio-group>
+          </el-form-item>
+          
           <el-form-item label="主题">
             <el-select v-model="settings.theme" placeholder="选择主题">
               <el-option label="浅色模式" value="light"></el-option>
               <el-option label="深色模式" value="dark"></el-option>
+              <el-option label="跟随系统" value="auto"></el-option>
             </el-select>
           </el-form-item>
+          
           <el-form-item label="通知">
             <el-switch v-model="settings.notificationsEnabled" />
             <span> 开启应用内通知</span>
           </el-form-item>
-          <!-- 更多通用设置 -->
         </el-form>
       </el-tab-pane>
 
@@ -67,15 +87,16 @@
 </template>
 
 <script setup>
-import { ref, computed, inject } from 'vue';
+import { ref, computed, inject, onMounted } from 'vue';
+import { ElMessage } from 'element-plus';
+import { globalSettings, saveSettings as saveGlobalSettings, loadSettings, convertWeight } from '@/utils/settings';
 
 const supabase = inject('supabase');
 const user = ref(null);
 const activeTab = ref('general');
-const settings = ref({
-  theme: 'light',
-  notificationsEnabled: true,
-});
+
+// 使用全局设置
+const settings = globalSettings;
 const showChangePasswordDialog = ref(false);
 const passwordForm = ref({
   currentPassword: '',
@@ -85,10 +106,22 @@ const passwordForm = ref({
 
 const userEmail = computed(() => user.value?.email || '未登录');
 
+// 处理体重单位变化
+const handleWeightUnitChange = (newUnit) => {
+  console.log('体重单位已更改为:', newUnit);
+  // 自动保存设置
+  saveSettings();
+};
+
+// 保存设置
 const saveSettings = () => {
-  console.log('保存设置:', settings.value);
-  // 在这里添加保存设置的逻辑，例如保存到 localStorage 或后端
-  alert('设置已保存！ (模拟)');
+  const success = saveGlobalSettings();
+  if (success) {
+    console.log('保存设置:', settings);
+    ElMessage.success('设置已保存！');
+  } else {
+    ElMessage.error('保存设置失败，请重试');
+  }
 };
 
 const handleChangePassword = async () => {
@@ -121,6 +154,11 @@ supabase.auth.getUser().then(({ data }) => {
 
 supabase.auth.onAuthStateChange((_event, session) => {
   user.value = session?.user ?? null;
+});
+
+// 组件挂载时加载设置
+onMounted(() => {
+  loadSettings();
 });
 
 </script>
