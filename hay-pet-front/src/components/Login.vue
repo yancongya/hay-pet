@@ -1,7 +1,7 @@
 <template>
   <el-dialog
     v-model="dialogVisible"
-    title="用户登录"
+:title="isRegisterMode ? '用户注册' : '用户登录'"
     width="400px"
     @close="$emit('close')"
   >
@@ -24,6 +24,18 @@
           show-password
         />
       </el-form-item>
+      
+      <!-- 邀请码输入框（仅在邀请制模式且注册时显示） -->
+      <el-form-item 
+        v-if="registrationMode === 'invite' && isRegisterMode" 
+        label="邀请码" 
+        prop="inviteCode"
+      >
+        <el-input
+          v-model="form.inviteCode"
+          placeholder="请输入邀请码"
+        />
+      </el-form-item>
     </el-form>
     
     <template #footer>
@@ -32,8 +44,27 @@
         <el-button type="primary" @click="signIn" :loading="loading">
           登录
         </el-button>
-        <el-button @click="signUp" :loading="loading">
+        <el-button 
+          v-if="registrationMode !== 'disabled' && !isRegisterMode" 
+          @click="switchToRegister" 
+          :loading="loading"
+        >
           注册
+        </el-button>
+        <el-button 
+          v-if="isRegisterMode" 
+          @click="signUp" 
+          :loading="loading"
+          type="success"
+        >
+          确认注册
+        </el-button>
+        <el-button 
+          v-if="isRegisterMode" 
+          @click="switchToLogin" 
+          :loading="loading"
+        >
+          返回登录
         </el-button>
       </div>
     </template>
@@ -50,13 +81,19 @@ const supabase = inject('supabase')
 const formRef = ref()
 const loading = ref(false)
 const dialogVisible = computed(() => true)
+const isRegisterMode = ref(false)
 
 const form = ref({
   email: '',
-  password: ''
+  password: '',
+  inviteCode: ''
 })
 
-const rules = {
+// 获取环境变量配置
+const registrationMode = import.meta.env.VITE_REGISTRATION_MODE || 'open'
+const configuredInviteCode = import.meta.env.VITE_INVITE_CODE || ''
+
+const rules = computed(() => ({
   email: [
     { required: true, message: '请输入邮箱', trigger: 'blur' },
     { type: 'email', message: '请输入正确的邮箱格式', trigger: 'blur' }
@@ -64,8 +101,15 @@ const rules = {
   password: [
     { required: true, message: '请输入密码', trigger: 'blur' },
     { min: 6, message: '密码长度至少6位', trigger: 'blur' }
+  ],
+  inviteCode: [
+    { 
+      required: registrationMode === 'invite' && isRegisterMode.value, 
+      message: '请输入邀请码', 
+      trigger: 'blur' 
+    }
   ]
-}
+}))
 
 // 登录
 const signIn = async () => {
@@ -96,12 +140,38 @@ const signIn = async () => {
   }
 }
 
+// 切换到注册模式
+const switchToRegister = () => {
+  isRegisterMode.value = true
+  // 清空邀请码
+  form.value.inviteCode = ''
+}
+
+// 切换到登录模式
+const switchToLogin = () => {
+  isRegisterMode.value = false
+  // 清空邀请码
+  form.value.inviteCode = ''
+}
+
 // 注册
 const signUp = async () => {
   if (!formRef.value) return
   
   const valid = await formRef.value.validate().catch(() => false)
   if (!valid) return
+  
+  // 邀请制模式下验证邀请码
+  if (registrationMode === 'invite') {
+    if (!form.value.inviteCode) {
+      ElMessage.error('请输入邀请码')
+      return
+    }
+    if (form.value.inviteCode !== configuredInviteCode) {
+      ElMessage.error('邀请码错误')
+      return
+    }
+  }
   
   loading.value = true
   
