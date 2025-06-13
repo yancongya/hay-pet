@@ -5,11 +5,12 @@ import { supabase } from '@/utils/supabase';
 export interface Pet {
   id: string;
   name: string;
-  species: string;
-  breed?: string;
+  type: string; // 宠物类型，例如：猫、狗
+  species?: string; // 宠物品种
   birth_date?: string;
   gender?: string;
   weight?: number;
+  latest_weight_kg?: number;
   avatar_url?: string;
   user_id: string;
   created_at: string;
@@ -42,15 +43,36 @@ export const usePetStore = defineStore('pet', () => {
         throw new Error('用户未登录');
       }
 
+      // 获取宠物信息并关联最新体重记录
       const { data, error: fetchError } = await supabase
         .from('pets')
-        .select('*')
+        .select(`
+          *,
+          weight_records(
+            weight,
+            date
+          )
+        `)
         .eq('user_id', user.id)
         .order('created_at', { ascending: true });
 
       if (fetchError) throw fetchError;
 
-      pets.value = data || [];
+      // 处理数据，添加最新体重信息
+      const processedPets = (data || []).map(pet => {
+        const weightRecords = pet.weight_records || [];
+        // 按日期排序，获取最新的体重记录
+        const latestWeightRecord = weightRecords
+          .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())[0];
+        
+        return {
+          ...pet,
+          latest_weight_kg: latestWeightRecord?.weight || null,
+          weight_records: undefined // 移除临时的weight_records字段
+        };
+      });
+
+      pets.value = processedPets;
       
       // 如果没有当前宠物ID，设置第一个宠物为当前宠物
       if (!currentPetId.value && pets.value.length > 0) {

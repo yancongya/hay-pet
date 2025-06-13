@@ -49,7 +49,8 @@ export const formatWeight = (weight, unit = null) => {
   const targetUnit = unit || globalSettings.weightUnit;
   if (!weight || isNaN(weight)) return `0 ${targetUnit}`;
   
-  const formattedWeight = convertWeight(weight, 'kg', targetUnit);
+  // 数据库存储的体重单位是克，需要从克转换为目标单位
+  const formattedWeight = convertWeight(weight, 'g', targetUnit);
   return `${formattedWeight} ${targetUnit}`;
 };
 

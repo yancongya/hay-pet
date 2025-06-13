@@ -18,7 +18,7 @@
             <div class="chart-data">
               <div v-for="(label, index) in weightChartData.labels.slice(-5)" :key="index" class="data-point">
                 <span class="date">{{ label }}</span>
-                <span class="weight">{{ weightChartData.datasets[0].data[index] }}kg</span>
+                <span class="weight">{{ formatWeightDisplay(weightChartData.datasets[0].data[index]) }}</span>
               </div>
             </div>
           </div>
@@ -26,7 +26,7 @@
         <div class="weight-stats">
           <div class="stat-item">
             <span class="stat-label">最新体重</span>
-            <span class="stat-value">{{ formatWeight(latestWeight) }}</span>
+            <span class="stat-value">{{ formatWeightDisplay(latestWeight) }}</span>
           </div>
           <div class="stat-item">
             <span class="stat-label">变化趋势</span>
@@ -54,6 +54,7 @@ import { useRouter } from 'vue-router';
 import { TrendCharts, Plus } from '@element-plus/icons-vue';
 import { usePetStore } from '@/stores/pet';
 import { supabase } from '@/utils/supabase';
+import { formatWeight, globalSettings } from '@/utils/settings';
 import type { DashboardBlock } from '@/types/dashboard';
 
 interface Props {
@@ -82,7 +83,7 @@ const weightChartData = computed(() => {
     labels: sortedRecords.map(record => formatDate(record.date)),
     datasets: [{
       data: sortedRecords.map(record => record.weight),
-      label: '体重 (kg)'
+      label: `体重 (${globalSettings.weightUnit})`
     }]
   };
 });
@@ -138,9 +139,9 @@ async function fetchWeightRecords() {
   }
 }
 
-function formatWeight(weight: number | null): string {
+function formatWeightDisplay(weight: number | null): string {
   if (!weight) return '未记录';
-  return `${weight.toFixed(1)} kg`;
+  return formatWeight(weight);
 }
 
 function formatDate(date: string): string {

@@ -16,7 +16,7 @@
         </el-avatar>
         <div class="pet-basic-info">
           <h3 class="pet-name">{{ currentPet.name }}</h3>
-          <p class="pet-species">{{ currentPet.species }}</p>
+          <p class="pet-species">{{ currentPet.type }}</p>
         </div>
       </div>
       <div class="pet-details">
@@ -30,11 +30,11 @@
         </div>
         <div class="detail-item">
           <span class="detail-label">当前体重</span>
-          <span class="detail-value">{{ formatWeight(currentPet.latest_weight_kg) }}</span>
+          <span class="detail-value">{{ formatWeightDisplay(currentPet.latest_weight_kg) }}</span>
         </div>
         <div class="detail-item">
           <span class="detail-label">品种</span>
-          <span class="detail-value">{{ currentPet.breed || '未知' }}</span>
+          <span class="detail-value">{{ currentPet.species || '未知' }}</span>
         </div>
       </div>
     </div>
@@ -54,6 +54,7 @@ import { computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { Edit, User, Plus } from '@element-plus/icons-vue';
 import { usePetStore } from '@/stores/pet';
+import { formatWeight } from '@/utils/settings';
 import type { DashboardBlock } from '@/types/dashboard';
 
 interface Props {
@@ -91,9 +92,9 @@ function calculateAge(birthDate: string | null): string {
   }
 }
 
-function formatWeight(weight: number | null): string {
+function formatWeightDisplay(weight: number | null): string {
   if (!weight) return '未记录';
-  return `${weight.toFixed(1)} kg`;
+  return formatWeight(weight);
 }
 </script>
 
