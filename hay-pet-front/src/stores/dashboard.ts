@@ -3,6 +3,7 @@ import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { DashboardConfig, DashboardBlock } from '@/types/dashboard';
 import { DEFAULT_DASHBOARD_CONFIG } from '@/types/dashboard';
+import { supabase } from '@/utils/supabase';
 
 export const useDashboardStore = defineStore('dashboard', () => {
   const config = ref<DashboardConfig>(loadConfigFromStorage());
@@ -46,7 +47,7 @@ export const useDashboardStore = defineStore('dashboard', () => {
     saveConfigToStorage();
   }
   
-  // 从localStorage加载配置
+  // 从localStorage加载配置（同步版本，用于初始化）
   function loadConfigFromStorage(): DashboardConfig {
     try {
       const stored = localStorage.getItem('dashboard-config');
@@ -61,13 +62,86 @@ export const useDashboardStore = defineStore('dashboard', () => {
     return JSON.parse(JSON.stringify(DEFAULT_DASHBOARD_CONFIG));
   }
   
-  // 保存配置到localStorage
-  function saveConfigToStorage() {
+  // 异步加载配置（优先从数据库加载）
+  async function loadConfigAsync(): Promise<DashboardConfig> {
+    // 先尝试从数据库加载
+    const dbConfig = await loadConfigFromDatabase();
+    if (dbConfig) {
+      config.value = dbConfig;
+      // 同步到localStorage
+      localStorage.setItem('dashboard-config', JSON.stringify(dbConfig));
+      return dbConfig;
+    }
+    
+    // 如果数据库没有，则从localStorage加载
+    const localConfig = loadConfigFromStorage();
+    config.value = localConfig;
+    
+    // 如果用户已登录，将localStorage的配置同步到数据库
+    const { data: { user } } = await supabase.auth.getUser();
+    if (user) {
+      await saveConfigToDatabase();
+    }
+    
+    return localConfig;
+  }
+  
+  // 保存配置到localStorage和数据库
+  async function saveConfigToStorage() {
     try {
       config.value.lastModified = new Date();
       localStorage.setItem('dashboard-config', JSON.stringify(config.value));
+      
+      // 同时保存到数据库
+      await saveConfigToDatabase();
     } catch (error) {
       console.error('Failed to save dashboard config:', error);
+    }
+  }
+  
+  // 保存配置到数据库
+  async function saveConfigToDatabase() {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      
+      const { error } = await supabase
+        .from('user_configs')
+        .upsert({
+          user_id: user.id,
+          config_type: 'dashboard',
+          config_data: config.value
+        });
+        
+      if (error) {
+        console.error('Failed to save config to database:', error);
+      }
+    } catch (error) {
+      console.error('Failed to save config to database:', error);
+    }
+  }
+  
+  // 从数据库加载配置
+  async function loadConfigFromDatabase(): Promise<DashboardConfig | null> {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return null;
+      
+      const { data, error } = await supabase
+        .from('user_configs')
+        .select('config_data')
+        .eq('user_id', user.id)
+        .eq('config_type', 'dashboard')
+        .single();
+        
+      if (error || !data) {
+        return null;
+      }
+      
+      return mergeWithDefault(data.config_data);
+    } catch (error) {
+      console.error('Failed to load config from database:', error);
+      return null;
     }
   }
   
@@ -117,6 +191,7 @@ export const useDashboardStore = defineStore('dashboard', () => {
     updateBlocksOrder,
     resetToDefault,
     loadConfig,
+    loadConfigAsync,
     saveConfig
   };
 });

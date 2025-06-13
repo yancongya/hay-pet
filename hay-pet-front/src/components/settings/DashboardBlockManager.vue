@@ -6,32 +6,43 @@
     </div>
     
     <div class="block-list">
-      <div 
-        v-for="(block, index) in localBlocks" 
-        :key="block.id"
-        class="block-item"
-        :class="{ 'block-disabled': !block.visible }"
+      <draggable 
+        v-model="localBlocks" 
+        item-key="id"
+        handle=".block-drag-handle"
+        @end="onDragEnd"
+        :animation="200"
+        ghost-class="ghost-item"
+        chosen-class="chosen-item"
+        drag-class="drag-item"
       >
-        <div class="block-drag-handle">
-          <el-icon><Rank /></el-icon>
-        </div>
-        
-        <div class="block-info">
-          <div class="block-header">
-            <span class="block-title">{{ block.name }}</span>
-            <el-switch 
-              v-model="block.visible"
-              @change="updateBlockVisibility(block.id, $event)"
-              :disabled="block.required"
-            />
+        <template #item="{ element: block, index }">
+          <div 
+            class="block-item"
+            :class="{ 'block-disabled': !block.visible }"
+          >
+            <div class="block-drag-handle">
+              <el-icon><Rank /></el-icon>
+            </div>
+            
+            <div class="block-info">
+              <div class="block-header">
+                <span class="block-title">{{ block.name }}</span>
+                <el-switch 
+                  v-model="block.visible"
+                  @change="updateBlockVisibility(block.id, $event)"
+                  :disabled="block.required"
+                />
+              </div>
+              <p class="block-description">{{ block.description }}</p>
+              <div class="block-meta">
+                <el-tag v-if="block.required" type="info" size="small">必需板块</el-tag>
+                <span class="block-order">排序: {{ index + 1 }}</span>
+              </div>
+            </div>
           </div>
-          <p class="block-description">{{ block.description }}</p>
-          <div class="block-meta">
-            <el-tag v-if="block.required" type="info" size="small">必需板块</el-tag>
-            <span class="block-order">排序: {{ index + 1 }}</span>
-          </div>
-        </div>
-      </div>
+        </template>
+      </draggable>
     </div>
     
     <div class="manager-actions">
@@ -71,6 +82,7 @@ import { Rank, RefreshLeft, Check } from '@element-plus/icons-vue';
 import { ElMessage } from 'element-plus';
 import { useDashboardStore } from '@/stores/dashboard';
 import type { DashboardBlock } from '@/types/dashboard';
+import draggable from 'vuedraggable';
 
 const dashboardStore = useDashboardStore();
 
@@ -93,6 +105,17 @@ function updateBlockVisibility(blockId: string, visible: boolean) {
   if (block) {
     block.visible = visible;
   }
+}
+
+// 拖拽结束处理
+function onDragEnd() {
+  // 更新每个板块的order属性
+  localBlocks.value.forEach((block, index) => {
+    block.order = index + 1;
+  });
+  
+  // 显示提示信息
+  ElMessage.success('排序已更新，请点击保存设置按钮保存更改');
 }
 
 // 保存设置
@@ -138,7 +161,9 @@ watch(
   { deep: true }
 );
 
-onMounted(() => {
+onMounted(async () => {
+  // 异步加载配置，优先从数据库加载
+  await dashboardStore.loadConfigAsync();
   initializeLocalBlocks();
 });
 </script>
@@ -197,13 +222,39 @@ onMounted(() => {
 }
 
 .block-drag-handle {
-  color: var(--el-text-color-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  color: #909399;
   cursor: grab;
-  padding: 4px;
+  margin-right: 12px;
+  transition: color 0.3s ease;
+}
+
+.block-drag-handle:hover {
+  color: #409eff;
 }
 
 .block-drag-handle:active {
   cursor: grabbing;
+}
+
+/* 拖拽状态样式 */
+.ghost-item {
+  opacity: 0.5;
+  background: #f5f7fa;
+  border: 2px dashed #409eff;
+}
+
+.chosen-item {
+  transform: scale(1.02);
+  box-shadow: 0 4px 12px rgba(64, 158, 255, 0.3);
+}
+
+.drag-item {
+  transform: rotate(5deg);
+  opacity: 0.8;
 }
 
 .block-info {

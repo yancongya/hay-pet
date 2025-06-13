@@ -39,10 +39,22 @@ CREATE TABLE IF NOT EXISTS public.photos (
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- 创建用户配置表
+CREATE TABLE IF NOT EXISTS public.user_configs (
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+    config_type TEXT NOT NULL, -- 配置类型：dashboard, general, etc.
+    config_data JSONB NOT NULL, -- 配置数据
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    UNIQUE(user_id, config_type)
+);
+
 -- 启用行级安全策略 (RLS)
 ALTER TABLE public.pets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.weight_records ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.photos ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.user_configs ENABLE ROW LEVEL SECURITY;
 
 -- 创建宠物表的RLS策略
 -- 用户只能查看自己的宠物
@@ -332,6 +344,27 @@ CREATE POLICY "Users can delete own pet expense records" ON public.expense_recor
         )
     );
 
+-- 创建用户配置表的RLS策略
+-- 用户只能查看自己的配置
+DROP POLICY IF EXISTS "Users can view own configs" ON public.user_configs;
+CREATE POLICY "Users can view own configs" ON public.user_configs
+    FOR SELECT USING (user_id = auth.uid());
+
+-- 用户只能插入自己的配置
+DROP POLICY IF EXISTS "Users can insert own configs" ON public.user_configs;
+CREATE POLICY "Users can insert own configs" ON public.user_configs
+    FOR INSERT WITH CHECK (user_id = auth.uid());
+
+-- 用户只能更新自己的配置
+DROP POLICY IF EXISTS "Users can update own configs" ON public.user_configs;
+CREATE POLICY "Users can update own configs" ON public.user_configs
+    FOR UPDATE USING (user_id = auth.uid());
+
+-- 用户只能删除自己的配置
+DROP POLICY IF EXISTS "Users can delete own configs" ON public.user_configs;
+CREATE POLICY "Users can delete own configs" ON public.user_configs
+    FOR DELETE USING (user_id = auth.uid());
+
 -- 创建存储桶用于宠物头像 (如果不存在)
 -- 注意：这需要在Supabase Storage中手动创建，或者使用Supabase客户端代码创建
 -- INSERT INTO storage.buckets (id, name, public) VALUES ('pet-media', 'pet-media', true);
@@ -386,6 +419,13 @@ CREATE TRIGGER update_expense_records_updated_at
     FOR EACH ROW
     EXECUTE FUNCTION update_updated_at_column();
 
+-- 为user_configs表创建更新时间戳的触发器
+DROP TRIGGER IF EXISTS update_user_configs_updated_at ON public.user_configs;
+CREATE TRIGGER update_user_configs_updated_at
+    BEFORE UPDATE ON public.user_configs
+    FOR EACH ROW
+    EXECUTE FUNCTION update_updated_at_column();
+
 -- 创建索引以提高查询性能
 CREATE INDEX IF NOT EXISTS idx_pets_user_id ON public.pets(user_id);
 CREATE INDEX IF NOT EXISTS idx_weight_records_pet_id ON public.weight_records(pet_id);
@@ -398,6 +438,9 @@ CREATE INDEX IF NOT EXISTS idx_reminders_pet_id ON public.reminders(pet_id);
 CREATE INDEX IF NOT EXISTS idx_reminders_due_date ON public.reminders(due_date);
 CREATE INDEX IF NOT EXISTS idx_expense_records_pet_id ON public.expense_records(pet_id);
 CREATE INDEX IF NOT EXISTS idx_expense_records_date ON public.expense_records(date);
+CREATE INDEX IF NOT EXISTS idx_user_configs_user_id ON public.user_configs(user_id);
+CREATE INDEX IF NOT EXISTS idx_user_configs_type ON public.user_configs(config_type);
+CREATE INDEX IF NOT EXISTS idx_user_configs_user_type ON public.user_configs(user_id, config_type);
 CREATE INDEX IF NOT EXISTS idx_expense_records_category ON public.expense_records(category);
 
 -- 完成提示
