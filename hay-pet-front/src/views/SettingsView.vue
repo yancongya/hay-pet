@@ -51,6 +51,10 @@
         </el-form>
       </el-tab-pane>
       
+      <el-tab-pane label="首页设置" name="dashboard">
+        <DashboardBlockManager />
+      </el-tab-pane>
+      
       <el-tab-pane label="关于" name="about">
         <p><strong>Hay!Pet - 宠物成长记录</strong></p>
         <p>版本: 1.0.0 (原型阶段)</p>
@@ -90,6 +94,7 @@
 import { ref, computed, inject, onMounted } from 'vue';
 import { ElMessage } from 'element-plus';
 import { globalSettings, saveSettings as saveGlobalSettings, loadSettings, convertWeight } from '@/utils/settings';
+import DashboardBlockManager from '@/components/settings/DashboardBlockManager.vue';
 
 const supabase = inject('supabase');
 const user = ref(null);

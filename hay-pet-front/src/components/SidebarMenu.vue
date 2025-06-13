@@ -1,12 +1,19 @@
 <template>
-  <div class="sidebar-menu">
+  <div class="sidebar-content">
+    <!-- 侧边栏头部 -->
+    <div class="sidebar-header">
+      <h3 class="sidebar-title">🐾 导航菜单</h3>
+    </div>
+    
     <!-- 宠物切换区域 -->
     <div class="pet-switcher">
+      <div class="section-title">当前宠物</div>
       <el-select 
         v-model="currentPetId" 
         placeholder="选择宠物" 
-        @change="handleSelectPet" 
-        style="width: 100%; margin-bottom: 10px;"
+        @change="handleSelectPet"
+        style="width: 100%; margin-bottom: 12px;"
+        size="default"
         filterable
       >
         <el-option
@@ -15,67 +22,79 @@
           :label="pet.name"
           :value="pet.id.toString()"
         >
+          <div class="pet-option-content">
+            <el-avatar :size="24" class="pet-option-avatar">
+              {{ pet.name.charAt(0) }}
+            </el-avatar>
+            <span class="pet-option-name">{{ pet.name }}</span>
+          </div>
         </el-option>
         <template #empty>
           <div style="padding: 10px; text-align: center;">没有宠物，请先添加</div>
         </template>
       </el-select>
-      <el-button type="primary" :icon="Plus" @click="openAddPetDialog" style="width: 100%;">添加新宠物</el-button>
+      
+      <el-button 
+        @click="openAddPetDialog" 
+        type="primary" 
+        style="width: 100%;"
+        :icon="Plus"
+        size="default"
+      >
+        添加新宠物
+      </el-button>
     </div>
 
+    <el-divider style="margin: 20px 0;" />
+
     <!-- 导航菜单 -->
-    <el-menu :default-active="$route.path" class="el-menu-vertical-demo" router>
-        <el-menu-item index="/">
-          <el-icon><IconHome /></el-icon>
-          <span>首页</span>
-        </el-menu-item>
-        <router-link v-if="currentPetId" :to="`/pet-profile/${currentPetId}`" custom v-slot="{ navigate, isActive, href }">
-          <el-menu-item :index="href" @click="navigate" :class="{ 'is-active': isActive }">
-            <el-icon><IconDocument /></el-icon>
-            <span>宠物档案</span>
-          </el-menu-item>
-        </router-link>
-        <el-menu-item v-else index="pet-profile-disabled" :disabled="true">
-          <el-icon><IconDocument /></el-icon>
-          <span>宠物档案</span>
-        </el-menu-item>
-        <router-link to="/health-records" custom v-slot="{ navigate, isActive }">
-          <el-menu-item index="/health-records" @click="navigate" :class="{ 'is-active': isActive }">
-            <el-icon><IconFirstAidKit /></el-icon>
-            <span>健康记录</span>
-          </el-menu-item>
-        </router-link>
-        <router-link to="/photo-album" custom v-slot="{ navigate, isActive }">
-          <el-menu-item index="/photo-album" @click="navigate" :class="{ 'is-active': isActive }">
-            <el-icon><IconPicture /></el-icon>
-            <span>相册</span>
-          </el-menu-item>
-        </router-link>
-        <router-link to="/reminders" custom v-slot="{ navigate, isActive }">
-          <el-menu-item index="/reminders" @click="navigate" :class="{ 'is-active': isActive }">
-            <el-icon><IconAlarmClock /></el-icon>
-            <span>提醒事项</span>
-          </el-menu-item>
-        </router-link>
-        <router-link to="/weight-tracking" custom v-slot="{ navigate, isActive }">
-          <el-menu-item index="/weight-tracking" @click="navigate" :class="{ 'is-active': isActive }">
-            <el-icon><IconScaleToOriginal /></el-icon>
-            <span>体重追踪</span>
-          </el-menu-item>
-        </router-link>
-        <router-link to="/expense-tracking" custom v-slot="{ navigate, isActive }">
-          <el-menu-item index="/expense-tracking" @click="navigate" :class="{ 'is-active': isActive }">
-            <el-icon><IconMoney /></el-icon>
-            <span>花费记录</span>
-          </el-menu-item>
-        </router-link>
-        <router-link to="/settings" custom v-slot="{ navigate, isActive }">
-          <el-menu-item index="/settings" @click="navigate" :class="{ 'is-active': isActive }">
-            <el-icon><IconSetting /></el-icon>
-            <span>设置</span>
-          </el-menu-item>
-        </router-link>
-    </el-menu>
+    <nav class="nav-menu">
+      <div class="section-title">功能菜单</div>
+      
+      <router-link to="/" class="nav-item" exact-active-class="active">
+        <el-icon class="nav-icon"><IconHome /></el-icon>
+        <span class="nav-text">首页总览</span>
+      </router-link>
+      
+      <router-link v-if="currentPetId" :to="`/pet-profile/${currentPetId}`" class="nav-item" active-class="active">
+        <el-icon class="nav-icon"><IconDocument /></el-icon>
+        <span class="nav-text">宠物档案</span>
+      </router-link>
+      <div v-else class="nav-item disabled">
+        <el-icon class="nav-icon"><IconDocument /></el-icon>
+        <span class="nav-text">宠物档案</span>
+      </div>
+      
+      <router-link to="/health-records" class="nav-item" active-class="active">
+        <el-icon class="nav-icon"><IconFirstAidKit /></el-icon>
+        <span class="nav-text">健康记录</span>
+      </router-link>
+      
+      <router-link to="/photo-album" class="nav-item" active-class="active">
+        <el-icon class="nav-icon"><IconPicture /></el-icon>
+        <span class="nav-text">相册</span>
+      </router-link>
+      
+      <router-link to="/reminders" class="nav-item" active-class="active">
+        <el-icon class="nav-icon"><IconAlarmClock /></el-icon>
+        <span class="nav-text">提醒事项</span>
+      </router-link>
+      
+      <router-link to="/weight-tracking" class="nav-item" active-class="active">
+        <el-icon class="nav-icon"><IconScaleToOriginal /></el-icon>
+        <span class="nav-text">体重追踪</span>
+      </router-link>
+      
+      <router-link to="/expense-tracking" class="nav-item" active-class="active">
+        <el-icon class="nav-icon"><IconMoney /></el-icon>
+        <span class="nav-text">花费记录</span>
+      </router-link>
+      
+      <router-link to="/settings" class="nav-item" active-class="active">
+        <el-icon class="nav-icon"><IconSetting /></el-icon>
+        <span class="nav-text">设置</span>
+      </router-link>
+    </nav>
   </div>
 
   <!-- 添加宠物弹窗 -->
@@ -120,174 +139,368 @@ c      <el-form-item label="品种">
   </el-dialog>
 </template>
 
-<script setup>
-import { ref, onMounted, inject, computed } from 'vue';
-import { 
-  User, 
-  FirstAidKit as IconFirstAidKit, 
-  Picture as IconPicture, 
-  Bell as IconAlarmClock, 
-  Money as IconMoney, 
-  Setting as IconSetting, 
-  Plus, 
+<script>
+import { ref, onMounted, onBeforeUnmount, inject } from 'vue'
+import { ElMessage } from 'element-plus'
+import { Plus } from '@element-plus/icons-vue'
+import {
+  HomeFilled as IconHome,
   Document as IconDocument,
-  ScaleToOriginal as IconScaleToOriginal, // Placeholder, ensure this icon exists or use another
-  HomeFilled as IconHome // For Home menu item
-} from '@element-plus/icons-vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { useRouter } from 'vue-router';
+  FirstAidKit as IconFirstAidKit,
+  Picture as IconPicture,
+  Clock as IconAlarmClock,
+  TrendCharts as IconScaleToOriginal,
+  Money as IconMoney,
+  Setting as IconSetting
+} from '@element-plus/icons-vue'
 
-const router = useRouter();
+export default {
+  name: 'SidebarMenu',
+  emits: ['pet-changed'],
+  components: {
+    Plus,
+    IconHome,
+    IconDocument,
+    IconFirstAidKit,
+    IconPicture,
+    IconAlarmClock,
+    IconScaleToOriginal,
+    IconMoney,
+    IconSetting
+  },
+  setup(props, { emit }) {
+    const supabase = inject('supabase')
+    const pets = ref([])
+    const currentPetId = ref(localStorage.getItem('currentPetId') || '')
+    const showAddPetDialog = ref(false)
+    const newPetForm = ref({
+      name: '',
+      type: '',
+      breed: '',
+      birth_date: '',
+      gender: '',
+      weight: ''
+    })
 
-const supabase = inject('supabase');
-const pets = ref([]);
-const currentPetId = ref(localStorage.getItem('currentPetId') || null);
-const showAddPetDialog = ref(false);
-const newPetForm = ref({
-  name: '',
-  type: '', // 例如: 猫, 狗
-  species: '',
-  birth_date: '',
-  gender: '', // 例如:雄性, 雌性
-  weight: null // 体重(kg)
-});
+// 获取宠物列表
+    const fetchPets = async () => {
+      try {
+        const { data: { user } } = await supabase.auth.getUser()
+        if (!user) {
+          pets.value = []
+          return
+        }
 
-const fetchPets = async () => {
-  try {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      pets.value = [];
-      return;
+        const { data, error } = await supabase
+          .from('pets')
+          .select('*')
+          .eq('user_id', user.id)
+          .order('created_at', { ascending: true })
+        
+        if (error) throw error
+        pets.value = data || []
+        
+        // 如果没有选中的宠物且有宠物列表，选择第一个
+        if (!currentPetId.value && pets.value.length > 0) {
+          currentPetId.value = pets.value[0].id.toString()
+          localStorage.setItem('currentPetId', currentPetId.value)
+          emit('pet-changed', currentPetId.value)
+        } else if (currentPetId.value && !pets.value.find(p => p.id.toString() === currentPetId.value)) {
+          // 如果当前选中的宠物不存在于列表（可能已被删除），则清空或选择第一个
+          if (pets.value.length > 0) {
+            handleSelectPet(pets.value[0].id)
+          } else {
+            currentPetId.value = ''
+            localStorage.removeItem('currentPetId')
+          }
+        }
+      } catch (error) {
+        console.error('获取宠物列表失败:', error)
+        pets.value = []
+      }
     }
-    const { data, error } = await supabase
-      .from('pets')
-      .select('id, name')
-      .eq('user_id', user.id);
-    if (error) throw error;
-    pets.value = data;
-    if (data.length > 0 && !currentPetId.value) {
-      // 如果没有当前选中的宠物，默认选中第一个
-      handleSelectPet(data[0].id);
-    } else if (currentPetId.value && !data.find(p => p.id.toString() === currentPetId.value)) {
-      // 如果当前选中的宠物不存在于列表（可能已被删除），则清空
-      handleSelectPet(data.length > 0 ? data[0].id : null);
+
+    // 选择宠物
+    const handleSelectPet = (petId) => {
+      currentPetId.value = petId ? petId.toString() : ''
+      if (petId) {
+        localStorage.setItem('currentPetId', petId.toString())
+      } else {
+        localStorage.removeItem('currentPetId')
+      }
+      // 发射事件给父组件
+      emit('pet-changed', currentPetId.value)
+      // 触发全局事件，通知其他组件宠物已切换
+      window.dispatchEvent(new CustomEvent('petChanged', { detail: currentPetId.value }))
     }
-  } catch (error) {
-    console.error('获取宠物列表失败:', error.message);
-    pets.value = [];
-  }
-};
 
-const handleSelectPet = (petId) => {
-  currentPetId.value = petId ? petId.toString() : null;
-  if (petId) {
-    localStorage.setItem('currentPetId', petId.toString());
-  } else {
-    localStorage.removeItem('currentPetId');
-  }
-  // 发送事件通知其他组件当前宠物已更改
-  const event = new CustomEvent('currentPetChanged', { detail: { petId: currentPetId.value } });
-  window.dispatchEvent(event);
-  console.log('选择了宠物:', currentPetId.value);
-};
-
-const openAddPetDialog = () => {
-  newPetForm.value = { name: '', type: '', species: '', birth_date: '', gender: '', weight: null };
-  showAddPetDialog.value = true;
-};
-
-const handleAddPet = async () => {
-  if (newPetForm.value.name.trim() === '') {
-    ElMessage.error('宠物昵称不能为空');
-    return;
-  }
-  try {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      ElMessage.error('请先登录');
-      return;
-    }
-    
-    // 分离体重信息
-    const { weight, ...petData } = newPetForm.value;
-    
-    // 添加宠物
-    const { data, error } = await supabase
-      .from('pets')
-      .insert([{ ...petData, user_id: user.id }])
-      .select()
-      .single();
-    if (error) throw error;
-    
-    // 如果有体重信息，添加体重记录
-    if (weight && weight > 0 && data) {
-      const { error: weightError } = await supabase
-        .from('weight_records')
-        .insert([{
-          pet_id: data.id,
-          weight: weight,
-          date: new Date().toISOString().split('T')[0] // 今天的日期
-        }]);
-      if (weightError) {
-        console.error('添加体重记录失败:', weightError.message);
-        // 不阻止宠物添加成功，只是警告
-        ElMessage.warning('宠物添加成功，但体重记录添加失败');
+    // 打开添加宠物对话框
+    const openAddPetDialog = () => {
+      showAddPetDialog.value = true
+      // 重置表单
+      newPetForm.value = {
+        name: '',
+        type: '',
+        breed: '',
+        birth_date: '',
+        gender: '',
+        weight: ''
       }
     }
     
-    ElMessage.success('宠物添加成功！');
-    showAddPetDialog.value = false;
-    await fetchPets(); // 重新获取宠物列表
-    if (data) {
-      handleSelectPet(data.id); // 选中新添加的宠物
+    // 添加宠物
+    const handleAddPet = async () => {
+      if (newPetForm.value.name.trim() === '') {
+        ElMessage.error('宠物昵称不能为空')
+        return
+      }
+      
+      try {
+        const { data: { user } } = await supabase.auth.getUser()
+        if (!user) {
+          ElMessage.error('请先登录')
+          return
+        }
+        
+        // 分离体重信息
+        const { weight, ...petData } = newPetForm.value
+        
+        // 添加宠物
+        const { data, error } = await supabase
+          .from('pets')
+          .insert([{ ...petData, user_id: user.id }])
+          .select()
+          .single()
+        
+        if (error) throw error
+        
+        // 如果有体重信息，添加体重记录
+        if (weight && weight > 0 && data) {
+          const { error: weightError } = await supabase
+            .from('weight_records')
+            .insert([{
+              pet_id: data.id,
+              weight: parseFloat(weight),
+              date: new Date().toISOString().split('T')[0]
+            }])
+          
+          if (weightError) {
+            console.error('添加体重记录失败:', weightError.message)
+            ElMessage.warning('宠物添加成功，但体重记录添加失败')
+          }
+        }
+        
+        ElMessage.success('宠物添加成功！')
+        showAddPetDialog.value = false
+        await fetchPets()
+        
+        if (data) {
+          handleSelectPet(data.id)
+        }
+        
+        // 通知其他组件宠物列表已更新
+        window.dispatchEvent(new CustomEvent('petsUpdated'))
+      } catch (error) {
+        console.error('添加宠物失败:', error.message)
+        ElMessage.error(`添加宠物失败: ${error.message}`)
+      }
     }
-  } catch (error) {
-    console.error('添加宠物失败:', error.message);
-    ElMessage.error(`添加宠物失败: ${error.message}`);
+    
+    // 监听全局添加宠物对话框事件
+    const handleOpenAddPetDialog = () => {
+      openAddPetDialog()
+    }
+    
+    onMounted(() => {
+      fetchPets()
+      // 监听宠物列表更新事件
+      window.addEventListener('petsUpdated', fetchPets)
+      // 监听打开添加宠物对话框事件
+      window.addEventListener('openAddPetDialog', handleOpenAddPetDialog)
+    })
+    
+    onBeforeUnmount(() => {
+      window.removeEventListener('petsUpdated', fetchPets)
+      window.removeEventListener('openAddPetDialog', handleOpenAddPetDialog)
+    })
+    
+    return {
+      pets,
+      currentPetId,
+      showAddPetDialog,
+      newPetForm,
+      handleSelectPet,
+      openAddPetDialog,
+      handleAddPet,
+      // 图标
+      Plus,
+      IconHome,
+      IconDocument,
+      IconFirstAidKit,
+      IconPicture,
+      IconAlarmClock,
+      IconScaleToOriginal,
+      IconMoney,
+      IconSetting
+    }
   }
-};
-
-onMounted(() => {
-  fetchPets();
-  // 监听其他地方可能改变宠物列表的事件，例如在宠物档案页删除宠物
-  window.addEventListener('petsUpdated', fetchPets);
-});
-
-import { onBeforeUnmount } from 'vue';
-onBeforeUnmount(() => {
-  window.removeEventListener('petsUpdated', fetchPets);
-});
+}
 
 </script>
 
 <style scoped>
-.sidebar-menu {
+.sidebar-content {
   height: 100%;
   display: flex;
   flex-direction: column;
+  background: #fff;
+  overflow-y: auto;
 }
 
-.pet-switcher {
-  padding: 20px;
-  border-bottom: 1px solid #e6e6e6;
+/* 侧边栏头部 */
+.sidebar-header {
+  padding: 20px 20px 15px;
+  border-bottom: 1px solid #f0f0f0;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+}
+
+.sidebar-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
   text-align: center;
 }
 
-.pet-switcher h4 {
-  margin-top: 0;
+/* 宠物切换区域 */
+.pet-switcher {
+  padding: 20px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.section-title {
+  font-size: 12px;
+  color: #999;
   margin-bottom: 10px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
 }
 
-.el-menu {
-  border-right: none; /* 移除 Element Plus 菜单默认的右边框，因为侧边栏已有边框 */
-  flex-grow: 1; /* 让菜单填充剩余空间 */
+/* 宠物选项内容 */
+.pet-option-content {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
-.el-menu-item {
-  justify-content: flex-start;
+.pet-option-avatar {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  font-size: 12px;
+  font-weight: bold;
 }
 
-.el-menu-item .el-icon {
-  margin-right: 8px;
+.pet-option-name {
+  font-size: 14px;
+  color: #333;
+}
+
+/* 导航菜单 */
+.nav-menu {
+  flex: 1;
+  padding: 0 15px 20px;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  padding: 12px 15px;
+  color: #333;
+  text-decoration: none;
+  border-radius: 8px;
+  margin-bottom: 4px;
+  transition: all 0.3s ease;
+  position: relative;
+}
+
+.nav-item:hover {
+  background-color: #f8f9fa;
+  color: #409EFF;
+  transform: translateX(2px);
+}
+
+.nav-item.active {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  box-shadow: 0 2px 8px rgba(102, 126, 234, 0.3);
+}
+
+.nav-item.disabled {
+  color: #ccc;
+  cursor: not-allowed;
+}
+
+.nav-item.disabled:hover {
+  background-color: transparent;
+  transform: none;
+}
+
+.nav-icon {
+  margin-right: 12px;
+  font-size: 16px;
+  width: 16px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nav-text {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* 活跃状态的特殊样式 */
+.nav-item.active .nav-icon,
+.nav-item.active .nav-text {
+  color: white;
+}
+
+/* 响应式设计 */
+@media (max-width: 768px) {
+  .sidebar-content {
+    width: 100%;
+  }
+  
+  .pet-switcher {
+    padding: 15px;
+  }
+  
+  .nav-menu {
+    padding: 0 10px 15px;
+  }
+  
+  .nav-item {
+    padding: 10px 12px;
+  }
+}
+
+/* 滚动条样式 */
+.sidebar-content::-webkit-scrollbar {
+  width: 4px;
+}
+
+.sidebar-content::-webkit-scrollbar-track {
+  background: #f1f1f1;
+}
+
+.sidebar-content::-webkit-scrollbar-thumb {
+  background: #c1c1c1;
+  border-radius: 2px;
+}
+
+.sidebar-content::-webkit-scrollbar-thumb:hover {
+  background: #a8a8a8;
 }
 </style>

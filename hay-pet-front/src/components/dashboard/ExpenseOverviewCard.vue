@@ -1,0 +1,318 @@
+<template>
+  <el-card class="dashboard-card expense-overview-card" shadow="hover">
+    <template #header>
+      <div class="card-header">
+        <span class="card-title">花费记录概览</span>
+        <el-button type="primary" link @click="router.push('/expenses')">
+          <el-icon><Money /></el-icon>
+          查看详细
+        </el-button>
+      </div>
+    </template>
+    <div class="expense-overview-content">
+      <div v-if="expenseRecords.length" class="expense-content">
+        <div class="expense-stats">
+          <div class="stat-item primary">
+            <div class="stat-icon">
+              <el-icon><Money /></el-icon>
+            </div>
+            <div class="stat-info">
+              <span class="stat-label">本月总花费</span>
+              <span class="stat-value">¥{{ monthlyTotal.toFixed(2) }}</span>
+            </div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-icon">
+              <el-icon><TrendCharts /></el-icon>
+            </div>
+            <div class="stat-info">
+              <span class="stat-label">平均每日</span>
+              <span class="stat-value">¥{{ dailyAverage.toFixed(2) }}</span>
+            </div>
+          </div>
+        </div>
+        
+        <div class="recent-expenses">
+          <h4 class="section-title">最近花费</h4>
+          <div class="expense-list">
+            <div v-for="expense in recentExpenses" :key="expense.id" class="expense-item">
+              <div class="expense-info">
+                <span class="expense-category">{{ expense.category }}</span>
+                <span class="expense-description">{{ expense.description }}</span>
+              </div>
+              <div class="expense-details">
+                <span class="expense-amount">¥{{ expense.amount.toFixed(2) }}</span>
+                <span class="expense-date">{{ formatDate(expense.date) }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <el-empty v-else description="暂无花费记录">
+        <el-button type="primary" @click="router.push('/expenses')">
+          <el-icon><Plus /></el-icon>
+          添加花费记录
+        </el-button>
+      </el-empty>
+    </div>
+  </el-card>
+</template>
+
+<script setup lang="ts">
+import { ref, computed, onMounted, watch } from 'vue';
+import { useRouter } from 'vue-router';
+import { Money, TrendCharts, Plus } from '@element-plus/icons-vue';
+import { usePetStore } from '@/stores/pet';
+import { supabase } from '@/utils/supabase';
+import type { DashboardBlock } from '@/types/dashboard';
+
+interface Props {
+  blockConfig: DashboardBlock;
+}
+
+defineProps<Props>();
+
+const router = useRouter();
+const petStore = usePetStore();
+
+const expenseRecords = ref<any[]>([]);
+const loading = ref(false);
+
+const currentPet = computed(() => petStore.currentPet);
+
+const monthlyTotal = computed(() => {
+  const now = new Date();
+  const currentMonth = now.getMonth();
+  const currentYear = now.getFullYear();
+  
+  return expenseRecords.value
+    .filter(expense => {
+      const expenseDate = new Date(expense.date);
+      return expenseDate.getMonth() === currentMonth && 
+             expenseDate.getFullYear() === currentYear;
+    })
+    .reduce((total, expense) => total + expense.amount, 0);
+});
+
+const dailyAverage = computed(() => {
+  const now = new Date();
+  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const currentDay = now.getDate();
+  
+  return monthlyTotal.value / currentDay;
+});
+
+const recentExpenses = computed(() => {
+  return [...expenseRecords.value]
+    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+    .slice(0, 5);
+});
+
+async function fetchExpenseRecords() {
+  if (!currentPet.value?.id) return;
+  
+  loading.value = true;
+  try {
+    const { data, error } = await supabase
+      .from('expense_records')
+      .select('*')
+      .eq('pet_id', currentPet.value.id)
+      .order('date', { ascending: false })
+      .limit(20);
+    
+    if (error) throw error;
+    expenseRecords.value = data || [];
+  } catch (error) {
+    console.error('获取花费记录失败:', error);
+  } finally {
+    loading.value = false;
+  }
+}
+
+function formatDate(date: string): string {
+  return new Date(date).toLocaleDateString('zh-CN', {
+    month: 'short',
+    day: 'numeric'
+  });
+}
+
+onMounted(() => {
+  fetchExpenseRecords();
+});
+
+// 监听当前宠物变化
+watch(currentPet, (newPet) => {
+  if (newPet) {
+    fetchExpenseRecords();
+  } else {
+    expenseRecords.value = [];
+  }
+}, { immediate: true });
+</script>
+
+<style scoped>
+.dashboard-card {
+  margin-bottom: 20px;
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.card-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.expense-overview-content {
+  padding: 0;
+}
+
+.expense-content {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.expense-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.stat-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  background: var(--el-bg-color-page);
+  border-radius: 8px;
+  border: 1px solid var(--el-border-color-lighter);
+}
+
+.stat-item.primary {
+  background: linear-gradient(135deg, var(--el-color-primary-light-9), var(--el-color-primary-light-8));
+  border-color: var(--el-color-primary-light-7);
+}
+
+.stat-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--el-color-primary-light-9);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--el-color-primary);
+}
+
+.primary .stat-icon {
+  background: var(--el-color-primary);
+  color: white;
+}
+
+.stat-info {
+  flex: 1;
+}
+
+.stat-label {
+  display: block;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  margin-bottom: 4px;
+}
+
+.stat-value {
+  display: block;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.primary .stat-value {
+  color: var(--el-color-primary);
+}
+
+.recent-expenses {
+  margin-top: 8px;
+}
+
+.section-title {
+  margin: 0 0 12px 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.expense-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.expense-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px;
+  background: var(--el-bg-color-page);
+  border-radius: 6px;
+  border: 1px solid var(--el-border-color-lighter);
+}
+
+.expense-info {
+  flex: 1;
+}
+
+.expense-category {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--el-text-color-primary);
+  margin-bottom: 2px;
+}
+
+.expense-description {
+  display: block;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.expense-details {
+  text-align: right;
+}
+
+.expense-amount {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--el-color-primary);
+  margin-bottom: 2px;
+}
+
+.expense-date {
+  display: block;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+@media (max-width: 768px) {
+  .expense-stats {
+    grid-template-columns: 1fr;
+  }
+  
+  .expense-item {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  
+  .expense-details {
+    text-align: left;
+    width: 100%;
+  }
+}
+</style>
