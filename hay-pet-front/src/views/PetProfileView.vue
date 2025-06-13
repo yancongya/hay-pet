@@ -101,12 +101,46 @@
 <script setup>
 import { ref, computed, onMounted, inject, watch } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { useRouter } from 'vue-router';
+import { useRouter, useRoute } from 'vue-router';
 import { UserFilled, Upload, Delete } from '@element-plus/icons-vue';
 import { globalSettings, convertWeight } from '@/utils/settings';
 
+// 字符编码处理函数
+const ensureUtf8 = (str) => {
+  if (!str) return '';
+  try {
+    const strValue = String(str);
+    // 检查是否包含常见的编码问题字符
+    if (/[\uFFFD]/.test(strValue)) {
+      console.warn('检测到乱码字符:', strValue);
+      // 尝试使用TextDecoder进行修复
+      const encoder = new TextEncoder();
+      const decoder = new TextDecoder('utf-8', { fatal: false });
+      const bytes = encoder.encode(strValue);
+      return decoder.decode(bytes);
+    }
+    return strValue;
+  } catch (e) {
+    console.warn('字符编码处理失败:', e, '原始值:', str);
+    return String(str || '');
+  }
+};
+
+// 准备保存的字符串
+const prepareForSave = (str) => {
+  if (!str) return '';
+  try {
+    // 简单清理和trim，保持原始UTF-8编码
+    return str.trim();
+  } catch (e) {
+    console.warn('字符编码准备失败:', e);
+    return String(str || '').trim();
+  }
+};
+
 const supabase = inject('supabase');
 const router = useRouter();
+const route = useRoute();
 
 const pet = ref({
   id: null,
@@ -119,11 +153,28 @@ const pet = ref({
   avatar_url: '' // 头像URL
 });
 
+// 处理路由参数中的编码问题
+const getPetByNameOrId = (nameOrId) => {
+  if (!nameOrId) return null;
+  try {
+    const decoded = decodeURIComponent(nameOrId);
+    console.log('路由参数解码前:', nameOrId);
+    console.log('路由参数解码后:', decoded);
+    return decoded;
+  } catch (error) {
+    console.error('解码参数失败:', error);
+    return nameOrId;
+  }
+};
+
+// 优先使用localStorage中的值
 const currentPetId = ref(localStorage.getItem('currentPetId'));
 const ageUnit = ref('year'); // year, month, week
 // 使用全局设置的体重单位
 const weightUnit = ref(globalSettings.weightUnit);
 const displayWeight = ref(0);
+
+// 路由参数监听器将在fetchPetProfile函数定义后设置
 
 // 监听全局设置变化
 watch(() => globalSettings.weightUnit, (newUnit) => {
@@ -325,27 +376,60 @@ const removeOldAvatar = async () => {
   }
 };
 
-const fetchPetProfile = async (petId) => {
-  if (!petId) {
+const fetchPetProfile = async (petNameOrId) => {
+  if (!petNameOrId) {
     pet.value = { id: null, name: '', type: '', species: '', birth_date: '', gender: '', weight: null, avatar_url: '' };
     displayWeight.value = 0;
     return;
   }
   try {
-    const { data, error } = await supabase
+    // 获取当前用户
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      throw new Error('用户未登录');
+    }
+
+    // 首先尝试通过ID查找（限制为当前用户的宠物）
+    let { data, error } = await supabase
       .from('pets')
       .select('*')
-      .eq('id', petId)
+      .eq('id', petNameOrId)
+      .eq('user_id', user.id)
       .single();
+    
+    // 如果通过ID没找到，尝试通过名称查找（限制为当前用户的宠物）
+    if (error && error.code === 'PGRST116') {
+      const { data: nameData, error: nameError } = await supabase
+        .from('pets')
+        .select('*')
+        .eq('name', petNameOrId)
+        .eq('user_id', user.id)
+        .single();
+      data = nameData;
+      error = nameError;
+    }
     if (error) throw error;
     if (data) {
-      pet.value = data;
+      // 确保中文字符正确显示
+      pet.value = {
+        ...data,
+        name: ensureUtf8(data.name),
+        type: ensureUtf8(data.type),
+        species: ensureUtf8(data.species)
+      };
+      
+      console.log('获取到的宠物数据:', {
+        原始name: data.name,
+        处理后name: pet.value.name,
+        原始type: data.type,
+        处理后type: pet.value.type
+      });
       
       // 从 weight_records 表获取最新体重
       const { data: latestWeightData, error: latestWeightError } = await supabase
         .from('weight_records')
         .select('weight')
-        .eq('pet_id', petId)
+        .eq('pet_id', data.id)
         .order('date', { ascending: false })
         .limit(1)
         .single();
@@ -383,6 +467,20 @@ const fetchPetProfile = async (petId) => {
   }
 };
 
+// 监听路由参数变化
+watch(() => route.params.petId, async (newPetId) => {
+  const petNameOrId = getPetByNameOrId(newPetId);
+  if (petNameOrId) {
+    // 通过名称或ID获取宠物信息
+    await fetchPetProfile(petNameOrId);
+    // 如果成功获取到宠物信息，更新currentPetId为实际的ID
+    if (pet.value.id && pet.value.id !== currentPetId.value) {
+      currentPetId.value = pet.value.id;
+      localStorage.setItem('currentPetId', pet.value.id);
+    }
+  }
+}, { immediate: true });
+
 const saveProfile = async () => {
   if (!pet.value.id) {
     ElMessage.error('没有选择要保存的宠物');
@@ -393,16 +491,20 @@ const saveProfile = async () => {
     return;
   }
   try {
-    // 更新宠物基本信息
+    // 更新宠物基本信息，确保中文字符正确保存
+    const updateData = {
+      name: prepareForSave(pet.value.name),
+      type: prepareForSave(pet.value.type),
+      species: prepareForSave(pet.value.species),
+      birth_date: pet.value.birth_date,
+      gender: pet.value.gender
+    };
+    
+    console.log('准备保存的数据:', updateData);
+    
     const { data, error } = await supabase
       .from('pets')
-      .update({ 
-        name: pet.value.name,
-        type: pet.value.type,
-        species: pet.value.species,
-        birth_date: pet.value.birth_date,
-        gender: pet.value.gender
-      })
+      .update(updateData)
       .eq('id', pet.value.id);
     if (error) throw error;
     

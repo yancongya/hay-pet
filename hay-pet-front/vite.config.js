@@ -24,9 +24,10 @@ export default defineConfig({
           });
           proxy.on('proxyReq', (proxyReq, req, _res) => {
             console.log('Sending Request to the Target:', req.method, req.url);
-            // 确保请求头中包含正确的Content-Type
-            if (req.method === 'POST') {
-              proxyReq.setHeader('Content-Type', 'application/json');
+            // 确保请求头中包含正确的Content-Type和字符编码
+            if (req.method === 'POST' || req.method === 'PATCH') {
+              proxyReq.setHeader('Content-Type', 'application/json; charset=utf-8');
+              proxyReq.setHeader('Accept-Charset', 'utf-8');
               // 打印请求体以便调试
               console.log('Request body:', req.body);
             }
@@ -35,6 +36,10 @@ export default defineConfig({
           });
           proxy.on('proxyRes', (proxyRes, req, _res) => {
             console.log('Received Response from the Target:', proxyRes.statusCode, req.url);
+            // 确保响应头包含正确的字符编码
+            if (proxyRes.headers['content-type'] && proxyRes.headers['content-type'].includes('application/json')) {
+              proxyRes.headers['content-type'] = 'application/json; charset=utf-8';
+            }
             // 打印响应头
             console.log('Response headers:', proxyRes.headers);
           });

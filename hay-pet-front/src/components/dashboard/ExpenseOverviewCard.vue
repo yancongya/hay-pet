@@ -32,6 +32,17 @@
           </div>
         </div>
         
+        <!-- 花费分布图表 -->
+        <div class="expense-chart" v-if="categoryData.length > 0">
+          <h4 class="section-title">本月花费分布</h4>
+          <v-chart 
+            class="pie-chart" 
+            :option="pieChartOption" 
+            :loading="loading"
+            autoresize
+          />
+        </div>
+        
         <div class="recent-expenses">
           <h4 class="section-title">最近花费</h4>
           <div class="expense-list">
@@ -62,9 +73,27 @@
 import { ref, computed, onMounted, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { Money, TrendCharts, Plus } from '@element-plus/icons-vue';
+import { use } from 'echarts/core';
+import { CanvasRenderer } from 'echarts/renderers';
+import { PieChart } from 'echarts/charts';
+import {
+  TitleComponent,
+  TooltipComponent,
+  LegendComponent
+} from 'echarts/components';
+import VChart from 'vue-echarts';
 import { usePetStore } from '@/stores/pet';
 import { supabase } from '@/utils/supabase';
 import type { DashboardBlock } from '@/types/dashboard';
+
+// 注册ECharts组件
+use([
+  CanvasRenderer,
+  PieChart,
+  TitleComponent,
+  TooltipComponent,
+  LegendComponent
+]);
 
 interface Props {
   blockConfig: DashboardBlock;
@@ -106,6 +135,90 @@ const recentExpenses = computed(() => {
   return [...expenseRecords.value]
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
     .slice(0, 5);
+});
+
+// 按类别统计本月花费
+const categoryData = computed(() => {
+  const now = new Date();
+  const currentMonth = now.getMonth();
+  const currentYear = now.getFullYear();
+  
+  const monthlyExpenses = expenseRecords.value.filter(expense => {
+    const expenseDate = new Date(expense.date);
+    return expenseDate.getMonth() === currentMonth && 
+           expenseDate.getFullYear() === currentYear;
+  });
+  
+  const categoryMap = new Map<string, number>();
+  
+  monthlyExpenses.forEach(expense => {
+    const category = expense.category || '其他';
+    categoryMap.set(category, (categoryMap.get(category) || 0) + expense.amount);
+  });
+  
+  return Array.from(categoryMap.entries())
+    .map(([name, value]) => ({ name, value }))
+    .sort((a, b) => b.value - a.value);
+});
+
+// 饼图配置选项
+const pieChartOption = computed(() => {
+  if (!categoryData.value.length) {
+    return {};
+  }
+
+  const colors = ['#409EFF', '#67C23A', '#E6A23C', '#F56C6C', '#909399', '#C0C4CC'];
+  
+  return {
+    tooltip: {
+      trigger: 'item',
+      formatter: '{a} <br/>{b}: ¥{c} ({d}%)'
+    },
+    legend: {
+      orient: 'horizontal',
+      bottom: '0%',
+      left: 'center',
+      textStyle: {
+        fontSize: 12,
+        color: '#606266'
+      }
+    },
+    series: [
+      {
+        name: '花费分布',
+        type: 'pie',
+        radius: ['40%', '70%'],
+        center: ['50%', '45%'],
+        avoidLabelOverlap: false,
+        itemStyle: {
+          borderRadius: 4,
+          borderColor: '#fff',
+          borderWidth: 2
+        },
+        label: {
+          show: false,
+          position: 'center'
+        },
+        emphasis: {
+          label: {
+            show: true,
+            fontSize: 16,
+            fontWeight: 'bold',
+            formatter: '{b}\n¥{c}'
+          }
+        },
+        labelLine: {
+          show: false
+        },
+        data: categoryData.value.map((item, index) => ({
+          ...item,
+          itemStyle: {
+            color: colors[index % colors.length]
+          }
+        }))
+      }
+    ]
+  };
 });
 
 async function fetchExpenseRecords() {
@@ -232,6 +345,15 @@ watch(currentPet, (newPet) => {
   color: var(--el-text-color-primary);
 }
 
+.expense-chart {
+  margin: 16px 0;
+}
+
+.pie-chart {
+  height: 280px;
+  width: 100%;
+}
+
 .primary .stat-value {
   color: var(--el-color-primary);
 }
@@ -302,6 +424,10 @@ watch(currentPet, (newPet) => {
 @media (max-width: 768px) {
   .expense-stats {
     grid-template-columns: 1fr;
+  }
+  
+  .pie-chart {
+    height: 240px;
   }
   
   .expense-item {

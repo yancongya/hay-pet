@@ -23,6 +23,9 @@ import WeightTrendCard from '@/components/dashboard/WeightTrendCard.vue';
 import ExpenseOverviewCard from '@/components/dashboard/ExpenseOverviewCard.vue';
 import RemindersCard from '@/components/dashboard/RemindersCard.vue';
 import HealthSummaryCard from '@/components/dashboard/HealthSummaryCard.vue';
+import HealthTimelineCard from '@/components/dashboard/HealthTimelineCard.vue';
+import ActivityTrackingCard from '@/components/dashboard/ActivityTrackingCard.vue';
+import NutritionAnalysisCard from '@/components/dashboard/NutritionAnalysisCard.vue';
 import PhotoGalleryCard from '@/components/dashboard/PhotoGalleryCard.vue';
 
 const dashboardStore = useDashboardStore();
@@ -38,6 +41,9 @@ const componentMap = {
   'expense-overview': ExpenseOverviewCard,
   'reminders': RemindersCard,
   'health-summary': HealthSummaryCard,
+  'health-timeline': HealthTimelineCard,
+  'activity-tracking': ActivityTrackingCard,
+  'nutrition-analysis': NutritionAnalysisCard,
   'photo-gallery': PhotoGalleryCard
 };
 

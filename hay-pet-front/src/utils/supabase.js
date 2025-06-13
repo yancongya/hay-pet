@@ -20,11 +20,22 @@ try {
           autoRefreshToken: true,
           persistSession: true,
           detectSessionInUrl: true
+        },
+        global: {
+          headers: {
+            'Content-Type': 'application/json; charset=utf-8'
+          }
         }
       })
     } else {
       // 生产环境直接使用原始URL
-      supabase = createClient(supabaseUrl, supabaseAnonKey)
+      supabase = createClient(supabaseUrl, supabaseAnonKey, {
+        global: {
+          headers: {
+            'Content-Type': 'application/json; charset=utf-8'
+          }
+        }
+      })
     }
   } else {
     console.warn('Supabase配置无效，使用模拟模式')

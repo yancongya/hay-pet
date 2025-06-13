@@ -11,17 +11,13 @@
     </template>
     <div class="weight-trend-content">
       <div v-if="weightChartData.labels.length" class="chart-container">
-        <div class="chart-placeholder">
-          <!-- 这里将来集成图表库 -->
-          <div class="mock-chart">
-            <div class="chart-title">体重趋势图</div>
-            <div class="chart-data">
-              <div v-for="(label, index) in weightChartData.labels.slice(-5)" :key="index" class="data-point">
-                <span class="date">{{ label }}</span>
-                <span class="weight">{{ formatWeightDisplay(weightChartData.datasets[0].data[index]) }}</span>
-              </div>
-            </div>
-          </div>
+        <div class="chart-container">
+          <v-chart 
+            class="weight-chart" 
+            :option="chartOption" 
+            :loading="loading"
+            autoresize
+          />
         </div>
         <div class="weight-stats">
           <div class="stat-item">
@@ -52,10 +48,30 @@
 import { ref, computed, onMounted, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { TrendCharts, Plus } from '@element-plus/icons-vue';
+import { use } from 'echarts/core';
+import { CanvasRenderer } from 'echarts/renderers';
+import { LineChart } from 'echarts/charts';
+import {
+  TitleComponent,
+  TooltipComponent,
+  LegendComponent,
+  GridComponent
+} from 'echarts/components';
+import VChart from 'vue-echarts';
 import { usePetStore } from '@/stores/pet';
 import { supabase } from '@/utils/supabase';
 import { formatWeight, globalSettings } from '@/utils/settings';
 import type { DashboardBlock } from '@/types/dashboard';
+
+// 注册ECharts组件
+use([
+  CanvasRenderer,
+  LineChart,
+  TitleComponent,
+  TooltipComponent,
+  LegendComponent,
+  GridComponent
+]);
 
 interface Props {
   blockConfig: DashboardBlock;
@@ -116,6 +132,95 @@ const weightTrendClass = computed(() => {
   if (trend === '上升') return 'trend-up';
   if (trend === '下降') return 'trend-down';
   return 'trend-stable';
+});
+
+// ECharts配置选项
+const chartOption = computed(() => {
+  if (!weightChartData.value.labels.length) {
+    return {};
+  }
+
+  return {
+    title: {
+      text: '体重变化趋势',
+      left: 'center',
+      textStyle: {
+        fontSize: 14,
+        fontWeight: 'normal',
+        color: '#606266'
+      }
+    },
+    tooltip: {
+      trigger: 'axis',
+      formatter: (params: any) => {
+        const point = params[0];
+        return `${point.name}<br/>${point.seriesName}: ${formatWeightDisplay(point.value)}`;
+      }
+    },
+    grid: {
+      left: '3%',
+      right: '4%',
+      bottom: '3%',
+      containLabel: true
+    },
+    xAxis: {
+      type: 'category',
+      data: weightChartData.value.labels,
+      axisLabel: {
+        fontSize: 12,
+        color: '#909399'
+      }
+    },
+    yAxis: {
+      type: 'value',
+      name: `体重 (${globalSettings.weightUnit})`,
+      nameTextStyle: {
+        fontSize: 12,
+        color: '#909399'
+      },
+      axisLabel: {
+        fontSize: 12,
+        color: '#909399',
+        formatter: (value: number) => formatWeightDisplay(value)
+      }
+    },
+    series: [
+      {
+        name: `体重 (${globalSettings.weightUnit})`,
+        type: 'line',
+        data: weightChartData.value.datasets[0].data,
+        smooth: true,
+        symbol: 'circle',
+        symbolSize: 6,
+        lineStyle: {
+          width: 3,
+          color: '#409EFF'
+        },
+        itemStyle: {
+          color: '#409EFF'
+        },
+        areaStyle: {
+          color: {
+            type: 'linear',
+            x: 0,
+            y: 0,
+            x2: 0,
+            y2: 1,
+            colorStops: [
+              {
+                offset: 0,
+                color: 'rgba(64, 158, 255, 0.3)'
+              },
+              {
+                offset: 1,
+                color: 'rgba(64, 158, 255, 0.05)'
+              }
+            ]
+          }
+        }
+      }
+    ]
+  };
 });
 
 async function fetchWeightRecords() {
@@ -192,53 +297,9 @@ watch(currentPet, (newPet) => {
   gap: 16px;
 }
 
-.chart-placeholder {
-  height: 200px;
-  background: var(--el-bg-color-page);
-  border-radius: 6px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.mock-chart {
-  text-align: center;
+.weight-chart {
+  height: 280px;
   width: 100%;
-  padding: 20px;
-}
-
-.chart-title {
-  font-size: 14px;
-  color: var(--el-text-color-secondary);
-  margin-bottom: 16px;
-}
-
-.chart-data {
-  display: flex;
-  justify-content: space-around;
-  align-items: end;
-  height: 120px;
-}
-
-.data-point {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-}
-
-.date {
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-}
-
-.weight {
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--el-color-primary);
-  padding: 4px 8px;
-  background: var(--el-color-primary-light-9);
-  border-radius: 4px;
 }
 
 .weight-stats {
@@ -285,10 +346,8 @@ watch(currentPet, (newPet) => {
     grid-template-columns: 1fr;
   }
   
-  .chart-data {
-    flex-wrap: wrap;
-    height: auto;
-    gap: 8px;
+  .weight-chart {
+    height: 240px;
   }
 }
 </style>

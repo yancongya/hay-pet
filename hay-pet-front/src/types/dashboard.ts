@@ -70,11 +70,41 @@ export const DEFAULT_DASHBOARD_CONFIG: DashboardConfig = {
       description: '显示最近的健康记录'
     },
     {
+      id: 'health-timeline',
+      name: '健康记录时间线',
+      component: 'HealthTimelineCard',
+      visible: true,
+      order: 6,
+      required: false,
+      icon: 'DataLine',
+      description: '显示健康记录的时间线图表'
+    },
+    {
+      id: 'activity-tracking',
+      name: '活动记录追踪',
+      component: 'ActivityTrackingCard',
+      visible: false,
+      order: 7,
+      required: false,
+      icon: 'Timer',
+      description: '显示宠物活动数据和趋势'
+    },
+    {
+      id: 'nutrition-analysis',
+      name: '营养分析',
+      component: 'NutritionAnalysisCard',
+      visible: false,
+      order: 8,
+      required: false,
+      icon: 'Food',
+      description: '显示宠物营养摄入分析'
+    },
+    {
       id: 'photo-gallery',
       name: '相册预览',
       component: 'PhotoGalleryCard',
       visible: true,
-      order: 6,
+      order: 9,
       required: false,
       icon: 'Picture',
       description: '显示最新上传的照片'

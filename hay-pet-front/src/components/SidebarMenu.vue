@@ -56,7 +56,7 @@
         <span class="nav-text">首页总览</span>
       </router-link>
       
-      <router-link v-if="currentPetId" :to="`/pet-profile/${currentPetId}`" class="nav-item" active-class="active">
+      <router-link v-if="currentPetId" :to="`/pet-profile/${encodeURIComponent(getCurrentPetName())}`" class="nav-item" active-class="active">
         <el-icon class="nav-icon"><IconDocument /></el-icon>
         <span class="nav-text">宠物档案</span>
       </router-link>
@@ -154,6 +154,27 @@ import {
   Setting as IconSetting
 } from '@element-plus/icons-vue'
 
+// 字符编码处理函数
+const ensureUtf8 = (str) => {
+  if (!str) return ''
+  try {
+    const strValue = String(str)
+    // 检查是否包含常见的编码问题字符
+    if (/[\uFFFD]/.test(strValue)) {
+      console.warn('侧栏检测到乱码字符:', strValue)
+      // 尝试使用TextDecoder进行修复
+      const encoder = new TextEncoder()
+      const decoder = new TextDecoder('utf-8', { fatal: false })
+      const bytes = encoder.encode(strValue)
+      return decoder.decode(bytes)
+    }
+    return strValue
+  } catch (e) {
+    console.warn('侧栏字符编码处理失败:', e, '原始值:', str)
+    return String(str || '')
+  }
+}
+
 export default {
   name: 'SidebarMenu',
   emits: ['pet-changed'],
@@ -183,6 +204,13 @@ export default {
     })
 
 // 获取宠物列表
+    // 获取当前宠物名称
+    const getCurrentPetName = () => {
+      if (!currentPetId.value) return '';
+      const currentPet = pets.value.find(p => p.id.toString() === currentPetId.value);
+      return currentPet ? currentPet.name : currentPetId.value;
+    };
+
     const fetchPets = async () => {
       try {
         const { data: { user } } = await supabase.auth.getUser()
@@ -198,7 +226,16 @@ export default {
           .order('created_at', { ascending: true })
         
         if (error) throw error
-        pets.value = data || []
+        
+        // 处理宠物数据的编码问题
+        pets.value = (data || []).map(pet => ({
+          ...pet,
+          name: ensureUtf8(pet.name),
+          type: ensureUtf8(pet.type),
+          species: ensureUtf8(pet.species)
+        }))
+        
+        console.log('侧栏获取到的宠物数据:', pets.value.map(p => ({ id: p.id, name: p.name, type: p.type })))
         
         // 如果没有选中的宠物且有宠物列表，选择第一个
         if (!currentPetId.value && pets.value.length > 0) {
@@ -262,13 +299,24 @@ export default {
           return
         }
         
-        // 分离体重信息
+        // 分离体重信息并处理编码
         const { weight, ...petData } = newPetForm.value
+        
+        // 处理宠物数据的编码
+        const processedPetData = {
+          ...petData,
+          name: ensureUtf8(petData.name?.trim() || ''),
+          type: ensureUtf8(petData.type?.trim() || ''),
+          breed: ensureUtf8(petData.breed?.trim() || ''),
+          user_id: user.id
+        }
+        
+        console.log('准备添加的宠物数据:', processedPetData)
         
         // 添加宠物
         const { data, error } = await supabase
           .from('pets')
-          .insert([{ ...petData, user_id: user.id }])
+          .insert([processedPetData])
           .select()
           .single()
         
@@ -297,9 +345,6 @@ export default {
         if (data) {
           handleSelectPet(data.id)
         }
-        
-        // 通知其他组件宠物列表已更新
-        window.dispatchEvent(new CustomEvent('petsUpdated'))
       } catch (error) {
         console.error('添加宠物失败:', error.message)
         ElMessage.error(`添加宠物失败: ${error.message}`)
@@ -313,14 +358,11 @@ export default {
     
     onMounted(() => {
       fetchPets()
-      // 监听宠物列表更新事件
-      window.addEventListener('petsUpdated', fetchPets)
       // 监听打开添加宠物对话框事件
       window.addEventListener('openAddPetDialog', handleOpenAddPetDialog)
     })
     
     onBeforeUnmount(() => {
-      window.removeEventListener('petsUpdated', fetchPets)
       window.removeEventListener('openAddPetDialog', handleOpenAddPetDialog)
     })
     
@@ -332,6 +374,7 @@ export default {
       handleSelectPet,
       openAddPetDialog,
       handleAddPet,
+      getCurrentPetName,
       // 图标
       Plus,
       IconHome,
