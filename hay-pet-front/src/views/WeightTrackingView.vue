@@ -1,99 +1,102 @@
 <template>
   <div class="weight-tracking-view">
     <div v-if="!currentPetId" class="no-pet-selected">
-      <el-empty description="请先在左侧选择一个宠物以查看或管理体重记录"></el-empty>
+      <el-empty description="请先在左侧选择一个宠物以查看或记录体重"></el-empty>
     </div>
     <div v-else>
-      <h2>体重追踪</h2>
-      <el-row :gutter="20" style="margin-bottom: 20px;">
-        <el-col :span="16">
-          <el-card>
-            <template #header>
-              <div class="card-header">
-                <span>体重变化曲线</span>
-              </div>
-            </template>
-            <Line v-if="weightRecords.length > 0" :data="chartData" :options="chartOptions" style="height: 300px;" />
-            <el-empty v-else description="暂无足够数据生成图表" style="height: 300px;"></el-empty>
-          </el-card>
-        </el-col>
-        <el-col :span="8">
-          <el-card>
-            <template #header>
-              <div class="card-header">
-                <span>最新体重</span>
-                <el-button type="primary" size="small" @click="openAddDialog">记录新体重</el-button>
-              </div>
-            </template>
-            <div v-if="latestWeight">
-              <p style="font-size: 24px; text-align: center;">
-                {{ formatWeight(latestWeight.weight / 1000) }}
-              </p>
-              <p style="font-size: 14px; text-align: center; color: #909399;">
-                记录于: {{ formatDate(latestWeight.date) }}
-              </p>
-            </div>
-            <el-empty v-else description="暂无体重记录"></el-empty>
-          </el-card>
-        </el-col>
-      </el-row>
+      <div class="weight-actions">
+        <el-button type="primary" @click="openAddDialog">
+          <el-icon><Plus /></el-icon>
+          添加体重记录
+        </el-button>
+        <el-button 
+          v-if="selectedRecords.length > 0" 
+          type="danger" 
+          @click="batchDeleteRecords"
+        >
+          <el-icon><Delete /></el-icon>
+          删除选中 ({{ selectedRecords.length }})
+        </el-button>
+      </div>
 
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-        <h3 style="margin: 0;">历史记录</h3>
-        <div v-if="weightRecords.length > 0">
-          <el-button 
-            type="danger" 
-            size="small" 
-            :disabled="selectedRecords.length === 0"
-            @click="batchDeleteRecords"
-          >
-            批量删除 ({{ selectedRecords.length }})
-          </el-button>
+      <!-- 体重图表和最新体重 -->
+      <div class="weight-overview" v-if="weightRecords.length > 0">
+        <div class="weight-chart-container">
+          <canvas ref="weightChartRef"></canvas>
+        </div>
+        <div class="latest-weight-container">
+          <div class="latest-weight-card">
+            <div class="latest-weight-title">最新体重</div>
+            <div class="latest-weight-value">{{ latestWeight }} {{ weightUnitDisplay }}</div>
+            <div class="latest-weight-date" :title="formatFullDateTime(latestWeightRecord?.created_at)">{{ formatDate(latestWeightRecord?.created_at) }}</div>
+          </div>
         </div>
       </div>
-      <el-table 
-        :data="weightRecords" 
-        style="width: 100%" 
-        v-if="weightRecords.length > 0"
-        @selection-change="handleSelectionChange"
-      >
-        <el-table-column type="selection" width="55"></el-table-column>
-        <el-table-column prop="date" label="日期" width="180">
-          <template #default="scope">
-            {{ formatDate(scope.row.date) }}
-          </template>
-        </el-table-column>
-        <el-table-column prop="weight" :label="`体重 (${globalSettings.weightUnit})`" width="120">
-          <template #default="scope">
-            {{ convertWeight(scope.row.weight / 1000, 'kg', globalSettings.weightUnit) }}
-          </template>
-        </el-table-column>
-        <el-table-column prop="notes" label="备注" show-overflow-tooltip></el-table-column>
-        <el-table-column label="操作" width="150">
-          <template #default="scope">
-            <el-button link type="primary" size="small" @click="editRecord(scope.row)">编辑</el-button>
-            <el-button link type="danger" size="small" @click="deleteRecord(scope.row.id)">删除</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
-      <el-empty v-else description="没有历史体重记录"></el-empty>
 
-      <el-dialog v-model="showDialog" :title="isEditMode ? '编辑体重记录' : '添加体重记录'" width="500px" @closed="resetForm">
-        <el-form :model="currentRecord" label-width="80px" ref="recordFormRef">
-          <el-form-item label="日期" prop="date" :rules="[{ required: true, message: '请选择日期', trigger: 'change' }]">
-            <el-date-picker v-model="currentRecord.date" type="date" placeholder="选择日期" style="width: 100%;" value-format="YYYY-MM-DD"></el-date-picker>
+      <!-- 体重记录表格 -->
+      <div class="weight-records-container">
+        <h3>历史记录</h3>
+        <el-table
+          v-if="weightRecords.length > 0"
+          :data="weightRecords"
+          style="width: 100%"
+          @selection-change="handleSelectionChange"
+        >
+          <el-table-column type="selection" width="55" />
+          <el-table-column label="日期" width="180">
+            <template #default="{ row }">
+              <span :title="formatFullDateTime(row.created_at)">{{ formatDate(row.created_at) }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="体重" width="180">
+            <template #default="{ row }">
+              <span>{{ formatWeight(row.weight) }} {{ weightUnitDisplay }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="备注">
+            <template #default="{ row }">
+              <span>{{ row.notes || '-' }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="150">
+            <template #default="{ row }">
+              <el-button type="primary" text @click="openEditDialog(row)">
+                编辑
+              </el-button>
+              <el-button type="danger" text @click="deleteRecord(row)">
+                删除
+              </el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+        <el-empty v-else description="还没有体重记录，快去添加吧！"></el-empty>
+      </div>
+
+      <!-- 添加/编辑体重记录对话框 -->
+      <el-dialog v-model="showDialog" :title="isEditing ? '编辑体重记录' : '添加体重记录'" width="500px" @closed="resetForm">
+        <el-form :model="weightForm" label-width="80px" :rules="rules" ref="formRef">
+          <el-form-item label="体重" prop="weight">
+            <el-input-number v-model="weightForm.weight" :precision="1" :step="0.1" :min="0" style="width: 180px" />
+            <span style="margin-left: 10px">{{ weightUnitDisplay }}</span>
           </el-form-item>
-          <el-form-item :label="`体重(${globalSettings.weightUnit})`" prop="weight" :rules="[{ required: true, message: '请输入体重', trigger: 'blur' }]">
-            <el-input-number v-model="currentRecord.weight" :precision="2" :step="0.1" :min="0" style="width: 100%;"></el-input-number>
+          <el-form-item label="日期" prop="date">
+            <el-date-picker
+              v-model="weightForm.date"
+              type="datetime"
+              placeholder="选择日期和时间"
+              format="YYYY-MM-DD HH:mm"
+              value-format="YYYY-MM-DD HH:mm:ss"
+              :disabled="isEditing"
+            />
           </el-form-item>
           <el-form-item label="备注" prop="notes">
-            <el-input type="textarea" v-model="currentRecord.notes" placeholder="备注信息"></el-input>
+            <el-input v-model="weightForm.notes" type="textarea" :rows="2" placeholder="输入备注信息（可选）" />
           </el-form-item>
         </el-form>
         <template #footer>
           <span class="dialog-footer">
             <el-button @click="showDialog = false">取消</el-button>
-            <el-button type="primary" @click="saveRecord">保存</el-button>
+            <el-button type="primary" @click="submitForm">确定</el-button>
           </span>
         </template>
       </el-dialog>
@@ -102,93 +105,91 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed, inject } from 'vue';
+import { ref, onMounted, inject, watch, computed, onBeforeUnmount } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
-// 导入 Chart.js 相关库，如果之前没有在 HomeView 中全局注册，则需要在此处导入
-import { Line } from 'vue-chartjs';
-import { Chart as ChartJS, Title, Tooltip, Legend, LineElement, CategoryScale, LinearScale, PointElement } from 'chart.js';
-import { globalSettings, formatWeight, convertWeight, getWeightUnitLabel } from '@/utils/settings';
-
-ChartJS.register(Title, Tooltip, Legend, LineElement, CategoryScale, LinearScale, PointElement);
+import { Plus, Delete } from '@element-plus/icons-vue';
+import Chart from 'chart.js/auto';
 
 const supabase = inject('supabase');
-const currentPetId = ref(localStorage.getItem('currentPetId'));
+const globalSettings = inject('globalSettings');
 
 const weightRecords = ref([]);
-const selectedRecords = ref([]);
 const showDialog = ref(false);
-const isEditMode = ref(false);
-const currentRecord = ref({
-  id: null,
-  date: '',
-  weight: null,
-  notes: ''
-});
-const recordFormRef = ref(null);
+const isEditing = ref(false);
+const selectedRecords = ref([]);
+const currentPetId = ref(localStorage.getItem('currentPetId'));
+const formRef = ref(null);
+const weightChartRef = ref(null);
+const weightChart = ref(null);
 
-const chartData = computed(() => {
-  if (weightRecords.value.length < 1) {
-    return {
-      labels: [],
-      datasets: [
-        {
-          label: `体重 (${globalSettings.weightUnit})`,
-          backgroundColor: '#f87979',
-          borderColor: '#f87979',
-          data: [],
-          fill: false,
-          tension: 0.1
-        }
-      ]
-    };
-  }
-  // 图表需要数据按时间升序
-  const sortedRecords = [...weightRecords.value].sort((a, b) => new Date(a.date) - new Date(b.date));
-  return {
-    labels: sortedRecords.map(r => formatDate(r.date)),
-    datasets: [
-      {
-        label: `体重 (${globalSettings.weightUnit})`,
-        backgroundColor: '#409EFF', // Element Plus 主题色
-        borderColor: '#409EFF',
-        data: sortedRecords.map(r => convertWeight(r.weight / 1000, 'kg', globalSettings.weightUnit)),
-        fill: false,
-        tension: 0.1
-      }
-    ]
-  };
+// 体重单位显示
+const weightUnitDisplay = computed(() => {
+  return globalSettings.weightUnit === 'kg' ? 'kg' : 'g';
 });
 
-const chartOptions = ref({
-  responsive: true,
-  maintainAspectRatio: false,
-  scales: {
-    y: {
-      beginAtZero: false // 根据实际体重范围调整
-    }
-  },
-  plugins: {
-    legend: {
-      display: true
-    },
-    tooltip: {
-      mode: 'index',
-      intersect: false,
-    }
-  }
+// 最新体重记录
+const latestWeightRecord = computed(() => {
+  if (weightRecords.value.length === 0) return null;
+  return weightRecords.value[0]; // 已按日期降序排序，第一条是最新的
 });
 
+// 最新体重值（带单位转换）
 const latestWeight = computed(() => {
-  if (weightRecords.value.length > 0) {
-    // 假设记录已按日期降序排列
-    return weightRecords.value[0];
-  }
-  return null;
+  if (!latestWeightRecord.value) return '-';
+  return formatWeight(latestWeightRecord.value.weight);
 });
 
+const weightForm = ref({
+  id: null,
+  weight: 0,
+  date: new Date().toISOString().slice(0, 19).replace('T', ' '), // 当前日期时间
+  notes: '',
+});
+
+const rules = {
+  weight: [
+    { required: true, message: '请输入体重', trigger: 'blur' },
+    { type: 'number', min: 0.1, message: '体重必须大于0', trigger: 'blur' }
+  ],
+  date: [
+    { required: true, message: '请选择日期', trigger: 'change' }
+  ]
+};
+
+// 格式化日期
 const formatDate = (dateStr) => {
-  if (!dateStr) return '';
-  return new Date(dateStr).toLocaleDateString();
+  if (!dateStr) return '-';
+  const date = new Date(dateStr);
+  return date.toLocaleDateString();
+};
+
+// 格式化完整日期时间（用于悬浮显示）
+const formatFullDateTime = (dateStr) => {
+  if (!dateStr) return '-';
+  const date = new Date(dateStr);
+  return date.toLocaleString(); // 显示完整的日期和时间
+};
+
+// 格式化体重（根据全局设置转换单位）
+const formatWeight = (weight) => {
+  if (weight === undefined || weight === null) return '-';
+  
+  // 根据全局设置的单位进行转换
+  if (globalSettings.weightUnit === 'kg') {
+    // 如果体重存储为克，转换为千克
+    if (weight > 1000) {
+      return (weight / 1000).toFixed(1);
+    }
+    // 已经是千克
+    return weight.toFixed(1);
+  } else {
+    // 显示为克，如果存储为千克则转换
+    if (weight < 1000) {
+      return Math.round(weight);
+    }
+    // 已经是克
+    return weight;
+  }
 };
 
 const fetchWeightRecords = async () => {
@@ -359,7 +360,7 @@ onMounted(() => {
   window.addEventListener('currentPetChanged', handleCurrentPetChanged);
 });
 
-import { onBeforeUnmount } from 'vue';
+// 删除重复导入的onBeforeUnmount
 onBeforeUnmount(() => {
   window.removeEventListener('currentPetChanged', handleCurrentPetChanged);
 });

@@ -47,15 +47,18 @@
           </template>
         </el-table-column>
         <el-table-column prop="description" label="描述" show-overflow-tooltip />
-        <el-table-column prop="completed" label="状态" width="80">
+        <el-table-column prop="is_completed" label="状态" width="80">
           <template #default="scope">
-            <el-tag :type="scope.row.completed ? 'success' : 'warning'">
-              {{ scope.row.completed ? '已完成' : '待处理' }}
+            <el-tag :type="scope.row.is_completed ? 'success' : 'warning'">
+              {{ scope.row.is_completed ? '已完成' : '待处理' }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="150">
+        <el-table-column label="操作" width="200">
           <template #default="scope">
+            <el-button size="small" @click="toggleReminderStatus(scope.row)" :type="scope.row.is_completed ? 'info' : 'success'">
+              {{ scope.row.is_completed ? '标记未完成' : '标记完成' }}
+            </el-button>
             <el-button size="small" @click="editReminder(scope.row)">编辑</el-button>
             <el-button size="small" type="danger" @click="deleteReminder(scope.row.id)">删除</el-button>
           </template>
@@ -317,18 +320,22 @@ const deleteReminder = async (id) => {
 
 const toggleReminderStatus = async (reminder) => {
   try {
+    const newStatus = !reminder.is_completed;
     const { error } = await supabase
       .from('reminders')
-      .update({ is_completed: reminder.is_completed })
+      .update({ is_completed: newStatus })
       .eq('id', reminder.id);
     if (error) throw error;
-    ElMessage.success(`提醒状态已更新为: ${reminder.is_completed ? '已完成' : '未完成'}`);
-    // No need to call fetchReminders if only status changed and UI reflects it
+    
+    // 更新本地数据
+    reminder.is_completed = newStatus;
+    ElMessage.success(`提醒状态已更新为: ${newStatus ? '已完成' : '未完成'}`);
+    
+    // 触发首页数据刷新
+    window.dispatchEvent(new CustomEvent('reminderStatusChanged'));
   } catch (error) {
     console.error('更新提醒状态失败:', error.message);
     ElMessage.error('更新提醒状态失败: ' + error.message);
-    // Revert UI change on error
-    reminder.is_completed = !reminder.is_completed;
   }
 };
 

@@ -137,6 +137,21 @@ CREATE TABLE IF NOT EXISTS public.reminders (
 );
 ALTER TABLE public.reminders ENABLE ROW LEVEL SECURITY;
 
+-- 创建花费记录表
+CREATE TABLE IF NOT EXISTS public.expense_records (
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    pet_id UUID REFERENCES public.pets(id) ON DELETE CASCADE,
+    category TEXT NOT NULL, -- 花费类别，例如：食物、医疗、玩具、美容等
+    amount DECIMAL(10,2) NOT NULL, -- 花费金额
+    currency TEXT DEFAULT 'CNY', -- 货币类型
+    date DATE NOT NULL DEFAULT CURRENT_DATE, -- 花费日期
+    description TEXT, -- 花费描述
+    notes TEXT, -- 备注
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+ALTER TABLE public.expense_records ENABLE ROW LEVEL SECURITY;
+
 -- 创建宠物照片表的RLS策略
 -- 用户只能查看自己宠物的照片
 DROP POLICY IF EXISTS "Users can view own pet photos" ON public.photos;
@@ -272,6 +287,51 @@ CREATE POLICY "Users can delete own pet reminders" ON public.reminders
         )
     );
 
+-- 创建花费记录表的RLS策略
+-- 用户只能查看自己宠物的花费记录
+DROP POLICY IF EXISTS "Users can view own pet expense records" ON public.expense_records;
+CREATE POLICY "Users can view own pet expense records" ON public.expense_records
+    FOR SELECT USING (
+        EXISTS (
+            SELECT 1 FROM public.pets
+            WHERE pets.id = expense_records.pet_id
+            AND pets.user_id = auth.uid()
+        )
+    );
+
+-- 用户只能为自己的宠物添加花费记录
+DROP POLICY IF EXISTS "Users can insert expense records for own pets" ON public.expense_records;
+CREATE POLICY "Users can insert expense records for own pets" ON public.expense_records
+    FOR INSERT WITH CHECK (
+        EXISTS (
+            SELECT 1 FROM public.pets
+            WHERE pets.id = expense_records.pet_id
+            AND pets.user_id = auth.uid()
+        )
+    );
+
+-- 用户只能更新自己宠物的花费记录
+DROP POLICY IF EXISTS "Users can update own pet expense records" ON public.expense_records;
+CREATE POLICY "Users can update own pet expense records" ON public.expense_records
+    FOR UPDATE USING (
+        EXISTS (
+            SELECT 1 FROM public.pets
+            WHERE pets.id = expense_records.pet_id
+            AND pets.user_id = auth.uid()
+        )
+    );
+
+-- 用户只能删除自己宠物的花费记录
+DROP POLICY IF EXISTS "Users can delete own pet expense records" ON public.expense_records;
+CREATE POLICY "Users can delete own pet expense records" ON public.expense_records
+    FOR DELETE USING (
+        EXISTS (
+            SELECT 1 FROM public.pets
+            WHERE pets.id = expense_records.pet_id
+            AND pets.user_id = auth.uid()
+        )
+    );
+
 -- 创建存储桶用于宠物头像 (如果不存在)
 -- 注意：这需要在Supabase Storage中手动创建，或者使用Supabase客户端代码创建
 -- INSERT INTO storage.buckets (id, name, public) VALUES ('pet-media', 'pet-media', true);
@@ -319,6 +379,13 @@ CREATE TRIGGER update_reminders_updated_at
     FOR EACH ROW
     EXECUTE FUNCTION update_updated_at_column();
 
+-- 为expense_records表创建更新时间戳的触发器
+DROP TRIGGER IF EXISTS update_expense_records_updated_at ON public.expense_records;
+CREATE TRIGGER update_expense_records_updated_at
+    BEFORE UPDATE ON public.expense_records
+    FOR EACH ROW
+    EXECUTE FUNCTION update_updated_at_column();
+
 -- 创建索引以提高查询性能
 CREATE INDEX IF NOT EXISTS idx_pets_user_id ON public.pets(user_id);
 CREATE INDEX IF NOT EXISTS idx_weight_records_pet_id ON public.weight_records(pet_id);
@@ -329,6 +396,9 @@ CREATE INDEX IF NOT EXISTS idx_health_records_pet_id ON public.health_records(pe
 CREATE INDEX IF NOT EXISTS idx_health_records_date ON public.health_records(date);
 CREATE INDEX IF NOT EXISTS idx_reminders_pet_id ON public.reminders(pet_id);
 CREATE INDEX IF NOT EXISTS idx_reminders_due_date ON public.reminders(due_date);
+CREATE INDEX IF NOT EXISTS idx_expense_records_pet_id ON public.expense_records(pet_id);
+CREATE INDEX IF NOT EXISTS idx_expense_records_date ON public.expense_records(date);
+CREATE INDEX IF NOT EXISTS idx_expense_records_category ON public.expense_records(category);
 
 -- 完成提示
 -- 执行完成后，您的数据库将包含以下表：
@@ -337,4 +407,5 @@ CREATE INDEX IF NOT EXISTS idx_reminders_due_date ON public.reminders(due_date);
 -- 3. photos - 宠物照片表
 -- 4. health_records - 健康记录表
 -- 5. reminders - 提醒事项表
+-- 6. expense_records - 花费记录表
 -- 以及相应的RLS策略确保数据安全

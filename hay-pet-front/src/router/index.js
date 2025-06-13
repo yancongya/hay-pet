@@ -39,11 +39,11 @@ const routes = [
     name: 'WeightTracking',
     component: WeightTrackingView,
   },
-  // {
-  //   path: '/expense-tracking',
-  //   name: 'ExpenseTracking',
-  //   component: ExpenseTrackingView,
-  // },
+  {
+    path: '/expense-tracking',
+    name: 'ExpenseTracking',
+    component: () => import('../views/ExpenseTrackingView.vue')
+  },
   {
     path: '/settings',
     name: 'Settings',

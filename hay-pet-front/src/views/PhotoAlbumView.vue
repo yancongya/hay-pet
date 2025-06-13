@@ -25,34 +25,49 @@
         </el-button>
       </div>
 
-      <el-row :gutter="20" v-if="photos.length > 0">
-        <el-col :xs="24" :sm="12" :md="8" :lg="6" v-for="photo in photos" :key="photo.id" style="margin-bottom: 20px;">
-          <el-card :body-style="{ padding: '0px' }">
-            <div class="photo-header">
-              <el-checkbox-group v-model="selectedPhotos">
-                <el-checkbox 
-                  :value="photo.id"
-                  class="photo-checkbox"
-                />
-              </el-checkbox-group>
-            </div>
-            <el-image :src="photo.url" class="image" style="width: 100%; height: 200px; display: block;" fit="cover" :preview-src-list="[photo.url]">
-              <template #error>
-                <div class="image-slot" style="display: flex; justify-content: center; align-items: center; width: 100%; height: 100%; background: #f5f7fa; color: #909399;">
-                  加载失败
-                </div>
-              </template>
-            </el-image>
-            <div style="padding: 14px;">
-              <span>{{ photo.name || '无描述' }}</span>
-              <div class="bottom clearfix" style="margin-top: 10px; display: flex; justify-content: space-between; align-items: center;">
-                <time class="time" style="font-size: 12px; color: #999;" :title="formatFullDateTime(photo.created_at)">{{ photo.date }}</time>
-                <el-button type="danger" text class="button" @click="deletePhoto(photo)">删除</el-button>
+      <!-- 按日期分组垂直排列照片 -->
+      <div v-if="groupedPhotos.length > 0" class="photo-timeline">
+        <div v-for="(group, index) in groupedPhotos" :key="index" class="date-group">
+          <div class="date-header">{{ group.date }}</div>
+          <div class="photos-container">
+            <el-card 
+              v-for="photo in group.photos" 
+              :key="photo.id" 
+              :body-style="{ padding: '0px' }" 
+              class="photo-card"
+            >
+              <div class="photo-header">
+                <el-checkbox-group v-model="selectedPhotos">
+                  <el-checkbox 
+                    :value="photo.id"
+                    class="photo-checkbox"
+                  />
+                </el-checkbox-group>
               </div>
-            </div>
-          </el-card>
-        </el-col>
-      </el-row>
+              <el-image 
+                :src="photo.url" 
+                class="image" 
+                style="width: 100%; height: 200px; display: block;" 
+                fit="cover" 
+                :preview-src-list="[photo.url]"
+              >
+                <template #error>
+                  <div class="image-slot" style="display: flex; justify-content: center; align-items: center; width: 100%; height: 100%; background: #f5f7fa; color: #909399;">
+                    加载失败
+                  </div>
+                </template>
+              </el-image>
+              <div style="padding: 14px;">
+                <span>{{ photo.name || '无描述' }}</span>
+                <div class="bottom clearfix" style="margin-top: 10px; display: flex; justify-content: space-between; align-items: center;">
+                  <time class="time" style="font-size: 12px; color: #999;" :title="formatFullDateTime(photo.created_at)">{{ formatTime(photo.created_at) }}</time>
+                  <el-button type="danger" text class="button" @click="deletePhoto(photo)">删除</el-button>
+                </div>
+              </div>
+            </el-card>
+          </div>
+        </div>
+      </div>
       <el-empty v-else description="还没有照片，快去上传吧！"></el-empty>
 
       <el-dialog v-model="showUploadDialog" title="上传新照片" width="500px" @closed="resetNewPhotoForm">
@@ -122,9 +137,38 @@ const formatFullDateTime = (dateStr) => {
   return date.toLocaleString(); // 显示完整的日期和时间
 };
 
+// 格式化时间（仅显示时间部分）
+const formatTime = (dateStr) => {
+  if (!dateStr) return '';
+  const date = new Date(dateStr);
+  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+};
+
 // 计算属性：是否全选
 const isAllSelected = computed(() => {
   return photos.value.length > 0 && selectedPhotos.value.length === photos.value.length;
+});
+
+// 计算属性：按日期分组的照片
+const groupedPhotos = computed(() => {
+  const groups = {};
+  
+  // 按日期分组照片
+  photos.value.forEach(photo => {
+    const dateKey = formatDate(photo.created_at);
+    if (!groups[dateKey]) {
+      groups[dateKey] = [];
+    }
+    groups[dateKey].push(photo);
+  });
+  
+  // 转换为数组并按日期降序排序
+  return Object.keys(groups)
+    .sort((a, b) => new Date(b) - new Date(a))
+    .map(date => ({
+      date,
+      photos: groups[date]
+    }));
 });
 
 // 切换全选状态
@@ -382,11 +426,33 @@ onBeforeUnmount(() => {
   margin: 0;
 }
 
-.photo-grid {
+/* 时间线样式 */
+.photo-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+}
+
+.date-group {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.date-header {
+  font-size: 18px;
+  font-weight: bold;
+  padding: 10px 0;
+  border-bottom: 1px solid #ebeef5;
+  margin-bottom: 10px;
+}
+
+.photos-container {
   display: flex;
   flex-wrap: wrap;
   gap: 20px;
 }
+
 .photo-card {
   width: 300px;
   position: relative;
@@ -396,57 +462,5 @@ onBeforeUnmount(() => {
 .photo-card:hover {
   transform: translateY(-2px);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-}
-
-.photo-image {
-  cursor: pointer;
-  transition: opacity 0.3s ease;
-}
-
-.photo-image:hover {
-  opacity: 0.8;
-}
-
-.image {
-  width: 100%;
-  display: block;
-  height: 200px; /* 固定高度，可根据需要调整 */
-  object-fit: cover; /* 保持图片比例并填充 */
-}
-
-.photo-info {
-  padding: 12px;
-}
-
-.photo-caption {
-  margin: 0 0 8px 0;
-  font-weight: 500;
-  color: #303133;
-}
-
-.photo-date {
-  margin: 0 0 12px 0;
-  font-size: 12px;
-  color: #909399;
-  cursor: help;
-}
-
-.time {
-  font-size: 12px;
-  color: #999;
-}
-.bottom {
-  margin-top: 13px;
-  line-height: 12px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.button {
-  padding: 0;
-  min-height: auto;
-}
-.dialog-footer button:first-child {
-  margin-right: 10px;
 }
 </style>

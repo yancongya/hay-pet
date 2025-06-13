@@ -269,6 +269,8 @@ onMounted(() => {
     window.addEventListener('currentPetChanged', loadDataForCurrentPet);
     // 监听体重更新事件
     window.addEventListener('weightUpdated', loadDataForCurrentPet);
+    // 监听提醒状态变化事件
+    window.addEventListener('reminderStatusChanged', loadDataForCurrentPet);
 });
 
 // 组件卸载时移除监听器
@@ -276,6 +278,7 @@ import { onBeforeUnmount } from 'vue';
 onBeforeUnmount(() => {
   window.removeEventListener('currentPetChanged', loadDataForCurrentPet);
   window.removeEventListener('weightUpdated', loadDataForCurrentPet);
+  window.removeEventListener('reminderStatusChanged', loadDataForCurrentPet);
 });
 
 // 如果直接通过路由进入，也尝试加载

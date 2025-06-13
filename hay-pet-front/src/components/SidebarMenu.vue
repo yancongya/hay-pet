@@ -63,12 +63,12 @@
             <span>体重追踪</span>
           </el-menu-item>
         </router-link>
-        <!-- <router-link to="/expense-tracking" custom v-slot="{ navigate, isActive }">
+        <router-link to="/expense-tracking" custom v-slot="{ navigate, isActive }">
           <el-menu-item index="/expense-tracking" @click="navigate" :class="{ 'is-active': isActive }">
-            <el-icon><icon-money /></el-icon>
+            <el-icon><IconMoney /></el-icon>
             <span>花费记录</span>
           </el-menu-item>
-        </router-link> -->
+        </router-link>
         <router-link to="/settings" custom v-slot="{ navigate, isActive }">
           <el-menu-item index="/settings" @click="navigate" :class="{ 'is-active': isActive }">
             <el-icon><IconSetting /></el-icon>
