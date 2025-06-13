@@ -1,57 +1,17 @@
 <template>
   <div id="app">
-    <el-container style="height: 100vh;">
+    <el-container>
       <!-- 顶部导航栏 -->
-      <el-header class="top-navigation">
+      <el-header class="top-navigation" style="background: transparent; height: auto; padding: 10px 24px; box-shadow: none;">
         <!-- 左侧：菜单按钮和Logo -->
-        <div class="nav-left">
-          <el-button 
-            v-if="user" 
-            :icon="Menu" 
-            @click="toggleSidebar" 
-            circle 
-            class="menu-button"
-          />
-          <h1 class="app-title">🐾 Hay!Pet</h1>
-        </div>
-        
-        <!-- 中间：当前宠物信息 -->
-        <div class="nav-center" v-if="user && currentPet">
-          <div class="current-pet-info" @click="showPetSwitcher = true">
-            <el-avatar :size="32" class="pet-avatar">
-              {{ currentPet.name.charAt(0) }}
-            </el-avatar>
-            <span class="pet-name">{{ currentPet.name }}</span>
-            <el-icon class="dropdown-icon"><ArrowDown /></el-icon>
+        <div class="nav-left" style="width: 100%; display: flex; justify-content: center;">
+          <div class="logo-container" @click="refreshPage" style="cursor: pointer; user-select: none;">
+            <img src="./public/logo.png" alt="Hay!Pet Logo" class="logo-image" />
+            <h1 class="app-title" style="font-size: 24px; color: #333; margin: 0 0 0 10px;">Hay!Pet</h1>
           </div>
         </div>
         
-        <!-- 右侧：用户信息 -->
-        <div class="nav-right">
-          <div class="user-info" v-if="user">
-            <el-dropdown>
-              <span class="user-dropdown">
-                {{ user.email }}
-                <el-icon class="el-icon--right"><ArrowDown /></el-icon>
-              </span>
-              <template #dropdown>
-                <el-dropdown-menu>
-                  <el-dropdown-item @click="$router.push('/settings')">
-                    <el-icon><Setting /></el-icon>
-                    设置
-                  </el-dropdown-item>
-                  <el-dropdown-item divided @click="signOut">
-                    <el-icon><Switch /></el-icon>
-                    退出登录
-                  </el-dropdown-item>
-                </el-dropdown-menu>
-              </template>
-            </el-dropdown>
-          </div>
-          <div v-else>
-            <el-button @click="showLogin = true" type="primary">登录</el-button>
-          </div>
-        </div>
+        <!-- 中间和右侧元素隐藏，只保留标题logo -->
       </el-header>
       
       <!-- 主要内容区域 -->
@@ -77,28 +37,58 @@
             <router-view></router-view> <!-- 路由出口 -->
           </div>
           
-          <!-- 未登录提示 -->
-          <div v-else class="welcome">
-            <h2>欢迎使用 Hay!Pet</h2>
-            <p>记录您宠物的成长点滴</p>
-            
-            <!-- Supabase配置提示 -->
-            <el-alert
-              v-if="!isSupabaseConfigured"
-              title="配置提示"
-              type="warning"
-              :closable="false"
-              style="margin: 20px 0;"
-            >
-              <p>请先配置Supabase连接信息：</p>
-              <ol style="margin: 10px 0; padding-left: 20px;">
-                <li>复制 <code>.env.example</code> 文件为 <code>.env</code></li>
-                <li>在 <code>.env</code> 文件中填入您的Supabase项目URL和API密钥</li>
-              </ol>
-              <p>当前运行在模拟模式下，数据不会被保存。</p>
-            </el-alert>
-            
-            <el-button @click="showLogin = true" type="primary" size="large">开始使用</el-button>
+          <!-- 未登录欢迎页面 -->
+          <div v-else class="welcome-container">
+            <div class="welcome-card">
+              <!-- 品牌标识 -->
+              <div class="brand-section">
+                <div class="brand-icon">
+                  <div class="paw-icon">🐾</div>
+                </div>
+                <h1 class="brand-title">Hay!Pet</h1>
+                <p class="brand-subtitle">记录您宠物的成长点滴</p>
+              </div>
+              
+              <!-- 主要内容 -->
+              <div class="welcome-content">
+                <h2 class="welcome-title">欢迎回来！</h2>
+                <p class="welcome-description">
+                  开始记录您毛茸茸朋友的美好时光<br>
+                  健康追踪 · 成长记录 · 美好回忆
+                </p>
+                
+                <!-- 配置提示（如果需要） -->
+                <div v-if="!isSupabaseConfigured" class="config-notice">
+                  <div class="notice-icon">⚠️</div>
+                  <div class="notice-content">
+                    <h4>配置提示</h4>
+                    <p>请先配置Supabase连接信息以保存数据</p>
+                    <details class="config-details">
+                      <summary>查看配置步骤</summary>
+                      <ol>
+                        <li>复制 <code>.env.example</code> 文件为 <code>.env</code></li>
+                        <li>在 <code>.env</code> 文件中填入您的Supabase项目信息</li>
+                      </ol>
+                    </details>
+                  </div>
+                </div>
+                
+                <!-- 行动按钮 -->
+                <div class="action-section">
+                  <el-button 
+                    @click="showLogin = true" 
+                    type="primary" 
+                    size="large"
+                    class="start-button"
+                  >
+                    <span>开始使用</span>
+                    <el-icon class="button-icon"><ArrowRight /></el-icon>
+                  </el-button>
+                </div>
+              </div>
+              
+              <!-- 装饰元素已移除 -->
+            </div>
           </div>
         </el-main>
       </el-container>
@@ -144,7 +134,8 @@ import {
   Setting, 
   Switch, 
   Check, 
-  Plus 
+  Plus,
+  ArrowRight 
 } from '@element-plus/icons-vue'
 
 export default {
@@ -285,6 +276,11 @@ export default {
       window.addEventListener('petsUpdated', fetchPets)
     })
     
+    // 刷新页面方法
+    const refreshPage = () => {
+      window.location.reload()
+    }
+
     return {
       user,
       showLogin,
@@ -300,6 +296,7 @@ export default {
       openAddPetDialog,
       signOut,
       handleLoginSuccess,
+      refreshPage,
       // 图标
       Menu,
       ArrowDown,
@@ -315,78 +312,102 @@ export default {
 <style scoped>
 /* 顶部导航栏样式 */
 .top-navigation {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: white;
+  background: transparent;
+  color: #333;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0 20px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  padding: 0 24px;
   z-index: 1000;
+  position: relative;
+  overflow: hidden;
 }
+
+/* 移除装饰性伪元素 */
 
 .nav-left {
   display: flex;
   align-items: center;
-  gap: 15px;
+  gap: 16px;
+  position: relative;
+  z-index: 1;
 }
 
 .menu-button {
-  background: rgba(255, 255, 255, 0.2);
+  background: transparent;
   border: none;
-  color: white;
+  color: #333;
+  transition: all 0.3s ease;
 }
 
 .menu-button:hover {
-  background: rgba(255, 255, 255, 0.3);
+  transform: scale(1.05);
 }
 
 .app-title {
   margin: 0;
-  font-size: 20px;
-  font-weight: 600;
+  font-size: 22px;
+  font-weight: 700;
+  color: #333;
 }
 
 .nav-center {
   flex: 1;
   display: flex;
   justify-content: center;
+  position: relative;
+  z-index: 1;
 }
 
 .current-pet-info {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 16px;
-  background: rgba(255, 255, 255, 0.15);
-  border-radius: 20px;
+  gap: 10px;
+  padding: 8px 12px;
+  background: transparent;
+  border-radius: 4px;
   cursor: pointer;
   transition: all 0.3s ease;
+  border: 1px solid #ddd;
 }
 
 .current-pet-info:hover {
-  background: rgba(255, 255, 255, 0.25);
+  background: rgba(0, 0, 0, 0.05);
+  transform: translateY(-1px);
 }
 
 .pet-avatar {
-  background: rgba(255, 255, 255, 0.3);
-  color: white;
+  background: #f0f0f0;
+  color: #333;
   font-weight: bold;
+  border: 1px solid #ddd;
+  transition: all 0.3s ease;
+}
+
+.current-pet-info:hover .pet-avatar {
+  transform: scale(1.05);
 }
 
 .pet-name {
-  font-weight: 500;
-  font-size: 14px;
+  font-weight: 600;
+  font-size: 15px;
+  color: #333;
 }
 
 .dropdown-icon {
-  font-size: 12px;
+  font-size: 14px;
   transition: transform 0.3s ease;
+}
+
+.current-pet-info:hover .dropdown-icon {
+  transform: rotate(180deg);
 }
 
 .nav-right {
   display: flex;
   align-items: center;
+  position: relative;
+  z-index: 1;
 }
 
 .user-dropdown {
@@ -394,12 +415,30 @@ export default {
   align-items: center;
   cursor: pointer;
   padding: 8px 12px;
-  border-radius: 6px;
-  transition: background-color 0.3s ease;
+  border-radius: 4px;
+  transition: all 0.3s ease;
+  color: #333;
 }
 
 .user-dropdown:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(0, 0, 0, 0.05);
+  transform: translateY(-1px);
+}
+
+/* 登录按钮样式简化 */
+.nav-right .el-button {
+  background: transparent;
+  border: 1px solid #333;
+  color: #333;
+  font-weight: 600;
+  padding: 8px 16px;
+  border-radius: 4px;
+  transition: all 0.3s ease;
+}
+
+.nav-right .el-button:hover {
+  background: rgba(0, 0, 0, 0.05);
+  transform: translateY(-1px);
 }
 
 /* 主容器样式 */
@@ -419,8 +458,8 @@ export default {
 
 /* 主内容区样式 */
 .main-content {
-  padding: 20px;
-  background-color: #f8f9fa;
+  padding: 0;
+  background-color: transparent;
   transition: all 0.3s ease;
   overflow-y: auto;
 }
@@ -429,26 +468,243 @@ export default {
   width: 100%;
 }
 
-/* 欢迎页面样式 */
-.welcome {
-  text-align: center;
-  padding: 80px 20px;
-  max-width: 600px;
-  margin: 0 auto;
+/* 简约清新欢迎页面样式 */
+.welcome-container {
+  min-height: calc(100vh - 60px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: linear-gradient(135deg, 
+    #f8fafc 0%, 
+    #e2e8f0 25%, 
+    #cbd5e1 50%, 
+    #94a3b8 75%, 
+    #64748b 100%);
+  background-size: 200% 200%;
+  animation: gentleShift 20s ease infinite;
+  position: relative;
+  overflow: hidden;
 }
 
-.welcome h2 {
-  color: #409EFF;
-  margin-bottom: 15px;
+@keyframes gentleShift {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+.welcome-card {
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(10px);
+  border-radius: 20px;
+  padding: 48px 40px;
+  max-width: 480px;
+  width: 100%;
+  text-align: center;
+  box-shadow: 
+    0 10px 25px rgba(0, 0, 0, 0.05),
+    0 4px 10px rgba(0, 0, 0, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  position: relative;
+  animation: gentleFloat 8s ease-in-out infinite;
+  transform-style: preserve-3d;
+}
+
+@keyframes gentleFloat {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-5px); }
+}
+
+/* 品牌标识区域 */
+.brand-section {
+  margin-bottom: 32px;
+}
+
+.brand-icon {
+  margin-bottom: 16px;
+}
+
+.paw-icon {
+  font-size: 48px;
+  display: inline-block;
+  animation: pawBounce 2s ease-in-out infinite;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.1));
+}
+
+@keyframes pawBounce {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  50% { transform: scale(1.1) rotate(5deg); }
+}
+
+.brand-title {
+  font-size: 36px;
+  font-weight: 700;
+  background: linear-gradient(135deg, #0ea5e9, #06b6d4);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin: 0 0 8px 0;
+  letter-spacing: -0.5px;
+}
+
+.brand-subtitle {
+  color: #64748b;
+  font-size: 16px;
+  margin: 0;
+  font-weight: 500;
+}
+
+/* 欢迎内容区域 */
+.welcome-content {
+  margin-bottom: 24px;
+}
+
+.welcome-title {
   font-size: 28px;
+  font-weight: 600;
+  color: #374151;
+  margin: 0 0 16px 0;
+  letter-spacing: -0.3px;
+}
+
+.welcome-description {
+  color: #64748b;
+  font-size: 16px;
+  line-height: 1.6;
+  margin: 0 0 32px 0;
+  font-weight: 400;
+}
+
+/* 配置提示样式 */
+.config-notice {
+  background: linear-gradient(135deg, #fef7ed, #fed7aa);
+  border: 1px solid #fb923c;
+  border-radius: 12px;
+  padding: 20px;
+  margin: 24px 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  text-align: left;
+}
+
+.notice-icon {
+  font-size: 20px;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.notice-content h4 {
+  margin: 0 0 8px 0;
+  color: #c2410c;
+  font-size: 16px;
   font-weight: 600;
 }
 
-.welcome p {
-  color: #666;
-  margin-bottom: 40px;
+.notice-content p {
+  margin: 0 0 12px 0;
+  color: #c2410c;
+  font-size: 14px;
+}
+
+.config-details {
+  margin-top: 8px;
+}
+
+.config-details summary {
+  color: #c2410c;
+  font-size: 14px;
+  cursor: pointer;
+  font-weight: 500;
+  margin-bottom: 8px;
+}
+
+.config-details ol {
+  margin: 8px 0 0 0;
+  padding-left: 20px;
+  color: #c2410c;
+  font-size: 13px;
+}
+
+.config-details code {
+  background: rgba(194, 65, 12, 0.1);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-family: 'Monaco', 'Menlo', monospace;
+}
+
+/* 行动按钮区域 */
+.action-section {
+  margin-top: 32px;
+}
+
+.start-button {
+  background: linear-gradient(135deg, #0ea5e9, #06b6d4);
+  border: none;
+  border-radius: 12px;
+  padding: 16px 32px;
   font-size: 16px;
-  line-height: 1.6;
+  font-weight: 600;
+  color: white;
+  box-shadow: 
+    0 4px 12px rgba(14, 165, 233, 0.2),
+    0 2px 6px rgba(14, 165, 233, 0.15);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  overflow: hidden;
+}
+
+.start-button::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+  transition: left 0.5s;
+}
+
+.start-button:hover::before {
+  left: 100%;
+}
+
+.start-button:hover {
+  transform: translateY(-2px) scale(1.02);
+  box-shadow: 
+    0 6px 16px rgba(14, 165, 233, 0.25),
+    0 3px 8px rgba(14, 165, 233, 0.2);
+}
+
+.start-button:active {
+  transform: translateY(0) scale(0.98);
+}
+
+.button-icon {
+  margin-left: 8px;
+  transition: transform 0.3s ease;
+}
+
+.start-button:hover .button-icon {
+  transform: translateX(4px);
+}
+
+/* Logo样式 */
+.logo-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.logo-image {
+  height: 32px;
+  width: auto;
+  object-fit: contain;
+  transition: transform 0.3s ease;
+}
+
+.logo-container:hover .logo-image {
+  transform: scale(1.05);
 }
 
 /* 宠物切换对话框样式 */
@@ -549,12 +805,38 @@ export default {
     padding: 15px;
   }
   
-  .welcome {
-    padding: 40px 15px;
+  /* 欢迎页面移动端适配 */
+  .welcome-container {
+    padding: 15px;
+    min-height: calc(100vh - 60px);
   }
   
-  .welcome h2 {
+  .welcome-card {
+    padding: 32px 24px;
+    border-radius: 20px;
+    max-width: 100%;
+  }
+  
+  .brand-title {
+    font-size: 28px;
+  }
+  
+  .welcome-title {
     font-size: 24px;
+  }
+  
+  .paw-icon {
+    font-size: 40px;
+  }
+  
+  .start-button {
+    padding: 14px 28px;
+    font-size: 15px;
+  }
+  
+  .config-notice {
+    padding: 16px;
+    margin: 20px 0;
   }
 }
 
@@ -569,6 +851,46 @@ export default {
   
   .main-content {
     padding: 10px;
+  }
+  
+  /* 小屏幕欢迎页面优化 */
+  .welcome-container {
+    padding: 10px;
+  }
+  
+  .welcome-card {
+    padding: 24px 20px;
+    border-radius: 16px;
+  }
+  
+  .brand-title {
+    font-size: 24px;
+  }
+  
+  .welcome-title {
+    font-size: 20px;
+  }
+  
+  .welcome-description {
+    font-size: 14px;
+  }
+  
+  .brand-subtitle {
+    font-size: 14px;
+  }
+  
+  .paw-icon {
+    font-size: 36px;
+  }
+  
+  .start-button {
+    padding: 12px 24px;
+    font-size: 14px;
+    width: 100%;
+  }
+  
+  .floating-element {
+    font-size: 20px;
   }
 }
 </style>

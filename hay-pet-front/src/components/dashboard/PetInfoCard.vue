@@ -99,8 +99,26 @@ function formatWeightDisplay(weight: number | null): string {
 </script>
 
 <style scoped>
+/* 卡片整体样式 */
 .dashboard-card {
-  margin-bottom: 20px;
+  background: linear-gradient(135deg, #ffffff 0%, #f8f9ff 100%);
+  border: none;
+  border-radius: 20px;
+  overflow: hidden;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
+}
+
+.dashboard-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.12);
+}
+
+/* 卡片头部样式 */
+:deep(.el-card__header) {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border: none;
+  padding: 20px 24px;
 }
 
 .card-header {
@@ -110,24 +128,62 @@ function formatWeightDisplay(weight: number | null): string {
 }
 
 .card-title {
-  font-size: 16px;
+  color: white;
+  font-size: 18px;
   font-weight: 600;
-  color: var(--el-text-color-primary);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+}
+
+.card-header .el-button {
+  background: rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  color: white;
+  border-radius: 10px;
+  transition: all 0.3s ease;
+  backdrop-filter: blur(10px);
+}
+
+.card-header .el-button:hover {
+  background: rgba(255, 255, 255, 0.25);
+  border-color: rgba(255, 255, 255, 0.5);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+
+/* 卡片内容样式 */
+:deep(.el-card__body) {
+  padding: 24px;
 }
 
 .pet-info-content {
-  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
 }
 
 .pet-avatar-section {
   display: flex;
   align-items: center;
   gap: 16px;
-  margin-bottom: 20px;
+  padding: 20px;
+  background: linear-gradient(135deg, #f0f4ff 0%, #e6f0ff 100%);
+  border-radius: 16px;
+  border: 1px solid rgba(102, 126, 234, 0.1);
 }
 
 .pet-avatar {
-  flex-shrink: 0;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  font-size: 32px;
+  font-weight: bold;
+  border: 3px solid rgba(255, 255, 255, 0.3);
+  box-shadow: 0 4px 16px rgba(102, 126, 234, 0.3);
+  transition: all 0.3s ease;
+}
+
+.pet-avatar:hover {
+  transform: scale(1.05);
+  box-shadow: 0 6px 24px rgba(102, 126, 234, 0.4);
 }
 
 .pet-basic-info {
@@ -135,54 +191,95 @@ function formatWeightDisplay(weight: number | null): string {
 }
 
 .pet-name {
-  margin: 0 0 4px 0;
-  font-size: 20px;
-  font-weight: 600;
-  color: var(--el-text-color-primary);
+  margin: 0 0 8px 0;
+  font-size: 24px;
+  font-weight: 700;
+  color: #2d3748;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
 }
 
 .pet-species {
   margin: 0;
-  color: var(--el-text-color-secondary);
-  font-size: 14px;
+  color: #718096;
+  font-size: 16px;
+  font-weight: 500;
 }
 
 .pet-details {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
 }
 
 .detail-item {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--el-border-color-lighter);
+  padding: 16px;
+  background: linear-gradient(135deg, #f7fafc 0%, #edf2f7 100%);
+  border-radius: 12px;
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  transition: all 0.3s ease;
+}
+
+.detail-item:hover {
+  background: linear-gradient(135deg, #e6f0ff 0%, #d6e8ff 100%);
+  border-color: rgba(102, 126, 234, 0.2);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
 }
 
 .detail-label {
-  color: var(--el-text-color-secondary);
+  font-weight: 600;
+  color: #4a5568;
   font-size: 14px;
 }
 
 .detail-value {
-  color: var(--el-text-color-primary);
   font-weight: 500;
-  font-size: 14px;
+  color: #2d3748;
+  font-size: 15px;
 }
 
+/* 空状态样式 */
 .no-pet-placeholder {
-  padding: 20px 0;
+  padding: 40px 20px;
+  text-align: center;
 }
 
+.no-pet-placeholder .el-button {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border: none;
+  border-radius: 12px;
+  padding: 12px 24px;
+  font-weight: 600;
+  transition: all 0.3s ease;
+}
+
+.no-pet-placeholder .el-button:hover {
+  background: linear-gradient(135deg, #5a6fd8 0%, #6a4190 100%);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+}
+
+/* 响应式设计 */
 @media (max-width: 768px) {
+  .pet-avatar-section {
+    flex-direction: column;
+    text-align: center;
+    gap: 12px;
+  }
+  
   .pet-details {
     grid-template-columns: 1fr;
   }
   
-  .pet-avatar-section {
+  .detail-item {
     flex-direction: column;
+    gap: 8px;
     text-align: center;
   }
 }
