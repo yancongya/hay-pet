@@ -3,6 +3,7 @@ import { createPinia } from 'pinia'
 import ElementPlus from 'element-plus'
 import 'element-plus/dist/index.css'
 import * as ElementPlusIconsVue from '@element-plus/icons-vue'
+import { MotionPlugin } from '@vueuse/motion'
 import './style.css'
 import App from './App.vue'
 import router from './router' // 导入路由
@@ -20,6 +21,9 @@ app.use(pinia)
 
 // 注册Element Plus
 app.use(ElementPlus)
+
+// 注册Motion插件
+app.use(MotionPlugin)
 
 // 全局注册所有图标
 for (const [key, component] of Object.entries(ElementPlusIconsVue)) {

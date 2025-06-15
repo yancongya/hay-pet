@@ -38,32 +38,32 @@
           </div>
           
           <!-- 未登录欢迎页面 -->
-          <div v-else class="welcome-container">
-            <div class="welcome-card">
+          <div v-else class="welcome-container" v-motion="{ initial: { opacity: 0 }, enter: { opacity: 1, transition: { duration: 500 } } }">
+            <div class="welcome-card" v-motion="{ initial: { opacity: 0, scale: 0.9 }, enter: { opacity: 1, scale: 1, transition: { duration: 500, ease: 'back.out(1.7)' } } }">
               <!-- 品牌标识 -->
-              <div class="brand-section">
-                <div class="brand-icon">
-                  <div class="paw-icon">🐾</div>
+              <div class="brand-section" v-motion="brandSectionMotion">
+                <div class="brand-icon" @mouseenter="animatePawIcon">
+                  <div class="paw-icon" ref="pawIconRef" v-motion="{ initial: { opacity: 0, scale: 0, rotate: -30 }, enter: { opacity: 1, scale: 1, rotate: 0, transition: { duration: 600, ease: 'elastic.out(1, 0.3)' } } }">🐾</div>
                 </div>
-                <h1 class="brand-title">Hay!Pet</h1>
-                <p class="brand-subtitle">记录您宠物的成长点滴</p>
+                <h1 class="brand-title animate__animated animate__fadeIn animate__faster">Hay!Pet</h1>
+                <p class="brand-subtitle animate__animated animate__fadeIn animate__faster">记录您宠物的成长点滴</p>
               </div>
               
               <!-- 主要内容 -->
-              <div class="welcome-content">
-                <h2 class="welcome-title">欢迎回来！</h2>
-                <p class="welcome-description">
+              <div class="welcome-content" v-motion="contentMotion">
+                <h2 class="welcome-title animate__animated animate__fadeInUp animate__faster">欢迎回来！</h2>
+                <p class="welcome-description animate__animated animate__fadeInUp animate__faster">
                   开始记录您毛茸茸朋友的美好时光<br>
                   健康追踪 · 成长记录 · 美好回忆
                 </p>
                 
                 <!-- 配置提示（如果需要） -->
-                <div v-if="!isSupabaseConfigured" class="config-notice">
-                  <div class="notice-icon">⚠️</div>
+                <div v-if="!isSupabaseConfigured" class="config-notice" v-motion="{ initial: { opacity: 0, y: 20 }, enter: { opacity: 1, y: 0, transition: { delay: 300, duration: 400 } } }">
+                  <div class="notice-icon animate__animated animate__pulse animate__infinite">⚠️</div>
                   <div class="notice-content">
-                    <h4>配置提示</h4>
-                    <p>请先配置Supabase连接信息以保存数据</p>
-                    <details class="config-details">
+                    <h4 class="animate__animated animate__fadeIn animate__faster">配置提示</h4>
+                    <p class="animate__animated animate__fadeIn animate__faster">请先配置Supabase连接信息以保存数据</p>
+                    <details class="config-details animate__animated animate__fadeIn animate__faster">
                       <summary>查看配置步骤</summary>
                       <ol>
                         <li>复制 <code>.env.example</code> 文件为 <code>.env</code></li>
@@ -74,12 +74,14 @@
                 </div>
                 
                 <!-- 行动按钮 -->
-                <div class="action-section">
+                <div class="action-section" v-motion="buttonMotion">
                   <el-button 
                     @click="showLogin = true" 
+                    @mouseenter="animateButton"
                     type="primary" 
                     size="large"
-                    class="start-button"
+                    class="start-button animate__animated animate__bounceIn animate__faster"
+                    ref="startButtonRef"
                   >
                     <span>开始使用</span>
                     <el-icon class="button-icon"><ArrowRight /></el-icon>
@@ -87,7 +89,12 @@
                 </div>
               </div>
               
-              <!-- 装饰元素已移除 -->
+              <!-- 添加背景动画元素 -->
+              <div class="animated-background">
+                <div class="bg-circle circle-1" v-motion="{ initial: { opacity: 0 }, enter: { opacity: 0.5, transition: { delay: 100, duration: 500 } } }"></div>
+                <div class="bg-circle circle-2" v-motion="{ initial: { opacity: 0 }, enter: { opacity: 0.5, transition: { delay: 200, duration: 500 } } }"></div>
+                <div class="bg-circle circle-3" v-motion="{ initial: { opacity: 0 }, enter: { opacity: 0.5, transition: { delay: 300, duration: 500 } } }"></div>
+              </div>
             </div>
           </div>
         </el-main>
@@ -128,6 +135,10 @@ import { ref, onMounted, computed, inject } from 'vue'
 import { useRouter } from 'vue-router'
 import Login from './components/Login.vue'
 import SidebarMenu from './components/SidebarMenu.vue'
+import { useMotion } from '@vueuse/motion'
+import { gsap } from 'gsap'
+import { CSSPlugin } from 'gsap/CSSPlugin'
+import 'animate.css'
 import { 
   Menu, 
   ArrowDown, 
@@ -137,6 +148,9 @@ import {
   Plus,
   ArrowRight 
 } from '@element-plus/icons-vue'
+
+// 注册GSAP插件 - 确保在所有import之后注册
+gsap.registerPlugin(CSSPlugin)
 
 export default {
   name: 'App',
@@ -281,6 +295,130 @@ export default {
       window.location.reload()
     }
 
+    // 动画相关引用和方法
+    const pawIconRef = ref(null)
+    const startButtonRef = ref(null)
+
+    // 品牌区域动画配置
+    const brandSectionMotion = {
+      initial: { opacity: 0, y: -20 },
+      enter: { 
+        opacity: 1, 
+        y: 0,
+        transition: { 
+          delay: 300,
+          duration: 800,
+          ease: 'ease-out'
+        }
+      }
+    }
+
+    // 内容区域动画配置
+    const contentMotion = {
+      initial: { opacity: 0, y: 20 },
+      enter: { 
+        opacity: 1, 
+        y: 0,
+        transition: { 
+          delay: 600,
+          duration: 800,
+          ease: 'ease-out'
+        }
+      }
+    }
+
+    // 按钮动画配置
+    const buttonMotion = {
+      initial: { opacity: 0, scale: 0.9 },
+      enter: { 
+        opacity: 1, 
+        scale: 1,
+        transition: { 
+          delay: 900,
+          duration: 600,
+          ease: 'back.out(1.7)'
+        }
+      }
+    }
+
+    // 爪子图标动画
+    const animatePawIcon = () => {
+      if (pawIconRef.value) {
+        gsap.to(pawIconRef.value, {
+          rotation: 15,
+          scale: 1.2,
+          duration: 0.5,
+          ease: 'elastic.out(1.2, 0.3)',
+          onComplete: () => {
+            gsap.to(pawIconRef.value, {
+              rotation: 0,
+              scale: 1,
+              duration: 0.5,
+              ease: 'elastic.out(1, 0.3)'
+            })
+          }
+        })
+      }
+    }
+
+    // 按钮悬停动画
+    const animateButton = () => {
+      if (startButtonRef.value) {
+        gsap.to(startButtonRef.value, {
+          scale: 1.05,
+          duration: 0.3,
+          ease: 'power2.out'
+        })
+
+        // 按钮恢复原状
+        try {
+          // 检查startButtonRef.value是否为DOM元素且有addEventListener方法
+          if (startButtonRef.value instanceof Element && typeof startButtonRef.value.addEventListener === 'function') {
+            startButtonRef.value.addEventListener('mouseleave', () => {
+              if (startButtonRef.value) {
+                gsap.to(startButtonRef.value, {
+                  scale: 1,
+                  duration: 0.3,
+                  ease: 'power2.out'
+                })
+              }
+            }, { once: true })
+          } else {
+            // 如果不是DOM元素，使用gsap的onComplete回调
+            setTimeout(() => {
+              if (startButtonRef.value) {
+                gsap.to(startButtonRef.value, {
+                  scale: 1,
+                  duration: 0.3,
+                  ease: 'power2.out'
+                })
+              }
+            }, 2000) // 2秒后自动恢复，模拟鼠标离开效果
+          }
+        } catch (error) {
+          console.warn('无法添加mouseleave事件监听器:', error)
+        }
+      }
+    }
+
+    // 初始化背景圆圈动画
+    onMounted(() => {
+      // 背景圆圈动画
+      const circles = document.querySelectorAll('.bg-circle')
+      if (circles.length) {
+        gsap.to(circles, {
+          x: 'random(-20, 20)',
+          y: 'random(-20, 20)',
+          scale: 'random(0.8, 1.2)',
+          duration: 'random(10, 20)',
+          ease: 'sine.inOut',
+          repeat: -1,
+          yoyo: true,
+          stagger: 2,
+        })
+      }
+    })
+
     return {
       user,
       showLogin,
@@ -297,6 +435,14 @@ export default {
       signOut,
       handleLoginSuccess,
       refreshPage,
+      // 动画相关
+      pawIconRef,
+      startButtonRef,
+      brandSectionMotion,
+      contentMotion,
+      buttonMotion,
+      animatePawIcon,
+      animateButton,
       // 图标
       Menu,
       ArrowDown,
@@ -506,34 +652,72 @@ export default {
     0 4px 10px rgba(0, 0, 0, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.5);
   position: relative;
-  animation: gentleFloat 8s ease-in-out infinite;
   transform-style: preserve-3d;
+  overflow: hidden;
 }
 
-@keyframes gentleFloat {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-5px); }
+/* 背景动画元素 */
+.animated-background {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.bg-circle {
+  position: absolute;
+  border-radius: 50%;
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.1), rgba(6, 182, 212, 0.1));
+  opacity: 0.5;
+  filter: blur(40px);
+}
+
+.circle-1 {
+  width: 200px;
+  height: 200px;
+  top: -50px;
+  left: -50px;
+}
+
+.circle-2 {
+  width: 300px;
+  height: 300px;
+  bottom: -100px;
+  right: -50px;
+}
+
+.circle-3 {
+  width: 150px;
+  height: 150px;
+  top: 50%;
+  right: 10%;
+  transform: translateY(-50%);
 }
 
 /* 品牌标识区域 */
 .brand-section {
   margin-bottom: 32px;
+  position: relative;
+  z-index: 1;
 }
 
 .brand-icon {
   margin-bottom: 16px;
+  cursor: pointer;
+  display: inline-block;
 }
 
 .paw-icon {
   font-size: 48px;
   display: inline-block;
-  animation: pawBounce 2s ease-in-out infinite;
   filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.1));
-}
-
-@keyframes pawBounce {
-  0%, 100% { transform: scale(1) rotate(0deg); }
-  50% { transform: scale(1.1) rotate(5deg); }
+  transition: transform 0.3s ease;
+  transform-origin: center center;
+  will-change: transform;
 }
 
 .brand-title {
@@ -545,6 +729,7 @@ export default {
   background-clip: text;
   margin: 0 0 8px 0;
   letter-spacing: -0.5px;
+  position: relative;
 }
 
 .brand-subtitle {
@@ -552,11 +737,14 @@ export default {
   font-size: 16px;
   margin: 0;
   font-weight: 500;
+  position: relative;
 }
 
 /* 欢迎内容区域 */
 .welcome-content {
-  margin-bottom: 24px;
+  margin-bottom: 32px;
+  position: relative;
+  z-index: 1;
 }
 
 .welcome-title {
@@ -565,6 +753,7 @@ export default {
   color: #374151;
   margin: 0 0 16px 0;
   letter-spacing: -0.3px;
+  position: relative;
 }
 
 .welcome-description {
@@ -573,6 +762,7 @@ export default {
   line-height: 1.6;
   margin: 0 0 32px 0;
   font-weight: 400;
+  position: relative;
 }
 
 /* 配置提示样式 */
@@ -586,6 +776,51 @@ export default {
   align-items: flex-start;
   gap: 12px;
   text-align: left;
+  position: relative;
+  transition: transform 0.3s ease, box-shadow 0.3s ease, background 0.3s ease;
+}
+
+.config-notice:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(14, 165, 233, 0.15);
+  background: linear-gradient(135deg, #e0f2fe, #bae6fd);
+  border-color: #0ea5e9;
+}
+
+.notice-icon {
+  font-size: 20px;
+  margin-right: 12px;
+  display: inline-block;
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.1);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.config-details summary {
+  cursor: pointer;
+  color: #0ea5e9;
+  font-weight: 500;
+  margin-top: 8px;
+  transition: all 0.3s ease;
+  display: inline-block;
+  padding: 4px 8px;
+  border-radius: 4px;
+}
+
+.config-details summary:hover {
+  color: #0284c7;
+  background-color: rgba(14, 165, 233, 0.1);
+  text-decoration: underline;
 }
 
 .notice-icon {
@@ -596,14 +831,14 @@ export default {
 
 .notice-content h4 {
   margin: 0 0 8px 0;
-  color: #c2410c;
+  color: #0c4a6e;
   font-size: 16px;
   font-weight: 600;
 }
 
 .notice-content p {
   margin: 0 0 12px 0;
-  color: #c2410c;
+  color: #0c4a6e;
   font-size: 14px;
 }
 
@@ -612,7 +847,7 @@ export default {
 }
 
 .config-details summary {
-  color: #c2410c;
+  color: #0c4a6e;
   font-size: 14px;
   cursor: pointer;
   font-weight: 500;
@@ -622,12 +857,12 @@ export default {
 .config-details ol {
   margin: 8px 0 0 0;
   padding-left: 20px;
-  color: #c2410c;
+  color: #0c4a6e;
   font-size: 13px;
 }
 
 .config-details code {
-  background: rgba(194, 65, 12, 0.1);
+  background: rgba(14, 165, 233, 0.1);
   padding: 2px 6px;
   border-radius: 4px;
   font-family: 'Monaco', 'Menlo', monospace;
@@ -640,49 +875,78 @@ export default {
 
 .start-button {
   background: linear-gradient(135deg, #0ea5e9, #06b6d4);
+  color: white;
   border: none;
   border-radius: 12px;
-  padding: 16px 32px;
+  padding: 12px 32px;
   font-size: 16px;
   font-weight: 600;
-  color: white;
-  box-shadow: 
-    0 4px 12px rgba(14, 165, 233, 0.2),
-    0 2px 6px rgba(14, 165, 233, 0.15);
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+  box-shadow: 0 4px 12px rgba(14, 165, 233, 0.2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   position: relative;
   overflow: hidden;
 }
 
-.start-button::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: -100%;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
-  transition: left 0.5s;
-}
-
-.start-button:hover::before {
-  left: 100%;
-}
-
 .start-button:hover {
   transform: translateY(-2px) scale(1.02);
-  box-shadow: 
-    0 6px 16px rgba(14, 165, 233, 0.25),
-    0 3px 8px rgba(14, 165, 233, 0.2);
+  box-shadow: 0 8px 20px rgba(14, 165, 233, 0.3);
+  background: linear-gradient(135deg, #0284c7, #0ea5e9);
 }
 
 .start-button:active {
-  transform: translateY(0) scale(0.98);
+  transform: translateY(0);
+  box-shadow: 0 2px 8px rgba(14, 165, 233, 0.2);
+}
+
+.start-button::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  background: rgba(255, 255, 255, 0.5);
+  opacity: 0;
+  border-radius: 100%;
+  transform: scale(1, 1) translate(-50%);
+  transform-origin: 50% 50%;
+}
+
+.start-button:hover::after {
+  animation: ripple 0.6s ease-out;
+}
+
+@keyframes ripple {
+  0% {
+    transform: scale(0, 0);
+    opacity: 0.5;
+  }
+  20% {
+    transform: scale(25, 25);
+    opacity: 0.3;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(40, 40);
+  }
 }
 
 .button-icon {
   margin-left: 8px;
+  font-size: 18px;
   transition: transform 0.3s ease;
+}
+
+.start-button:hover .button-icon {
+  transform: translateX(4px);
+}
+
+.start-button:hover .button-icon {
+  transform: translateX(4px);
 }
 
 .start-button:hover .button-icon {
