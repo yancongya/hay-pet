@@ -11,7 +11,8 @@
     </template>
     <div class="health-summary-content">
       <div v-if="healthRecords.length" class="health-content">
-        <div class="health-stats">
+        <!-- 健康统计 - 仅在卡片模式下显示 -->
+        <div v-if="props.viewMode !== 'compact'" class="health-stats">
           <div class="stat-category">
             <div class="category-header">
               <el-icon class="category-icon vaccine"><Aim /></el-icon>
@@ -95,9 +96,10 @@ import type { DashboardBlock } from '@/types/dashboard';
 
 interface Props {
   blockConfig: DashboardBlock;
+  viewMode?: 'card' | 'compact';
 }
 
-defineProps<Props>();
+const props = defineProps<Props>();
 
 const router = useRouter();
 const petStore = usePetStore();

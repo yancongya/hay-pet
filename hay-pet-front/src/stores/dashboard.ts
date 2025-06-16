@@ -41,10 +41,22 @@ export const useDashboardStore = defineStore('dashboard', () => {
   }
   
   // 重置为默认配置
-  function resetToDefault() {
-    config.value = JSON.parse(JSON.stringify(DEFAULT_DASHBOARD_CONFIG));
-    config.value.lastModified = new Date();
-    saveConfigToStorage();
+  async function resetToDefault() {
+    try {
+      config.value = JSON.parse(JSON.stringify(DEFAULT_DASHBOARD_CONFIG));
+      config.value.lastModified = new Date();
+      
+      // 先保存到localStorage
+      localStorage.setItem('dashboard-config', JSON.stringify(config.value));
+      
+      // 再保存到数据库
+      await saveConfigToDatabase();
+      
+      return { success: true };
+    } catch (error) {
+      console.error('Failed to reset dashboard config:', error);
+      return { success: false, error: error.message };
+    }
   }
   
   // 从localStorage加载配置（同步版本，用于初始化）
@@ -105,19 +117,26 @@ export const useDashboardStore = defineStore('dashboard', () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
       
+      // 使用更安全的upsert方式，指定冲突解决策略
       const { error } = await supabase
         .from('user_configs')
         .upsert({
           user_id: user.id,
           config_type: 'dashboard',
-          config_data: config.value
+          config_data: config.value,
+          updated_at: new Date().toISOString()
+        }, {
+          onConflict: 'user_id,config_type',
+          ignoreDuplicates: false
         });
         
       if (error) {
         console.error('Failed to save config to database:', error);
+        throw error;
       }
     } catch (error) {
       console.error('Failed to save config to database:', error);
+      // 不重新抛出错误，避免影响用户体验
     }
   }
   

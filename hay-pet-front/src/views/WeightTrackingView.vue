@@ -4,80 +4,164 @@
       <el-empty description="请先在左侧选择一个宠物以查看或记录体重"></el-empty>
     </div>
     <div v-else>
-      <div class="weight-actions">
-        <el-button type="primary" @click="openAddDialog">
-          <el-icon><Plus /></el-icon>
-          添加体重记录
-        </el-button>
-        <el-button 
-          v-if="selectedRecords.length > 0" 
-          type="danger" 
-          @click="batchDeleteRecords"
-        >
-          <el-icon><Delete /></el-icon>
-          删除选中 ({{ selectedRecords.length }})
-        </el-button>
-      </div>
-
-      <!-- 体重图表和最新体重 -->
-      <div class="weight-overview" v-if="weightRecords.length > 0">
-        <div class="weight-chart-container">
-          <canvas ref="weightChartRef"></canvas>
-        </div>
-        <div class="latest-weight-container">
-          <div class="latest-weight-card">
-            <div class="latest-weight-title">最新体重</div>
-            <div class="latest-weight-value">{{ latestWeight }} {{ weightUnitDisplay }}</div>
-            <div class="latest-weight-date" :title="formatFullDateTime(latestWeightRecord?.created_at)">{{ formatDate(latestWeightRecord?.created_at) }}</div>
+      <!-- 页面标题和操作按钮 -->
+      <div class="page-header">
+        <div class="header-content">
+          <h2 class="page-title">体重追踪</h2>
+          <div class="header-actions">
+            <el-button 
+              class="add-weight-btn" 
+              type="primary" 
+              size="large"
+              @click="openAddDialog"
+            >
+              <el-icon class="add-icon"><Plus /></el-icon>
+              <span class="btn-text">添加体重记录</span>
+            </el-button>
+            <el-button 
+              v-if="selectedRecords.length > 0" 
+              class="delete-batch-btn"
+              type="danger" 
+              size="large"
+              @click="batchDeleteRecords"
+            >
+              <el-icon class="delete-icon"><Delete /></el-icon>
+              <span class="btn-text">删除选中 ({{ selectedRecords.length }})</span>
+            </el-button>
           </div>
         </div>
       </div>
 
+      <!-- 体重概览卡片 -->
+      <div v-if="weightRecords.length > 0" class="weight-overview-section">
+        <el-card class="weight-chart-card" shadow="hover">
+          <template #header>
+            <div class="chart-card-header">
+              <span class="chart-title">体重变化趋势</span>
+              <div class="chart-stats">
+                <span class="stat-text">共 {{ weightRecords.length }} 条记录</span>
+              </div>
+            </div>
+          </template>
+          <div class="chart-content">
+            <v-chart 
+              class="weight-chart" 
+              :option="chartOption" 
+              :loading="loading"
+              autoresize
+            />
+          </div>
+        </el-card>
+
+        <!-- 统计信息卡片 -->
+        <div class="stats-grid">
+          <el-card class="stat-card latest-weight" shadow="hover">
+            <div class="stat-content">
+              <div class="stat-icon">
+                <el-icon><ScaleToOriginal /></el-icon>
+              </div>
+              <div class="stat-info">
+                <div class="stat-label">最新体重</div>
+                <div class="stat-value">{{ latestWeight }}</div>
+                <div class="stat-date">{{ formatDate(latestWeightRecord?.date || latestWeightRecord?.created_at) }}</div>
+              </div>
+            </div>
+          </el-card>
+
+          <el-card class="stat-card weight-trend" shadow="hover">
+            <div class="stat-content">
+              <div class="stat-icon">
+                <el-icon><TrendCharts /></el-icon>
+              </div>
+              <div class="stat-info">
+                <div class="stat-label">变化趋势</div>
+                <div class="stat-value" :class="weightTrendClass">{{ weightTrend }}</div>
+                <div class="stat-date">{{ weightTrendDescription }}</div>
+              </div>
+            </div>
+          </el-card>
+
+          <el-card class="stat-card weight-range" shadow="hover">
+            <div class="stat-content">
+              <div class="stat-icon">
+                <el-icon><DataAnalysis /></el-icon>
+              </div>
+              <div class="stat-info">
+                <div class="stat-label">体重范围</div>
+                <div class="stat-value">{{ weightRange }}</div>
+                <div class="stat-date">最高 - 最低</div>
+              </div>
+            </div>
+          </el-card>
+        </div>
+      </div>
+
       <!-- 体重记录表格 -->
-      <div class="weight-records-container">
-        <h3>历史记录</h3>
-        <el-table
-          v-if="weightRecords.length > 0"
-          :data="weightRecords"
-          style="width: 100%"
-          @selection-change="handleSelectionChange"
-        >
-          <el-table-column type="selection" width="55" />
-          <el-table-column label="日期" width="180">
-            <template #default="{ row }">
-              <span :title="formatFullDateTime(row.created_at)">{{ formatDate(row.created_at) }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column label="体重" width="180">
-            <template #default="{ row }">
-              <span>{{ formatWeight(row.weight) }} {{ weightUnitDisplay }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column label="备注">
-            <template #default="{ row }">
-              <span>{{ row.notes || '-' }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column label="操作" width="150">
-            <template #default="{ row }">
-              <el-button type="primary" link @click="openEditDialog(row)">
-                <el-icon><Edit /></el-icon>
-              </el-button>
-              <el-button type="danger" link @click="deleteRecord(row)">
-                <el-icon><Delete /></el-icon>
-              </el-button>
-            </template>
-          </el-table-column>
-        </el-table>
-        <el-empty v-else description="还没有体重记录，快去添加吧！"></el-empty>
+      <div class="weight-records-section">
+        <el-card shadow="hover">
+          <template #header>
+            <div class="table-header">
+              <span class="table-title">历史记录</span>
+            </div>
+          </template>
+          <el-table
+            v-if="weightRecords.length > 0"
+            :data="weightRecords"
+            style="width: 100%"
+            @selection-change="handleSelectionChange"
+            :row-class-name="tableRowClassName"
+          >
+            <el-table-column type="selection" width="55" />
+            <el-table-column label="日期" width="180">
+              <template #default="{ row }">
+                <div class="date-cell">
+                  <el-icon class="date-icon"><Calendar /></el-icon>
+                  <span :title="formatFullDateTime(row.date || row.created_at)">{{ formatDate(row.date || row.created_at) }}</span>
+                </div>
+              </template>
+            </el-table-column>
+            <el-table-column label="体重" width="180">
+              <template #default="{ row }">
+                <div class="weight-cell">
+                  <el-tag type="primary" size="large">{{ formatWeight(row.weight) }}</el-tag>
+                </div>
+              </template>
+            </el-table-column>
+            <el-table-column label="备注">
+              <template #default="{ row }">
+                <span class="notes-text">{{ row.notes || '-' }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="操作" width="150">
+              <template #default="{ row }">
+                <div class="action-buttons">
+                  <el-button type="primary" link @click="openEditDialog(row)">
+                    <el-icon><Edit /></el-icon>
+                  </el-button>
+                  <el-button type="danger" link @click="deleteRecord(row)">
+                    <el-icon><Delete /></el-icon>
+                  </el-button>
+                </div>
+              </template>
+            </el-table-column>
+          </el-table>
+          <el-empty v-else description="还没有体重记录，快去添加吧！">
+            <el-button type="primary" @click="openAddDialog">
+              <el-icon><Plus /></el-icon>
+              添加第一条记录
+            </el-button>
+          </el-empty>
+        </el-card>
       </div>
 
       <!-- 添加/编辑体重记录对话框 -->
       <el-dialog v-model="showDialog" :title="isEditing ? '编辑体重记录' : '添加体重记录'" width="500px" @closed="resetForm">
         <el-form :model="weightForm" label-width="80px" :rules="rules" ref="formRef">
           <el-form-item label="体重" prop="weight">
-            <el-input-number v-model="weightForm.weight" :precision="1" :step="0.1" :min="0" style="width: 180px" />
-            <span style="margin-left: 10px">{{ weightUnitDisplay }}</span>
+            <div class="weight-input-group">
+              <el-input-number v-model="weightForm.weight" :precision="1" :step="0.1" :min="0" style="width: 180px" />
+              <span class="unit-label">{{ weightUnitDisplay }}</span>
+            </div>
           </el-form-item>
           <el-form-item label="日期" prop="date">
             <el-date-picker
@@ -87,16 +171,17 @@
               format="YYYY-MM-DD HH:mm"
               value-format="YYYY-MM-DD HH:mm:ss"
               :disabled="isEditing"
+              style="width: 100%"
             />
           </el-form-item>
           <el-form-item label="备注" prop="notes">
-            <el-input v-model="weightForm.notes" type="textarea" :rows="2" placeholder="输入备注信息（可选）" />
+            <el-input v-model="weightForm.notes" type="textarea" :rows="3" placeholder="输入备注信息（可选）" />
           </el-form-item>
         </el-form>
         <template #footer>
           <span class="dialog-footer">
             <el-button @click="showDialog = false">取消</el-button>
-            <el-button type="primary" @click="submitForm">确定</el-button>
+            <el-button type="primary" @click="submitForm" :loading="submitting">确定</el-button>
           </span>
         </template>
       </el-dialog>
@@ -104,48 +189,277 @@
   </div>
 </template>
 
-<script setup>
-import { ref, onMounted, inject, watch, computed, onBeforeUnmount } from 'vue';
+<script setup lang="ts">
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { Plus, Delete } from '@element-plus/icons-vue';
-import Chart from 'chart.js/auto';
+import { Plus, Delete, Edit, ScaleToOriginal, TrendCharts, DataAnalysis, Calendar } from '@element-plus/icons-vue';
+import { use } from 'echarts/core';
+import { CanvasRenderer } from 'echarts/renderers';
+import { LineChart } from 'echarts/charts';
+import {
+  TitleComponent,
+  TooltipComponent,
+  LegendComponent,
+  GridComponent
+} from 'echarts/components';
+import VChart from 'vue-echarts';
+import { usePetStore } from '@/stores/pet';
+import { supabase } from '@/utils/supabase';
+import { formatWeight as utilFormatWeight, globalSettings, convertWeight } from '@/utils/settings';
 
-const supabase = inject('supabase');
-const globalSettings = inject('globalSettings');
+// 注册ECharts组件
+use([
+  CanvasRenderer,
+  LineChart,
+  TitleComponent,
+  TooltipComponent,
+  LegendComponent,
+  GridComponent
+]);
 
-const weightRecords = ref([]);
+const petStore = usePetStore();
+
+const weightRecords = ref<any[]>([]);
+const selectedRecords = ref<any[]>([]);
 const showDialog = ref(false);
 const isEditing = ref(false);
-const selectedRecords = ref([]);
-const currentPetId = ref(localStorage.getItem('currentPetId'));
-const formRef = ref(null);
-const weightChartRef = ref(null);
-const weightChart = ref(null);
+const loading = ref(false);
+const submitting = ref(false);
+const formRef = ref();
 
-// 体重单位显示
-const weightUnitDisplay = computed(() => {
-  return globalSettings.weightUnit === 'kg' ? 'kg' : 'g';
+const weightForm = ref({
+  weight: null as number | null,
+  date: '',
+  notes: ''
 });
 
-// 最新体重记录
+const editingRecord = ref<any>(null);
+
+const currentPetId = computed(() => petStore.currentPet?.id);
+const weightUnitDisplay = computed(() => globalSettings.weightUnit);
+
+// 计算属性
 const latestWeightRecord = computed(() => {
-  if (weightRecords.value.length === 0) return null;
-  return weightRecords.value[0]; // 已按日期降序排序，第一条是最新的
+  if (!weightRecords.value.length) return null;
+  return weightRecords.value
+    .sort((a, b) => new Date(b.date || b.created_at).getTime() - new Date(a.date || a.created_at).getTime())[0];
 });
 
-// 最新体重值（带单位转换）
 const latestWeight = computed(() => {
-  if (!latestWeightRecord.value) return '-';
+  if (!latestWeightRecord.value) return '未记录';
   return formatWeight(latestWeightRecord.value.weight);
 });
 
-const weightForm = ref({
-  id: null,
-  weight: 0,
-  date: new Date().toISOString().slice(0, 19).replace('T', ' '), // 当前日期时间
-  notes: '',
+const weightTrend = computed(() => {
+  if (weightRecords.value.length < 2) return '数据不足';
+  
+  const sorted = [...weightRecords.value]
+    .sort((a, b) => new Date(a.date || a.created_at).getTime() - new Date(b.date || b.created_at).getTime());
+  
+  const latest = sorted[sorted.length - 1]?.weight;
+  const previous = sorted[sorted.length - 2]?.weight;
+  
+  if (!latest || !previous) return '数据不足';
+  
+  const diff = latest - previous;
+  if (Math.abs(diff) < 0.1) return '稳定';
+  return diff > 0 ? '上升' : '下降';
 });
 
+const weightTrendClass = computed(() => {
+  const trend = weightTrend.value;
+  if (trend === '上升') return 'trend-up';
+  if (trend === '下降') return 'trend-down';
+  return 'trend-stable';
+});
+
+const weightTrendDescription = computed(() => {
+  if (weightRecords.value.length < 2) return '需要更多数据';
+  
+  const sorted = [...weightRecords.value]
+    .sort((a, b) => new Date(a.date || a.created_at).getTime() - new Date(b.date || b.created_at).getTime());
+  
+  const latest = sorted[sorted.length - 1]?.weight;
+  const previous = sorted[sorted.length - 2]?.weight;
+  
+  if (!latest || !previous) return '数据异常';
+  
+  const diff = Math.abs(latest - previous);
+  const convertedDiff = convertWeight(diff, 'g', globalSettings.weightUnit);
+  return `变化 ${convertedDiff.toFixed(1)} ${globalSettings.weightUnit}`;
+});
+
+const weightRange = computed(() => {
+  if (!weightRecords.value.length) return '无数据';
+  
+  const weights = weightRecords.value.map(r => r.weight);
+  const max = Math.max(...weights);
+  const min = Math.min(...weights);
+  
+  return `${formatWeight(min)} - ${formatWeight(max)}`;
+});
+
+// ECharts图表配置
+const chartOption = computed(() => {
+  if (!weightRecords.value.length) {
+    return {};
+  }
+
+  const sortedRecords = [...weightRecords.value]
+    .sort((a, b) => new Date(a.date || a.created_at).getTime() - new Date(b.date || b.created_at).getTime());
+
+  const labels = sortedRecords.map(record => formatDate(record.date || record.created_at));
+  const data = sortedRecords.map(record => convertWeight(record.weight, 'g', globalSettings.weightUnit));
+
+  return {
+    title: {
+      text: '体重变化趋势',
+      left: 'center',
+      top: 20,
+      textStyle: {
+        fontSize: 18,
+        fontWeight: '600',
+        color: '#303133'
+      }
+    },
+    tooltip: {
+      trigger: 'axis',
+      backgroundColor: 'rgba(0, 0, 0, 0.8)',
+      borderColor: '#409EFF',
+      borderWidth: 1,
+      textStyle: {
+        color: '#ffffff'
+      },
+      formatter: (params: any) => {
+        const point = params[0];
+        return `<div style="padding: 6px;">
+          <div style="margin-bottom: 6px; font-weight: 600;">${point.name}</div>
+          <div style="color: #409EFF;">● 体重: ${point.value} ${globalSettings.weightUnit}</div>
+        </div>`;
+      }
+    },
+    grid: {
+      left: '10%',
+      right: '5%',
+      bottom: '15%',
+      top: '25%',
+      containLabel: false
+    },
+    xAxis: {
+      type: 'category',
+      data: labels,
+      axisLine: {
+        lineStyle: {
+          color: '#E4E7ED'
+        }
+      },
+      axisTick: {
+        show: false
+      },
+      axisLabel: {
+        fontSize: 12,
+        color: '#909399',
+        margin: 12
+      }
+    },
+    yAxis: {
+      type: 'value',
+      name: `体重 (${globalSettings.weightUnit})`,
+      nameLocation: 'middle',
+      nameGap: 50,
+      nameTextStyle: {
+        fontSize: 14,
+        color: '#606266',
+        fontWeight: '500'
+      },
+      axisLine: {
+        show: false
+      },
+      axisTick: {
+        show: false
+      },
+      splitLine: {
+        lineStyle: {
+          color: '#F2F6FC',
+          type: 'dashed'
+        }
+      },
+      axisLabel: {
+        fontSize: 12,
+        color: '#909399',
+        formatter: (value: number) => `${value.toFixed(1)}`
+      }
+    },
+    series: [
+      {
+        name: `体重 (${globalSettings.weightUnit})`,
+        type: 'line',
+        data: data,
+        smooth: true,
+        symbol: 'circle',
+        symbolSize: 10,
+        lineStyle: {
+          width: 4,
+          color: {
+            type: 'linear',
+            x: 0,
+            y: 0,
+            x2: 1,
+            y2: 0,
+            colorStops: [
+              { offset: 0, color: '#409EFF' },
+              { offset: 1, color: '#67C23A' }
+            ]
+          },
+          shadowColor: 'rgba(64, 158, 255, 0.3)',
+          shadowBlur: 10,
+          shadowOffsetY: 3
+        },
+        itemStyle: {
+          color: '#409EFF',
+          borderColor: '#ffffff',
+          borderWidth: 3,
+          shadowColor: 'rgba(64, 158, 255, 0.4)',
+          shadowBlur: 8
+        },
+        areaStyle: {
+          color: {
+            type: 'linear',
+            x: 0,
+            y: 0,
+            x2: 0,
+            y2: 1,
+            colorStops: [
+              {
+                offset: 0,
+                color: 'rgba(64, 158, 255, 0.25)'
+              },
+              {
+                offset: 0.5,
+                color: 'rgba(103, 194, 58, 0.15)'
+              },
+              {
+                offset: 1,
+                color: 'rgba(64, 158, 255, 0.02)'
+              }
+            ]
+          }
+        },
+        emphasis: {
+          focus: 'series',
+          itemStyle: {
+            shadowBlur: 15,
+            shadowColor: 'rgba(64, 158, 255, 0.6)'
+          }
+        },
+        animationDuration: 2000,
+        animationEasing: 'cubicOut'
+      }
+    ]
+  };
+});
+
+// 表单验证规则
 const rules = {
   weight: [
     { required: true, message: '请输入体重', trigger: 'blur' },
@@ -156,230 +470,662 @@ const rules = {
   ]
 };
 
-// 格式化日期
-const formatDate = (dateStr) => {
-  if (!dateStr) return '-';
-  const date = new Date(dateStr);
-  return date.toLocaleDateString();
-};
+// 方法
+function formatWeight(weight: number): string {
+  return utilFormatWeight(weight);
+}
 
-// 格式化完整日期时间（用于悬浮显示）
-const formatFullDateTime = (dateStr) => {
-  if (!dateStr) return '-';
-  const date = new Date(dateStr);
-  return date.toLocaleString(); // 显示完整的日期和时间
-};
+function formatDate(date: string): string {
+  return new Date(date).toLocaleDateString('zh-CN', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric'
+  });
+}
 
-// 格式化体重（根据全局设置转换单位）
-const formatWeight = (weight) => {
-  if (weight === undefined || weight === null) return '-';
+function formatFullDateTime(date: string): string {
+  return new Date(date).toLocaleString('zh-CN');
+}
+
+function tableRowClassName({ rowIndex }: { rowIndex: number }): string {
+  return rowIndex % 2 === 0 ? 'even-row' : 'odd-row';
+}
+
+async function fetchWeightRecords() {
+  if (!currentPetId.value) return;
   
-  // 根据全局设置的单位进行转换
-  if (globalSettings.weightUnit === 'kg') {
-    // 如果体重存储为克，转换为千克
-    if (weight > 1000) {
-      return (weight / 1000).toFixed(1);
-    }
-    // 已经是千克
-    return weight.toFixed(1);
-  } else {
-    // 显示为克，如果存储为千克则转换
-    if (weight < 1000) {
-      return Math.round(weight);
-    }
-    // 已经是克
-    return weight;
-  }
-};
-
-const fetchWeightRecords = async () => {
-  if (!currentPetId.value) {
-    weightRecords.value = [];
-    return;
-  }
+  loading.value = true;
   try {
     const { data, error } = await supabase
       .from('weight_records')
       .select('*')
       .eq('pet_id', currentPetId.value)
-      .order('date', { ascending: false }); // 获取最新记录，所以降序
+      .order('date', { ascending: false });
+    
     if (error) throw error;
-    weightRecords.value = data;
+    weightRecords.value = data || [];
   } catch (error) {
-    console.error('获取体重记录失败:', error.message);
-    ElMessage.error('获取体重记录失败: ' + error.message);
+    console.error('获取体重记录失败:', error);
+    ElMessage.error('获取体重记录失败');
+  } finally {
+    loading.value = false;
   }
-};
+}
 
-const openAddDialog = () => {
-  isEditMode.value = false;
-  resetForm();
-  currentRecord.value.date = new Date().toISOString().split('T')[0]; // 默认今天
-  showDialog.value = true;
-};
-
-const editRecord = (record) => {
-  isEditMode.value = true;
-  currentRecord.value = { 
-    ...record,
-    weight: Number((record.weight / 1000).toFixed(2)) // 转换为千克显示，确保是数字类型
+function openAddDialog() {
+  isEditing.value = false;
+  editingRecord.value = null;
+  weightForm.value = {
+    weight: null,
+    date: new Date().toISOString().slice(0, 19),
+    notes: ''
   };
   showDialog.value = true;
-};
+}
 
-const saveRecord = async () => {
-  if (!recordFormRef.value) return;
-  await recordFormRef.value.validate(async (valid) => {
-    if (valid) {
-      if (!currentPetId.value) {
-        ElMessage.error('请先选择一个宠物');
-        return;
-      }
-      const recordToSave = {
-        ...currentRecord.value,
-        pet_id: currentPetId.value,
-        weight: currentRecord.value.weight * 1000 // 转换为克存储
-      };
+function openEditDialog(record: any) {
+  isEditing.value = true;
+  editingRecord.value = record;
+  weightForm.value = {
+    weight: convertWeight(record.weight, 'g', globalSettings.weightUnit),
+    date: record.date || record.created_at,
+    notes: record.notes || ''
+  };
+  showDialog.value = true;
+}
 
-      try {
-        if (isEditMode.value) {
-          const { error } = await supabase
-            .from('weight_records')
-            .update(recordToSave)
-            .eq('id', recordToSave.id);
-          if (error) throw error;
-          ElMessage.success('体重记录更新成功！');
-        } else {
-          delete recordToSave.id; // 确保插入时没有 id
-          const { error } = await supabase
-            .from('weight_records')
-            .insert(recordToSave);
-          if (error) throw error;
-          ElMessage.success('体重记录添加成功！');
-        }
-        showDialog.value = false;
-        fetchWeightRecords();
-        // 通知主页更新体重显示
-        window.dispatchEvent(new CustomEvent('weightUpdated'));
-      } catch (error) {
-        console.error('保存体重记录失败:', error.message);
-        ElMessage.error('保存体重记录失败: ' + error.message);
-      }
-    }
-  });
-};
+function resetForm() {
+  if (formRef.value) {
+    formRef.value.resetFields();
+  }
+  weightForm.value = {
+    weight: null,
+    date: '',
+    notes: ''
+  };
+  isEditing.value = false;
+  editingRecord.value = null;
+}
 
-const deleteRecord = async (id) => {
+async function submitForm() {
+  if (!formRef.value) return;
+  
   try {
-    await ElMessageBox.confirm('确定要删除这条体重记录吗？', '提示', {
-      confirmButtonText: '确定',
-      cancelButtonText: '取消',
-      type: 'warning',
-    });
-    const { error } = await supabase
-      .from('weight_records')
-      .delete()
-      .eq('id', id);
-    if (error) throw error;
-    ElMessage.success('体重记录删除成功！');
-    fetchWeightRecords();
-    // 通知主页更新体重显示
-    window.dispatchEvent(new CustomEvent('weightUpdated'));
+    await formRef.value.validate();
+    submitting.value = true;
+    
+    const weightInGrams = convertWeight(weightForm.value.weight!, globalSettings.weightUnit, 'g');
+    
+    if (isEditing.value && editingRecord.value) {
+      const { error } = await supabase
+        .from('weight_records')
+        .update({
+          weight: weightInGrams,
+          notes: weightForm.value.notes
+        })
+        .eq('id', editingRecord.value.id);
+      
+      if (error) throw error;
+      ElMessage.success('体重记录更新成功');
+    } else {
+      const { error } = await supabase
+        .from('weight_records')
+        .insert({
+          pet_id: currentPetId.value,
+          weight: weightInGrams,
+          date: weightForm.value.date,
+          notes: weightForm.value.notes
+        });
+      
+      if (error) throw error;
+      ElMessage.success('体重记录添加成功');
+    }
+    
+    showDialog.value = false;
+    await fetchWeightRecords();
   } catch (error) {
-    if (error !== 'cancel') {
-      console.error('删除体重记录失败:', error.message);
-      ElMessage.error('删除体重记录失败: ' + error.message);
-    }
+    console.error('保存体重记录失败:', error);
+    ElMessage.error('保存体重记录失败');
+  } finally {
+    submitting.value = false;
   }
-};
+}
 
-// 处理表格选择变化
-const handleSelectionChange = (selection) => {
-  selectedRecords.value = selection;
-};
-
-// 批量删除记录
-const batchDeleteRecords = async () => {
-  if (selectedRecords.value.length === 0) {
-    ElMessage.warning('请先选择要删除的记录');
-    return;
-  }
-
+async function deleteRecord(record: any) {
   try {
-    await ElMessageBox.confirm(
-      `确定要删除选中的 ${selectedRecords.value.length} 条体重记录吗？此操作不可恢复。`,
-      '批量删除确认',
-      {
-        confirmButtonText: '确定删除',
-        cancelButtonText: '取消',
-        type: 'warning',
-      }
-    );
-
-    const idsToDelete = selectedRecords.value.map(record => record.id);
+    await ElMessageBox.confirm('确定要删除这条体重记录吗？', '确认删除', {
+      type: 'warning'
+    });
     
     const { error } = await supabase
       .from('weight_records')
       .delete()
-      .in('id', idsToDelete);
-
+      .eq('id', record.id);
+    
     if (error) throw error;
-
-    ElMessage.success(`成功删除 ${selectedRecords.value.length} 条记录`);
-    selectedRecords.value = [];
-    fetchWeightRecords();
-    // 通知主页更新体重显示
-    window.dispatchEvent(new CustomEvent('weightUpdated'));
+    
+    ElMessage.success('删除成功');
+    await fetchWeightRecords();
   } catch (error) {
     if (error !== 'cancel') {
-      console.error('批量删除记录失败:', error.message);
-      ElMessage.error('批量删除记录失败: ' + error.message);
+      console.error('删除体重记录失败:', error);
+      ElMessage.error('删除失败');
     }
   }
-};
+}
 
-const resetForm = () => {
-  currentRecord.value = {
-    id: null,
-    date: '',
-    weight: null,
-    notes: ''
-  };
-  if (recordFormRef.value) {
-    recordFormRef.value.resetFields();
+function handleSelectionChange(selection: any[]) {
+  selectedRecords.value = selection;
+}
+
+async function batchDeleteRecords() {
+  if (selectedRecords.value.length === 0) return;
+  
+  try {
+    await ElMessageBox.confirm(
+      `确定要删除选中的 ${selectedRecords.value.length} 条记录吗？`,
+      '批量删除',
+      { type: 'warning' }
+    );
+    
+    const ids = selectedRecords.value.map(record => record.id);
+    const { error } = await supabase
+      .from('weight_records')
+      .delete()
+      .in('id', ids);
+    
+    if (error) throw error;
+    
+    ElMessage.success(`成功删除 ${selectedRecords.value.length} 条记录`);
+    selectedRecords.value = [];
+    await fetchWeightRecords();
+  } catch (error) {
+    if (error !== 'cancel') {
+      console.error('批量删除失败:', error);
+      ElMessage.error('批量删除失败');
+    }
   }
-};
+}
 
-const handleCurrentPetChanged = (event) => {
-  currentPetId.value = event.detail.petId;
-  fetchWeightRecords();
-};
-
+// 生命周期
 onMounted(() => {
   fetchWeightRecords();
-  window.addEventListener('currentPetChanged', handleCurrentPetChanged);
+  
+  // 监听当前宠物变化事件
+  window.addEventListener('currentPetChanged', fetchWeightRecords);
 });
 
-// 删除重复导入的onBeforeUnmount
 onBeforeUnmount(() => {
-  window.removeEventListener('currentPetChanged', handleCurrentPetChanged);
+  window.removeEventListener('currentPetChanged', fetchWeightRecords);
 });
 
+// 监听当前宠物变化
+watch(currentPetId, (newPetId) => {
+  if (newPetId) {
+    fetchWeightRecords();
+  } else {
+    weightRecords.value = [];
+  }
+}, { immediate: true });
 </script>
 
 <style scoped>
 .weight-tracking-view {
   padding: 20px;
+  background: #f8f9fa;
+  min-height: 100vh;
 }
-.card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
+
 .no-pet-selected {
   display: flex;
   justify-content: center;
   align-items: center;
-  height: calc(100vh - 200px); /* Adjust as needed */
+  height: 60vh;
+}
+
+/* 页面头部 */
+.page-header {
+  margin-bottom: 24px;
+}
+
+.header-content {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: white;
+  padding: 20px 24px;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.page-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  color: #303133;
+  background: linear-gradient(135deg, #409EFF, #67C23A);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.header-actions {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+
+/* 自定义按钮样式 */
+.add-weight-btn {
+  position: relative;
+  background: linear-gradient(135deg, #409EFF 0%, #36D1DC 50%, #5B86E5 100%);
+  border: none;
+  border-radius: 12px;
+  padding: 12px 24px;
+  font-weight: 600;
+  font-size: 14px;
+  box-shadow: 0 4px 12px rgba(64, 158, 255, 0.3);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  overflow: hidden;
+}
+
+.add-weight-btn::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+  transition: left 0.5s;
+}
+
+.add-weight-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(64, 158, 255, 0.4);
+}
+
+.add-weight-btn:hover::before {
+  left: 100%;
+}
+
+.add-weight-btn:active {
+  transform: translateY(0);
+  box-shadow: 0 2px 8px rgba(64, 158, 255, 0.3);
+}
+
+.delete-batch-btn {
+  background: linear-gradient(135deg, #F56C6C 0%, #FF6B9D 50%, #C44569 100%);
+  border: none;
+  border-radius: 12px;
+  padding: 12px 24px;
+  font-weight: 600;
+  font-size: 14px;
+  box-shadow: 0 4px 12px rgba(245, 108, 108, 0.3);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.delete-batch-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(245, 108, 108, 0.4);
+}
+
+.delete-batch-btn:active {
+  transform: translateY(0);
+  box-shadow: 0 2px 8px rgba(245, 108, 108, 0.3);
+}
+
+.add-icon, .delete-icon {
+  margin-right: 8px;
+  transition: transform 0.3s ease;
+}
+
+.add-weight-btn:hover .add-icon {
+  transform: rotate(90deg) scale(1.1);
+}
+
+.delete-batch-btn:hover .delete-icon {
+  transform: scale(1.1);
+}
+
+.btn-text {
+  position: relative;
+  z-index: 1;
+}
+
+/* 体重概览区域 */
+.weight-overview-section {
+  margin-bottom: 24px;
+}
+
+.weight-chart-card {
+  margin-bottom: 20px;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.chart-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.chart-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: #303133;
+}
+
+.chart-stats {
+  display: flex;
+  gap: 16px;
+}
+
+.stat-text {
+  font-size: 14px;
+  color: #909399;
+}
+
+.chart-content {
+  padding: 0;
+}
+
+.weight-chart {
+  height: 400px;
+  width: 100%;
+}
+
+/* 统计卡片网格 */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 20px;
+}
+
+.stat-card {
+  border-radius: 12px;
+  overflow: hidden;
+  transition: all 0.3s ease;
+  position: relative;
+}
+
+.stat-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, #409EFF, #67C23A, #E6A23C);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.stat-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 8px 25px rgba(64, 158, 255, 0.15);
+}
+
+.stat-card:hover::before {
+  opacity: 1;
+}
+
+.stat-content {
+  display: flex;
+  align-items: center;
+  padding: 24px;
+  gap: 16px;
+}
+
+.stat-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  color: white;
+}
+
+.latest-weight .stat-icon {
+  background: linear-gradient(135deg, #409EFF, #67C23A);
+}
+
+.weight-trend .stat-icon {
+  background: linear-gradient(135deg, #E6A23C, #F56C6C);
+}
+
+.weight-range .stat-icon {
+  background: linear-gradient(135deg, #909399, #606266);
+}
+
+.stat-info {
+  flex: 1;
+}
+
+.stat-label {
+  display: block;
+  font-size: 14px;
+  color: #909399;
+  margin-bottom: 4px;
+  font-weight: 500;
+}
+
+.stat-value {
+  display: block;
+  font-size: 20px;
+  font-weight: 700;
+  color: #303133;
+  margin-bottom: 2px;
+}
+
+.stat-date {
+  font-size: 12px;
+  color: #C0C4CC;
+}
+
+.trend-up {
+  color: #F56C6C;
+}
+
+.trend-down {
+  color: #67C23A;
+}
+
+.trend-stable {
+  color: #909399;
+}
+
+/* 记录表格区域 */
+.weight-records-section {
+  margin-bottom: 24px;
+}
+
+.weight-records-section .el-card {
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.table-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.table-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: #303133;
+}
+
+/* 表格样式 */
+:deep(.el-table) {
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+:deep(.el-table .even-row) {
+  background-color: #fafafa;
+}
+
+:deep(.el-table .odd-row) {
+  background-color: #ffffff;
+}
+
+:deep(.el-table th) {
+  background-color: #f5f7fa;
+  color: #606266;
+  font-weight: 600;
+}
+
+.date-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.date-icon {
+  color: #909399;
+  font-size: 16px;
+}
+
+.weight-cell {
+  display: flex;
+  align-items: center;
+}
+
+.notes-text {
+  color: #606266;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.action-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+/* 对话框样式 */
+:deep(.el-dialog) {
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+:deep(.el-dialog__header) {
+  background: linear-gradient(135deg, #f8f9ff 0%, #f0f2ff 100%);
+  padding: 20px 24px;
+}
+
+:deep(.el-dialog__title) {
+  font-weight: 600;
+  color: #303133;
+}
+
+.weight-input-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.unit-label {
+  font-size: 14px;
+  color: #606266;
+  font-weight: 500;
+}
+
+.dialog-footer {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+}
+
+/* 响应式设计 */
+@media (max-width: 768px) {
+  .weight-tracking-view {
+    padding: 16px;
+  }
+  
+  .header-content {
+    flex-direction: column;
+    gap: 16px;
+    align-items: stretch;
+  }
+  
+  .header-actions {
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  
+  .add-weight-btn, .delete-batch-btn {
+    padding: 10px 20px;
+    font-size: 13px;
+  }
+  
+  .btn-text {
+    display: none;
+  }
+  
+  .add-icon, .delete-icon {
+    margin-right: 0;
+  }
+  
+  .stats-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  
+  .weight-chart {
+    height: 300px;
+  }
+  
+  .stat-content {
+    padding: 20px;
+  }
+  
+  .stat-value {
+    font-size: 18px;
+  }
+}
+
+@media (max-width: 480px) {
+  .weight-tracking-view {
+    padding: 12px;
+  }
+  
+  .page-title {
+    font-size: 20px;
+  }
+  
+  .weight-chart {
+    height: 250px;
+  }
+  
+  .stat-content {
+    padding: 16px;
+    gap: 12px;
+  }
+  
+  .stat-icon {
+    width: 40px;
+    height: 40px;
+    font-size: 20px;
+  }
+  
+  .stat-value {
+    font-size: 16px;
+  }
+  
+  .add-weight-btn, .delete-batch-btn {
+    padding: 8px 16px;
+    font-size: 12px;
+    border-radius: 10px;
+  }
+  
+  .header-actions {
+    gap: 12px;
+  }
 }
 </style>

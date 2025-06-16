@@ -144,39 +144,74 @@ const chartOption = computed(() => {
     title: {
       text: '体重变化趋势',
       left: 'center',
+      top: 10,
       textStyle: {
-        fontSize: 14,
-        fontWeight: 'normal',
-        color: '#606266'
+        fontSize: 16,
+        fontWeight: '600',
+        color: '#303133'
       }
     },
     tooltip: {
       trigger: 'axis',
+      backgroundColor: 'rgba(0, 0, 0, 0.8)',
+      borderColor: '#409EFF',
+      borderWidth: 1,
+      textStyle: {
+        color: '#ffffff'
+      },
       formatter: (params: any) => {
         const point = params[0];
-        return `${point.name}<br/>${point.seriesName}: ${formatWeightDisplay(point.value)}`;
+        return `<div style="padding: 4px;">
+          <div style="margin-bottom: 4px; font-weight: 600;">${point.name}</div>
+          <div style="color: #409EFF;">● ${point.seriesName}: ${formatWeightDisplay(point.value)}</div>
+        </div>`;
       }
     },
     grid: {
-      left: '3%',
-      right: '4%',
-      bottom: '3%',
-      containLabel: true
+      left: '8%',
+      right: '5%',
+      bottom: '15%',
+      top: '20%',
+      containLabel: false
     },
     xAxis: {
       type: 'category',
       data: weightChartData.value.labels,
+      axisLine: {
+        lineStyle: {
+          color: '#E4E7ED'
+        }
+      },
+      axisTick: {
+        show: false
+      },
       axisLabel: {
         fontSize: 12,
-        color: '#909399'
+        color: '#909399',
+        margin: 10
       }
     },
     yAxis: {
       type: 'value',
       name: `体重 (${globalSettings.weightUnit})`,
+      nameLocation: 'middle',
+      nameGap: 40,
       nameTextStyle: {
         fontSize: 12,
-        color: '#909399'
+        color: '#606266',
+        fontWeight: '500'
+      },
+      axisLine: {
+        show: false
+      },
+      axisTick: {
+        show: false
+      },
+      splitLine: {
+        lineStyle: {
+          color: '#F2F6FC',
+          type: 'dashed'
+        }
       },
       axisLabel: {
         fontSize: 12,
@@ -191,13 +226,30 @@ const chartOption = computed(() => {
         data: weightChartData.value.datasets[0].data,
         smooth: true,
         symbol: 'circle',
-        symbolSize: 6,
+        symbolSize: 8,
         lineStyle: {
-          width: 3,
-          color: '#409EFF'
+          width: 4,
+          color: {
+            type: 'linear',
+            x: 0,
+            y: 0,
+            x2: 1,
+            y2: 0,
+            colorStops: [
+              { offset: 0, color: '#409EFF' },
+              { offset: 1, color: '#67C23A' }
+            ]
+          },
+          shadowColor: 'rgba(64, 158, 255, 0.3)',
+          shadowBlur: 10,
+          shadowOffsetY: 3
         },
         itemStyle: {
-          color: '#409EFF'
+          color: '#409EFF',
+          borderColor: '#ffffff',
+          borderWidth: 3,
+          shadowColor: 'rgba(64, 158, 255, 0.4)',
+          shadowBlur: 8
         },
         areaStyle: {
           color: {
@@ -209,15 +261,28 @@ const chartOption = computed(() => {
             colorStops: [
               {
                 offset: 0,
-                color: 'rgba(64, 158, 255, 0.3)'
+                color: 'rgba(64, 158, 255, 0.25)'
+              },
+              {
+                offset: 0.5,
+                color: 'rgba(103, 194, 58, 0.15)'
               },
               {
                 offset: 1,
-                color: 'rgba(64, 158, 255, 0.05)'
+                color: 'rgba(64, 158, 255, 0.02)'
               }
             ]
           }
-        }
+        },
+        emphasis: {
+          focus: 'series',
+          itemStyle: {
+            shadowBlur: 15,
+            shadowColor: 'rgba(64, 158, 255, 0.6)'
+          }
+        },
+        animationDuration: 2000,
+        animationEasing: 'cubicOut'
       }
     ]
   };
@@ -298,35 +363,65 @@ watch(currentPet, (newPet) => {
 }
 
 .weight-chart {
-  height: 280px;
+  height: 320px;
   width: 100%;
+  border-radius: 8px;
 }
 
 .weight-stats {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
+  gap: 12px;
+  margin-top: 16px;
 }
 
 .stat-item {
   text-align: center;
-  padding: 12px;
-  background: var(--el-bg-color-page);
-  border-radius: 6px;
+  padding: 16px 12px;
+  background: linear-gradient(135deg, #f8f9ff 0%, #f0f2ff 100%);
+  border-radius: 8px;
+  border: 1px solid var(--el-border-color-lighter);
+  transition: all 0.3s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.stat-item::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #409EFF, #67C23A, #E6A23C);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.stat-item:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(64, 158, 255, 0.15);
+}
+
+.stat-item:hover::before {
+  opacity: 1;
 }
 
 .stat-label {
   display: block;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--el-text-color-secondary);
-  margin-bottom: 4px;
+  margin-bottom: 6px;
+  font-weight: 500;
+  letter-spacing: 0.5px;
 }
 
 .stat-value {
   display: block;
-  font-size: 16px;
-  font-weight: 600;
+  font-size: 18px;
+  font-weight: 700;
   color: var(--el-text-color-primary);
+  line-height: 1.2;
 }
 
 .trend-up {
@@ -344,10 +439,41 @@ watch(currentPet, (newPet) => {
 @media (max-width: 768px) {
   .weight-stats {
     grid-template-columns: 1fr;
+    gap: 8px;
   }
   
   .weight-chart {
-    height: 240px;
+    height: 260px;
+  }
+  
+  .stat-item {
+    padding: 12px;
+  }
+  
+  .stat-value {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 480px) {
+  .weight-chart {
+    height: 220px;
+  }
+  
+  .chart-container {
+    gap: 12px;
+  }
+  
+  .stat-item {
+    padding: 10px;
+  }
+  
+  .stat-label {
+    font-size: 12px;
+  }
+  
+  .stat-value {
+    font-size: 14px;
   }
 }
 </style>

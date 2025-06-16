@@ -11,49 +11,72 @@
     </template>
     <div class="expense-overview-content">
       <div v-if="expenseRecords.length" class="expense-content">
-        <div class="expense-stats">
-          <div class="stat-item primary">
-            <div class="stat-icon">
-              <el-icon><Money /></el-icon>
+        <!-- 简约视图 -->
+        <div v-if="props.viewMode === 'compact'" class="compact-view">
+          <div class="compact-stats">
+            <div class="compact-stat-item">
+              <span class="compact-label">本月总花费</span>
+              <span class="compact-value">¥{{ monthlyTotal.toFixed(2) }}</span>
             </div>
-            <div class="stat-info">
-              <span class="stat-label">本月总花费</span>
-              <span class="stat-value">¥{{ monthlyTotal.toFixed(2) }}</span>
+            <div class="compact-stat-item">
+              <span class="compact-label">记录数</span>
+              <span class="compact-value">{{ expenseRecords.length }}</span>
             </div>
           </div>
-          <div class="stat-item">
-            <div class="stat-icon">
-              <el-icon><TrendCharts /></el-icon>
-            </div>
-            <div class="stat-info">
-              <span class="stat-label">平均每日</span>
-              <span class="stat-value">¥{{ dailyAverage.toFixed(2) }}</span>
+          <div class="compact-recent">
+            <div v-for="expense in recentExpenses.slice(0, 3)" :key="expense.id" class="compact-expense-item">
+              <span class="compact-category">{{ expense.category }}</span>
+              <span class="compact-amount">¥{{ expense.amount.toFixed(2) }}</span>
             </div>
           </div>
         </div>
         
-        <!-- 花费分布图表 -->
-        <div class="expense-chart" v-if="categoryData.length > 0">
-          <h4 class="section-title">本月花费分布</h4>
-          <v-chart 
-            class="pie-chart" 
-            :option="pieChartOption" 
-            :loading="loading"
-            autoresize
-          />
-        </div>
-        
-        <div class="recent-expenses">
-          <h4 class="section-title">最近花费</h4>
-          <div class="expense-list">
-            <div v-for="expense in recentExpenses" :key="expense.id" class="expense-item">
-              <div class="expense-info">
-                <span class="expense-category">{{ expense.category }}</span>
-                <span class="expense-description">{{ expense.description }}</span>
+        <!-- 卡片视图 -->
+        <div v-else class="card-view">
+          <div class="expense-stats">
+            <div class="stat-item primary">
+              <div class="stat-icon">
+                <el-icon><Money /></el-icon>
               </div>
-              <div class="expense-details">
-                <span class="expense-amount">¥{{ expense.amount.toFixed(2) }}</span>
-                <span class="expense-date">{{ formatDate(expense.date) }}</span>
+              <div class="stat-info">
+                <span class="stat-label">本月总花费</span>
+                <span class="stat-value">¥{{ monthlyTotal.toFixed(2) }}</span>
+              </div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-icon">
+                <el-icon><TrendCharts /></el-icon>
+              </div>
+              <div class="stat-info">
+                <span class="stat-label">平均每日</span>
+                <span class="stat-value">¥{{ dailyAverage.toFixed(2) }}</span>
+              </div>
+            </div>
+          </div>
+          
+          <!-- 花费分布图表 -->
+          <div class="expense-chart" v-if="categoryData.length > 0">
+            <h4 class="section-title">本月花费分布</h4>
+            <v-chart 
+              class="pie-chart" 
+              :option="pieChartOption" 
+              :loading="loading"
+              autoresize
+            />
+          </div>
+          
+          <div class="recent-expenses">
+            <h4 class="section-title">最近花费</h4>
+            <div class="expense-list">
+              <div v-for="expense in recentExpenses" :key="expense.id" class="expense-item">
+                <div class="expense-info">
+                  <span class="expense-category">{{ expense.category }}</span>
+                  <span class="expense-description">{{ expense.description }}</span>
+                </div>
+                <div class="expense-details">
+                  <span class="expense-amount">¥{{ expense.amount.toFixed(2) }}</span>
+                  <span class="expense-date">{{ formatDate(expense.date) }}</span>
+                </div>
               </div>
             </div>
           </div>
@@ -97,9 +120,10 @@ use([
 
 interface Props {
   blockConfig: DashboardBlock;
+  viewMode?: 'card' | 'compact';
 }
 
-defineProps<Props>();
+const props = defineProps<Props>();
 
 const router = useRouter();
 const petStore = usePetStore();
@@ -419,6 +443,70 @@ watch(currentPet, (newPet) => {
   display: block;
   font-size: 12px;
   color: var(--el-text-color-secondary);
+}
+
+/* 简约视图样式 */
+.compact-view {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.compact-stats {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.compact-stat-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px;
+  background: var(--el-bg-color-page);
+  border-radius: 6px;
+  border: 1px solid var(--el-border-color-lighter);
+}
+
+.compact-label {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  margin-bottom: 4px;
+}
+
+.compact-value {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--el-color-primary);
+}
+
+.compact-recent {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.compact-expense-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 12px;
+  background: var(--el-bg-color-page);
+  border-radius: 4px;
+  border: 1px solid var(--el-border-color-lighter);
+}
+
+.compact-category {
+  font-size: 13px;
+  color: var(--el-text-color-primary);
+  font-weight: 500;
+}
+
+.compact-amount {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--el-color-primary);
 }
 
 @media (max-width: 768px) {

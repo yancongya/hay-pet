@@ -3,7 +3,7 @@
     <template #header>
       <div class="card-header">
         <span class="card-title">最新照片</span>
-        <el-button type="primary" link @click="router.push('/photos')">
+        <el-button type="primary" link @click="router.push('/photo-album')">
           <el-icon><Picture /></el-icon>
           查看全部
         </el-button>
@@ -43,7 +43,7 @@
           </div>
         </div>
         
-        <div v-if="photos.length > 6" class="more-photos" @click="router.push('/photos')">
+        <div v-if="photos.length > 6" class="more-photos" @click="router.push('/photo-album')">
           <div class="more-content">
             <el-icon class="more-icon"><MoreFilled /></el-icon>
             <span class="more-text">还有 {{ photos.length - 6 }} 张照片</span>
@@ -51,7 +51,7 @@
         </div>
       </div>
       <el-empty v-else description="暂无照片">
-        <el-button type="primary" @click="router.push('/photos')">
+        <el-button type="primary" @click="router.push('/photo-album')">
           <el-icon><Plus /></el-icon>
           上传照片
         </el-button>

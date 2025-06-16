@@ -67,7 +67,7 @@ export const usePetStore = defineStore('pet', () => {
         
         return {
           ...pet,
-          latest_weight_kg: latestWeightRecord?.weight || null,
+          latest_weight_kg: latestWeightRecord?.weight || null, // 存储的是克，字段名保持兼容性
           weight_records: undefined // 移除临时的weight_records字段
         };
       });

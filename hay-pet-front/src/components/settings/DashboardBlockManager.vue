@@ -141,9 +141,14 @@ async function saveSettings() {
 async function resetToDefault() {
   resetting.value = true;
   try {
-    await dashboardStore.resetToDefault();
-    initializeLocalBlocks();
-    ElMessage.success('已恢复默认设置');
+    const result = await dashboardStore.resetToDefault();
+    if (result.success) {
+      initializeLocalBlocks();
+      ElMessage.success('已恢复默认设置');
+    } else {
+      console.error('重置设置失败:', result.error);
+      ElMessage.error(`重置失败: ${result.error || '请重试'}`);
+    }
   } catch (error) {
     console.error('重置设置失败:', error);
     ElMessage.error('重置失败，请重试');

@@ -1,5 +1,5 @@
 <template>
-  <el-card class="dashboard-card reminders-card" shadow="hover">
+  <el-card v-if="hasReminders" class="dashboard-card reminders-card" shadow="hover">
     <template #header>
       <div class="card-header">
         <span class="card-title">提醒事项</span>
@@ -96,6 +96,11 @@ const upcomingReminders = computed(() => {
     .filter(reminder => !reminder.is_completed)
     .sort((a, b) => new Date(a.due_date).getTime() - new Date(b.due_date).getTime())
     .slice(0, 5);
+});
+
+// 判断是否有待办事项（未完成的提醒）
+const hasReminders = computed(() => {
+  return upcomingReminders.value.length > 0;
 });
 
 const completedCount = computed(() => {
