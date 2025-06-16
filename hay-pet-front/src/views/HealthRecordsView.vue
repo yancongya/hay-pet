@@ -372,7 +372,7 @@ const handleCurrentPetChanged = (event) => {
 
 onMounted(() => {
   fetchHealthRecords();
-  window.addEventListener('currentPetChanged', handleCurrentPetChanged);
+  window.addEventListener('currentPetChanged', handleCurrentPetChanged, { passive: true });
 });
 
 import { onBeforeUnmount } from 'vue';

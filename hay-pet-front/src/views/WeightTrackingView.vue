@@ -18,16 +18,7 @@
               <el-icon class="add-icon"><Plus /></el-icon>
               <span class="btn-text">添加体重记录</span>
             </el-button>
-            <el-button 
-              v-if="selectedRecords.length > 0" 
-              class="delete-batch-btn"
-              type="danger" 
-              size="large"
-              @click="batchDeleteRecords"
-            >
-              <el-icon class="delete-icon"><Delete /></el-icon>
-              <span class="btn-text">删除选中 ({{ selectedRecords.length }})</span>
-            </el-button>
+
           </div>
         </div>
       </div>
@@ -38,8 +29,10 @@
           <template #header>
             <div class="chart-card-header">
               <span class="chart-title">体重变化趋势</span>
-              <div class="chart-stats">
-                <span class="stat-text">共 {{ weightRecords.length }} 条记录</span>
+              <div class="chart-controls">
+                <div class="chart-stats">
+                  <span class="stat-text">共 {{ weightRecords.length }} 条记录</span>
+                </div>
               </div>
             </div>
           </template>
@@ -48,6 +41,7 @@
               class="weight-chart" 
               :option="chartOption" 
               :loading="loading"
+              :key="`chart-${weightRecords.length}`"
               autoresize
             />
           </div>
@@ -102,17 +96,52 @@
           <template #header>
             <div class="table-header">
               <span class="table-title">历史记录</span>
+              <el-button 
+                v-if="selectedRecords.length > 0" 
+                class="delete-batch-btn"
+                type="danger" 
+                size="default"
+                @click="batchDeleteRecords"
+              >
+                <el-icon class="delete-icon"><Delete /></el-icon>
+                <span class="btn-text">删除选中 ({{ selectedRecords.length }})</span>
+              </el-button>
             </div>
           </template>
           <el-table
             v-if="weightRecords.length > 0"
-            :data="weightRecords"
+            :data="sortedWeightRecords"
             style="width: 100%"
             @selection-change="handleSelectionChange"
             :row-class-name="tableRowClassName"
           >
             <el-table-column type="selection" width="55" />
             <el-table-column label="日期" width="180">
+              <template #header>
+                <div class="column-header">
+                  <span>日期</span>
+                  <div class="sort-buttons">
+                    <el-button 
+                      link 
+                      size="small" 
+                      :type="sortConfig.field === 'date' && sortConfig.order === 'asc' ? 'primary' : 'info'"
+                      @click="handleSort('date', 'asc')"
+                      title="按日期升序排列（旧到新）"
+                    >
+                      <el-icon><ArrowUp /></el-icon>
+                    </el-button>
+                    <el-button 
+                      link 
+                      size="small" 
+                      :type="sortConfig.field === 'date' && sortConfig.order === 'desc' ? 'primary' : 'info'"
+                      @click="handleSort('date', 'desc')"
+                      title="按日期降序排列（新到旧）"
+                    >
+                      <el-icon><ArrowDown /></el-icon>
+                    </el-button>
+                  </div>
+                </div>
+              </template>
               <template #default="{ row }">
                 <div class="date-cell">
                   <el-icon class="date-icon"><Calendar /></el-icon>
@@ -121,9 +150,34 @@
               </template>
             </el-table-column>
             <el-table-column label="体重" width="180">
+              <template #header>
+                <div class="column-header">
+                  <span>体重</span>
+                  <div class="sort-buttons">
+                    <el-button 
+                      link 
+                      size="small" 
+                      :type="sortConfig.field === 'weight' && sortConfig.order === 'asc' ? 'primary' : 'info'"
+                      @click="handleSort('weight', 'asc')"
+                      title="按体重升序排列（轻到重）"
+                    >
+                      <el-icon><ArrowUp /></el-icon>
+                    </el-button>
+                    <el-button 
+                      link 
+                      size="small" 
+                      :type="sortConfig.field === 'weight' && sortConfig.order === 'desc' ? 'primary' : 'info'"
+                      @click="handleSort('weight', 'desc')"
+                      title="按体重降序排列（重到轻）"
+                    >
+                      <el-icon><ArrowDown /></el-icon>
+                    </el-button>
+                  </div>
+                </div>
+              </template>
               <template #default="{ row }">
                 <div class="weight-cell">
-                  <el-tag type="primary" size="large">{{ formatWeight(row.weight) }}</el-tag>
+                  <el-tag type="primary" size="large" class="weight-tag">{{ formatWeight(row.weight) }}</el-tag>
                 </div>
               </template>
             </el-table-column>
@@ -170,7 +224,6 @@
               placeholder="选择日期和时间"
               format="YYYY-MM-DD HH:mm"
               value-format="YYYY-MM-DD HH:mm:ss"
-              :disabled="isEditing"
               style="width: 100%"
             />
           </el-form-item>
@@ -192,7 +245,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { Plus, Delete, Edit, ScaleToOriginal, TrendCharts, DataAnalysis, Calendar } from '@element-plus/icons-vue';
+import { Plus, Delete, Edit, ScaleToOriginal, TrendCharts, DataAnalysis, Calendar, ArrowUp, ArrowDown } from '@element-plus/icons-vue';
 import { use } from 'echarts/core';
 import { CanvasRenderer } from 'echarts/renderers';
 import { LineChart } from 'echarts/charts';
@@ -227,6 +280,12 @@ const loading = ref(false);
 const submitting = ref(false);
 const formRef = ref();
 
+// 排序配置
+const sortConfig = ref({
+  field: 'date' as 'date' | 'weight',
+  order: 'desc' as 'asc' | 'desc'
+});
+
 const weightForm = ref({
   weight: null as number | null,
   date: '',
@@ -235,8 +294,38 @@ const weightForm = ref({
 
 const editingRecord = ref<any>(null);
 
-const currentPetId = computed(() => petStore.currentPet?.id);
+const currentPetId = computed(() => {
+  // 优先使用petStore中的currentPetId，如果没有则从localStorage获取
+  return petStore.currentPetId || localStorage.getItem('currentPetId');
+});
 const weightUnitDisplay = computed(() => globalSettings.weightUnit);
+
+// 排序后的体重记录
+const sortedWeightRecords = computed(() => {
+  if (!weightRecords.value.length) return [];
+  
+  const records = [...weightRecords.value];
+  
+  return records.sort((a, b) => {
+    let valueA, valueB;
+    
+    if (sortConfig.value.field === 'date') {
+      valueA = new Date(a.date || a.created_at).getTime();
+      valueB = new Date(b.date || b.created_at).getTime();
+    } else {
+      valueA = a.weight;
+      valueB = b.weight;
+    }
+    
+    if (sortConfig.value.order === 'asc') {
+      return valueA - valueB;
+    } else {
+      return valueB - valueA;
+    }
+  });
+});
+
+
 
 // 计算属性
 const latestWeightRecord = computed(() => {
@@ -302,13 +391,30 @@ const weightRange = computed(() => {
 // ECharts图表配置
 const chartOption = computed(() => {
   if (!weightRecords.value.length) {
-    return {};
+    return {
+      title: {
+        text: '暂无数据',
+        left: 'center',
+        top: 'middle',
+        textStyle: {
+          fontSize: 16,
+          color: '#909399'
+        }
+      }
+    };
   }
 
   const sortedRecords = [...weightRecords.value]
     .sort((a, b) => new Date(a.date || a.created_at).getTime() - new Date(b.date || b.created_at).getTime());
 
-  const labels = sortedRecords.map(record => formatDate(record.date || record.created_at));
+  // 处理日期格式化
+  const labels = sortedRecords.map(record => {
+    const dateObj = new Date(record.date || record.created_at);
+    return dateObj.toLocaleDateString('zh-CN', {
+      month: 'numeric',
+      day: 'numeric'
+    });
+  });
   const data = sortedRecords.map(record => convertWeight(record.weight, 'g', globalSettings.weightUnit));
 
   return {
@@ -476,9 +582,12 @@ function formatWeight(weight: number): string {
 }
 
 function formatDate(date: string): string {
-  return new Date(date).toLocaleDateString('zh-CN', {
+  const dateObj = new Date(date);
+  
+  // 表格中始终显示完整的日期时间格式
+  return dateObj.toLocaleDateString('zh-CN', {
     year: 'numeric',
-    month: 'short',
+    month: 'numeric',
     day: 'numeric'
   });
 }
@@ -492,7 +601,10 @@ function tableRowClassName({ rowIndex }: { rowIndex: number }): string {
 }
 
 async function fetchWeightRecords() {
-  if (!currentPetId.value) return;
+  if (!currentPetId.value) {
+    weightRecords.value = [];
+    return;
+  }
   
   loading.value = true;
   try {
@@ -561,6 +673,7 @@ async function submitForm() {
         .from('weight_records')
         .update({
           weight: weightInGrams,
+          date: weightForm.value.date,
           notes: weightForm.value.notes
         })
         .eq('id', editingRecord.value.id);
@@ -618,6 +731,11 @@ function handleSelectionChange(selection: any[]) {
   selectedRecords.value = selection;
 }
 
+// 处理排序
+function handleSort(field: 'date' | 'weight', order: 'asc' | 'desc') {
+  sortConfig.value = { field, order };
+}
+
 async function batchDeleteRecords() {
   if (selectedRecords.value.length === 0) return;
   
@@ -648,11 +766,16 @@ async function batchDeleteRecords() {
 }
 
 // 生命周期
-onMounted(() => {
+onMounted(async () => {
+  // 确保petStore中有pets数据
+  if (petStore.pets.length === 0) {
+    await petStore.fetchPets();
+  }
+  
   fetchWeightRecords();
   
   // 监听当前宠物变化事件
-  window.addEventListener('currentPetChanged', fetchWeightRecords);
+  window.addEventListener('currentPetChanged', fetchWeightRecords, { passive: true });
 });
 
 onBeforeUnmount(() => {
@@ -667,6 +790,8 @@ watch(currentPetId, (newPetId) => {
     weightRecords.value = [];
   }
 }, { immediate: true });
+
+
 </script>
 
 <style scoped>
@@ -809,6 +934,14 @@ watch(currentPetId, (newPetId) => {
   justify-content: space-between;
   align-items: center;
 }
+
+.chart-controls {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+
 
 .chart-title {
   font-size: 18px;
@@ -979,6 +1112,43 @@ watch(currentPetId, (newPetId) => {
   font-weight: 600;
 }
 
+/* 列头排序样式 */
+.column-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.sort-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-left: 8px;
+}
+
+.sort-buttons .el-button {
+  padding: 2px 4px;
+  height: auto;
+  min-height: auto;
+  font-size: 12px;
+  border: none;
+}
+
+.sort-buttons .el-button .el-icon {
+  font-size: 12px;
+  margin: 0;
+}
+
+.sort-buttons .el-button:hover {
+  background-color: rgba(64, 158, 255, 0.1);
+}
+
+.sort-buttons .el-button.is-type-primary {
+  color: #409EFF;
+  background-color: rgba(64, 158, 255, 0.1);
+}
+
 .date-cell {
   display: flex;
   align-items: center;
@@ -993,6 +1163,12 @@ watch(currentPetId, (newPetId) => {
 .weight-cell {
   display: flex;
   align-items: center;
+}
+
+.weight-tag {
+  min-width: 80px;
+  text-align: center;
+  font-weight: 600;
 }
 
 .notes-text {
@@ -1087,6 +1263,37 @@ watch(currentPetId, (newPetId) => {
   
   .stat-value {
     font-size: 18px;
+  }
+  
+  .chart-controls {
+    flex-direction: column;
+    gap: 8px;
+    align-items: flex-start;
+  }
+  
+  .time-span-selector {
+    .el-radio-button__inner {
+      padding: 6px 12px;
+      font-size: 12px;
+    }
+  }
+  
+  .chart-card-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  
+  .column-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+  
+  .sort-buttons {
+    flex-direction: row;
+    margin-left: 0;
+    gap: 4px;
   }
 }
 

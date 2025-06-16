@@ -20,7 +20,7 @@ export interface Pet {
 export const usePetStore = defineStore('pet', () => {
   // 状态
   const pets = ref<Pet[]>([]);
-  const currentPetId = ref<string | null>(null);
+  const currentPetId = ref<string | null>(localStorage.getItem('currentPetId'));
   const loading = ref(false);
   const error = ref<string | null>(null);
 
@@ -77,6 +77,7 @@ export const usePetStore = defineStore('pet', () => {
       // 如果没有当前宠物ID，设置第一个宠物为当前宠物
       if (!currentPetId.value && pets.value.length > 0) {
         currentPetId.value = pets.value[0].id;
+        localStorage.setItem('currentPetId', pets.value[0].id);
       }
     } catch (err) {
       error.value = err instanceof Error ? err.message : '获取宠物列表失败';
@@ -89,6 +90,7 @@ export const usePetStore = defineStore('pet', () => {
   const setCurrentPet = (petId: string) => {
     if (pets.value.find(pet => pet.id === petId)) {
       currentPetId.value = petId;
+      localStorage.setItem('currentPetId', petId);
       // 触发全局事件，通知其他组件宠物已切换
       window.dispatchEvent(new CustomEvent('currentPetChanged', { detail: petId }));
     }
@@ -98,6 +100,7 @@ export const usePetStore = defineStore('pet', () => {
     pets.value.push(pet);
     if (!currentPetId.value) {
       currentPetId.value = pet.id;
+      localStorage.setItem('currentPetId', pet.id);
     }
   };
 
@@ -115,6 +118,11 @@ export const usePetStore = defineStore('pet', () => {
       // 如果删除的是当前宠物，切换到第一个宠物
       if (currentPetId.value === petId) {
         currentPetId.value = pets.value.length > 0 ? pets.value[0].id : null;
+        if (currentPetId.value) {
+          localStorage.setItem('currentPetId', currentPetId.value);
+        } else {
+          localStorage.removeItem('currentPetId');
+        }
       }
     }
   };
@@ -122,6 +130,7 @@ export const usePetStore = defineStore('pet', () => {
   const clearPets = () => {
     pets.value = [];
     currentPetId.value = null;
+    localStorage.removeItem('currentPetId');
   };
 
   return {

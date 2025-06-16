@@ -23,8 +23,8 @@
           :value="pet.id.toString()"
         >
           <div class="pet-option-content">
-            <el-avatar :size="24" class="pet-option-avatar">
-              {{ pet.name.charAt(0) }}
+            <el-avatar :size="24" class="pet-option-avatar" :src="pet.avatar_url">
+              {{ pet.avatar_url ? '' : pet.name.charAt(0) }}
             </el-avatar>
             <span class="pet-option-name">{{ pet.name }}</span>
           </div>
@@ -359,7 +359,7 @@ export default {
     onMounted(() => {
       fetchPets()
       // 监听打开添加宠物对话框事件
-      window.addEventListener('openAddPetDialog', handleOpenAddPetDialog)
+      window.addEventListener('openAddPetDialog', handleOpenAddPetDialog, { passive: true })
     })
     
     onBeforeUnmount(() => {

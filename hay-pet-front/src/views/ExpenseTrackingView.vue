@@ -428,7 +428,7 @@ const handleCurrentPetChanged = (event) => {
 // 生命周期
 onMounted(() => {
   // 监听当前宠物变化
-  window.addEventListener('currentPetChanged', handleCurrentPetChanged)
+  window.addEventListener('currentPetChanged', handleCurrentPetChanged, { passive: true })
   
   // 获取当前选中的宠物ID
   const petId = localStorage.getItem('currentPetId')

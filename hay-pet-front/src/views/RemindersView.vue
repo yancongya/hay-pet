@@ -358,7 +358,7 @@ const handleCurrentPetChanged = (event) => {
 
 onMounted(() => {
   fetchReminders();
-  window.addEventListener('currentPetChanged', handleCurrentPetChanged);
+  window.addEventListener('currentPetChanged', handleCurrentPetChanged, { passive: true });
 });
 
 import { onBeforeUnmount } from 'vue';

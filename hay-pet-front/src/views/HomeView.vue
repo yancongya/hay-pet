@@ -111,8 +111,8 @@ onMounted(async () => {
   }
   
   // 监听宠物变更事件
-  window.addEventListener('petChanged', handlePetChanged);
-  window.addEventListener('currentPetChanged', handlePetChanged);
+  window.addEventListener('petChanged', handlePetChanged, { passive: true });
+  window.addEventListener('currentPetChanged', handlePetChanged, { passive: true });
 });
 
 onBeforeUnmount(() => {

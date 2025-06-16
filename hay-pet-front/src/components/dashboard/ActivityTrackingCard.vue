@@ -226,7 +226,7 @@ const handleResize = () => {
 
 onMounted(() => {
   initChart();
-  window.addEventListener('resize', handleResize);
+  window.addEventListener('resize', handleResize, { passive: true });
 });
 
 onUnmounted(() => {

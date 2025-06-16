@@ -21,10 +21,11 @@
         
         <!-- 中间：当前宠物信息 -->
         <div class="nav-center" v-if="user && currentPet">
-          <div class="current-pet-info" @click="showPetSwitcher = true">
-            <el-avatar class="pet-avatar" :size="32">{{ currentPet.name.charAt(0) }}</el-avatar>
+          <div class="current-pet-info" @click="$router.push('/')">
+            <el-avatar class="pet-avatar" :size="32" :src="currentPet.avatar_url">
+              {{ currentPet.avatar_url ? '' : currentPet.name.charAt(0) }}
+            </el-avatar>
             <span class="pet-name">{{ currentPet.name }}</span>
-            <el-icon class="dropdown-icon"><ArrowDown /></el-icon>
           </div>
         </div>
         
@@ -174,7 +175,8 @@ import {
   Switch, 
   Check, 
   Plus,
-  ArrowRight 
+  ArrowRight,
+  House 
 } from '@element-plus/icons-vue'
 
 // 注册GSAP插件 - 确保在所有import之后注册
@@ -321,7 +323,7 @@ export default {
       checkUser()
       
       // 监听宠物列表更新事件
-      window.addEventListener('petsUpdated', fetchPets)
+      window.addEventListener('petsUpdated', fetchPets, { passive: true })
     })
     
     // 刷新页面方法
@@ -544,44 +546,43 @@ export default {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 12px;
-  background: transparent;
-  border-radius: 4px;
+  padding: 10px 18px;
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 25px;
   cursor: pointer;
-  transition: all 0.3s ease;
-  border: 1px solid #ddd;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
 }
 
 .current-pet-info:hover {
-  background: rgba(0, 0, 0, 0.05);
-  transform: translateY(-1px);
+  background: rgba(255, 255, 255, 0.95);
+  border-color: rgba(255, 255, 255, 0.5);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
 }
 
 .pet-avatar {
-  background: #f0f0f0;
-  color: #333;
-  font-weight: bold;
-  border: 1px solid #ddd;
+  background: rgba(148, 163, 184, 0.2);
+  color: #64748b;
+  font-weight: 600;
+  border: 2px solid rgba(255, 255, 255, 0.4);
   transition: all 0.3s ease;
 }
 
 .current-pet-info:hover .pet-avatar {
+  background: rgba(148, 163, 184, 0.3);
+  color: #475569;
+  border-color: rgba(255, 255, 255, 0.6);
   transform: scale(1.05);
 }
 
 .pet-name {
   font-weight: 600;
   font-size: 15px;
-  color: #333;
-}
-
-.dropdown-icon {
-  font-size: 14px;
-  transition: transform 0.3s ease;
-}
-
-.current-pet-info:hover .dropdown-icon {
-  transform: rotate(180deg);
+  color: #1e293b;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.8);
 }
 
 .nav-right {

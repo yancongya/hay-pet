@@ -614,7 +614,7 @@ onMounted(() => {
   const routePetId = route.params.petId;
   const petNameOrId = routePetId ? getPetByNameOrId(routePetId) : currentPetId.value;
   fetchPetProfile(petNameOrId);
-  window.addEventListener('currentPetChanged', handleCurrentPetChanged);
+  window.addEventListener('currentPetChanged', handleCurrentPetChanged, { passive: true });
 });
 
 import { onBeforeUnmount } from 'vue';
