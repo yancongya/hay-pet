@@ -4,14 +4,42 @@
       <!-- 顶部导航栏 -->
       <el-header class="top-navigation" style="background: transparent; height: auto; padding: 10px 24px; box-shadow: none;">
         <!-- 左侧：菜单按钮和Logo -->
-        <div class="nav-left" style="width: 100%; display: flex; justify-content: center;">
+        <div class="nav-left">
+          <el-button 
+            v-if="user"
+            class="menu-button" 
+            @click="toggleSidebar" 
+            type="text"
+          >
+            <el-icon size="24"><Menu /></el-icon>
+          </el-button>
           <div class="logo-container" @click="refreshPage" style="cursor: pointer; user-select: none;">
             <img src="./public/logo.png" alt="Hay!Pet Logo" class="logo-image" />
             <h1 class="app-title" style="font-size: 24px; color: #333; margin: 0 0 0 10px;">Hay!Pet</h1>
           </div>
         </div>
         
-        <!-- 中间和右侧元素隐藏，只保留标题logo -->
+        <!-- 中间：当前宠物信息 -->
+        <div class="nav-center" v-if="user && currentPet">
+          <div class="current-pet-info" @click="showPetSwitcher = true">
+            <el-avatar class="pet-avatar" :size="32">{{ currentPet.name.charAt(0) }}</el-avatar>
+            <span class="pet-name">{{ currentPet.name }}</span>
+            <el-icon class="dropdown-icon"><ArrowDown /></el-icon>
+          </div>
+        </div>
+        
+        <!-- 右侧：用户账户 -->
+        <div class="nav-right" v-if="user">
+          <div class="user-dropdown" @click="signOut">
+            <el-icon><Setting /></el-icon>
+            <span style="margin-left: 5px;">退出</span>
+          </div>
+        </div>
+        
+        <!-- 登录按钮 -->
+        <div class="nav-right" v-if="!user && !showWelcome">
+          <el-button @click="showLogin = true" type="text">登录</el-button>
+        </div>
       </el-header>
       
       <!-- 主要内容区域 -->
@@ -38,7 +66,7 @@
           </div>
           
           <!-- 未登录欢迎页面 -->
-          <div v-else class="welcome-container" v-motion="{ initial: { opacity: 0 }, enter: { opacity: 1, transition: { duration: 500 } } }">
+          <div v-if="showWelcome" class="welcome-container" v-motion="{ initial: { opacity: 0 }, enter: { opacity: 1, transition: { duration: 500 } } }">
             <div class="welcome-card" v-motion="{ initial: { opacity: 0, scale: 0.9 }, enter: { opacity: 1, scale: 1, transition: { duration: 500, ease: 'back.out(1.7)' } } }">
               <!-- 品牌标识 -->
               <div class="brand-section" v-motion="brandSectionMotion">
@@ -175,6 +203,12 @@ export default {
     const currentPet = computed(() => {
       if (!currentPetId.value || !pets.value.length) return null
       return pets.value.find(pet => pet.id.toString() === currentPetId.value)
+    })
+
+    // 计算是否显示欢迎页面
+    const showWelcome = computed(() => {
+      // 只有在用户未登录且没有显示登录框时才显示欢迎页面
+      return !user.value && !showLogin.value
     })
 
     // 检查Supabase是否正确配置
@@ -428,6 +462,7 @@ export default {
       pets,
       currentPetId,
       currentPet,
+      showWelcome,
       toggleSidebar,
       selectPet,
       handlePetChanged,
