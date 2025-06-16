@@ -389,24 +389,32 @@ const fetchPetProfile = async (petNameOrId) => {
       throw new Error('用户未登录');
     }
 
-    // 首先尝试通过ID查找（限制为当前用户的宠物）
-    let { data, error } = await supabase
-      .from('pets')
-      .select('*')
-      .eq('id', petNameOrId)
-      .eq('user_id', user.id)
-      .single();
+    // 检查是否为有效的UUID格式
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    const isValidUUID = uuidRegex.test(petNameOrId);
     
-    // 如果通过ID没找到，尝试通过名称查找（限制为当前用户的宠物）
-    if (error && error.code === 'PGRST116') {
-      const { data: nameData, error: nameError } = await supabase
+    let data, error;
+    
+    if (isValidUUID) {
+      // 如果是有效UUID，尝试通过ID查找
+      const result = await supabase
+        .from('pets')
+        .select('*')
+        .eq('id', petNameOrId)
+        .eq('user_id', user.id)
+        .single();
+      data = result.data;
+      error = result.error;
+    } else {
+      // 如果不是UUID，直接通过名称查找
+      const result = await supabase
         .from('pets')
         .select('*')
         .eq('name', petNameOrId)
         .eq('user_id', user.id)
         .single();
-      data = nameData;
-      error = nameError;
+      data = result.data;
+      error = result.error;
     }
     if (error) throw error;
     if (data) {
@@ -602,7 +610,10 @@ const handleCurrentPetChanged = (event) => {
 };
 
 onMounted(() => {
-  fetchPetProfile(currentPetId.value);
+  // 优先使用路由参数，如果没有则使用localStorage中的值
+  const routePetId = route.params.petId;
+  const petNameOrId = routePetId ? getPetByNameOrId(routePetId) : currentPetId.value;
+  fetchPetProfile(petNameOrId);
   window.addEventListener('currentPetChanged', handleCurrentPetChanged);
 });
 

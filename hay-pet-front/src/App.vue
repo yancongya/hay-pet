@@ -9,7 +9,7 @@
             v-if="user"
             class="menu-button" 
             @click="toggleSidebar" 
-            type="text"
+            link
           >
             <el-icon size="24"><Menu /></el-icon>
           </el-button>
@@ -38,7 +38,7 @@
         
         <!-- 登录按钮 -->
         <div class="nav-right" v-if="!user && !showWelcome">
-          <el-button @click="showLogin = true" type="text">登录</el-button>
+          <el-button @click="showLogin = true" link>登录</el-button>
         </div>
       </el-header>
       

@@ -61,7 +61,7 @@
                 <span>{{ photo.name || '无描述' }}</span>
                 <div class="bottom clearfix" style="margin-top: 10px; display: flex; justify-content: space-between; align-items: center;">
                   <time class="time" style="font-size: 12px; color: #999;" :title="formatFullDateTime(photo.created_at)">{{ formatTime(photo.created_at) }}</time>
-                  <el-button type="danger" text class="button" @click="deletePhoto(photo)">删除</el-button>
+                  <el-button type="danger" link class="button" @click="deletePhoto(photo)">删除</el-button>
                 </div>
               </div>
             </el-card>

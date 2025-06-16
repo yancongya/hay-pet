@@ -60,11 +60,11 @@
           </el-table-column>
           <el-table-column label="操作" width="150">
             <template #default="{ row }">
-              <el-button type="primary" text @click="openEditDialog(row)">
-                编辑
+              <el-button type="primary" link @click="openEditDialog(row)">
+                <el-icon><Edit /></el-icon>
               </el-button>
-              <el-button type="danger" text @click="deleteRecord(row)">
-                删除
+              <el-button type="danger" link @click="deleteRecord(row)">
+                <el-icon><Delete /></el-icon>
               </el-button>
             </template>
           </el-table-column>
