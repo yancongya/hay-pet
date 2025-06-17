@@ -1,109 +1,243 @@
 <template>
   <div class="pet-profile-view">
-    <div v-if="!currentPetId && !pet.id">
-      <el-empty description="请先在左侧选择或添加一个宠物" />
-    </div>
-    <div v-else>
-      <h2>宠物档案详情</h2>
-      <el-form :model="pet" label-width="120px" v-if="pet.id">
-        <el-form-item label="宠物昵称" required>
-          <el-input v-model="pet.name" />
-        </el-form-item>
-        <el-form-item label="宠物类型">
-          <el-input v-model="pet.type" placeholder="例如：猫、狗、兔子" />
-        </el-form-item>
-        <el-form-item label="宠物品种">
-          <el-input v-model="pet.species" placeholder="例如：拉布拉多、英国短毛猫" />
-        </el-form-item>
-        <el-form-item label="出生日期">
-          <el-date-picker 
-            v-model="pet.birth_date" 
-            type="date" 
-            placeholder="选择日期" 
-            format="YYYY-MM-DD"
-            value-format="YYYY-MM-DD"
-            style="width: 100%;"
-          />
-        </el-form-item>
-        <el-form-item label="性别">
-          <el-select v-model="pet.gender" placeholder="选择性别" style="width: 100%;">
-            <el-option label="雄性" value="雄性"></el-option>
-            <el-option label="雌性" value="雌性"></el-option>
-            <el-option label="未知" value="未知"></el-option>
-          </el-select>
-        </el-form-item>
-        <el-form-item label="年龄">
-          <span>{{ calculatedAge }}</span>
-          <el-radio-group v-model="ageUnit" style="margin-left: 20px;">
-            <el-radio-button value="year">年/月</el-radio-button>
-            <el-radio-button value="month">月/天</el-radio-button>
-            <el-radio-button value="week">周/天</el-radio-button>
-          </el-radio-group>
-        </el-form-item>
-        <el-form-item :label="`体重 (${weightUnit})`">
-          <el-input-number 
-            v-model="displayWeight" 
-            :min="0" 
-            :precision="weightUnit === 'g' ? 0 : 2" 
-            @change="handleDisplayWeightChange"
-            style="width: 200px;"
-          />
-          <div style="margin-top: 8px; color: #909399; font-size: 12px;">
-            体重单位可在设置页面统一配置
+    <!-- 空状态 -->
+    <div v-if="!currentPetId && !pet.id" class="empty-state">
+      <el-empty description="请先在左侧选择或添加一个宠物">
+        <template #image>
+          <div class="empty-icon">
+            <el-icon :size="80" color="#d3d3d3"><UserFilled /></el-icon>
           </div>
-        </el-form-item>
-        <el-form-item label="头像">
-          <div class="avatar-section">
-            <div class="avatar-display">
-              <el-avatar 
-                :size="100" 
-                :src="pet.avatar_url" 
-                :icon="UserFilled"
-                class="pet-avatar"
+        </template>
+      </el-empty>
+    </div>
+    
+    <!-- 主要内容 -->
+    <div v-else class="profile-container">
+      <!-- 顶部操作栏 -->
+      <div class="profile-header">
+        <div class="header-info">
+          <div class="pet-name-section">
+            <h1 class="pet-name">{{ pet.name || '新宠物' }}</h1>
+            <div class="pet-meta" v-if="pet.type || pet.species">
+              <el-tag v-if="pet.type" type="info" size="small">{{ pet.type }}</el-tag>
+              <el-tag v-if="pet.species" type="info" size="small">{{ pet.species }}</el-tag>
+            </div>
+          </div>
+        </div>
+        <div class="header-actions">
+          <el-button type="primary" @click="saveProfile" :loading="saving" size="large">
+            <el-icon><Check /></el-icon>
+            保存档案
+          </el-button>
+          <el-button type="danger" @click="deleteProfile" v-if="pet.id" size="large" plain>
+            <el-icon><Delete /></el-icon>
+            删除宠物
+          </el-button>
+        </div>
+      </div>
+      
+      <!-- 主要内容区域 -->
+      <div v-if="pet.id" class="profile-content">
+        <!-- 左侧主要信息 -->
+        <div class="main-content">
+          <!-- 基本信息卡片 -->
+          <div class="info-section">
+            <div class="section-header">
+              <h3 class="section-title">
+                <el-icon><User /></el-icon>
+                基本信息
+              </h3>
+            </div>
+            
+            <div class="info-content">
+              <!-- 头像和核心信息 -->
+              <div class="pet-overview">
+                <div class="avatar-container">
+                  <div class="avatar-wrapper">
+                    <el-avatar 
+                      :size="100" 
+                      :src="pet.avatar_url" 
+                      :icon="UserFilled"
+                      class="pet-avatar"
+                    />
+                    <div class="avatar-overlay">
+                      <el-upload
+                        ref="avatarUpload"
+                        :show-file-list="false"
+                        :before-upload="beforeAvatarUpload"
+                        :http-request="uploadAvatar"
+                        accept="image/*"
+                        class="avatar-upload"
+                      >
+                        <el-button type="primary" size="small" circle>
+                          <el-icon><Camera /></el-icon>
+                        </el-button>
+                      </el-upload>
+                    </div>
+                  </div>
+                  <div class="avatar-actions">
+                    <el-button 
+                      v-if="pet.avatar_url" 
+                      type="danger" 
+                      size="small" 
+                      @click="removeAvatar"
+                      text
+                    >
+                      <el-icon><Delete /></el-icon>
+                      删除头像
+                    </el-button>
+                  </div>
+                </div>
+                
+                <div class="pet-summary">
+                  <div class="summary-item">
+                    <span class="label">年龄</span>
+                    <div class="age-info">
+                      <span class="age-value">{{ calculatedAge }}</span>
+                      <el-radio-group v-model="ageUnit" size="small" class="age-unit-selector">
+                        <el-radio-button value="year">年/月</el-radio-button>
+                        <el-radio-button value="month">月/天</el-radio-button>
+                        <el-radio-button value="week">周/天</el-radio-button>
+                      </el-radio-group>
+                    </div>
+                  </div>
+                  <div class="summary-item" v-if="pet.gender">
+                    <span class="label">性别</span>
+                    <el-tag :type="pet.gender === 'male' ? 'primary' : pet.gender === 'female' ? 'danger' : 'info'">
+                      {{ pet.gender === 'male' ? '雄性' : pet.gender === 'female' ? '雌性' : '未知' }}
+                    </el-tag>
+                  </div>
+                </div>
+              </div>
+              
+              <!-- 详细信息表单 -->
+              <div class="detail-form">
+                <el-form :model="pet" label-position="top" class="modern-form">
+                  <div class="form-grid">
+                    <el-form-item label="宠物昵称" required class="form-item">
+                      <el-input 
+                        v-model="pet.name" 
+                        placeholder="请输入宠物昵称" 
+                        size="large"
+                        class="modern-input"
+                      />
+                    </el-form-item>
+                    
+                    <el-form-item label="宠物类型" class="form-item">
+                      <el-input 
+                        v-model="pet.type" 
+                        placeholder="例如：猫、狗、兔子" 
+                        size="large"
+                        class="modern-input"
+                      />
+                    </el-form-item>
+                    
+                    <el-form-item label="宠物品种" class="form-item">
+                      <el-input 
+                        v-model="pet.species" 
+                        placeholder="例如：拉布拉多、英国短毛猫" 
+                        size="large"
+                        class="modern-input"
+                      />
+                    </el-form-item>
+                    
+                    <el-form-item label="性别" class="form-item">
+                      <el-select 
+                        v-model="pet.gender" 
+                        placeholder="选择性别" 
+                        size="large"
+                        class="modern-select"
+                      >
+                        <el-option label="雄性" value="male">
+                          <span class="option-content">
+                            <el-icon color="#409EFF"><Male /></el-icon>
+                            雄性
+                          </span>
+                        </el-option>
+                        <el-option label="雌性" value="female">
+                          <span class="option-content">
+                            <el-icon color="#F56C6C"><Female /></el-icon>
+                            雌性
+                          </span>
+                        </el-option>
+                        <el-option label="未知" value="unknown">
+                          <span class="option-content">
+                            <el-icon color="#909399"><QuestionFilled /></el-icon>
+                            未知
+                          </span>
+                        </el-option>
+                      </el-select>
+                    </el-form-item>
+                    
+                    <el-form-item label="出生日期" class="form-item">
+                      <el-date-picker 
+                        v-model="pet.birth_date" 
+                        type="date" 
+                        placeholder="选择日期" 
+                        format="YYYY-MM-DD"
+                        value-format="YYYY-MM-DD"
+                        size="large"
+                        class="modern-date-picker"
+                      />
+                    </el-form-item>
+                  </div>
+                </el-form>
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        <!-- 右侧辅助信息 -->
+        <div class="sidebar-content">
+          <!-- 标签管理 -->
+          <div class="tags-section">
+            <div class="section-header">
+              <h3 class="section-title">
+                <el-icon><Collection /></el-icon>
+                标签管理
+              </h3>
+            </div>
+            <div class="section-content">
+              <PetTagsManager 
+                :pet-id="pet.id" 
+                @tags-updated="handleTagsUpdated"
+                class="tags-manager"
               />
             </div>
-            <div class="avatar-actions">
-              <el-upload
-                ref="avatarUpload"
-                :show-file-list="false"
-                :before-upload="beforeAvatarUpload"
-                :http-request="uploadAvatar"
-                accept="image/*"
-              >
-                <el-button type="primary" size="small">
-                  <el-icon><Upload /></el-icon>
-                  上传头像
-                </el-button>
-              </el-upload>
-              <el-button 
-                v-if="pet.avatar_url" 
-                type="danger" 
-                size="small" 
-                @click="removeAvatar"
-                style="margin-left: 10px;"
-              >
-                <el-icon><Delete /></el-icon>
-                删除头像
-              </el-button>
+          </div>
+          
+          <!-- 备注信息 -->
+          <div class="notes-section">
+            <div class="section-header">
+              <h3 class="section-title">
+                <el-icon><EditPen /></el-icon>
+                备注信息
+              </h3>
+            </div>
+            <div class="section-content">
+              <PetNotesEditor 
+                :pet-id="pet.id" 
+                :notes="pet.notes"
+                @notes-updated="handleNotesUpdated"
+                class="notes-editor"
+              />
             </div>
           </div>
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" @click="saveProfile">保存</el-button>
-          <el-button type="danger" @click="deleteProfile" style="margin-left: 10px;" v-if="pet.id">删除宠物</el-button>
-        </el-form-item>
-      </el-form>
-       <el-empty v-else description="正在加载宠物信息或当前无选中宠物..." />
+        </div>
+      </div>
+      
+      <el-empty v-else description="正在加载宠物信息或当前无选中宠物..." />
     </div>
   </div>
 </template>
 
-<script setup>
-import { ref, computed, onMounted, inject, watch } from 'vue';
+<script>
+import { ref, computed, onMounted, inject, watch, onBeforeUnmount } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { useRouter, useRoute } from 'vue-router';
-import { UserFilled, Upload, Delete } from '@element-plus/icons-vue';
-import { globalSettings, convertWeight } from '@/utils/settings';
+import { UserFilled, Upload, Delete, Check, User, Camera, Male, Female, QuestionFilled, Collection, EditPen } from '@element-plus/icons-vue';
+import PetTagsManager from '@/components/pet/PetTagsManager.vue';
+import PetNotesEditor from '@/components/pet/PetNotesEditor.vue';
 
 // 字符编码处理函数
 const ensureUtf8 = (str) => {
@@ -138,519 +272,892 @@ const prepareForSave = (str) => {
   }
 };
 
-const supabase = inject('supabase');
-const router = useRouter();
-const route = useRoute();
+export default {
+  name: 'PetProfileView',
+  components: {
+    UserFilled,
+    Upload,
+    Delete,
+    Check,
+    PetTagsManager,
+    PetNotesEditor
+  },
+  setup() {
+    const supabase = inject('supabase');
+    const router = useRouter();
+    const route = useRoute();
+    const refreshPetList = inject('refreshPetList', null);
 
-const pet = ref({
-  id: null,
-  name: '',
-  type: '',
-  species: '',
-  birth_date: '',
-  gender: '',
-  weight: null, // 存储克为单位的体重
-  avatar_url: '' // 头像URL
-});
-
-// 处理路由参数中的编码问题
-const getPetByNameOrId = (nameOrId) => {
-  if (!nameOrId) return null;
-  try {
-    const decoded = decodeURIComponent(nameOrId);
-    console.log('路由参数解码前:', nameOrId);
-    console.log('路由参数解码后:', decoded);
-    return decoded;
-  } catch (error) {
-    console.error('解码参数失败:', error);
-    return nameOrId;
-  }
-};
-
-// 优先使用localStorage中的值
-const currentPetId = ref(localStorage.getItem('currentPetId'));
-const ageUnit = ref('year'); // year, month, week
-// 使用全局设置的体重单位
-const weightUnit = ref(globalSettings.weightUnit);
-const displayWeight = ref(0);
-
-// 路由参数监听器将在fetchPetProfile函数定义后设置
-
-// 监听全局设置变化
-watch(() => globalSettings.weightUnit, (newUnit) => {
-  weightUnit.value = newUnit;
-}, { immediate: true });
-
-watch(weightUnit, (newUnit) => {
-  if (pet.value.weight === null) {
-    displayWeight.value = 0;
-    return;
-  }
-  // 使用全局转换函数
-  const weightInKg = pet.value.weight / 1000;
-  displayWeight.value = Number(convertWeight(weightInKg, 'kg', newUnit));
-});
-
-watch(() => pet.value.weight, (newRawWeight) => {
-    if (newRawWeight === null) {
-        displayWeight.value = 0;
-        return;
-    }
-    // 使用全局转换函数
-    const weightInKg = newRawWeight / 1000;
-    displayWeight.value = Number(convertWeight(weightInKg, 'kg', weightUnit.value));
-}, { immediate: true });
-
-const handleDisplayWeightChange = (value) => {
-    if (value === null || value === undefined) {
-        pet.value.weight = null;
-        return;
-    }
-    // 使用全局转换函数，先转换为千克，再转换为克存储
-    const weightInKg = convertWeight(value, weightUnit.value, 'kg');
-    pet.value.weight = Math.round(weightInKg * 1000);
-};
-
-const calculatedAge = computed(() => {
-  if (!pet.value.birth_date) return 'N/A';
-  const birth = new Date(pet.value.birth_date);
-  const today = new Date();
-  
-  let ageYears = today.getFullYear() - birth.getFullYear();
-  let ageMonths = today.getMonth() - birth.getMonth();
-  let ageDays = today.getDate() - birth.getDate();
-
-  if (ageDays < 0) {
-    ageMonths--;
-    const lastMonth = new Date(today.getFullYear(), today.getMonth(), 0);
-    ageDays += lastMonth.getDate();
-  }
-  if (ageMonths < 0) {
-    ageYears--;
-    ageMonths += 12;
-  }
-
-  if (ageUnit.value === 'year') return `${ageYears} 年 ${ageMonths} 月`;
-  
-  // 总月数
-  const totalMonths = ageYears * 12 + ageMonths;
-  if (ageUnit.value === 'month') return `${totalMonths} 月 ${ageDays} 天`;
-
-  // 总周数
-  const diffTime = Math.abs(today - birth);
-  const diffDaysTotal = Math.floor(diffTime / (1000 * 60 * 60 * 24));
-  const diffWeeks = Math.floor(diffDaysTotal / 7);
-  const remainingDays = diffDaysTotal % 7;
-  if (ageUnit.value === 'week') return `${diffWeeks} 周 ${remainingDays} 天`;
-  
-  return `${ageYears} 年 ${ageMonths} 月`;
-});
-
-// 头像相关常量
-const AVATAR_BUCKET_NAME = 'pet-media';
-const avatarUpload = ref();
-
-// 头像上传前验证
-const beforeAvatarUpload = (file) => {
-  const isImage = file.type.startsWith('image/');
-  const isLt2M = file.size / 1024 / 1024 < 2;
-
-  if (!isImage) {
-    ElMessage.error('只能上传图片文件!');
-    return false;
-  }
-  if (!isLt2M) {
-    ElMessage.error('图片大小不能超过 2MB!');
-    return false;
-  }
-  return true;
-};
-
-// 自定义头像上传
-const uploadAvatar = async (options) => {
-  if (!pet.value.id) {
-    ElMessage.error('请先保存宠物信息');
-    return;
-  }
-
-  const file = options.file;
-  const fileName = `${pet.value.id}_avatar_${Date.now()}.${file.name.split('.').pop()}`;
-  const filePath = `${pet.value.id}/${fileName}`;
-
-  try {
-    // 如果已有头像，先删除旧的
-    if (pet.value.avatar_url) {
-      await removeOldAvatar();
-    }
-
-    // 上传新头像到 Supabase Storage
-    const { data: uploadData, error: uploadError } = await supabase.storage
-      .from(AVATAR_BUCKET_NAME)
-      .upload(filePath, file);
-
-    if (uploadError) throw uploadError;
-
-    // 获取公共URL
-    const { data: urlData } = supabase.storage
-      .from(AVATAR_BUCKET_NAME)
-      .getPublicUrl(uploadData.path);
-
-    // 更新数据库中的头像URL
-    const { error: updateError } = await supabase
-      .from('pets')
-      .update({ avatar_url: urlData.publicUrl, avatar_path: uploadData.path })
-      .eq('id', pet.value.id);
-
-    if (updateError) throw updateError;
-
-    pet.value.avatar_url = urlData.publicUrl;
-    ElMessage.success('头像上传成功!');
-    
-    // 通知其他组件更新
-    window.dispatchEvent(new CustomEvent('petsUpdated'));
-  } catch (error) {
-    console.error('头像上传失败:', error.message);
-    ElMessage.error('头像上传失败: ' + error.message);
-  }
-};
-
-// 删除头像
-const removeAvatar = async () => {
-  if (!pet.value.avatar_url) return;
-
-  try {
-    await ElMessageBox.confirm('确定要删除头像吗？', '提示', {
-      confirmButtonText: '确定',
-      cancelButtonText: '取消',
-      type: 'warning',
+    const pet = ref({
+      id: null,
+      name: '',
+      type: '',
+      species: '',
+      birth_date: '',
+      gender: '',
+      avatar_url: '',
+      avatar_path: '',
+      notes: ''
     });
 
-    await removeOldAvatar();
-    
-    // 更新数据库
-    const { error } = await supabase
-      .from('pets')
-      .update({ avatar_url: null, avatar_path: null })
-      .eq('id', pet.value.id);
-
-    if (error) throw error;
-
-    pet.value.avatar_url = '';
-    ElMessage.success('头像删除成功!');
-    
-    // 通知其他组件更新
-    window.dispatchEvent(new CustomEvent('petsUpdated'));
-  } catch (error) {
-    if (error !== 'cancel') {
-      console.error('删除头像失败:', error.message);
-      ElMessage.error('删除头像失败: ' + error.message);
-    }
-  }
-};
-
-// 删除旧头像文件
-const removeOldAvatar = async () => {
-  if (!pet.value.avatar_url) return;
-  
-  try {
-    // 从数据库获取avatar_path
-    const { data: petData, error: fetchError } = await supabase
-      .from('pets')
-      .select('avatar_path')
-      .eq('id', pet.value.id)
-      .single();
-    
-    if (fetchError) throw fetchError;
-    
-    if (petData?.avatar_path) {
-      const { error: deleteError } = await supabase.storage
-        .from(AVATAR_BUCKET_NAME)
-        .remove([petData.avatar_path]);
-      
-      if (deleteError) {
-        console.warn('删除旧头像文件失败:', deleteError.message);
+    // 处理路由参数中的编码问题
+    const getPetByNameOrId = (nameOrId) => {
+      if (!nameOrId) return null;
+      try {
+        const decoded = decodeURIComponent(nameOrId);
+        console.log('路由参数解码前:', nameOrId);
+        console.log('路由参数解码后:', decoded);
+        return decoded;
+      } catch (error) {
+        console.error('解码参数失败:', error);
+        return nameOrId;
       }
-    }
-  } catch (error) {
-    console.warn('删除旧头像时出错:', error.message);
-  }
-};
-
-const fetchPetProfile = async (petNameOrId) => {
-  if (!petNameOrId) {
-    pet.value = { id: null, name: '', type: '', species: '', birth_date: '', gender: '', weight: null, avatar_url: '' };
-    displayWeight.value = 0;
-    return;
-  }
-  try {
-    // 获取当前用户
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      throw new Error('用户未登录');
-    }
-
-    // 检查是否为有效的UUID格式
-    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-    const isValidUUID = uuidRegex.test(petNameOrId);
-    
-    let data, error;
-    
-    if (isValidUUID) {
-      // 如果是有效UUID，尝试通过ID查找
-      const result = await supabase
-        .from('pets')
-        .select('*')
-        .eq('id', petNameOrId)
-        .eq('user_id', user.id)
-        .single();
-      data = result.data;
-      error = result.error;
-    } else {
-      // 如果不是UUID，直接通过名称查找
-      const result = await supabase
-        .from('pets')
-        .select('*')
-        .eq('name', petNameOrId)
-        .eq('user_id', user.id)
-        .single();
-      data = result.data;
-      error = result.error;
-    }
-    if (error) throw error;
-    if (data) {
-      // 确保中文字符正确显示
-      pet.value = {
-        ...data,
-        name: ensureUtf8(data.name),
-        type: ensureUtf8(data.type),
-        species: ensureUtf8(data.species)
-      };
-      
-      console.log('获取到的宠物数据:', {
-        原始name: data.name,
-        处理后name: pet.value.name,
-        原始type: data.type,
-        处理后type: pet.value.type
-      });
-      
-      // 从 weight_records 表获取最新体重
-      const { data: latestWeightData, error: latestWeightError } = await supabase
-        .from('weight_records')
-        .select('weight')
-        .eq('pet_id', data.id)
-        .order('date', { ascending: false })
-        .limit(1)
-        .single();
-      
-      if (latestWeightError && latestWeightError.code !== 'PGRST116') { // PGRST116: no rows found
-        throw latestWeightError;
-      }
-      
-      // 设置体重值（从weight_records表获取，单位为克）
-      if (latestWeightData && latestWeightData.weight) {
-        pet.value.weight = latestWeightData.weight;
-      } else {
-        pet.value.weight = null;
-      }
-      
-      // 触发 displayWeight 更新
-      if (pet.value.weight !== null) {
-        if (weightUnit.value === 'g') displayWeight.value = Number(pet.value.weight);
-        else if (weightUnit.value === 'kg') displayWeight.value = Number((pet.value.weight / 1000).toFixed(2));
-        else if (weightUnit.value === 'lb') displayWeight.value = Number((pet.value.weight / 453.592).toFixed(2));
-        else displayWeight.value = Number(pet.value.weight); // 默认g
-      } else {
-        displayWeight.value = 0;
-      }
-
-    } else {
-        pet.value = { id: null, name: '', type: '', species: '', birth_date: '', gender: '', weight: null, avatar_url: '' };
-        displayWeight.value = 0;
-    }
-  } catch (error) {
-    console.error('获取宠物档案失败:', error.message);
-    ElMessage.error('获取宠物档案失败: ' + error.message);
-    pet.value = { id: null, name: '', type: '', species: '', birth_date: '', gender: '', weight: null, avatar_url: '' };
-    displayWeight.value = 0;
-  }
-};
-
-// 监听路由参数变化
-watch(() => route.params.petId, async (newPetId) => {
-  const petNameOrId = getPetByNameOrId(newPetId);
-  if (petNameOrId) {
-    // 通过名称或ID获取宠物信息
-    await fetchPetProfile(petNameOrId);
-    // 如果成功获取到宠物信息，更新currentPetId为实际的ID
-    if (pet.value.id && pet.value.id !== currentPetId.value) {
-      currentPetId.value = pet.value.id;
-      localStorage.setItem('currentPetId', pet.value.id);
-    }
-  }
-}, { immediate: true });
-
-const saveProfile = async () => {
-  if (!pet.value.id) {
-    ElMessage.error('没有选择要保存的宠物');
-    return;
-  }
-  if (!pet.value.name.trim()) {
-    ElMessage.error('宠物昵称不能为空');
-    return;
-  }
-  try {
-    // 更新宠物基本信息，确保中文字符正确保存
-    const updateData = {
-      name: prepareForSave(pet.value.name),
-      type: prepareForSave(pet.value.type),
-      species: prepareForSave(pet.value.species),
-      birth_date: pet.value.birth_date,
-      gender: pet.value.gender
     };
-    
-    console.log('准备保存的数据:', updateData);
-    
-    const { data, error } = await supabase
-      .from('pets')
-      .update(updateData)
-      .eq('id', pet.value.id);
-    if (error) throw error;
-    
-    // 如果体重有变化，添加新的体重记录
-    if (pet.value.weight !== null && typeof pet.value.weight === 'number' && !isNaN(pet.value.weight)) {
-      // 获取当前最新体重记录
-      const { data: latestWeightData, error: latestWeightError } = await supabase
-        .from('weight_records')
-        .select('weight')
-        .eq('pet_id', pet.value.id)
-        .order('date', { ascending: false })
-        .limit(1)
-        .single();
+
+    // 优先使用localStorage中的值
+    const currentPetId = ref(localStorage.getItem('currentPetId'));
+    const ageUnit = ref('year'); // year, month, week
+    const saving = ref(false);
+
+    const calculatedAge = computed(() => {
+      if (!pet.value.birth_date) return 'N/A';
+      const birth = new Date(pet.value.birth_date);
+      const today = new Date();
       
-      // 如果没有体重记录或体重发生了变化，则添加新记录
-      const shouldAddWeightRecord = !latestWeightData || latestWeightData.weight !== pet.value.weight;
+      let ageYears = today.getFullYear() - birth.getFullYear();
+      let ageMonths = today.getMonth() - birth.getMonth();
+      let ageDays = today.getDate() - birth.getDate();
+
+      if (ageDays < 0) {
+        ageMonths--;
+        const lastMonth = new Date(today.getFullYear(), today.getMonth(), 0);
+        ageDays += lastMonth.getDate();
+      }
+      if (ageMonths < 0) {
+        ageYears--;
+        ageMonths += 12;
+      }
+
+      if (ageUnit.value === 'year') return `${ageYears} 年 ${ageMonths} 月`;
       
-      if (shouldAddWeightRecord) {
-        const { error: weightError } = await supabase
-          .from('weight_records')
-          .insert({
-            pet_id: pet.value.id,
-            weight: pet.value.weight,
-            date: new Date().toISOString().split('T')[0], // 今天的日期
-            notes: '通过档案编辑更新'
-          });
-        if (weightError) {
-          console.error('保存体重记录失败:', weightError.message);
-          ElMessage.warning('宠物档案保存成功，但体重记录保存失败: ' + weightError.message);
+      // 总月数
+      const totalMonths = ageYears * 12 + ageMonths;
+      if (ageUnit.value === 'month') return `${totalMonths} 月 ${ageDays} 天`;
+
+      // 总周数
+      const diffTime = Math.abs(today - birth);
+      const diffDaysTotal = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+      const diffWeeks = Math.floor(diffDaysTotal / 7);
+      const remainingDays = diffDaysTotal % 7;
+      if (ageUnit.value === 'week') return `${diffWeeks} 周 ${remainingDays} 天`;
+      
+      return `${ageYears} 年 ${ageMonths} 月`;
+    });
+
+    // 头像相关常量
+    const AVATAR_BUCKET_NAME = 'pet-media';
+    const avatarUpload = ref();
+
+    // 头像上传前验证
+    const beforeAvatarUpload = (file) => {
+      const isImage = file.type.startsWith('image/');
+      const isLt2M = file.size / 1024 / 1024 < 2;
+
+      if (!isImage) {
+        ElMessage.error('只能上传图片文件!');
+        return false;
+      }
+      if (!isLt2M) {
+        ElMessage.error('图片大小不能超过 2MB!');
+        return false;
+      }
+      return true;
+    };
+
+    // 自定义头像上传
+    const uploadAvatar = async (options) => {
+      if (!pet.value.id) {
+        ElMessage.error('请先保存宠物信息');
+        return;
+      }
+
+      const file = options.file;
+      const fileName = `${pet.value.id}_avatar_${Date.now()}.${file.name.split('.').pop()}`;
+      const filePath = `${pet.value.id}/${fileName}`;
+
+      try {
+        // 如果已有头像，先删除旧的
+        if (pet.value.avatar_url) {
+          await removeOldAvatar();
+        }
+
+        // 上传新头像到 Supabase Storage
+        const { data: uploadData, error: uploadError } = await supabase.storage
+          .from(AVATAR_BUCKET_NAME)
+          .upload(filePath, file);
+
+        if (uploadError) throw uploadError;
+
+        // 获取公共URL
+        const { data: urlData } = supabase.storage
+          .from(AVATAR_BUCKET_NAME)
+          .getPublicUrl(uploadData.path);
+
+        // 更新数据库中的头像URL
+        const { error: updateError } = await supabase
+          .from('pets')
+          .update({ avatar_url: urlData.publicUrl, avatar_path: uploadData.path })
+          .eq('id', pet.value.id);
+
+        if (updateError) throw updateError;
+
+        pet.value.avatar_url = urlData.publicUrl;
+        pet.value.avatar_path = uploadData.path;
+        ElMessage.success('头像上传成功!');
+        
+        // 通知其他组件更新
+        window.dispatchEvent(new CustomEvent('petsUpdated'));
+      } catch (error) {
+        console.error('头像上传失败:', error.message);
+        ElMessage.error('头像上传失败: ' + error.message);
+      }
+    };
+
+    // 删除头像
+    const removeAvatar = async () => {
+      if (!pet.value.avatar_url) return;
+
+      try {
+        await ElMessageBox.confirm('确定要删除头像吗？', '提示', {
+          confirmButtonText: '确定',
+          cancelButtonText: '取消',
+          type: 'warning',
+        });
+
+        await removeOldAvatar();
+        
+        // 更新数据库
+        const { error } = await supabase
+          .from('pets')
+          .update({ avatar_url: null, avatar_path: null })
+          .eq('id', pet.value.id);
+
+        if (error) throw error;
+
+        pet.value.avatar_url = '';
+        pet.value.avatar_path = '';
+        ElMessage.success('头像删除成功!');
+        
+        // 通知其他组件更新
+        window.dispatchEvent(new CustomEvent('petsUpdated'));
+      } catch (error) {
+        if (error !== 'cancel') {
+          console.error('删除头像失败:', error.message);
+          ElMessage.error('删除头像失败: ' + error.message);
         }
       }
-    }
-    
-    ElMessage.success('宠物档案保存成功！');
-    // 通知 SidebarMenu 更新宠物列表（如果名称更改）
-    window.dispatchEvent(new CustomEvent('petsUpdated'));
-    // 通知主页更新体重显示
-    window.dispatchEvent(new CustomEvent('weightUpdated'));
-  } catch (error) {
-    console.error('保存宠物档案失败:', error.message);
-    ElMessage.error('保存宠物档案失败: ' + error.message);
-  }
-};
+    };
 
-const deleteProfile = async () => {
-  if (!pet.value.id) {
-    ElMessage.error('没有选择要删除的宠物');
-    return;
-  }
-  try {
-    await ElMessageBox.confirm(
-      `确定要删除宠物 “${pet.value.name}” 的所有信息吗？此操作不可恢复。`,
-      '警告',
-      {
-        confirmButtonText: '确定删除',
-        cancelButtonText: '取消',
-        type: 'warning',
+    // 删除旧头像文件
+    const removeOldAvatar = async () => {
+      if (!pet.value.avatar_url) return;
+      
+      try {
+        // 从数据库获取avatar_path
+        const { data: petData, error: fetchError } = await supabase
+          .from('pets')
+          .select('avatar_path')
+          .eq('id', pet.value.id)
+          .single();
+        
+        if (fetchError) throw fetchError;
+        
+        if (petData?.avatar_path) {
+          const { error: deleteError } = await supabase.storage
+            .from(AVATAR_BUCKET_NAME)
+            .remove([petData.avatar_path]);
+          
+          if (deleteError) {
+            console.warn('删除旧头像文件失败:', deleteError.message);
+          }
+        }
+      } catch (error) {
+        console.warn('删除旧头像时出错:', error.message);
       }
-    );
-    // 首先删除与该宠物相关的记录，例如 health_records, reminders, expenses, photos, weight_records
-    // 为简化，这里只演示删除宠物本身，实际应用中需要处理级联删除或给出提示
-    const tablesToDeleteFrom = ['health_records', 'reminders', 'expenses', 'photos', 'weight_records'];
-    for (const table of tablesToDeleteFrom) {
-        const { error: deleteRelatedError } = await supabase
+    };
+
+    const fetchPetProfile = async (petNameOrId) => {
+      if (!petNameOrId) {
+        pet.value = { 
+          id: null, 
+          name: '', 
+          type: '', 
+          species: '', 
+          birth_date: '', 
+          gender: '', 
+          avatar_url: '',
+          avatar_path: '',
+          notes: ''
+        };
+        return;
+      }
+      try {
+        // 获取当前用户
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) {
+          throw new Error('用户未登录');
+        }
+
+        // 检查是否为有效的UUID格式
+        const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+        const isValidUUID = uuidRegex.test(petNameOrId);
+        
+        let data, error;
+        
+        if (isValidUUID) {
+          // 如果是有效UUID，尝试通过ID查找
+          const result = await supabase
+            .from('pets')
+            .select('*')
+            .eq('id', petNameOrId)
+            .eq('user_id', user.id)
+            .single();
+          data = result.data;
+          error = result.error;
+        } else {
+          // 如果不是UUID，直接通过名称查找
+          const result = await supabase
+            .from('pets')
+            .select('*')
+            .eq('name', petNameOrId)
+            .eq('user_id', user.id)
+            .single();
+          data = result.data;
+          error = result.error;
+        }
+        
+        if (error) throw error;
+        
+        if (data) {
+          // 确保中文字符正确显示
+          pet.value = {
+            ...data,
+            name: ensureUtf8(data.name),
+            type: ensureUtf8(data.type),
+            species: ensureUtf8(data.species),
+            notes: ensureUtf8(data.notes || '')
+          };
+          
+          console.log('获取到的宠物数据:', {
+            原始name: data.name,
+            处理后name: pet.value.name,
+            原始type: data.type,
+            处理后type: pet.value.type
+          });
+        } else {
+          pet.value = { 
+            id: null, 
+            name: '', 
+            type: '', 
+            species: '', 
+            birth_date: '', 
+            gender: '', 
+            avatar_url: '',
+            avatar_path: '',
+            notes: ''
+          };
+        }
+      } catch (error) {
+        console.error('获取宠物档案失败:', error.message);
+        ElMessage.error('获取宠物档案失败: ' + error.message);
+        pet.value = { 
+          id: null, 
+          name: '', 
+          type: '', 
+          species: '', 
+          birth_date: '', 
+          gender: '', 
+          avatar_url: '',
+          avatar_path: '',
+          notes: ''
+        };
+      }
+    };
+
+    // 监听路由参数变化
+    watch(() => route.params.petId, async (newPetId) => {
+      const petNameOrId = getPetByNameOrId(newPetId);
+      if (petNameOrId) {
+        // 通过名称或ID获取宠物信息
+        await fetchPetProfile(petNameOrId);
+        // 如果成功获取到宠物信息，更新currentPetId为实际的ID
+        if (pet.value.id && pet.value.id !== currentPetId.value) {
+          currentPetId.value = pet.value.id;
+          localStorage.setItem('currentPetId', pet.value.id);
+        }
+      }
+    }, { immediate: true });
+
+    // 保存宠物档案
+    const saveProfile = async () => {
+      if (!pet.value.id) {
+        ElMessage.error('没有选择要保存的宠物');
+        return;
+      }
+      if (!pet.value.name.trim()) {
+        ElMessage.error('宠物昵称不能为空');
+        return;
+      }
+      
+      saving.value = true;
+      try {
+        // 更新宠物基本信息，确保中文字符正确保存
+        const updateData = {
+          name: prepareForSave(pet.value.name),
+          type: prepareForSave(pet.value.type),
+          species: prepareForSave(pet.value.species),
+          birth_date: pet.value.birth_date,
+          gender: pet.value.gender,
+          notes: prepareForSave(pet.value.notes)
+        };
+        
+        console.log('准备保存的数据:', updateData);
+        
+        const { data, error } = await supabase
+          .from('pets')
+          .update(updateData)
+          .eq('id', pet.value.id);
+          
+        if (error) throw error;
+        
+        ElMessage.success('宠物档案保存成功！');
+        // 通知 SidebarMenu 更新宠物列表（如果名称更改）
+        window.dispatchEvent(new CustomEvent('petsUpdated'));
+      } catch (error) {
+        console.error('保存宠物档案失败:', error.message);
+        ElMessage.error('保存宠物档案失败: ' + error.message);
+      } finally {
+        saving.value = false;
+      }
+    };
+
+    const deleteProfile = async () => {
+      if (!pet.value.id) {
+        ElMessage.error('没有选择要删除的宠物');
+        return;
+      }
+      try {
+        await ElMessageBox.confirm(
+          `确定要删除宠物 "${pet.value.name}" 的所有信息吗？此操作不可恢复。`,
+          '警告',
+          {
+            confirmButtonText: '确定删除',
+            cancelButtonText: '取消',
+            type: 'warning',
+          }
+        );
+        
+        // 删除与该宠物相关的记录
+        const tablesToDeleteFrom = ['health_records', 'reminders', 'expenses', 'photos', 'weight_records', 'pet_tag_relations'];
+        for (const table of tablesToDeleteFrom) {
+          const { error: deleteRelatedError } = await supabase
             .from(table)
             .delete()
             .eq('pet_id', pet.value.id);
-        if (deleteRelatedError) {
+          if (deleteRelatedError) {
             console.warn(`删除 ${table} 中关联记录失败:`, deleteRelatedError.message);
-            // 可以选择在这里抛出错误并停止，或者继续删除宠物主记录
+          }
         }
-    }
 
-    const { error } = await supabase
-      .from('pets')
-      .delete()
-      .eq('id', pet.value.id);
-    if (error) throw error;
-    ElMessage.success('宠物档案已删除！');
-    localStorage.removeItem('currentPetId');
-    window.dispatchEvent(new CustomEvent('petsUpdated')); // 通知更新列表
-    window.dispatchEvent(new CustomEvent('currentPetChanged', { detail: { petId: null } })); // 通知当前宠物已更改
-    router.push('/'); // 返回首页或选择一个默认页面
-  } catch (error) {
-    if (error !== 'cancel') { // 用户点击取消时不显示错误
-        console.error('删除宠物档案失败:', error.message);
-        ElMessage.error('删除宠物档案失败: ' + error.message);
-    }
+        const { error } = await supabase
+          .from('pets')
+          .delete()
+          .eq('id', pet.value.id);
+        if (error) throw error;
+        
+        ElMessage.success('宠物档案已删除！');
+        localStorage.removeItem('currentPetId');
+        window.dispatchEvent(new CustomEvent('petsUpdated'));
+        window.dispatchEvent(new CustomEvent('currentPetChanged', { detail: { petId: null } }));
+        router.push('/');
+      } catch (error) {
+        if (error !== 'cancel') {
+          console.error('删除宠物档案失败:', error.message);
+          ElMessage.error('删除宠物档案失败: ' + error.message);
+        }
+      }
+    };
+
+    // 处理标签更新
+    const handleTagsUpdated = (tags) => {
+      console.log('Tags updated:', tags);
+    };
+
+    // 处理备注更新
+    const handleNotesUpdated = (notes) => {
+      pet.value.notes = notes;
+    };
+
+    const handleCurrentPetChanged = (event) => {
+      currentPetId.value = event.detail.petId;
+      fetchPetProfile(currentPetId.value);
+    };
+
+    onMounted(() => {
+      // 优先使用路由参数，如果没有则使用localStorage中的值
+      const routePetId = route.params.petId;
+      const petNameOrId = routePetId ? getPetByNameOrId(routePetId) : currentPetId.value;
+      fetchPetProfile(petNameOrId);
+      window.addEventListener('currentPetChanged', handleCurrentPetChanged, { passive: true });
+    });
+
+    onBeforeUnmount(() => {
+      window.removeEventListener('currentPetChanged', handleCurrentPetChanged);
+    });
+
+    return {
+      pet,
+      currentPetId,
+      ageUnit,
+      calculatedAge,
+      saving,
+      beforeAvatarUpload,
+      uploadAvatar,
+      removeAvatar,
+      saveProfile,
+      deleteProfile,
+      handleTagsUpdated,
+      handleNotesUpdated,
+      UserFilled,
+      Upload,
+      Delete,
+      Check,
+      User,
+      Camera,
+      Male,
+      Female,
+      QuestionFilled,
+      Collection,
+      EditPen
+    };
   }
 };
-
-const handleCurrentPetChanged = (event) => {
-  currentPetId.value = event.detail.petId;
-  fetchPetProfile(currentPetId.value);
-};
-
-onMounted(() => {
-  // 优先使用路由参数，如果没有则使用localStorage中的值
-  const routePetId = route.params.petId;
-  const petNameOrId = routePetId ? getPetByNameOrId(routePetId) : currentPetId.value;
-  fetchPetProfile(petNameOrId);
-  window.addEventListener('currentPetChanged', handleCurrentPetChanged, { passive: true });
-});
-
-import { onBeforeUnmount } from 'vue';
-onBeforeUnmount(() => {
-  window.removeEventListener('currentPetChanged', handleCurrentPetChanged);
-});
-
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .pet-profile-view {
-  padding: 20px;
+  min-height: 100vh;
+  background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+  padding: 0;
+  
+  .empty-state {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 60vh;
+    
+    .empty-icon {
+      margin-bottom: 20px;
+      opacity: 0.6;
+    }
+  }
+  
+  .profile-container {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 24px;
+  }
 }
 
-.avatar-section {
+// 顶部操作栏
+.profile-header {
   display: flex;
+  justify-content: space-between;
   align-items: center;
-  gap: 20px;
+  margin-bottom: 32px;
+  padding: 24px 32px;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  border-radius: 20px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  
+  .header-info {
+    .pet-name-section {
+      .pet-name {
+        margin: 0 0 8px 0;
+        font-size: 28px;
+        font-weight: 700;
+        color: #2c3e50;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+      }
+      
+      .pet-meta {
+        display: flex;
+        gap: 8px;
+        
+        .el-tag {
+          border-radius: 12px;
+          font-weight: 500;
+        }
+      }
+    }
+  }
+  
+  .header-actions {
+    display: flex;
+    gap: 16px;
+    
+    .el-button {
+      border-radius: 12px;
+      font-weight: 600;
+      transition: all 0.3s ease;
+      
+      &:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+      }
+    }
+  }
 }
 
-.avatar-display {
-  flex-shrink: 0;
+// 主要内容区域
+.profile-content {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 32px;
+  align-items: start;
 }
 
-.pet-avatar {
-  border: 2px solid #e4e7ed;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+// 左侧主要内容
+.main-content {
+  .info-section {
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(10px);
+    border-radius: 24px;
+    padding: 32px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    transition: all 0.3s ease;
+    
+    &:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
+    }
+  }
 }
 
-.avatar-actions {
+// 右侧辅助内容
+.sidebar-content {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 24px;
+  
+  .tags-section,
+  .notes-section {
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(10px);
+    border-radius: 20px;
+    padding: 24px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    transition: all 0.3s ease;
+    
+    &:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.12);
+    }
+  }
 }
 
-.avatar-actions .el-button {
-  width: 120px;
+// 通用区块标题
+.section-header {
+  margin-bottom: 24px;
+  
+  .section-title {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0;
+    font-size: 20px;
+    font-weight: 600;
+    color: #2c3e50;
+    
+    .el-icon {
+      font-size: 22px;
+      color: #667eea;
+    }
+  }
+}
+
+// 宠物概览区域
+.pet-overview {
+  display: flex;
+  gap: 32px;
+  margin-bottom: 32px;
+  padding: 24px;
+  background: linear-gradient(135deg, #f8f9ff 0%, #e8f4fd 100%);
+  border-radius: 20px;
+  border: 1px solid rgba(102, 126, 234, 0.1);
+  
+  .avatar-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    
+    .avatar-wrapper {
+      position: relative;
+      
+      .pet-avatar {
+        border: 4px solid #ffffff;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+        transition: all 0.3s ease;
+        
+        &:hover {
+          transform: scale(1.05);
+          box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2);
+        }
+      }
+      
+      .avatar-overlay {
+        position: absolute;
+        bottom: -8px;
+        right: -8px;
+        
+        .avatar-upload {
+          .el-button {
+            box-shadow: 0 4px 16px rgba(64, 158, 255, 0.3);
+            border: 2px solid #ffffff;
+            
+            &:hover {
+              transform: scale(1.1);
+              box-shadow: 0 6px 20px rgba(64, 158, 255, 0.4);
+            }
+          }
+        }
+      }
+    }
+    
+    .avatar-actions {
+      .el-button {
+        border-radius: 8px;
+        font-size: 12px;
+      }
+    }
+  }
+  
+  .pet-summary {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    
+    .summary-item {
+      .label {
+        display: block;
+        font-size: 14px;
+        font-weight: 600;
+        color: #6b7280;
+        margin-bottom: 8px;
+      }
+      
+      .age-info {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        
+        .age-value {
+          font-size: 24px;
+          font-weight: 700;
+          color: #667eea;
+          margin: 0;
+        }
+        
+        .age-unit-selector {
+          .el-radio-button {
+            .el-radio-button__inner {
+              border-radius: 8px;
+              font-size: 12px;
+              padding: 6px 12px;
+            }
+          }
+        }
+      }
+      
+      .el-tag {
+        font-size: 14px;
+        font-weight: 600;
+        border-radius: 12px;
+        padding: 8px 16px;
+      }
+    }
+  }
+}
+
+// 详细表单区域
+.detail-form {
+  .modern-form {
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 24px;
+      
+      .form-item {
+        .el-form-item__label {
+          font-weight: 600;
+          color: #374151;
+          margin-bottom: 8px;
+        }
+        
+        .modern-input,
+        .modern-select,
+        .modern-date-picker {
+          .el-input__wrapper,
+          .el-select__wrapper {
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+            border: 1px solid #e5e7eb;
+            transition: all 0.3s ease;
+            
+            &:hover {
+              border-color: #667eea;
+              box-shadow: 0 4px 12px rgba(102, 126, 234, 0.15);
+            }
+            
+            &.is-focus {
+              border-color: #667eea;
+              box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+            }
+          }
+        }
+        
+        .option-content {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+        }
+      }
+    }
+  }
+}
+
+// 标签管理器样式
+.tags-manager {
+  // 这里可以添加特定的标签管理器样式
+}
+
+// 备注编辑器样式
+.notes-editor {
+  // 这里可以添加特定的备注编辑器样式
+}
+
+// 响应式设计
+@media (max-width: 1200px) {
+  .profile-content {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+  
+  .sidebar-content {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+  }
+}
+
+@media (max-width: 768px) {
+  .pet-profile-view {
+    .profile-container {
+      padding: 16px;
+    }
+  }
+  
+  .profile-header {
+    flex-direction: column;
+    gap: 20px;
+    padding: 20px;
+    text-align: center;
+    
+    .header-actions {
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+  }
+  
+  .pet-overview {
+    flex-direction: column;
+    text-align: center;
+    gap: 20px;
+  }
+  
+  .detail-form .modern-form .form-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  
+  .sidebar-content {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+}
+
+@media (max-width: 480px) {
+  .profile-header {
+    .pet-name {
+      font-size: 22px !important;
+    }
+    
+    .header-actions {
+      .el-button {
+        flex: 1;
+        min-width: 120px;
+      }
+    }
+  }
+  
+  .main-content .info-section {
+    padding: 20px;
+  }
+  
+  .sidebar-content .tags-section,
+  .sidebar-content .notes-section {
+    padding: 16px;
+  }
+}
+
+// 动画效果
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.profile-container {
+  animation: fadeInUp 0.6s ease-out;
+}
+
+.info-section,
+.tags-section,
+.notes-section {
+  animation: fadeInUp 0.6s ease-out;
+  animation-fill-mode: both;
+}
+
+.tags-section {
+  animation-delay: 0.1s;
+}
+
+.notes-section {
+  animation-delay: 0.2s;
 }
 </style>
