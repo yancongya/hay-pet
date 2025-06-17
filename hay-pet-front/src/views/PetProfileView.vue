@@ -50,12 +50,12 @@
             </div>
             
             <div class="info-content">
-              <!-- 头像和核心信息 -->
-              <div class="pet-overview">
+              <!-- 头像区域 -->
+              <div class="avatar-section">
                 <div class="avatar-container">
                   <div class="avatar-wrapper">
                     <el-avatar 
-                      :size="100" 
+                      :size="120" 
                       :src="pet.avatar_url" 
                       :icon="UserFilled"
                       class="pet-avatar"
@@ -89,11 +89,15 @@
                   </div>
                 </div>
                 
-                <div class="pet-summary">
-                  <div class="summary-item">
-                    <span class="label">年龄</span>
-                    <div class="age-info">
-                      <span class="age-value">{{ calculatedAge }}</span>
+                <!-- 快速信息卡片 -->
+                <div class="quick-info-cards">
+                  <div class="info-card age-card">
+                    <div class="card-icon">
+                      <el-icon><Calendar /></el-icon>
+                    </div>
+                    <div class="card-content">
+                      <div class="card-label">年龄</div>
+                      <div class="card-value">{{ calculatedAge }}</div>
                       <el-radio-group v-model="ageUnit" size="small" class="age-unit-selector">
                         <el-radio-button value="year">年/月</el-radio-button>
                         <el-radio-button value="month">月/天</el-radio-button>
@@ -101,87 +105,126 @@
                       </el-radio-group>
                     </div>
                   </div>
-                  <div class="summary-item" v-if="pet.gender">
-                    <span class="label">性别</span>
-                    <el-tag :type="pet.gender === 'male' ? 'primary' : pet.gender === 'female' ? 'danger' : 'info'">
-                      {{ pet.gender === 'male' ? '雄性' : pet.gender === 'female' ? '雌性' : '未知' }}
-                    </el-tag>
+                  
+                  <div class="info-card gender-card" v-if="pet.gender">
+                    <div class="card-icon">
+                      <el-icon v-if="pet.gender === 'male'" color="#409EFF"><Male /></el-icon>
+                      <el-icon v-else-if="pet.gender === 'female'" color="#F56C6C"><Female /></el-icon>
+                      <el-icon v-else color="#909399"><QuestionFilled /></el-icon>
+                    </div>
+                    <div class="card-content">
+                      <div class="card-label">性别</div>
+                      <div class="card-value">
+                        <el-tag :type="pet.gender === 'male' ? 'primary' : pet.gender === 'female' ? 'danger' : 'info'">
+                          {{ pet.gender === 'male' ? '雄性' : pet.gender === 'female' ? '雌性' : '未知' }}
+                        </el-tag>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div class="info-card type-card" v-if="pet.type">
+                    <div class="card-icon">
+                      <el-icon><Star /></el-icon>
+                    </div>
+                    <div class="card-content">
+                      <div class="card-label">类型</div>
+                      <div class="card-value">{{ pet.type }}</div>
+                    </div>
+                  </div>
+                  
+                  <div class="info-card breed-card" v-if="pet.species">
+                    <div class="card-icon">
+                      <el-icon><Medal /></el-icon>
+                    </div>
+                    <div class="card-content">
+                      <div class="card-label">品种</div>
+                      <div class="card-value">{{ pet.species }}</div>
+                    </div>
                   </div>
                 </div>
               </div>
               
               <!-- 详细信息表单 -->
               <div class="detail-form">
-                <el-form :model="pet" label-position="top" class="modern-form">
-                  <div class="form-grid">
-                    <el-form-item label="宠物昵称" required class="form-item">
-                      <el-input 
-                        v-model="pet.name" 
-                        placeholder="请输入宠物昵称" 
-                        size="large"
-                        class="modern-input"
-                      />
-                    </el-form-item>
-                    
-                    <el-form-item label="宠物类型" class="form-item">
-                      <el-input 
-                        v-model="pet.type" 
-                        placeholder="例如：猫、狗、兔子" 
-                        size="large"
-                        class="modern-input"
-                      />
-                    </el-form-item>
-                    
-                    <el-form-item label="宠物品种" class="form-item">
-                      <el-input 
-                        v-model="pet.species" 
-                        placeholder="例如：拉布拉多、英国短毛猫" 
-                        size="large"
-                        class="modern-input"
-                      />
-                    </el-form-item>
-                    
-                    <el-form-item label="性别" class="form-item">
-                      <el-select 
-                        v-model="pet.gender" 
-                        placeholder="选择性别" 
-                        size="large"
-                        class="modern-select"
-                      >
-                        <el-option label="雄性" value="male">
-                          <span class="option-content">
-                            <el-icon color="#409EFF"><Male /></el-icon>
-                            雄性
-                          </span>
-                        </el-option>
-                        <el-option label="雌性" value="female">
-                          <span class="option-content">
-                            <el-icon color="#F56C6C"><Female /></el-icon>
-                            雌性
-                          </span>
-                        </el-option>
-                        <el-option label="未知" value="unknown">
-                          <span class="option-content">
-                            <el-icon color="#909399"><QuestionFilled /></el-icon>
-                            未知
-                          </span>
-                        </el-option>
-                      </el-select>
-                    </el-form-item>
-                    
-                    <el-form-item label="出生日期" class="form-item">
-                      <el-date-picker 
-                        v-model="pet.birth_date" 
-                        type="date" 
-                        placeholder="选择日期" 
-                        format="YYYY-MM-DD"
-                        value-format="YYYY-MM-DD"
-                        size="large"
-                        class="modern-date-picker"
-                      />
-                    </el-form-item>
-                  </div>
-                </el-form>
+                <div class="form-section">
+                  <h4 class="form-section-title">
+                    <el-icon><Edit /></el-icon>
+                    详细信息
+                  </h4>
+                  <el-form :model="pet" label-position="top" class="modern-form">
+                    <div class="form-grid">
+                      <el-form-item label="宠物昵称" required class="form-item">
+                        <el-input 
+                          v-model="pet.name" 
+                          placeholder="请输入宠物昵称" 
+                          size="large"
+                          class="modern-input"
+                          :prefix-icon="UserFilled"
+                        />
+                      </el-form-item>
+                      
+                      <el-form-item label="宠物类型" class="form-item">
+                        <el-input 
+                          v-model="pet.type" 
+                          placeholder="例如：猫、狗、兔子" 
+                          size="large"
+                          class="modern-input"
+                          :prefix-icon="Star"
+                        />
+                      </el-form-item>
+                      
+                      <el-form-item label="宠物品种" class="form-item">
+                        <el-input 
+                          v-model="pet.species" 
+                          placeholder="例如：拉布拉多、英国短毛猫" 
+                          size="large"
+                          class="modern-input"
+                          :prefix-icon="Medal"
+                        />
+                      </el-form-item>
+                      
+                      <el-form-item label="性别" class="form-item">
+                        <el-select 
+                          v-model="pet.gender" 
+                          placeholder="选择性别" 
+                          size="large"
+                          class="modern-select"
+                        >
+                          <el-option label="雄性" value="male">
+                            <span class="option-content">
+                              <el-icon color="#409EFF"><Male /></el-icon>
+                              雄性
+                            </span>
+                          </el-option>
+                          <el-option label="雌性" value="female">
+                            <span class="option-content">
+                              <el-icon color="#F56C6C"><Female /></el-icon>
+                              雌性
+                            </span>
+                          </el-option>
+                          <el-option label="未知" value="unknown">
+                            <span class="option-content">
+                              <el-icon color="#909399"><QuestionFilled /></el-icon>
+                              未知
+                            </span>
+                          </el-option>
+                        </el-select>
+                      </el-form-item>
+                      
+                      <el-form-item label="出生日期" class="form-item">
+                        <el-date-picker 
+                          v-model="pet.birth_date" 
+                          type="date" 
+                          placeholder="选择日期" 
+                          format="YYYY-MM-DD"
+                          value-format="YYYY-MM-DD"
+                          size="large"
+                          class="modern-date-picker"
+                        />
+                      </el-form-item>
+                    </div>
+                  </el-form>
+                </div>
               </div>
             </div>
           </div>
@@ -235,7 +278,7 @@
 import { ref, computed, onMounted, inject, watch, onBeforeUnmount } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { useRouter, useRoute } from 'vue-router';
-import { UserFilled, Upload, Delete, Check, User, Camera, Male, Female, QuestionFilled, Collection, EditPen } from '@element-plus/icons-vue';
+import { UserFilled, Upload, Delete, Check, User, Camera, Male, Female, QuestionFilled, Collection, EditPen, Calendar, Star, Medal, Edit } from '@element-plus/icons-vue';
 import PetTagsManager from '@/components/pet/PetTagsManager.vue';
 import PetNotesEditor from '@/components/pet/PetNotesEditor.vue';
 
@@ -827,14 +870,19 @@ export default {
 // 主要内容区域
 .profile-content {
   display: grid;
-  grid-template-columns: 2fr 1fr;
-  gap: 32px;
-  align-items: start;
+  grid-template-columns: 2fr 1fr; /* 左侧主要内容占2份，右侧辅助内容占1份 */
+  gap: 24px; /* 左右两列之间的间距 */
+  align-items: stretch; /* 使列等高 */
 }
 
 // 左侧主要内容
 .main-content {
+  display: flex;
+  flex-direction: column;
+  height: 100%; /* 确保在 stretch 模式下能拉伸 */
+  
   .info-section {
+    flex-grow: 1; /* 确保基本信息卡片填充可用高度 */
     background: rgba(255, 255, 255, 0.95);
     backdrop-filter: blur(10px);
     border-radius: 24px;
@@ -847,28 +895,208 @@ export default {
       transform: translateY(-4px);
       box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
     }
+
+    .info-content {
+      display: grid;
+      grid-template-columns: 280px 1fr; /* 左侧头像/摘要区，右侧表单区 */
+      gap: 20px; /* 头像/摘要区与表单区之间的间距 */
+
+      @media (max-width: 992px) {
+        grid-template-columns: 1fr;
+      }
+
+      .pet-overview {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 16px; /* 缩小头像与摘要信息块之间的间距 */
+        margin-bottom: 16px; /* 缩小摘要信息块与下方表单的间距 */
+        padding: 0;
+        background: none;
+        border: none;
+        border-radius: 0;
+        
+        .avatar-container {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 16px;
+          
+          .avatar-wrapper {
+            position: relative;
+            
+            .pet-avatar {
+              border: 4px solid #ffffff;
+              box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+              transition: all 0.3s ease;
+              
+              &:hover {
+                transform: scale(1.05);
+                box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2);
+              }
+            }
+            
+            .avatar-overlay {
+              position: absolute;
+              bottom: -8px;
+              right: -8px;
+              
+              .avatar-upload {
+                .el-button {
+                  box-shadow: 0 4px 16px rgba(64, 158, 255, 0.3);
+                  border: 2px solid #ffffff;
+                  
+                  &:hover {
+                    transform: scale(1.1);
+                    box-shadow: 0 6px 20px rgba(64, 158, 255, 0.4);
+                  }
+                }
+              }
+            }
+          }
+          
+          .avatar-actions {
+            .el-button {
+              border-radius: 8px;
+              font-size: 12px;
+            }
+          }
+        }
+        
+        .pet-summary {
+          flex: none;
+          width: 100%;
+          max-width: 200px;
+          margin: 0 auto;
+          display: flex;
+          flex-direction: column;
+          gap: 8px; /* 缩小年龄和性别项之间的垂直间距 */
+          justify-content: flex-start;
+          align-items: flex-start;
+          padding: 0;
+          
+          .summary-item {
+            flex: none; 
+            min-width: auto; 
+            width: 100%; /* 确保占据父容器 .pet-summary 的全部宽度 */
+            text-align: left; /* 文本左对齐 */
+            padding-left: 0; 
+
+            .label {
+              display: block;
+              font-size: 14px;
+              font-weight: 600;
+              color: #6b7280;
+              margin-bottom: 4px; 
+              text-align: left; /* 标签文本左对齐 */
+            }
+            
+            .age-info {
+              display: flex;
+              flex-direction: row;
+              align-items: center;
+              gap: 8px;
+              justify-content: flex-start; /* 年龄信息块左对齐 */
+              
+              .age-value {
+                font-size: 24px;
+                font-weight: 700;
+                color: #667eea;
+                margin: 0;
+              }
+              
+              .age-unit-selector {
+                display: flex;
+                .el-radio-button {
+                  .el-radio-button__inner {
+                    border-radius: 8px;
+                    font-size: 12px;
+                    padding: 6px 12px;
+                  }
+                }
+              }
+            }
+            
+            .el-tag {
+              font-size: 14px;
+              font-weight: 600;
+              border-radius: 12px;
+              padding: 8px 16px;
+            }
+          }
+        }
+      }
+
+      .detail-form {
+        .modern-form {
+          .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 12px; /* 表单项之间的间距 */
+            
+            .form-item {
+              margin-bottom: 0 !important; /* 移除表单项默认的底部外边距 */
+              .el-form-item__label {
+                font-weight: 600;
+                color: #374151;
+                margin-bottom: 4px; /* 标签与输入框之间的间距 */
+              }
+              
+              .modern-input,
+              .modern-select,
+              .modern-date-picker {
+                .el-input__wrapper,
+                .el-select__wrapper {
+                  border-radius: 12px;
+                  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+                  border: 1px solid #e5e7eb;
+                  transition: all 0.3s ease;
+                  
+                  &:hover {
+                    border-color: #667eea;
+                    box-shadow: 0 4px 12px rgba(102, 126, 234, 0.15);
+                  }
+                  
+                  &.is-focus {
+                    border-color: #667eea;
+                    box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+                  }
+                }
+              }
+              
+              .option-content {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+              }
+            }
+          }
+        }
+      }
+    }
   }
 }
 
-// 右侧辅助内容
+// 右侧辅助信息
 .sidebar-content {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 32px; /* 标签管理和备注信息卡片之间的间距 */
   
   .tags-section,
   .notes-section {
     background: rgba(255, 255, 255, 0.95);
     backdrop-filter: blur(10px);
-    border-radius: 20px;
-    padding: 24px;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
+    border-radius: 24px;
+    padding: 32px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.1);
     border: 1px solid rgba(255, 255, 255, 0.2);
     transition: all 0.3s ease;
+    flex-grow: 1; /* 让它们各自填充可用高度 */
     
     &:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.12);
+      transform: translateY(-4px);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
     }
   }
 }
@@ -896,12 +1124,14 @@ export default {
 // 宠物概览区域
 .pet-overview {
   display: flex;
-  gap: 32px;
-  margin-bottom: 32px;
-  padding: 24px;
-  background: linear-gradient(135deg, #f8f9ff 0%, #e8f4fd 100%);
-  border-radius: 20px;
-  border: 1px solid rgba(102, 126, 234, 0.1);
+  flex-direction: column;
+  align-items: center;
+  gap: 16px; /* 缩小头像与摘要信息块之间的间距 */
+  margin-bottom: 16px; /* 缩小摘要信息块与下方表单的间距 */
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: 0;
   
   .avatar-container {
     display: flex;
@@ -951,24 +1181,39 @@ export default {
   }
   
   .pet-summary {
-    flex: 1;
+    flex: none;
+    width: 100%;
+    max-width: 200px;
+    margin: 0 auto;
     display: flex;
     flex-direction: column;
-    gap: 20px;
+    gap: 8px; /* 缩小年龄和性别项之间的垂直间距 */
+    justify-content: flex-start;
+    align-items: flex-start;
+    padding: 0;
     
     .summary-item {
+      flex: none; 
+      min-width: auto; 
+      width: 100%; /* 确保占据父容器 .pet-summary 的全部宽度 */
+      text-align: left; /* 文本左对齐 */
+      padding-left: 0; 
+
       .label {
         display: block;
         font-size: 14px;
         font-weight: 600;
         color: #6b7280;
-        margin-bottom: 8px;
+        margin-bottom: 4px; 
+        text-align: left; /* 标签文本左对齐 */
       }
       
       .age-info {
         display: flex;
-        flex-direction: column;
-        gap: 12px;
+        flex-direction: row;
+        align-items: center;
+        gap: 8px;
+        justify-content: flex-start; /* 年龄信息块左对齐 */
         
         .age-value {
           font-size: 24px;
@@ -978,6 +1223,7 @@ export default {
         }
         
         .age-unit-selector {
+          display: flex;
           .el-radio-button {
             .el-radio-button__inner {
               border-radius: 8px;
@@ -1003,14 +1249,15 @@ export default {
   .modern-form {
     .form-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-      gap: 24px;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 12px;
       
       .form-item {
+        margin-bottom: 0 !important;
         .el-form-item__label {
           font-weight: 600;
           color: #374151;
-          margin-bottom: 8px;
+          margin-bottom: 4px;
         }
         
         .modern-input,
