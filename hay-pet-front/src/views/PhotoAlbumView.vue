@@ -296,10 +296,14 @@ const uploadPhoto = async () => {
   const filePath = `${currentPetId.value}/${safeFileName}`;
 
   try {
-    // 1. 上传到 Supabase Storage
+    // 1. 上传到 Supabase Storage，明确指定Content-Type
     const { data: uploadData, error: uploadError } = await supabase.storage
       .from(BUCKET_NAME)
-      .upload(filePath, file);
+      .upload(filePath, file, {
+        contentType: file.type,
+        cacheControl: '3600',
+        upsert: false
+      });
 
     if (uploadError) throw uploadError;
     if (!uploadData || !uploadData.path) throw new Error('上传成功但未返回路径');

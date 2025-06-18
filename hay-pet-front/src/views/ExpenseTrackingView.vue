@@ -291,7 +291,7 @@ const saveRecord = async () => {
       notes: form.value.notes || null
     }
     
-    console.log('保存记录数据:', recordData)
+
     
     let result
     if (isEditMode.value) {

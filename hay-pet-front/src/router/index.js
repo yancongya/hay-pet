@@ -86,13 +86,9 @@ router.beforeEach((to, from, next) => {
   if (to.params.petId && to.name === 'PetProfile') {
     try {
       const decoded = decodeURIComponent(to.params.petId);
-      console.log('路由守卫检查宠物参数:', {
-        原始参数: to.params.petId,
-        解码后: decoded,
-        路由名称: to.name
-      });
+
     } catch (error) {
-      console.error('路由参数解码失败:', error);
+
     }
   }
   next();

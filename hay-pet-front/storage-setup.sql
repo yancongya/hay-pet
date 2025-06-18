@@ -8,9 +8,11 @@ VALUES (
   'pet-media', 
   true, 
   52428800, -- 50MB 限制
-  ARRAY['image/jpeg', 'image/png', 'image/gif', 'image/webp']
+  ARRAY['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp', 'image/bmp', 'image/tiff']
 )
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT (id) DO UPDATE SET
+  allowed_mime_types = ARRAY['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp', 'image/bmp', 'image/tiff'],
+  public = true;
 
 -- 删除现有的存储策略（如果存在）
 DROP POLICY IF EXISTS "Public Access" ON storage.objects;

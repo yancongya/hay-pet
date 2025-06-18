@@ -214,7 +214,7 @@ const formatTime = (date: Date) => {
 // 添加活动记录
 const addActivity = () => {
   // 这里可以打开添加活动的对话框或跳转到添加页面
-  console.log('添加活动记录');
+
 };
 
 // 窗口大小变化时重新调整图表

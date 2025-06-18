@@ -291,7 +291,7 @@ export const usePetConfig = (options = {}) => {
       const keys = Object.keys(localStorage).filter(key => key.startsWith(CACHE_PREFIX))
       keys.forEach(key => localStorage.removeItem(key))
       ElMessage.success(`已清除 ${keys.length} 个缓存项`)
-      console.log(`已清除 ${keys.length} 个缓存项`)
+
     } catch (error) {
       console.warn('清除缓存失败:', error)
       ElMessage.warning('清除缓存失败')
@@ -505,10 +505,7 @@ export const usePetConfig = (options = {}) => {
     () => config.value,
     (newConfig, oldConfig) => {
       if (newConfig && newConfig !== oldConfig) {
-        console.log('宠物配置已更新:', {
-          types: newConfig.petTypes?.length || 0,
-          lastScan: newConfig.lastScanTime
-        })
+
       }
     },
     { deep: true }

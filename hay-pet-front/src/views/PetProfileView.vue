@@ -13,29 +13,13 @@
     
     <!-- 主要内容 -->
     <div v-else class="profile-container">
-      <!-- 顶部操作栏 -->
-      <div class="profile-header">
-        <div class="header-info">
-          <div class="pet-name-section">
-            <h1 class="pet-name">{{ pet.name || '新宠物' }}</h1>
-            <div class="pet-meta" v-if="pet.type || pet.species">
-              <el-tag v-if="pet.type" type="info" size="small">{{ pet.type }}</el-tag>
-              <el-tag v-if="pet.species" type="info" size="small">{{ pet.species }}</el-tag>
-            </div>
-          </div>
-        </div>
-        <div class="header-actions">
-          <el-button type="primary" @click="saveProfile" :loading="saving" size="large">
-            <el-icon><Check /></el-icon>
-            保存档案
-          </el-button>
-          <el-button type="danger" @click="deleteProfile" v-if="pet.id" size="large" plain>
-            <el-icon><Delete /></el-icon>
-            删除宠物
-          </el-button>
+      <!-- 页面标题 -->
+      <div class="page-header">
+        <div class="header-content">
+          <h2 class="page-title">宠物档案</h2>
         </div>
       </div>
-      
+
       <!-- 主要内容区域 -->
       <div v-if="pet.id" class="profile-content">
         <!-- 左侧主要信息 -->
@@ -50,98 +34,61 @@
             </div>
             
             <div class="info-content">
-              <!-- 头像区域 -->
+              <!-- 头像区域 - 居中显示 -->
               <div class="avatar-section">
-                <div class="avatar-container">
-                  <div class="avatar-wrapper">
-                    <el-avatar 
-                      :size="120" 
-                      :src="pet.avatar_url" 
-                      :icon="UserFilled"
-                      class="pet-avatar"
-                    />
-                    <div class="avatar-overlay">
-                      <el-upload
-                        ref="avatarUpload"
-                        :show-file-list="false"
-                        :before-upload="beforeAvatarUpload"
-                        :http-request="uploadAvatar"
-                        accept="image/*"
-                        class="avatar-upload"
-                      >
-                        <el-button type="primary" size="small" circle>
-                          <el-icon><Camera /></el-icon>
-                        </el-button>
-                      </el-upload>
-                    </div>
-                  </div>
-                  <div class="avatar-actions">
-                    <el-button 
-                      v-if="pet.avatar_url" 
-                      type="danger" 
-                      size="small" 
-                      @click="removeAvatar"
-                      text
+                <div class="avatar-wrapper">
+                  <el-avatar 
+                    :size="120" 
+                    :src="getAvatarUrl(pet.avatar_url)"
+                    :icon="UserFilled"
+                    class="pet-avatar"
+                    @error="handleAvatarError"
+                  />
+                  <div class="avatar-overlay">
+                    <el-upload
+                      ref="avatarUpload"
+                      :show-file-list="false"
+                      :before-upload="beforeAvatarUpload"
+                      :http-request="uploadAvatar"
+                      accept="image/*"
+                      class="avatar-upload"
                     >
-                      <el-icon><Delete /></el-icon>
-                      删除头像
-                    </el-button>
+                      <el-button type="primary" size="small" circle>
+                        <el-icon><Camera /></el-icon>
+                      </el-button>
+                    </el-upload>
                   </div>
                 </div>
-                
-                <!-- 快速信息卡片 -->
-                <div class="quick-info-cards">
-                  <div class="info-card age-card">
-                    <div class="card-icon">
-                      <el-icon><Calendar /></el-icon>
-                    </div>
-                    <div class="card-content">
-                      <div class="card-label">年龄</div>
-                      <div class="card-value">{{ calculatedAge }}</div>
-                      <el-radio-group v-model="ageUnit" size="small" class="age-unit-selector">
-                        <el-radio-button value="year">年/月</el-radio-button>
-                        <el-radio-button value="month">月/天</el-radio-button>
-                        <el-radio-button value="week">周/天</el-radio-button>
-                      </el-radio-group>
-                    </div>
+                <div class="avatar-actions">
+                  <el-button 
+                    v-if="pet.avatar_url" 
+                    type="danger" 
+                    size="small" 
+                    @click="removeAvatar"
+                    text
+                  >
+                    <el-icon><Delete /></el-icon>
+                    删除头像
+                  </el-button>
+                </div>
+              </div>
+              
+              <!-- 年龄显示区域 -->
+              <div class="age-section">
+                <div class="age-display">
+                  <div class="age-icon">
+                    <el-icon><Calendar /></el-icon>
                   </div>
-                  
-                  <div class="info-card gender-card" v-if="pet.gender">
-                    <div class="card-icon">
-                      <el-icon v-if="pet.gender === 'male'" color="#409EFF"><Male /></el-icon>
-                      <el-icon v-else-if="pet.gender === 'female'" color="#F56C6C"><Female /></el-icon>
-                      <el-icon v-else color="#909399"><QuestionFilled /></el-icon>
-                    </div>
-                    <div class="card-content">
-                      <div class="card-label">性别</div>
-                      <div class="card-value">
-                        <el-tag :type="pet.gender === 'male' ? 'primary' : pet.gender === 'female' ? 'danger' : 'info'">
-                          {{ pet.gender === 'male' ? '雄性' : pet.gender === 'female' ? '雌性' : '未知' }}
-                        </el-tag>
-                      </div>
-                    </div>
-                  </div>
-                  
-                  <div class="info-card type-card" v-if="pet.type">
-                    <div class="card-icon">
-                      <el-icon><Star /></el-icon>
-                    </div>
-                    <div class="card-content">
-                      <div class="card-label">类型</div>
-                      <div class="card-value">{{ pet.type }}</div>
-                    </div>
-                  </div>
-                  
-                  <div class="info-card breed-card" v-if="pet.species">
-                    <div class="card-icon">
-                      <el-icon><Medal /></el-icon>
-                    </div>
-                    <div class="card-content">
-                      <div class="card-label">品种</div>
-                      <div class="card-value">{{ pet.species }}</div>
-                    </div>
+                  <div class="age-content">
+                    <div class="age-label">年龄</div>
+                    <div class="age-value">{{ calculatedAge }}</div>
                   </div>
                 </div>
+                <el-radio-group v-model="ageUnit" size="small" class="age-unit-selector">
+                  <el-radio-button value="year">年/月</el-radio-button>
+                  <el-radio-button value="month">月/天</el-radio-button>
+                  <el-radio-button value="week">周/天</el-radio-button>
+                </el-radio-group>
               </div>
               
               <!-- 详细信息表单 -->
@@ -225,6 +172,18 @@
                     </div>
                   </el-form>
                 </div>
+              </div>
+              
+              <!-- 操作按钮区域 -->
+              <div class="action-buttons">
+                <el-button type="primary" @click="saveProfile" :loading="saving" size="large">
+                  <el-icon><Check /></el-icon>
+                  保存档案
+                </el-button>
+                <el-button type="danger" @click="deleteProfile" v-if="pet.id" size="large" plain>
+                  <el-icon><Delete /></el-icon>
+                  删除宠物
+                </el-button>
               </div>
             </div>
           </div>
@@ -322,6 +281,7 @@ export default {
     Upload,
     Delete,
     Check,
+    Edit,
     PetTagsManager,
     PetNotesEditor
   },
@@ -343,16 +303,45 @@ export default {
       notes: ''
     });
 
+    const avatarLoadStatus = ref('未加载');
+
+    // 处理头像URL
+    const getAvatarUrl = (url) => {
+      if (!url) {
+        avatarLoadStatus.value = '无URL';
+        return null;
+      }
+      
+      // 如果已经是完整的URL，直接返回
+      if (url.startsWith('http')) {
+        avatarLoadStatus.value = '使用完整URL';
+        return url;
+      }
+      
+      // 如果是相对路径，构建完整的Supabase存储URL
+      const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+      if (supabaseUrl && supabaseUrl !== 'https://placeholder.supabase.co') {
+        const fullUrl = `${supabaseUrl}/storage/v1/object/public/pet-media/${url}`;
+        avatarLoadStatus.value = '构建完整URL';
+        return fullUrl;
+      }
+      
+      avatarLoadStatus.value = 'Supabase未配置';
+      return null;
+    };
+
+    // 处理头像加载错误
+    const handleAvatarError = (event) => {
+      avatarLoadStatus.value = '加载失败';
+    };
+
     // 处理路由参数中的编码问题
     const getPetByNameOrId = (nameOrId) => {
       if (!nameOrId) return null;
       try {
         const decoded = decodeURIComponent(nameOrId);
-        console.log('路由参数解码前:', nameOrId);
-        console.log('路由参数解码后:', decoded);
         return decoded;
       } catch (error) {
-        console.error('解码参数失败:', error);
         return nameOrId;
       }
     };
@@ -397,6 +386,8 @@ export default {
       return `${ageYears} 年 ${ageMonths} 月`;
     });
 
+
+
     // 头像相关常量
     const AVATAR_BUCKET_NAME = 'pet-media';
     const avatarUpload = ref();
@@ -434,10 +425,14 @@ export default {
           await removeOldAvatar();
         }
 
-        // 上传新头像到 Supabase Storage
+        // 上传新头像到 Supabase Storage，明确指定Content-Type
         const { data: uploadData, error: uploadError } = await supabase.storage
           .from(AVATAR_BUCKET_NAME)
-          .upload(filePath, file);
+          .upload(filePath, file, {
+            contentType: file.type,
+            cacheControl: '3600',
+            upsert: false
+          });
 
         if (uploadError) throw uploadError;
 
@@ -588,15 +583,11 @@ export default {
             name: ensureUtf8(data.name),
             type: ensureUtf8(data.type),
             species: ensureUtf8(data.species),
-            notes: ensureUtf8(data.notes || '')
+            notes: ensureUtf8(data.notes || ''),
+            avatar_url: data.avatar_url || ''
           };
           
-          console.log('获取到的宠物数据:', {
-            原始name: data.name,
-            处理后name: pet.value.name,
-            原始type: data.type,
-            处理后type: pet.value.type
-          });
+
         } else {
           pet.value = { 
             id: null, 
@@ -664,7 +655,7 @@ export default {
           notes: prepareForSave(pet.value.notes)
         };
         
-        console.log('准备保存的数据:', updateData);
+
         
         const { data, error } = await supabase
           .from('pets')
@@ -733,7 +724,7 @@ export default {
 
     // 处理标签更新
     const handleTagsUpdated = (tags) => {
-      console.log('Tags updated:', tags);
+
     };
 
     // 处理备注更新
@@ -754,6 +745,12 @@ export default {
       window.addEventListener('currentPetChanged', handleCurrentPetChanged, { passive: true });
     });
 
+    // 处理编辑档案按钮点击
+    const handleEditProfile = () => {
+      // 这里可以添加编辑功能，比如切换到编辑模式或打开编辑对话框
+      ElMessage.info('编辑功能开发中...');
+    };
+
     onBeforeUnmount(() => {
       window.removeEventListener('currentPetChanged', handleCurrentPetChanged);
     });
@@ -764,6 +761,7 @@ export default {
       ageUnit,
       calculatedAge,
       saving,
+      avatarLoadStatus,
       beforeAvatarUpload,
       uploadAvatar,
       removeAvatar,
@@ -771,6 +769,9 @@ export default {
       deleteProfile,
       handleTagsUpdated,
       handleNotesUpdated,
+      handleEditProfile,
+      getAvatarUrl,
+      handleAvatarError,
       UserFilled,
       Upload,
       Delete,
@@ -781,17 +782,55 @@ export default {
       Female,
       QuestionFilled,
       Collection,
-      EditPen
+      EditPen,
+      Star,
+      Medal,
+      Edit
     };
   }
 };
 </script>
 
 <style scoped lang="scss">
+/* 页面头部 */
+.page-header {
+  margin-bottom: 24px;
+}
+
+.header-content {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: white;
+  padding: 20px 24px;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.page-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  color: #303133;
+  background: linear-gradient(135deg, #409EFF, #67C23A);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+
+
+/* 自定义按钮样式 */
+
+
 .pet-profile-view {
-  min-height: 100vh;
+  height: 100vh;
   background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
   padding: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   
   .empty-state {
     display: flex;
@@ -806,240 +845,220 @@ export default {
   }
   
   .profile-container {
-    max-width: 1400px;
-    margin: 0 auto;
-    padding: 24px;
+    max-width: 1600px;
+    width: 100%;
+    padding: 16px 12px;
   }
 }
 
-// 顶部操作栏
-.profile-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 32px;
-  padding: 24px 32px;
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(10px);
-  border-radius: 20px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  
-  .header-info {
-    .pet-name-section {
-      .pet-name {
-        margin: 0 0 8px 0;
-        font-size: 28px;
-        font-weight: 700;
-        color: #2c3e50;
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        background-clip: text;
-      }
-      
-      .pet-meta {
-        display: flex;
-        gap: 8px;
-        
-        .el-tag {
-          border-radius: 12px;
-          font-weight: 500;
-        }
-      }
-    }
-  }
-  
-  .header-actions {
-    display: flex;
-    gap: 16px;
-    
-    .el-button {
-      border-radius: 12px;
-      font-weight: 600;
-      transition: all 0.3s ease;
-      
-      &:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
-      }
-    }
-  }
-}
+// 顶部操作栏样式已移除
 
 // 主要内容区域
 .profile-content {
   display: grid;
-  grid-template-columns: 2fr 1fr; /* 左侧主要内容占2份，右侧辅助内容占1份 */
-  gap: 24px; /* 左右两列之间的间距 */
-  align-items: stretch; /* 使列等高 */
+  grid-template-columns: 2fr 1.5fr;
+  gap: 20px;
+  align-items: stretch;
+  height: calc(100vh - 32px);
+  max-height: 800px;
+  
+  @media (max-width: 1200px) {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    height: calc(100vh - 24px);
+  }
 }
 
 // 左侧主要内容
 .main-content {
   display: flex;
   flex-direction: column;
-  height: 100%; /* 确保在 stretch 模式下能拉伸 */
+  height: 100%;
   
   .info-section {
-    flex-grow: 1; /* 确保基本信息卡片填充可用高度 */
     background: rgba(255, 255, 255, 0.95);
     backdrop-filter: blur(10px);
-    border-radius: 24px;
-    padding: 32px;
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.1);
+    border-radius: 16px;
+    padding: 16px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
     border: 1px solid rgba(255, 255, 255, 0.2);
+    height: 100%;
+    display: flex;
+    flex-direction: column;
     transition: all 0.3s ease;
+    min-height: 600px;
     
     &:hover {
-      transform: translateY(-4px);
-      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
+      transform: translateY(-2px);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
     }
 
     .info-content {
-      display: grid;
-      grid-template-columns: 280px 1fr; /* 左侧头像/摘要区，右侧表单区 */
-      gap: 20px; /* 头像/摘要区与表单区之间的间距 */
-
-      @media (max-width: 992px) {
-        grid-template-columns: 1fr;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        max-width: 600px;
+        margin: 0 auto;
+        flex: 1;
+        width: 100%;
       }
-
-      .pet-overview {
+      
+      .avatar-section {
         display: flex;
         flex-direction: column;
         align-items: center;
-        gap: 16px; /* 缩小头像与摘要信息块之间的间距 */
-        margin-bottom: 16px; /* 缩小摘要信息块与下方表单的间距 */
-        padding: 0;
-        background: none;
-        border: none;
-        border-radius: 0;
+        gap: 4px;
+        padding: 12px 8px;
         
-        .avatar-container {
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          gap: 16px;
+        .avatar-wrapper {
+          position: relative;
+          display: inline-block;
           
-          .avatar-wrapper {
-            position: relative;
+          .pet-avatar {
+            border: 4px solid #ffffff;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+          }
+          
+          .avatar-overlay {
+            position: absolute;
+            bottom: -8px;
+            right: -8px;
+            opacity: 0;
+            transition: opacity 0.3s ease;
             
-            .pet-avatar {
-              border: 4px solid #ffffff;
-              box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
-              transition: all 0.3s ease;
-              
-              &:hover {
-                transform: scale(1.05);
-                box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2);
-              }
-            }
-            
-            .avatar-overlay {
-              position: absolute;
-              bottom: -8px;
-              right: -8px;
-              
-              .avatar-upload {
-                .el-button {
-                  box-shadow: 0 4px 16px rgba(64, 158, 255, 0.3);
-                  border: 2px solid #ffffff;
-                  
-                  &:hover {
-                    transform: scale(1.1);
-                    box-shadow: 0 6px 20px rgba(64, 158, 255, 0.4);
-                  }
+            .avatar-upload {
+              .el-button {
+                box-shadow: 0 4px 16px rgba(64, 158, 255, 0.3);
+                border: 2px solid #ffffff;
+                
+                &:hover {
+                  transform: scale(1.1);
+                  box-shadow: 0 6px 20px rgba(64, 158, 255, 0.4);
                 }
               }
             }
           }
           
-          .avatar-actions {
-            .el-button {
-              border-radius: 8px;
+          &:hover .avatar-overlay {
+            opacity: 1;
+          }
+        }
+        
+        .avatar-actions {
+          display: flex;
+          gap: 8px;
+          
+          .el-button {
+            border-radius: 8px;
+            font-size: 12px;
+          }
+        }
+      }
+      
+      .age-section {
+        padding: 8px 12px;
+        background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        text-align: center;
+        margin-top: 4px;
+        
+        .age-display {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          margin-bottom: 8px;
+          
+          .age-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            background: linear-gradient(135deg, #28a745, #20c997);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 16px;
+            box-shadow: 0 2px 8px rgba(40, 167, 69, 0.3);
+          }
+          
+          .age-content {
+            text-align: left;
+            
+            .age-label {
               font-size: 12px;
+              font-weight: 600;
+              color: #6c757d;
+              text-transform: uppercase;
+              letter-spacing: 0.5px;
+              margin-bottom: 4px;
+            }
+            
+            .age-value {
+              font-size: 18px;
+              font-weight: 700;
+              color: #212529;
+              line-height: 1.2;
             }
           }
         }
         
-        .pet-summary {
-          flex: none;
-          width: 100%;
-          max-width: 200px;
-          margin: 0 auto;
-          display: flex;
-          flex-direction: column;
-          gap: 8px; /* 缩小年龄和性别项之间的垂直间距 */
-          justify-content: flex-start;
-          align-items: flex-start;
-          padding: 0;
-          
-          .summary-item {
-            flex: none; 
-            min-width: auto; 
-            width: 100%; /* 确保占据父容器 .pet-summary 的全部宽度 */
-            text-align: left; /* 文本左对齐 */
-            padding-left: 0; 
-
-            .label {
-              display: block;
-              font-size: 14px;
-              font-weight: 600;
-              color: #6b7280;
-              margin-bottom: 4px; 
-              text-align: left; /* 标签文本左对齐 */
-            }
-            
-            .age-info {
-              display: flex;
-              flex-direction: row;
-              align-items: center;
-              gap: 8px;
-              justify-content: flex-start; /* 年龄信息块左对齐 */
-              
-              .age-value {
-                font-size: 24px;
-                font-weight: 700;
-                color: #667eea;
-                margin: 0;
-              }
-              
-              .age-unit-selector {
-                display: flex;
-                .el-radio-button {
-                  .el-radio-button__inner {
-                    border-radius: 8px;
-                    font-size: 12px;
-                    padding: 6px 12px;
-                  }
-                }
-              }
-            }
-            
-            .el-tag {
-              font-size: 14px;
-              font-weight: 600;
-              border-radius: 12px;
+        .age-unit-selector {
+          .el-radio-button {
+            .el-radio-button__inner {
+              border-radius: 8px;
+              font-size: 12px;
               padding: 8px 16px;
+              font-weight: 500;
             }
           }
         }
       }
 
       .detail-form {
+        padding: 12px;
+        background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        
+        .form-section {
+          .form-section-title {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            margin: 0 0 12px 0;
+            font-size: 15px;
+            font-weight: 700;
+            color: #374151;
+            
+            .el-icon {
+              font-size: 20px;
+              color: #667eea;
+            }
+          }
+        }
+        
         .modern-form {
           .form-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-            gap: 12px; /* 表单项之间的间距 */
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 12px;
+            
+            @media (max-width: 768px) {
+              grid-template-columns: 1fr;
+              gap: 10px;
+            }
             
             .form-item {
-              margin-bottom: 0 !important; /* 移除表单项默认的底部外边距 */
+              margin-bottom: 0 !important;
+              
               .el-form-item__label {
                 font-weight: 600;
                 color: #374151;
-                margin-bottom: 4px; /* 标签与输入框之间的间距 */
+                margin-bottom: 4px;
+                font-size: 12px;
+                line-height: 1.2;
               }
               
               .modern-input,
@@ -1073,83 +1092,127 @@ export default {
           }
         }
       }
+      
+      // 操作按钮区域
+      .action-buttons {
+        display: flex;
+        gap: 12px;
+        justify-content: center;
+        padding: 16px 0 0 0;
+        border-top: 1px solid #e5e7eb;
+        margin-top: 16px;
+        
+        .el-button {
+          border-radius: 12px;
+          font-weight: 600;
+          transition: all 0.3s ease;
+          
+          &:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+          }
+        }
+      }
     }
   }
-}
 
 // 右侧辅助信息
 .sidebar-content {
   display: flex;
   flex-direction: column;
-  gap: 32px; /* 标签管理和备注信息卡片之间的间距 */
+  gap: 12px;
+  height: 100%;
   
-  .tags-section,
+  .tags-section {
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(10px);
+    border-radius: 12px;
+    padding: 16px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    transition: all 0.3s ease;
+    flex-shrink: 0;
+    
+    &:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
+    }
+  }
+  
   .notes-section {
     background: rgba(255, 255, 255, 0.95);
     backdrop-filter: blur(10px);
-    border-radius: 24px;
-    padding: 32px;
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.1);
+    border-radius: 12px;
+    padding: 16px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
     border: 1px solid rgba(255, 255, 255, 0.2);
     transition: all 0.3s ease;
-    flex-grow: 1; /* 让它们各自填充可用高度 */
+    flex: 1;
+    display: flex;
+    flex-direction: column;
     
     &:hover {
-      transform: translateY(-4px);
-      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
+      transform: translateY(-2px);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
+    }
+    
+    .section-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      
+      .notes-editor {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+      }
     }
   }
 }
 
 // 通用区块标题
 .section-header {
-  margin-bottom: 24px;
+  margin-bottom: 16px;
   
   .section-title {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 8px;
     margin: 0;
-    font-size: 20px;
+    font-size: 16px;
     font-weight: 600;
     color: #2c3e50;
     
     .el-icon {
-      font-size: 22px;
+      font-size: 18px;
       color: #667eea;
     }
   }
 }
 
-// 宠物概览区域
-.pet-overview {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 16px; /* 缩小头像与摘要信息块之间的间距 */
-  margin-bottom: 16px; /* 缩小摘要信息块与下方表单的间距 */
-  padding: 0;
-  background: none;
-  border: none;
-  border-radius: 0;
+// 头像区域
+.avatar-section {
+  margin-bottom: 32px;
   
   .avatar-container {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 16px;
+    gap: 12px;
+    margin-bottom: 24px;
     
     .avatar-wrapper {
       position: relative;
+      display: inline-block;
       
       .pet-avatar {
         border: 4px solid #ffffff;
-        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
         transition: all 0.3s ease;
         
         &:hover {
           transform: scale(1.05);
-          box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2);
+          box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
         }
       }
       
@@ -1157,6 +1220,8 @@ export default {
         position: absolute;
         bottom: -8px;
         right: -8px;
+        opacity: 0;
+        transition: opacity 0.3s ease;
         
         .avatar-upload {
           .el-button {
@@ -1170,9 +1235,16 @@ export default {
           }
         }
       }
+      
+      &:hover .avatar-overlay {
+        opacity: 1;
+      }
     }
     
     .avatar-actions {
+      display: flex;
+      gap: 8px;
+      
       .el-button {
         border-radius: 8px;
         font-size: 12px;
@@ -1180,51 +1252,102 @@ export default {
     }
   }
   
-  .pet-summary {
-    flex: none;
-    width: 100%;
-    max-width: 200px;
-    margin: 0 auto;
-    display: flex;
-    flex-direction: column;
-    gap: 8px; /* 缩小年龄和性别项之间的垂直间距 */
-    justify-content: flex-start;
-    align-items: flex-start;
-    padding: 0;
+  // 快速信息卡片
+  .quick-info-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
     
-    .summary-item {
-      flex: none; 
-      min-width: auto; 
-      width: 100%; /* 确保占据父容器 .pet-summary 的全部宽度 */
-      text-align: left; /* 文本左对齐 */
-      padding-left: 0; 
-
-      .label {
-        display: block;
-        font-size: 14px;
-        font-weight: 600;
-        color: #6b7280;
-        margin-bottom: 4px; 
-        text-align: left; /* 标签文本左对齐 */
+    .info-card {
+      background: linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%);
+      border: 1px solid #e9ecef;
+      border-radius: 16px;
+      padding: 20px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      transition: all 0.3s ease;
+      position: relative;
+      overflow: hidden;
+      
+      &::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 3px;
+        background: linear-gradient(90deg, #007bff, #6f42c1);
+        transform: scaleX(0);
+        transition: transform 0.3s ease;
       }
       
-      .age-info {
-        display: flex;
-        flex-direction: row;
-        align-items: center;
-        gap: 8px;
-        justify-content: flex-start; /* 年龄信息块左对齐 */
+      &:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+        border-color: #007bff;
         
-        .age-value {
-          font-size: 24px;
+        &::before {
+          transform: scaleX(1);
+        }
+      }
+      
+      .card-icon {
+        width: 48px;
+        height: 48px;
+        border-radius: 12px;
+        background: linear-gradient(135deg, #007bff, #6f42c1);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-size: 20px;
+        flex-shrink: 0;
+      }
+      
+      &.age-card .card-icon {
+        background: linear-gradient(135deg, #28a745, #20c997);
+      }
+      
+      &.gender-card .card-icon {
+        background: linear-gradient(135deg, #fd7e14, #e83e8c);
+      }
+      
+      &.type-card .card-icon {
+        background: linear-gradient(135deg, #6f42c1, #e83e8c);
+      }
+      
+      &.breed-card .card-icon {
+        background: linear-gradient(135deg, #ffc107, #fd7e14);
+      }
+      
+      .card-content {
+        flex: 1;
+        min-width: 0;
+        
+        .card-label {
+          font-size: 12px;
+          font-weight: 600;
+          color: #6c757d;
+          text-transform: uppercase;
+          letter-spacing: 0.5px;
+          margin-bottom: 4px;
+        }
+        
+        .card-value {
+          font-size: 16px;
           font-weight: 700;
-          color: #667eea;
-          margin: 0;
+          color: #212529;
+          margin-bottom: 8px;
         }
         
         .age-unit-selector {
-          display: flex;
+          margin-top: 8px;
+          
           .el-radio-button {
+            --el-radio-button-font-size: 11px;
+            
             .el-radio-button__inner {
               border-radius: 8px;
               font-size: 12px;
@@ -1233,59 +1356,70 @@ export default {
           }
         }
       }
-      
-      .el-tag {
-        font-size: 14px;
-        font-weight: 600;
-        border-radius: 12px;
-        padding: 8px 16px;
-      }
     }
   }
 }
 
 // 详细表单区域
 .detail-form {
-  .modern-form {
-    .form-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-      gap: 12px;
+  .form-section {
+    .form-section-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 20px 0;
+      font-size: 16px;
+      font-weight: 600;
+      color: #374151;
       
-      .form-item {
-        margin-bottom: 0 !important;
-        .el-form-item__label {
-          font-weight: 600;
-          color: #374151;
-          margin-bottom: 4px;
-        }
+      .el-icon {
+        font-size: 18px;
+        color: #667eea;
+      }
+    }
+    
+    .modern-form {
+      .form-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 12px;
         
-        .modern-input,
-        .modern-select,
-        .modern-date-picker {
-          .el-input__wrapper,
-          .el-select__wrapper {
-            border-radius: 12px;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-            border: 1px solid #e5e7eb;
-            transition: all 0.3s ease;
-            
-            &:hover {
-              border-color: #667eea;
-              box-shadow: 0 4px 12px rgba(102, 126, 234, 0.15);
-            }
-            
-            &.is-focus {
-              border-color: #667eea;
-              box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        .form-item {
+          margin-bottom: 0 !important;
+          
+          .el-form-item__label {
+            font-weight: 600;
+            color: #374151;
+            margin-bottom: 4px;
+          }
+          
+          .modern-input,
+          .modern-select,
+          .modern-date-picker {
+            .el-input__wrapper,
+            .el-select__wrapper {
+              border-radius: 12px;
+              box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+              border: 1px solid #e5e7eb;
+              transition: all 0.3s ease;
+              
+              &:hover {
+                border-color: #667eea;
+                box-shadow: 0 4px 12px rgba(102, 126, 234, 0.15);
+              }
+              
+              &.is-focus {
+                border-color: #667eea;
+                box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+              }
             }
           }
-        }
-        
-        .option-content {
-          display: flex;
-          align-items: center;
-          gap: 8px;
+          
+          .option-content {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+          }
         }
       }
     }

@@ -160,7 +160,7 @@ const handleAddTag = async () => {
     let tagId;
     let tagColor = PRESET_COLORS[0]; // 默认颜色
 
-    console.log('DEBUG: tagName before query:', tagName, 'Type:', typeof tagName, 'Length:', tagName.length); // NEW DEBUG LOG
+
 
     const { data: existingTagArray, error: existingTagError } = await supabase
       .from('pet_tags')
@@ -505,7 +505,7 @@ const handleDragEnd = async () => {
       sort_index: index // 使用当前在数组中的索引作为新的 sort_index
     }));
 
-    console.log('handleDragEnd: 将要发送的更新数据:', updates); // 添加日志
+
 
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) throw new Error('用户未登录');

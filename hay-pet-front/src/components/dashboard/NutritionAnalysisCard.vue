@@ -255,7 +255,7 @@ const initChart = () => {
 
 // 添加营养记录
 const addNutrition = () => {
-  console.log('添加营养记录');
+
 };
 
 // 窗口大小变化时重新调整图表

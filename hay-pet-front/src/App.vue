@@ -495,14 +495,20 @@ export default {
 <style scoped>
 /* 顶部导航栏样式 */
 .top-navigation {
-  background: transparent;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
   color: #333;
   display: flex;
   justify-content: space-between;
   align-items: center;
   padding: 0 24px;
   z-index: 1000;
-  position: relative;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 60px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
   overflow: hidden;
 }
 
@@ -641,6 +647,7 @@ export default {
 /* 主内容区样式 */
 .main-content {
   padding: 0;
+  padding-top: 60px;
   background-color: transparent;
   transition: all 0.3s ease;
   overflow-y: auto;
@@ -1103,6 +1110,7 @@ export default {
   
   .main-content {
     padding: 15px;
+    padding-top: 75px;
   }
   
   /* 欢迎页面移动端适配 */
@@ -1151,6 +1159,7 @@ export default {
   
   .main-content {
     padding: 10px;
+    padding-top: 70px;
   }
   
   /* 小屏幕欢迎页面优化 */

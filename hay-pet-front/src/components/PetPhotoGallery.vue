@@ -233,22 +233,20 @@ const uploadPhotos = async () => {
       const fileExt = file.name.split('.').pop()
       const fileName = `${user.id}/${props.pet.id}/${Date.now()}_${Math.random().toString(36).substr(2, 9)}.${fileExt}`
       
-      console.log('上传文件:', fileName, '文件大小:', file.size)
+
       
-      // 上传到存储
+      // 上传到存储，明确指定Content-Type
       const { data: uploadData, error: uploadError } = await supabase.storage
         .from('pet-media')
         .upload(fileName, file, {
+          contentType: file.type,
           cacheControl: '3600',
           upsert: false
         })
       
       if (uploadError) {
-        console.error('存储上传错误:', uploadError)
         throw new Error(`上传失败: ${uploadError.message}`)
       }
-      
-      console.log('上传成功:', uploadData)
       
       // 获取公开URL
       const { data: { publicUrl } } = supabase.storage

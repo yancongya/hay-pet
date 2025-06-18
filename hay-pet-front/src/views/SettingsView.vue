@@ -113,7 +113,7 @@ const userEmail = computed(() => user.value?.email || '未登录');
 
 // 处理体重单位变化
 const handleWeightUnitChange = (newUnit) => {
-  console.log('体重单位已更改为:', newUnit);
+
   // 自动保存设置
   saveSettings();
 };
@@ -122,7 +122,7 @@ const handleWeightUnitChange = (newUnit) => {
 const saveSettings = () => {
   const success = saveGlobalSettings();
   if (success) {
-    console.log('保存设置:', settings);
+
     ElMessage.success('设置已保存！');
   } else {
     ElMessage.error('保存设置失败，请重试');
@@ -139,7 +139,7 @@ const handleChangePassword = async () => {
     return;
   }
   // 实际项目中，修改密码需要先验证旧密码，然后调用Supabase的API
-  console.log('尝试修改密码:', passwordForm.value);
+
   alert('修改密码功能正在开发中！ (模拟)');
   // const { error } = await supabase.auth.updateUser({ password: passwordForm.value.newPassword })
   // if (error) {

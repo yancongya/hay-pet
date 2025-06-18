@@ -12,33 +12,16 @@ let supabase
 try {
   // 检查是否为有效的URL格式
   if (supabaseUrl.startsWith('http') && supabaseUrl.includes('supabase')) {
-    // 在开发环境中使用代理
-    if (isDev) {
-      // 直接使用原始URL，不使用代理
-      supabase = createClient(supabaseUrl, supabaseAnonKey, {
-        auth: {
-          autoRefreshToken: true,
-          persistSession: true,
-          detectSessionInUrl: true
-        },
-        global: {
-          headers: {
-            'Content-Type': 'application/json; charset=utf-8'
-          }
-        }
-      })
-    } else {
-      // 生产环境直接使用原始URL
-      supabase = createClient(supabaseUrl, supabaseAnonKey, {
-        global: {
-          headers: {
-            'Content-Type': 'application/json; charset=utf-8'
-          }
-        }
-      })
-    }
+    // 统一创建客户端实例，避免多实例警告
+    supabase = createClient(supabaseUrl, supabaseAnonKey, {
+      auth: {
+        autoRefreshToken: true,
+        persistSession: true,
+        detectSessionInUrl: true
+      }
+    })
   } else {
-    console.warn('Supabase配置无效，使用模拟模式')
+
     // 创建一个模拟的supabase对象用于开发
     const mockUser = { id: 'mock-user-id', email: 'test@example.com' }
     const mockPets = [
@@ -68,18 +51,18 @@ try {
           error: null
         }),
         insert: (data) => {
-          console.log(`模拟插入到 ${table}:`, data)
+  
           return Promise.resolve({ data: data, error: null })
         },
         update: (data) => ({
           eq: (column, value) => {
-            console.log(`模拟更新 ${table}:`, data)
+
             return Promise.resolve({ data: [data], error: null })
           }
         }),
         delete: () => ({
           eq: (column, value) => {
-            console.log(`模拟删除 ${table}`)
+
             return Promise.resolve({ data: [], error: null })
           }
         })
@@ -123,18 +106,18 @@ try {
         error: null
       }),
       insert: (data) => {
-        console.log(`模拟插入到 ${table}:`, data)
+
         return Promise.resolve({ data: data, error: null })
       },
       update: (data) => ({
         eq: (column, value) => {
-          console.log(`模拟更新 ${table}:`, data)
+
           return Promise.resolve({ data: [data], error: null })
         }
       }),
       delete: () => ({
         eq: (column, value) => {
-          console.log(`模拟删除 ${table}`)
+
           return Promise.resolve({ data: [], error: null })
         }
       })

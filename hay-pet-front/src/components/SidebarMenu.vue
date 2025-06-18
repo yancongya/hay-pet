@@ -235,7 +235,7 @@ export default {
           species: ensureUtf8(pet.species)
         }))
         
-        console.log('侧栏获取到的宠物数据:', pets.value.map(p => ({ id: p.id, name: p.name, type: p.type })))
+
         
         // 如果没有选中的宠物且有宠物列表，选择第一个
         if (!currentPetId.value && pets.value.length > 0) {
@@ -311,7 +311,7 @@ export default {
           user_id: user.id
         }
         
-        console.log('准备添加的宠物数据:', processedPetData)
+
         
         // 添加宠物
         const { data, error } = await supabase

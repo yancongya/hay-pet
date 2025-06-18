@@ -191,7 +191,11 @@ const uploadAvatar = async (userId) => {
   
   const { data, error } = await supabase.storage
     .from('pet-media')
-    .upload(fileName, avatarFile.value)
+    .upload(fileName, avatarFile.value, {
+      contentType: avatarFile.value.type,
+      cacheControl: '3600',
+      upsert: false
+    })
   
   if (error) {
     console.error('头像上传失败:', error)
