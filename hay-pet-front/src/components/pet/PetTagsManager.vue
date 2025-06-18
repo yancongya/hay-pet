@@ -579,10 +579,10 @@ onUnmounted(() => {
 
 <style scoped lang="scss">
 .pet-tags-manager {
-  padding: 16px;
-  background: #f8f9fa;
-  border-radius: 8px;
-  margin-bottom: 16px;
+  padding: 0;
+  background: transparent;
+  border-radius: 0;
+  margin-bottom: 0;
   max-height: 500px; /* 设置最大高度 */
   overflow-y: auto; /* 超出部分显示垂直滚动条 */
   box-sizing: border-box; /* 确保 padding 包含在 max-height 内 */
@@ -634,9 +634,17 @@ onUnmounted(() => {
       gap: 8px;
 
       .el-tag {
-        font-weight: 500;
+        font-weight: 600;
         cursor: default;
-        /* 移除之前设置的 dark, round, large 效果，回归默认样式 */
+        border-radius: 12px;
+        border: none;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        transition: all 0.3s ease;
+
+        &:hover {
+          transform: translateY(-2px);
+          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        }
         /* color 属性会直接设置背景色 */
       }
     }
@@ -655,35 +663,117 @@ onUnmounted(() => {
     border: none;
   }
 
+  .add-tag-section {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 20px;
+    align-items: flex-end;
+
+    .new-tag-input {
+      flex: 1;
+
+      :deep(.el-input__wrapper) {
+        border-radius: 12px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+        border: 1px solid #e5e7eb;
+        transition: all 0.3s ease;
+
+        &:hover {
+          border-color: #409EFF;
+          box-shadow: 0 4px 12px rgba(64, 158, 255, 0.15);
+        }
+
+        &.is-focus {
+          border-color: #409EFF;
+          box-shadow: 0 0 0 3px rgba(64, 158, 255, 0.1);
+        }
+      }
+    }
+
+    .add-tag-button {
+      border-radius: 12px;
+      font-weight: 600;
+      background: linear-gradient(135deg, #409EFF 0%, #36D1DC 50%, #5B86E5 100%);
+      border: none;
+      box-shadow: 0 4px 12px rgba(64, 158, 255, 0.3);
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      position: relative;
+      overflow: hidden;
+
+      &::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: -100%;
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+        transition: left 0.5s;
+      }
+
+      &:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 20px rgba(64, 158, 255, 0.4);
+
+        &::before {
+          left: 100%;
+        }
+      }
+
+      &:active {
+        transform: translateY(0);
+        box-shadow: 0 2px 8px rgba(64, 158, 255, 0.3);
+      }
+    }
+  }
+
   .el-divider {
     margin: 25px 0;
     .el-divider__text {
-      background-color: #f8f9fa;
+      background-color: transparent;
       color: #606266;
       font-size: 14px;
+      font-weight: 600;
     }
   }
 
   .tag-table {
     .tag-color-display {
       display: inline-block;
-      width: 20px; /* 调整大小 */
-      height: 20px; /* 调整大小 */
-      border-radius: 50%;
+      width: 24px; /* 调整大小 */
+      height: 24px; /* 调整大小 */
+      border-radius: 8px;
       margin-right: 8px;
       vertical-align: middle;
-      border: 1px solid #eee;
+      border: 2px solid rgba(255, 255, 255, 0.8);
       cursor: pointer; /* 添加指针样式 */
-      transition: transform 0.2s; /* 添加过渡效果 */
+      transition: all 0.3s ease; /* 添加过渡效果 */
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 
       &:hover {
-        transform: scale(1.1); /* 悬停放大 */
+        transform: scale(1.15); /* 悬停放大 */
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
       }
     }
 
     /* 为编辑状态下的输入框添加一些样式，使其更好看 */
     .el-input.el-input--small {
       width: 100%;
+    }
+
+    /* 删除按钮样式 */
+    .el-button--danger.is-link {
+      font-weight: 600;
+      border-radius: 8px;
+      padding: 4px 8px;
+      transition: all 0.3s ease;
+
+      &:hover {
+        background: linear-gradient(135deg, #F56C6C 0%, #FF6B9D 50%, #C44569 100%);
+        color: white;
+        transform: translateY(-1px);
+        box-shadow: 0 4px 12px rgba(245, 108, 108, 0.3);
+      }
     }
   }
 }

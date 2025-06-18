@@ -198,12 +198,19 @@ watch(() => props.petId, () => {
     .notes-display {
       .notes-text {
         padding: 16px;
-        background: #f5f7fa;
-        border-radius: 6px;
-        border: 1px solid #e4e7ed;
+        background: #f8f9fa;
+        border-radius: 12px;
+        border: 1px solid #e5e7eb;
         line-height: 1.6;
         color: #303133;
         min-height: 60px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+        transition: all 0.3s ease;
+
+        &:hover {
+          border-color: #409EFF;
+          box-shadow: 0 4px 12px rgba(64, 158, 255, 0.1);
+        }
         
         // Markdown 样式
         :deep(strong) {
@@ -226,9 +233,15 @@ watch(() => props.petId, () => {
         align-items: center;
         justify-content: center;
         height: 60px;
-        background: #f5f7fa;
-        border: 1px dashed #dcdfe6;
-        border-radius: 6px;
+        background: #f8f9fa;
+        border: 2px dashed #d1d5db;
+        border-radius: 12px;
+        transition: all 0.3s ease;
+
+        &:hover {
+          border-color: #409EFF;
+          background: #f0f9ff;
+        }
       }
     }
     
@@ -247,10 +260,11 @@ watch(() => props.petId, () => {
       
       .edit-tips {
         margin-top: 8px;
-        padding: 8px 12px;
-        background: #f0f9ff;
-        border: 1px solid #b3d8ff;
-        border-radius: 4px;
+        padding: 12px 16px;
+        background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+        border: 1px solid #409EFF;
+        border-radius: 12px;
+        box-shadow: 0 2px 8px rgba(64, 158, 255, 0.1);
         
         .el-text {
           display: flex;

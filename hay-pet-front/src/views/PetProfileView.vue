@@ -16,7 +16,18 @@
       <!-- 页面标题 -->
       <div class="page-header">
         <div class="header-content">
-          <h2 class="page-title">宠物档案</h2>
+          <div class="header-left">
+            <el-button
+              @click="goBack"
+              type="primary"
+              link
+              class="back-button"
+            >
+              <el-icon><ArrowLeft /></el-icon>
+              返回
+            </el-button>
+            <h2 class="page-title">宠物档案</h2>
+          </div>
         </div>
       </div>
 
@@ -45,19 +56,16 @@
                     @error="handleAvatarError"
                   />
                   <div class="avatar-overlay">
-                    <el-upload
-                      ref="avatarUpload"
-                      :show-file-list="false"
-                      :before-upload="beforeAvatarUpload"
-                      :http-request="uploadAvatar"
-                      accept="image/*"
-                      class="avatar-upload"
+                    <el-button 
+                      type="primary" 
+                      size="small" 
+                      circle
+                      @click="triggerImageCropper"
                     >
-                      <el-button type="primary" size="small" circle>
-                        <el-icon><Camera /></el-icon>
-                      </el-button>
-                    </el-upload>
+                      <el-icon><Camera /></el-icon>
+                    </el-button>
                   </div>
+                  <input type="file" ref="fileInput" @change="onFileSelected" accept="image/*" style="display: none;" />
                 </div>
                 <div class="avatar-actions">
                   <el-button 
@@ -230,6 +238,15 @@
       
       <el-empty v-else description="正在加载宠物信息或当前无选中宠物..." />
     </div>
+    
+    <!-- 图片裁剪对话框 -->
+    <NewImageCropperDialog
+      v-model="showImageCropper"
+      :imageSrc="selectedImageSrc"
+      :aspect-ratio="1"
+      @confirm="handleCropConfirm"
+      @cancel="handleCropCancel"
+    />
   </div>
 </template>
 
@@ -237,11 +254,71 @@
 import { ref, computed, onMounted, inject, watch, onBeforeUnmount } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { useRouter, useRoute } from 'vue-router';
-import { UserFilled, Upload, Delete, Check, User, Camera, Male, Female, QuestionFilled, Collection, EditPen, Calendar, Star, Medal, Edit } from '@element-plus/icons-vue';
+import { UserFilled, Upload, Delete, Check, User, Camera, Male, Female, QuestionFilled, Collection, EditPen, Calendar, Star, Medal, Edit, ArrowLeft } from '@element-plus/icons-vue';
 import PetTagsManager from '@/components/pet/PetTagsManager.vue';
 import PetNotesEditor from '@/components/pet/PetNotesEditor.vue';
+import NewImageCropperDialog from '@/components/NewImageCropperDialog.vue';
 
 // 字符编码处理函数
+// const imageCropperDialog = ref(null); // Moved to setup
+// const fileInput = ref(null); // Moved to setup
+
+// const triggerImageCropper = () => { // Moved to setup
+//   fileInput.value.click();
+// };
+
+// const onFileSelected = (event) => { // Moved to setup
+//   const file = event.target.files[0];
+//   if (file) {
+//     imageCropperDialog.value.open(file);
+//   }
+//   // Reset file input to allow selecting the same file again
+//   if (fileInput.value) {
+//     fileInput.value.value = '';
+//   }
+// }; // Moved to setup
+
+// const handleCropConfirm = async (croppedFile) => { // Moved to setup
+//   // 这里替换原来的 handleImageUploadSuccess 逻辑
+//   // 通常是上传 croppedFile 到服务器，然后更新宠物头像 URL
+//   console.log('Cropped file:', croppedFile);
+//   // 假设上传成功后，服务器返回新的头像 URL
+//   // const newAvatarUrl = await uploadPetAvatar(pet.value.id, croppedFile);
+//   // pet.value.avatar_url = newAvatarUrl;
+//   // ElMessage.success('头像上传成功');
+//   // 模拟上传成功
+//   // const reader = new FileReader();
+//   reader.onload = (e) => {
+//     pet.value.avatar_url = e.target.result; // 本地预览，实际应为服务器URL
+//     ElMessage.success('头像已更新 (本地预览)');
+//   };
+//   reader.readAsDataURL(croppedFile);
+//   // TODO: 实现真实的上传逻辑
+//   // 触发 petStore 更新
+//   const petStore = usePetStore();
+//   petStore.updatePetAvatar(pet.value.id, pet.value.avatar_url); 
+// }; // Moved to setup
+
+// const handleCropCancel = () => { // Moved to setup
+//   console.log('Cropping cancelled');
+// }; // Moved to setup
+
+// 移除旧的上传面板相关逻辑
+// const showUploadPanel = ref(false);
+// const handleImageUploadSuccess = (newAvatarUrl) => {
+//   pet.value.avatar_url = newAvatarUrl;
+//   showUploadPanel.value = false;
+//   ElMessage.success('头像上传成功');
+//   // 触发 petStore 更新
+//   const petStore = usePetStore();
+//   petStore.updatePetAvatar(pet.value.id, newAvatarUrl);
+// };
+// const handleImageUploadCancel = () => {
+//   showUploadPanel.value = false;
+// };
+
+import { usePetStore } from '@/stores/pet'; // 确保引入 petStore
+
 const ensureUtf8 = (str) => {
   if (!str) return '';
   try {
@@ -283,9 +360,12 @@ export default {
     Check,
     Edit,
     PetTagsManager,
-    PetNotesEditor
+    PetNotesEditor,
+    NewImageCropperDialog // Register the component
   },
   setup() {
+    const imageCropperDialog = ref(null); // Define ref here
+    const fileInput = ref(null); // Define ref here
     const supabase = inject('supabase');
     const router = useRouter();
     const route = useRoute();
@@ -350,6 +430,84 @@ export default {
     const currentPetId = ref(localStorage.getItem('currentPetId'));
     const ageUnit = ref('year'); // year, month, week
     const saving = ref(false);
+    
+    // 图片上传面板相关
+    const showUploadPanel = ref(false);
+
+    // 图片裁剪对话框相关
+    const showImageCropper = ref(false);
+    const selectedImageSrc = ref('');
+    
+    // 处理图片上传成功
+    const handleImageUploadSuccess = async (file) => {
+      if (!pet.value.id) {
+        ElMessage.error('请先保存宠物信息');
+        return;
+      }
+
+      try {
+        const fileName = `${pet.value.id}_avatar_${Date.now()}.${file.name.split('.').pop()}`;
+        const filePath = `${pet.value.id}/${fileName}`;
+
+        // 如果已有头像，先删除旧的
+        if (pet.value.avatar_path) {
+          try {
+            await supabase.storage
+              .from(AVATAR_BUCKET_NAME)
+              .remove([pet.value.avatar_path]);
+          } catch (removeError) {
+            console.warn('删除旧头像失败:', removeError);
+          }
+        }
+
+        // 上传新头像到 Supabase Storage
+        const { data: uploadData, error: uploadError } = await supabase.storage
+          .from(AVATAR_BUCKET_NAME)
+          .upload(filePath, file, {
+            contentType: file.type,
+            cacheControl: '3600',
+            upsert: false
+          });
+
+        if (uploadError) throw uploadError;
+
+        // 获取公共URL
+        const { data: urlData } = supabase.storage
+          .from(AVATAR_BUCKET_NAME)
+          .getPublicUrl(uploadData.path);
+
+        // 更新数据库中的头像URL
+        const { error: updateError } = await supabase
+          .from('pets')
+          .update({ 
+            avatar_url: urlData.publicUrl, 
+            avatar_path: uploadData.path 
+          })
+          .eq('id', pet.value.id);
+
+        if (updateError) throw updateError;
+
+        // 更新本地数据
+        pet.value.avatar_url = urlData.publicUrl;
+        pet.value.avatar_path = uploadData.path;
+        
+        // 关闭上传面板
+        showUploadPanel.value = false;
+        
+        ElMessage.success('头像上传成功！');
+        
+        // 通知其他组件更新
+        window.dispatchEvent(new CustomEvent('petsUpdated'));
+      } catch (error) {
+        console.error('头像上传失败:', error);
+        ElMessage.error('头像上传失败: ' + error.message);
+      }
+    };
+    
+    // 处理图片上传取消
+    const handleImageUploadCancel = () => {
+      showUploadPanel.value = false;
+    };
 
     const calculatedAge = computed(() => {
       if (!pet.value.birth_date) return 'N/A';
@@ -461,6 +619,93 @@ export default {
       }
     };
 
+    // 带进度回调的上传方法
+    const handleImageUploadSuccessWithProgress = async (file, callbacks = {}) => {
+      if (!pet.value.id) {
+        ElMessage.error('请先保存宠物信息');
+        if (callbacks.onError) {
+          callbacks.onError(new Error('请先保存宠物信息'));
+        }
+        return;
+      }
+
+      const fileName = `${pet.value.id}_avatar_${Date.now()}.${file.name.split('.').pop()}`;
+      const filePath = `${pet.value.id}/${fileName}`;
+
+      try {
+        // 步骤1: 删除旧头像
+        if (pet.value.avatar_url) {
+          if (callbacks.onProgress) {
+            callbacks.onProgress(20, '正在删除旧头像...', '清理存储空间');
+          }
+          await removeOldAvatar();
+        }
+
+        // 步骤2: 上传新头像
+        if (callbacks.onProgress) {
+          callbacks.onProgress(40, '正在上传头像...', '传输文件数据');
+        }
+
+        const { data: uploadData, error: uploadError } = await supabase.storage
+          .from(AVATAR_BUCKET_NAME)
+          .upload(filePath, file, {
+            contentType: file.type,
+            cacheControl: '3600',
+            upsert: false
+          });
+
+        if (uploadError) throw uploadError;
+
+        // 步骤3: 获取公共URL
+        if (callbacks.onProgress) {
+          callbacks.onProgress(70, '正在生成访问链接...', '配置文件权限');
+        }
+
+        const { data: urlData } = supabase.storage
+          .from(AVATAR_BUCKET_NAME)
+          .getPublicUrl(uploadData.path);
+
+        // 步骤4: 更新数据库
+        if (callbacks.onProgress) {
+          callbacks.onProgress(90, '正在更新数据库...', '保存头像信息');
+        }
+
+        const { error: updateError } = await supabase
+          .from('pets')
+          .update({ avatar_url: urlData.publicUrl, avatar_path: uploadData.path })
+          .eq('id', pet.value.id);
+
+        if (updateError) throw updateError;
+
+        // 步骤5: 更新本地数据
+        pet.value.avatar_url = urlData.publicUrl;
+        pet.value.avatar_path = uploadData.path;
+
+        // 通知其他组件更新
+        window.dispatchEvent(new CustomEvent('petsUpdated'));
+
+        // 调用成功回调
+        if (callbacks.onSuccess) {
+          callbacks.onSuccess();
+        } else {
+          ElMessage.success('头像上传成功!');
+        }
+
+        // 关闭裁剪对话框
+        showImageCropper.value = false;
+        selectedImageSrc.value = '';
+
+      } catch (error) {
+        console.error('头像上传失败:', error.message);
+        if (callbacks.onError) {
+          callbacks.onError(error);
+        } else {
+          ElMessage.error('头像上传失败: ' + error.message);
+        }
+        throw error;
+      }
+    };
+
     // 删除头像
     const removeAvatar = async () => {
       if (!pet.value.avatar_url) return;
@@ -522,6 +767,63 @@ export default {
       } catch (error) {
         console.warn('删除旧头像时出错:', error.message);
       }
+    };
+
+    const triggerImageCropper = () => {
+      fileInput.value.click();
+    };
+
+    const onFileSelected = (event) => {
+      const file = event.target.files[0];
+      if (file) {
+        // Create a data URL for the image
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          selectedImageSrc.value = e.target.result;
+          showImageCropper.value = true;
+        };
+        reader.readAsDataURL(file);
+      }
+      // Reset file input to allow selecting the same file again
+      if (fileInput.value) {
+        fileInput.value.value = '';
+      }
+    };
+
+    const handleCropConfirm = async (croppedFile, callbacks = {}) => {
+      try {
+        console.log('Cropped file:', croppedFile);
+
+        if (!pet.value.id) {
+          ElMessage.error('请先保存宠物信息');
+          if (callbacks.onError) {
+            callbacks.onError(new Error('请先保存宠物信息'));
+          }
+          return;
+        }
+
+        // 调用进度回调
+        if (callbacks.onProgress) {
+          callbacks.onProgress(10, '正在上传到服务器...', '连接存储服务');
+        }
+
+        // 使用现有的上传逻辑，但添加进度回调
+        await handleImageUploadSuccessWithProgress(croppedFile, callbacks);
+
+      } catch (error) {
+        console.error('头像上传失败:', error);
+        if (callbacks.onError) {
+          callbacks.onError(error);
+        } else {
+          ElMessage.error('头像上传失败: ' + error.message);
+        }
+      }
+    };
+
+    const handleCropCancel = () => {
+      console.log('Cropping cancelled');
+      showImageCropper.value = false;
+      selectedImageSrc.value = '';
     };
 
     const fetchPetProfile = async (petNameOrId) => {
@@ -751,6 +1053,11 @@ export default {
       ElMessage.info('编辑功能开发中...');
     };
 
+    // 返回上一页
+    const goBack = () => {
+      router.push('/');
+    };
+
     onBeforeUnmount(() => {
       window.removeEventListener('currentPetChanged', handleCurrentPetChanged);
     });
@@ -762,6 +1069,9 @@ export default {
       calculatedAge,
       saving,
       avatarLoadStatus,
+      showUploadPanel,
+      handleImageUploadSuccess,
+      handleImageUploadCancel,
       beforeAvatarUpload,
       uploadAvatar,
       removeAvatar,
@@ -785,7 +1095,18 @@ export default {
       EditPen,
       Star,
       Medal,
-      Edit
+      Edit,
+      ArrowLeft,
+      // Expose refs and methods to the template
+      imageCropperDialog,
+      fileInput,
+      triggerImageCropper,
+      onFileSelected,
+      handleCropConfirm,
+      handleCropCancel,
+      showImageCropper,
+      selectedImageSrc,
+      goBack
     };
   }
 };
@@ -807,6 +1128,26 @@ export default {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
 }
 
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.back-button {
+  font-size: 16px;
+  font-weight: 500;
+  color: #409eff;
+
+  &:hover {
+    color: #66b1ff;
+  }
+
+  .el-icon {
+    margin-right: 4px;
+  }
+}
+
 .page-title {
   margin: 0;
   font-size: 24px;
@@ -824,13 +1165,10 @@ export default {
 
 
 .pet-profile-view {
-  height: 100vh;
+  min-height: 100vh;
   background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
-  padding: 0;
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  padding: 20px;
+  overflow-y: auto;
   
   .empty-state {
     display: flex;
@@ -845,9 +1183,8 @@ export default {
   }
   
   .profile-container {
-    max-width: 1600px;
     width: 100%;
-    padding: 16px 12px;
+    padding: 0;
   }
 }
 
@@ -857,15 +1194,30 @@ export default {
 .profile-content {
   display: grid;
   grid-template-columns: 2fr 1.5fr;
-  gap: 20px;
-  align-items: stretch;
-  height: calc(100vh - 32px);
-  max-height: 800px;
-  
+  gap: 24px;
+  align-items: start;
+  width: 100%;
+
+  // 大屏幕
+  @media (max-width: 1400px) {
+    grid-template-columns: 1.8fr 1.2fr;
+    gap: 20px;
+  }
+
+  // 中等屏幕 - 平板横屏
   @media (max-width: 1200px) {
     grid-template-columns: 1fr;
+    gap: 20px;
+  }
+
+  // 平板竖屏
+  @media (max-width: 768px) {
+    gap: 16px;
+  }
+
+  // 手机
+  @media (max-width: 480px) {
     gap: 12px;
-    height: calc(100vh - 24px);
   }
 }
 
@@ -873,24 +1225,39 @@ export default {
 .main-content {
   display: flex;
   flex-direction: column;
-  height: 100%;
-  
+
   .info-section {
-    background: rgba(255, 255, 255, 0.95);
-    backdrop-filter: blur(10px);
-    border-radius: 16px;
-    padding: 16px;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    height: 100%;
+    background: white;
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    border: none;
     display: flex;
     flex-direction: column;
     transition: all 0.3s ease;
-    min-height: 600px;
-    
+    height: fit-content;
+    position: relative;
+    overflow: hidden;
+
+    &::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: linear-gradient(90deg, #409EFF, #67C23A, #E6A23C);
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+
     &:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
+      transform: translateY(-4px);
+      box-shadow: 0 8px 25px rgba(64, 158, 255, 0.15);
+
+      &::before {
+        opacity: 1;
+      }
     }
 
     .info-content {
@@ -947,16 +1314,23 @@ export default {
         .avatar-actions {
           display: flex;
           gap: 8px;
-          
+
           .el-button {
-            border-radius: 8px;
+            border-radius: 12px;
             font-size: 12px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+
+            &:hover {
+              transform: translateY(-2px);
+              box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            }
           }
         }
       }
       
       .age-section {
-        padding: 8px 12px;
+        padding: 12px 16px;
         background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
         border: 1px solid #e2e8f0;
         border-radius: 10px;
@@ -964,23 +1338,29 @@ export default {
         margin-top: 4px;
         
         .age-display {
-          display: flex;
+          display: inline-flex;
           align-items: center;
           justify-content: center;
-          gap: 8px;
-          margin-bottom: 8px;
+          gap: 12px;
+          margin-bottom: 12px;
           
           .age-icon {
-            width: 32px;
-            height: 32px;
-            border-radius: 8px;
-            background: linear-gradient(135deg, #28a745, #20c997);
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #409EFF, #67C23A);
             display: flex;
             align-items: center;
             justify-content: center;
             color: white;
-            font-size: 16px;
-            box-shadow: 0 2px 8px rgba(40, 167, 69, 0.3);
+            font-size: 24px;
+            box-shadow: 0 4px 12px rgba(64, 158, 255, 0.3);
+            transition: all 0.3s ease;
+
+            &:hover {
+              transform: scale(1.05);
+              box-shadow: 0 6px 16px rgba(64, 158, 255, 0.4);
+            }
           }
           
           .age-content {
@@ -1005,12 +1385,28 @@ export default {
         }
         
         .age-unit-selector {
+          display: flex;
+          justify-content: center;
+
           .el-radio-button {
             .el-radio-button__inner {
-              border-radius: 8px;
+              border-radius: 12px;
               font-size: 12px;
               padding: 8px 16px;
-              font-weight: 500;
+              font-weight: 600;
+              transition: all 0.3s ease;
+              border: 1px solid #e5e7eb;
+
+              &:hover {
+                border-color: #409EFF;
+                box-shadow: 0 2px 8px rgba(64, 158, 255, 0.15);
+              }
+            }
+
+            &.is-active .el-radio-button__inner {
+              background: linear-gradient(135deg, #409EFF, #67C23A);
+              border-color: #409EFF;
+              box-shadow: 0 4px 12px rgba(64, 158, 255, 0.3);
             }
           }
         }
@@ -1026,15 +1422,19 @@ export default {
           .form-section-title {
             display: flex;
             align-items: center;
-            gap: 4px;
-            margin: 0 0 12px 0;
-            font-size: 15px;
-            font-weight: 700;
-            color: #374151;
-            
+            gap: 8px;
+            margin: 0 0 16px 0;
+            font-size: 16px;
+            font-weight: 600;
+            color: #303133;
+            background: linear-gradient(135deg, #409EFF, #67C23A);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+
             .el-icon {
               font-size: 20px;
-              color: #667eea;
+              color: #409EFF;
             }
           }
         }
@@ -1069,16 +1469,19 @@ export default {
                   border-radius: 12px;
                   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
                   border: 1px solid #e5e7eb;
-                  transition: all 0.3s ease;
-                  
+                  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+                  background: white;
+
                   &:hover {
-                    border-color: #667eea;
-                    box-shadow: 0 4px 12px rgba(102, 126, 234, 0.15);
+                    border-color: #409EFF;
+                    box-shadow: 0 4px 12px rgba(64, 158, 255, 0.15);
+                    transform: translateY(-1px);
                   }
-                  
+
                   &.is-focus {
-                    border-color: #667eea;
-                    box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+                    border-color: #409EFF;
+                    box-shadow: 0 0 0 3px rgba(64, 158, 255, 0.1);
+                    transform: translateY(-1px);
                   }
                 }
               }
@@ -1101,15 +1504,50 @@ export default {
         padding: 16px 0 0 0;
         border-top: 1px solid #e5e7eb;
         margin-top: 16px;
-        
+
         .el-button {
           border-radius: 12px;
           font-weight: 600;
-          transition: all 0.3s ease;
-          
-          &:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+          transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+          position: relative;
+          overflow: hidden;
+
+          &.el-button--primary {
+            background: linear-gradient(135deg, #409EFF 0%, #36D1DC 50%, #5B86E5 100%);
+            border: none;
+            box-shadow: 0 4px 12px rgba(64, 158, 255, 0.3);
+
+            &::before {
+              content: '';
+              position: absolute;
+              top: 0;
+              left: -100%;
+              width: 100%;
+              height: 100%;
+              background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+              transition: left 0.5s;
+            }
+
+            &:hover {
+              transform: translateY(-2px);
+              box-shadow: 0 8px 20px rgba(64, 158, 255, 0.4);
+
+              &::before {
+                left: 100%;
+              }
+            }
+
+            &:active {
+              transform: translateY(0);
+              box-shadow: 0 2px 8px rgba(64, 158, 255, 0.3);
+            }
+          }
+
+          &.el-button--default {
+            &:hover {
+              transform: translateY(-2px);
+              box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+            }
           }
         }
       }
@@ -1120,40 +1558,87 @@ export default {
 .sidebar-content {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  height: 100%;
-  
-  .tags-section {
-    background: rgba(255, 255, 255, 0.95);
-    backdrop-filter: blur(10px);
-    border-radius: 12px;
-    padding: 16px;
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    transition: all 0.3s ease;
-    flex-shrink: 0;
-    
-    &:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
-    }
+  gap: 20px;
+
+  // 平板横屏时改为网格布局
+  @media (max-width: 1024px) and (min-width: 769px) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
   }
-  
-  .notes-section {
-    background: rgba(255, 255, 255, 0.95);
-    backdrop-filter: blur(10px);
-    border-radius: 12px;
-    padding: 16px;
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    transition: all 0.3s ease;
-    flex: 1;
+
+  // 手机和小平板时恢复垂直布局
+  @media (max-width: 768px) {
     display: flex;
     flex-direction: column;
-    
+    gap: 16px;
+  }
+  
+  .tags-section {
+    background: white;
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    border: none;
+    transition: all 0.3s ease;
+    height: fit-content;
+    position: relative;
+    overflow: hidden;
+
+    &::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: linear-gradient(90deg, #409EFF, #67C23A, #E6A23C);
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+
     &:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
+      transform: translateY(-4px);
+      box-shadow: 0 8px 25px rgba(64, 158, 255, 0.15);
+
+      &::before {
+        opacity: 1;
+      }
+    }
+  }
+
+  .notes-section {
+    background: white;
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    border: none;
+    transition: all 0.3s ease;
+    height: fit-content;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    overflow: hidden;
+
+    &::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: linear-gradient(90deg, #409EFF, #67C23A, #E6A23C);
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+
+    &:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 8px 25px rgba(64, 158, 255, 0.15);
+
+      &::before {
+        opacity: 1;
+      }
     }
     
     .section-content {
@@ -1179,13 +1664,17 @@ export default {
     align-items: center;
     gap: 8px;
     margin: 0;
-    font-size: 16px;
+    font-size: 18px;
     font-weight: 600;
-    color: #2c3e50;
-    
+    color: #303133;
+    background: linear-gradient(135deg, #409EFF, #67C23A);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+
     .el-icon {
-      font-size: 18px;
-      color: #667eea;
+      font-size: 20px;
+      color: #409EFF;
     }
   }
 }
@@ -1244,10 +1733,17 @@ export default {
     .avatar-actions {
       display: flex;
       gap: 8px;
-      
+
       .el-button {
-        border-radius: 8px;
+        border-radius: 12px;
         font-size: 12px;
+        font-weight: 600;
+        transition: all 0.3s ease;
+
+        &:hover {
+          transform: translateY(-2px);
+          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        }
       }
     }
   }
@@ -1258,11 +1754,24 @@ export default {
     grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
     gap: 16px;
     margin-bottom: 24px;
+
+    // 平板和手机优化
+    @media (max-width: 768px) {
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    @media (max-width: 480px) {
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
     
     .info-card {
-      background: linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%);
-      border: 1px solid #e9ecef;
-      border-radius: 16px;
+      background: white;
+      border: none;
+      border-radius: 12px;
       padding: 20px;
       display: flex;
       align-items: center;
@@ -1270,26 +1779,26 @@ export default {
       transition: all 0.3s ease;
       position: relative;
       overflow: hidden;
-      
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+
       &::before {
         content: '';
         position: absolute;
         top: 0;
         left: 0;
         right: 0;
-        height: 3px;
-        background: linear-gradient(90deg, #007bff, #6f42c1);
-        transform: scaleX(0);
-        transition: transform 0.3s ease;
+        height: 4px;
+        background: linear-gradient(90deg, #409EFF, #67C23A, #E6A23C);
+        opacity: 0;
+        transition: opacity 0.3s ease;
       }
-      
+
       &:hover {
         transform: translateY(-4px);
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
-        border-color: #007bff;
-        
+        box-shadow: 0 8px 25px rgba(64, 158, 255, 0.15);
+
         &::before {
-          transform: scaleX(1);
+          opacity: 1;
         }
       }
       
@@ -1297,29 +1806,35 @@ export default {
         width: 48px;
         height: 48px;
         border-radius: 12px;
-        background: linear-gradient(135deg, #007bff, #6f42c1);
+        background: linear-gradient(135deg, #409EFF, #67C23A);
         display: flex;
         align-items: center;
         justify-content: center;
         color: white;
-        font-size: 20px;
+        font-size: 24px;
         flex-shrink: 0;
+        transition: all 0.3s ease;
+
+        &:hover {
+          transform: scale(1.05);
+          box-shadow: 0 6px 16px rgba(64, 158, 255, 0.4);
+        }
       }
-      
+
       &.age-card .card-icon {
-        background: linear-gradient(135deg, #28a745, #20c997);
+        background: linear-gradient(135deg, #409EFF, #67C23A);
       }
-      
+
       &.gender-card .card-icon {
-        background: linear-gradient(135deg, #fd7e14, #e83e8c);
+        background: linear-gradient(135deg, #E6A23C, #F56C6C);
       }
-      
+
       &.type-card .card-icon {
-        background: linear-gradient(135deg, #6f42c1, #e83e8c);
+        background: linear-gradient(135deg, #909399, #606266);
       }
-      
+
       &.breed-card .card-icon {
-        background: linear-gradient(135deg, #ffc107, #fd7e14);
+        background: linear-gradient(135deg, #67C23A, #E6A23C);
       }
       
       .card-content {
@@ -1344,14 +1859,28 @@ export default {
         
         .age-unit-selector {
           margin-top: 8px;
-          
+
           .el-radio-button {
             --el-radio-button-font-size: 11px;
-            
+
             .el-radio-button__inner {
-              border-radius: 8px;
+              border-radius: 12px;
               font-size: 12px;
               padding: 6px 12px;
+              font-weight: 600;
+              transition: all 0.3s ease;
+              border: 1px solid #e5e7eb;
+
+              &:hover {
+                border-color: #409EFF;
+                box-shadow: 0 2px 8px rgba(64, 158, 255, 0.15);
+              }
+            }
+
+            &.is-active .el-radio-button__inner {
+              background: linear-gradient(135deg, #409EFF, #67C23A);
+              border-color: #409EFF;
+              box-shadow: 0 4px 12px rgba(64, 158, 255, 0.3);
             }
           }
         }
@@ -1436,78 +1965,169 @@ export default {
   // 这里可以添加特定的备注编辑器样式
 }
 
-// 响应式设计
-@media (max-width: 1200px) {
-  .profile-content {
-    grid-template-columns: 1fr;
-    gap: 24px;
+// 响应式设计优化
+@media (min-width: 1600px) {
+  .main-content .info-section {
+    padding: 24px;
   }
-  
+
   .sidebar-content {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 24px;
+    .tags-section,
+    .notes-section {
+      padding: 20px;
+    }
   }
 }
 
+// 手机和小平板 (480px - 768px)
 @media (max-width: 768px) {
   .pet-profile-view {
-    .profile-container {
-      padding: 16px;
-    }
+    padding: 16px;
   }
-  
+
+  .profile-content {
+    gap: 16px;
+  }
+
   .profile-header {
     flex-direction: column;
-    gap: 20px;
-    padding: 20px;
+    gap: 16px;
+    padding: 20px 16px;
     text-align: center;
-    
+
     .header-actions {
       justify-content: center;
       flex-wrap: wrap;
+      gap: 12px;
+
+      .el-button {
+        flex: 1;
+        min-width: 120px;
+        max-width: 160px;
+        padding: 10px 20px;
+        font-size: 13px;
+      }
     }
   }
-  
+
   .pet-overview {
     flex-direction: column;
     text-align: center;
-    gap: 20px;
-  }
-  
-  .detail-form .modern-form .form-grid {
-    grid-template-columns: 1fr;
     gap: 16px;
   }
-  
+
+  .detail-form .modern-form .form-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
   .sidebar-content {
     display: flex;
     flex-direction: column;
     gap: 16px;
   }
-}
 
-@media (max-width: 480px) {
-  .profile-header {
-    .pet-name {
-      font-size: 22px !important;
-    }
-    
-    .header-actions {
-      .el-button {
-        flex: 1;
-        min-width: 120px;
-      }
-    }
-  }
-  
   .main-content .info-section {
-    padding: 20px;
+    padding: 16px;
   }
-  
+
   .sidebar-content .tags-section,
   .sidebar-content .notes-section {
     padding: 16px;
+  }
+}
+
+// 小手机 (320px - 480px)
+@media (max-width: 480px) {
+  .pet-profile-view {
+    padding: 12px;
+  }
+
+  .profile-content {
+    gap: 12px;
+  }
+
+  .profile-header {
+    padding: 16px 12px;
+    gap: 12px;
+
+    .pet-name {
+      font-size: 20px !important;
+    }
+
+    .header-actions {
+      flex-direction: column;
+      width: 100%;
+      gap: 8px;
+
+      .el-button {
+        width: 100%;
+        min-width: auto;
+        max-width: none;
+        padding: 12px 16px;
+        font-size: 14px;
+      }
+    }
+  }
+
+  .pet-overview {
+    gap: 12px;
+  }
+
+  .main-content .info-section {
+    padding: 16px 12px;
+    min-height: auto;
+    border-radius: 12px;
+  }
+
+  .sidebar-content {
+    gap: 12px;
+
+    .tags-section,
+    .notes-section {
+      padding: 16px 12px;
+      border-radius: 12px;
+    }
+  }
+
+  .detail-form .modern-form .form-grid {
+    gap: 8px;
+
+    .form-item {
+      .el-form-item__label {
+        font-size: 11px;
+      }
+
+      .el-input__wrapper {
+        border-radius: 8px;
+      }
+    }
+  }
+
+  // 统计卡片优化
+  .quick-stats {
+    gap: 8px;
+
+    .stat-card {
+      padding: 12px;
+      border-radius: 10px;
+
+      .card-icon {
+        width: 32px;
+        height: 32px;
+        font-size: 16px;
+      }
+
+      .card-content {
+        .card-value {
+          font-size: 14px;
+        }
+
+        .card-label {
+          font-size: 11px;
+        }
+      }
+    }
   }
 }
 
@@ -1540,5 +2160,66 @@ export default {
 
 .notes-section {
   animation-delay: 0.2s;
+}
+
+// 通用响应式工具类
+.responsive-text {
+  font-size: clamp(14px, 2vw, 18px);
+  line-height: 1.5;
+}
+
+.responsive-title {
+  font-size: clamp(18px, 3vw, 24px);
+  line-height: 1.3;
+}
+
+.responsive-padding {
+  padding: clamp(12px, 2vw, 24px);
+}
+
+.responsive-margin {
+  margin: clamp(8px, 1.5vw, 20px);
+}
+
+// 响应式网格工具类
+.responsive-grid {
+  display: grid;
+  gap: 20px;
+
+  @media (min-width: 1200px) {
+    grid-template-columns: 2fr 1.5fr;
+  }
+
+  @media (max-width: 1199px) {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  @media (max-width: 768px) {
+    gap: 12px;
+  }
+}
+
+// 确保在所有设备上的可访问性
+@media (prefers-reduced-motion: reduce) {
+  .info-section,
+  .tags-section,
+  .notes-section {
+    animation: none;
+  }
+
+  .el-card {
+    transition: none;
+  }
+}
+
+// 高对比度模式支持
+@media (prefers-contrast: high) {
+  .info-section,
+  .tags-section,
+  .notes-section {
+    border: 2px solid var(--el-border-color);
+    background: var(--el-bg-color);
+  }
 }
 </style>
