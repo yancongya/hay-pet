@@ -2,6 +2,7 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import ElementPlus from 'element-plus'
 import 'element-plus/dist/index.css'
+import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import * as ElementPlusIconsVue from '@element-plus/icons-vue'
 import { MotionPlugin } from '@vueuse/motion'
 import './style.css'
@@ -20,7 +21,9 @@ const pinia = createPinia()
 app.use(pinia)
 
 // 注册Element Plus
-app.use(ElementPlus)
+app.use(ElementPlus, {
+  locale: zhCn,
+})
 
 // 注册Motion插件
 app.use(MotionPlugin)

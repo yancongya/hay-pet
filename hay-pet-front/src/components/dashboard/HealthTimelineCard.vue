@@ -94,7 +94,11 @@ const recordTypeMap = {
   'deworming': { name: '驱虫', color: '#E6A23C', symbol: 'rect' },
   'medical': { name: '医疗', color: '#F56C6C', symbol: 'triangle' },
   'checkup': { name: '体检', color: '#409EFF', symbol: 'diamond' },
-  'medication': { name: '用药', color: '#909399', symbol: 'roundRect' }
+  'illness': { name: '疾病就诊', color: '#F56C6C', symbol: 'triangle' },
+  'medication': { name: '用药记录', color: '#909399', symbol: 'roundRect' },
+  'allergy': { name: '过敏记录', color: '#FF5722', symbol: 'pin' },
+  'surgery': { name: '手术记录', color: '#9C27B0', symbol: 'rect' },
+  'other': { name: '其他', color: '#607D8B', symbol: 'circle' }
 };
 
 const latestRecord = computed(() => {

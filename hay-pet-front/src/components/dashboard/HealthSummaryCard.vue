@@ -68,9 +68,12 @@
                 <span class="record-date">{{ formatDate(record.date) }}</span>
               </div>
               <div class="record-type">
-                <el-tag :type="getRecordTagType(record.record_type)" size="small">
+                <div
+                  class="health-record-tag"
+                  :class="`tag-${record.record_type}`"
+                >
                   {{ getRecordTypeLabel(record.record_type) }}
-                </el-tag>
+                </div>
               </div>
             </div>
           </div>
@@ -366,6 +369,55 @@ watch(currentPet, (newPet) => {
 
 .record-type {
   flex-shrink: 0;
+}
+
+.health-record-tag {
+  padding: 4px 10px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  color: white;
+  text-align: center;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  transition: all 0.3s ease;
+}
+
+.health-record-tag:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+}
+
+.tag-vaccination {
+  background: linear-gradient(135deg, #67C23A 0%, #85CE61 100%);
+}
+
+.tag-deworming {
+  background: linear-gradient(135deg, #E6A23C 0%, #F7BA2A 100%);
+}
+
+.tag-medical,
+.tag-checkup {
+  background: linear-gradient(135deg, #409EFF 0%, #66B1FF 100%);
+}
+
+.tag-illness {
+  background: linear-gradient(135deg, #F56C6C 0%, #F78989 100%);
+}
+
+.tag-medication {
+  background: linear-gradient(135deg, #909399 0%, #A6A9AD 100%);
+}
+
+.tag-allergy {
+  background: linear-gradient(135deg, #FF5722 0%, #FF7043 100%);
+}
+
+.tag-surgery {
+  background: linear-gradient(135deg, #9C27B0 0%, #BA68C8 100%);
+}
+
+.tag-other {
+  background: linear-gradient(135deg, #607D8B 0%, #78909C 100%);
 }
 
 @media (max-width: 768px) {

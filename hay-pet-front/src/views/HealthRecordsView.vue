@@ -1,13 +1,13 @@
 <template>
   <div class="health-records-view">
     <div v-if="!currentPetId" class="no-pet-selected">
-      <el-empty description="请先在左侧选择一个宠物以查看健康记录" />
+      <el-empty description="请先在左侧选择一个宠物以查看事件记录" />
     </div>
     <div v-else>
       <!-- 页面标题和操作按钮 -->
       <div class="page-header">
         <div class="header-content">
-          <h2 class="page-title">健康记录</h2>
+          <h2 class="page-title">事件记录</h2>
           <div class="header-actions">
             <el-button
               class="add-record-btn"
@@ -16,7 +16,7 @@
               @click="openAddDialog"
             >
               <el-icon class="add-icon"><Plus /></el-icon>
-              <span class="btn-text">添加健康记录</span>
+              <span class="btn-text">添加事件记录</span>
             </el-button>
           </div>
         </div>
@@ -34,7 +34,37 @@
                 </div>
               </div>
               <div class="calendar-controls">
-                <div class="date-navigation">
+                <!-- 导航按钮组 -->
+                <div class="navigation-buttons">
+                  <el-button
+                    @click="previousPeriod"
+                    size="small"
+                    circle
+                    class="nav-btn"
+                    :icon="ArrowLeft"
+                    title="上一月/上一周"
+                  ></el-button>
+                  <el-button
+                    @click="goToToday"
+                    size="small"
+                    class="today-btn"
+                    title="今天"
+                  >
+                    <el-icon><Calendar /></el-icon>
+                    <span class="today-text">今天</span>
+                  </el-button>
+                  <el-button
+                    @click="nextPeriod"
+                    size="small"
+                    circle
+                    class="nav-btn"
+                    :icon="ArrowRight"
+                    title="下一月/下一周"
+                  ></el-button>
+                </div>
+
+                <!-- 日期选择器组 -->
+                <div class="date-selectors">
                   <!-- 年份选择器 -->
                   <el-select
                     v-model="currentYear"
@@ -66,39 +96,42 @@
                       :value="index"
                     />
                   </el-select>
-
-                  <!-- 今天按钮 -->
-                  <el-button
-                    @click="goToToday"
-                    size="small"
-                    type="primary"
-                    class="today-btn"
-                  >
-                    <el-icon><Calendar /></el-icon>
-                    今天
-                  </el-button>
                 </div>
 
+                <!-- 视图切换按钮 -->
                 <el-button-group class="view-toggle">
                   <el-button
                     :type="calendarView === 'month' ? 'primary' : 'default'"
-                    @click="calendarView = 'month'"
+                    @click="switchView('month')"
                     size="small"
+                    class="view-btn"
                   >月视图</el-button>
                   <el-button
                     :type="calendarView === 'week' ? 'primary' : 'default'"
-                    @click="calendarView = 'week'"
+                    @click="switchView('week')"
                     size="small"
+                    class="view-btn"
                   >周视图</el-button>
+                  <el-button
+                    :type="calendarView === 'year' ? 'primary' : 'default'"
+                    @click="switchView('year')"
+                    size="small"
+                    class="view-btn"
+                  >年视图</el-button>
                 </el-button-group>
               </div>
             </div>
           </template>
+
+          <div class="calendar-content">
+          <!-- 月视图 -->
           <el-calendar
+            v-if="calendarView === 'month'"
             v-model="selectedDate"
             class="health-calendar"
             @pick="handleDatePick"
             ref="calendarRef"
+            :range="[]"
           >
             <template #date-cell="{ data }">
               <div
@@ -126,6 +159,115 @@
               </div>
             </template>
           </el-calendar>
+
+          <!-- 周视图 -->
+          <div v-else-if="calendarView === 'week'" class="week-calendar">
+            <div class="week-header">
+              <div class="week-navigation">
+                <el-button
+                  @click="previousWeek"
+                  size="small"
+                  circle
+                  :icon="ArrowLeft"
+                ></el-button>
+                <div class="week-info">
+                  <span class="week-range">{{ currentWeekRange }}</span>
+                  <span class="week-number">第{{ currentWeekNumber }}周</span>
+                </div>
+                <el-button
+                  @click="nextWeek"
+                  size="small"
+                  circle
+                  :icon="ArrowRight"
+                ></el-button>
+              </div>
+            </div>
+            <div class="week-grid">
+              <div class="week-days-header">
+                <div
+                  v-for="day in weekDays"
+                  :key="day"
+                  class="week-day-header"
+                >
+                  {{ day }}
+                </div>
+              </div>
+              <div class="week-dates">
+                <div
+                  v-for="date in currentWeekDates"
+                  :key="date.dateStr"
+                  class="week-date-cell"
+                  :class="{
+                    'has-records': getRecordsForDate(date.dateStr).length > 0,
+                    'selected-date': isSelectedDate(date.dateStr),
+                    'today': date.isToday
+                  }"
+                  @click="handleDateClick(date.dateStr)"
+                  @mouseenter="handleDateHover(date.dateStr, $event)"
+                  @mouseleave="handleDateLeave"
+                >
+                  <div class="week-date-number">{{ date.day }}</div>
+                  <div class="week-record-indicators" v-if="getRecordsForDate(date.dateStr).length > 0">
+                    <div
+                      v-for="record in getRecordsForDate(date.dateStr).slice(0, 2)"
+                      :key="record.id"
+                      :class="['record-dot', getRecordTypeClass(record.record_type)]"
+                    ></div>
+                    <div
+                      v-if="getRecordsForDate(date.dateStr).length > 2"
+                      class="more-indicator"
+                    >+{{ getRecordsForDate(date.dateStr).length - 2 }}</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 年视图 -->
+          <div v-else-if="calendarView === 'year'" class="year-calendar">
+            <div class="year-header">
+              <div class="year-navigation">
+                <el-button
+                  @click="previousYear"
+                  size="small"
+                  circle
+                  :icon="ArrowLeft"
+                ></el-button>
+                <span class="year-title">{{ currentYear }}年</span>
+                <el-button
+                  @click="nextYear"
+                  size="small"
+                  circle
+                  :icon="ArrowRight"
+                ></el-button>
+              </div>
+            </div>
+            <div class="year-grid">
+              <div
+                v-for="(month, index) in yearMonths"
+                :key="index"
+                class="year-month-cell"
+                :class="{
+                  'has-records': getMonthRecordsCount(index) > 0,
+                  'current-month': isCurrentMonth(index)
+                }"
+                @click="goToMonth(index)"
+              >
+                <div class="month-name">{{ month }}</div>
+                <div class="month-stats">
+                  <div class="records-count">{{ getMonthRecordsCount(index) }}条记录</div>
+                  <div class="records-density" :class="getMonthDensityClass(index)">
+                    <div
+                      v-for="type in getMonthRecordTypes(index)"
+                      :key="type"
+                      :class="['density-dot', getRecordTypeClass(type)]"
+                    ></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          </div>
         </el-card>
       </div>
 
@@ -166,7 +308,7 @@
       </div>
 
       <!-- 统计卡片面板 -->
-      <div v-if="healthRecords.length > 0" class="stats-section">
+      <div v-if="eventRecords.length > 0" class="stats-section">
         <div class="stats-grid">
           <el-card class="stat-card total-records" shadow="hover">
             <div class="stat-content">
@@ -175,7 +317,7 @@
               </div>
               <div class="stat-info">
                 <div class="stat-label">总记录数</div>
-                <div class="stat-value">{{ healthRecords.length }}</div>
+                <div class="stat-value">{{ eventRecords.length }}</div>
                 <div class="stat-date">全部记录</div>
               </div>
             </div>
@@ -228,42 +370,127 @@
           <div class="filter-content">
             <div class="filter-left">
               <div class="filter-group">
-                <span class="filter-label">记录类型：</span>
-                <el-radio-group v-model="selectedRecordType" @change="handleTypeFilter">
-                  <el-radio-button value="">全部</el-radio-button>
-                  <el-radio-button value="vaccination">疫苗</el-radio-button>
-                  <el-radio-button value="checkup">体检</el-radio-button>
-                  <el-radio-button value="medication">用药</el-radio-button>
-                  <el-radio-button value="other">其他</el-radio-button>
-                </el-radio-group>
+                <div class="filter-header">
+                  <span class="filter-label">记录类型：</span>
+                  <el-button-group class="view-toggle">
+                    <el-button
+                      :type="viewMode === 'cards' ? 'primary' : 'default'"
+                      @click="handleViewModeChange('cards')"
+                      size="small"
+                      class="view-btn"
+                    >卡片</el-button>
+                    <el-button
+                      :type="viewMode === 'timeline' ? 'primary' : 'default'"
+                      @click="handleViewModeChange('timeline')"
+                      size="small"
+                      class="view-btn"
+                    >时间线</el-button>
+                    <el-button
+                      :type="viewMode === 'table' ? 'primary' : 'default'"
+                      @click="handleViewModeChange('table')"
+                      size="small"
+                      class="view-btn"
+                    >表格</el-button>
+                  </el-button-group>
+                </div>
+                <div class="record-types-container">
+                  <!-- 全部标签（不可拖拽） -->
+                  <div
+                    @click="handleTypeFilter('')"
+                    class="type-tag clickable-tag"
+                    :class="{ 'is-active': selectedRecordType === '' }"
+                  >
+                    <div class="tag-content">
+                      <span class="tag-text">全部</span>
+                    </div>
+                  </div>
+
+                  <!-- 可拖拽的记录类型标签 -->
+                  <draggable
+                    v-model="recordTypes"
+                    v-bind="dragOptions"
+                    @start="onDragStart"
+                    @end="onDragEnd"
+                    item-key="id"
+                    class="draggable-container"
+                  >
+                    <template #item="{ element: type }">
+                      <div
+                        @click="handleTypeFilter(type.value)"
+                        @contextmenu.prevent="showTypeContextMenu($event, type)"
+                        class="type-tag clickable-tag draggable-tag"
+                        :class="{
+                          'is-active': selectedRecordType === type.value,
+                          'is-dragging': isDragging
+                        }"
+                        :style="selectedRecordType === type.value ? {
+                          background: `linear-gradient(135deg, ${type.color} 0%, ${adjustBrightness(type.color, 20)} 100%)`,
+                          borderColor: 'rgba(255, 255, 255, 0.3)'
+                        } : {
+                          background: `linear-gradient(135deg, ${adjustBrightness(type.color, 80)} 0%, ${adjustBrightness(type.color, 90)} 100%)`,
+                          color: type.color,
+                          borderColor: adjustBrightness(type.color, 60)
+                        }"
+                      >
+                        <div class="tag-content">
+                          <span class="tag-text">{{ type.label }}</span>
+                          <div class="tag-actions" v-show="!isDragging">
+                            <el-icon
+                              @click.stop="editRecordType(type)"
+                              class="edit-type-icon"
+                            >
+                              <Edit />
+                            </el-icon>
+                            <el-icon
+                              @click.stop="deleteRecordType(type.value)"
+                              class="delete-type-icon"
+                            >
+                              <Close />
+                            </el-icon>
+                          </div>
+                        </div>
+                      </div>
+                    </template>
+                  </draggable>
+
+                  <!-- 添加按钮（不可拖拽） -->
+                  <div
+                    @click="showAddTypeDialog = true"
+                    class="add-type-tag"
+                    title="添加新类型"
+                  >
+                    <el-icon class="add-icon">
+                      <Plus />
+                    </el-icon>
+                  </div>
+                </div>
               </div>
             </div>
-            <div class="filter-right">
-              <div class="view-controls">
-                <span class="view-label">视图模式：</span>
-                <el-radio-group v-model="viewMode" @change="handleViewModeChange">
-                  <el-radio-button value="cards">卡片</el-radio-button>
-                  <el-radio-button value="timeline">时间线</el-radio-button>
-                  <el-radio-button value="table">表格</el-radio-button>
-                </el-radio-group>
-              </div>
-              <el-button
-                v-if="selectedRecords.length > 0"
-                class="delete-batch-btn"
-                type="danger"
-                size="default"
-                @click="batchDeleteRecords"
-              >
-                <el-icon class="delete-icon"><Delete /></el-icon>
-                <span class="btn-text">删除选中 ({{ selectedRecords.length }})</span>
-              </el-button>
-            </div>
+
           </div>
         </el-card>
       </div>
 
       <!-- 记录展示区域 -->
       <div class="records-section">
+        <!-- 批量操作面板 -->
+        <div v-if="selectedRecords.length > 0" class="batch-actions-panel">
+          <el-card shadow="hover">
+            <div class="batch-actions-content">
+              <span class="selected-info">已选中 {{ selectedRecords.length }} 条记录</span>
+              <el-button
+                class="delete-batch-btn"
+                type="danger"
+                size="default"
+                @click="batchDeleteRecords"
+              >
+                <el-icon class="delete-icon"><Delete /></el-icon>
+                <span class="btn-text">删除选中</span>
+              </el-button>
+            </div>
+          </el-card>
+        </div>
+
         <!-- 卡片视图 -->
         <div v-if="viewMode === 'cards'" class="cards-view">
           <div v-if="filteredRecords.length > 0" class="records-grid">
@@ -307,7 +534,7 @@
               </div>
             </el-card>
           </div>
-          <el-empty v-else description="暂无健康记录，快去添加吧！">
+          <el-empty v-else description="暂无事件记录，快去添加吧！">
             <el-button type="primary" @click="openAddDialog">
               <el-icon><Plus /></el-icon>
               添加第一条记录
@@ -319,7 +546,7 @@
         <div v-else-if="viewMode === 'timeline'" class="timeline-view">
           <el-card shadow="hover">
             <template #header>
-              <span class="timeline-title">健康记录时间线</span>
+              <span class="timeline-title">事件记录时间线</span>
             </template>
             <el-timeline v-if="filteredRecords.length > 0">
               <el-timeline-item
@@ -356,7 +583,7 @@
                 </el-card>
               </el-timeline-item>
             </el-timeline>
-            <el-empty v-else description="暂无健康记录，快去添加吧！">
+            <el-empty v-else description="暂无事件记录，快去添加吧！">
               <el-button type="primary" @click="openAddDialog">
                 <el-icon><Plus /></el-icon>
                 添加第一条记录
@@ -423,7 +650,7 @@
                 </template>
               </el-table-column>
             </el-table>
-            <el-empty v-else description="暂无健康记录，快去添加吧！">
+            <el-empty v-else description="暂无事件记录，快去添加吧！">
               <el-button type="primary" @click="openAddDialog">
                 <el-icon><Plus /></el-icon>
                 添加第一条记录
@@ -434,7 +661,7 @@
       </div>
 
       <!-- 添加/编辑记录对话框 -->
-      <el-dialog v-model="showAddDialog" :title="isEditMode ? '编辑健康记录' : '添加健康记录'" width="500px">
+      <el-dialog v-model="showAddDialog" :title="isEditMode ? '编辑事件记录' : '添加事件记录'" width="500px">
         <el-form :model="currentRecord" label-width="100px">
           <el-form-item label="日期" required>
             <el-date-picker 
@@ -478,6 +705,54 @@
           </span>
         </template>
       </el-dialog>
+
+      <!-- 添加/编辑记录类型对话框 -->
+      <el-dialog
+        v-model="showAddTypeDialog"
+        :title="isEditTypeMode ? '编辑记录类型' : '添加记录类型'"
+        width="400px"
+      >
+        <el-form :model="currentRecordType" label-width="80px">
+          <el-form-item label="类型名称" required>
+            <el-input
+              v-model="currentRecordType.label"
+              placeholder="请输入类型名称"
+              maxlength="20"
+              show-word-limit
+            ></el-input>
+          </el-form-item>
+          <el-form-item label="类型颜色" required>
+            <el-color-picker
+              v-model="currentRecordType.color"
+              :predefine="predefinedColors"
+              show-alpha
+            ></el-color-picker>
+          </el-form-item>
+        </el-form>
+        <template #footer>
+          <span class="dialog-footer">
+            <el-button @click="showAddTypeDialog = false">取消</el-button>
+            <el-button type="primary" @click="saveRecordType">保存</el-button>
+          </span>
+        </template>
+      </el-dialog>
+
+      <!-- 右键菜单 -->
+      <div
+        v-if="showContextMenu"
+        class="context-menu"
+        :style="contextMenuStyle"
+        @click.stop
+      >
+        <div class="context-menu-item" @click="editRecordType(contextMenuType)">
+          <el-icon><Edit /></el-icon>
+          编辑
+        </div>
+        <div class="context-menu-item danger" @click="deleteRecordType(contextMenuType.value)">
+          <el-icon><Delete /></el-icon>
+          删除
+        </div>
+      </div>
     </div>
   </div>
 </template>
@@ -485,10 +760,11 @@
 <script setup>
 import { ref, onMounted, inject, watch, computed } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { Plus, Delete, Edit, Calendar, Bell, Clock, Document } from '@element-plus/icons-vue';
+import { Plus, Delete, Edit, Calendar, Bell, Clock, Document, ArrowLeft, ArrowRight, Close } from '@element-plus/icons-vue';
+import draggable from 'vuedraggable';
 
 const supabase = inject('supabase');
-const healthRecords = ref([]);
+const eventRecords = ref([]);
 const selectedRecords = ref([]);
 const showAddDialog = ref(false);
 const isEditMode = ref(false);
@@ -514,6 +790,37 @@ const tooltipTimer = ref(null);
 // 日期筛选相关
 const selectedDateForFilter = ref('');
 const isDateFiltered = ref(false);
+
+// 周视图相关
+const currentWeekStart = ref(new Date());
+
+// 记录类型管理相关
+const showAddTypeDialog = ref(false);
+const isEditTypeMode = ref(false);
+const showContextMenu = ref(false);
+const contextMenuStyle = ref({});
+const contextMenuType = ref(null);
+const currentRecordType = ref({
+  value: '',
+  label: '',
+  color: '#409EFF'
+});
+
+// 拖拽排序相关
+const isDragging = ref(false);
+const dragOptions = {
+  animation: 300,
+  group: 'record-types',
+  disabled: false,
+  ghostClass: 'ghost'
+};
+
+// 预定义颜色
+const predefinedColors = [
+  '#409EFF', '#67C23A', '#E6A23C', '#F56C6C',
+  '#909399', '#9C27B0', '#FF9800', '#4CAF50',
+  '#2196F3', '#FF5722', '#795548', '#607D8B'
+];
 const currentRecord = ref({
   id: null,
   pet_id: null,
@@ -524,16 +831,16 @@ const currentRecord = ref({
   next_due_date: null
 });
 
-const recordTypes = [
-  { value: 'vaccination', label: '疫苗接种' },
-  { value: 'deworming', label: '驱虫' },
-  { value: 'checkup', label: '体检' },
-  { value: 'illness', label: '疾病就诊' },
-  { value: 'medication', label: '用药记录' },
-  { value: 'allergy', label: '过敏记录' },
-  { value: 'surgery', label: '手术记录' },
-  { value: 'other', label: '其他' },
-];
+const recordTypes = ref([
+  { value: 'vaccination', label: '疫苗接种', color: '#67C23A' },
+  { value: 'deworming', label: '驱虫', color: '#E6A23C' },
+  { value: 'checkup', label: '体检', color: '#409EFF' },
+  { value: 'illness', label: '疾病就诊', color: '#F56C6C' },
+  { value: 'medication', label: '用药记录', color: '#909399' },
+  { value: 'allergy', label: '过敏记录', color: '#FF5722' },
+  { value: 'surgery', label: '手术记录', color: '#9C27B0' },
+  { value: 'other', label: '其他', color: '#607D8B' },
+]);
 
 const currentPetId = ref(localStorage.getItem('currentPetId'));
 
@@ -566,8 +873,31 @@ const getRecordTypeTag = (type) => {
 
 // 获取记录类型标签文本
 const getRecordTypeLabel = (type) => {
-  const record = recordTypes.find(rt => rt.value === type);
+  const record = recordTypes.value.find(rt => rt.value === type);
   return record ? record.label : type;
+};
+
+// 调整颜色亮度的辅助函数
+const adjustBrightness = (color, percent) => {
+  // 将十六进制颜色转换为RGB
+  const hex = color.replace('#', '');
+  const r = parseInt(hex.substr(0, 2), 16);
+  const g = parseInt(hex.substr(2, 2), 16);
+  const b = parseInt(hex.substr(4, 2), 16);
+
+  // 调整亮度
+  const factor = percent / 100;
+  const newR = Math.round(r + (255 - r) * factor);
+  const newG = Math.round(g + (255 - g) * factor);
+  const newB = Math.round(b + (255 - b) * factor);
+
+  // 转换回十六进制
+  const toHex = (n) => {
+    const hex = n.toString(16);
+    return hex.length === 1 ? '0' + hex : hex;
+  };
+
+  return `#${toHex(newR)}${toHex(newG)}${toHex(newB)}`;
 };
 
 // 新增方法
@@ -576,7 +906,7 @@ const getRecordsForDate = (dateStr) => {
   const targetDate = new Date(dateStr);
   targetDate.setHours(0, 0, 0, 0);
 
-  return healthRecords.value.filter(record => {
+  return eventRecords.value.filter(record => {
     const recordDate = new Date(record.date || record.created_at);
     recordDate.setHours(0, 0, 0, 0);
     return recordDate.getTime() === targetDate.getTime();
@@ -676,6 +1006,11 @@ const goToToday = () => {
   currentYear.value = today.getFullYear();
   currentMonth.value = today.getMonth();
 
+  // 如果是周视图，也要更新周的开始日期
+  if (calendarView.value === 'week') {
+    currentWeekStart.value = initializeWeekStart(today);
+  }
+
   // 清除日期筛选
   isDateFiltered.value = false;
   selectedDateForFilter.value = '';
@@ -768,15 +1103,147 @@ const truncateDescription = (description) => {
   return description.length > 20 ? description.substring(0, 20) + '...' : description;
 };
 
+// 周视图导航方法
+// 上一周
+const previousWeek = () => {
+  const newStart = new Date(currentWeekStart.value);
+  newStart.setDate(newStart.getDate() - 7);
+  currentWeekStart.value = newStart;
+};
+
+// 下一周
+const nextWeek = () => {
+  const newStart = new Date(currentWeekStart.value);
+  newStart.setDate(newStart.getDate() + 7);
+  currentWeekStart.value = newStart;
+};
+
+// 初始化当前周的开始日期（周日开始）
+const initializeWeekStart = (date) => {
+  const d = new Date(date);
+  const day = d.getDay();
+  const diff = d.getDate() - day;
+  const weekStart = new Date(d.setDate(diff));
+  weekStart.setHours(0, 0, 0, 0);
+  return weekStart;
+};
+
+// 统一的导航方法
+// 上一个周期（月或周）
+const previousPeriod = () => {
+  if (calendarView.value === 'week') {
+    previousWeek();
+  } else {
+    // 月视图：上一月
+    const newDate = new Date(selectedDate.value);
+    newDate.setMonth(newDate.getMonth() - 1);
+    selectedDate.value = newDate;
+  }
+};
+
+// 下一个周期（月或周）
+const nextPeriod = () => {
+  if (calendarView.value === 'week') {
+    nextWeek();
+  } else {
+    // 月视图：下一月
+    const newDate = new Date(selectedDate.value);
+    newDate.setMonth(newDate.getMonth() + 1);
+    selectedDate.value = newDate;
+  }
+};
+
+// 年视图导航方法
+// 上一年
+const previousYear = () => {
+  const newDate = new Date(selectedDate.value);
+  newDate.setFullYear(newDate.getFullYear() - 1);
+  selectedDate.value = newDate;
+};
+
+// 下一年
+const nextYear = () => {
+  const newDate = new Date(selectedDate.value);
+  newDate.setFullYear(newDate.getFullYear() + 1);
+  selectedDate.value = newDate;
+};
+
+// 年视图相关方法
+// 获取指定月份的记录数量
+const getMonthRecordsCount = (monthIndex) => {
+  const year = currentYear.value;
+  return eventRecords.value.filter(record => {
+    const recordDate = new Date(record.date || record.created_at);
+    return recordDate.getFullYear() === year && recordDate.getMonth() === monthIndex;
+  }).length;
+};
+
+// 获取指定月份的记录类型
+const getMonthRecordTypes = (monthIndex) => {
+  const year = currentYear.value;
+  const monthRecords = eventRecords.value.filter(record => {
+    const recordDate = new Date(record.date || record.created_at);
+    return recordDate.getFullYear() === year && recordDate.getMonth() === monthIndex;
+  });
+
+  // 获取唯一的记录类型
+  const types = [...new Set(monthRecords.map(record => record.record_type))];
+  return types.slice(0, 4); // 最多显示4种类型
+};
+
+// 获取月份密度等级
+const getMonthDensityClass = (monthIndex) => {
+  const count = getMonthRecordsCount(monthIndex);
+  if (count === 0) return 'density-none';
+  if (count <= 2) return 'density-low';
+  if (count <= 5) return 'density-medium';
+  return 'density-high';
+};
+
+// 判断是否为当前月份
+const isCurrentMonth = (monthIndex) => {
+  const today = new Date();
+  return today.getFullYear() === currentYear.value && today.getMonth() === monthIndex;
+};
+
+// 跳转到指定月份
+const goToMonth = (monthIndex) => {
+  const newDate = new Date(selectedDate.value);
+  newDate.setMonth(monthIndex);
+  selectedDate.value = newDate;
+  calendarView.value = 'month';
+};
+
+// 视图切换方法（带动画）
+const switchView = (newView) => {
+  if (newView === calendarView.value) return;
+
+  // 添加切换动画类
+  const calendarContainer = document.querySelector('.calendar-content');
+  if (calendarContainer) {
+    calendarContainer.classList.add('view-switching');
+
+    setTimeout(() => {
+      calendarView.value = newView;
+
+      setTimeout(() => {
+        calendarContainer.classList.remove('view-switching');
+      }, 50);
+    }, 150);
+  } else {
+    calendarView.value = newView;
+  }
+};
+
 // 计算属性：是否全选
 const isAllSelected = computed(() => {
-  return healthRecords.value.length > 0 && selectedRecords.value.length === healthRecords.value.length;
+  return eventRecords.value.length > 0 && selectedRecords.value.length === eventRecords.value.length;
 });
 
 // 新增计算属性
 // 筛选后的记录
 const filteredRecords = computed(() => {
-  let records = healthRecords.value;
+  let records = eventRecords.value;
 
   // 按记录类型筛选
   if (selectedRecordType.value) {
@@ -809,7 +1276,7 @@ const sortedRecords = computed(() => {
 const monthlyRecords = computed(() => {
   const currentMonthNum = new Date().getMonth();
   const currentYearNum = new Date().getFullYear();
-  return healthRecords.value.filter(record => {
+  return eventRecords.value.filter(record => {
     const recordDate = new Date(record.date || record.created_at);
     return recordDate.getMonth() === currentMonthNum && recordDate.getFullYear() === currentYearNum;
   }).length;
@@ -824,7 +1291,7 @@ const currentMonthDisplay = computed(() => {
 const pendingReminders = computed(() => {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  return healthRecords.value.filter(record => {
+  return eventRecords.value.filter(record => {
     if (!record.next_due_date) return false;
     const dueDate = new Date(record.next_due_date);
     dueDate.setHours(0, 0, 0, 0);
@@ -834,8 +1301,8 @@ const pendingReminders = computed(() => {
 
 // 最近活动
 const recentActivity = computed(() => {
-  if (healthRecords.value.length === 0) return '无记录';
-  const latestRecord = healthRecords.value.reduce((latest, current) => {
+  if (eventRecords.value.length === 0) return '无记录';
+  const latestRecord = eventRecords.value.reduce((latest, current) => {
     const latestDate = new Date(latest.created_at || latest.date);
     const currentDate = new Date(current.created_at || current.date);
     return currentDate > latestDate ? current : latest;
@@ -845,8 +1312,8 @@ const recentActivity = computed(() => {
 
 // 最新记录日期
 const latestRecordDate = computed(() => {
-  if (healthRecords.value.length === 0) return '无记录';
-  const latestRecord = healthRecords.value.reduce((latest, current) => {
+  if (eventRecords.value.length === 0) return '无记录';
+  const latestRecord = eventRecords.value.reduce((latest, current) => {
     const latestDate = new Date(latest.created_at || latest.date);
     const currentDate = new Date(current.created_at || current.date);
     return currentDate > latestDate ? current : latest;
@@ -858,7 +1325,8 @@ const latestRecordDate = computed(() => {
 const yearOptions = computed(() => {
   const currentYear = new Date().getFullYear();
   const years = [];
-  for (let i = currentYear - 10; i <= currentYear + 5; i++) {
+  // 扩大年份范围：从1990年到未来20年
+  for (let i = 1990; i <= currentYear + 20; i++) {
     years.push(i);
   }
   return years;
@@ -866,6 +1334,74 @@ const yearOptions = computed(() => {
 
 // 月份选项
 const monthOptions = computed(() => {
+  return [
+    '1月', '2月', '3月', '4月', '5月', '6月',
+    '7月', '8月', '9月', '10月', '11月', '12月'
+  ];
+});
+
+// 周视图相关计算属性
+// 星期标题
+const weekDays = computed(() => {
+  return ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+});
+
+// 当前周的日期范围显示
+const currentWeekRange = computed(() => {
+  const start = new Date(currentWeekStart.value);
+  const end = new Date(start);
+  end.setDate(start.getDate() + 6);
+
+  return `${start.getMonth() + 1}月${start.getDate()}日 - ${end.getMonth() + 1}月${end.getDate()}日`;
+});
+
+// 当前周数
+const currentWeekNumber = computed(() => {
+  const start = new Date(currentWeekStart.value);
+  const year = start.getFullYear();
+  const firstDayOfYear = new Date(year, 0, 1);
+
+  // 计算第一周的开始日期（第一个周日）
+  const firstSunday = new Date(firstDayOfYear);
+  const dayOfWeek = firstDayOfYear.getDay();
+  if (dayOfWeek !== 0) {
+    firstSunday.setDate(firstDayOfYear.getDate() - dayOfWeek);
+  }
+
+  // 计算当前周是第几周
+  const diffTime = start.getTime() - firstSunday.getTime();
+  const diffWeeks = Math.floor(diffTime / (7 * 24 * 60 * 60 * 1000)) + 1;
+
+  return diffWeeks;
+});
+
+// 当前周的所有日期
+const currentWeekDates = computed(() => {
+  const dates = [];
+  const start = new Date(currentWeekStart.value);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  for (let i = 0; i < 7; i++) {
+    const date = new Date(start);
+    date.setDate(start.getDate() + i);
+
+    const dateStr = date.toISOString().split('T')[0];
+    const isToday = date.getTime() === today.getTime();
+
+    dates.push({
+      dateStr,
+      day: date.getDate(),
+      isToday
+    });
+  }
+
+  return dates;
+});
+
+// 年视图相关计算属性
+// 年视图的月份列表
+const yearMonths = computed(() => {
   return [
     '1月', '2月', '3月', '4月', '5月', '6月',
     '7月', '8月', '9月', '10月', '11月', '12月'
@@ -882,7 +1418,7 @@ const toggleSelectAll = () => {
   if (isAllSelected.value) {
     selectedRecords.value = [];
   } else {
-    selectedRecords.value = [...healthRecords.value];
+    selectedRecords.value = [...eventRecords.value];
   }
 };
 
@@ -907,7 +1443,7 @@ const batchDeleteRecords = async () => {
     const idsToDelete = selectedRecords.value.map(record => record.id);
     
     const { error } = await supabase
-      .from('health_records')
+      .from('event_records')
       .delete()
       .in('id', idsToDelete);
 
@@ -915,7 +1451,7 @@ const batchDeleteRecords = async () => {
 
     ElMessage.success(`成功删除 ${selectedRecords.value.length} 条记录`);
     selectedRecords.value = [];
-    fetchHealthRecords();
+    fetchEventRecords();
   } catch (error) {
     if (error !== 'cancel') {
       console.error('批量删除记录失败:', error.message);
@@ -924,23 +1460,23 @@ const batchDeleteRecords = async () => {
   }
 };
 
-const fetchHealthRecords = async () => {
+const fetchEventRecords = async () => {
   if (!currentPetId.value) {
-    healthRecords.value = [];
+    eventRecords.value = [];
     return;
   }
   try {
     const { data, error } = await supabase
-      .from('health_records')
+      .from('event_records')
       .select('*')
       .eq('pet_id', currentPetId.value)
       .order('date', { ascending: false });
     if (error) throw error;
-    healthRecords.value = data.map(record => ({...record, date: formatDate(record.date), next_due_date: record.next_due_date ? formatDate(record.next_due_date) : null }));
+    eventRecords.value = data.map(record => ({...record, date: formatDate(record.date), next_due_date: record.next_due_date ? formatDate(record.next_due_date) : null }));
   } catch (error) {
-    console.error('获取健康记录失败:', error.message);
-    ElMessage.error('获取健康记录失败: ' + error.message);
-    healthRecords.value = [];
+    console.error('获取事件记录失败:', error.message);
+    ElMessage.error('获取事件记录失败: ' + error.message);
+    eventRecords.value = [];
   }
 };
 
@@ -974,32 +1510,32 @@ const saveRecord = async () => {
   try {
     if (isEditMode.value) {
       const { error } = await supabase
-        .from('health_records')
+        .from('event_records')
         .update(recordToSave)
         .eq('id', currentRecord.value.id);
       if (error) throw error;
-      ElMessage.success('健康记录更新成功！');
+      ElMessage.success('事件记录更新成功！');
     } else {
       // 新增记录时删除id字段，让数据库自动生成
       delete recordToSave.id;
       const { error } = await supabase
-        .from('health_records')
+        .from('event_records')
         .insert([recordToSave]);
       if (error) throw error;
-      ElMessage.success('健康记录添加成功！');
+      ElMessage.success('事件记录添加成功！');
     }
     showAddDialog.value = false;
-    fetchHealthRecords();
+    fetchEventRecords();
   } catch (error) {
-    console.error('保存健康记录失败:', error.message);
-    ElMessage.error('保存健康记录失败: ' + error.message);
+    console.error('保存事件记录失败:', error.message);
+    ElMessage.error('保存事件记录失败: ' + error.message);
   }
 };
 
 const editRecord = (record) => {
   isEditMode.value = true;
-  // 从 healthRecords 查找原始记录，因为 record 可能是格式化后的
-  const originalRecord = healthRecords.value.find(r => r.id === record.id);
+  // 从 eventRecords 查找原始记录，因为 record 可能是格式化后的
+  const originalRecord = eventRecords.value.find(r => r.id === record.id);
   if (originalRecord) {
       currentRecord.value = { 
           ...originalRecord, 
@@ -1021,22 +1557,22 @@ const editRecord = (record) => {
 
 const deleteRecord = async (id) => {
   try {
-    await ElMessageBox.confirm('确定要删除这条健康记录吗？', '提示', {
+    await ElMessageBox.confirm('确定要删除这条事件记录吗？', '提示', {
       confirmButtonText: '确定',
       cancelButtonText: '取消',
       type: 'warning',
     });
     const { error } = await supabase
-      .from('health_records')
+      .from('event_records')
       .delete()
       .eq('id', id);
     if (error) throw error;
-    ElMessage.success('健康记录删除成功！');
-    fetchHealthRecords();
+    ElMessage.success('事件记录删除成功！');
+    fetchEventRecords();
   } catch (error) {
     if (error !== 'cancel') {
-      console.error('删除健康记录失败:', error.message);
-      ElMessage.error('删除健康记录失败: ' + error.message);
+      console.error('删除事件记录失败:', error.message);
+      ElMessage.error('删除事件记录失败: ' + error.message);
     }
   }
 };
@@ -1055,17 +1591,326 @@ const resetCurrentRecord = () => {
 
 const handleCurrentPetChanged = (event) => {
   currentPetId.value = event.detail.petId;
-  fetchHealthRecords();
+  fetchEventRecords();
 };
 
 // 监听selectedDate变化，同步年月选择器
 watch(selectedDate, (newDate) => {
   currentYear.value = newDate.getFullYear();
   currentMonth.value = newDate.getMonth();
+
+  // 如果是周视图，也要更新周的开始日期
+  if (calendarView.value === 'week') {
+    currentWeekStart.value = initializeWeekStart(newDate);
+  }
 }, { immediate: true });
 
+// 监听视图模式变化
+watch(calendarView, (newView) => {
+  if (newView === 'week') {
+    // 切换到周视图时，初始化当前周
+    currentWeekStart.value = initializeWeekStart(selectedDate.value);
+  }
+});
+
+// 记录类型管理方法
+// 显示右键菜单
+const showTypeContextMenu = (event, type) => {
+  event.preventDefault();
+  contextMenuType.value = type;
+  contextMenuStyle.value = {
+    position: 'fixed',
+    left: `${event.clientX}px`,
+    top: `${event.clientY}px`,
+    zIndex: 9999
+  };
+  showContextMenu.value = true;
+
+  // 点击其他地方隐藏菜单
+  const hideMenu = () => {
+    showContextMenu.value = false;
+    document.removeEventListener('click', hideMenu);
+  };
+  setTimeout(() => {
+    document.addEventListener('click', hideMenu);
+  }, 100);
+};
+
+// 编辑记录类型
+const editRecordType = (type) => {
+  isEditTypeMode.value = true;
+  currentRecordType.value = { ...type };
+  showAddTypeDialog.value = true;
+  showContextMenu.value = false;
+};
+
+// 删除记录类型
+const deleteRecordType = async (typeValue) => {
+  try {
+    // 获取当前用户ID
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      ElMessage.error('用户未登录');
+      return;
+    }
+
+    const typeToDelete = recordTypes.value.find(type => type.value === typeValue);
+
+    if (typeToDelete?.is_system && !typeToDelete?.user_id) {
+      ElMessage.warning('系统默认类型不能删除，但可以通过编辑来个人化定制');
+      return;
+    }
+
+    const confirmMessage = typeToDelete?.user_id
+      ? '确定要删除这个个人化记录类型吗？删除后将恢复为系统默认设置。'
+      : '确定要删除这个记录类型吗？删除后相关记录的类型将变为"其他"。';
+
+    await ElMessageBox.confirm(confirmMessage, '提示', {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      type: 'warning',
+    });
+
+    // 如果是用户个人化的系统类型，删除后不需要更新记录
+    if (typeToDelete?.user_id && typeToDelete?.is_system === false) {
+      // 删除用户个人化类型
+      const { error } = await supabase
+        .from('record_types')
+        .delete()
+        .eq('value', typeValue)
+        .eq('user_id', user.id);
+
+      if (error) throw error;
+      ElMessage.success('个人化设置已删除，已恢复为系统默认！');
+    } else {
+      // 更新使用该类型的记录为"其他"
+      const recordsToUpdate = eventRecords.value.filter(record => record.record_type === typeValue);
+      if (recordsToUpdate.length > 0) {
+        for (const record of recordsToUpdate) {
+          await supabase
+            .from('event_records')
+            .update({ record_type: 'other' })
+            .eq('id', record.id);
+        }
+      }
+
+      // 从数据库删除记录类型
+      const { error } = await supabase
+        .from('record_types')
+        .delete()
+        .eq('value', typeValue)
+        .eq('user_id', user.id);
+
+      if (error) throw error;
+
+      if (recordsToUpdate.length > 0) {
+        await fetchEventRecords();
+      }
+      ElMessage.success('记录类型删除成功！');
+    }
+
+    // 重新获取数据
+    await fetchRecordTypes();
+    showContextMenu.value = false;
+  } catch (error) {
+    if (error !== 'cancel') {
+      console.error('删除记录类型失败:', error.message);
+      ElMessage.error('删除记录类型失败: ' + error.message);
+    }
+  }
+};
+
+// 保存记录类型
+const saveRecordType = async () => {
+  if (!currentRecordType.value.label.trim()) {
+    ElMessage.warning('请输入类型名称');
+    return;
+  }
+
+  try {
+    // 获取当前用户ID
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      ElMessage.error('用户未登录');
+      return;
+    }
+
+    if (isEditTypeMode.value) {
+      // 编辑模式
+      const typeToUpdate = recordTypes.value.find(type => type.value === currentRecordType.value.value);
+
+      if (typeToUpdate?.is_system && !typeToUpdate?.user_id) {
+        // 如果是系统默认类型，创建用户个人化版本
+        const personalizedType = {
+          value: currentRecordType.value.value,
+          label: currentRecordType.value.label,
+          color: currentRecordType.value.color,
+          is_system: false,
+          user_id: user.id
+        };
+
+        const { error } = await supabase
+          .from('record_types')
+          .insert([personalizedType]);
+
+        if (error) throw error;
+        ElMessage.success('已创建个人化类型设置！');
+      } else {
+        // 更新用户自己的类型
+        const { error } = await supabase
+          .from('record_types')
+          .update({
+            label: currentRecordType.value.label,
+            color: currentRecordType.value.color
+          })
+          .eq('value', currentRecordType.value.value)
+          .eq('user_id', user.id);
+
+        if (error) throw error;
+        ElMessage.success('记录类型更新成功！');
+      }
+    } else {
+      // 新增模式 - 获取当前最大的sort_order值
+      const maxSortOrder = Math.max(...recordTypes.value.map(type => type.sort_order || 0), 0);
+
+      const newType = {
+        value: `custom_${Date.now()}`, // 生成唯一值
+        label: currentRecordType.value.label,
+        color: currentRecordType.value.color,
+        is_system: false,
+        user_id: user.id,
+        sort_order: maxSortOrder + 1
+      };
+
+      const { error } = await supabase
+        .from('record_types')
+        .insert([newType]);
+
+      if (error) throw error;
+      ElMessage.success('记录类型添加成功！');
+    }
+
+    // 重新获取记录类型
+    await fetchRecordTypes();
+    showAddTypeDialog.value = false;
+    resetCurrentRecordType();
+  } catch (error) {
+    console.error('保存记录类型失败:', error.message);
+    ElMessage.error('保存记录类型失败: ' + error.message);
+  }
+};
+
+// 重置当前记录类型
+const resetCurrentRecordType = () => {
+  currentRecordType.value = {
+    value: '',
+    label: '',
+    color: '#409EFF'
+  };
+  isEditTypeMode.value = false;
+};
+
+// 拖拽事件处理
+const onDragStart = () => {
+  isDragging.value = true;
+  showContextMenu.value = false; // 隐藏右键菜单
+};
+
+const onDragEnd = async (evt) => {
+  isDragging.value = false;
+
+  // 如果位置没有改变，不需要更新数据库
+  if (evt.oldIndex === evt.newIndex) {
+    return;
+  }
+
+  try {
+    // 获取当前用户ID
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      ElMessage.error('用户未登录');
+      return;
+    }
+
+    // 更新所有记录类型的排序
+    const updates = recordTypes.value.map((type, index) => ({
+      id: type.id,
+      sort_order: index + 1
+    }));
+
+    // 批量更新数据库
+    for (const update of updates) {
+      const { error } = await supabase
+        .from('record_types')
+        .update({ sort_order: update.sort_order })
+        .eq('id', update.id);
+
+      if (error) throw error;
+    }
+
+    ElMessage.success('排序已保存');
+  } catch (error) {
+    console.error('保存排序失败:', error.message);
+    ElMessage.error('保存排序失败: ' + error.message);
+    // 重新获取数据以恢复原始顺序
+    await fetchRecordTypes();
+  }
+};
+
+// 获取记录类型
+const fetchRecordTypes = async () => {
+  try {
+    // 获取当前用户ID
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      throw new Error('用户未登录');
+    }
+
+    // 获取用户自定义的记录类型
+    const { data: userTypes, error: userError } = await supabase
+      .from('record_types')
+      .select('*')
+      .eq('user_id', user.id)
+      .order('sort_order', { ascending: true });
+
+    if (userError) throw userError;
+
+    // 获取系统默认类型
+    const { data: systemTypes, error: systemError } = await supabase
+      .from('record_types')
+      .select('*')
+      .is('user_id', null)
+      .eq('is_system', true)
+      .order('sort_order', { ascending: true });
+
+    if (systemError) throw systemError;
+
+    // 合并用户类型和系统类型，用户类型优先
+    const userTypeValues = userTypes?.map(type => type.value) || [];
+    const filteredSystemTypes = systemTypes?.filter(type => !userTypeValues.includes(type.value)) || [];
+
+    // 按照sort_order排序合并后的结果
+    const allTypes = [...(userTypes || []), ...filteredSystemTypes];
+    recordTypes.value = allTypes.sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+  } catch (error) {
+    console.error('获取记录类型失败:', error.message);
+    // 如果获取失败，使用默认类型
+    recordTypes.value = [
+      { value: 'vaccination', label: '疫苗接种', color: '#67C23A', is_system: true, sort_order: 1 },
+      { value: 'deworming', label: '驱虫', color: '#E6A23C', is_system: true, sort_order: 2 },
+      { value: 'checkup', label: '体检', color: '#409EFF', is_system: true, sort_order: 3 },
+      { value: 'illness', label: '疾病就诊', color: '#F56C6C', is_system: true, sort_order: 4 },
+      { value: 'medication', label: '用药记录', color: '#909399', is_system: true, sort_order: 5 },
+      { value: 'allergy', label: '过敏记录', color: '#FF5722', is_system: true, sort_order: 6 },
+      { value: 'surgery', label: '手术记录', color: '#9C27B0', is_system: true, sort_order: 7 },
+      { value: 'other', label: '其他', color: '#607D8B', is_system: true, sort_order: 8 },
+    ];
+  }
+};
+
 onMounted(() => {
-  fetchHealthRecords();
+  fetchRecordTypes();
+  fetchEventRecords();
   window.addEventListener('currentPetChanged', handleCurrentPetChanged, { passive: true });
 });
 
@@ -1239,11 +2084,31 @@ onBeforeUnmount(() => {
 .calendar-controls {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
 }
 
-.date-navigation {
+.navigation-buttons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nav-btn {
+  background: #f5f7fa;
+  border: 1px solid #dcdfe6;
+  color: #606266;
+  transition: all 0.2s ease;
+}
+
+.nav-btn:hover {
+  background: #ecf5ff;
+  border-color: #409EFF;
+  color: #409EFF;
+}
+
+.date-selectors {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1254,16 +2119,21 @@ onBeforeUnmount(() => {
 }
 
 .today-btn {
-  background: linear-gradient(135deg, #67C23A, #85CE61);
-  border: none;
-  border-radius: 8px;
+  background: #67C23A;
+  border: 1px solid #67C23A;
+  border-radius: 6px;
+  color: white;
   font-weight: 500;
-  transition: all 0.3s ease;
+  transition: all 0.2s ease;
 }
 
 .today-btn:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(103, 194, 58, 0.3);
+  background: #85CE61;
+  border-color: #85CE61;
+}
+
+.today-text {
+  margin-left: 4px;
 }
 
 .view-toggle .el-button {
@@ -1271,8 +2141,331 @@ onBeforeUnmount(() => {
   font-weight: 500;
 }
 
+/* 视图切换按钮动画 */
+.view-btn {
+  position: relative;
+  overflow: hidden;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.view-btn::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+  transition: left 0.5s ease;
+}
+
+.view-btn:hover::before {
+  left: 100%;
+}
+
+.view-btn.is-primary {
+  transform: scale(1.05);
+  box-shadow: 0 2px 8px rgba(64, 158, 255, 0.3);
+}
+
+/* 日历内容切换动画 */
+.calendar-content {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.calendar-content.view-switching {
+  opacity: 0;
+  transform: translateY(10px);
+}
+
 .health-calendar {
   margin-top: 16px;
+}
+
+/* 隐藏Element Plus日历的默认导航按钮 */
+.health-calendar :deep(.el-calendar__header) {
+  display: none;
+}
+
+.health-calendar :deep(.el-calendar__body) {
+  padding: 0;
+}
+
+/* 周视图样式 */
+.week-calendar {
+  margin-top: 16px;
+}
+
+.week-header {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-bottom: 16px;
+  padding: 12px;
+  background: linear-gradient(135deg, #f8f9ff 0%, #f0f2ff 100%);
+  border-radius: 8px;
+}
+
+.week-navigation {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.week-info {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.week-range {
+  font-size: 16px;
+  font-weight: 600;
+  color: #303133;
+  text-align: center;
+}
+
+.week-number {
+  font-size: 14px;
+  color: #909399;
+  font-weight: 500;
+}
+
+.week-grid {
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.week-days-header {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  background: #f5f7fa;
+}
+
+.week-day-header {
+  padding: 12px 8px;
+  text-align: center;
+  font-weight: 600;
+  color: #606266;
+  border-right: 1px solid #e5e7eb;
+}
+
+.week-day-header:last-child {
+  border-right: none;
+}
+
+.week-dates {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  min-height: 120px;
+}
+
+.week-date-cell {
+  position: relative;
+  padding: 12px 8px;
+  border-right: 1px solid #e5e7eb;
+  border-bottom: 1px solid #e5e7eb;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.week-date-cell:last-child {
+  border-right: none;
+}
+
+.week-date-cell:hover {
+  background-color: rgba(64, 158, 255, 0.1);
+}
+
+.week-date-cell.has-records {
+  background-color: rgba(64, 158, 255, 0.05);
+}
+
+.week-date-cell.has-records:hover {
+  background-color: rgba(64, 158, 255, 0.15);
+}
+
+.week-date-cell.selected-date {
+  background: linear-gradient(135deg, rgba(64, 158, 255, 0.2), rgba(103, 194, 58, 0.2));
+  border: 2px solid #409EFF;
+}
+
+.week-date-cell.today {
+  background: linear-gradient(135deg, rgba(103, 194, 58, 0.1), rgba(64, 158, 255, 0.1));
+  font-weight: 600;
+}
+
+.week-date-cell.today .week-date-number {
+  color: #67C23A;
+  font-weight: 700;
+}
+
+.week-date-number {
+  font-size: 18px;
+  font-weight: 600;
+  color: #303133;
+}
+
+.week-record-indicators {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  justify-content: center;
+  max-width: 100%;
+}
+
+/* 年视图样式 */
+.year-calendar {
+  margin-top: 16px;
+}
+
+.year-header {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-bottom: 24px;
+  padding: 16px;
+  background: linear-gradient(135deg, #f8f9ff 0%, #f0f2ff 100%);
+  border-radius: 8px;
+}
+
+.year-navigation {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.year-title {
+  font-size: 20px;
+  font-weight: 600;
+  color: #303133;
+  min-width: 100px;
+  text-align: center;
+}
+
+.year-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+}
+
+.year-month-cell {
+  background: white;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 16px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  min-height: 120px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.year-month-cell:hover {
+  border-color: #409EFF;
+  box-shadow: 0 2px 8px rgba(64, 158, 255, 0.15);
+  transform: translateY(-2px);
+}
+
+.year-month-cell.has-records {
+  background: linear-gradient(135deg, rgba(64, 158, 255, 0.05), rgba(103, 194, 58, 0.05));
+}
+
+.year-month-cell.current-month {
+  border-color: #67C23A;
+  background: linear-gradient(135deg, rgba(103, 194, 58, 0.1), rgba(64, 158, 255, 0.1));
+}
+
+.month-name {
+  font-size: 18px;
+  font-weight: 600;
+  color: #303133;
+  text-align: center;
+  margin-bottom: 12px;
+}
+
+.month-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+}
+
+.records-count {
+  font-size: 14px;
+  color: #606266;
+  font-weight: 500;
+}
+
+.records-density {
+  display: flex;
+  gap: 4px;
+  justify-content: center;
+  flex-wrap: wrap;
+  min-height: 20px;
+}
+
+.density-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  opacity: 0.8;
+}
+
+/* 密度等级样式 */
+.density-none {
+  opacity: 0.3;
+}
+
+.density-low {
+  opacity: 0.5;
+}
+
+.density-medium {
+  opacity: 0.7;
+}
+
+.density-high {
+  opacity: 1;
+}
+
+/* 右键菜单样式 */
+.context-menu {
+  background: white;
+  border: 1px solid #e4e7ed;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  padding: 4px 0;
+  min-width: 120px;
+}
+
+.context-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+  font-size: 14px;
+}
+
+.context-menu-item:hover {
+  background-color: #f5f7fa;
+}
+
+.context-menu-item.danger {
+  color: #f56c6c;
+}
+
+.context-menu-item.danger:hover {
+  background-color: #fef0f0;
 }
 
 .calendar-cell {
@@ -1551,31 +2744,351 @@ onBeforeUnmount(() => {
 
 .filter-content {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 16px 0;
-  gap: 24px;
+  justify-content: flex-start;
+  align-items: flex-start;
+  padding: 20px 0;
 }
 
 .filter-left {
+  flex: 1;
   display: flex;
-  align-items: center;
-  gap: 24px;
+  flex-direction: column;
+  gap: 16px;
 }
 
-.filter-right {
+
+
+/* 记录类型管理样式 */
+.filter-group {
   display: flex;
-  align-items: center;
-  gap: 24px;
+  flex-direction: column;
+  gap: 16px;
 }
 
-.filter-group, .view-controls {
+.filter-header {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.add-type-tag {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  background: transparent;
+  border: none;
+  color: #6c757d;
+  flex-shrink: 0;
+}
+
+.add-type-tag:hover {
+  color: #409EFF;
+  transform: scale(1.1);
+}
+
+.add-type-tag:active {
+  transform: scale(1.05);
+  transition: all 0.1s ease;
+}
+
+.add-icon {
+  font-size: 20px;
+  font-weight: bold;
+}
+
+/* 视图切换按钮样式 - 参考日历视图 */
+.view-toggle .el-button {
+  border-radius: 8px;
+  font-weight: 500;
+  font-size: 12px;
+  padding: 6px 12px;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.view-btn {
+  position: relative;
+  overflow: hidden;
+}
+
+.view-btn::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+  transition: left 0.5s ease;
+}
+
+.view-btn:hover::before {
+  left: 100%;
+}
+
+.view-btn[type="primary"] {
+  transform: scale(1.05);
+  box-shadow: 0 2px 8px rgba(64, 158, 255, 0.3);
+}
+
+.record-types-container {
+  display: flex;
+  flex-wrap: wrap;
   gap: 12px;
+  align-items: center;
+  padding: 8px 0;
+  min-height: auto;
 }
 
-.filter-label, .view-label {
+/* 拖拽容器样式 */
+.draggable-container {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+.type-tag {
+  position: relative;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  user-select: none;
+  padding: 10px 18px;
+  border-radius: 24px;
+  font-size: 14px;
+  font-weight: 600;
+  border: 2px solid transparent;
+  background: linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%);
+  color: #495057;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.08);
+  backdrop-filter: blur(10px);
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  min-width: 80px;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.tag-content {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  position: relative;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.type-tag.is-active {
+  background: linear-gradient(135deg, #409EFF 0%, #67C23A 100%);
+  color: white;
+  border-color: rgba(255, 255, 255, 0.3);
+  box-shadow: 0 4px 12px rgba(64, 158, 255, 0.3);
+  transform: translateY(-1px) scale(1.02);
+}
+
+.type-tag.is-active::before {
+  content: '';
+  position: absolute;
+  top: -2px;
+  left: -2px;
+  right: -2px;
+  bottom: -2px;
+  background: linear-gradient(135deg, #409EFF, #67C23A);
+  border-radius: 26px;
+  z-index: -1;
+  opacity: 0.3;
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.3;
+  }
+  50% {
+    transform: scale(1.05);
+    opacity: 0.1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0.3;
+  }
+}
+
+.clickable-tag:hover {
+  transform: translateY(-3px) scale(1.05);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+  background: linear-gradient(135deg, #e9ecef 0%, #dee2e6 100%);
+}
+
+.clickable-tag:hover.is-active {
+  background: linear-gradient(135deg, #5dade2 0%, #85ce61 100%);
+  box-shadow: 0 8px 24px rgba(64, 158, 255, 0.4);
+  transform: translateY(-3px) scale(1.05);
+}
+
+.clickable-tag:active {
+  transform: translateY(-1px) scale(0.98);
+  transition: all 0.1s ease;
+}
+
+.clickable-tag:focus {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(64, 158, 255, 0.2);
+}
+
+.tag-text {
+  text-align: center;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.tag-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  opacity: 0;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transform: translateX(20px);
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%) translateX(20px);
+  z-index: 2;
+}
+
+/* 默认状态：文本居中，操作按钮隐藏 */
+.type-tag .tag-content {
+  justify-content: center;
+  position: relative;
+}
+
+.type-tag .tag-text {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  z-index: 1;
+}
+
+/* 悬浮状态：文本向左偏移，操作按钮显示 */
+.type-tag:hover .tag-content {
+  justify-content: flex-start;
+  padding-left: 12px;
+  padding-right: 60px; /* 为操作按钮预留足够空间 */
+}
+
+.type-tag:hover .tag-text {
+  margin-right: auto; /* 确保文本靠左 */
+}
+
+.type-tag:hover .tag-actions {
+  opacity: 1;
+  transform: translateY(-50%) translateX(0);
+}
+
+/* 确保全部标签不显示操作按钮 */
+.type-tag:first-child .tag-actions {
+  display: none !important;
+}
+
+/* 激活状态的特殊处理 */
+.type-tag.is-active:hover .tag-content {
+  padding-right: 60px;
+}
+
+.edit-type-icon,
+.delete-type-icon {
+  padding: 4px;
+  border-radius: 50%;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  background: rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(5px);
+  width: 20px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.edit-type-icon:hover {
+  background: rgba(64, 158, 255, 0.8);
+  color: white;
+  transform: scale(1.2) rotate(15deg);
+  box-shadow: 0 2px 8px rgba(64, 158, 255, 0.3);
+}
+
+.delete-type-icon:hover {
+  background: rgba(245, 108, 108, 0.8);
+  color: white;
+  transform: scale(1.2) rotate(90deg);
+  box-shadow: 0 2px 8px rgba(245, 108, 108, 0.3);
+}
+
+.edit-type-icon:active,
+.delete-type-icon:active {
+  transform: scale(0.9);
+  transition: all 0.1s ease;
+}
+
+/* 拖拽相关样式 */
+.draggable-tag {
+  cursor: move;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.draggable-tag.is-dragging {
+  opacity: 0.8;
+  transform: rotate(5deg) scale(1.05);
+  z-index: 1000;
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.2);
+}
+
+.draggable-tag.is-dragging .tag-actions {
+  display: none !important;
+}
+
+/* 拖拽时的幽灵元素样式 */
+.ghost {
+  opacity: 0.5;
+  background: linear-gradient(135deg, #c8ebfb 0%, #e3f2fd 100%) !important;
+  border: 2px dashed #409EFF !important;
+  transform: scale(0.95);
+  color: #409EFF !important;
+}
+
+/* 拖拽时的占位符样式 */
+.sortable-chosen {
+  opacity: 0.8;
+  transform: scale(1.05);
+  box-shadow: 0 8px 25px rgba(64, 158, 255, 0.3);
+  z-index: 999;
+}
+
+.sortable-drag {
+  opacity: 0.8;
+  transform: rotate(5deg) scale(1.05);
+  z-index: 1000;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
+}
+
+.filter-label {
+  font-size: 16px;
+  font-weight: 600;
+  color: #303133;
+  white-space: nowrap;
+}
+
+.view-label {
   font-size: 14px;
   font-weight: 500;
   color: #606266;
@@ -1619,6 +3132,48 @@ onBeforeUnmount(() => {
 /* 记录展示区域 */
 .records-section {
   margin-bottom: 24px;
+}
+
+/* 批量操作面板 */
+.batch-actions-panel {
+  margin-bottom: 20px;
+}
+
+.batch-actions-panel .el-card {
+  border-radius: 12px;
+  overflow: hidden;
+  border: 2px solid #F56C6C;
+  background: linear-gradient(135deg, #fef2f2 0%, #fef7f7 100%);
+}
+
+.batch-actions-content {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 0;
+  gap: 24px;
+}
+
+.selected-info {
+  font-size: 14px;
+  font-weight: 500;
+  color: #F56C6C;
+}
+
+.delete-batch-btn {
+  background: linear-gradient(135deg, #F56C6C, #F78989);
+  border: none;
+  border-radius: 8px;
+  font-size: 13px;
+  padding: 8px 16px;
+  transition: all 0.3s ease;
+  color: white;
+}
+
+.delete-batch-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(245, 108, 108, 0.3);
+  background: linear-gradient(135deg, #F78989, #F5A9A9);
 }
 
 /* 卡片视图 */
@@ -1713,6 +3268,7 @@ onBeforeUnmount(() => {
   min-height: 44px;
   display: -webkit-box;
   -webkit-line-clamp: 2;
+  line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
@@ -1936,26 +3492,73 @@ onBeforeUnmount(() => {
 
   .filter-content {
     flex-direction: column;
+    gap: 20px;
+    align-items: stretch;
+    padding: 16px 0;
+  }
+
+  .filter-left {
+    flex-direction: column;
     gap: 16px;
     align-items: stretch;
   }
 
-  .filter-left, .filter-right {
+  .filter-group {
     flex-direction: column;
+    align-items: stretch;
     gap: 12px;
+  }
+
+  .filter-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    padding-bottom: 12px;
+  }
+
+  .record-types-container {
+    padding: 12px;
+    gap: 8px;
+    justify-content: center;
+  }
+
+  .type-tag {
+    min-width: 70px;
+    padding: 8px 14px;
+    font-size: 13px;
+    min-height: 36px;
+    flex: 0 1 auto;
+  }
+
+  .tag-actions {
+    margin-left: 6px;
+  }
+
+  .edit-type-icon,
+  .delete-type-icon {
+    font-size: 11px;
+    padding: 1px;
+  }
+
+  .view-control-content {
+    flex-direction: column;
+    gap: 16px;
     align-items: stretch;
   }
 
-  .filter-group, .view-controls {
+  .view-controls {
     flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
+    align-items: stretch;
+    gap: 12px;
   }
 
-  .filter-group .el-radio-group,
   .view-controls .el-radio-group {
     width: 100%;
     justify-content: space-between;
+  }
+
+  .view-actions {
+    justify-content: center;
   }
 
   .records-grid {
@@ -1980,11 +3583,25 @@ onBeforeUnmount(() => {
   .calendar-controls {
     width: 100%;
     justify-content: space-between;
+    flex-direction: column;
+    gap: 12px;
   }
 
-  .date-navigation {
+  .navigation-buttons {
+    order: 2;
+    justify-content: center;
+  }
+
+  .date-selectors {
+    order: 1;
+    justify-content: center;
     flex-wrap: wrap;
     gap: 6px;
+  }
+
+  .view-toggle {
+    order: 3;
+    align-self: center;
   }
 
   .year-selector, .month-selector {
@@ -1996,8 +3613,47 @@ onBeforeUnmount(() => {
     font-size: 12px;
   }
 
-  .today-btn .btn-text {
+  .today-text {
     display: none;
+  }
+
+  .week-calendar {
+    font-size: 14px;
+  }
+
+  .week-range {
+    font-size: 14px;
+  }
+
+  .week-number {
+    font-size: 12px;
+  }
+
+  .week-date-cell {
+    padding: 8px 4px;
+    min-height: 80px;
+  }
+
+  .week-date-number {
+    font-size: 16px;
+  }
+
+  .year-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+  }
+
+  .year-month-cell {
+    padding: 12px;
+    min-height: 100px;
+  }
+
+  .month-name {
+    font-size: 16px;
+  }
+
+  .year-title {
+    font-size: 18px;
   }
 
   .records-tooltip {
@@ -2050,10 +3706,62 @@ onBeforeUnmount(() => {
     align-items: flex-start;
   }
 
-  .filter-group .el-radio-button__inner,
   .view-controls .el-radio-button__inner {
     padding: 6px 12px;
     font-size: 12px;
+    gap: 4px;
+  }
+
+  .view-controls .btn-text {
+    display: none;
+  }
+
+  .delete-batch-btn {
+    padding: 6px 12px;
+    font-size: 12px;
+  }
+
+  .delete-batch-btn .btn-text {
+    display: none;
+  }
+
+  .record-types-container {
+    padding: 8px;
+    gap: 6px;
+    min-height: 44px;
+  }
+
+  .type-tag {
+    min-width: 60px;
+    padding: 6px 12px;
+    font-size: 12px;
+    min-height: 32px;
+    border-radius: 18px;
+  }
+
+  .tag-text {
+    font-size: 12px;
+  }
+
+  .tag-actions {
+    margin-left: 4px;
+    gap: 2px;
+  }
+
+  .edit-type-icon,
+  .delete-type-icon {
+    font-size: 10px;
+    padding: 1px;
+  }
+
+  .filter-header {
+    gap: 8px;
+    padding-bottom: 8px;
+  }
+
+  .add-type-btn {
+    padding: 6px 10px;
+    font-size: 11px;
   }
 
   .calendar-header {
@@ -2067,12 +3775,38 @@ onBeforeUnmount(() => {
     gap: 8px;
   }
 
-  .date-navigation {
+  .navigation-buttons {
+    justify-content: center;
+  }
+
+  .date-selectors {
     justify-content: center;
   }
 
   .view-toggle {
     align-self: center;
+  }
+
+  .week-range {
+    font-size: 12px;
+  }
+
+  .week-number {
+    font-size: 10px;
+  }
+
+  .week-date-cell {
+    padding: 6px 2px;
+    min-height: 60px;
+  }
+
+  .week-date-number {
+    font-size: 14px;
+  }
+
+  .week-day-header {
+    padding: 8px 4px;
+    font-size: 12px;
   }
 
   .year-selector, .month-selector {
@@ -2127,6 +3861,39 @@ onBeforeUnmount(() => {
 
   .more-indicator {
     font-size: 8px;
+  }
+
+  .year-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+
+  .year-month-cell {
+    padding: 8px;
+    min-height: 80px;
+  }
+
+  .month-name {
+    font-size: 14px;
+    margin-bottom: 8px;
+  }
+
+  .records-count {
+    font-size: 12px;
+  }
+
+  .year-title {
+    font-size: 16px;
+    min-width: 80px;
+  }
+
+  .year-navigation {
+    gap: 12px;
+  }
+
+  .density-dot {
+    width: 6px;
+    height: 6px;
   }
 }
 </style>
