@@ -34,6 +34,8 @@
     "vue-picture-cropper": "^0.7.0",
     "vue-router": "^4.5.1",
     "vue-virtual-scroll-list": "^2.3.5",
+    "vue-waterfall-plugin-next": "^2.6.7",
+    "vue3-photo-preview": "^0.3.0",
     "vuedraggable": "^4.1.0"
   },
   "devDependencies": {

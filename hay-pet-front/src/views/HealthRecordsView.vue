@@ -129,9 +129,7 @@
             v-if="calendarView === 'month'"
             v-model="selectedDate"
             class="health-calendar"
-            @pick="handleDatePick"
             ref="calendarRef"
-            :range="[]"
           >
             <template #date-cell="{ data }">
               <div
@@ -397,7 +395,7 @@
                   <!-- 全部标签（不可拖拽） -->
                   <div
                     @click="handleTypeFilter('')"
-                    class="type-tag clickable-tag"
+                    class="type-tag clickable-tag all-tag"
                     :class="{ 'is-active': selectedRecordType === '' }"
                   >
                     <div class="tag-content">
@@ -412,6 +410,7 @@
                     @start="onDragStart"
                     @end="onDragEnd"
                     item-key="id"
+                    :key="recordTypes.length"
                     class="draggable-container"
                   >
                     <template #item="{ element: type }">
@@ -491,173 +490,176 @@
           </el-card>
         </div>
 
-        <!-- 卡片视图 -->
-        <div v-if="viewMode === 'cards'" class="cards-view">
-          <div v-if="filteredRecords.length > 0" class="records-grid">
-            <el-card
-              v-for="record in filteredRecords"
-              :key="record.id"
-              class="record-card"
-              shadow="hover"
-              @click="selectRecord(record)"
-              :class="{ 'selected': selectedRecords.includes(record) }"
-            >
-              <div class="record-content">
-                <div class="record-header">
-                  <div class="record-type-badge">
-                    <el-tag :type="getRecordTypeTag(record.record_type)" size="large">
-                      {{ getRecordTypeLabel(record.record_type) }}
-                    </el-tag>
-                  </div>
-                  <div class="record-date">
-                    <el-icon><Calendar /></el-icon>
-                    {{ formatDate(record.date) }}
-                  </div>
-                </div>
-                <div class="record-body">
-                  <div class="record-description">
-                    {{ record.description || '无描述' }}
-                  </div>
-                  <div v-if="record.next_due_date" class="record-reminder">
-                    <el-icon><Bell /></el-icon>
-                    下次提醒：{{ formatDate(record.next_due_date) }}
-                  </div>
-                </div>
-                <div class="record-actions">
-                  <el-button type="primary" link @click.stop="editRecord(record)">
-                    <el-icon><Edit /></el-icon>
-                  </el-button>
-                  <el-button type="danger" link @click.stop="deleteRecord(record.id)">
-                    <el-icon><Delete /></el-icon>
-                  </el-button>
-                </div>
-              </div>
-            </el-card>
-          </div>
-          <el-empty v-else description="暂无事件记录，快去添加吧！">
-            <el-button type="primary" @click="openAddDialog">
-              <el-icon><Plus /></el-icon>
-              添加第一条记录
-            </el-button>
-          </el-empty>
-        </div>
-
-        <!-- 时间线视图 -->
-        <div v-else-if="viewMode === 'timeline'" class="timeline-view">
-          <el-card shadow="hover">
-            <template #header>
-              <span class="timeline-title">事件记录时间线</span>
-            </template>
-            <el-timeline v-if="filteredRecords.length > 0">
-              <el-timeline-item
-                v-for="record in sortedRecords"
+        <!-- 视图切换动画容器 -->
+        <transition name="view-fade" mode="out-in">
+          <!-- 卡片视图 -->
+          <div v-if="viewMode === 'cards'" key="cards" class="cards-view">
+            <div v-if="filteredRecords.length > 0" class="records-grid">
+              <el-card
+                v-for="record in filteredRecords"
                 :key="record.id"
-                :timestamp="formatFullDateTime(record.date)"
-                placement="top"
-                :type="getTimelineType(record.record_type)"
-                size="large"
+                class="record-card"
+                shadow="hover"
+                @click="selectRecord(record)"
+                :class="{ 'selected': selectedRecords.includes(record) }"
               >
-                <el-card class="timeline-card" shadow="never">
-                  <div class="timeline-content">
-                    <div class="timeline-header">
-                      <el-tag :type="getRecordTypeTag(record.record_type)">
+                <div class="record-content">
+                  <div class="record-header">
+                    <div class="record-type-badge">
+                      <el-tag :type="getRecordTypeTag(record.record_type)" size="large">
                         {{ getRecordTypeLabel(record.record_type) }}
                       </el-tag>
-                      <div class="timeline-actions">
-                        <el-button type="primary" link @click="editRecord(record)">
-                          <el-icon><Edit /></el-icon>
-                        </el-button>
-                        <el-button type="danger" link @click="deleteRecord(record.id)">
-                          <el-icon><Delete /></el-icon>
-                        </el-button>
-                      </div>
                     </div>
-                    <div class="timeline-body">
-                      <p>{{ record.description || '无描述' }}</p>
-                      <div v-if="record.next_due_date" class="timeline-reminder">
-                        <el-icon><Bell /></el-icon>
-                        下次提醒：{{ formatDate(record.next_due_date) }}
-                      </div>
+                    <div class="record-date">
+                      <el-icon><Calendar /></el-icon>
+                      {{ formatDate(record.date) }}
                     </div>
                   </div>
-                </el-card>
-              </el-timeline-item>
-            </el-timeline>
-            <el-empty v-else description="暂无事件记录，快去添加吧！">
-              <el-button type="primary" @click="openAddDialog">
-                <el-icon><Plus /></el-icon>
-                添加第一条记录
-              </el-button>
-            </el-empty>
-          </el-card>
-        </div>
-
-        <!-- 表格视图 -->
-        <div v-else-if="viewMode === 'table'" class="table-view">
-          <el-card shadow="hover">
-            <template #header>
-              <div class="table-header">
-                <span class="table-title">记录列表</span>
-              </div>
-            </template>
-            <el-table
-              v-if="filteredRecords.length > 0"
-              :data="filteredRecords"
-              style="width: 100%"
-              @selection-change="handleSelectionChange"
-              :row-class-name="tableRowClassName"
-            >
-              <el-table-column type="selection" width="55" />
-              <el-table-column label="日期" width="180">
-                <template #default="{ row }">
-                  <div class="date-cell">
-                    <el-icon class="date-icon"><Calendar /></el-icon>
-                    <span :title="formatFullDateTime(row.date)">{{ formatDate(row.date) }}</span>
+                  <div class="record-body">
+                    <div class="record-description">
+                      {{ record.description || '无描述' }}
+                    </div>
+                    <div v-if="record.next_due_date" class="record-reminder">
+                      <el-icon><Bell /></el-icon>
+                      下次提醒：{{ formatDate(record.next_due_date) }}
+                    </div>
                   </div>
-                </template>
-              </el-table-column>
-              <el-table-column label="类型" width="120">
-                <template #default="{ row }">
-                  <el-tag :type="getRecordTypeTag(row.record_type)">
-                    {{ getRecordTypeLabel(row.record_type) }}
-                  </el-tag>
-                </template>
-              </el-table-column>
-              <el-table-column label="描述">
-                <template #default="{ row }">
-                  <span class="description-text">{{ row.description || '-' }}</span>
-                </template>
-              </el-table-column>
-              <el-table-column label="下次提醒" width="150">
-                <template #default="{ row }">
-                  <span v-if="row.next_due_date" class="reminder-text">
-                    <el-icon><Bell /></el-icon>
-                    {{ formatDate(row.next_due_date) }}
-                  </span>
-                  <span v-else>-</span>
-                </template>
-              </el-table-column>
-              <el-table-column label="操作" width="150">
-                <template #default="{ row }">
-                  <div class="action-buttons">
-                    <el-button type="primary" link @click="editRecord(row)">
+                  <div class="record-actions">
+                    <el-button type="primary" link @click.stop="editRecord(record)">
                       <el-icon><Edit /></el-icon>
                     </el-button>
-                    <el-button type="danger" link @click="deleteRecord(row.id)">
+                    <el-button type="danger" link @click.stop="deleteRecord(record.id)">
                       <el-icon><Delete /></el-icon>
                     </el-button>
                   </div>
-                </template>
-              </el-table-column>
-            </el-table>
+                </div>
+              </el-card>
+            </div>
             <el-empty v-else description="暂无事件记录，快去添加吧！">
               <el-button type="primary" @click="openAddDialog">
                 <el-icon><Plus /></el-icon>
                 添加第一条记录
               </el-button>
             </el-empty>
-          </el-card>
-        </div>
+          </div>
+
+          <!-- 时间线视图 -->
+          <div v-else-if="viewMode === 'timeline'" key="timeline" class="timeline-view">
+            <el-card shadow="hover">
+              <template #header>
+                <span class="timeline-title">事件记录时间线</span>
+              </template>
+              <el-timeline v-if="filteredRecords.length > 0">
+                <el-timeline-item
+                  v-for="record in sortedRecords"
+                  :key="record.id"
+                  :timestamp="formatFullDateTime(record.date)"
+                  placement="top"
+                  :type="getTimelineType(record.record_type)"
+                  size="large"
+                >
+                  <el-card class="timeline-card" shadow="never">
+                    <div class="timeline-content">
+                      <div class="timeline-header">
+                        <el-tag :type="getRecordTypeTag(record.record_type)">
+                          {{ getRecordTypeLabel(record.record_type) }}
+                        </el-tag>
+                        <div class="timeline-actions">
+                          <el-button type="primary" link @click="editRecord(record)">
+                            <el-icon><Edit /></el-icon>
+                          </el-button>
+                          <el-button type="danger" link @click="deleteRecord(record.id)">
+                            <el-icon><Delete /></el-icon>
+                          </el-button>
+                        </div>
+                      </div>
+                      <div class="timeline-body">
+                        <p>{{ record.description || '无描述' }}</p>
+                        <div v-if="record.next_due_date" class="timeline-reminder">
+                          <el-icon><Bell /></el-icon>
+                          下次提醒：{{ formatDate(record.next_due_date) }}
+                        </div>
+                      </div>
+                    </div>
+                  </el-card>
+                </el-timeline-item>
+              </el-timeline>
+              <el-empty v-else description="暂无事件记录，快去添加吧！">
+                <el-button type="primary" @click="openAddDialog">
+                  <el-icon><Plus /></el-icon>
+                  添加第一条记录
+                </el-button>
+              </el-empty>
+            </el-card>
+          </div>
+
+          <!-- 表格视图 -->
+          <div v-else-if="viewMode === 'table'" key="table" class="table-view">
+            <el-card shadow="hover">
+              <template #header>
+                <div class="table-header">
+                  <span class="table-title">记录列表</span>
+                </div>
+              </template>
+              <el-table
+                v-if="filteredRecords.length > 0"
+                :data="filteredRecords"
+                style="width: 100%"
+                @selection-change="handleSelectionChange"
+                :row-class-name="tableRowClassName"
+              >
+                <el-table-column type="selection" width="55" />
+                <el-table-column label="日期" width="180">
+                  <template #default="{ row }">
+                    <div class="date-cell">
+                      <el-icon class="date-icon"><Calendar /></el-icon>
+                      <span :title="formatFullDateTime(row.date)">{{ formatDate(row.date) }}</span>
+                    </div>
+                  </template>
+                </el-table-column>
+                <el-table-column label="类型" width="120">
+                  <template #default="{ row }">
+                    <el-tag :type="getRecordTypeTag(row.record_type)">
+                      {{ getRecordTypeLabel(row.record_type) }}
+                    </el-tag>
+                  </template>
+                </el-table-column>
+                <el-table-column label="描述">
+                  <template #default="{ row }">
+                    <span class="description-text">{{ row.description || '-' }}</span>
+                  </template>
+                </el-table-column>
+                <el-table-column label="下次提醒" width="150">
+                  <template #default="{ row }">
+                    <span v-if="row.next_due_date" class="reminder-text">
+                      <el-icon><Bell /></el-icon>
+                      {{ formatDate(row.next_due_date) }}
+                    </span>
+                    <span v-else>-</span>
+                  </template>
+                </el-table-column>
+                <el-table-column label="操作" width="150">
+                  <template #default="{ row }">
+                    <div class="action-buttons">
+                      <el-button type="primary" link @click="editRecord(row)">
+                        <el-icon><Edit /></el-icon>
+                      </el-button>
+                      <el-button type="danger" link @click="deleteRecord(row.id)">
+                        <el-icon><Delete /></el-icon>
+                      </el-button>
+                    </div>
+                  </template>
+                </el-table-column>
+              </el-table>
+              <el-empty v-else description="暂无事件记录，快去添加吧！">
+                <el-button type="primary" @click="openAddDialog">
+                  <el-icon><Plus /></el-icon>
+                  添加第一条记录
+                </el-button>
+              </el-empty>
+            </el-card>
+          </div>
+        </transition>
       </div>
 
       <!-- 添加/编辑记录对话框 -->
@@ -758,7 +760,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, inject, watch, computed } from 'vue';
+import { ref, onMounted, inject, watch, computed, nextTick } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { Plus, Delete, Edit, Calendar, Bell, Clock, Document, ArrowLeft, ArrowRight, Close } from '@element-plus/icons-vue';
 import draggable from 'vuedraggable';
@@ -1656,14 +1658,20 @@ const deleteRecordType = async (typeValue) => {
 
     const typeToDelete = recordTypes.value.find(type => type.value === typeValue);
 
-    if (typeToDelete?.is_system && !typeToDelete?.user_id) {
-      ElMessage.warning('系统默认类型不能删除，但可以通过编辑来个人化定制');
-      return;
-    }
+    let confirmMessage = '';
+    let isSystemType = false;
 
-    const confirmMessage = typeToDelete?.user_id
-      ? '确定要删除这个个人化记录类型吗？删除后将恢复为系统默认设置。'
-      : '确定要删除这个记录类型吗？删除后相关记录的类型将变为"其他"。';
+    if (typeToDelete?.is_system && !typeToDelete?.user_id) {
+      // 系统默认类型
+      isSystemType = true;
+      confirmMessage = '确定要删除这个系统默认类型吗？删除后该类型将从您的列表中隐藏，相关记录的类型将变为"其他"。';
+    } else if (typeToDelete?.user_id && typeToDelete?.is_system === false) {
+      // 用户个人化类型
+      confirmMessage = '确定要删除这个个人化记录类型吗？删除后将恢复为系统默认设置。';
+    } else {
+      // 用户自定义类型
+      confirmMessage = '确定要删除这个记录类型吗？删除后相关记录的类型将变为"其他"。';
+    }
 
     await ElMessageBox.confirm(confirmMessage, '提示', {
       confirmButtonText: '确定',
@@ -1671,8 +1679,38 @@ const deleteRecordType = async (typeValue) => {
       type: 'warning',
     });
 
-    // 如果是用户个人化的系统类型，删除后不需要更新记录
-    if (typeToDelete?.user_id && typeToDelete?.is_system === false) {
+    if (isSystemType) {
+      // 对于系统默认类型，创建一个隐藏标记
+      const hiddenType = {
+        value: typeValue,
+        label: typeToDelete.label,
+        color: typeToDelete.color,
+        is_system: false,
+        user_id: user.id,
+        sort_order: typeToDelete.sort_order,
+        is_hidden: true // 标记为隐藏
+      };
+
+      const { error } = await supabase
+        .from('record_types')
+        .insert([hiddenType]);
+
+      if (error) throw error;
+
+      // 更新使用该类型的记录为"其他"
+      const recordsToUpdate = eventRecords.value.filter(record => record.record_type === typeValue);
+      if (recordsToUpdate.length > 0) {
+        for (const record of recordsToUpdate) {
+          await supabase
+            .from('event_records')
+            .update({ record_type: 'other' })
+            .eq('id', record.id);
+        }
+        await fetchEventRecords();
+      }
+
+      ElMessage.success('系统默认类型已隐藏！');
+    } else if (typeToDelete?.user_id && typeToDelete?.is_system === false) {
       // 删除用户个人化类型
       const { error } = await supabase
         .from('record_types')
@@ -1712,6 +1750,9 @@ const deleteRecordType = async (typeValue) => {
     // 重新获取数据
     await fetchRecordTypes();
     showContextMenu.value = false;
+
+    // 强制更新DOM以确保悬浮效果正常
+    await nextTick();
   } catch (error) {
     if (error !== 'cancel') {
       console.error('删除记录类型失败:', error.message);
@@ -1794,6 +1835,9 @@ const saveRecordType = async () => {
     await fetchRecordTypes();
     showAddTypeDialog.value = false;
     resetCurrentRecordType();
+
+    // 强制更新DOM以确保悬浮效果正常
+    await nextTick();
   } catch (error) {
     console.error('保存记录类型失败:', error.message);
     ElMessage.error('保存记录类型失败: ' + error.message);
@@ -1866,7 +1910,7 @@ const fetchRecordTypes = async () => {
       throw new Error('用户未登录');
     }
 
-    // 获取用户自定义的记录类型
+    // 获取用户自定义的记录类型（包括个人化设置和隐藏标记）
     const { data: userTypes, error: userError } = await supabase
       .from('record_types')
       .select('*')
@@ -1885,12 +1929,22 @@ const fetchRecordTypes = async () => {
 
     if (systemError) throw systemError;
 
-    // 合并用户类型和系统类型，用户类型优先
-    const userTypeValues = userTypes?.map(type => type.value) || [];
-    const filteredSystemTypes = systemTypes?.filter(type => !userTypeValues.includes(type.value)) || [];
+    // 获取用户隐藏的类型值
+    const hiddenTypeValues = userTypes?.filter(type => type.is_hidden).map(type => type.value) || [];
+
+    // 获取用户个人化的类型值（非隐藏）
+    const userTypeValues = userTypes?.filter(type => !type.is_hidden).map(type => type.value) || [];
+
+    // 过滤系统类型：排除被隐藏的和已被个人化的
+    const filteredSystemTypes = systemTypes?.filter(type =>
+      !hiddenTypeValues.includes(type.value) && !userTypeValues.includes(type.value)
+    ) || [];
+
+    // 只包含非隐藏的用户类型
+    const visibleUserTypes = userTypes?.filter(type => !type.is_hidden) || [];
 
     // 按照sort_order排序合并后的结果
-    const allTypes = [...(userTypes || []), ...filteredSystemTypes];
+    const allTypes = [...visibleUserTypes, ...filteredSystemTypes];
     recordTypes.value = allTypes.sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
   } catch (error) {
     console.error('获取记录类型失败:', error.message);
@@ -2980,23 +3034,33 @@ onBeforeUnmount(() => {
 
 /* 悬浮状态：文本向左偏移，操作按钮显示 */
 .type-tag:hover .tag-content {
-  justify-content: flex-start;
-  padding-left: 12px;
-  padding-right: 60px; /* 为操作按钮预留足够空间 */
+  justify-content: flex-start !important;
+  padding-left: 12px !important;
+  padding-right: 60px !important; /* 为操作按钮预留足够空间 */
 }
 
 .type-tag:hover .tag-text {
-  margin-right: auto; /* 确保文本靠左 */
+  margin-right: auto !important; /* 确保文本靠左 */
 }
 
 .type-tag:hover .tag-actions {
-  opacity: 1;
-  transform: translateY(-50%) translateX(0);
+  opacity: 1 !important;
+  transform: translateY(-50%) translateX(0) !important;
 }
 
-/* 确保全部标签不显示操作按钮 */
-.type-tag:first-child .tag-actions {
+/* 确保全部标签不显示操作按钮，且悬浮时文本保持居中 */
+.type-tag.all-tag .tag-actions {
   display: none !important;
+}
+
+.type-tag.all-tag:hover .tag-content {
+  justify-content: center !important;
+  padding-left: 16px !important;
+  padding-right: 16px !important;
+}
+
+.type-tag.all-tag:hover .tag-text {
+  margin-right: 0 !important;
 }
 
 /* 激活状态的特殊处理 */
@@ -3132,6 +3196,28 @@ onBeforeUnmount(() => {
 /* 记录展示区域 */
 .records-section {
   margin-bottom: 24px;
+}
+
+/* 视图切换动画 */
+.view-fade-enter-active,
+.view-fade-leave-active {
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.view-fade-enter-from {
+  opacity: 0;
+  transform: translateY(20px) scale(0.95);
+}
+
+.view-fade-leave-to {
+  opacity: 0;
+  transform: translateY(-20px) scale(0.95);
+}
+
+.view-fade-enter-to,
+.view-fade-leave-from {
+  opacity: 1;
+  transform: translateY(0) scale(1);
 }
 
 /* 批量操作面板 */
