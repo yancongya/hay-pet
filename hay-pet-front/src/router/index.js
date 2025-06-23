@@ -8,6 +8,17 @@ import WeightTrackingView from '../views/WeightTrackingView.vue'; // 新增
 // import ExpenseTrackingView from '../views/ExpenseTrackingView.vue'; // 暂时移除
 import SettingsView from '../views/SettingsView.vue';
 
+// Style Demo 相关页面
+import StyleDemoIndex from '../views/style_demo/StyleDemoIndex.vue';
+import TestDemo from '../views/style_demo/TestDemo.vue';
+import StandardTagDemo from '../views/style_demo/StandardTagDemo.vue';
+import ColorPickerDemo from '../views/style_demo/ColorPickerDemo.vue';
+import DesignTokensDemo from '../views/style_demo/DesignTokensDemo.vue';
+import ButtonPresetsDemo from '../views/style_demo/ButtonPresetsDemo.vue';
+import ViewToggleDemo from '../views/StyleDemo/ViewToggleDemo.vue';
+import SimpleViewToggleDemo from '../views/style_demo/SimpleViewToggleDemo.vue';
+import EnhancedViewToggleDemo from '../views/style_demo/EnhancedViewToggleDemo.vue';
+
 const routes = [
   {
     path: '/',
@@ -48,6 +59,61 @@ const routes = [
     path: '/settings',
     name: 'Settings',
     component: SettingsView,
+  },
+  // Style Demo 路由 - 无需登录验证
+  {
+    path: '/style_demo',
+    name: 'StyleDemo',
+    component: StyleDemoIndex,
+    meta: { requiresAuth: false }
+  },
+  {
+    path: '/test_demo',
+    name: 'TestDemo',
+    component: TestDemo,
+    meta: { requiresAuth: false }
+  },
+  {
+    path: '/style_demo/standard-tag',
+    name: 'StandardTagDemo',
+    component: StandardTagDemo,
+    meta: { requiresAuth: false }
+  },
+  {
+    path: '/style_demo/color-picker',
+    name: 'ColorPickerDemo',
+    component: ColorPickerDemo,
+    meta: { requiresAuth: false }
+  },
+  {
+    path: '/style_demo/design-tokens',
+    name: 'DesignTokensDemo',
+    component: DesignTokensDemo,
+    meta: { requiresAuth: false }
+  },
+  {
+    path: '/style_demo/button-presets',
+    name: 'ButtonPresetsDemo',
+    component: ButtonPresetsDemo,
+    meta: { requiresAuth: false }
+  },
+  {
+    path: '/style_demo/view-toggle',
+    name: 'ViewToggleDemo',
+    component: ViewToggleDemo,
+    meta: { requiresAuth: false }
+  },
+  {
+    path: '/style_demo/simple-view-toggle',
+    name: 'SimpleViewToggleDemo',
+    component: SimpleViewToggleDemo,
+    meta: { requiresAuth: false }
+  },
+  {
+    path: '/style_demo/enhanced-view-toggle',
+    name: 'EnhancedViewToggleDemo',
+    component: EnhancedViewToggleDemo,
+    meta: { requiresAuth: false }
   },
 ];
 

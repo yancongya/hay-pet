@@ -3,7 +3,7 @@
     <div v-if="!currentPetId" class="no-pet-selected">
       <el-empty description="请先在左侧选择一个宠物以查看或上传照片"></el-empty>
     </div>
-    <div v-else>
+    <div v-else class="album-container">
       <!-- 页面标题和操作按钮 -->
       <div class="page-header">
         <div class="header-content">
@@ -146,6 +146,44 @@
                         size="small"
                         class="view-btn"
                       >瀑布流</el-button>
+                    </el-button-group>
+
+                    <!-- 排序切换按钮 -->
+                    <el-button-group class="sort-toggle">
+                      <el-tooltip
+                        :content="getUploadTimeSortTooltip()"
+                        placement="top"
+                        effect="light"
+                        :show-arrow="true"
+                        popper-class="custom-tooltip"
+                      >
+                        <el-button
+                          :type="sortMode === 'upload_time' ? 'primary' : 'default'"
+                          @click="sortMode = 'upload_time'"
+                          size="small"
+                          class="sort-btn"
+                        >
+                          <el-icon><Clock /></el-icon>
+                          上传时间
+                        </el-button>
+                      </el-tooltip>
+                      <el-tooltip
+                        :content="getFileTimeSortTooltip()"
+                        placement="top"
+                        effect="light"
+                        :show-arrow="true"
+                        popper-class="custom-tooltip"
+                      >
+                        <el-button
+                          :type="sortMode === 'file_time' ? 'primary' : 'default'"
+                          @click="sortMode = 'file_time'"
+                          size="small"
+                          class="sort-btn"
+                        >
+                          <el-icon><Camera /></el-icon>
+                          文件时间
+                        </el-button>
+                      </el-tooltip>
                     </el-button-group>
                   </div>
                 </div>
@@ -670,61 +708,395 @@
         </transition>
       </div>
 
-      <!-- 上传照片对话框 -->
-      <el-dialog v-model="showUploadDialog" title="上传照片" width="500px">
-        <el-form :model="newPhoto" label-width="80px">
-          <el-form-item label="选择照片">
-            <el-upload
-              ref="uploadRef"
-              :auto-upload="false"
-              :on-change="handleFileChange"
-              :file-list="newPhoto.fileList"
-              accept="image/*"
-              multiple
-              :limit="10"
-              list-type="picture-card"
-            >
-              <el-icon><Plus /></el-icon>
-            </el-upload>
-          </el-form-item>
-          <el-form-item label="照片描述">
-            <el-input v-model="newPhoto.caption" placeholder="为照片添加描述（可选）" type="textarea" :rows="3" />
-          </el-form-item>
-          <el-form-item label="照片分类">
-            <div class="tag-selector">
-              <el-select
-                v-model="newPhoto.tags"
-                placeholder="选择分类（可多选）"
-                style="width: 100%;"
-                multiple
-                collapse-tags
-                collapse-tags-tooltip
-                clearable
-                :max-collapse-tags="2"
-              >
-                <el-option
-                  v-for="category in photoCategories"
-                  :key="category.id"
-                  :label="category.name"
-                  :value="category.id"
+      <!-- 上传照片对话框 - 优化版本 -->
+      <el-dialog
+        v-model="showUploadDialog"
+        title="批量上传照片"
+        width="65%"
+        :close-on-click-modal="false"
+        :close-on-press-escape="false"
+        class="upload-dialog-enhanced"
+        top="5vh"
+        :append-to-body="true"
+        :lock-scroll="true"
+      >
+        <!-- 隐藏的文件上传组件 -->
+        <el-upload
+          ref="uploadRef"
+          v-model:file-list="newPhoto.fileList"
+          :auto-upload="false"
+          :multiple="true"
+          :accept="'image/*'"
+          :on-change="handleFileChange"
+          :on-remove="handleFileRemove"
+          :show-file-list="false"
+          style="display: none;"
+        />
+
+        <div class="upload-container-enhanced">
+          <!-- 文件选择和操作区域 -->
+          <div class="upload-header-section">
+            <div class="header-content">
+              <div class="section-info">
+                <h3 class="section-title">
+                  <el-icon class="title-icon"><Document /></el-icon>
+                  文件列表
+                  <span v-if="newPhoto.exifInfo.length > 0" class="file-count">
+                    ({{ newPhoto.exifInfo.length }} 个文件)
+                  </span>
+                </h3>
+                <p class="section-subtitle" v-if="newPhoto.exifInfo.length === 0">
+                  选择要上传的照片文件，支持批量选择
+                </p>
+              </div>
+              <div class="header-actions">
+                <el-button
+                  size="default"
+                  type="primary"
+                  @click="$refs.uploadRef.$el.querySelector('input').click()"
+                  :icon="Plus"
+                  class="action-btn primary-btn"
+                  :disabled="uploadState.isUploading"
                 >
-                  <div class="category-option">
-                    <span
-                      class="category-color-dot"
-                      :style="{ backgroundColor: category.color }"
-                    ></span>
-                    <span>{{ category.name }}</span>
-                  </div>
-                </el-option>
-              </el-select>
+                  选择照片
+                </el-button>
+                <el-button
+                  v-if="newPhoto.exifInfo.length > 0"
+                  size="default"
+                  type="danger"
+                  @click="clearAllFiles"
+                  :disabled="uploadState.isUploading"
+                  :icon="Delete"
+                  class="action-btn danger-btn"
+                >
+                  清空列表
+                </el-button>
+              </div>
             </div>
-          </el-form-item>
-        </el-form>
+          </div>
+
+          <!-- 上传进度总览 - 增强版 -->
+          <div v-if="uploadState.isUploading" class="upload-progress-section-enhanced">
+            <div class="progress-header">
+              <h4 class="progress-title">
+                <el-icon class="progress-icon"><Clock /></el-icon>
+                上传进度
+              </h4>
+              <div class="progress-percentage">
+                {{ Math.round(uploadState.overallProgress) }}%
+              </div>
+            </div>
+            <el-progress
+              :percentage="uploadState.overallProgress"
+              :status="uploadState.overallProgress === 100 ? 'success' : ''"
+              :stroke-width="10"
+              class="main-progress-enhanced"
+              :show-text="false"
+            />
+            <div class="progress-stats-enhanced">
+              <div class="stat-item success">
+                <el-icon><CircleCheck /></el-icon>
+                <span class="stat-label">成功</span>
+                <span class="stat-value">{{ uploadState.successCount || 0 }}</span>
+              </div>
+              <div class="stat-item error">
+                <el-icon><CircleClose /></el-icon>
+                <span class="stat-label">失败</span>
+                <span class="stat-value">{{ uploadState.errorCount || 0 }}</span>
+              </div>
+              <div class="stat-item pending">
+                <el-icon><Clock /></el-icon>
+                <span class="stat-label">剩余</span>
+                <span class="stat-value">{{ uploadState.pendingCount || 0 }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 文件列表表格 - 增强版 -->
+          <div v-if="newPhoto.exifInfo.length > 0" class="file-table-container-enhanced">
+            <el-table
+              :data="newPhoto.exifInfo"
+              style="width: 100%"
+              size="default"
+              class="file-table-enhanced"
+              :show-header="true"
+              max-height="450"
+              stripe
+              :header-cell-style="{ backgroundColor: '#f8f9fa', fontWeight: 'bold' }"
+              :row-style="{ transition: 'all 0.3s ease' }"
+            >
+              <el-table-column label="预览" width="70" align="center" fixed="left">
+                <template #default="scope">
+                  <div class="file-preview-enhanced">
+                    <el-image
+                      :src="getFilePreviewUrl(scope.row.uid)"
+                      class="preview-image-enhanced"
+                      fit="cover"
+                      :preview-disabled="true"
+                    >
+                      <template #error>
+                        <div class="preview-error-enhanced">
+                          <el-icon><Picture /></el-icon>
+                        </div>
+                      </template>
+                    </el-image>
+                    <div class="preview-overlay-simple">
+                      <div class="preview-icon-simple">📷</div>
+                    </div>
+                  </div>
+                </template>
+              </el-table-column>
+
+              <el-table-column label="文件信息" prop="name" min-width="120" show-overflow-tooltip>
+                <template #default="scope">
+                  <div class="file-info-enhanced">
+                    <div class="file-name-enhanced">
+                      <span class="name-text">{{ scope.row.name }}</span>
+                      <el-tag v-if="scope.row.exifData?.dateTimeOriginal" size="small" type="success" class="exif-tag">
+                        EXIF
+                      </el-tag>
+                    </div>
+                    <div class="file-meta">
+                      <span class="size-text">{{ formatFileSize(scope.row.size) }}</span>
+                      <span class="type-text">{{ scope.row.name.split('.').pop().toUpperCase() }}</span>
+                    </div>
+                  </div>
+                </template>
+              </el-table-column>
+
+              <el-table-column label="描述" min-width="140">
+                <template #default="scope">
+                  <el-input
+                    v-model="scope.row.caption"
+                    placeholder="输入照片描述..."
+                    type="textarea"
+                    :rows="2"
+                    maxlength="200"
+                    resize="none"
+                    size="default"
+                    class="description-input-enhanced"
+                    :show-word-limit="true"
+                    clearable
+                  />
+                </template>
+              </el-table-column>
+
+              <el-table-column label="标签分类" min-width="140">
+                <template #default="scope">
+                  <el-select
+                    v-model="scope.row.tags"
+                    placeholder="选择分类..."
+                    multiple
+                    collapse-tags
+                    collapse-tags-tooltip
+                    clearable
+                    size="default"
+                    class="tags-select-enhanced"
+                    :max-collapse-tags="2"
+                    filterable
+                    :reserve-keyword="false"
+                  >
+                    <el-option
+                      v-for="category in photoCategories"
+                      :key="category.id"
+                      :label="category.name"
+                      :value="category.id"
+                    >
+                      <div class="category-option-enhanced">
+                        <span
+                          class="category-color-dot"
+                          :style="{ backgroundColor: category.color }"
+                        ></span>
+                        <span class="category-name">{{ category.name }}</span>
+                      </div>
+                    </el-option>
+                  </el-select>
+                </template>
+              </el-table-column>
+
+              <el-table-column label="时间信息" width="120" align="center">
+                <template #default="scope">
+                  <div class="time-info-compact">
+                    <div class="time-item">
+                      <el-icon class="time-icon"><Camera /></el-icon>
+                      <span v-if="scope.row.exifData?.dateTimeOriginal" class="time-text">
+                        {{ formatPhotoTime(scope.row.realPhotoTime) }}
+                      </span>
+                      <span v-else class="time-placeholder">
+                        文件时间
+                      </span>
+                    </div>
+                    <div class="time-item">
+                      <el-icon class="time-icon"><Document /></el-icon>
+                      <span class="time-text">{{ formatFileTime(scope.row.lastModified) }}</span>
+                    </div>
+                  </div>
+                </template>
+              </el-table-column>
+
+              <el-table-column label="状态" width="100" align="center">
+                <template #default="scope">
+                  <div class="status-enhanced">
+                    <el-tag
+                      v-if="getFileUploadState(scope.row.uid).status === 'success'"
+                      type="success"
+                      size="default"
+                      :icon="CircleCheck"
+                      effect="light"
+                      class="status-tag success"
+                    >
+                      完成
+                    </el-tag>
+                    <el-tag
+                      v-else-if="getFileUploadState(scope.row.uid).status === 'error'"
+                      type="danger"
+                      size="default"
+                      :icon="CircleClose"
+                      effect="light"
+                      class="status-tag error"
+                    >
+                      失败
+                    </el-tag>
+                    <el-tag
+                      v-else-if="getFileUploadState(scope.row.uid).status === 'uploading'"
+                      type="warning"
+                      size="default"
+                      :icon="Refresh"
+                      effect="light"
+                      class="status-tag uploading"
+                    >
+                      上传中
+                    </el-tag>
+                    <el-tag
+                      v-else
+                      type="info"
+                      size="default"
+                      effect="light"
+                      class="status-tag waiting"
+                    >
+                      等待
+                    </el-tag>
+                    <!-- 上传进度条 -->
+                    <el-progress
+                      v-if="getFileUploadState(scope.row.uid).status === 'uploading'"
+                      :percentage="getFileUploadState(scope.row.uid).progress || 0"
+                      :stroke-width="6"
+                      :show-text="false"
+                      class="file-progress-enhanced"
+                    />
+                  </div>
+                </template>
+              </el-table-column>
+
+              <el-table-column label="操作" width="90" align="center" fixed="right">
+                <template #default="scope">
+                  <div class="file-actions-enhanced">
+                    <el-tooltip content="重试上传" placement="top" v-if="getFileUploadState(scope.row.uid).status === 'error'">
+                      <el-button
+                        size="default"
+                        type="warning"
+                        :icon="Refresh"
+                        circle
+                        @click="retryFileUpload(scope.row.uid)"
+                        class="action-btn retry-btn"
+                      />
+                    </el-tooltip>
+                    <el-tooltip content="删除文件" placement="top">
+                      <el-button
+                        size="default"
+                        type="danger"
+                        :icon="Delete"
+                        circle
+                        :disabled="uploadState.isUploading && getFileUploadState(scope.row.uid).status === 'uploading'"
+                        @click="removeFileFromList(scope.row.uid)"
+                        class="action-btn delete-btn"
+                      />
+                    </el-tooltip>
+                  </div>
+                </template>
+              </el-table-column>
+            </el-table>
+          </div>
+
+          <!-- 空状态 - 增强版 -->
+          <div v-else class="empty-file-list-enhanced">
+            <el-empty description="还没有选择任何照片" :image-size="100">
+              <template #image>
+                <div class="empty-image">
+                  <el-icon class="empty-icon"><Picture /></el-icon>
+                </div>
+              </template>
+              <template #description>
+                <div class="empty-description">
+                  <h4>还没有选择任何照片</h4>
+                  <p>点击上方"选择照片"按钮选择要上传的照片文件</p>
+                </div>
+              </template>
+            </el-empty>
+          </div>
+        </div>
+        <!-- 对话框底部操作栏 - 增强版 -->
         <template #footer>
-          <span class="dialog-footer">
-            <el-button @click="showUploadDialog = false">取消</el-button>
-            <el-button type="primary" @click="uploadPhotos">上传</el-button>
-          </span>
+          <div class="dialog-footer-enhanced">
+            <div class="footer-left">
+              <el-button
+                v-if="uploadState.isUploading && uploadState.canCancel"
+                type="warning"
+                @click="cancelUpload"
+                :icon="Close"
+                size="large"
+                class="cancel-btn"
+              >
+                取消上传
+              </el-button>
+              <div v-if="uploadState.isUploading" class="upload-status-info">
+                <span class="status-text">
+                  正在上传第 {{ uploadState.currentFileIndex + 1 }} / {{ uploadState.totalFiles }} 个文件
+                </span>
+                <div class="status-details">
+                  <span class="detail-item">
+                    <el-icon><CircleCheck /></el-icon>
+                    {{ uploadState.successCount || 0 }} 成功
+                  </span>
+                  <span class="detail-item">
+                    <el-icon><CircleClose /></el-icon>
+                    {{ uploadState.errorCount || 0 }} 失败
+                  </span>
+                </div>
+              </div>
+            </div>
+            <div class="footer-center">
+              <el-button
+                @click="closeUploadDialog"
+                :disabled="uploadState.isUploading"
+                size="large"
+                class="close-btn"
+              >
+                {{ uploadState.isUploading ? '上传中...' : '关闭' }}
+              </el-button>
+              <el-button
+                type="primary"
+                @click="uploadPhotos"
+                :disabled="newPhoto.fileList.length === 0 || uploadState.isUploading || uploadState.hasUploaded"
+                :loading="uploadState.isUploading"
+                size="large"
+                class="upload-btn"
+              >
+                <template v-if="uploadState.hasUploaded">
+                  <el-icon><CircleCheck /></el-icon>
+                  已上传完成
+                </template>
+                <template v-else-if="uploadState.isUploading">
+                  <el-icon class="rotating"><Refresh /></el-icon>
+                  上传中 ({{ Math.round(uploadState.overallProgress) }}%)
+                </template>
+                <template v-else>
+                  <el-icon><Plus /></el-icon>
+                  开始上传 ({{ newPhoto.fileList.length }} 个文件)
+                </template>
+              </el-button>
+            </div>
+          </div>
         </template>
       </el-dialog>
 
@@ -767,76 +1139,213 @@
         </template>
       </el-dialog>
 
-      <!-- 编辑照片对话框 -->
+      <!-- 编辑照片对话框 - 增强版本 -->
       <el-dialog
         v-model="showEditPhotoDialog"
-        title="编辑照片信息"
-        width="500px"
+        width="600px"
+        class="edit-photo-dialog-enhanced"
+        :append-to-body="true"
+        :lock-scroll="true"
+        top="5vh"
+        :z-index="2500"
       >
-        <el-form :model="editingPhoto" label-width="80px">
-          <el-form-item label="照片名称">
-            <el-input
-              v-model="editingPhoto.name"
-              placeholder="请输入照片名称"
-              maxlength="50"
-              show-word-limit
-            />
-          </el-form-item>
-          <el-form-item label="照片描述">
-            <el-input
-              v-model="editingPhoto.caption"
-              placeholder="请输入照片描述"
-              type="textarea"
-              :rows="3"
-              maxlength="200"
-              show-word-limit
-            />
-          </el-form-item>
-          <el-form-item label="拍摄日期">
-            <el-date-picker
-              v-model="editingPhoto.taken_at"
-              type="datetime"
-              placeholder="选择拍摄日期"
-              format="YYYY-MM-DD HH:mm:ss"
-              value-format="YYYY-MM-DD HH:mm:ss"
-              style="width: 100%;"
-            />
-          </el-form-item>
-          <el-form-item label="照片分类">
-            <div class="tag-selector">
+        <template #header>
+          <div class="edit-dialog-header">
+            <h3 class="edit-dialog-title">编辑照片信息</h3>
+          </div>
+        </template>
+        <PhotoProvider>
+          <div class="edit-photo-container-enhanced">
+            <!-- 照片预览和基本信息 - 参考相册预览卡片样式 -->
+            <div class="photo-header-enhanced">
+              <div class="photo-container-edit">
+                <PhotoConsumer
+                  v-if="editingPhoto.url"
+                  :src="editingPhoto.url"
+                  :intro="editingPhoto.name || '编辑中的照片'"
+                >
+                  <el-image
+                    :src="editingPhoto.url"
+                    class="photo-image-edit"
+                    fit="cover"
+                  >
+                    <template #error>
+                      <div class="image-error">
+                        <el-icon><Picture /></el-icon>
+                        <span>加载失败</span>
+                      </div>
+                    </template>
+                  </el-image>
+                </PhotoConsumer>
+
+                <!-- 悬浮遮罩层 - 参考相册预览卡片 -->
+                <div class="photo-overlay-edit">
+                  <!-- 底部横排信息 -->
+                  <div class="photo-details-edit">
+                    <div class="detail-item-edit">
+                      <el-icon><Document /></el-icon>
+                      {{ formatFileSize(editingPhoto.size || editingPhoto.file_size) }}
+                    </div>
+                    <div class="detail-item-edit">
+                      <el-icon><Picture /></el-icon>
+                      {{ editingPhoto.type || editingPhoto.file_type || 'image/jpeg' }}
+                    </div>
+                    <div class="detail-item-edit" v-if="editingPhoto.taken_at || editingPhoto.real_taken_at">
+                      <el-icon><Clock /></el-icon>
+                      {{ formatDateTime(editingPhoto.taken_at || editingPhoto.real_taken_at) }}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+          <!-- 编辑表单 - 增强版 -->
+          <el-form :model="editingPhoto" label-width="100px" class="edit-form-enhanced" :label-position="'left'">
+            <el-form-item label="照片名称" required class="form-item-enhanced">
+              <el-input
+                v-model="editingPhoto.name"
+                placeholder="请输入照片名称..."
+                maxlength="50"
+                show-word-limit
+                clearable
+                size="large"
+                class="input-enhanced"
+              >
+                <template #prefix>
+                  <el-icon><Edit /></el-icon>
+                </template>
+              </el-input>
+            </el-form-item>
+
+            <el-form-item label="照片描述" class="form-item-enhanced">
+              <el-input
+                v-model="editingPhoto.caption"
+                placeholder="请输入照片描述..."
+                type="textarea"
+                :rows="4"
+                maxlength="200"
+                show-word-limit
+                resize="none"
+                class="textarea-enhanced"
+              />
+            </el-form-item>
+
+            <el-form-item class="form-item-enhanced time-form-item">
+              <template #label>
+                <div class="form-label-with-tooltip">
+                  <span>拍摄时间</span>
+                  <el-tooltip
+                    content="可以修改照片的拍摄时间，这将影响照片的排序。留空则使用原始拍摄时间。"
+                    placement="top"
+                    effect="dark"
+                  >
+                    <el-icon class="help-icon"><Warning /></el-icon>
+                  </el-tooltip>
+                </div>
+              </template>
+              <div class="time-input-wrapper-enhanced">
+                <el-date-picker
+                  v-model="editingPhoto.taken_at"
+                  type="datetime"
+                  :placeholder="editingPhoto.taken_at ? formatDateTime(editingPhoto.taken_at) : formatDateTime(editingPhoto.real_taken_at)"
+                  format="YYYY-MM-DD HH:mm:ss"
+                  value-format="YYYY-MM-DD HH:mm:ss"
+                  style="flex: 1"
+                  clearable
+                  :default-value="editingPhoto.real_taken_at ? new Date(editingPhoto.real_taken_at) : null"
+                  class="time-picker-enhanced"
+                  size="large"
+                >
+                  <template #prefix>
+                    <el-icon><Clock /></el-icon>
+                  </template>
+                </el-date-picker>
+                <el-button
+                  v-if="editingPhoto.taken_at && editingPhoto.taken_at !== editingPhoto.real_taken_at"
+                  type="warning"
+                  size="large"
+                  @click="resetToRealTime"
+                  :icon="Refresh"
+                  title="重置为真实时间"
+                  class="reset-time-btn-enhanced"
+                >
+                  重置
+                </el-button>
+              </div>
+            </el-form-item>
+
+            <el-form-item class="form-item-enhanced category-form-item">
+              <template #label>
+                <div class="form-label-with-tooltip">
+                  <span>照片分类</span>
+                  <el-tooltip
+                    content="可以选择多个分类来更好地组织您的照片，便于后续查找和管理。"
+                    placement="top"
+                    effect="dark"
+                  >
+                    <el-icon class="help-icon"><Warning /></el-icon>
+                  </el-tooltip>
+                </div>
+              </template>
               <el-select
                 v-model="editingPhoto.tags"
-                placeholder="选择分类（可多选）"
-                style="width: 100%;"
+                placeholder="选择分类（可多选）..."
                 multiple
                 collapse-tags
                 collapse-tags-tooltip
                 clearable
-                :max-collapse-tags="2"
+                :max-collapse-tags="3"
+                style="width: 100%"
+                size="large"
+                class="category-select-enhanced"
+                filterable
+                :reserve-keyword="false"
               >
+                <template #prefix>
+                  <el-icon><Star /></el-icon>
+                </template>
                 <el-option
                   v-for="category in photoCategories"
                   :key="category.id"
                   :label="category.name"
                   :value="category.id"
                 >
-                  <div class="category-option">
+                  <div class="category-option-enhanced">
                     <span
-                      class="category-color-dot"
+                      class="category-color-dot-enhanced"
                       :style="{ backgroundColor: category.color }"
                     ></span>
-                    <span>{{ category.name }}</span>
+                    <span class="category-name-enhanced">{{ category.name }}</span>
+                    <span v-if="category.description" class="category-desc">{{ category.description }}</span>
                   </div>
                 </el-option>
               </el-select>
-            </div>
-          </el-form-item>
-        </el-form>
+            </el-form-item>
+          </el-form>
+          </div>
+        </PhotoProvider>
+
         <template #footer>
-          <span class="dialog-footer">
-            <el-button @click="showEditPhotoDialog = false">取消</el-button>
-            <el-button type="primary" @click="savePhotoEdit">保存</el-button>
-          </span>
+          <div class="dialog-footer-enhanced edit-footer-centered">
+            <el-button
+              type="danger"
+              :icon="Delete"
+              size="large"
+              @click="deletePhoto"
+              class="delete-photo-btn"
+            >
+              删除照片
+            </el-button>
+            <el-button
+              type="primary"
+              @click="savePhotoEdit"
+              size="large"
+              class="save-btn-enhanced"
+            >
+              <el-icon><CircleCheck /></el-icon>
+              保存修改
+            </el-button>
+          </div>
         </template>
       </el-dialog>
 
@@ -867,12 +1376,13 @@
 <script setup>
 import { ref, onMounted, onUnmounted, inject, watch, computed, nextTick } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { Plus, Delete, Edit, Picture, Calendar, Star, StarFilled, Clock, Close, Document, Camera } from '@element-plus/icons-vue';
+import { Plus, Delete, Edit, Picture, Calendar, Star, StarFilled, Clock, Close, Document, Camera, CircleCheck, CircleClose, Refresh, Warning } from '@element-plus/icons-vue';
 import draggable from 'vuedraggable';
 import { LazyImg, Waterfall } from 'vue-waterfall-plugin-next';
 import 'vue-waterfall-plugin-next/dist/style.css';
 import { PhotoProvider, PhotoConsumer } from 'vue3-photo-preview';
 import 'vue3-photo-preview/dist/index.css';
+import EXIF from 'exif-js';
 
 // 错误处理
 const handlePhotoError = (error) => {
@@ -902,6 +1412,7 @@ const viewMode = ref('grid'); // waterfall, grid, timeline
 const showUploadDialog = ref(false);
 const showAddCategoryDialog = ref(false);
 const showEditPhotoDialog = ref(false);
+
 const showContextMenu = ref(false);
 const contextMenuStyle = ref({});
 const contextMenuCategory = ref(null);
@@ -922,8 +1433,27 @@ const photoRefs = ref(new Map());
 const newPhoto = ref({
   fileList: [],
   caption: '',
-  tags: []
+  tags: [],
+  exifInfo: [] // 存储每个文件的EXIF信息
 });
+
+// 上传状态管理
+const uploadState = ref({
+  isUploading: false,
+  hasUploaded: false, // 防止重复上传
+  overallProgress: 0,
+  currentFileIndex: 0,
+  totalFiles: 0,
+  uploadSpeed: 0, // KB/s
+  estimatedTimeRemaining: 0, // 秒
+  startTime: null,
+  uploadedBytes: 0,
+  totalBytes: 0,
+  canCancel: true
+});
+
+// 单个文件的上传状态
+const fileUploadStates = ref(new Map()); // uid -> { status, progress, error, retryCount }
 
 const currentCategory = ref({
   id: null,
@@ -937,7 +1467,10 @@ const editingPhoto = ref({
   name: '',
   caption: '',
   taken_at: '',
-  tags: []
+  real_taken_at: '',
+  tags: [],
+  url: '',
+  storage_path: ''
 });
 
 // 拖拽配置
@@ -960,6 +1493,9 @@ const BUCKET_NAME = 'pet-media';
 
 // 特殊标签相关数据（收藏、无标签等）
 const selectedTags = ref([]);
+
+// 排序模式相关数据
+const sortMode = ref('upload_time'); // 'upload_time' | 'file_time'
 
 
 
@@ -993,7 +1529,53 @@ const filteredPhotos = computed(() => {
     });
   }
 
-  return filtered;
+  // 根据排序模式进行排序
+  const sorted = [...filtered].map(addFileTimeToPhoto).sort((a, b) => {
+    let dateA, dateB;
+
+    if (sortMode.value === 'file_time') {
+      // 按文件时间排序：优先使用提取的文件时间，回退到created_at
+      // 优先使用临时编辑时间，然后是数据库中的taken_at，最后是文件时间
+      if (a._tempTakenAt) {
+        dateA = new Date(a._tempTakenAt);
+      } else if (a.taken_at) {
+        dateA = new Date(a.taken_at);
+      } else {
+        dateA = new Date(a._fileTime || a.created_at);
+      }
+
+      if (b._tempTakenAt) {
+        dateB = new Date(b._tempTakenAt);
+      } else if (b.taken_at) {
+        dateB = new Date(b.taken_at);
+      } else {
+        dateB = new Date(b._fileTime || b.created_at);
+      }
+    } else {
+      // 按上传时间排序：使用created_at
+      // 优先使用临时编辑时间，然后是数据库中的taken_at，最后是created_at
+      if (a._tempTakenAt) {
+        dateA = new Date(a._tempTakenAt);
+      } else if (a.taken_at) {
+        dateA = new Date(a.taken_at);
+      } else {
+        dateA = new Date(a.created_at);
+      }
+
+      if (b._tempTakenAt) {
+        dateB = new Date(b._tempTakenAt);
+      } else if (b.taken_at) {
+        dateB = new Date(b.taken_at);
+      } else {
+        dateB = new Date(b.created_at);
+      }
+    }
+
+    // 降序排列（最新的在前）
+    return dateB - dateA;
+  });
+
+  return sorted;
 });
 
 const monthlyPhotos = computed(() => {
@@ -1046,8 +1628,28 @@ const isBatchFavorited = computed(() => {
 const timelineGroups = computed(() => {
   const groups = {};
   filteredPhotos.value.forEach(photo => {
-    // 使用拍摄日期或上传日期进行分组
-    const dateToUse = photo.taken_at || photo.created_at;
+    // 根据排序模式选择分组依据的时间
+    let dateToUse;
+    if (sortMode.value === 'file_time') {
+      // 优先使用临时编辑时间，然后是数据库中的taken_at，最后是文件时间
+      if (photo._tempTakenAt) {
+        dateToUse = photo._tempTakenAt;
+      } else if (photo.taken_at) {
+        dateToUse = photo.taken_at;
+      } else {
+        dateToUse = photo._fileTime || photo.created_at;
+      }
+    } else {
+      // 优先使用临时编辑时间，然后是数据库中的taken_at，最后是created_at
+      if (photo._tempTakenAt) {
+        dateToUse = photo._tempTakenAt;
+      } else if (photo.taken_at) {
+        dateToUse = photo.taken_at;
+      } else {
+        dateToUse = photo.created_at;
+      }
+    }
+
     const date = formatDateForGrouping(dateToUse);
     if (!groups[date]) {
       groups[date] = [];
@@ -1062,8 +1664,42 @@ const timelineGroups = computed(() => {
     .forEach(date => {
       // 每个日期内的照片按时间排序（最新的在前）
       sortedGroups[date] = groups[date].sort((a, b) => {
-        const dateA = new Date(a.taken_at || a.created_at);
-        const dateB = new Date(b.taken_at || b.created_at);
+        let dateA, dateB;
+        if (sortMode.value === 'file_time') {
+          // 优先使用临时编辑时间，然后是数据库中的taken_at，最后是文件时间
+          if (a._tempTakenAt) {
+            dateA = new Date(a._tempTakenAt);
+          } else if (a.taken_at) {
+            dateA = new Date(a.taken_at);
+          } else {
+            dateA = new Date(a._fileTime || a.created_at);
+          }
+
+          if (b._tempTakenAt) {
+            dateB = new Date(b._tempTakenAt);
+          } else if (b.taken_at) {
+            dateB = new Date(b.taken_at);
+          } else {
+            dateB = new Date(b._fileTime || b.created_at);
+          }
+        } else {
+          // 优先使用临时编辑时间，然后是数据库中的taken_at，最后是created_at
+          if (a._tempTakenAt) {
+            dateA = new Date(a._tempTakenAt);
+          } else if (a.taken_at) {
+            dateA = new Date(a.taken_at);
+          } else {
+            dateA = new Date(a.created_at);
+          }
+
+          if (b._tempTakenAt) {
+            dateB = new Date(b._tempTakenAt);
+          } else if (b.taken_at) {
+            dateB = new Date(b.taken_at);
+          } else {
+            dateB = new Date(b.created_at);
+          }
+        }
         return dateB - dateA;
       });
     });
@@ -1085,6 +1721,17 @@ const waterfallPhotos = computed(() => {
     // 保留原始数据
     ...photo
   }));
+});
+
+// 显示的拍摄时间（优先显示真实时间，如果用户修改了则显示修改后的时间）
+const displayTakenTime = computed(() => {
+  if (editingPhoto.value.taken_at) {
+    return formatDateTime(editingPhoto.value.taken_at);
+  }
+  if (editingPhoto.value.real_taken_at) {
+    return formatDateTime(editingPhoto.value.real_taken_at);
+  }
+  return '无法获取拍摄时间';
 });
 
 // 工具函数
@@ -1121,6 +1768,18 @@ const sanitizeFileName = (fileName) => {
 const formatFullDateTime = (dateStr) => {
   if (!dateStr) return '';
   return new Date(dateStr).toLocaleString();
+};
+
+const formatDateTime = (dateStr) => {
+  if (!dateStr) return '';
+  return new Date(dateStr).toLocaleString('zh-CN', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit'
+  });
 };
 
 const formatTime = (dateStr) => {
@@ -1197,10 +1856,37 @@ const getPhotoIntro = (photo) => {
   if (description) {
     intro += `\n\n${description}`;
   }
+
+  // 显示拍摄时间信息
+  let timeInfo = '';
+
+  // 优先显示taken_at（用户设置的拍摄时间）
   if (photo.taken_at) {
-    const takenDate = new Date(photo.taken_at).toLocaleString();
-    intro += `\n\n拍摄时间: ${takenDate}`;
+    const takenDate = new Date(photo.taken_at).toLocaleString('zh-CN');
+    timeInfo = `拍摄时间: ${takenDate}`;
+  } else {
+    // 如果没有taken_at，尝试显示从文件名提取的时间
+    const fileTime = extractFileTimeFromPath(photo.storage_path);
+    if (fileTime) {
+      const fileDate = fileTime.toLocaleString('zh-CN');
+      timeInfo = `拍摄时间: ${fileDate} (从文件提取)`;
+    } else {
+      // 最后回退到上传时间
+      const uploadDate = new Date(photo.created_at).toLocaleString('zh-CN');
+      timeInfo = `上传时间: ${uploadDate}`;
+    }
   }
+
+  if (timeInfo) {
+    intro += `\n\n${timeInfo}`;
+  }
+
+  // 添加分类信息
+  if (photo.tags && photo.tags.length > 0) {
+    const tagNames = photo.tags.map(tag => tag.name).join(', ');
+    intro += `\n\n分类: ${tagNames}`;
+  }
+
   return intro;
 };
 
@@ -1267,8 +1953,23 @@ const handleKeydown = (event) => {
     event.preventDefault();
     selectedPhotos.value = [...filteredPhotos.value];
   }
-  // Escape 取消选择
+  // Escape 处理：优先关闭预览，再关闭对话框
   else if (event.key === 'Escape') {
+    // 检查是否有vue3-photo-preview预览窗口打开
+    const photoViewPortal = document.querySelector('.PhotoView-Portal');
+    if (photoViewPortal && photoViewPortal.style.display !== 'none') {
+      // 如果预览窗口打开，不处理ESC，让vue3-photo-preview自己处理
+      return;
+    }
+
+    // 如果编辑对话框打开，关闭它
+    if (showEditPhotoDialog.value) {
+      showEditPhotoDialog.value = false;
+      event.preventDefault();
+      return;
+    }
+
+    // 否则处理选择相关的ESC
     clearSelection();
     endSelection();
   }
@@ -1619,15 +2320,95 @@ const deletePhoto = async (photo) => {
 };
 
 const editPhoto = (photo) => {
+  // 获取真实的拍摄时间（优先级：taken_at > 文件时间 > created_at）
+  let realTakenTime = null;
+  if (photo.taken_at) {
+    realTakenTime = photo.taken_at;
+  } else {
+    // 尝试从文件路径提取时间
+    const fileTime = extractFileTimeFromPath(photo.storage_path);
+    if (fileTime) {
+      realTakenTime = fileTime.toISOString();
+    } else {
+      realTakenTime = photo.created_at;
+    }
+  }
+
   editingPhoto.value = {
     id: photo.id,
     name: photo.name || '',
     caption: photo.caption || photo.description || '',
-    taken_at: photo.taken_at || photo.created_at,
+    taken_at: photo.taken_at || '', // 用户设置的拍摄时间
+    real_taken_at: realTakenTime, // 真实的拍摄时间（用于重置）
     category_id: photo.category_id || '',
-    tags: photo.tags ? photo.tags.map(tag => tag.id) : []
+    tags: photo.tags ? photo.tags.map(tag => tag.id) : [],
+    url: photo.url, // 添加照片URL用于预览
+    storage_path: photo.storage_path, // 添加存储路径用于时间提取
+    size: photo.size || 0, // 文件大小
+    type: photo.type || 'image/jpeg' // 文件类型
   };
   showEditPhotoDialog.value = true;
+};
+
+// 重置为真实拍摄时间
+const resetToRealTime = () => {
+  editingPhoto.value.taken_at = '';
+  ElMessage.success('已重置为真实拍摄时间');
+};
+
+// 监听编辑照片的拍摄时间变化，实时更新照片列表显示
+watch(
+  () => editingPhoto.value.taken_at,
+  (newTakenAt) => {
+    if (editingPhoto.value.id && showEditPhotoDialog.value) {
+      // 找到对应的照片并更新临时显示时间
+      const photoIndex = photos.value.findIndex(photo => photo.id === editingPhoto.value.id);
+      if (photoIndex !== -1) {
+        // 创建一个新的照片对象，添加临时时间字段
+        const updatedPhoto = { ...photos.value[photoIndex] };
+        updatedPhoto._tempTakenAt = newTakenAt; // 使用临时字段存储编辑中的时间
+
+        // 更新照片数组
+        photos.value[photoIndex] = updatedPhoto;
+      }
+    }
+  },
+  { immediate: false }
+);
+
+// 监听编辑对话框关闭，清理临时时间字段
+watch(
+  () => showEditPhotoDialog.value,
+  (isOpen) => {
+    if (!isOpen && editingPhoto.value.id) {
+      // 对话框关闭时，清理临时时间字段
+      const photoIndex = photos.value.findIndex(photo => photo.id === editingPhoto.value.id);
+      if (photoIndex !== -1) {
+        const updatedPhoto = { ...photos.value[photoIndex] };
+        delete updatedPhoto._tempTakenAt; // 清理临时字段
+        photos.value[photoIndex] = updatedPhoto;
+      }
+    }
+  }
+);
+
+
+
+
+
+// 格式化真实拍摄时间显示
+const formatRealTakenTime = () => {
+  if (!editingPhoto.value.real_taken_at) return '无法获取';
+
+  const date = new Date(editingPhoto.value.real_taken_at);
+  const now = new Date();
+  const isFileTime = !editingPhoto.value.storage_path ||
+    extractFileTimeFromPath(editingPhoto.value.storage_path);
+
+  const timeStr = date.toLocaleString('zh-CN');
+  const source = isFileTime ? '(从文件提取)' : '(文件创建时间)';
+
+  return `${timeStr} ${source}`;
 };
 
 const savePhotoEdit = async () => {
@@ -1689,6 +2470,14 @@ const savePhotoEdit = async () => {
 
     // 重新获取照片数据以更新标签显示
     await fetchPhotos();
+
+    // 清理临时字段（如果照片仍在列表中）
+    const photoIndex = photos.value.findIndex(photo => photo.id === editingPhoto.value.id);
+    if (photoIndex !== -1) {
+      const updatedPhoto = { ...photos.value[photoIndex] };
+      delete updatedPhoto._tempTakenAt;
+      photos.value[photoIndex] = updatedPhoto;
+    }
 
     showEditPhotoDialog.value = false;
     ElMessage.success('照片信息更新成功');
@@ -1830,6 +2619,193 @@ const getTagById = (tagId) => {
   return photoCategories.value.find(category => category.id === tagId);
 };
 
+// 纯前端文件时间提取函数
+const extractFileTimeFromPath = (storagePath) => {
+  try {
+    if (!storagePath) return null;
+
+    // 从storage_path中提取时间戳
+    // 格式: "petId/timestamp_filename.ext"
+    const fileName = storagePath.split('/').pop(); // 获取文件名部分
+    const timestampMatch = fileName.match(/^(\d{13})_/); // 匹配13位时间戳
+
+    if (timestampMatch) {
+      const timestamp = parseInt(timestampMatch[1]);
+      // 验证时间戳是否合理（2020年之后）
+      if (timestamp > 1577836800000) { // 2020-01-01的时间戳
+        return new Date(timestamp);
+      }
+    }
+
+    return null;
+  } catch (error) {
+    console.error('解析文件时间戳失败:', error);
+    return null;
+  }
+};
+
+// 为照片对象添加文件时间（纯前端处理）
+const addFileTimeToPhoto = (photo) => {
+  if (photo._fileTime !== undefined) {
+    return photo; // 已经处理过
+  }
+
+  // 尝试从文件路径提取时间
+  const fileTime = extractFileTimeFromPath(photo.storage_path);
+
+  // 添加文件时间属性（使用下划线前缀表示这是前端添加的属性）
+  photo._fileTime = fileTime;
+
+  return photo;
+};
+
+// 排序模式切换函数
+const toggleSortMode = () => {
+  sortMode.value = sortMode.value === 'upload_time' ? 'file_time' : 'upload_time';
+  console.log('切换排序模式:', sortMode.value);
+};
+
+// EXIF信息提取函数
+const extractEXIFInfo = (file) => {
+  return new Promise((resolve) => {
+    EXIF.getData(file, function() {
+      const exifData = {
+        // 拍摄时间
+        dateTime: EXIF.getTag(this, 'DateTime'),
+        dateTimeOriginal: EXIF.getTag(this, 'DateTimeOriginal'),
+        dateTimeDigitized: EXIF.getTag(this, 'DateTimeDigitized'),
+
+        // 相机信息
+        make: EXIF.getTag(this, 'Make'),
+        model: EXIF.getTag(this, 'Model'),
+
+        // 拍摄参数
+        fNumber: EXIF.getTag(this, 'FNumber'),
+        exposureTime: EXIF.getTag(this, 'ExposureTime'),
+        iso: EXIF.getTag(this, 'ISOSpeedRatings'),
+        focalLength: EXIF.getTag(this, 'FocalLength'),
+
+        // GPS信息
+        gpsLatitude: EXIF.getTag(this, 'GPSLatitude'),
+        gpsLongitude: EXIF.getTag(this, 'GPSLongitude'),
+        gpsLatitudeRef: EXIF.getTag(this, 'GPSLatitudeRef'),
+        gpsLongitudeRef: EXIF.getTag(this, 'GPSLongitudeRef'),
+
+        // 图像信息
+        imageWidth: EXIF.getTag(this, 'PixelXDimension'),
+        imageHeight: EXIF.getTag(this, 'PixelYDimension'),
+        orientation: EXIF.getTag(this, 'Orientation')
+      };
+
+      resolve(exifData);
+    });
+  });
+};
+
+// 从EXIF获取真实拍摄时间
+const getRealPhotoTime = (exifData, file) => {
+  // 优先级：DateTimeOriginal > DateTime > DateTimeDigitized > file.lastModified
+  const timeFields = [
+    exifData.dateTimeOriginal,
+    exifData.dateTime,
+    exifData.dateTimeDigitized
+  ];
+
+  for (const timeStr of timeFields) {
+    if (timeStr) {
+      try {
+        // EXIF时间格式: "YYYY:MM:DD HH:MM:SS"
+        const formattedTime = timeStr.replace(/:/g, '-').replace(/-(\d{2}:\d{2}:\d{2})/, ' $1');
+        const date = new Date(formattedTime);
+        if (!isNaN(date.getTime())) {
+          return date;
+        }
+      } catch (error) {
+        console.warn('解析EXIF时间失败:', timeStr, error);
+      }
+    }
+  }
+
+  // 回退到文件修改时间
+  return new Date(file.lastModified || Date.now());
+};
+
+// 格式化EXIF信息用于显示
+const formatEXIFForDisplay = (exifData) => {
+  const info = [];
+
+  // 拍摄时间
+  if (exifData.dateTimeOriginal) {
+    info.push(`拍摄时间: ${exifData.dateTimeOriginal}`);
+  }
+
+  // 相机信息
+  if (exifData.make && exifData.model) {
+    info.push(`相机: ${exifData.make} ${exifData.model}`);
+  }
+
+  // 拍摄参数
+  const params = [];
+  if (exifData.fNumber) params.push(`f/${exifData.fNumber}`);
+  if (exifData.exposureTime) params.push(`${exifData.exposureTime}s`);
+  if (exifData.iso) params.push(`ISO${exifData.iso}`);
+  if (exifData.focalLength) params.push(`${exifData.focalLength}mm`);
+
+  if (params.length > 0) {
+    info.push(`参数: ${params.join(' ')}`);
+  }
+
+  // 图像尺寸
+  if (exifData.imageWidth && exifData.imageHeight) {
+    info.push(`尺寸: ${exifData.imageWidth}×${exifData.imageHeight}`);
+  }
+
+  return info.join('\n');
+};
+
+// 显示排序模式信息
+const getSortModeInfo = () => {
+  if (sortMode.value === 'file_time') {
+    const photosWithFileTime = filteredPhotos.value.filter(photo => photo._fileTime).length;
+    const totalPhotos = filteredPhotos.value.length;
+    return `文件时间排序 (${photosWithFileTime}/${totalPhotos} 张照片有文件时间)`;
+  } else {
+    return '上传时间排序';
+  }
+};
+
+// 获取文件时间排序的详细tooltip信息
+const getFileTimeSortTooltip = () => {
+  const totalPhotos = filteredPhotos.value.length;
+  if (totalPhotos === 0) {
+    return '切换控制照片的时间模式：优先使用照片的真实拍摄时间';
+  }
+
+  const photosWithTakenAt = filteredPhotos.value.filter(photo => photo.taken_at).length;
+  const photosWithFileTime = filteredPhotos.value.filter(photo => photo._fileTime && !photo.taken_at).length;
+  const photosWithUploadTime = totalPhotos - photosWithTakenAt - photosWithFileTime;
+
+  let tooltip = '切换控制照片的时间模式\n';
+  tooltip += '优先级：设置时间 > 文件时间 > 上传时间\n\n';
+  tooltip += `统计：设置${photosWithTakenAt} | 文件${photosWithFileTime} | 上传${photosWithUploadTime}`;
+
+  return tooltip;
+};
+
+// 获取上传时间排序的详细tooltip信息
+const getUploadTimeSortTooltip = () => {
+  const totalPhotos = filteredPhotos.value.length;
+  if (totalPhotos === 0) {
+    return '切换控制照片的时间模式：使用照片上传到系统的时间';
+  }
+
+  let tooltip = '切换控制照片的时间模式\n';
+  tooltip += '按照添加到相册的顺序排序\n';
+  tooltip += `共 ${totalPhotos} 张照片`;
+
+  return tooltip;
+};
+
 
 
 
@@ -1894,13 +2870,287 @@ const openUploadDialog = () => {
   newPhoto.value = {
     fileList: [],
     caption: '',
-    tags: []
+    tags: [],
+    exifInfo: []
   };
+  resetUploadState();
   showUploadDialog.value = true;
 };
 
-const handleFileChange = (file, fileList) => {
+// 重置上传状态
+const resetUploadState = () => {
+  uploadState.value = {
+    isUploading: false,
+    hasUploaded: false,
+    overallProgress: 0,
+    currentFileIndex: 0,
+    totalFiles: 0,
+    uploadSpeed: 0,
+    estimatedTimeRemaining: 0,
+    startTime: null,
+    uploadedBytes: 0,
+    totalBytes: 0,
+    canCancel: true
+  };
+  fileUploadStates.value.clear();
+};
+
+// 获取文件上传状态
+const getFileUploadState = (uid) => {
+  return fileUploadStates.value.get(uid) || {
+    status: 'ready',
+    progress: 0,
+    error: null,
+    retryCount: 0
+  };
+};
+
+// 设置文件上传状态
+const setFileUploadState = (uid, state) => {
+  const currentState = getFileUploadState(uid);
+  fileUploadStates.value.set(uid, { ...currentState, ...state });
+};
+
+// 格式化上传速度
+const formatSpeed = (bytesPerSecond) => {
+  if (bytesPerSecond < 1024) return `${bytesPerSecond.toFixed(0)} B/s`;
+  if (bytesPerSecond < 1024 * 1024) return `${(bytesPerSecond / 1024).toFixed(1)} KB/s`;
+  return `${(bytesPerSecond / (1024 * 1024)).toFixed(1)} MB/s`;
+};
+
+// 格式化上传剩余时间
+const formatUploadTime = (seconds) => {
+  if (seconds < 60) return `${Math.round(seconds)}秒`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}分${Math.round(seconds % 60)}秒`;
+  return `${Math.floor(seconds / 3600)}小时${Math.floor((seconds % 3600) / 60)}分`;
+};
+
+// 关闭上传对话框
+const closeUploadDialog = () => {
+  if (uploadState.value.isUploading) {
+    ElMessageBox.confirm('上传正在进行中，确定要关闭吗？', '提示', {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      type: 'warning'
+    }).then(() => {
+      cancelUpload();
+      showUploadDialog.value = false;
+    });
+  } else {
+    showUploadDialog.value = false;
+  }
+};
+
+// 取消上传
+const cancelUpload = () => {
+  ElMessageBox.confirm(
+    '确定要取消当前上传吗？已上传的文件将保留。',
+    '取消上传',
+    {
+      confirmButtonText: '确定取消',
+      cancelButtonText: '继续上传',
+      type: 'warning',
+      confirmButtonClass: 'el-button--danger'
+    }
+  ).then(() => {
+    uploadState.value.canCancel = false;
+    uploadState.value.isUploading = false;
+
+    // 标记所有等待中和上传中的文件为已取消
+    newPhoto.value.fileList.forEach(file => {
+      const state = getFileUploadState(file.uid);
+      if (state.status === 'waiting' || state.status === 'uploading') {
+        setFileUploadState(file.uid, { status: 'cancelled', error: '用户取消上传' });
+      }
+    });
+
+    ElMessage.info('上传已取消');
+    resetUploadState();
+  }).catch(() => {
+    // 用户选择继续上传，不做任何操作
+  });
+};
+
+// 重试文件上传
+const retryFileUpload = async (uid) => {
+  const currentState = getFileUploadState(uid);
+  const maxRetries = 3;
+
+  if (currentState.retryCount >= maxRetries) {
+    ElMessage.error(`文件重试次数已达上限 (${maxRetries}次)`);
+    return;
+  }
+
+  const fileInfo = newPhoto.value.exifInfo.find(info => info.uid === uid);
+  if (!fileInfo) {
+    ElMessage.error('文件信息不存在');
+    return;
+  }
+
+  const file = newPhoto.value.fileList.find(f => f.uid === uid);
+  if (!file) {
+    ElMessage.error('文件不存在');
+    return;
+  }
+
+  const retryCount = currentState.retryCount + 1;
+  setFileUploadState(uid, {
+    status: 'uploading',
+    progress: 0,
+    error: null,
+    retryCount: retryCount
+  });
+
+  ElMessage.info(`正在重试上传 (第${retryCount}次)...`);
+
+  try {
+    await uploadSingleFile(file, fileInfo, newPhoto.value.exifInfo.indexOf(fileInfo));
+    setFileUploadState(uid, { status: 'success', progress: 100 });
+    ElMessage.success('重试上传成功！');
+  } catch (error) {
+    setFileUploadState(uid, {
+      status: 'error',
+      error: error.message,
+      retryCount: retryCount
+    });
+    ElMessage.error(`重试失败: ${error.message}`);
+  }
+};
+
+const handleFileChange = async (file, fileList) => {
   newPhoto.value.fileList = fileList;
+
+  // 为新添加的文件提取EXIF信息
+  if (file.raw && !newPhoto.value.exifInfo.find(info => info.uid === file.uid)) {
+    // 初始化文件上传状态
+    setFileUploadState(file.uid, { status: 'ready', progress: 0 });
+
+    try {
+      const exifData = await extractEXIFInfo(file.raw);
+      const realPhotoTime = getRealPhotoTime(exifData, file.raw);
+
+      // 创建文件信息对象
+      const fileInfo = {
+        uid: file.uid,
+        name: file.name,
+        size: file.size,
+        lastModified: new Date(file.raw.lastModified),
+        realPhotoTime: realPhotoTime,
+        exifData: exifData,
+        exifDisplay: formatEXIFForDisplay(exifData),
+        caption: '', // 单独的描述
+        tags: [] // 单独的标签
+      };
+
+      // 添加到exifInfo数组
+      newPhoto.value.exifInfo.push(fileInfo);
+
+      console.log('文件EXIF信息提取完成:', fileInfo);
+    } catch (error) {
+      console.error('提取EXIF信息失败:', error);
+      // 即使EXIF提取失败，也要创建基本的文件信息
+      const fileInfo = {
+        uid: file.uid,
+        name: file.name,
+        size: file.size,
+        lastModified: new Date(file.raw.lastModified),
+        realPhotoTime: new Date(file.raw.lastModified),
+        exifData: null,
+        exifDisplay: {},
+        caption: '',
+        tags: []
+      };
+      newPhoto.value.exifInfo.push(fileInfo);
+    }
+  }
+
+  // 清理已删除文件的EXIF信息和上传状态
+  const currentUids = fileList.map(f => f.uid);
+  newPhoto.value.exifInfo = newPhoto.value.exifInfo.filter(info => currentUids.includes(info.uid));
+
+  // 清理不存在文件的上传状态
+  for (const [uid] of fileUploadStates.value) {
+    if (!currentUids.includes(uid)) {
+      fileUploadStates.value.delete(uid);
+    }
+  }
+};
+
+// 获取文件预览URL（用于表格缩略图）
+const getFilePreviewUrl = (uid) => {
+  const fileItem = newPhoto.value.fileList.find(f => f.uid === uid);
+  if (fileItem && fileItem.url) {
+    return fileItem.url;
+  }
+  // 如果没有URL，尝试创建blob URL
+  if (fileItem && fileItem.raw) {
+    return URL.createObjectURL(fileItem.raw);
+  }
+  return '';
+};
+
+// 格式化文件大小
+const formatFileSize = (bytes) => {
+  if (bytes === 0) return '0 B';
+  const k = 1024;
+  const sizes = ['B', 'KB', 'MB', 'GB'];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+};
+
+// 从文件列表中移除文件
+const removeFileFromList = (uid) => {
+  // 移除文件
+  newPhoto.value.fileList = newPhoto.value.fileList.filter(f => f.uid !== uid);
+  // 移除对应的EXIF信息
+  newPhoto.value.exifInfo = newPhoto.value.exifInfo.filter(info => info.uid !== uid);
+  // 移除上传状态
+  fileUploadStates.value.delete(uid);
+};
+
+// 清空所有文件
+const clearAllFiles = () => {
+  newPhoto.value.fileList = [];
+  newPhoto.value.exifInfo = [];
+  fileUploadStates.value.clear();
+  uploadState.value.hasUploaded = false;
+};
+
+// 处理文件移除
+const handleFileRemove = (file, fileList) => {
+  newPhoto.value.fileList = fileList;
+  // 移除对应的EXIF信息
+  newPhoto.value.exifInfo = newPhoto.value.exifInfo.filter(info => info.uid !== file.uid);
+  // 移除上传状态
+  fileUploadStates.value.delete(file.uid);
+};
+
+// 格式化文件时间
+const formatFileTime = (timestamp) => {
+  if (!timestamp) return '';
+  const date = new Date(timestamp);
+  return date.toLocaleString('zh-CN', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+};
+
+// 格式化照片时间
+const formatPhotoTime = (date) => {
+  if (!date) return '';
+  if (typeof date === 'string') {
+    date = new Date(date);
+  }
+  return date.toLocaleString('zh-CN', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
 };
 
 const uploadPhotos = async () => {
@@ -1914,97 +3164,224 @@ const uploadPhotos = async () => {
     return;
   }
 
+  if (uploadState.value.isUploading || uploadState.value.hasUploaded) {
+    return;
+  }
+
+  // 初始化上传状态
+  uploadState.value.isUploading = true;
+  uploadState.value.hasUploaded = false;
+  uploadState.value.totalFiles = newPhoto.value.fileList.length;
+  uploadState.value.currentFileIndex = 0;
+  uploadState.value.overallProgress = 0;
+  uploadState.value.startTime = Date.now();
+  uploadState.value.uploadedBytes = 0;
+  uploadState.value.totalBytes = newPhoto.value.fileList.reduce((total, file) => total + file.size, 0);
+  uploadState.value.canCancel = true;
+
+  // 初始化所有文件状态为等待中
+  newPhoto.value.fileList.forEach(file => {
+    setFileUploadState(file.uid, { status: 'waiting', progress: 0 });
+  });
+
   try {
-    const uploadPromises = newPhoto.value.fileList.map(async (fileItem) => {
-      const file = fileItem.raw;
-
-      // 清理文件名
-      const cleanFileName = sanitizeFileName(file.name);
-      const timestamp = Date.now();
-      const fileName = `${currentPetId.value}/${timestamp}_${cleanFileName}`;
-
-      console.log('原始文件名:', file.name);
-      console.log('清理后文件名:', cleanFileName);
-      console.log('最终存储路径:', fileName);
-
-      // 验证文件路径长度和字符
-      if (fileName.length > 200) {
-        throw new Error('文件路径过长');
+    // 逐个上传文件以便跟踪进度
+    for (let index = 0; index < newPhoto.value.fileList.length; index++) {
+      if (!uploadState.value.canCancel) {
+        throw new Error('上传已取消');
       }
 
-      // 验证文件类型
-      if (!file.type.startsWith('image/')) {
-        throw new Error('只能上传图片文件');
-      }
+      const fileItem = newPhoto.value.fileList[index];
+      const fileInfo = newPhoto.value.exifInfo.find(info => info.uid === fileItem.uid);
 
-      // 上传到 Supabase Storage
-      const { data: uploadData, error: uploadError } = await supabase.storage
-        .from(BUCKET_NAME)
-        .upload(fileName, file, {
-          contentType: file.type,
-          cacheControl: '3600',
-          upsert: false
+      uploadState.value.currentFileIndex = index + 1;
+      setFileUploadState(fileItem.uid, { status: 'uploading', progress: 0 });
+
+      try {
+        await uploadSingleFile(fileItem, fileInfo, index);
+        setFileUploadState(fileItem.uid, { status: 'success', progress: 100 });
+
+        // 更新已上传字节数
+        uploadState.value.uploadedBytes += fileItem.size;
+
+        // 计算整体进度
+        uploadState.value.overallProgress = (uploadState.value.uploadedBytes / uploadState.value.totalBytes) * 100;
+
+        // 计算上传速度和剩余时间
+        const elapsedTime = (Date.now() - uploadState.value.startTime) / 1000;
+        uploadState.value.uploadSpeed = uploadState.value.uploadedBytes / elapsedTime;
+
+        const remainingBytes = uploadState.value.totalBytes - uploadState.value.uploadedBytes;
+        uploadState.value.estimatedTimeRemaining = remainingBytes / uploadState.value.uploadSpeed;
+
+      } catch (error) {
+        setFileUploadState(fileItem.uid, {
+          status: 'error',
+          error: error.message,
+          retryCount: 0
         });
-
-      if (uploadError) {
-        console.error('上传错误详情:', uploadError);
-        throw new Error(`文件上传失败: ${uploadError.message || uploadError.error || '未知错误'}`);
+        throw error;
       }
+    }
 
-      // 获取公开URL
-      const { data: { publicUrl } } = supabase.storage
-        .from(BUCKET_NAME)
-        .getPublicUrl(uploadData.path);
-
-      // 保存照片记录到数据库
-      const photoData = {
-        pet_id: currentPetId.value,
-        url: publicUrl,
-        name: newPhoto.value.caption || file.name, // 保持原始文件名用于显示
-        caption: newPhoto.value.caption,
-        size: file.size,
-        type: file.type,
-        storage_path: uploadData.path,
-        is_favorite: false
-      };
-
-      const { data, error } = await supabase
-        .from('photos')
-        .insert([photoData])
-        .select();
-
-      if (error) throw error;
-
-      // 保存分类关联
-      if (newPhoto.value.tags.length > 0) {
-        const categoryRelations = newPhoto.value.tags.map(categoryId => ({
-          photo_id: data[0].id,
-          category_id: categoryId
-        }));
-
-        const { error: categoryError } = await supabase
-          .from('photo_category_relations')
-          .insert(categoryRelations);
-
-        if (categoryError) {
-          console.error('保存分类关联失败:', categoryError);
-          // 不抛出错误，因为照片已经保存成功
-        }
-      }
-
-      return data[0];
-    });
-
-    await Promise.all(uploadPromises);
+    uploadState.value.hasUploaded = true;
+    uploadState.value.overallProgress = 100;
+    uploadState.value.estimatedTimeRemaining = 0;
 
     ElMessage.success(`成功上传 ${newPhoto.value.fileList.length} 张照片！`);
-    showUploadDialog.value = false;
-    newPhoto.value.fileList = [];
-    fetchPhotos();
+
+    // 延迟一秒后自动关闭对话框
+    setTimeout(() => {
+      if (uploadState.value.hasUploaded) {
+        showUploadDialog.value = false;
+        resetUploadState();
+        newPhoto.value.fileList = [];
+        newPhoto.value.exifInfo = [];
+        fetchPhotos();
+      }
+    }, 1000);
+
   } catch (error) {
     console.error('上传照片失败:', error);
     ElMessage.error('上传失败: ' + error.message);
+    uploadState.value.canCancel = false;
+  } finally {
+    uploadState.value.isUploading = false;
   }
+};
+
+// 上传单个文件
+const uploadSingleFile = async (fileItem, fileInfo, index) => {
+  const file = fileItem.raw;
+
+  if (!fileInfo) {
+    throw new Error(`文件 ${file.name} 的信息不完整`);
+  }
+
+  // 使用真实拍摄时间
+  const realPhotoTime = fileInfo.realPhotoTime;
+
+  // 清理文件名
+  const cleanFileName = sanitizeFileName(file.name);
+  // 使用真实拍摄时间作为文件名时间戳，添加随机数和索引避免重复
+  const photoTimestamp = realPhotoTime.getTime();
+  const randomSuffix = Math.random().toString(36).substr(2, 6);
+  const fileName = `${currentPetId.value}/${photoTimestamp}_${index}_${randomSuffix}_${cleanFileName}`;
+
+  console.log('原始文件名:', file.name);
+  console.log('清理后文件名:', cleanFileName);
+  console.log('最终存储路径:', fileName);
+
+  // 验证文件路径长度和字符
+  if (fileName.length > 200) {
+    throw new Error(`文件路径过长 (${fileName.length}/200 字符): ${file.name}`);
+  }
+
+  // 验证文件类型
+  if (!file.type.startsWith('image/')) {
+    throw new Error(`不支持的文件类型: ${file.type}。仅支持图片文件。`);
+  }
+
+  // 验证文件大小 (限制为 10MB)
+  const maxSize = 10 * 1024 * 1024; // 10MB
+  if (file.size > maxSize) {
+    throw new Error(`文件过大: ${(file.size / 1024 / 1024).toFixed(1)}MB。最大支持 10MB。`);
+  }
+
+  // 上传到 Supabase Storage
+  const { data: uploadData, error: uploadError } = await supabase.storage
+    .from(BUCKET_NAME)
+    .upload(fileName, file, {
+      contentType: file.type,
+      cacheControl: '3600',
+      upsert: false
+    });
+
+  if (uploadError) {
+    console.error('上传错误详情:', uploadError);
+    let errorMessage = '文件上传失败';
+
+    if (uploadError.message) {
+      if (uploadError.message.includes('duplicate')) {
+        errorMessage = '文件名重复，请重命名后重试';
+      } else if (uploadError.message.includes('size')) {
+        errorMessage = '文件大小超出限制';
+      } else if (uploadError.message.includes('type')) {
+        errorMessage = '文件类型不支持';
+      } else if (uploadError.message.includes('network')) {
+        errorMessage = '网络连接失败，请检查网络后重试';
+      } else {
+        errorMessage = `上传失败: ${uploadError.message}`;
+      }
+    }
+
+    throw new Error(errorMessage);
+  }
+
+  // 获取公开URL
+  const { data: { publicUrl } } = supabase.storage
+    .from(BUCKET_NAME)
+    .getPublicUrl(uploadData.path);
+
+  // 保存照片记录到数据库
+  const photoData = {
+    pet_id: currentPetId.value,
+    url: publicUrl,
+    name: fileInfo.caption || file.name, // 使用单独的描述或原始文件名
+    caption: fileInfo.caption,
+    size: file.size,
+    type: file.type,
+    storage_path: uploadData.path,
+    is_favorite: false
+  };
+
+  // 如果有真实拍摄时间，添加到数据中
+  if (realPhotoTime && realPhotoTime.getTime() !== fileInfo.lastModified.getTime()) {
+    photoData.taken_at = realPhotoTime.toISOString();
+  }
+
+  const { data, error } = await supabase
+    .from('photos')
+    .insert([photoData])
+    .select();
+
+  if (error) {
+    console.error('数据库保存错误:', error);
+    let errorMessage = '保存照片记录失败';
+
+    if (error.message) {
+      if (error.message.includes('duplicate')) {
+        errorMessage = '照片记录重复';
+      } else if (error.message.includes('foreign key')) {
+        errorMessage = '宠物信息不存在，请刷新页面后重试';
+      } else if (error.message.includes('permission')) {
+        errorMessage = '没有权限保存照片记录';
+      } else {
+        errorMessage = `数据库错误: ${error.message}`;
+      }
+    }
+
+    throw new Error(errorMessage);
+  }
+
+  // 如果有标签，保存照片标签关联
+  if (fileInfo.tags && fileInfo.tags.length > 0) {
+    const photoTagData = fileInfo.tags.map(tagId => ({
+      photo_id: data[0].id,
+      category_id: tagId
+    }));
+
+    const { error: tagError } = await supabase
+      .from('photo_category_relations')
+      .insert(photoTagData);
+
+    if (tagError) {
+      console.error('保存标签关联失败:', tagError);
+      // 标签保存失败不影响照片上传
+    }
+  }
+
+  return data[0];
 };
 
 const saveCategory = async () => {
@@ -2364,7 +3741,7 @@ onUnmounted(() => {
 .filter-header {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
   margin-bottom: 16px;
   flex-wrap: wrap;
   gap: 12px;
@@ -2379,9 +3756,412 @@ onUnmounted(() => {
 
 .filter-header-right {
   display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+  align-self: flex-start;
+}
+
+/* 排序和处理按钮样式 */
+.sort-toggle {
+  /* 移除左边距，现在垂直排列 */
+}
+
+.sort-btn {
+  border-radius: 8px;
+  font-weight: 500;
+  transition: all 0.3s ease;
+  display: flex;
   align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.sort-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(64, 158, 255, 0.2);
+}
+
+/* 自定义tooltip样式 */
+:deep(.custom-tooltip) {
+  background: white !important;
+  border: 1px solid rgba(64, 158, 255, 0.2) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15) !important;
+  padding: 12px 16px !important;
+  font-size: 13px !important;
+  line-height: 1.5 !important;
+  max-width: 300px !important;
+  white-space: pre-line !important;
+}
+
+:deep(.custom-tooltip .el-popper__arrow::before) {
+  background: white !important;
+  border: 1px solid rgba(64, 158, 255, 0.2) !important;
+}
+
+/* 上传表格样式 */
+.upload-table-container {
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+/* 上传进度样式 */
+.overall-progress-container {
+  margin-bottom: 20px;
+  padding: 16px;
+  background: linear-gradient(135deg, #f8f9fa, #e9ecef);
+  border-radius: 8px;
+  border: 1px solid #dee2e6;
+}
+
+.progress-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.progress-title {
+  font-weight: 600;
+  color: #495057;
+  font-size: 14px;
+}
+
+.progress-stats {
+  font-size: 12px;
+  color: #6c757d;
+  font-weight: 500;
+}
+
+.overall-progress {
+  margin-bottom: 8px;
+}
+
+.upload-stats {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: #6c757d;
+}
+
+.upload-speed, .time-remaining {
+  font-weight: 500;
+}
+
+/* 文件状态样式 */
+.file-status-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.status-waiting, .status-uploading, .status-success, .status-error, .status-ready, .status-cancelled {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.status-waiting {
+  color: #909399;
+}
+
+.status-uploading {
+  color: #409EFF;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.status-success {
+  color: #67C23A;
+}
+
+.status-error {
+  color: #F56C6C;
+}
+
+.status-ready {
+  color: #606266;
+}
+
+.status-cancelled {
+  color: #909399;
+}
+
+.status-icon {
+  font-size: 16px;
+}
+
+.status-icon.success {
+  color: #67C23A;
+}
+
+.status-icon.error {
+  color: #F56C6C;
+}
+
+.status-icon.cancelled {
+  color: #909399;
+}
+
+.status-text {
+  font-size: 10px;
+  margin-top: 2px;
+}
+
+.error-info-icon {
+  font-size: 14px;
+  color: #F56C6C;
+  margin-left: 4px;
+  cursor: help;
+  transition: all 0.3s ease;
+}
+
+.error-info-icon:hover {
+  color: #F78989;
+  transform: scale(1.2);
+}
+
+/* 文件操作按钮 */
+.file-actions {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+/* 对话框底部样式 */
+.dialog-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+}
+
+.footer-left, .footer-right {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.upload-info-table {
+  border-radius: 12px;
+  overflow: hidden;
+  border: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+.upload-info-table .el-table__header {
+  background: linear-gradient(135deg, #409EFF, #67C23A);
+}
+
+.upload-info-table .el-table__header th {
+  background: transparent;
+  color: white;
+  font-weight: 700;
+  border-bottom: none;
+  padding: 18px 12px;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.upload-info-table .el-table__body tr {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.upload-info-table .el-table__body tr:hover {
+  background: linear-gradient(135deg, rgba(64, 158, 255, 0.06), rgba(103, 194, 58, 0.06));
+  transform: translateY(-1px);
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+}
+
+.upload-info-table .el-table__body td {
+  padding: 16px 12px;
+  border-bottom: 1px solid rgba(64, 158, 255, 0.1);
+  vertical-align: middle;
+}
+
+.table-thumbnail {
+  width: 64px;
+  height: 64px;
+  border-radius: 12px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #f8f9fa, #e9ecef);
+  border: 3px solid transparent;
+  background-clip: padding-box;
+  position: relative;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.table-thumbnail::before {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: -3px;
+  right: -3px;
+  bottom: -3px;
+  background: linear-gradient(135deg, #409EFF, #67C23A);
+  border-radius: 12px;
+  z-index: -1;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.table-thumbnail:hover::before {
+  opacity: 1;
+}
+
+.table-thumbnail:hover {
+  transform: scale(1.08) rotate(2deg);
+  box-shadow: 0 8px 20px rgba(64, 158, 255, 0.3);
+}
+
+.table-thumbnail img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  border-radius: 8px;
+}
+
+.table-thumbnail:hover img {
+  transform: scale(1.1);
+}
+
+.file-name-cell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.file-icon {
+  color: #409EFF;
+  font-size: 20px;
+  transition: all 0.3s ease;
+  padding: 8px;
+  border-radius: 8px;
+  background: rgba(64, 158, 255, 0.1);
+}
+
+.file-name-cell:hover .file-icon {
+  color: white;
+  background: linear-gradient(135deg, #409EFF, #67C23A);
+  transform: rotate(10deg) scale(1.1);
+}
+
+.file-size {
+  font-weight: 700;
+  color: white;
+  background: linear-gradient(135deg, #409EFF, #67C23A);
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  box-shadow: 0 2px 6px rgba(64, 158, 255, 0.3);
+}
+
+.time-text {
+  font-size: 12px;
+  color: #606266;
+  line-height: 1.4;
+  font-weight: 600;
+  background: rgba(64, 158, 255, 0.05);
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+
+.photo-time-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.time-source-tag {
+  font-size: 10px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+/* EXIF信息显示样式（保留用于其他地方） */
+.exif-info-container {
+  max-height: 300px;
+  overflow-y: auto;
+  border: 1px solid #DCDFE6;
+  border-radius: 8px;
+  background: #FAFAFA;
+}
+
+.exif-info-item {
+  padding: 12px;
+  border-bottom: 1px solid #EBEEF5;
+}
+
+.exif-info-item:last-child {
+  border-bottom: none;
+}
+
+.file-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-weight: 600;
+  color: #303133;
+}
+
+.file-name {
+  font-size: 14px;
+}
+
+.time-info {
+  margin-bottom: 8px;
+}
+
+.time-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+  font-size: 13px;
+}
+
+.time-row.highlight {
+  background: rgba(64, 158, 255, 0.05);
+  padding: 4px 8px;
+  border-radius: 4px;
+  border-left: 3px solid #409EFF;
+}
+
+.time-label {
+  color: #606266;
+  min-width: 100px;
+}
+
+.time-value {
+  color: #303133;
+  font-weight: 500;
+}
+
+.exif-details {
+  font-size: 12px;
+  color: #909399;
+  background: white;
+  padding: 8px;
+  border-radius: 4px;
+  white-space: pre-line;
 }
 
 /* 批量操作按钮区域 */
@@ -2736,9 +4516,7 @@ onUnmounted(() => {
 }
 
 .unified-photo-card:hover {
-  transform: translateY(-6px);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.15);
-  border-color: rgba(64, 158, 255, 0.2);
+  transform: scale(1.02);
 }
 
 .unified-photo-card.selected {
@@ -2846,8 +4624,7 @@ onUnmounted(() => {
 }
 
 .unified-photo-card:hover .photo-image {
-  transform: scale(1.1);
-  filter: brightness(1.05) contrast(1.05);
+  transform: scale(1.05);
 }
 
 /* 卡片整体悬浮效果 */
@@ -2858,29 +4635,9 @@ onUnmounted(() => {
   position: relative;
 }
 
-.unified-photo-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.15);
-}
+/* 已在上方定义，移除重复 */
 
-.unified-photo-card::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.05));
-  opacity: 0;
-  transition: opacity 0.3s ease;
-  pointer-events: none;
-  z-index: 1;
-  border-radius: 12px;
-}
-
-.unified-photo-card:hover::before {
-  opacity: 1;
-}
+/* 移除复杂的高光层效果 */
 
 /* 悬浮遮罩层 */
 .photo-overlay {
@@ -2890,21 +4647,17 @@ onUnmounted(() => {
   right: 0;
   bottom: 0;
   background: linear-gradient(
-    135deg,
-    rgba(0, 0, 0, 0.7) 0%,
-    rgba(0, 0, 0, 0.3) 30%,
-    rgba(0, 0, 0, 0.1) 50%,
-    rgba(0, 0, 0, 0.3) 70%,
-    rgba(0, 0, 0, 0.8) 100%
+    to bottom,
+    rgba(0, 0, 0, 0.3) 0%,
+    rgba(0, 0, 0, 0.6) 100%
   );
   opacity: 0;
-  transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  transition: all 0.3s ease;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   padding: 16px;
   border-radius: 12px;
-  backdrop-filter: blur(2px);
   z-index: 5;
   overflow: visible;
   pointer-events: none; /* 让遮罩层不阻挡点击事件 */
@@ -2912,7 +4665,6 @@ onUnmounted(() => {
 
 .unified-photo-card:hover .photo-overlay {
   opacity: 1;
-  backdrop-filter: blur(4px);
   z-index: 20; /* 悬浮时提升层级 */
 }
 
@@ -2925,8 +4677,9 @@ onUnmounted(() => {
 .overlay-top {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: center; /* 改为center确保垂直居中对齐 */
   gap: 12px;
+  min-height: 28px; /* 确保有足够的高度 */
 }
 
 /* 选择框 - 简化为纯图标，与收藏按钮尺寸匹配 */
@@ -2952,32 +4705,45 @@ onUnmounted(() => {
 
 /* Element Plus 复选框样式覆盖 - 填充式设计，与收藏按钮匹配 */
 .photo-checkbox :deep(.el-checkbox) {
-  margin: 0;
-  padding: 0;
+  margin: 0 !important;
+  padding: 0 !important;
   width: 28px;
   height: 28px;
   display: flex;
   align-items: center;
   justify-content: center;
+  line-height: 1;
 }
 
 .photo-checkbox :deep(.el-checkbox__input) {
-  margin: 0;
-  padding: 0;
+  margin: 0 !important;
+  padding: 0 !important;
   width: 28px;
   height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.photo-checkbox :deep(.el-checkbox__label) {
+  display: none !important;
 }
 
 /* 未选中状态：透明背景 + 白色边框 */
 .photo-checkbox :deep(.el-checkbox__inner) {
-  width: 28px;
-  height: 28px;
-  border: 2px solid rgba(255, 255, 255, 0.9);
-  border-radius: 6px;
-  background: transparent;
-  transition: all 0.3s ease;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
-  position: relative;
+  width: 28px !important;
+  height: 28px !important;
+  border: 2px solid rgba(255, 255, 255, 0.9) !important;
+  border-radius: 6px !important;
+  background: transparent !important;
+  transition: all 0.3s ease !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2) !important;
+  position: relative !important;
+  margin: 0 !important;
+  top: 0 !important;
+  left: 0 !important;
+  transform: none !important;
 }
 
 /* 选中状态：纯色填充，无对号 */
@@ -3028,6 +4794,10 @@ onUnmounted(() => {
   color: rgba(255, 255, 255, 0.9);
   transition: all 0.3s ease;
   filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5));
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 /* 已收藏状态 - 简约风格 */
@@ -3320,11 +5090,11 @@ onUnmounted(() => {
 }
 
 :deep(.PhotoConsumer img) {
-  transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: transform 0.3s ease;
 }
 
 .unified-photo-card:hover :deep(.PhotoConsumer img) {
-  transform: scale(1.08);
+  transform: scale(1.05);
 }
 
 /* 框选功能样式 */
@@ -3682,7 +5452,7 @@ onUnmounted(() => {
 
 /* vue3-photo-preview 样式自定义 */
 :deep(.PhotoView-Portal) {
-  z-index: 9999;
+  z-index: 9999 !important;
 }
 
 :deep(.PhotoView-Backdrop) {
@@ -3886,14 +5656,418 @@ onUnmounted(() => {
   z-index: 15; /* 确保在时间线元素之上 */
 }
 
+/* 重构后的上传对话框样式 */
+.upload-dialog-redesigned {
+  :deep(.el-dialog__body) {
+    padding: 0;
+  }
+}
+
+.upload-container {
+  display: flex;
+  gap: 24px;
+  min-height: 500px;
+}
+
+.upload-left-panel {
+  flex: 1;
+  min-width: 400px;
+  padding: 24px;
+  background: #f8f9fa;
+  border-radius: 12px;
+}
+
+.upload-right-panel {
+  flex: 1.5;
+  min-width: 500px;
+  padding: 24px;
+}
+
+.section-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #303133;
+  margin-bottom: 16px;
+  background: linear-gradient(135deg, #409EFF, #67C23A);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.upload-section {
+  margin-bottom: 24px;
+}
+
+.upload-dragger-redesigned {
+  :deep(.el-upload-dragger) {
+    width: 100%;
+    height: 200px;
+    border: 2px dashed #409EFF;
+    border-radius: 12px;
+    background: white;
+    transition: all 0.3s ease;
+  }
+
+  :deep(.el-upload-dragger:hover) {
+    border-color: #67C23A;
+    background: linear-gradient(135deg, rgba(64, 158, 255, 0.05), rgba(103, 194, 58, 0.05));
+  }
+}
+
+.upload-content-redesigned {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 20px;
+}
+
+.upload-icon-large {
+  font-size: 48px;
+  color: #409EFF;
+  margin-bottom: 16px;
+}
+
+.upload-text-redesigned {
+  text-align: center;
+}
+
+.upload-title-large {
+  font-size: 18px;
+  font-weight: 600;
+  color: #303133;
+  margin: 0 0 8px 0;
+}
+
+.upload-hint-detailed {
+  font-size: 14px;
+  color: #909399;
+  margin: 4px 0;
+}
+
+.batch-settings-section {
+  margin-bottom: 24px;
+}
+
+.settings-form {
+  background: white;
+  padding: 20px;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.form-row {
+  margin-bottom: 16px;
+}
+
+.form-label {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+  color: #606266;
+  margin-bottom: 8px;
+}
+
+.form-input {
+  width: 100%;
+}
+
+.upload-progress-section {
+  background: white;
+  padding: 20px;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.progress-overview {
+  margin-top: 16px;
+}
+
+.main-progress {
+  margin-bottom: 12px;
+}
+
+.progress-stats {
+  display: flex;
+  gap: 16px;
+  font-size: 14px;
+}
+
+.stat-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #606266;
+}
+
+.file-list-section {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+  padding: 12px 0;
+}
+
+.section-header .section-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: #303133;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.section-header .header-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.file-table-container {
+  flex: 1;
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  overflow: hidden;
+}
+
+.file-table-redesigned {
+  :deep(.el-table__header) {
+    background: linear-gradient(135deg, #409EFF, #67C23A);
+  }
+
+  :deep(.el-table__header th) {
+    background: transparent;
+    color: white;
+    font-weight: 600;
+  }
+}
+
+.file-preview-redesigned {
+  width: 50px;
+  height: 50px;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.preview-image-redesigned {
+  width: 100%;
+  height: 100%;
+}
+
+.preview-error-redesigned {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f5f7fa;
+  color: #909399;
+}
+
+.file-name-redesigned {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.name-text {
+  font-weight: 500;
+  color: #303133;
+}
+
+.size-text {
+  font-size: 12px;
+  color: #909399;
+}
+
+.time-info-redesigned {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.time-row {
+  display: flex;
+  gap: 4px;
+}
+
+.time-label {
+  color: #909399;
+  min-width: 30px;
+}
+
+.time-value {
+  color: #303133;
+}
+
+.time-placeholder {
+  color: #C0C4CC;
+  font-style: italic;
+}
+
+.status-redesigned {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: center;
+}
+
+.file-progress {
+  width: 100%;
+  margin-top: 4px;
+}
+
+.file-actions-redesigned {
+  display: flex;
+  gap: 4px;
+}
+
+.empty-file-list {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.dialog-footer-redesigned {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 24px;
+  background: #f8f9fa;
+  border-top: 1px solid #e4e7ed;
+}
+
+.footer-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.footer-right {
+  display: flex;
+  gap: 12px;
+}
+
+.upload-status-text {
+  font-size: 14px;
+  color: #606266;
+}
+
+/* 编辑照片对话框样式 */
+.edit-photo-dialog-redesigned {
+  :deep(.el-dialog__body) {
+    padding: 0;
+  }
+}
+
+.edit-photo-container {
+  display: flex;
+  gap: 24px;
+  min-height: 400px;
+}
+
+.photo-preview-section {
+  flex: 1;
+  min-width: 250px;
+  background: #f8f9fa;
+  border-radius: 12px;
+  padding: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.preview-wrapper {
+  width: 100%;
+  max-width: 300px;
+  aspect-ratio: 1;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+}
+
+.preview-image {
+  width: 100%;
+  height: 100%;
+}
+
+.preview-error {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: white;
+  color: #909399;
+  gap: 8px;
+}
+
+.edit-form-section {
+  flex: 1.5;
+  min-width: 350px;
+  padding: 24px;
+}
+
+.edit-form {
+  background: white;
+  padding: 24px;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.time-hint {
+  margin-top: 8px;
+}
+
 /* 移动端适配 */
 @media (max-width: 768px) {
+  .upload-container {
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .upload-left-panel,
+  .upload-right-panel {
+    min-width: auto;
+    padding: 16px;
+  }
+
+  .edit-photo-container {
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .photo-preview-section,
+  .edit-form-section {
+    min-width: auto;
+    padding: 16px;
+  }
+
+  .preview-wrapper {
+    max-width: 200px;
+  }
+
   .unified-photo-card {
     margin-bottom: 12px;
   }
 
   .photo-image {
-    height: 180px; /* 移动端调整高度 */
+    height: 180px;
   }
 
   .unified-photo-card.timeline-variant .photo-image {
@@ -4403,6 +6577,1779 @@ onUnmounted(() => {
 .selected-tags .el-tag {
   border-radius: 12px;
   font-weight: 500;
+}
+
+/* 移动端响应式样式 */
+@media (max-width: 768px) {
+  /* 上传对话框移动端适配 */
+  .upload-table-container {
+    overflow-x: auto;
+  }
+
+  .upload-info-table {
+    min-width: 600px;
+  }
+
+  .upload-info-table .el-table__header th,
+  .upload-info-table .el-table__body td {
+    padding: 8px 4px;
+    font-size: 12px;
+  }
+
+  .table-thumbnail {
+    width: 40px;
+    height: 40px;
+  }
+
+  .file-name-cell {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
+  .file-name-cell span {
+    font-size: 11px;
+    line-height: 1.2;
+  }
+
+  .time-text {
+    font-size: 10px;
+  }
+
+  .time-source-tag {
+    font-size: 8px;
+    padding: 1px 4px;
+  }
+
+  .photo-time-cell {
+    gap: 2px;
+  }
+
+  /* 对话框宽度调整 */
+  .el-dialog {
+    width: 95% !important;
+    margin: 5vh auto;
+  }
+
+  .el-dialog__body {
+    padding: 15px;
+  }
+
+  /* 表格列宽调整 */
+  .upload-info-table .el-table__cell:nth-child(1) { /* 预览列 */
+    width: 60px;
+  }
+
+  .upload-info-table .el-table__cell:nth-child(2) { /* 文件名列 */
+    min-width: 120px;
+  }
+
+  .upload-info-table .el-table__cell:nth-child(3) { /* 大小列 */
+    width: 60px;
+  }
+
+  .upload-info-table .el-table__cell:nth-child(4) { /* 文件修改时间列 */
+    width: 100px;
+  }
+
+  .upload-info-table .el-table__cell:nth-child(5) { /* 识别拍摄时间列 */
+    width: 100px;
+  }
+
+  .upload-info-table .el-table__cell:nth-child(6) { /* 操作列 */
+    width: 60px;
+  }
+}
+
+/* 简化上传对话框样式 */
+.upload-dialog-simplified {
+  border-radius: 16px;
+  overflow: hidden;
+
+  /* 响应式调整 */
+  @media (max-width: 768px) {
+    width: 95% !important;
+    margin: 0 auto;
+
+    .el-dialog__body {
+      padding: 15px;
+    }
+  }
+}
+
+.upload-container-simplified {
+  padding: 0;
+}
+
+.file-list-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  padding: 20px 24px;
+  background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+  border-radius: 12px;
+}
+
+.file-list-header .section-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: #303133;
+  background: linear-gradient(135deg, #409EFF, #67C23A);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.file-list-header .header-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.upload-progress-section {
+  margin-bottom: 20px;
+  padding: 16px;
+  background: white;
+  border-radius: 12px;
+  border: 1px solid #e4e7ed;
+}
+
+.main-progress {
+  margin-bottom: 12px;
+}
+
+.progress-stats {
+  display: flex;
+  gap: 16px;
+  justify-content: center;
+}
+
+.stat-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+  color: #606266;
+}
+
+.file-table-simplified {
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+
+  /* 响应式调整 */
+  @media (max-width: 768px) {
+    .el-table__body td {
+      padding: 8px 4px;
+      font-size: 12px;
+    }
+
+    .description-input {
+      .el-textarea__inner {
+        font-size: 12px;
+      }
+    }
+
+    .tags-select {
+      .el-input__inner {
+        font-size: 12px;
+      }
+    }
+  }
+}
+
+.file-table-simplified .file-preview {
+  width: 50px;
+  height: 50px;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.file-table-simplified .preview-image {
+  width: 100%;
+  height: 100%;
+}
+
+.file-table-simplified .preview-error {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f5f7fa;
+  color: #909399;
+}
+
+.file-table-simplified .file-name {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.file-table-simplified .name-text {
+  font-weight: 500;
+  color: #303133;
+}
+
+.file-table-simplified .size-text {
+  font-size: 12px;
+  color: #909399;
+}
+
+.file-table-simplified .description-input {
+  width: 100%;
+}
+
+.file-table-simplified .tags-select {
+  width: 100%;
+}
+
+.file-table-simplified .time-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.file-table-simplified .time-row {
+  display: flex;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.file-table-simplified .time-label {
+  color: #909399;
+  font-weight: 500;
+}
+
+.file-table-simplified .time-value {
+  color: #303133;
+}
+
+.file-table-simplified .time-placeholder {
+  color: #C0C4CC;
+  font-style: italic;
+}
+
+.file-table-simplified .status {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+}
+
+.file-table-simplified .file-progress {
+  width: 100%;
+}
+
+.file-table-simplified .file-actions {
+  display: flex;
+  gap: 4px;
+  justify-content: center;
+}
+
+.empty-file-list {
+  padding: 40px;
+  text-align: center;
+}
+
+/* 编辑照片对话框样式 */
+.edit-photo-dialog-simplified {
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.edit-photo-container-simplified {
+  padding: 0;
+}
+
+.photo-header {
+  display: flex;
+  gap: 16px;
+  padding: 20px;
+  background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+  border-radius: 12px;
+  margin-bottom: 20px;
+}
+
+.photo-thumbnail {
+  width: 80px;
+  height: 80px;
+  border-radius: 12px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.thumbnail-image {
+  width: 100%;
+  height: 100%;
+}
+
+.thumbnail-error {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f5f7fa;
+  color: #909399;
+}
+
+.photo-basic-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.photo-title {
+  margin: 0 0 8px 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: #303133;
+}
+
+.photo-meta {
+  margin: 0;
+  display: flex;
+  gap: 16px;
+  font-size: 14px;
+  color: #909399;
+}
+
+.edit-form-simplified {
+  padding: 0 20px 20px 20px;
+}
+
+.time-input-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  .time-picker-input {
+    flex: 1;
+
+    .el-input__inner {
+      font-weight: 500;
+      color: #303133;
+    }
+  }
+
+  .reset-time-btn {
+    flex-shrink: 0;
+    padding: 8px 12px;
+    font-size: 12px;
+    border-radius: 6px;
+    background: linear-gradient(135deg, #409EFF, #67C23A);
+    color: white;
+    border: none;
+    transition: all 0.3s ease;
+
+    &:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(64, 158, 255, 0.3);
+    }
+  }
+}
+
+.time-display-input {
+  cursor: pointer;
+}
+
+.edit-time-btn,
+.reset-time-btn {
+  padding: 0;
+  margin: 0 4px;
+  border: none;
+  background: none;
+  color: #409EFF;
+}
+
+.edit-time-btn:hover,
+.reset-time-btn:hover {
+  color: #66b1ff;
+}
+
+.time-hint {
+  margin-top: 8px;
+  line-height: 1.4;
+}
+
+.time-hint .el-text {
+  display: block;
+  margin-bottom: 4px;
+}
+
+/* 超小屏幕适配 */
+@media (max-width: 480px) {
+  .upload-info-table {
+    min-width: 500px;
+  }
+
+  .upload-info-table .el-table__header th,
+  .upload-info-table .el-table__body td {
+    padding: 6px 2px;
+    font-size: 11px;
+  }
+
+  .table-thumbnail {
+    width: 35px;
+    height: 35px;
+  }
+
+  .file-name-cell span {
+    font-size: 10px;
+  }
+
+  .time-text {
+    font-size: 9px;
+  }
+
+  .file-size {
+    font-size: 10px;
+  }
+
+  .el-button.is-circle {
+    width: 28px;
+    height: 28px;
+  }
+
+  .el-button.is-circle .el-icon {
+    font-size: 12px;
+  }
+
+  .time-input-group {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+}
+
+/* ===== 增强版上传对话框样式 ===== */
+.upload-dialog-enhanced {
+  .el-dialog__header {
+    background: linear-gradient(135deg, #409EFF 0%, #67C23A 100%);
+    color: white;
+    padding: 20px 24px;
+    border-radius: 12px 12px 0 0;
+  }
+
+  .el-dialog__title {
+    font-size: 18px;
+    font-weight: 600;
+  }
+
+  .el-dialog__body {
+    padding: 0;
+  }
+
+  .el-dialog__footer {
+    padding: 20px 24px;
+    background: #f8f9fa;
+    border-radius: 0 0 12px 12px;
+  }
+}
+
+.upload-container-enhanced {
+  padding: 0;
+}
+
+.upload-header-section {
+  background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+  padding: 24px;
+  border-bottom: 1px solid #e4e7ed;
+}
+
+.header-content {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+}
+
+.section-info {
+  flex: 1;
+}
+
+.section-title {
+  margin: 0 0 8px 0;
+  font-size: 20px;
+  font-weight: 600;
+  color: #303133;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  .title-icon {
+    color: #409EFF;
+    font-size: 22px;
+  }
+
+  .file-count {
+    font-size: 14px;
+    color: #67C23A;
+    font-weight: 500;
+  }
+}
+
+.section-subtitle {
+  margin: 0;
+  font-size: 14px;
+  color: #909399;
+  line-height: 1.5;
+}
+
+.header-actions {
+  display: flex;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.action-btn {
+  border-radius: 8px;
+  font-weight: 500;
+  transition: all 0.3s ease;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+  }
+
+  &.primary-btn {
+    background: linear-gradient(135deg, #409EFF, #67C23A);
+    border: none;
+  }
+
+  &.danger-btn {
+    background: linear-gradient(135deg, #F56C6C, #E6A23C);
+    border: none;
+  }
+}
+
+/* 上传进度区域增强 */
+.upload-progress-section-enhanced {
+  padding: 20px 24px;
+  background: linear-gradient(135deg, #f0f9ff 0%, #f0fff4 100%);
+  border-bottom: 1px solid #e4e7ed;
+}
+
+.progress-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.progress-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: #303133;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  .progress-icon {
+    color: #409EFF;
+  }
+}
+
+.progress-percentage {
+  font-size: 24px;
+  font-weight: 700;
+  color: #67C23A;
+}
+
+.main-progress-enhanced {
+  margin-bottom: 16px;
+
+  .el-progress-bar__outer {
+    background: rgba(255, 255, 255, 0.8);
+    border-radius: 10px;
+  }
+
+  .el-progress-bar__inner {
+    background: linear-gradient(90deg, #409EFF 0%, #67C23A 100%);
+    border-radius: 10px;
+  }
+}
+
+.progress-stats-enhanced {
+  display: flex;
+  justify-content: space-around;
+  gap: 16px;
+}
+
+.stat-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 12px;
+  background: rgba(255, 255, 255, 0.8);
+  border-radius: 8px;
+  flex: 1;
+  transition: all 0.3s ease;
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  }
+
+  &.success {
+    border-left: 4px solid #67C23A;
+  }
+
+  &.error {
+    border-left: 4px solid #F56C6C;
+  }
+
+  &.pending {
+    border-left: 4px solid #E6A23C;
+  }
+
+  .el-icon {
+    font-size: 18px;
+  }
+
+  .stat-label {
+    font-size: 12px;
+    color: #909399;
+    font-weight: 500;
+  }
+
+  .stat-value {
+    font-size: 16px;
+    font-weight: 600;
+    color: #303133;
+  }
+}
+
+/* 文件表格增强 */
+.file-table-container-enhanced {
+  padding: 0 24px 24px 24px;
+}
+
+.file-table-enhanced {
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+
+  .el-table__header {
+    background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+  }
+
+  .el-table__row {
+    &:hover {
+      background: linear-gradient(135deg, #f0f9ff 0%, #f0fff4 100%);
+    }
+  }
+}
+
+.file-preview-enhanced {
+  position: relative;
+  width: 60px;
+  height: 60px;
+  border-radius: 8px;
+  overflow: hidden;
+  transition: all 0.3s ease;
+
+  &:hover {
+    transform: scale(1.05);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+
+    .preview-overlay-simple {
+      opacity: 1;
+    }
+  }
+}
+
+.preview-image-enhanced {
+  width: 100%;
+  height: 100%;
+  border-radius: 8px;
+}
+
+.preview-error-enhanced {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #f5f7fa;
+  color: #909399;
+  font-size: 12px;
+  gap: 4px;
+}
+
+/* 简化的预览覆盖层样式 */
+.preview-overlay-simple {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: all 0.3s ease;
+  border-radius: 8px;
+}
+
+.preview-icon-simple {
+  font-size: 18px;
+  color: white;
+  text-align: center;
+  line-height: 1;
+}
+
+.file-info-enhanced {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.file-name-enhanced {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  .name-text {
+    font-weight: 500;
+    color: #303133;
+    flex: 1;
+  }
+
+  .exif-tag {
+    font-size: 10px;
+    padding: 2px 6px;
+  }
+}
+
+.file-meta {
+  display: flex;
+  gap: 12px;
+  font-size: 12px;
+
+  .size-text {
+    color: #67C23A;
+    font-weight: 500;
+  }
+
+  .type-text {
+    color: #409EFF;
+    font-weight: 500;
+  }
+}
+
+.description-input-enhanced {
+  .el-textarea__inner {
+    border-radius: 8px;
+    transition: all 0.3s ease;
+
+    &:focus {
+      box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.2);
+    }
+  }
+}
+
+.tags-select-enhanced {
+  .el-input__wrapper {
+    border-radius: 8px;
+    transition: all 0.3s ease;
+
+    &:hover {
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    }
+
+    &.is-focus {
+      box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.2);
+    }
+  }
+}
+
+.category-option-enhanced {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+
+  .category-color-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .category-name {
+    flex: 1;
+    font-weight: 500;
+  }
+}
+
+.time-info-enhanced {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.time-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  transition: all 0.3s ease;
+
+  &.primary {
+    background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+  }
+
+  &.secondary {
+    background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+  }
+
+  .time-icon {
+    color: #409EFF;
+    font-size: 14px;
+  }
+
+  .time-content {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .time-label {
+    font-size: 10px;
+    color: #909399;
+    font-weight: 500;
+  }
+
+  .time-value {
+    font-size: 12px;
+    color: #303133;
+    font-weight: 500;
+  }
+
+  .time-placeholder {
+    font-size: 12px;
+    color: #C0C4CC;
+    font-style: italic;
+  }
+}
+
+.status-enhanced {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+}
+
+.status-tag {
+  font-weight: 500;
+  border-radius: 6px;
+  transition: all 0.3s ease;
+
+  &.uploading {
+    animation: pulse 2s infinite;
+  }
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.7; }
+}
+
+.file-progress-enhanced {
+  width: 100%;
+  margin-top: 4px;
+
+  .el-progress-bar__outer {
+    background: rgba(255, 255, 255, 0.8);
+    border-radius: 6px;
+  }
+
+  .el-progress-bar__inner {
+    background: linear-gradient(90deg, #E6A23C 0%, #67C23A 100%);
+    border-radius: 6px;
+  }
+}
+
+.file-actions-enhanced {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+
+.action-btn {
+  transition: all 0.3s ease;
+
+  &:hover {
+    transform: translateY(-2px);
+  }
+
+  &.retry-btn:hover {
+    box-shadow: 0 4px 12px rgba(230, 162, 60, 0.3);
+  }
+
+  &.delete-btn:hover {
+    box-shadow: 0 4px 12px rgba(245, 108, 108, 0.3);
+  }
+}
+
+/* 空状态增强 */
+.empty-file-list-enhanced {
+  padding: 60px 24px;
+  text-align: center;
+}
+
+.empty-image {
+  width: 100px;
+  height: 100px;
+  margin: 0 auto 20px;
+  background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  .empty-icon {
+    font-size: 40px;
+    color: #409EFF;
+  }
+}
+
+.empty-description {
+  margin-bottom: 24px;
+
+  h4 {
+    margin: 0 0 8px 0;
+    font-size: 18px;
+    color: #303133;
+  }
+
+  p {
+    margin: 0;
+    font-size: 14px;
+    color: #909399;
+  }
+}
+
+.empty-action-btn {
+  background: linear-gradient(135deg, #409EFF, #67C23A);
+  border: none;
+  border-radius: 8px;
+  padding: 12px 24px;
+  font-weight: 500;
+  transition: all 0.3s ease;
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(64, 158, 255, 0.3);
+  }
+}
+
+/* 对话框底部增强 */
+.dialog-footer-enhanced {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+  padding: 0;
+}
+
+/* 底部按钮居中样式 */
+.footer-center {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+}
+
+.footer-left {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+}
+
+.upload-status-info {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  .status-text {
+    font-size: 14px;
+    color: #303133;
+    font-weight: 500;
+  }
+
+  .status-details {
+    display: flex;
+    gap: 16px;
+
+    .detail-item {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      color: #909399;
+
+      .el-icon {
+        font-size: 14px;
+      }
+    }
+  }
+}
+
+.footer-right {
+  display: flex;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.cancel-btn,
+.close-btn,
+.upload-btn {
+  border-radius: 8px;
+  font-weight: 500;
+  transition: all 0.3s ease;
+  min-width: 120px;
+
+  &:hover {
+    transform: translateY(-2px);
+  }
+}
+
+.upload-btn {
+  background: linear-gradient(135deg, #409EFF, #67C23A);
+  border: none;
+
+  &:hover {
+    box-shadow: 0 8px 20px rgba(64, 158, 255, 0.3);
+  }
+
+  .rotating {
+    animation: rotate 1s linear infinite;
+  }
+}
+
+@keyframes rotate {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* ===== 增强版编辑对话框样式 ===== */
+.edit-photo-dialog-enhanced {
+  .el-dialog__header {
+    background: linear-gradient(135deg, #409EFF 0%, #67C23A 100%);
+    color: white;
+    padding: 20px 24px;
+    border-radius: 12px 12px 0 0;
+  }
+
+  .el-dialog__title {
+    font-size: 18px;
+    font-weight: 600;
+  }
+
+  .el-dialog__body {
+    padding: 0;
+  }
+
+  .el-dialog__footer {
+    padding: 20px 24px;
+    background: #f8f9fa;
+    border-radius: 0 0 12px 12px;
+  }
+}
+
+.edit-photo-container-enhanced {
+  padding: 0;
+}
+
+/* 照片预览区域增强 - 参考相册预览卡片样式 */
+.photo-header-enhanced {
+  position: relative;
+  background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  padding: 0;
+  border-bottom: 1px solid #e4e7ed;
+  min-height: 200px;
+  border-radius: 12px 12px 0 0;
+  overflow: hidden;
+}
+
+.photo-container-edit {
+  position: relative;
+  width: 100%;
+  height: 200px;
+  border-radius: 12px 12px 0 0;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.photo-image-edit {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.3s ease;
+}
+
+.photo-container-edit:hover .photo-image-edit {
+  transform: scale(1.05);
+}
+
+.photo-overlay-edit {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.3) 0%,
+    rgba(0, 0, 0, 0.6) 100%
+  );
+  opacity: 0;
+  transition: all 0.3s ease;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 16px;
+  border-radius: 12px 12px 0 0;
+  pointer-events: none;
+}
+
+.photo-container-edit:hover .photo-overlay-edit {
+  opacity: 1;
+}
+
+.photo-details-edit {
+  display: flex;
+  flex-direction: row;
+  gap: 16px;
+  align-items: center;
+  justify-content: center;
+}
+
+.detail-item-edit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #E8E8E8;
+  font-size: 12px;
+  font-weight: 500;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  letter-spacing: 0.3px;
+
+  .el-icon {
+    font-size: 14px;
+    opacity: 0.9;
+  }
+}
+
+.photo-header-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.3);
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-start;
+  padding: 24px;
+}
+
+.photo-preview-click-area {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  cursor: pointer;
+  transition: all 0.3s ease;
+
+  &:hover {
+    .preview-overlay-simple {
+      opacity: 1;
+    }
+  }
+}
+
+/* 这些样式已经不再需要，因为我们现在使用背景图片方式 */
+
+/* 编辑对话框中的简化预览覆盖层样式 */
+.preview-overlay-simple {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: all 0.3s ease;
+  pointer-events: none; /* 让点击事件穿透到PhotoConsumer */
+  border-radius: 12px;
+}
+
+.preview-content-simple {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.preview-icon-simple {
+  font-size: 24px;
+  color: white;
+  text-align: center;
+  line-height: 1;
+}
+
+.preview-text-simple {
+  color: white;
+  font-size: 12px;
+  font-weight: 500;
+  text-align: center;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.photo-info-section {
+  width: 320px;
+  max-width: 40%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 12px;
+  position: relative;
+  z-index: 2;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+}
+
+.photo-title-enhanced {
+  margin: 0 0 16px 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: #303133;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 2px solid rgba(64, 158, 255, 0.2);
+
+  .title-icon {
+    color: #409EFF;
+    font-size: 20px;
+  }
+}
+
+.photo-meta-enhanced {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.meta-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(64, 158, 255, 0.1);
+  transition: all 0.3s ease;
+
+  &:last-child {
+    border-bottom: none;
+  }
+
+  &:hover {
+    background: rgba(64, 158, 255, 0.05);
+    border-radius: 6px;
+    padding: 10px 8px;
+    margin: 0 -8px;
+  }
+
+  .meta-label {
+    font-size: 12px;
+    color: #909399;
+    font-weight: 500;
+    min-width: 70px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .meta-value {
+    font-size: 14px;
+    color: #303133;
+    font-weight: 500;
+    flex: 1;
+  }
+}
+
+/* 表单增强 */
+.edit-form-enhanced {
+  padding: 24px;
+}
+
+.form-item-enhanced {
+  margin-bottom: 24px;
+
+  .el-form-item__label {
+    font-weight: 600;
+    color: #303133;
+    font-size: 14px;
+  }
+
+  .el-form-item__content {
+    margin-top: 8px;
+  }
+}
+
+.input-enhanced {
+  .el-input__wrapper {
+    border-radius: 8px;
+    transition: all 0.3s ease;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+
+    &:hover {
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    }
+
+    &.is-focus {
+      box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.2);
+    }
+  }
+
+  .el-input__inner {
+    font-size: 16px;
+    font-weight: 500;
+  }
+}
+
+.textarea-enhanced {
+  .el-textarea__inner {
+    border-radius: 8px;
+    transition: all 0.3s ease;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+    font-size: 14px;
+    line-height: 1.6;
+
+    &:hover {
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    }
+
+    &:focus {
+      box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.2);
+    }
+  }
+}
+
+/* 时间选择器增强 */
+.time-form-item {
+  .el-form-item__content {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+}
+
+.time-input-wrapper-enhanced {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.time-picker-enhanced {
+  .el-input__wrapper {
+    border-radius: 8px;
+    transition: all 0.3s ease;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+
+    &:hover {
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    }
+
+    &.is-focus {
+      box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.2);
+    }
+  }
+}
+
+.reset-time-btn-enhanced {
+  border-radius: 8px;
+  font-weight: 500;
+  transition: all 0.3s ease;
+  background: linear-gradient(135deg, #E6A23C, #F56C6C);
+  border: none;
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(230, 162, 60, 0.3);
+  }
+}
+
+.time-hint-enhanced {
+  .el-alert {
+    border-radius: 8px;
+  }
+}
+
+.time-info-enhanced {
+  padding: 12px;
+  background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+  border-radius: 8px;
+  border-left: 4px solid #409EFF;
+
+  .el-text {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 500;
+  }
+}
+
+/* 分类选择器增强 */
+.category-form-item {
+  .el-form-item__content {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+}
+
+.category-select-enhanced {
+  .el-input__wrapper {
+    border-radius: 8px;
+    transition: all 0.3s ease;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+
+    &:hover {
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    }
+
+    &.is-focus {
+      box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.2);
+    }
+  }
+}
+
+.category-option-enhanced {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+
+  .category-color-dot-enhanced {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  }
+
+  .category-name-enhanced {
+    flex: 1;
+    font-weight: 500;
+    color: #303133;
+  }
+
+  .category-desc {
+    font-size: 12px;
+    color: #909399;
+    font-style: italic;
+  }
+}
+
+.category-hint {
+  padding: 8px 12px;
+  background: linear-gradient(135deg, #f0fff4 0%, #f0f9ff 100%);
+  border-radius: 6px;
+  border-left: 3px solid #67C23A;
+
+  .el-text {
+    font-size: 12px;
+  }
+}
+
+/* 编辑对话框底部增强 */
+.edit-footer {
+  .footer-left {
+    flex: 0;
+  }
+
+  .footer-right {
+    flex: 1;
+    justify-content: flex-end;
+  }
+}
+
+/* 编辑对话框底部居中样式 */
+.edit-footer-centered {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 20px;
+  padding: 0;
+}
+
+.delete-photo-btn {
+  background: linear-gradient(135deg, #F56C6C, #E6A23C);
+  border: none;
+  border-radius: 8px;
+  font-weight: 500;
+  transition: all 0.3s ease;
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(245, 108, 108, 0.3);
+  }
+}
+
+.cancel-btn-enhanced,
+.save-btn-enhanced {
+  border-radius: 8px;
+  font-weight: 500;
+  transition: all 0.3s ease;
+  min-width: 120px;
+
+  &:hover {
+    transform: translateY(-2px);
+  }
+}
+
+.save-btn-enhanced {
+  background: linear-gradient(135deg, #409EFF, #67C23A);
+  border: none;
+
+  &:hover {
+    box-shadow: 0 8px 20px rgba(64, 158, 255, 0.3);
+  }
+}
+
+/* 响应式设计 */
+@media (max-width: 768px) {
+  .upload-dialog-enhanced,
+  .edit-photo-dialog-enhanced {
+    width: 95% !important;
+    margin: 0 auto;
+  }
+
+  .header-content {
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .header-actions {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .photo-header-enhanced {
+    min-height: 150px;
+  }
+
+  .photo-header-overlay {
+    justify-content: center;
+    align-items: center;
+    padding: 16px;
+  }
+
+  .photo-info-section {
+    width: 100%;
+    max-width: 100%;
+    align-items: center;
+  }
+
+  .dialog-footer-enhanced {
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .edit-footer-centered {
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .footer-right {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .time-input-wrapper-enhanced {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .file-table-enhanced {
+    font-size: 12px;
+  }
+
+  .action-btn {
+    padding: 8px 12px;
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 480px) {
+  .upload-header-section,
+  .edit-form-enhanced {
+    padding: 16px;
+  }
+
+  .section-title {
+    font-size: 18px;
+  }
+
+  .photo-title-enhanced {
+    font-size: 18px;
+  }
+
+  .file-table-container-enhanced {
+    padding: 0 16px 16px 16px;
+  }
+
+  .upload-progress-section-enhanced {
+    padding: 16px;
+  }
+
+  .progress-stats-enhanced {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .stat-item {
+    flex-direction: row;
+    justify-content: space-between;
+    padding: 8px 12px;
+  }
+}
+
+/* 编辑对话框标题样式 */
+.edit-dialog-header {
+  text-align: center;
+  padding: 8px 0;
+}
+
+.edit-dialog-title {
+  font-size: 20px;
+  font-weight: bold;
+  color: #303133;
+  margin: 0;
+  background: linear-gradient(135deg, #409EFF, #67C23A);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* 时间信息紧凑样式 */
+.time-info-compact {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px;
+  font-size: 11px;
+}
+
+.time-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.time-item .time-icon {
+  font-size: 12px;
+  flex-shrink: 0;
+  color: #909399;
+}
+
+.time-item .time-text {
+  font-size: 11px;
+  color: #409EFF;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.time-item .time-placeholder {
+  font-size: 11px;
+  font-style: italic;
+  color: #909399;
+  line-height: 1.2;
+}
+
+/* 表单标签提示样式 */
+.form-label-with-tooltip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.help-icon {
+  font-size: 14px;
+  color: #909399;
+  cursor: help;
+  transition: all 0.3s ease;
+  opacity: 0.7;
+}
+
+.help-icon:hover {
+  color: #409EFF;
+  opacity: 1;
+  transform: scale(1.1);
+}
+
+/* 确保vue3-photo-preview在对话框之上 */
+:deep(.PhotoSlider) {
+  z-index: 3000 !important; /* 高于Element Plus对话框的z-index */
+}
+
+:deep(.photo-slider) {
+  z-index: 3000 !important;
+}
+
+/* 确保所有可能的vue3-photo-preview相关类都有足够高的z-index */
+:deep(.PhotoView) {
+  z-index: 3000 !important;
+}
+
+:deep(.PhotoView-Slider) {
+  z-index: 3000 !important;
+}
+
+:deep(.PhotoView-PhotoWrap) {
+  z-index: 3000 !important;
+}
+
+/* 全局确保vue3-photo-preview组件在最顶层 */
+:global(.PhotoView-Portal) {
+  z-index: 3000 !important;
+}
+
+:global(.PhotoView) {
+  z-index: 3000 !important;
+}
+
+:global(.PhotoView-Slider) {
+  z-index: 3000 !important;
 }
 
 

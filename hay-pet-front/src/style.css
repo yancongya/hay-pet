@@ -1,3 +1,10 @@
+/* 引入设计令牌和组件预设 */
+@import './styles/design-tokens.css';
+@import './styles/tag-presets.css';
+@import './styles/color-picker-presets.css';
+@import './styles/view-toggle-presets.css';
+@import './styles/stats-card-presets.css';
+
 /* 全局样式 */
 * {
   box-sizing: border-box;
@@ -178,4 +185,45 @@ body {
 .empty-state .empty-text {
   font-size: 16px;
   margin-bottom: 20px;
+}
+
+/* vue3-photo-preview 全局z-index修复 */
+.PhotoView-Portal {
+  z-index: 3000 !important;
+}
+
+.PhotoView {
+  z-index: 3000 !important;
+}
+
+.PhotoView-Slider {
+  z-index: 3000 !important;
+}
+
+.PhotoView-Backdrop {
+  z-index: 3000 !important;
+}
+
+.PhotoView-PhotoWrap {
+  z-index: 3000 !important;
+}
+
+/* 确保所有可能的vue3-photo-preview相关元素都有足够高的z-index */
+[class*="PhotoView"] {
+  z-index: 3000 !important;
+}
+
+[class*="photo-slider"] {
+  z-index: 3000 !important;
+}
+
+[class*="PhotoSlider"] {
+  z-index: 3000 !important;
+}
+
+/* 确保预览组件在所有对话框之上 */
+body > div[class*="PhotoView"],
+body > div[class*="photo-slider"],
+body > div[class*="PhotoSlider"] {
+  z-index: 3000 !important;
 }

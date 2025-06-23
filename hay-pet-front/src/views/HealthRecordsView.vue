@@ -99,26 +99,11 @@
                 </div>
 
                 <!-- 视图切换按钮 -->
-                <el-button-group class="view-toggle">
-                  <el-button
-                    :type="calendarView === 'month' ? 'primary' : 'default'"
-                    @click="switchView('month')"
-                    size="small"
-                    class="view-btn"
-                  >月视图</el-button>
-                  <el-button
-                    :type="calendarView === 'week' ? 'primary' : 'default'"
-                    @click="switchView('week')"
-                    size="small"
-                    class="view-btn"
-                  >周视图</el-button>
-                  <el-button
-                    :type="calendarView === 'year' ? 'primary' : 'default'"
-                    @click="switchView('year')"
-                    size="small"
-                    class="view-btn"
-                  >年视图</el-button>
-                </el-button-group>
+                <EnhancedViewToggle
+                  v-model="calendarView"
+                  :options="calendarViewOptions"
+                  @change="handleCalendarViewChange"
+                />
               </div>
             </div>
           </template>
@@ -308,54 +293,23 @@
       <!-- 统计卡片面板 -->
       <div v-if="eventRecords.length > 0" class="stats-section">
         <div class="stats-grid">
-          <el-card class="stat-card total-records" shadow="hover">
+          <el-card
+            v-for="stat in statsItems"
+            :key="stat.key"
+            class="stat-card"
+            :class="stat.type"
+            shadow="hover"
+          >
             <div class="stat-content">
               <div class="stat-icon">
-                <el-icon><Document /></el-icon>
+                <el-icon>
+                  <component :is="stat.icon" />
+                </el-icon>
               </div>
               <div class="stat-info">
-                <div class="stat-label">总记录数</div>
-                <div class="stat-value">{{ eventRecords.length }}</div>
-                <div class="stat-date">全部记录</div>
-              </div>
-            </div>
-          </el-card>
-
-          <el-card class="stat-card month-records" shadow="hover">
-            <div class="stat-content">
-              <div class="stat-icon">
-                <el-icon><Calendar /></el-icon>
-              </div>
-              <div class="stat-info">
-                <div class="stat-label">本月记录</div>
-                <div class="stat-value">{{ monthlyRecords }}</div>
-                <div class="stat-date">{{ currentMonthDisplay }}</div>
-              </div>
-            </div>
-          </el-card>
-
-          <el-card class="stat-card pending-reminders" shadow="hover">
-            <div class="stat-content">
-              <div class="stat-icon">
-                <el-icon><Bell /></el-icon>
-              </div>
-              <div class="stat-info">
-                <div class="stat-label">待处理提醒</div>
-                <div class="stat-value">{{ pendingReminders }}</div>
-                <div class="stat-date">需要关注</div>
-              </div>
-            </div>
-          </el-card>
-
-          <el-card class="stat-card recent-activity" shadow="hover">
-            <div class="stat-content">
-              <div class="stat-icon">
-                <el-icon><Clock /></el-icon>
-              </div>
-              <div class="stat-info">
-                <div class="stat-label">最近活动</div>
-                <div class="stat-value">{{ recentActivity }}</div>
-                <div class="stat-date">{{ latestRecordDate }}</div>
+                <div class="stat-label">{{ stat.label }}</div>
+                <div class="stat-value">{{ stat.value }}</div>
+                <div class="stat-date">{{ stat.date }}</div>
               </div>
             </div>
           </el-card>
@@ -369,39 +323,35 @@
             <div class="filter-left">
               <div class="filter-group">
                 <div class="filter-header">
-                  <span class="filter-label">记录类型：</span>
-                  <el-button-group class="view-toggle">
-                    <el-button
-                      :type="viewMode === 'cards' ? 'primary' : 'default'"
-                      @click="handleViewModeChange('cards')"
-                      size="small"
-                      class="view-btn"
-                    >卡片</el-button>
-                    <el-button
-                      :type="viewMode === 'timeline' ? 'primary' : 'default'"
-                      @click="handleViewModeChange('timeline')"
-                      size="small"
-                      class="view-btn"
-                    >时间线</el-button>
-                    <el-button
-                      :type="viewMode === 'table' ? 'primary' : 'default'"
-                      @click="handleViewModeChange('table')"
-                      size="small"
-                      class="view-btn"
-                    >表格</el-button>
-                  </el-button-group>
+                  <div class="filter-label-section">
+                    <span class="filter-label">记录类型：</span>
+                    <span v-if="selectedRecordTypes.length > 0" class="selected-count">
+                      已选择 {{ selectedRecordTypes.length }} 个类型
+                    </span>
+                  </div>
+                  <EnhancedViewToggle
+                    v-model="viewMode"
+                    :options="viewModeOptions"
+                    size="small"
+                    @change="handleViewModeChange"
+                  />
                 </div>
                 <div class="record-types-container">
                   <!-- 全部标签（不可拖拽） -->
-                  <div
+                  <StandardTag
+                    text="全部"
+                    variant="primary"
+                    :active="selectedRecordTypes.length === 0"
+                    :background-color="getAllTagBackground(selectedRecordTypes.length === 0)"
+                    :color="getAllTagColor(selectedRecordTypes.length === 0)"
+                    :border-color="getAllTagBorderColor(selectedRecordTypes.length === 0)"
+                    :editable="false"
+                    :deletable="false"
+                    :draggable="false"
+                    :show-actions="false"
+                    class="all-tag-standard"
                     @click="handleTypeFilter('')"
-                    class="type-tag clickable-tag all-tag"
-                    :class="{ 'is-active': selectedRecordType === '' }"
-                  >
-                    <div class="tag-content">
-                      <span class="tag-text">全部</span>
-                    </div>
-                  </div>
+                  />
 
                   <!-- 可拖拽的记录类型标签 -->
                   <draggable
@@ -414,54 +364,49 @@
                     class="draggable-container"
                   >
                     <template #item="{ element: type }">
-                      <div
-                        @click="handleTypeFilter(type.value)"
-                        @contextmenu.prevent="showTypeContextMenu($event, type)"
-                        class="type-tag clickable-tag draggable-tag"
+                      <StandardTag
+                        :text="type.label"
+                        :variant="getTagVariant(type.color)"
+                        :active="selectedRecordTypes.includes(type.value)"
+                        :editable="true"
+                        :deletable="true"
+                        :draggable="true"
+                        :color="getTagTextColor(type.color, selectedRecordTypes.includes(type.value))"
+                        :background-color="getTagBackground(type.color, selectedRecordTypes.includes(type.value))"
+                        :border-color="getTagBorderColor(type.color, selectedRecordTypes.includes(type.value))"
                         :class="{
-                          'is-active': selectedRecordType === type.value,
-                          'is-dragging': isDragging
+                          'is-dragging': isDragging,
+                          'multi-selected': selectedRecordTypes.includes(type.value)
                         }"
-                        :style="selectedRecordType === type.value ? {
-                          background: `linear-gradient(135deg, ${type.color} 0%, ${adjustBrightness(type.color, 20)} 100%)`,
-                          borderColor: 'rgba(255, 255, 255, 0.3)'
-                        } : {
-                          background: `linear-gradient(135deg, ${adjustBrightness(type.color, 80)} 0%, ${adjustBrightness(type.color, 90)} 100%)`,
-                          color: type.color,
-                          borderColor: adjustBrightness(type.color, 60)
-                        }"
-                      >
-                        <div class="tag-content">
-                          <span class="tag-text">{{ type.label }}</span>
-                          <div class="tag-actions" v-show="!isDragging">
-                            <el-icon
-                              @click.stop="editRecordType(type)"
-                              class="edit-type-icon"
-                            >
-                              <Edit />
-                            </el-icon>
-                            <el-icon
-                              @click.stop="deleteRecordType(type.value)"
-                              class="delete-type-icon"
-                            >
-                              <Close />
-                            </el-icon>
-                          </div>
-                        </div>
-                      </div>
+                        @click="handleTypeFilter(type.value)"
+                        @edit="editRecordType(type)"
+                        @delete="deleteRecordType(type.value)"
+                        @contextmenu.prevent="showTypeContextMenu($event, type)"
+                      />
                     </template>
                   </draggable>
 
                   <!-- 添加按钮（不可拖拽） -->
-                  <div
+                  <button
                     @click="showAddTypeDialog = true"
-                    class="add-type-tag"
                     title="添加新类型"
+                    class="add-new-button"
                   >
-                    <el-icon class="add-icon">
-                      <Plus />
-                    </el-icon>
-                  </div>
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="40px"
+                      height="40px"
+                      viewBox="0 0 24 24"
+                      class="add-icon-svg"
+                    >
+                      <path
+                        d="M12 22C17.5 22 22 17.5 22 12C22 6.5 17.5 2 12 2C6.5 2 2 6.5 2 12C2 17.5 6.5 22 12 22Z"
+                        stroke-width="1.5"
+                      ></path>
+                      <path d="M8 12H16" stroke-width="1.5"></path>
+                      <path d="M12 16V8" stroke-width="1.5"></path>
+                    </svg>
+                  </button>
                 </div>
               </div>
             </div>
@@ -712,30 +657,73 @@
       <el-dialog
         v-model="showAddTypeDialog"
         :title="isEditTypeMode ? '编辑记录类型' : '添加记录类型'"
-        width="400px"
+        width="480px"
+        class="type-management-dialog"
       >
-        <el-form :model="currentRecordType" label-width="80px">
-          <el-form-item label="类型名称" required>
-            <el-input
-              v-model="currentRecordType.label"
-              placeholder="请输入类型名称"
-              maxlength="20"
-              show-word-limit
-            ></el-input>
-          </el-form-item>
-          <el-form-item label="类型颜色" required>
-            <el-color-picker
-              v-model="currentRecordType.color"
-              :predefine="predefinedColors"
-              show-alpha
-            ></el-color-picker>
-          </el-form-item>
-        </el-form>
+        <div class="type-form-container">
+          <el-form :model="currentRecordType" label-width="0px">
+            <!-- 类型名称 -->
+            <div class="form-section">
+              <div class="section-header">
+                <span class="section-title">类型名称</span>
+                <span class="required-mark">*</span>
+              </div>
+              <el-input
+                v-model="currentRecordType.label"
+                placeholder="请输入类型名称"
+                maxlength="20"
+                show-word-limit
+                class="type-name-input"
+              ></el-input>
+            </div>
+
+            <!-- 类型颜色 -->
+            <div class="form-section">
+              <div class="section-header">
+                <span class="section-title">类型颜色</span>
+                <span class="required-mark">*</span>
+                <div class="color-picker-container">
+                  <el-color-picker
+                    v-model="currentRecordType.color"
+                    @change="handleColorPickerChange"
+                    :title="'当前颜色: ' + currentRecordType.color"
+                    size="default"
+                    show-alpha
+                    :predefine="predefinedColors"
+                  />
+                </div>
+              </div>
+
+              <!-- 颜色选择区域 -->
+              <div class="color-selection-area">
+                <div class="unified-color-grid">
+                  <!-- 预设颜色按钮 -->
+                  <button
+                    v-for="color in predefinedColors"
+                    :key="color"
+                    @click.prevent="selectPresetColor(color)"
+                    :class="['color-button', { 'selected': currentRecordType.color === color }]"
+                    :style="{ backgroundColor: color }"
+                    :title="getColorName(color)"
+                    type="button"
+                  >
+                    <div v-if="currentRecordType.color === color" class="selected-indicator">
+                      <el-icon class="check-icon">
+                        <Check />
+                      </el-icon>
+                    </div>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </el-form>
+        </div>
+
         <template #footer>
-          <span class="dialog-footer">
-            <el-button @click="showAddTypeDialog = false">取消</el-button>
-            <el-button type="primary" @click="saveRecordType">保存</el-button>
-          </span>
+          <div class="dialog-footer-custom">
+            <el-button @click="cancelTypeDialog" class="cancel-btn">取消</el-button>
+            <el-button type="primary" @click="saveRecordType" class="save-btn">保存</el-button>
+          </div>
         </template>
       </el-dialog>
 
@@ -762,8 +750,12 @@
 <script setup>
 import { ref, onMounted, inject, watch, computed, nextTick } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { Plus, Delete, Edit, Calendar, Bell, Clock, Document, ArrowLeft, ArrowRight, Close } from '@element-plus/icons-vue';
+import { Plus, Delete, Edit, Calendar, Bell, Clock, Document, ArrowLeft, ArrowRight, Close, Check, TrendCharts } from '@element-plus/icons-vue';
 import draggable from 'vuedraggable';
+import StandardTag from '@/components/common/StandardTag.vue';
+import EnhancedViewToggle from '@/components/common/EnhancedViewToggle.vue';
+import { gsap } from 'gsap';
+import { useMotion } from '@vueuse/motion';
 
 const supabase = inject('supabase');
 const eventRecords = ref([]);
@@ -775,7 +767,7 @@ const isEditMode = ref(false);
 const selectedDate = ref(new Date());
 const calendarView = ref('month');
 const viewMode = ref('cards'); // cards, timeline, table
-const selectedRecordType = ref(''); // 筛选的记录类型
+const selectedRecordTypes = ref([]); // 筛选的记录类型（多选）
 
 // 日历导航相关
 const currentYear = ref(new Date().getFullYear());
@@ -823,6 +815,8 @@ const predefinedColors = [
   '#909399', '#9C27B0', '#FF9800', '#4CAF50',
   '#2196F3', '#FF5722', '#795548', '#607D8B'
 ];
+
+// 颜色选择相关 - 已简化，使用Element Plus内置颜色选择器
 const currentRecord = ref({
   id: null,
   pet_id: null,
@@ -845,6 +839,19 @@ const recordTypes = ref([
 ]);
 
 const currentPetId = ref(localStorage.getItem('currentPetId'));
+
+// 视图切换选项
+const calendarViewOptions = [
+  { value: 'month', label: '月视图' },
+  { value: 'week', label: '周视图' },
+  { value: 'year', label: '年视图' }
+];
+
+const viewModeOptions = [
+  { value: 'cards', label: '卡片' },
+  { value: 'timeline', label: '时间线' },
+  { value: 'table', label: '表格' }
+];
 
 const formatDate = (dateStr) => {
   if (!dateStr) return '';
@@ -902,6 +909,73 @@ const adjustBrightness = (color, percent) => {
   return `#${toHex(newR)}${toHex(newG)}${toHex(newB)}`;
 };
 
+// StandardTag 组件辅助方法
+// 根据颜色获取标签变体
+const getTagVariant = (color) => {
+  const colorMap = {
+    '#67C23A': 'success',
+    '#E6A23C': 'warning',
+    '#409EFF': 'primary',
+    '#F56C6C': 'danger',
+    '#909399': 'info'
+  };
+  return colorMap[color] || 'primary';
+};
+
+// 获取标签背景色
+const getTagBackground = (color, isActive) => {
+  if (isActive) {
+    return `linear-gradient(135deg, ${color} 0%, ${adjustBrightness(color, 20)} 100%)`;
+  } else {
+    return `linear-gradient(135deg, ${adjustBrightness(color, 80)} 0%, ${adjustBrightness(color, 90)} 100%)`;
+  }
+};
+
+// 获取标签文字颜色
+const getTagTextColor = (color, isActive) => {
+  if (isActive) {
+    return 'white';
+  } else {
+    return color;
+  }
+};
+
+// 获取标签边框色
+const getTagBorderColor = (color, isActive) => {
+  if (isActive) {
+    return 'rgba(255, 255, 255, 0.3)';
+  } else {
+    return adjustBrightness(color, 60);
+  }
+};
+
+// "全部"标签的特殊样式方法
+const getAllTagBackground = (isActive) => {
+  if (isActive) {
+    // 激活状态：蓝绿渐变（与原设计一致）
+    return 'linear-gradient(135deg, #409EFF 0%, #67C23A 100%)';
+  } else {
+    // 非激活状态：浅灰色渐变
+    return 'linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%)';
+  }
+};
+
+const getAllTagColor = (isActive) => {
+  if (isActive) {
+    return 'white';
+  } else {
+    return '#495057';
+  }
+};
+
+const getAllTagBorderColor = (isActive) => {
+  if (isActive) {
+    return 'rgba(255, 255, 255, 0.3)';
+  } else {
+    return '#dee2e6';
+  }
+};
+
 // 新增方法
 // 获取指定日期的记录
 const getRecordsForDate = (dateStr) => {
@@ -951,14 +1025,39 @@ const handleDatePick = (date) => {
   // 可以在这里添加根据日期筛选记录的逻辑
 };
 
-// 处理记录类型筛选
+// 处理记录类型筛选（多选模式）
 const handleTypeFilter = (type) => {
-  selectedRecordType.value = type;
+  if (type === '') {
+    // 点击"全部"标签，清空所有选择
+    selectedRecordTypes.value = [];
+  } else {
+    // 切换选中状态
+    const index = selectedRecordTypes.value.indexOf(type);
+    if (index > -1) {
+      // 如果已选中，则取消选中
+      selectedRecordTypes.value.splice(index, 1);
+    } else {
+      // 如果未选中，则添加到选中列表
+      selectedRecordTypes.value.push(type);
+    }
+  }
+};
+
+// 处理日历视图切换
+const handleCalendarViewChange = (newView) => {
+  // 添加切换动画类
+  const calendarContainer = document.querySelector('.calendar-content');
+  if (calendarContainer) {
+    calendarContainer.classList.add('view-switching');
+    setTimeout(() => {
+      calendarContainer.classList.remove('view-switching');
+    }, 200);
+  }
 };
 
 // 处理视图模式切换
 const handleViewModeChange = (mode) => {
-  viewMode.value = mode;
+  // 视图模式已通过 v-model 自动更新
 };
 
 // 选择记录（用于卡片视图）
@@ -1216,26 +1315,7 @@ const goToMonth = (monthIndex) => {
   calendarView.value = 'month';
 };
 
-// 视图切换方法（带动画）
-const switchView = (newView) => {
-  if (newView === calendarView.value) return;
-
-  // 添加切换动画类
-  const calendarContainer = document.querySelector('.calendar-content');
-  if (calendarContainer) {
-    calendarContainer.classList.add('view-switching');
-
-    setTimeout(() => {
-      calendarView.value = newView;
-
-      setTimeout(() => {
-        calendarContainer.classList.remove('view-switching');
-      }, 50);
-    }, 150);
-  } else {
-    calendarView.value = newView;
-  }
-};
+// 旧的视图切换代码已移除，现在使用 EnhancedViewToggle 组件
 
 // 计算属性：是否全选
 const isAllSelected = computed(() => {
@@ -1247,9 +1327,11 @@ const isAllSelected = computed(() => {
 const filteredRecords = computed(() => {
   let records = eventRecords.value;
 
-  // 按记录类型筛选
-  if (selectedRecordType.value) {
-    records = records.filter(record => record.record_type === selectedRecordType.value);
+  // 按记录类型筛选（多选模式）
+  if (selectedRecordTypes.value.length > 0) {
+    records = records.filter(record =>
+      selectedRecordTypes.value.includes(record.record_type)
+    );
   }
 
   // 按日期筛选
@@ -1321,6 +1403,82 @@ const latestRecordDate = computed(() => {
     return currentDate > latestDate ? current : latest;
   });
   return formatDate(latestRecord.date || latestRecord.created_at);
+});
+
+// 活动频率分析
+const activityFrequency = computed(() => {
+  if (eventRecords.value.length === 0) return { type: '暂无数据', count: 0 };
+
+  // 统计各类型记录的数量
+  const typeCount = {};
+  eventRecords.value.forEach(record => {
+    const type = record.record_type || 'other';
+    typeCount[type] = (typeCount[type] || 0) + 1;
+  });
+
+  // 找出最频繁的类型
+  let maxCount = 0;
+  let mostFrequentType = 'other';
+
+  Object.entries(typeCount).forEach(([type, count]) => {
+    if (count > maxCount) {
+      maxCount = count;
+      mostFrequentType = type;
+    }
+  });
+
+  return {
+    type: getRecordTypeLabel(mostFrequentType),
+    count: maxCount
+  };
+});
+
+// 统计卡片数据
+const statsItems = computed(() => {
+  const items = [
+    {
+      key: 'total-records',
+      type: 'total-records',
+      icon: Document,
+      label: '总记录数',
+      value: eventRecords.value.length,
+      date: '全部记录'
+    },
+    {
+      key: 'month-records',
+      type: 'month-records',
+      icon: Calendar,
+      label: '本月记录',
+      value: monthlyRecords.value,
+      date: currentMonthDisplay.value
+    },
+    {
+      key: 'pending-reminders',
+      type: 'pending-reminders',
+      icon: Bell,
+      label: '待处理提醒',
+      value: pendingReminders.value,
+      date: '需要关注'
+    },
+    {
+      key: 'recent-activity',
+      type: 'recent-activity',
+      icon: Clock,
+      label: '最近活动',
+      value: recentActivity.value,
+      date: latestRecordDate.value
+    },
+    {
+      key: 'activity-frequency',
+      type: 'activity-frequency',
+      icon: TrendCharts,
+      label: '活动频率分析',
+      value: activityFrequency.value.type,
+      date: activityFrequency.value.count > 0 ? `${activityFrequency.value.count} 次记录` : '暂无数据'
+    }
+  ];
+
+  return items;
 });
 
 // 年份选项
@@ -1761,6 +1919,52 @@ const deleteRecordType = async (typeValue) => {
   }
 };
 
+// 颜色管理相关方法
+// 选择预设颜色
+const selectPresetColor = (color) => {
+  currentRecordType.value.color = color;
+};
+
+// 处理颜色选择器变化
+const handleColorPickerChange = (color) => {
+  if (color) {
+    currentRecordType.value.color = color;
+  }
+};
+
+
+
+// 获取颜色名称（用于提示）
+const getColorName = (color) => {
+  const colorNames = {
+    '#409EFF': '蓝色',
+    '#67C23A': '绿色',
+    '#E6A23C': '橙色',
+    '#F56C6C': '红色',
+    '#909399': '灰色',
+    '#9C27B0': '紫色',
+    '#FF9800': '琥珀色',
+    '#4CAF50': '青绿色',
+    '#2196F3': '天蓝色',
+    '#FF5722': '深橙色',
+    '#795548': '棕色',
+    '#607D8B': '蓝灰色'
+  };
+  return colorNames[color] || '自定义颜色';
+};
+
+// 取消对话框
+const cancelTypeDialog = () => {
+  showAddTypeDialog.value = false;
+  // 重置表单
+  currentRecordType.value = {
+    value: '',
+    label: '',
+    color: '#409EFF'
+  };
+  isEditTypeMode.value = false;
+};
+
 // 保存记录类型
 const saveRecordType = async () => {
   if (!currentRecordType.value.label.trim()) {
@@ -1965,6 +2169,7 @@ const fetchRecordTypes = async () => {
 onMounted(() => {
   fetchRecordTypes();
   fetchEventRecords();
+
   window.addEventListener('currentPetChanged', handleCurrentPetChanged, { passive: true });
 });
 
@@ -2190,37 +2395,9 @@ onBeforeUnmount(() => {
   margin-left: 4px;
 }
 
-.view-toggle .el-button {
-  border-radius: 8px;
-  font-weight: 500;
-}
+/* 视图切换样式现在由 EnhancedViewToggle 组件提供 */
 
-/* 视图切换按钮动画 */
-.view-btn {
-  position: relative;
-  overflow: hidden;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.view-btn::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: -100%;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
-  transition: left 0.5s ease;
-}
-
-.view-btn:hover::before {
-  left: 100%;
-}
-
-.view-btn.is-primary {
-  transform: scale(1.05);
-  box-shadow: 0 2px 8px rgba(64, 158, 255, 0.3);
-}
+/* 旧的按钮和动画样式已移除，现在由 EnhancedViewToggle 组件提供 */
 
 /* 日历内容切换动画 */
 .calendar-content {
@@ -2688,103 +2865,9 @@ onBeforeUnmount(() => {
   filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.1));
 }
 
-/* 统计卡片面板 */
-.stats-section {
-  margin-bottom: 24px;
-}
+/* 统计卡片样式已移至预设样式系统 (stats-card-presets.css) */
 
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 20px;
-}
 
-.stat-card {
-  border-radius: 12px;
-  overflow: hidden;
-  transition: all 0.3s ease;
-  position: relative;
-}
-
-.stat-card::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 4px;
-  background: linear-gradient(90deg, #409EFF, #67C23A, #E6A23C);
-  opacity: 0;
-  transition: opacity 0.3s ease;
-}
-
-.stat-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 8px 25px rgba(64, 158, 255, 0.15);
-}
-
-.stat-card:hover::before {
-  opacity: 1;
-}
-
-.stat-content {
-  display: flex;
-  align-items: center;
-  padding: 24px;
-  gap: 16px;
-}
-
-.stat-icon {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 24px;
-  color: white;
-}
-
-.total-records .stat-icon {
-  background: linear-gradient(135deg, #409EFF, #67C23A);
-}
-
-.month-records .stat-icon {
-  background: linear-gradient(135deg, #E6A23C, #F56C6C);
-}
-
-.pending-reminders .stat-icon {
-  background: linear-gradient(135deg, #F56C6C, #FF6B9D);
-}
-
-.recent-activity .stat-icon {
-  background: linear-gradient(135deg, #909399, #606266);
-}
-
-.stat-info {
-  flex: 1;
-}
-
-.stat-label {
-  display: block;
-  font-size: 14px;
-  color: #909399;
-  margin-bottom: 4px;
-  font-weight: 500;
-}
-
-.stat-value {
-  display: block;
-  font-size: 20px;
-  font-weight: 700;
-  color: #303133;
-  margin-bottom: 2px;
-}
-
-.stat-date {
-  font-size: 12px;
-  color: #C0C4CC;
-}
 
 /* 筛选区域 */
 .filter-section {
@@ -2827,6 +2910,39 @@ onBeforeUnmount(() => {
   margin-bottom: 12px;
 }
 
+.filter-label-section {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.filter-label {
+  font-weight: 500;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+}
+
+.selected-count {
+  font-size: var(--font-size-xs);
+  color: var(--color-primary);
+  background: rgba(64, 158, 255, 0.1);
+  padding: 2px 8px;
+  border-radius: 12px;
+  font-weight: 500;
+  animation: fadeInScale 0.3s ease-out;
+}
+
+@keyframes fadeInScale {
+  0% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 .add-type-tag {
   display: flex;
   align-items: center;
@@ -2857,39 +2973,7 @@ onBeforeUnmount(() => {
   font-weight: bold;
 }
 
-/* 视图切换按钮样式 - 参考日历视图 */
-.view-toggle .el-button {
-  border-radius: 8px;
-  font-weight: 500;
-  font-size: 12px;
-  padding: 6px 12px;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.view-btn {
-  position: relative;
-  overflow: hidden;
-}
-
-.view-btn::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: -100%;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
-  transition: left 0.5s ease;
-}
-
-.view-btn:hover::before {
-  left: 100%;
-}
-
-.view-btn[type="primary"] {
-  transform: scale(1.05);
-  box-shadow: 0 2px 8px rgba(64, 158, 255, 0.3);
-}
+/* 移除旧的视图切换样式，使用新的预设样式 */
 
 .record-types-container {
   display: flex;
@@ -2906,6 +2990,402 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
   gap: 12px;
   align-items: center;
+}
+
+/* StandardTag 组件样式增强 */
+.add-type-tag-standard {
+  min-width: 40px !important;
+  width: 40px !important;
+  height: 40px !important;
+  border-radius: 50% !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  color: #6c757d !important;
+}
+
+.add-type-tag-standard:hover {
+  color: var(--color-primary) !important;
+  transform: scale(1.1) !important;
+  background: transparent !important;
+}
+
+.add-type-tag-standard:active {
+  transform: scale(1.05) !important;
+}
+
+/* 拖拽状态样式 */
+.is-dragging {
+  transform: rotate(5deg) scale(1.05) !important;
+  z-index: 1000 !important;
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.2) !important;
+  cursor: grabbing !important;
+}
+
+/* 多选标签样式增强 */
+.multi-selected {
+  position: relative;
+  animation: multiSelectPulse 0.3s ease-out;
+}
+
+.multi-selected::after {
+  content: '';
+  position: absolute;
+  top: -2px;
+  left: -2px;
+  right: -2px;
+  bottom: -2px;
+  border: 2px solid rgba(64, 158, 255, 0.6);
+  border-radius: inherit;
+  pointer-events: none;
+  animation: multiSelectGlow 2s ease-in-out infinite;
+}
+
+@keyframes multiSelectPulse {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.05);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes multiSelectGlow {
+  0%, 100% {
+    opacity: 0.6;
+    box-shadow: 0 0 5px rgba(64, 158, 255, 0.3);
+  }
+  50% {
+    opacity: 1;
+    box-shadow: 0 0 15px rgba(64, 158, 255, 0.6);
+  }
+}
+
+/* 新的添加按钮样式 */
+.add-new-button {
+  cursor: pointer;
+  outline: none;
+  background: transparent;
+  border: none;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.3s ease;
+  flex-shrink: 0;
+}
+
+.add-new-button:hover {
+  transform: rotate(90deg);
+}
+
+.add-icon-svg {
+  stroke: #6c757d;
+  fill: none;
+  transition: all 0.3s ease;
+}
+
+.add-new-button:hover .add-icon-svg {
+  stroke: #409EFF;
+  fill: rgba(64, 158, 255, 0.1);
+}
+
+.add-new-button:active {
+  transition: none;
+}
+
+.add-new-button:active .add-icon-svg {
+  stroke: #337ECC;
+  fill: rgba(64, 158, 255, 0.2);
+}
+
+/* ========== 标签管理对话框样式 ========== */
+
+/* 对话框整体样式 */
+.type-management-dialog {
+  --el-dialog-border-radius: 12px;
+}
+
+.type-management-dialog .el-dialog__header {
+  background: linear-gradient(135deg, #409EFF 0%, #67C23A 100%);
+  color: white;
+  border-radius: 12px 12px 0 0;
+  padding: 20px 24px;
+}
+
+.type-management-dialog .el-dialog__title {
+  color: white;
+  font-weight: 600;
+  font-size: 18px;
+}
+
+.type-management-dialog .el-dialog__headerbtn .el-dialog__close {
+  color: white;
+  font-size: 20px;
+}
+
+.type-management-dialog .el-dialog__headerbtn .el-dialog__close:hover {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.type-management-dialog .el-dialog__body {
+  padding: 24px;
+  background: #fafbfc;
+}
+
+/* 表单容器 */
+.type-form-container {
+  background: white;
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+}
+
+/* 表单区域 */
+.form-section {
+  margin-bottom: 24px;
+}
+
+.form-section:last-child {
+  margin-bottom: 0;
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.section-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #303133;
+}
+
+.required-mark {
+  color: #F56C6C;
+  margin-left: 4px;
+  font-size: 14px;
+}
+
+/* 类型名称输入框 */
+.type-name-input {
+  --el-input-border-radius: 8px;
+}
+
+.type-name-input .el-input__inner {
+  font-size: 15px;
+  padding: 12px 16px;
+  border: 2px solid #E4E7ED;
+  transition: all 0.3s ease;
+}
+
+.type-name-input .el-input__inner:focus {
+  border-color: #409EFF;
+  box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.1);
+}
+
+/* 颜色选择区域 */
+.color-selection-area {
+  background: #f8f9fa;
+  border-radius: 12px;
+  padding: 20px;
+  border: 2px solid #E4E7ED;
+}
+
+/* 颜色选择器容器 */
+.color-picker-container {
+  margin-left: auto;
+}
+
+/* 统一颜色网格 */
+.unified-color-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 12px;
+}
+
+.color-button {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 3px solid transparent;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  overflow: hidden;
+}
+
+.color-button:hover {
+  transform: scale(1.1);
+  box-shadow:
+    0 6px 20px rgba(0, 0, 0, 0.25),
+    0 0 0 3px rgba(64, 158, 255, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  filter: brightness(1.1) saturate(1.1);
+}
+
+.color-button:active {
+  transform: scale(1.05);
+  transition: transform 0.1s ease;
+}
+
+.color-button.selected {
+  /* 移除外部蓝色描边，只保留基础样式 */
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.selected-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(135deg, rgba(64, 158, 255, 0.9) 0%, rgba(103, 194, 58, 0.9) 100%);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(4px);
+  border: 2px solid rgba(255, 255, 255, 0.8);
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  animation: selectedPulse 0.3s ease-out;
+}
+
+.selected-indicator .check-icon {
+  color: white;
+  font-size: 22px;
+  font-weight: bold;
+  text-shadow:
+    0 2px 4px rgba(0, 0, 0, 0.6),
+    0 0 8px rgba(255, 255, 255, 0.4);
+  filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.5));
+  animation: checkIconBounce 0.4s ease-out 0.1s both;
+}
+
+@keyframes selectedPulse {
+  0% {
+    transform: scale(0.8);
+    opacity: 0;
+  }
+  50% {
+    transform: scale(1.1);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes checkIconBounce {
+  0% {
+    transform: scale(0);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.2);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+/* 移除自定义颜色按钮样式 - 现在使用Element Plus颜色选择器 */
+
+/* 对话框底部 */
+.dialog-footer-custom {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  padding: 20px 24px;
+  background: #fafbfc;
+  border-radius: 0 0 12px 12px;
+}
+
+.cancel-btn {
+  padding: 10px 24px;
+  border-radius: 8px;
+  font-weight: 500;
+}
+
+.save-btn {
+  padding: 10px 24px;
+  border-radius: 8px;
+  font-weight: 500;
+  background: linear-gradient(135deg, #409EFF 0%, #67C23A 100%);
+  border: none;
+}
+
+.save-btn:hover {
+  background: linear-gradient(135deg, #337ECC 0%, #529B2E 100%);
+}
+
+/* 响应式设计 */
+
+@media (max-width: 768px) {
+  .type-management-dialog {
+    width: 90% !important;
+    margin: 5vh auto !important;
+  }
+
+  .section-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .color-picker-container {
+    margin-left: 0;
+  }
+
+  .unified-color-grid {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+
+  .color-button {
+    width: 36px;
+    height: 36px;
+  }
+
+  .selected-indicator {
+    border: 1.5px solid rgba(255, 255, 255, 0.8);
+    box-shadow:
+      0 3px 8px rgba(0, 0, 0, 0.25),
+      inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  }
+
+  .selected-indicator .check-icon {
+    font-size: 18px;
+  }
+}
+
+/* "全部"标签特殊样式 */
+.all-tag-standard {
+  /* 确保不显示编辑/删除按钮 */
+}
+
+.all-tag-standard:hover {
+  /* 悬停时保持特殊的渐变效果 */
+  background: linear-gradient(135deg, #5dade2 0%, #85ce61 100%) !important;
+  box-shadow: 0 8px 24px rgba(64, 158, 255, 0.4) !important;
+}
+
+/* 非激活状态的"全部"标签悬停效果 */
+.all-tag-standard:not(.tag-active):hover {
+  background: linear-gradient(135deg, #e9ecef 0%, #dee2e6 100%) !important;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15) !important;
 }
 
 .type-tag {
@@ -3761,20 +4241,7 @@ onBeforeUnmount(() => {
     font-size: 20px;
   }
 
-  .stat-content {
-    padding: 16px;
-    gap: 12px;
-  }
 
-  .stat-icon {
-    width: 40px;
-    height: 40px;
-    font-size: 20px;
-  }
-
-  .stat-value {
-    font-size: 16px;
-  }
 
   .add-record-btn, .delete-batch-btn {
     padding: 8px 16px;
