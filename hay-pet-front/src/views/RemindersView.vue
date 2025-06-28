@@ -132,6 +132,17 @@
                     已选择 {{ selectedCategories.length }} 个分类
                   </span>
                 </div>
+                <div class="quick-add-hint">
+                  <div v-if="quickForm.category" class="selected-category-hint">
+                    💡 点击分类标签选择分类，然后输入信息进行快速添加
+                  </div>
+                  <div v-else-if="selectedCategories.length === 0" class="no-category-hint">
+                    💡 点击分类标签选择分类，然后输入信息进行快速添加
+                  </div>
+                  <div v-else-if="selectedCategories.length > 1" class="multi-category-hint">
+                    ⚠️ 请选择单个分类进行快速添加
+                  </div>
+                </div>
               </div>
               <div class="category-tags-container">
                 <!-- 全部标签 -->
@@ -192,6 +203,83 @@
                   size="md"
                   animation="rotate"
                 />
+              </div>
+            </div>
+
+            <!-- 快速添加区域 -->
+            <div class="quick-add-section">
+              <div class="quick-add-form">
+                <el-input
+                  v-model="quickForm.title"
+                  placeholder="提醒标题"
+                  class="quick-title-input"
+                  size="default"
+                  clearable
+                  :disabled="!canQuickAdd"
+                />
+                <el-input
+                  v-model="quickForm.notes"
+                  placeholder="备注（可选）"
+                  class="quick-notes-input"
+                  size="default"
+                  clearable
+                  :disabled="!canQuickAdd"
+                />
+                <el-date-picker
+                  v-model="quickForm.due_date"
+                  type="datetime"
+                  placeholder="选择提醒时间"
+                  class="quick-date-picker"
+                  size="default"
+                  :disabled="!canQuickAdd"
+                  :default-time="new Date(2000, 1, 1, 12, 0, 0)"
+                />
+                <el-select
+                  v-model="quickForm.priority"
+                  placeholder="优先级"
+                  class="quick-priority-select"
+                  size="default"
+                  :disabled="!canQuickAdd"
+                >
+                  <el-option label="低" value="low" />
+                  <el-option label="中" value="medium" />
+                  <el-option label="高" value="high" />
+                </el-select>
+                <el-select
+                  v-model="quickForm.cycle_type"
+                  placeholder="循环设置"
+                  class="quick-cycle-select"
+                  size="default"
+                  :disabled="!canQuickAdd"
+                  clearable
+                >
+                  <el-option label="每日循环" value="daily" />
+                  <el-option label="每周循环" value="weekly" />
+                  <el-option label="每月循环" value="monthly" />
+                  <el-option label="每年循环" value="yearly" />
+                  <el-option label="自定义间隔" value="custom" />
+                </el-select>
+                <el-button
+                  type="primary"
+                  class="quick-add-btn"
+                  :disabled="!canQuickSubmit"
+                  :loading="quickSubmitting"
+                  @click="submitQuickReminder"
+                  size="default"
+                >
+                  <el-icon><Plus /></el-icon>
+                  快速添加
+                </el-button>
+                <el-button
+                  type="info"
+                  class="detailed-entry-btn"
+                  @click="openAddDialog"
+                  size="default"
+                  plain
+                >
+                  <el-icon><Edit /></el-icon>
+                  详细设置
+                </el-button>
               </div>
             </div>
           </div>
@@ -654,6 +742,18 @@ const showAddCategoryDialog = ref(false);
 const isEditCategoryMode = ref(false);
 const loading = ref(false);
 
+// 快速添加提醒表单
+const quickForm = ref({
+  title: '',
+  notes: '',
+  due_date: null,
+  priority: 'medium',
+  cycle_type: null,
+  category: ''
+});
+
+const quickSubmitting = ref(false);
+
 // 分页相关状态
 const currentPage = ref(1);
 const pageSize = ref(20); // 默认每页20条
@@ -719,7 +819,6 @@ const currentReminder = ref({
   repeat_end_date: '',
   parent_reminder_id: null,
   next_cycle_date: null, // 新增：下次循环时间
-  last_reset_at: null, // 新增：最后重置时间
   cycle_base_date: null // 新增：循环基准时间
 });
 
@@ -871,6 +970,15 @@ const reminderLabelMapping = computed(() => {
     mapping[category.value] = category.label;
   });
   return mapping;
+});
+
+// 快速添加相关计算属性
+const canQuickAdd = computed(() => {
+  return selectedCategories.value.length === 1;
+});
+
+const canQuickSubmit = computed(() => {
+  return canQuickAdd.value && quickForm.value.title && quickForm.value.due_date;
 });
 
 // 计算属性
@@ -1345,12 +1453,24 @@ const selectReminder = (reminder) => {
 const handleCategoryFilter = (categoryValue) => {
   if (categoryValue === '') {
     selectedCategories.value = [];
+    quickForm.value.category = '';
   } else {
     const index = selectedCategories.value.indexOf(categoryValue);
     if (index > -1) {
       selectedCategories.value.splice(index, 1);
+      // 如果取消选择的是快速表单中的分类，清空快速表单分类
+      if (quickForm.value.category === categoryValue) {
+        quickForm.value.category = '';
+      }
     } else {
       selectedCategories.value.push(categoryValue);
+      // 如果只选择了一个分类，设置为快速表单的分类
+      if (selectedCategories.value.length === 1) {
+        quickForm.value.category = categoryValue;
+      } else {
+        // 如果选择了多个分类，清空快速表单分类
+        quickForm.value.category = '';
+      }
     }
   }
 };
@@ -1606,7 +1726,6 @@ const checkAndResetCycleTasks = async () => {
         .update({
           is_completed: false,
           next_cycle_date: nextCycleDate.toISOString(),
-          last_reset_at: now.toISOString(),
           updated_at: now.toISOString()
         })
         .eq('id', task.id);
@@ -1619,7 +1738,7 @@ const checkAndResetCycleTasks = async () => {
     }
 
     // 重新加载数据
-    await loadReminders();
+    await fetchReminders();
   } catch (error) {
     console.error('批量重置循环任务失败:', error);
   }
@@ -2252,6 +2371,74 @@ const openAddDialog = () => {
   showAddDialog.value = true;
 };
 
+// 快速添加提醒方法
+const submitQuickReminder = async () => {
+  if (!canQuickSubmit.value || !currentPetId.value) {
+    ElMessage.error('请填写完整信息并选择分类');
+    return;
+  }
+
+  try {
+    quickSubmitting.value = true;
+
+    // 获取当前用户
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      throw new Error('用户未登录');
+    }
+
+    // 获取选中的分类
+    const selectedCategory = selectedCategories.value[0];
+
+    const reminderData = {
+      user_id: user.id,
+      pet_id: currentPetId.value,
+      title: quickForm.value.title,
+      notes: quickForm.value.notes || '',
+      due_date: quickForm.value.due_date.toISOString(),
+      priority: quickForm.value.priority,
+      task_mode: quickForm.value.cycle_type ? 'cycle' : 'date',
+      category: selectedCategory,
+      is_completed: false,
+      repeat_type: quickForm.value.cycle_type || 'none',
+      repeat_interval: 1,
+      parent_reminder_id: null,
+      next_cycle_date: quickForm.value.cycle_type ? quickForm.value.due_date.toISOString() : null,
+      cycle_base_date: quickForm.value.cycle_type ? quickForm.value.due_date.toISOString() : null
+    };
+
+    const { data, error } = await supabase
+      .from('reminders')
+      .insert([reminderData])
+      .select();
+
+    if (error) throw error;
+
+    // 局部更新数据而不是重新获取所有数据
+    if (data && data.length > 0) {
+      reminders.value.unshift(data[0]);
+    }
+
+    ElMessage.success('快速添加成功');
+
+    // 重置快速表单
+    quickForm.value = {
+      title: '',
+      notes: '',
+      due_date: null,
+      priority: 'medium',
+      cycle_type: null,
+      category: selectedCategory // 保持分类选择
+    };
+
+  } catch (error) {
+    console.error('快速添加失败:', error);
+    ElMessage.error('快速添加失败: ' + (error.message || error));
+  } finally {
+    quickSubmitting.value = false;
+  }
+};
+
 const saveReminder = async () => {
   if (!currentPetId.value) {
     ElMessage.error('请先选择一个宠物');
@@ -2422,7 +2609,6 @@ const resetCurrentReminder = () => {
     repeat_interval: 1,
     parent_reminder_id: null,
     next_cycle_date: null,
-    last_reset_at: null,
     cycle_base_date: null
   };
 };
@@ -2525,6 +2711,11 @@ onMounted(async () => {
 
   // 设置定期检查循环任务（每小时检查一次）
   cycleCheckInterval = setInterval(checkAndResetCycleTasks, 60 * 60 * 1000);
+
+  // 初始化快速表单的默认日期为今天
+  const today = new Date();
+  today.setHours(12, 0, 0, 0); // 设置默认时间为中午12点
+  quickForm.value.due_date = today;
 
   window.addEventListener('currentPetChanged', handleCurrentPetChanged, { passive: true });
 });
@@ -2741,6 +2932,138 @@ onBeforeUnmount(() => {
 /* 筛选区域 */
 .filter-section {
   margin-bottom: 24px;
+}
+
+/* 快速添加区域 */
+.quick-add-section {
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid #f0f0f0;
+}
+
+.quick-add-hint {
+  font-size: 12px;
+  color: #909399;
+  min-height: 18px;
+  white-space: nowrap;
+}
+
+.selected-category-hint {
+  color: #67C23A;
+}
+
+.no-category-hint {
+  color: #909399;
+}
+
+.multi-category-hint {
+  color: #E6A23C;
+}
+
+.quick-notes-input {
+  flex: 1.5;
+  min-width: 120px;
+}
+
+.quick-add-form {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.quick-title-input {
+  flex: 2;
+  min-width: 150px;
+}
+
+.quick-date-picker {
+  flex: 1.5;
+  min-width: 160px;
+}
+
+.quick-priority-select {
+  flex: 0.8;
+  min-width: 80px;
+}
+
+.quick-cycle-select {
+  flex: 1;
+  min-width: 120px;
+}
+
+.quick-add-btn {
+  background: linear-gradient(135deg, #67C23A, #409EFF);
+  border: none;
+  border-radius: 6px;
+  padding: 8px 16px;
+  font-size: 14px;
+  font-weight: 500;
+  transition: all 0.3s ease;
+  white-space: nowrap;
+}
+
+.quick-add-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(103, 194, 58, 0.3);
+}
+
+.quick-add-btn:disabled {
+  background: #c0c4cc;
+  cursor: not-allowed;
+}
+
+.detailed-entry-btn {
+  border-radius: 6px;
+  padding: 8px 16px;
+  font-size: 14px;
+  font-weight: 500;
+  transition: all 0.3s ease;
+  white-space: nowrap;
+}
+
+.detailed-entry-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px rgba(64, 158, 255, 0.2);
+}
+
+/* 响应式设计 */
+@media (max-width: 1200px) {
+  .quick-add-form {
+    flex-wrap: wrap;
+  }
+
+  .quick-title-input,
+  .quick-notes-input {
+    flex: 1 1 200px;
+  }
+
+  .quick-date-picker {
+    flex: 1 1 160px;
+  }
+
+  .quick-priority-select,
+  .quick-mode-select {
+    flex: 1 1 100px;
+  }
+}
+
+@media (max-width: 768px) {
+  .quick-add-form {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .quick-title-input,
+  .quick-notes-input,
+  .quick-date-picker,
+  .quick-priority-select,
+  .quick-mode-select,
+  .quick-add-btn,
+  .detailed-entry-btn {
+    width: 100%;
+    margin-bottom: 8px;
+  }
 }
 
 /* 分类筛选面板头部 */

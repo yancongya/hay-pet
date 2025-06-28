@@ -1,119 +1,214 @@
 <template>
-  <div class="pet-tags-manager">
-    <div class="section-title">🏷️ 宠物标签</div>
-    
-    <div class="add-tag-section">
-      <el-input
-        v-model="newTagName"
-        placeholder="输入标签，按回车添加"
-        clearable
-        @keyup.enter="handleAddTag"
-        class="new-tag-input"
-      />
-      <el-button type="primary" @click="handleAddTag" class="add-tag-button">添加标签</el-button>
-    </div>
+  <!-- 标签分类容器 -->
+  <div class="category-tags-container" v-bind="$attrs">
+    <!-- 可拖拽的标签列表 -->
+    <draggable
+      v-model="petTags"
+      v-bind="dragOptions"
+      @start="onDragStart"
+      @end="onDragEnd"
+      item-key="id"
+      :key="petTags.length"
+      class="draggable-container"
+      tag="div"
+    >
+      <template #item="{ element: tag }">
+        <div class="draggable-item">
+          <StandardTag
+            :text="tag.name"
+            :variant="getTagVariant(tag.color)"
+            :active="false"
+            :editable="true"
+            :deletable="true"
+            :color="getTagTextColor(tag.color, false)"
+            :background-color="getTagBackground(tag.color, false)"
+            :border-color="getTagBorderColor(tag.color, false)"
+            :class="{
+              'is-dragging': isDragging
+            }"
+            @edit="editTag(tag)"
+            @delete="deleteTag(tag.id)"
+          />
+        </div>
+      </template>
+    </draggable>
 
-    <!-- 激活的标签显示区域 -->
-    <div v-if="activeDisplayTags.length > 0" class="active-tags-display-area">
-      <div class="active-tags-list">
-        <el-tag
-          v-for="tag in activeDisplayTags"
-          :key="tag.id"
-          :color="tag.color"
-          effect="dark"
-        >
-          {{ tag.name }}
-        </el-tag>
+    <!-- 添加标签按钮 -->
+    <AddButton
+      @click="showAddTagDialog = true"
+      tooltip="添加新标签"
+      variant="primary"
+      size="md"
+      animation="rotate"
+    />
+  </div>
+
+  <!-- 添加标签对话框 -->
+  <Teleport to="body">
+    <el-dialog
+      v-model="showAddTagDialog"
+      title="添加新标签"
+      width="400px"
+      :z-index="3000"
+      modal-class="tag-dialog-modal"
+      @closed="resetAddForm"
+    >
+    <div class="dialog-content">
+      <!-- 标签名称 -->
+      <div class="form-section">
+        <label class="form-label">
+          <span class="required-star">*</span>
+          标签名称
+        </label>
+        <el-input
+          v-model="newTag.name"
+          placeholder="请输入标签名称"
+          maxlength="20"
+          show-word-limit
+          clearable
+          class="name-input"
+          @keyup.enter="handleAddTag"
+        />
+      </div>
+
+      <!-- 标签颜色 -->
+      <div class="form-section">
+        <label class="form-label">
+          <span class="required-star">*</span>
+          标签颜色
+        </label>
+
+        <!-- 当前颜色预览 -->
+        <div class="current-color-preview">
+          <div class="color-display" :style="{ backgroundColor: newTag.color }"></div>
+          <span class="color-info">{{ getColorName(newTag.color) }} ({{ newTag.color }})</span>
+          <el-color-picker
+            v-model="newTag.color"
+            @change="handleAddColorPickerChange"
+            size="small"
+            class="custom-picker"
+          />
+        </div>
+
+        <!-- 颜色选择网格 -->
+        <div class="color-palette">
+          <div class="palette-grid">
+            <button
+              v-for="color in predefinedColors"
+              :key="color"
+              @click="selectAddColor(color)"
+              :class="['color-button', { 'active': newTag.color === color }]"
+              :style="{ backgroundColor: color }"
+              :title="getColorName(color)"
+              type="button"
+            >
+              <i v-if="newTag.color === color" class="check-icon">✓</i>
+            </button>
+          </div>
+        </div>
       </div>
     </div>
-    <div v-else class="active-tags-empty-hint">暂无激活标签</div>
+    <template #footer>
+      <span class="dialog-footer">
+        <el-button @click="showAddTagDialog = false">取消</el-button>
+        <el-button type="primary" @click="handleAddTag" :loading="adding">
+          添加
+        </el-button>
+      </span>
+    </template>
+    </el-dialog>
+  </Teleport>
 
-    <el-divider>所有标签管理</el-divider>
-
-    <div v-if="petTags.length === 0" class="empty-hint">
-      暂无标签，请在上方输入框添加
-    </div>
-
-    <el-table
-      v-else
-      :data="petTags"
-      style="width: 100%"
-      row-key="id"
-      class="tag-table"
-      ref="tagTableRef"
+  <!-- 编辑标签对话框 -->
+  <Teleport to="body">
+    <el-dialog
+      v-model="showEditTagDialog"
+      title="编辑标签"
+      width="400px"
+      :z-index="3000"
+      modal-class="tag-dialog-modal"
+      @closed="resetEditForm"
     >
-      <el-table-column width="55">
-        <template #header>
-          <span>启用</span>
-        </template>
-        <template #default="scope">
-          <el-checkbox v-model="scope.row.is_active" @change="handleToggleTagActiveStatus(scope.row)"></el-checkbox>
-        </template>
-      </el-table-column>
-      <el-table-column label="标签名称" prop="name">
-        <template #default="scope">
-          <template v-if="scope.row.isEditingName">
-            <el-input
-              v-model="scope.row.name"
-              size="small"
-              @keyup.enter="handleSaveTagName(scope.row)"
-              @blur="handleCancelEditName(scope.row)"
-            />
-          </template>
-          <template v-else>
-            <span @dblclick.stop="handleEditTagName(scope.row)">
-              {{ scope.row.name }}
-            </span>
-          </template>
-        </template>
-      </el-table-column>
-      <el-table-column label="标签颜色" prop="color" width="180">
-        <template #default="scope">
-          <template v-if="scope.row.isEditingColor">
-            <el-color-picker
-              v-model="scope.row.color"
-              size="small"
-              @change="handleSaveTagColor(scope.row)"
-              @hide="scope.row.isEditingColor = false"
-            />
-          </template>
-          <template v-else>
-            <span
-              class="tag-color-display"
-              :style="{ backgroundColor: scope.row.color }"
-              @click="handleCycleTagColor(scope.row)"
-              @dblclick.stop="handleEditTagColor(scope.row)"
-            ></span>
-            <span>{{ scope.row.color }}</span>
-          </template>
-        </template>
-      </el-table-column>
-      <el-table-column label="操作" width="80">
-        <template #default="scope">
-          <el-button link type="danger" size="small" @click="handleDeleteTag(scope.row.id, scope.row.name)">删除</el-button>
-        </template>
-      </el-table-column>
-    </el-table>
-  </div>
+    <div class="dialog-content">
+      <!-- 标签名称 -->
+      <div class="form-section">
+        <label class="form-label">
+          <span class="required-star">*</span>
+          标签名称
+        </label>
+        <el-input
+          v-model="editingTag.name"
+          placeholder="请输入标签名称"
+          maxlength="20"
+          show-word-limit
+          clearable
+          class="name-input"
+          @keyup.enter="handleSaveEdit"
+        />
+      </div>
+
+      <!-- 标签颜色 -->
+      <div class="form-section">
+        <label class="form-label">
+          <span class="required-star">*</span>
+          标签颜色
+        </label>
+
+        <!-- 当前颜色预览 -->
+        <div class="current-color-preview">
+          <div class="color-display" :style="{ backgroundColor: editingTag.color }"></div>
+          <span class="color-info">{{ getColorName(editingTag.color) }} ({{ editingTag.color }})</span>
+          <el-color-picker
+            v-model="editingTag.color"
+            @change="handleEditColorPickerChange"
+            size="small"
+            class="custom-picker"
+          />
+        </div>
+
+        <!-- 颜色选择网格 -->
+        <div class="color-palette">
+          <div class="palette-grid">
+            <button
+              v-for="color in predefinedColors"
+              :key="color"
+              @click="selectEditColor(color)"
+              :class="['color-button', { 'active': editingTag.color === color }]"
+              :style="{ backgroundColor: color }"
+              :title="getColorName(color)"
+              type="button"
+            >
+              <i v-if="editingTag.color === color" class="check-icon">✓</i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <template #footer>
+      <span class="dialog-footer">
+        <el-button @click="showEditTagDialog = false">取消</el-button>
+        <el-button type="primary" @click="handleSaveEdit" :loading="editing">
+          保存
+        </el-button>
+      </span>
+    </template>
+    </el-dialog>
+  </Teleport>
 </template>
 
 <script setup>
-import { ref, onMounted, inject, watch, computed, nextTick, onUnmounted } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import Sortable from 'sortablejs'
+import { ref, computed, onMounted, watch, nextTick } from 'vue';
+import { ElMessage, ElMessageBox } from 'element-plus';
+import { Collection, Check, Close, Plus, Edit } from '@element-plus/icons-vue';
+import draggable from 'vuedraggable';
+import StandardTag from '@/components/common/StandardTag.vue';
+import AddButton from '@/components/common/AddButton.vue';
+import { supabase } from '@/utils/supabase';
 
-const PRESET_COLORS = [
-  '#409EFF', // 蓝色
-  '#67C23A', // 绿色
-  '#E6A23C', // 橙色
-  '#F56C6C', // 红色
-  '#909399', // 灰色
-  '#79bbff', // 浅蓝
-  '#85ce61', // 浅绿
-  '#e2bb7a', // 浅橙
-  '#f09898', // 浅红
-  '#b1b3b8'  // 浅灰
-];
+// 禁用属性继承以避免非props属性警告
+defineOptions({
+  inheritAttrs: false
+});
 
 // Props
 const props = defineProps({
@@ -121,67 +216,295 @@ const props = defineProps({
     type: String,
     required: true
   }
-})
-
-// Emits
-const emit = defineEmits(['tagsUpdated'])
-
-// 依赖注入
-const supabase = inject('supabase')
-
-// 响应式数据
-const petTags = ref([]) // 存储当前宠物的标签对象 { id, name, color, is_active, isEditingName, isEditingColor, originalName, originalColor, sort_index }
-const newTagName = ref('') // 新标签输入框的值
-
-// ElTable 的引用
-const tagTableRef = ref(null);
-
-// Sortable 实例
-let sortableInstance = null; // 用于存储 Sortable 实例
-
-// 计算属性，用于过滤显示在单独区域的激活标签
-const activeDisplayTags = computed(() => {
-  const filtered = petTags.value.filter(tag => tag.is_active);
-  return filtered;
 });
 
-// 处理添加标签
-const handleAddTag = async () => {
-  const tagName = newTagName.value.trim()
-  if (!tagName) {
-    ElMessage.warning('标签名称不能为空')
-    return
+// Emits
+const emit = defineEmits(['tags-updated']);
+
+// 响应式数据
+const petTags = ref([]);
+const loading = ref(false);
+const showAddTagDialog = ref(false);
+const showEditTagDialog = ref(false);
+const adding = ref(false);
+const editing = ref(false);
+const isDragging = ref(false);
+
+// 新增标签表单
+const newTag = ref({
+  name: '',
+  color: '#409EFF'
+});
+
+// 编辑标签表单
+const editingTag = ref({
+  id: null,
+  name: '',
+  color: '#409EFF'
+});
+
+// 预定义颜色 - 参考TypeManagementDialog的颜色配置
+const predefinedColors = [
+  // 主要品牌色
+  '#409EFF', '#67C23A', '#E6A23C', '#F56C6C', '#909399', '#9C27B0',
+  // 活力色彩
+  '#FF6B6B', '#4ECDC4', '#45B7D1', '#96CEB4', '#FFEAA7', '#DDA0DD',
+  // 专业色调
+  '#6C5CE7', '#A29BFE', '#FD79A8', '#FDCB6E', '#E17055', '#74B9FF',
+  // 自然色系
+  '#00B894', '#00CEC9', '#E84393', '#FF7675', '#81ECEC', '#A29BFE'
+];
+
+// 拖拽配置
+const dragOptions = {
+  animation: 300,
+  group: 'pet-tags',
+  disabled: false,
+  ghostClass: 'ghost'
+};
+
+
+
+// 工具方法 - 完全复刻事项提醒页面的实现
+const getTagVariant = (color) => {
+  const colorMap = {
+    '#409EFF': 'primary',
+    '#67C23A': 'success',
+    '#E6A23C': 'warning',
+    '#F56C6C': 'danger',
+    '#909399': 'info'
+  };
+  return colorMap[color] || 'primary';
+};
+
+const getTagTextColor = (color, isActive) => {
+  if (isActive) {
+    return '#ffffff';
   }
 
+  // 根据背景色计算文字颜色
+  const hex = color.replace('#', '');
+  const r = parseInt(hex.substr(0, 2), 16);
+  const g = parseInt(hex.substr(2, 2), 16);
+  const b = parseInt(hex.substr(4, 2), 16);
+  const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+  return brightness > 128 ? '#303133' : '#ffffff';
+};
+
+const getTagBackground = (color, isActive) => {
+  if (isActive) {
+    return color;
+  }
+
+  // 非激活状态使用浅色背景
+  const hex = color.replace('#', '');
+  const r = parseInt(hex.substr(0, 2), 16);
+  const g = parseInt(hex.substr(2, 2), 16);
+  const b = parseInt(hex.substr(4, 2), 16);
+
+  // 生成浅色版本
+  const lightR = Math.min(255, r + (255 - r) * 0.8);
+  const lightG = Math.min(255, g + (255 - g) * 0.8);
+  const lightB = Math.min(255, b + (255 - b) * 0.8);
+
+  return `rgb(${Math.round(lightR)}, ${Math.round(lightG)}, ${Math.round(lightB)})`;
+};
+
+const getTagBorderColor = (color, isActive) => {
+  if (isActive) {
+    return color;
+  }
+
+  // 非激活状态使用中等深度的边框
+  const hex = color.replace('#', '');
+  const r = parseInt(hex.substr(0, 2), 16);
+  const g = parseInt(hex.substr(2, 2), 16);
+  const b = parseInt(hex.substr(4, 2), 16);
+
+  // 生成中等深度版本
+  const mediumR = Math.round(r + (255 - r) * 0.4);
+  const mediumG = Math.round(g + (255 - g) * 0.4);
+  const mediumB = Math.round(b + (255 - b) * 0.4);
+
+  return `rgb(${mediumR}, ${mediumG}, ${mediumB})`;
+};
+
+// 颜色选择相关方法 - 参考TypeManagementDialog的实现
+const selectAddColor = (color) => {
+  newTag.value.color = color;
+};
+
+const selectEditColor = (color) => {
+  editingTag.value.color = color;
+};
+
+const handleAddColorPickerChange = (color) => {
+  if (color) {
+    newTag.value.color = color;
+  }
+};
+
+const handleEditColorPickerChange = (color) => {
+  if (color) {
+    editingTag.value.color = color;
+  }
+};
+
+// 获取颜色名称（用于提示）- 参考TypeManagementDialog的实现
+const getColorName = (color) => {
+  const colorNames = {
+    // 主要品牌色
+    '#409EFF': '主蓝色',
+    '#67C23A': '成功绿',
+    '#E6A23C': '警告橙',
+    '#F56C6C': '危险红',
+    '#909399': '信息灰',
+    '#9C27B0': '优雅紫',
+    // 活力色彩
+    '#FF6B6B': '活力红',
+    '#4ECDC4': '薄荷绿',
+    '#45B7D1': '天空蓝',
+    '#96CEB4': '清新绿',
+    '#FFEAA7': '柠檬黄',
+    '#DDA0DD': '淡紫色',
+    // 专业色调
+    '#6C5CE7': '深紫色',
+    '#A29BFE': '浅紫色',
+    '#FD79A8': '粉红色',
+    '#FDCB6E': '金黄色',
+    '#E17055': '珊瑚色',
+    '#74B9FF': '亮蓝色',
+    // 自然色系
+    '#00B894': '翡翠绿',
+    '#00CEC9': '青绿色',
+    '#E84393': '玫红色',
+    '#FF7675': '浅红色',
+    '#81ECEC': '浅青色',
+    '#A29BFE': '浅紫色'
+  };
+  return colorNames[color] || '自定义颜色';
+};
+
+// 事件处理方法 - 完全复刻事项提醒页面的命名和实现
+const editTag = (tag) => {
+  editingTag.value = {
+    id: tag.id,
+    name: tag.name,
+    color: tag.color
+  };
+  showEditTagDialog.value = true;
+};
+
+const deleteTag = async (tagId) => {
+  const tag = petTags.value.find(t => t.id === tagId);
+  if (!tag) return;
+
   try {
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) throw new Error('用户未登录')
-    
+    await ElMessageBox.confirm(
+      `确定要删除标签 "${tag.name}" 吗？此操作不可恢复。`,
+      '确认删除',
+      {
+        confirmButtonText: '确定删除',
+        cancelButtonText: '取消',
+        type: 'warning',
+      }
+    );
+
+    // 先删除关联关系
+    const { error: relationError } = await supabase
+      .from('pet_tag_relations')
+      .delete()
+      .eq('pet_id', props.petId)
+      .eq('tag_id', tagId);
+
+    if (relationError) throw relationError;
+
+    // 检查是否还有其他宠物使用这个标签
+    const { data: otherRelations, error: checkError } = await supabase
+      .from('pet_tag_relations')
+      .select('id')
+      .eq('tag_id', tagId);
+
+    if (checkError) throw checkError;
+
+    // 如果没有其他宠物使用，删除标签本身
+    if (!otherRelations || otherRelations.length === 0) {
+      const { error: deleteTagError } = await supabase
+        .from('pet_tags')
+        .delete()
+        .eq('id', tagId);
+
+      if (deleteTagError) throw deleteTagError;
+    }
+
+    ElMessage.success(`标签 "${tag.name}" 删除成功！`);
+    await fetchPetTags();
+    emit('tags-updated', petTags.value.map(tag => tag.name));
+  } catch (error) {
+    if (error !== 'cancel') {
+      console.error('删除标签失败:', error);
+      ElMessage.error('删除标签失败: ' + error.message);
+    }
+  }
+};
+
+const resetAddForm = () => {
+  newTag.value = {
+    name: '',
+    color: '#409EFF'
+  };
+};
+
+const resetEditForm = () => {
+  editingTag.value = {
+    id: null,
+    name: '',
+    color: '#409EFF'
+  };
+};
+
+// 添加标签
+const handleAddTag = async () => {
+  const tagName = newTag.value.name.trim();
+  if (!tagName) {
+    ElMessage.warning('标签名称不能为空');
+    return;
+  }
+
+  // 检查标签名称是否已存在
+  const existingTag = petTags.value.find(tag => tag.name === tagName);
+  if (existingTag) {
+    ElMessage.warning('标签名称已存在');
+    return;
+  }
+
+  adding.value = true;
+  try {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) throw new Error('用户未登录');
+
     let tagId;
-    let tagColor = PRESET_COLORS[0]; // 默认颜色
-
-
+    let tagColor = newTag.value.color;
 
     const { data: existingTagArray, error: existingTagError } = await supabase
       .from('pet_tags')
-      .select('*') 
+      .select('*')
       .eq('user_id', user.id)
-      .eq('name', tagName); 
-    
-    if (existingTagError) { 
-      console.error('handleAddTag: 检查现有标签错误:', existingTagError); // Keep this error log
+      .eq('name', tagName);
+
+    if (existingTagError) {
+      console.error('handleAddTag: 检查现有标签错误:', existingTagError);
       throw existingTagError;
     }
-    
-    const existingTag = existingTagArray && existingTagArray.length > 0 ? existingTagArray[0] : null; // 检查数组中是否有数据
+
+    const existingTag = existingTagArray && existingTagArray.length > 0 ? existingTagArray[0] : null;
 
     if (existingTag) {
       tagId = existingTag.id;
-      tagColor = existingTag.color; // 使用现有标签的颜色
+      tagColor = existingTag.color;
       // 检查是否已经关联到当前宠物
       if (petTags.value.some(tag => tag.name === tagName)) {
-        ElMessage.warning(`标签 "${tagName}" 已存在于当前宠物`)
-        newTagName.value = ''; // 清空输入框
+        ElMessage.warning(`标签 "${tagName}" 已存在于当前宠物`);
         return;
       }
     } else {
@@ -189,591 +512,401 @@ const handleAddTag = async () => {
         user_id: user.id,
         name: tagName,
         color: tagColor,
-        is_active: true, // 新标签默认激活
-        sort_index: petTags.value.length // 新标签默认排序索引为当前标签数量
+        is_active: true,
+        sort_index: petTags.value.length
       };
 
       const { data: newTagResult, error: createError } = await supabase
         .from('pet_tags')
         .insert(tagToInsert)
-        .select('id'); 
+        .select('id');
 
       if (createError) {
-        console.error('handleAddTag: 插入新标签错误:', createError); // Keep this error log
+        console.error('handleAddTag: 插入新标签错误:', createError);
         throw createError;
       }
-      tagId = newTagResult[0].id; 
+      tagId = newTagResult[0].id;
     }
+
+    // 获取当前宠物的标签数量，用于设置新标签的排序索引
+    const { count } = await supabase
+      .from('pet_tag_relations')
+      .select('*', { count: 'exact', head: true })
+      .eq('pet_id', props.petId);
 
     const { error: addRelationError } = await supabase
       .from('pet_tag_relations')
       .insert({
         pet_id: props.petId,
-        tag_id: tagId
-      })
-    
+        tag_id: tagId,
+        sort_index: count || 0
+      });
+
     if (addRelationError) {
-      if (addRelationError.code === '23505') { 
+      if (addRelationError.code === '23505') {
         ElMessage.warning(`标签 "${tagName}" 已存在于当前宠物！`);
       } else {
-        console.error('handleAddTag: 添加关系错误:', addRelationError); // Keep this error log
+        console.error('handleAddTag: 添加关系错误:', addRelationError);
         throw addRelationError;
       }
     }
-    
+
     ElMessage.success(`标签 "${tagName}" 添加成功！`);
-    newTagName.value = ''; // 清空输入框
+    showAddTagDialog.value = false;
+    resetAddForm();
     await fetchPetTags();
-    emit('tagsUpdated', petTags.value.map(tag => tag.name));
+    emit('tags-updated', petTags.value.map(tag => tag.name));
   } catch (error) {
-    console.error('添加标签失败:', error) // Keep this error log
-    ElMessage.error('添加标签失败: ' + error.message)
+    console.error('添加标签失败:', error);
+    ElMessage.error('添加标签失败: ' + error.message);
+  } finally {
+    adding.value = false;
   }
-}
+};
 
-// 处理移除标签（从宠物中移除关联）- 这个函数现在可能不再需要直接调用，因为我们将通过 handleDeleteTag 处理
-const handleRemoveTag = async (tagName) => {
+
+
+const handleSaveEdit = async () => {
+  const tagName = editingTag.value.name.trim();
+  if (!tagName) {
+    ElMessage.warning('标签名称不能为空');
+    return;
+  }
+
+  // 检查标签名称是否已存在（排除当前编辑的标签）
+  const existingTag = petTags.value.find(tag =>
+    tag.name === tagName && tag.id !== editingTag.value.id
+  );
+  if (existingTag) {
+    ElMessage.warning('标签名称已存在');
+    return;
+  }
+
+  editing.value = true;
   try {
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) throw new Error('用户未登录')
-
-    const { data: tag, error: tagError } = await supabase
+    const { error } = await supabase
       .from('pet_tags')
-      .select('id')
-      .eq('user_id', user.id)
-      .eq('name', tagName)
-      .single()
+      .update({
+        name: tagName,
+        color: editingTag.value.color
+      })
+      .eq('id', editingTag.value.id);
 
-    if (tagError) throw tagError;
-    if (!tag) {
-      ElMessage.error('未找到要移除的标签')
-      return;
+    if (error) throw error;
+
+    ElMessage.success('标签更新成功！');
+    showEditTagDialog.value = false;
+    resetEditForm();
+    await fetchPetTags();
+    emit('tags-updated', petTags.value.map(tag => tag.name));
+  } catch (error) {
+    console.error('更新标签失败:', error);
+    ElMessage.error('更新标签失败: ' + error.message);
+  } finally {
+    editing.value = false;
+  }
+};
+
+
+
+
+
+// 拖拽事件处理 - 完全复刻事项提醒页面的实现
+const onDragStart = () => {
+  isDragging.value = true;
+};
+
+const onDragEnd = async (evt) => {
+  isDragging.value = false;
+
+  // 如果位置没有改变，不需要更新数据库
+  if (evt.oldIndex === evt.newIndex) {
+    return;
+  }
+
+  try {
+    // 更新所有标签关系的排序索引
+    const updates = petTags.value.map((tag, index) => ({
+      pet_id: props.petId,
+      tag_id: tag.id,
+      sort_index: index
+    }));
+
+    // 批量更新排序 - 更新pet_tag_relations表中的sort_index
+    for (const update of updates) {
+      const { error } = await supabase
+        .from('pet_tag_relations')
+        .update({ sort_index: update.sort_index })
+        .eq('pet_id', update.pet_id)
+        .eq('tag_id', update.tag_id);
+
+      if (error) throw error;
     }
 
-    const { error: removeRelationError } = await supabase
-      .from('pet_tag_relations')
-      .delete()
-      .eq('pet_id', props.petId)
-      .eq('tag_id', tag.id)
-    
-    if (removeRelationError) throw removeRelationError;
-
-    ElMessage.success(`标签 "${tagName}" 已移除！`);
-    await fetchPetTags();
-    emit('tagsUpdated', petTags.value.map(tag => tag.name));
+    ElMessage.success('标签排序已更新');
   } catch (error) {
-    console.error('移除标签失败:', error)
-    ElMessage.error('移除标签失败: ' + error.message)
+    console.error('更新标签排序失败:', error);
+    ElMessage.error('更新标签排序失败: ' + error.message);
+    // 重新获取数据以恢复原始顺序
+    await fetchPetTags();
   }
-}
+};
 
 // 获取宠物标签
 const fetchPetTags = async () => {
   if (!props.petId) {
-    petTags.value = []
-    // 当 petId 为空时，销毁 Sortable 实例以避免问题
-    if (sortableInstance) {
-        sortableInstance.destroy();
-        sortableInstance = null;
-    }
-    return
+    petTags.value = [];
+    return;
   }
-  
+
   try {
     const { data, error } = await supabase
       .from('pet_tag_relations')
       .select(`
         tag_id,
+        sort_index,
         pet_tags (
           id,
           name,
           color,
           is_active,
-          sort_index
+          created_at
         )
       `)
       .eq('pet_id', props.petId)
-      .order('sort_index', { foreignTable: 'pet_tags', ascending: true }) // 明确指定通过 pet_tags 表的 sort_index 排序
-    
-    if (error) throw error
-    
+      .order('sort_index', { ascending: true });
+
+    if (error) throw error;
+
     petTags.value = data?.map(relation => ({
       id: relation.pet_tags.id,
       name: relation.pet_tags.name,
       color: relation.pet_tags.color,
-      is_active: relation.pet_tags.is_active || false, // 确保有默认值
-      sort_index: relation.pet_tags.sort_index, // 获取 sort_index
-      isEditingName: false,
-      isEditingColor: false,
-      originalName: relation.pet_tags.name,
-      originalColor: relation.pet_tags.color
-    })) || []
-    // 数据加载后，确保表格已渲染并初始化 Sortable.js
-    initSortableTable();
+      created_at: relation.pet_tags.created_at,
+      sort_index: relation.sort_index // 使用关系表中的sort_index
+    })) || [];
+
   } catch (error) {
-    console.error('获取宠物标签失败:', error)
-    ElMessage.error('获取宠物标签失败: ' + error.message)
-  }
-}
-
-// 处理标签名称双击编辑
-const handleEditTagName = (tag) => {
-  tag.isEditingName = true;
-  tag.originalName = tag.name; // 保存原始名称以备取消
-}
-
-// 处理保存标签名称
-const handleSaveTagName = async (tag) => {
-  if (!tag.name.trim()) {
-    ElMessage.warning('标签名称不能为空');
-    tag.name = tag.originalName; // 恢复原始值
-    tag.isEditingName = false; // 退出编辑模式
-    return;
-  }
-
-  try {
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) throw new Error('用户未登录')
-
-    // 检查新的标签名是否已存在（排除自身）
-    const { data: existingTags, error: checkError } = await supabase
-      .from('pet_tags')
-      .select('id')
-      .eq('user_id', user.id)
-      .eq('name', tag.name.trim())
-      .neq('id', tag.id)
-
-    if (checkError) throw checkError;
-
-    if (existingTags && existingTags.length > 0) {
-      ElMessage.warning(`标签 "${tag.name}" 已存在`);
-      tag.name = tag.originalName; // 恢复原始值
-      tag.isEditingName = false; // 退出编辑模式
-      return;
-    }
-
-    const { error: updateError } = await supabase
-      .from('pet_tags')
-      .update({ name: tag.name.trim() })
-      .eq('id', tag.id)
-      .eq('user_id', user.id);
-    
-    if (updateError) throw updateError;
-    
-    ElMessage.success(`标签 "${tag.name}" 修改成功！`);
-    tag.isEditingName = false;
-    tag.originalName = tag.name; // 更新原始名称
-    emit('tagsUpdated', petTags.value.map(t => t.name));
-  } catch (error) {
-    console.error('修改标签失败:', error);
-    ElMessage.error('修改标签失败: ' + error.message);
-    tag.name = tag.originalName; // 恢复原始值
-    tag.isEditingName = false; // 退出编辑模式
-  }
-}
-
-// 处理取消标签名称编辑
-const handleCancelEditName = (tag) => {
-  tag.name = tag.originalName; // 恢复原始值
-  tag.isEditingName = false;
-}
-
-// 处理点击颜色块，循环预设颜色
-const handleCycleTagColor = async (tag) => {
-  const currentIndex = PRESET_COLORS.indexOf(tag.color);
-  const nextIndex = (currentIndex + 1) % PRESET_COLORS.length;
-  tag.color = PRESET_COLORS[nextIndex];
-  await handleSaveTagColor(tag);
-}
-
-// 处理双击颜色块，打开颜色选择器
-const handleEditTagColor = (tag) => {
-  tag.isEditingColor = true;
-  tag.originalColor = tag.color; // 保存原始颜色
-}
-
-// 处理保存标签颜色
-const handleSaveTagColor = async (tag) => {
-  try {
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) throw new Error('用户未登录')
-
-    const { error: updateError } = await supabase
-      .from('pet_tags')
-      .update({ color: tag.color })
-      .eq('id', tag.id)
-      .eq('user_id', user.id);
-    
-    if (updateError) throw updateError;
-    
-    ElMessage.success(`标签 "${tag.name}" 颜色修改成功！`);
-    tag.isEditingColor = false;
-    tag.originalColor = tag.color; // 更新原始颜色
-  } catch (error) {
-    console.error('修改标签颜色失败:', error);
-    ElMessage.error('修改标签颜色失败: ' + error.message);
-    tag.color = tag.originalColor; // 恢复原始颜色
-    tag.isEditingColor = false;
-  }
-}
-
-// 处理标签激活状态切换
-const handleToggleTagActiveStatus = async (tag) => {
-  try {
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) throw new Error('用户未登录')
-
-    const { error: updateError } = await supabase
-      .from('pet_tags')
-      .update({ is_active: tag.is_active })
-      .eq('id', tag.id)
-      .eq('user_id', user.id);
-    
-    if (updateError) throw updateError;
-    
-    ElMessage.success(`标签 "${tag.name}" 已${tag.is_active ? '激活' : '停用'}！`);
-    await fetchPetTags(); // 重新获取数据以更新表格显示和激活标签显示区域
-  } catch (error) {
-    console.error('修改标签激活状态失败:', error);
-    ElMessage.error('修改标签激活状态失败: ' + error.message);
-    tag.is_active = !tag.is_active; // 恢复原始状态
-  }
-}
-
-// 处理删除标签（从表格中删除，并可能从 pet_tags 表中删除）
-const handleDeleteTag = async (tagId, tagName) => {
-  try {
-    await ElMessageBox.confirm(
-      `确定要删除标签 "${tagName}" 吗？此操作将同时解除与所有宠物的关联。如果该标签不再被任何宠物使用，它将被永久删除。`,
-      '警告',
-      {
-        confirmButtonText: '确定',
-        cancelButtonText: '取消',
-        type: 'warning',
-      }
-    );
-
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) throw new Error('用户未登录')
-
-    // 1. 删除与该标签相关的所有 pet_tag_relations 记录
-    const { error: deleteRelationsError } = await supabase
-      .from('pet_tag_relations')
-      .delete()
-      .eq('tag_id', tagId)
-    
-    if (deleteRelationsError) throw deleteRelationsError;
-
-    // 2. 检查该标签是否还在 pet_tags 中被其他宠物使用
-    const { data: remainingRelations, error: checkRelationsError } = await supabase
-      .from('pet_tag_relations')
-      .select('id')
-      .eq('tag_id', tagId)
-
-    if (checkRelationsError) throw checkRelationsError;
-
-    if (!remainingRelations || remainingRelations.length === 0) {
-      // 如果没有其他宠物使用该标签，则从 pet_tags 表中删除该标签
-      const { error: deleteTagError } = await supabase
-        .from('pet_tags')
-        .delete()
-        .eq('id', tagId)
-        .eq('user_id', user.id);
-      
-      if (deleteTagError) throw deleteTagError;
-    }
-
-    ElMessage.success(`标签 "${tagName}" 已删除！`);
-    await fetchPetTags();
-    emit('tagsUpdated', petTags.value.map(tag => tag.name));
-  } catch (error) {
-    if (error !== 'cancel') {
-      console.error('删除标签失败:', error);
-      ElMessage.error('删除标签失败: ' + error.message);
-    }
-  }
-}
-
-// 处理拖拽结束
-const handleDragEnd = async () => {
-  try {
-    const updates = petTags.value.map((tag, index) => ({
-      id: tag.id,
-      name: tag.name, // 包含 name
-      color: tag.color, // 包含 color
-      is_active: tag.is_active, // 包含 is_active
-      sort_index: index // 使用当前在数组中的索引作为新的 sort_index
-    }));
-
-
-
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) throw new Error('用户未登录');
-
-    const { error: updateError } = await supabase
-      .from('pet_tags')
-      .upsert(updates, { onConflict: 'id' });
-    
-    if (updateError) throw updateError;
-
-    ElMessage.success('标签排序更新成功！');
-  } catch (error) {
-    console.error('更新标签排序失败:', error);
-    ElMessage.error('更新标签排序失败: ' + error.message);
-  }
-}
-
-// 初始化 Sortable.js
-const initSortableTable = () => {
-  if (tagTableRef.value) {
-    nextTick(() => {
-      const el = tagTableRef.value.$el.querySelector('.el-table__body-wrapper tbody');
-      if (el) {
-        // 如果 Sortable 实例已存在，先销毁
-        if (sortableInstance) {
-          sortableInstance.destroy();
-          sortableInstance = null;
-        }
-
-        sortableInstance = new Sortable(el, {
-          animation: 150, // 拖拽动画时间
-          handle: '.el-table__row', // 整个行作为拖拽句柄
-          onEnd: (evt) => {
-            const { oldIndex, newIndex } = evt;
-            // 确保拖拽发生在有效索引范围内
-            if (oldIndex !== undefined && newIndex !== undefined && oldIndex !== newIndex) {
-              const [movedItem] = petTags.value.splice(oldIndex, 1);
-              petTags.value.splice(newIndex, 0, movedItem);
-              handleDragEnd(); // 保存新的排序到数据库
-            }
-          },
-        });
-      }
-    });
+    console.error('获取宠物标签失败:', error);
+    ElMessage.error('获取宠物标签失败: ' + error.message);
   }
 };
 
-// 监听宠物ID变化
-watch(() => props.petId, (newPetId) => {
-  if (newPetId) {
-    fetchPetTags()
-  } else {
-    petTags.value = []
-  }
-}, { immediate: true })
-
-// 组件挂载时获取数据
+// 生命周期钩子
 onMounted(() => {
-    // fetchPetTags 会在数据加载后自动调用 initSortableTable
-    fetchPetTags()
-})
+  fetchPetTags();
+});
 
-// 组件卸载时销毁 Sortable 实例
-onUnmounted(() => {
-  if (sortableInstance) {
-    sortableInstance.destroy();
-    sortableInstance = null;
+// 监听petId变化
+watch(() => props.petId, () => {
+  if (props.petId) {
+    fetchPetTags();
+  } else {
+    petTags.value = [];
   }
-})
+}, { immediate: true });
 </script>
 
 <style scoped lang="scss">
-.pet-tags-manager {
-  padding: 0;
-  background: transparent;
-  border-radius: 0;
-  margin-bottom: 0;
-  max-height: 500px; /* 设置最大高度 */
-  overflow-y: auto; /* 超出部分显示垂直滚动条 */
-  box-sizing: border-box; /* 确保 padding 包含在 max-height 内 */
-  
-  .section-title {
+// 简化的标签分类容器样式
+.category-tags-container {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  padding: 20px;
+
+  .filter-label {
     font-size: 16px;
-    font-weight: 600;
+    font-weight: 500;
     color: #303133;
-    margin-bottom: 16px;
+    margin-right: 8px;
   }
 
-  .add-tag-section {
+  .draggable-container {
     display: flex;
-    gap: 10px;
-    margin-bottom: 16px;
-
-    .new-tag-input {
-      flex-grow: 1;
-    }
-  }
-  
-  .empty-hint {
-    color: #909399;
-    font-size: 14px;
-    font-style: italic;
-    padding: 16px;
-    text-align: center;
-    background: rgba(0, 0, 0, 0.02);
-    border-radius: 4px;
-    border: 2px dashed #e4e7ed;
-    width: 100%;
-    margin-bottom: 16px;
-  }
-
-  .active-tags-display-area {
-    margin-top: 20px; /* 调整间距 */
-    margin-bottom: 20px;
-    padding: 0; /* 移除内边距 */
-    background: none; /* 移除背景 */
-    border: none; /* 移除边框 */
-
-    .display-area-title { /* 这个类现在已经不存在于模板中，可以移除 */
-      display: none;
-    }
-
-    .active-tags-list {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-
-      .el-tag {
-        font-weight: 600;
-        cursor: default;
-        border-radius: 12px;
-        border: none;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-        transition: all 0.3s ease;
-
-        &:hover {
-          transform: translateY(-2px);
-          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-        }
-        /* color 属性会直接设置背景色 */
-      }
-    }
-  }
-
-  .active-tags-empty-hint {
-    color: #909399;
-    font-size: 14px;
-    font-style: italic;
-    padding: 5px 0; /* 简化内边距 */
-    text-align: left; /* 左对齐 */
-    margin-top: 20px;
-    margin-bottom: 20px;
-    /* 移除背景、边框 */
-    background: none;
-    border: none;
-  }
-
-  .add-tag-section {
-    display: flex;
+    flex-wrap: wrap;
     gap: 12px;
-    margin-bottom: 20px;
-    align-items: flex-end;
+  }
+}
 
-    .new-tag-input {
-      flex: 1;
+// 拖拽样式 - 完全复刻事项提醒页面的拖拽交互效果
+.draggable-item {
+  display: inline-block;
+  cursor: move;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 
-      :deep(.el-input__wrapper) {
-        border-radius: 12px;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-        border: 1px solid #e5e7eb;
-        transition: all 0.3s ease;
-
-        &:hover {
-          border-color: #409EFF;
-          box-shadow: 0 4px 12px rgba(64, 158, 255, 0.15);
-        }
-
-        &.is-focus {
-          border-color: #409EFF;
-          box-shadow: 0 0 0 3px rgba(64, 158, 255, 0.1);
-        }
-      }
-    }
-
-    .add-tag-button {
-      border-radius: 12px;
-      font-weight: 600;
-      background: linear-gradient(135deg, #409EFF 0%, #36D1DC 50%, #5B86E5 100%);
-      border: none;
-      box-shadow: 0 4px 12px rgba(64, 158, 255, 0.3);
-      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-      position: relative;
-      overflow: hidden;
-
-      &::before {
-        content: '';
-        position: absolute;
-        top: 0;
-        left: -100%;
-        width: 100%;
-        height: 100%;
-        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
-        transition: left 0.5s;
-      }
-
-      &:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 8px 20px rgba(64, 158, 255, 0.4);
-
-        &::before {
-          left: 100%;
-        }
-      }
-
-      &:active {
-        transform: translateY(0);
-        box-shadow: 0 2px 8px rgba(64, 158, 255, 0.3);
-      }
-    }
+  &:hover {
+    cursor: grab;
   }
 
-  .el-divider {
-    margin: 25px 0;
-    .el-divider__text {
-      background-color: transparent;
-      color: #606266;
-      font-size: 14px;
-      font-weight: 600;
+  &:active {
+    cursor: grabbing;
+  }
+}
+
+// 拖拽状态样式
+.is-dragging {
+  transform: rotate(5deg) scale(1.05) !important;
+  z-index: 1000 !important;
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.2) !important;
+  cursor: grabbing !important;
+}
+
+// 拖拽时的幽灵元素样式
+.ghost {
+  opacity: 0.5;
+  background: linear-gradient(135deg, #c8ebfb 0%, #e3f2fd 100%) !important;
+  border: 2px dashed #409EFF !important;
+  transform: scale(0.95);
+  color: #409EFF !important;
+}
+
+// 拖拽时隐藏操作按钮
+.is-dragging .tag-actions {
+  display: none !important;
+}
+
+// 对话框样式 - 参考TypeManagementDialog的样式
+:deep(.tag-dialog-modal) {
+  z-index: 3000 !important;
+}
+
+:deep(.el-dialog) {
+  z-index: 3000 !important;
+  --el-dialog-border-radius: 12px;
+}
+
+:deep(.el-overlay) {
+  z-index: 2999 !important;
+}
+
+// 对话框内容样式
+.dialog-content {
+  padding: 0;
+}
+
+// 表单区域
+.form-section {
+  margin-bottom: 24px;
+}
+
+.form-label {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+  color: #303133;
+  margin-bottom: 8px;
+}
+
+.required-star {
+  color: #F56C6C;
+  margin-right: 4px;
+}
+
+.name-input {
+  width: 100%;
+}
+
+// 当前颜色预览
+.current-color-preview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 12px;
+  background: #f8f9fa;
+  border-radius: 8px;
+  border: 1px solid #e4e7ed;
+}
+
+.color-display {
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  border: 2px solid #fff;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  flex-shrink: 0;
+}
+
+.color-info {
+  flex: 1;
+  font-size: 13px;
+  color: #606266;
+}
+
+.custom-picker {
+  flex-shrink: 0;
+}
+
+// 颜色调色板
+.color-palette {
+  background: #ffffff;
+  border-radius: 8px;
+  border: 1px solid #e4e7ed;
+  padding: 16px;
+}
+
+.palette-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+  justify-items: center;
+}
+
+.color-button {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  background: none;
+  outline: none;
+}
+
+.color-button:hover {
+  transform: scale(1.1);
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+}
+
+.color-button.active {
+  border-color: #409EFF;
+  transform: scale(1.1);
+  box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.3);
+}
+
+.check-icon {
+  color: #fff;
+  font-size: 16px;
+  font-weight: bold;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+// 响应式设计
+@media (max-width: 768px) {
+  .category-tags-container {
+    padding: 16px;
+    gap: 8px;
+
+    .draggable-container {
+      gap: 8px;
     }
   }
+}
 
-  .tag-table {
-    .tag-color-display {
-      display: inline-block;
-      width: 24px; /* 调整大小 */
-      height: 24px; /* 调整大小 */
-      border-radius: 8px;
-      margin-right: 8px;
-      vertical-align: middle;
-      border: 2px solid rgba(255, 255, 255, 0.8);
-      cursor: pointer; /* 添加指针样式 */
-      transition: all 0.3s ease; /* 添加过渡效果 */
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+@media (max-width: 480px) {
+  .category-tags-container {
+    padding: 12px;
+    gap: 6px;
 
-      &:hover {
-        transform: scale(1.15); /* 悬停放大 */
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-      }
-    }
-
-    /* 为编辑状态下的输入框添加一些样式，使其更好看 */
-    .el-input.el-input--small {
-      width: 100%;
-    }
-
-    /* 删除按钮样式 */
-    .el-button--danger.is-link {
-      font-weight: 600;
-      border-radius: 8px;
-      padding: 4px 8px;
-      transition: all 0.3s ease;
-
-      &:hover {
-        background: linear-gradient(135deg, #F56C6C 0%, #FF6B9D 50%, #C44569 100%);
-        color: white;
-        transform: translateY(-1px);
-        box-shadow: 0 4px 12px rgba(245, 108, 108, 0.3);
-      }
+    .draggable-container {
+      gap: 6px;
     }
   }
 }

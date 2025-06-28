@@ -1,7 +1,7 @@
 <template>
   <div class="pet-profile-view">
     <!-- 空状态 -->
-    <div v-if="!currentPetId && !pet.id" class="empty-state">
+    <div v-if="!currentPetId" class="empty-state">
       <el-empty description="请先在左侧选择或添加一个宠物">
         <template #image>
           <div class="empty-icon">
@@ -10,95 +10,185 @@
         </template>
       </el-empty>
     </div>
-    
+
     <!-- 主要内容 -->
     <div v-else class="profile-container">
-      <!-- 页面标题 -->
-      <div class="page-header">
-        <div class="header-content">
-          <div class="header-left">
-            <el-button
-              @click="goBack"
-              type="primary"
-              link
-              class="back-button"
-            >
-              <el-icon><ArrowLeft /></el-icon>
-              返回
-            </el-button>
-            <h2 class="page-title">宠物档案</h2>
-          </div>
-        </div>
+      <!-- 整页骨架屏 -->
+      <div v-if="loading" class="page-skeleton">
+        <el-skeleton animated>
+          <template #template>
+            <!-- 标题栏骨架屏 -->
+            <div class="skeleton-header">
+              <div class="skeleton-header-content">
+                <div class="skeleton-header-text">
+                  <el-skeleton-item variant="text" style="width: 120px; height: 32px; margin-bottom: 8px;" />
+                  <el-skeleton-item variant="text" style="width: 200px; height: 16px;" />
+                </div>
+                <div class="skeleton-header-avatar">
+                  <el-skeleton-item variant="circle" style="width: 80px; height: 80px;" />
+                  <el-skeleton-item variant="text" style="width: 60px; height: 16px; margin-top: 8px;" />
+                </div>
+              </div>
+            </div>
+
+            <!-- 统计卡片骨架屏 -->
+            <div class="skeleton-stats">
+              <div v-for="i in 3" :key="i" class="skeleton-stat-card">
+                <div class="skeleton-stat-icon">
+                  <el-skeleton-item variant="circle" style="width: 48px; height: 48px;" />
+                </div>
+                <div class="skeleton-stat-content">
+                  <el-skeleton-item variant="text" style="width: 80px; height: 16px; margin-bottom: 8px;" />
+                  <el-skeleton-item variant="text" style="width: 120px; height: 24px; margin-bottom: 4px;" />
+                  <el-skeleton-item variant="text" style="width: 100px; height: 16px;" />
+                </div>
+              </div>
+            </div>
+
+            <!-- 面板骨架屏 -->
+            <div class="skeleton-panels">
+              <div v-for="i in 3" :key="i" class="skeleton-panel">
+                <div class="skeleton-panel-header">
+                  <el-skeleton-item variant="text" style="width: 120px; height: 20px;" />
+                  <el-skeleton-item variant="text" style="width: 200px; height: 14px; margin-top: 4px;" />
+                </div>
+                <div class="skeleton-panel-content">
+                  <el-skeleton-item variant="rect" style="width: 100%; height: 120px; border-radius: 8px;" />
+                </div>
+              </div>
+            </div>
+          </template>
+        </el-skeleton>
       </div>
 
-      <!-- 主要内容区域 -->
-      <div v-if="pet.id" class="profile-content">
-        <!-- 左侧主要信息 -->
-        <div class="main-content">
-          <!-- 基本信息卡片 -->
-          <div class="info-section">
-            <div class="section-header">
-              <h3 class="section-title">
-                <el-icon><User /></el-icon>
-                基本信息
-              </h3>
-            </div>
-            
-            <div class="info-content">
-              <!-- 头像区域 - 居中显示 -->
-              <div class="avatar-section">
-                <div class="avatar-wrapper">
-                  <el-avatar 
-                    :size="120" 
-                    :src="getAvatarUrl(pet.avatar_url)"
-                    :icon="UserFilled"
-                    class="pet-avatar"
-                    @error="handleAvatarError"
-                  />
-                  <div class="avatar-overlay">
-                    <el-button 
-                      type="primary" 
-                      size="small" 
+      <!-- 实际页面内容 -->
+      <div v-else class="page-content">
+        <!-- 页面标题栏 - 带头像的自定义布局 -->
+        <div class="profile-header">
+        <div class="header-content">
+          <div class="header-text">
+            <h1 class="page-title">宠物档案</h1>
+            <p class="page-subtitle">管理您的宠物基本信息</p>
+          </div>
+          <div class="header-avatar">
+            <div class="avatar-container">
+              <div class="avatar-wrapper">
+                <el-avatar
+                  :size="80"
+                  :src="getAvatarUrl(pet.avatar_url)"
+                  :icon="UserFilled"
+                  class="pet-avatar"
+                  @error="handleAvatarError"
+                />
+                <div class="avatar-overlay">
+                  <div class="avatar-upload">
+                    <el-button
+                      type="primary"
+                      size="small"
                       circle
                       @click="triggerImageCropper"
                     >
                       <el-icon><Camera /></el-icon>
                     </el-button>
                   </div>
-                  <input type="file" ref="fileInput" @change="onFileSelected" accept="image/*" style="display: none;" />
                 </div>
-                <div class="avatar-actions">
-                  <el-button 
-                    v-if="pet.avatar_url" 
-                    type="danger" 
-                    size="small" 
-                    @click="removeAvatar"
-                    text
-                  >
-                    <el-icon><Delete /></el-icon>
-                    删除头像
-                  </el-button>
+                <input type="file" ref="fileInput" @change="onFileSelected" accept="image/*" style="display: none;" />
+              </div>
+              <div class="avatar-actions">
+                <el-button
+                  v-if="pet.avatar_url"
+                  type="danger"
+                  size="small"
+                  @click="removeAvatar"
+                  text
+                >
+                  <el-icon><Delete /></el-icon>
+                  删除头像
+                </el-button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 统计信息卡片 -->
+      <div class="stats-section">
+        <div class="stats-grid">
+          <!-- 宠物年龄卡片 - 可点击切换显示单位 -->
+          <el-card
+            class="stat-card pet-age clickable-stat-card"
+            shadow="hover"
+            @click="cycleAgeUnit"
+          >
+            <div class="stat-content">
+              <div class="stat-icon">
+                <el-icon><Calendar /></el-icon>
+                <div class="cycle-indicator">
+                  <el-icon><RefreshRight /></el-icon>
                 </div>
               </div>
-              
-              <!-- 年龄显示区域 -->
-              <div class="age-section">
-                <div class="age-display">
-                  <div class="age-icon">
-                    <el-icon><Calendar /></el-icon>
-                  </div>
-                  <div class="age-content">
-                    <div class="age-label">年龄</div>
-                    <div class="age-value">{{ calculatedAge }}</div>
-                  </div>
-                </div>
-                <el-radio-group v-model="ageUnit" size="small" class="age-unit-selector">
-                  <el-radio-button value="year">年/月</el-radio-button>
-                  <el-radio-button value="month">月/天</el-radio-button>
-                  <el-radio-button value="week">周/天</el-radio-button>
-                </el-radio-group>
+              <div class="stat-info">
+                <div class="stat-label">宠物年龄</div>
+                <div class="stat-value">{{ formatAge(calculatedAge, ageUnit) }}</div>
+                <div class="stat-date">{{ getAgeUnitLabel(ageUnit) }}</div>
+                <div class="cycle-hint">点击切换单位</div>
               </div>
-              
+            </div>
+          </el-card>
+
+          <!-- 已经签订契约卡片 - 可点击切换时间单位 -->
+          <el-card
+            class="stat-card contract-duration clickable-stat-card"
+            shadow="hover"
+            @click="cycleContractUnit"
+          >
+            <div class="stat-content">
+              <div class="stat-icon">
+                <el-icon><Star /></el-icon>
+                <div class="cycle-indicator">
+                  <el-icon><RefreshRight /></el-icon>
+                </div>
+              </div>
+              <div class="stat-info">
+                <div class="stat-label">已经签订契约</div>
+                <div class="stat-value">{{ formatContractDuration(contractDuration, contractUnit) }}</div>
+                <div class="stat-date">{{ contractDateFormatted }}</div>
+                <div class="cycle-hint">点击切换单位</div>
+              </div>
+            </div>
+          </el-card>
+
+          <!-- 生日信息卡片 -->
+          <el-card class="stat-card birthday-info" shadow="hover">
+            <div class="stat-content">
+              <div class="stat-icon">
+                <el-icon><Medal /></el-icon>
+              </div>
+              <div class="stat-info">
+                <div class="stat-label">生日信息</div>
+                <div class="stat-value">{{ birthdayFormatted }}</div>
+                <div class="stat-date">{{ zodiacSign }}</div>
+              </div>
+            </div>
+          </el-card>
+        </div>
+      </div>
+
+      <!-- 主要内容区域 - 单栏垂直布局 -->
+      <div class="profile-content">
+        <!-- 基本信息编辑卡片 -->
+        <el-card class="profile-card info-card" shadow="hover">
+          <template #header>
+            <div class="card-header">
+              <div class="card-title">
+                <el-icon><User /></el-icon>
+                基本信息
+              </div>
+              <div class="card-subtitle">管理宠物的基本档案信息</div>
+            </div>
+          </template>
+
+          <div class="card-content">
               <!-- 详细信息表单 -->
               <div class="detail-form">
                 <div class="form-section">
@@ -167,10 +257,22 @@
                       </el-form-item>
                       
                       <el-form-item label="出生日期" class="form-item">
-                        <el-date-picker 
-                          v-model="pet.birth_date" 
-                          type="date" 
-                          placeholder="选择日期" 
+                        <el-date-picker
+                          v-model="pet.birth_date"
+                          type="date"
+                          placeholder="选择日期"
+                          format="YYYY-MM-DD"
+                          value-format="YYYY-MM-DD"
+                          size="large"
+                          class="modern-date-picker"
+                        />
+                      </el-form-item>
+
+                      <el-form-item label="饲养开始日期" class="form-item">
+                        <el-date-picker
+                          v-model="pet.contract_date"
+                          type="date"
+                          placeholder="选择开始饲养的日期"
                           format="YYYY-MM-DD"
                           value-format="YYYY-MM-DD"
                           size="large"
@@ -181,62 +283,52 @@
                   </el-form>
                 </div>
               </div>
-              
-              <!-- 操作按钮区域 -->
-              <div class="action-buttons">
-                <el-button type="primary" @click="saveProfile" :loading="saving" size="large">
-                  <el-icon><Check /></el-icon>
-                  保存档案
-                </el-button>
-                <el-button type="danger" @click="deleteProfile" v-if="pet.id" size="large" plain>
-                  <el-icon><Delete /></el-icon>
-                  删除宠物
-                </el-button>
-              </div>
             </div>
-          </div>
-        </div>
-        
-        <!-- 右侧辅助信息 -->
-        <div class="sidebar-content">
-          <!-- 标签管理 -->
-          <div class="tags-section">
-            <div class="section-header">
-              <h3 class="section-title">
+        </el-card>
+
+        <!-- 标签管理卡片 -->
+        <el-card class="profile-card tags-card" shadow="hover">
+          <template #header>
+            <div class="card-header">
+              <div class="card-title">
                 <el-icon><Collection /></el-icon>
                 标签管理
-              </h3>
+              </div>
+              <div class="card-subtitle">为宠物添加和管理个性化标签</div>
             </div>
-            <div class="section-content">
-              <PetTagsManager 
-                :pet-id="pet.id" 
-                @tags-updated="handleTagsUpdated"
-                class="tags-manager"
-              />
-            </div>
+          </template>
+
+          <div class="card-content">
+            <PetTagsManager
+              :pet-id="pet.id"
+              @tags-updated="handleTagsUpdated"
+              class="tags-manager"
+            />
           </div>
-          
-          <!-- 备注信息 -->
-          <div class="notes-section">
-            <div class="section-header">
-              <h3 class="section-title">
+        </el-card>
+        <!-- 备注信息卡片 -->
+        <el-card class="profile-card notes-card" shadow="hover">
+          <template #header>
+            <div class="card-header">
+              <div class="card-title">
                 <el-icon><EditPen /></el-icon>
                 备注信息
-              </h3>
+              </div>
+              <div class="card-subtitle">记录宠物的详细备注和特殊说明</div>
             </div>
-            <div class="section-content">
-              <PetNotesEditor 
-                :pet-id="pet.id" 
-                :notes="pet.notes"
-                @notes-updated="handleNotesUpdated"
-                class="notes-editor"
-              />
-            </div>
+          </template>
+
+          <div class="card-content">
+            <PetNotesEditor
+              :pet-id="pet.id"
+              :notes="pet.notes"
+              @notes-updated="handleNotesUpdated"
+              class="notes-editor"
+            />
           </div>
-        </div>
+        </el-card>
       </div>
-      
-      <el-empty v-else description="正在加载宠物信息或当前无选中宠物..." />
+      </div> <!-- 关闭实际页面内容 -->
     </div>
     
     <!-- 图片裁剪对话框 -->
@@ -254,10 +346,11 @@
 import { ref, computed, onMounted, inject, watch, onBeforeUnmount } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { useRouter, useRoute } from 'vue-router';
-import { UserFilled, Upload, Delete, Check, User, Camera, Male, Female, QuestionFilled, Collection, EditPen, Calendar, Star, Medal, Edit, ArrowLeft } from '@element-plus/icons-vue';
+import { UserFilled, Upload, Delete, Check, User, Camera, Male, Female, QuestionFilled, Collection, EditPen, Calendar, Star, Medal, Edit, RefreshRight } from '@element-plus/icons-vue';
 import PetTagsManager from '@/components/pet/PetTagsManager.vue';
 import PetNotesEditor from '@/components/pet/PetNotesEditor.vue';
 import NewImageCropperDialog from '@/components/NewImageCropperDialog.vue';
+import PageHeaderBar from '@/components/common/PageHeaderBar.vue';
 
 // 字符编码处理函数
 // const imageCropperDialog = ref(null); // Moved to setup
@@ -361,7 +454,8 @@ export default {
     Edit,
     PetTagsManager,
     PetNotesEditor,
-    NewImageCropperDialog // Register the component
+    NewImageCropperDialog,
+    PageHeaderBar // Register the PageHeaderBar component
   },
   setup() {
     const imageCropperDialog = ref(null); // Define ref here
@@ -377,6 +471,7 @@ export default {
       type: '',
       species: '',
       birth_date: '',
+      contract_date: '',
       gender: '',
       avatar_url: '',
       avatar_path: '',
@@ -429,6 +524,7 @@ export default {
     // 优先使用localStorage中的值
     const currentPetId = ref(localStorage.getItem('currentPetId'));
     const ageUnit = ref('year'); // year, month, week
+    const contractUnit = ref('year'); // year, month, day
     const saving = ref(false);
     
     // 图片上传面板相关
@@ -542,6 +638,159 @@ export default {
       if (ageUnit.value === 'week') return `${diffWeeks} 周 ${remainingDays} 天`;
       
       return `${ageYears} 年 ${ageMonths} 月`;
+    });
+
+    // 统计卡片相关计算属性
+    const loading = ref(true); // 初始状态为加载中
+
+    // 年龄单位切换
+    const cycleAgeUnit = () => {
+      const units = ['year', 'month', 'week'];
+      const currentIndex = units.indexOf(ageUnit.value);
+      ageUnit.value = units[(currentIndex + 1) % units.length];
+    };
+
+    // 契约时长单位切换
+    const cycleContractUnit = () => {
+      const units = ['year', 'month', 'day'];
+      const currentIndex = units.indexOf(contractUnit.value);
+      contractUnit.value = units[(currentIndex + 1) % units.length];
+    };
+
+    // 格式化年龄显示
+    const formatAge = (age, unit) => {
+      if (age === 'N/A') return 'N/A';
+      return age;
+    };
+
+    // 获取年龄单位标签
+    const getAgeUnitLabel = (unit) => {
+      switch (unit) {
+        case 'year': return '年月显示';
+        case 'month': return '月日显示';
+        case 'week': return '周日显示';
+        default: return '年月显示';
+      }
+    };
+
+    // 契约时长计算（返回原始数据）
+    const contractDuration = computed(() => {
+      if (!pet.value.contract_date) return null;
+      const contractDate = new Date(pet.value.contract_date);
+      const today = new Date();
+
+      let years = today.getFullYear() - contractDate.getFullYear();
+      let months = today.getMonth() - contractDate.getMonth();
+      let days = today.getDate() - contractDate.getDate();
+
+      if (days < 0) {
+        months--;
+        const lastMonth = new Date(today.getFullYear(), today.getMonth(), 0);
+        days += lastMonth.getDate();
+      }
+      if (months < 0) {
+        years--;
+        months += 12;
+      }
+
+      // 计算总天数
+      const diffTime = Math.abs(today - contractDate);
+      const totalDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+
+      // 计算总月数
+      const totalMonths = years * 12 + months;
+
+      return {
+        years,
+        months,
+        days,
+        totalDays,
+        totalMonths
+      };
+    });
+
+    // 格式化契约时长显示
+    const formatContractDuration = (duration, unit) => {
+      if (!duration) return 'N/A';
+
+      switch (unit) {
+        case 'year':
+          if (duration.years > 0) {
+            return `${duration.years} 年 ${duration.months} 月`;
+          } else if (duration.months > 0) {
+            return `${duration.months} 月 ${duration.days} 天`;
+          } else {
+            return `${duration.days} 天`;
+          }
+        case 'month':
+          return `${duration.totalMonths} 月 ${duration.days} 天`;
+        case 'day':
+          return `${duration.totalDays} 天`;
+        default:
+          return 'N/A';
+      }
+    };
+
+    // 饲养开始日期格式化
+    const contractDateFormatted = computed(() => {
+      if (!pet.value.contract_date) return '未设置';
+      const date = new Date(pet.value.contract_date);
+      return date.toLocaleDateString('zh-CN', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric'
+      });
+    });
+
+    // 生日格式化
+    const birthdayFormatted = computed(() => {
+      if (!pet.value.birth_date) return 'N/A';
+      const date = new Date(pet.value.birth_date);
+      return date.toLocaleDateString('zh-CN', {
+        month: 'long',
+        day: 'numeric'
+      });
+    });
+
+    // 星座计算
+    const zodiacSign = computed(() => {
+      if (!pet.value.birth_date) return '未知星座';
+      const date = new Date(pet.value.birth_date);
+      const month = date.getMonth() + 1;
+      const day = date.getDate();
+
+      const zodiacSigns = [
+        { name: '水瓶座', start: [1, 20], end: [2, 18] },
+        { name: '双鱼座', start: [2, 19], end: [3, 20] },
+        { name: '白羊座', start: [3, 21], end: [4, 19] },
+        { name: '金牛座', start: [4, 20], end: [5, 20] },
+        { name: '双子座', start: [5, 21], end: [6, 21] },
+        { name: '巨蟹座', start: [6, 22], end: [7, 22] },
+        { name: '狮子座', start: [7, 23], end: [8, 22] },
+        { name: '处女座', start: [8, 23], end: [9, 22] },
+        { name: '天秤座', start: [9, 23], end: [10, 23] },
+        { name: '天蝎座', start: [10, 24], end: [11, 22] },
+        { name: '射手座', start: [11, 23], end: [12, 21] },
+        { name: '摩羯座', start: [12, 22], end: [1, 19] }
+      ];
+
+      for (const sign of zodiacSigns) {
+        const [startMonth, startDay] = sign.start;
+        const [endMonth, endDay] = sign.end;
+
+        if (startMonth === endMonth) {
+          if (month === startMonth && day >= startDay && day <= endDay) {
+            return sign.name;
+          }
+        } else {
+          if ((month === startMonth && day >= startDay) ||
+              (month === endMonth && day <= endDay)) {
+            return sign.name;
+          }
+        }
+      }
+
+      return '未知星座';
     });
 
 
@@ -828,19 +1077,29 @@ export default {
 
     const fetchPetProfile = async (petNameOrId) => {
       if (!petNameOrId) {
-        pet.value = { 
-          id: null, 
-          name: '', 
-          type: '', 
-          species: '', 
-          birth_date: '', 
-          gender: '', 
+        pet.value = {
+          id: null,
+          name: '',
+          type: '',
+          species: '',
+          birth_date: '',
+          contract_date: '',
+          gender: '',
           avatar_url: '',
           avatar_path: '',
           notes: ''
         };
+        loading.value = false; // 没有宠物ID时，停止加载状态
         return;
       }
+
+      // 开始加载
+      loading.value = true;
+
+      // 记录开始时间，确保最小加载时间
+      const startTime = Date.now();
+      const minLoadingTime = 500; // 最小加载时间500ms，避免闪烁
+
       try {
         // 获取当前用户
         const { data: { user } } = await supabase.auth.getUser();
@@ -891,13 +1150,14 @@ export default {
           
 
         } else {
-          pet.value = { 
-            id: null, 
-            name: '', 
-            type: '', 
-            species: '', 
-            birth_date: '', 
-            gender: '', 
+          pet.value = {
+            id: null,
+            name: '',
+            type: '',
+            species: '',
+            birth_date: '',
+            contract_date: '',
+            gender: '',
             avatar_url: '',
             avatar_path: '',
             notes: ''
@@ -906,17 +1166,26 @@ export default {
       } catch (error) {
         console.error('获取宠物档案失败:', error.message);
         ElMessage.error('获取宠物档案失败: ' + error.message);
-        pet.value = { 
-          id: null, 
-          name: '', 
-          type: '', 
-          species: '', 
-          birth_date: '', 
-          gender: '', 
+        pet.value = {
+          id: null,
+          name: '',
+          type: '',
+          species: '',
+          birth_date: '',
+          contract_date: '',
+          gender: '',
           avatar_url: '',
           avatar_path: '',
           notes: ''
         };
+        // 确保最小加载时间，避免闪烁
+        const elapsedTime = Date.now() - startTime;
+
+        if (elapsedTime < minLoadingTime) {
+          await new Promise(resolve => setTimeout(resolve, minLoadingTime - elapsedTime));
+        }
+      } finally {
+        loading.value = false;
       }
     };
 
@@ -934,7 +1203,57 @@ export default {
       }
     }, { immediate: true });
 
-    // 保存宠物档案
+    // 自动保存功能 - 监听表单字段变化
+    const autoSaveTimer = ref(null);
+
+    const autoSave = async () => {
+      if (!pet.value.id || !pet.value.name.trim()) return;
+
+      try {
+        const updateData = {
+          name: prepareForSave(pet.value.name),
+          type: prepareForSave(pet.value.type),
+          species: prepareForSave(pet.value.species),
+          birth_date: pet.value.birth_date,
+          contract_date: pet.value.contract_date,
+          gender: pet.value.gender,
+          notes: prepareForSave(pet.value.notes)
+        };
+
+        const { error } = await supabase
+          .from('pets')
+          .update(updateData)
+          .eq('id', pet.value.id);
+
+        if (error) throw error;
+
+        // 静默保存，不显示成功消息
+        window.dispatchEvent(new CustomEvent('petsUpdated'));
+      } catch (error) {
+        console.error('自动保存失败:', error.message);
+        // 只在出错时显示消息
+        ElMessage.error('保存失败: ' + error.message);
+      }
+    };
+
+    const debouncedAutoSave = () => {
+      if (autoSaveTimer.value) {
+        clearTimeout(autoSaveTimer.value);
+      }
+      autoSaveTimer.value = setTimeout(autoSave, 1000); // 1秒后自动保存
+    };
+
+    // 监听表单字段变化进行自动保存
+    watch([
+      () => pet.value.name,
+      () => pet.value.type,
+      () => pet.value.species,
+      () => pet.value.birth_date,
+      () => pet.value.contract_date,
+      () => pet.value.gender
+    ], debouncedAutoSave, { deep: true });
+
+    // 保存宠物档案（保留原方法，供其他地方调用）
     const saveProfile = async () => {
       if (!pet.value.id) {
         ElMessage.error('没有选择要保存的宠物');
@@ -953,6 +1272,7 @@ export default {
           type: prepareForSave(pet.value.type),
           species: prepareForSave(pet.value.species),
           birth_date: pet.value.birth_date,
+          contract_date: pet.value.contract_date,
           gender: pet.value.gender,
           notes: prepareForSave(pet.value.notes)
         };
@@ -1047,16 +1367,9 @@ export default {
       window.addEventListener('currentPetChanged', handleCurrentPetChanged, { passive: true });
     });
 
-    // 处理编辑档案按钮点击
-    const handleEditProfile = () => {
-      // 这里可以添加编辑功能，比如切换到编辑模式或打开编辑对话框
-      ElMessage.info('编辑功能开发中...');
-    };
 
-    // 返回上一页
-    const goBack = () => {
-      router.push('/');
-    };
+
+
 
     onBeforeUnmount(() => {
       window.removeEventListener('currentPetChanged', handleCurrentPetChanged);
@@ -1066,20 +1379,33 @@ export default {
       pet,
       currentPetId,
       ageUnit,
+      contractUnit,
       calculatedAge,
       saving,
+      loading,
       avatarLoadStatus,
       showUploadPanel,
+      // 统计卡片相关
+      cycleAgeUnit,
+      cycleContractUnit,
+      formatAge,
+      formatContractDuration,
+      getAgeUnitLabel,
+      contractDuration,
+      contractDateFormatted,
+      birthdayFormatted,
+      zodiacSign,
+      // 原有方法
       handleImageUploadSuccess,
       handleImageUploadCancel,
       beforeAvatarUpload,
       uploadAvatar,
       removeAvatar,
+      // 保留原有方法供其他地方调用
       saveProfile,
       deleteProfile,
       handleTagsUpdated,
       handleNotesUpdated,
-      handleEditProfile,
       getAvatarUrl,
       handleAvatarError,
       UserFilled,
@@ -1096,7 +1422,7 @@ export default {
       Star,
       Medal,
       Edit,
-      ArrowLeft,
+      RefreshRight,
       // Expose refs and methods to the template
       imageCropperDialog,
       fileInput,
@@ -1105,63 +1431,497 @@ export default {
       handleCropConfirm,
       handleCropCancel,
       showImageCropper,
-      selectedImageSrc,
-      goBack
+      selectedImageSrc
     };
   }
 };
 </script>
 
 <style scoped lang="scss">
-/* 页面头部 */
-.page-header {
+/* 页面标题栏样式 */
+.profile-header {
+  background: white;
+  border-radius: 16px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+  margin-bottom: 24px;
+  overflow: hidden;
+
+  .header-content {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 24px;
+    gap: 24px;
+
+    .header-text {
+      flex: 1;
+
+      .page-title {
+        font-size: 28px;
+        font-weight: 700;
+        color: #67C23A;
+        margin: 0 0 8px 0;
+        line-height: 1.2;
+      }
+
+      .page-subtitle {
+        font-size: 14px;
+        color: #909399;
+        margin: 0;
+        font-weight: 500;
+      }
+    }
+
+    .header-avatar {
+      .avatar-container {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+
+        .avatar-wrapper {
+          position: relative;
+          display: inline-block;
+
+          .pet-avatar {
+            border: 3px solid #ffffff;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+
+            &:hover {
+              transform: scale(1.05);
+              box-shadow: 0 8px 25px rgba(0, 0, 0, 0.18);
+            }
+          }
+
+          .avatar-overlay {
+            position: absolute;
+            bottom: -6px;
+            right: -6px;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+
+            .avatar-upload {
+              .el-button {
+                box-shadow: 0 4px 16px rgba(64, 158, 255, 0.3);
+                border: 2px solid #ffffff;
+
+                &:hover {
+                  box-shadow: 0 6px 20px rgba(64, 158, 255, 0.4);
+                  transform: scale(1.1);
+                }
+              }
+            }
+          }
+
+          &:hover .avatar-overlay {
+            opacity: 1;
+          }
+        }
+
+        .avatar-actions {
+          display: flex;
+          gap: 8px;
+
+          .el-button {
+            border-radius: 12px;
+            font-size: 12px;
+            padding: 4px 8px;
+            transition: all 0.3s ease;
+
+            &:hover {
+              transform: translateY(-2px);
+              box-shadow: 0 4px 12px rgba(245, 108, 108, 0.3);
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+/* 统计卡片样式 - 复制自花费记录页面 */
+.stats-section {
   margin-bottom: 24px;
 }
 
-.header-content {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  background: white;
-  padding: 20px 24px;
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 20px;
+  margin-top: 24px;
+}
+
+.stat-card {
   border-radius: 12px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  border: none;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+  transition: all 0.3s ease;
+  overflow: hidden;
 }
 
-.header-left {
+.stat-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+}
+
+.stat-content {
   display: flex;
   align-items: center;
+  padding: 24px;
   gap: 16px;
+  min-height: 96px; /* 确保骨架屏和实际内容高度一致 */
 }
 
-.back-button {
-  font-size: 16px;
+.stat-info {
+  flex: 1;
+  transition: opacity 0.3s ease-in-out;
+}
+
+.stat-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  color: white;
+  flex-shrink: 0;
+}
+
+.stat-label {
+  font-size: 14px;
+  color: #909399;
+  margin-bottom: 8px;
   font-weight: 500;
-  color: #409eff;
-
-  &:hover {
-    color: #66b1ff;
-  }
-
-  .el-icon {
-    margin-right: 4px;
-  }
 }
 
-.page-title {
-  margin: 0;
+.stat-value {
   font-size: 24px;
   font-weight: 600;
   color: #303133;
-  background: linear-gradient(135deg, #409EFF, #67C23A);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  margin-bottom: 4px;
+  line-height: 1.2;
+}
+
+.stat-date {
+  font-size: 12px;
+  color: #C0C4CC;
+  font-weight: 400;
+}
+
+/* 整页骨架屏样式 */
+.page-skeleton {
+  padding: 20px;
+
+  .skeleton-header {
+    margin-bottom: 24px;
+    padding: 20px;
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+
+    .skeleton-header-content {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+
+      .skeleton-header-text {
+        flex: 1;
+      }
+
+      .skeleton-header-avatar {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+      }
+    }
+  }
+
+  .skeleton-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 20px;
+    margin-bottom: 24px;
+
+    .skeleton-stat-card {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 20px;
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+
+      .skeleton-stat-icon {
+        flex-shrink: 0;
+      }
+
+      .skeleton-stat-content {
+        flex: 1;
+      }
+    }
+  }
+
+  .skeleton-panels {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+
+    .skeleton-panel {
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+      overflow: hidden;
+
+      .skeleton-panel-header {
+        padding: 16px 20px;
+        border-bottom: 1px solid #f0f0f0;
+      }
+
+      .skeleton-panel-content {
+        padding: 20px;
+      }
+    }
+  }
+}
+
+.stat-skeleton {
+  width: 100%;
+}
+
+/* 头像骨架屏样式 */
+.avatar-skeleton {
+  .skeleton-avatar-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+}
+
+/* 基本信息骨架屏样式 */
+.info-skeleton {
+  .skeleton-form {
+    .skeleton-form-header {
+      margin-bottom: 20px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #f0f0f0;
+    }
+
+    .skeleton-form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 20px;
+      margin-bottom: 24px;
+    }
+
+    .skeleton-form-item {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .skeleton-form-actions {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      padding-top: 16px;
+      border-top: 1px solid #f0f0f0;
+    }
+  }
+}
+
+/* 标签管理骨架屏样式 */
+.tags-skeleton {
+  .skeleton-tags {
+    .skeleton-tags-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+  }
+}
+
+/* 备注信息骨架屏样式 */
+.notes-skeleton {
+  .skeleton-notes {
+    .skeleton-notes-actions {
+      display: flex;
+      gap: 8px;
+    }
+  }
+}
+
+/* 骨架屏动画优化 - 参考事项提醒页面 */
+.page-skeleton .el-skeleton__item,
+.avatar-skeleton .el-skeleton__item,
+.info-skeleton .el-skeleton__item,
+.tags-skeleton .el-skeleton__item,
+.notes-skeleton .el-skeleton__item {
+  background: linear-gradient(90deg, #f2f2f2 25%, #e6e6e6 50%, #f2f2f2 75%);
+  background-size: 200% 100%;
+  animation: skeleton-loading 1.5s infinite;
+}
+
+@keyframes skeleton-loading {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+/* 各个统计卡片的图标颜色 */
+.pet-age .stat-icon {
+  background: linear-gradient(135deg, #67C23A, #409EFF);
+  position: relative;
+}
+
+.contract-duration .stat-icon {
+  background: linear-gradient(135deg, #E6A23C, #F56C6C);
+  position: relative;
+}
+
+.birthday-info .stat-icon {
+  background: linear-gradient(135deg, #909399, #606266);
+}
+
+/* 可点击统计卡片样式 */
+.clickable-stat-card {
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  overflow: visible;
+}
+
+.clickable-stat-card:hover {
+  transform: translateY(-6px) scale(1.02);
+  box-shadow: 0 12px 32px rgba(103, 194, 58, 0.25);
+}
+
+.clickable-stat-card:active {
+  transform: translateY(-4px) scale(1.01);
+}
+
+/* 循环指示器 */
+.cycle-indicator {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 20px;
+  height: 20px;
+  background: rgba(255, 255, 255, 0.9);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  color: #67C23A;
+  opacity: 0;
+  transition: all 0.3s ease;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+}
+
+.clickable-stat-card:hover .cycle-indicator {
+  opacity: 1;
+  transform: rotate(180deg);
+}
+
+/* 循环提示文字 */
+.cycle-hint {
+  font-size: 11px;
+  color: #67C23A;
+  margin-top: 2px;
+  opacity: 0;
+  transition: all 0.3s ease;
+  font-weight: 500;
+}
+
+.clickable-stat-card:hover .cycle-hint {
+  opacity: 1;
+}
+
+/* 新的卡片式布局样式 */
+.profile-content {
+  margin-bottom: 24px;
+}
+
+.profile-card {
+  border-radius: 12px;
+  border: none;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+  margin-bottom: 24px;
+  transition: all 0.3s ease;
+  overflow: hidden;
+}
+
+.profile-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+}
+
+.card-header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.card-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: #303133;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.card-subtitle {
+  font-size: 14px;
+  color: #909399;
+  font-weight: 400;
+}
+
+.card-content {
+  padding: 0;
+}
+
+/* 基本信息卡片特殊样式 */
+.info-card .card-content {
+  padding: 24px 0;
+}
+
+/* 标签管理卡片样式 */
+.tags-card .tags-manager {
+  margin: 0;
+}
+
+/* 备注信息卡片样式 */
+.notes-card .notes-editor {
+  margin: 0;
 }
 
 
 
-/* 自定义按钮样式 */
+/* 响应式设计 */
+@media (max-width: 768px) {
+
+  .profile-card {
+    margin-bottom: 16px;
+  }
+
+  .card-title {
+    font-size: 16px;
+  }
+
+  .card-subtitle {
+    font-size: 13px;
+  }
+}
 
 
 .pet-profile-view {
@@ -1190,36 +1950,7 @@ export default {
 
 // 顶部操作栏样式已移除
 
-// 主要内容区域
-.profile-content {
-  display: grid;
-  grid-template-columns: 2fr 1.5fr;
-  gap: 24px;
-  align-items: start;
-  width: 100%;
-
-  // 大屏幕
-  @media (max-width: 1400px) {
-    grid-template-columns: 1.8fr 1.2fr;
-    gap: 20px;
-  }
-
-  // 中等屏幕 - 平板横屏
-  @media (max-width: 1200px) {
-    grid-template-columns: 1fr;
-    gap: 20px;
-  }
-
-  // 平板竖屏
-  @media (max-width: 768px) {
-    gap: 16px;
-  }
-
-  // 手机
-  @media (max-width: 480px) {
-    gap: 12px;
-  }
-}
+// 旧的双栏布局样式已移除，使用新的单栏卡片布局
 
 // 左侧主要内容
 .main-content {
@@ -1985,9 +2716,7 @@ export default {
     padding: 16px;
   }
 
-  .profile-content {
-    gap: 16px;
-  }
+
 
   .profile-header {
     flex-direction: column;
@@ -2043,9 +2772,7 @@ export default {
     padding: 12px;
   }
 
-  .profile-content {
-    gap: 12px;
-  }
+
 
   .profile-header {
     padding: 16px 12px;

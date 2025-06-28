@@ -118,7 +118,7 @@ const computedContentClass = computed(() => [
 ]);
 </script>
 
-<style scoped>
-/* 引入页面标题栏预设样式 */
+<style>
+/* 引入页面标题栏预设样式 - 移除scoped以确保样式正确应用 */
 @import '@/styles/page-header-presets.css';
 </style>
