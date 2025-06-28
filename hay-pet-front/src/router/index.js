@@ -18,6 +18,12 @@ import ButtonPresetsDemo from '../views/style_demo/ButtonPresetsDemo.vue';
 import ViewToggleDemo from '../views/StyleDemo/ViewToggleDemo.vue';
 import SimpleViewToggleDemo from '../views/style_demo/SimpleViewToggleDemo.vue';
 import EnhancedViewToggleDemo from '../views/style_demo/EnhancedViewToggleDemo.vue';
+import DragSortDemo from '../views/style_demo/DragSortDemo.vue';
+import PageHeaderDemo from '../views/style_demo/PageHeaderDemo.vue';
+import CalendarViewDemo from '../views/style_demo/CalendarViewDemo.vue';
+import EventRecordsDemo from '../views/style_demo/EventRecordsDemo.vue';
+import CalendarOptimizedDemo from '../views/style_demo/CalendarOptimizedDemo.vue';
+import StyleDemoView from '../views/StyleDemoView.vue';
 
 const routes = [
   {
@@ -31,7 +37,7 @@ const routes = [
     component: PetProfileView,
   },
   {
-    path: '/health-records',
+    path: '/records',
     name: 'HealthRecords',
     component: HealthRecordsView,
   },
@@ -113,6 +119,42 @@ const routes = [
     path: '/style_demo/enhanced-view-toggle',
     name: 'EnhancedViewToggleDemo',
     component: EnhancedViewToggleDemo,
+    meta: { requiresAuth: false }
+  },
+  {
+    path: '/style_demo/drag-sort',
+    name: 'DragSortDemo',
+    component: DragSortDemo,
+    meta: { requiresAuth: false }
+  },
+  {
+    path: '/style_demo/page-header',
+    name: 'PageHeaderDemo',
+    component: PageHeaderDemo,
+    meta: { requiresAuth: false }
+  },
+  {
+    path: '/style_demo/calendar-view',
+    name: 'CalendarViewDemo',
+    component: CalendarViewDemo,
+    meta: { requiresAuth: false }
+  },
+  {
+    path: '/style_demo/event-records',
+    name: 'EventRecordsDemo',
+    component: EventRecordsDemo,
+    meta: { requiresAuth: false }
+  },
+  {
+    path: '/style_demo/calendar-optimized',
+    name: 'CalendarOptimizedDemo',
+    component: CalendarOptimizedDemo,
+    meta: { requiresAuth: false }
+  },
+  {
+    path: '/style_demo/record-views-preset',
+    name: 'RecordViewsPresetDemo',
+    component: StyleDemoView,
     meta: { requiresAuth: false }
   },
 ];

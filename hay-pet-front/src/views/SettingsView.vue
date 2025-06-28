@@ -112,19 +112,23 @@ const passwordForm = ref({
 const userEmail = computed(() => user.value?.email || '未登录');
 
 // 处理体重单位变化
-const handleWeightUnitChange = (newUnit) => {
-
+const handleWeightUnitChange = async (newUnit) => {
+  console.log('体重单位变化:', newUnit);
   // 自动保存设置
-  saveSettings();
+  await saveSettings();
 };
 
 // 保存设置
-const saveSettings = () => {
-  const success = saveGlobalSettings();
-  if (success) {
-
-    ElMessage.success('设置已保存！');
-  } else {
+const saveSettings = async () => {
+  try {
+    const success = await saveGlobalSettings();
+    if (success) {
+      ElMessage.success('设置已保存！');
+    } else {
+      ElMessage.error('保存设置失败，请重试');
+    }
+  } catch (error) {
+    console.error('保存设置失败:', error);
     ElMessage.error('保存设置失败，请重试');
   }
 };
@@ -162,8 +166,13 @@ supabase.auth.onAuthStateChange((_event, session) => {
 });
 
 // 组件挂载时加载设置
-onMounted(() => {
-  loadSettings();
+onMounted(async () => {
+  try {
+    await loadSettings();
+    console.log('设置加载完成:', settings);
+  } catch (error) {
+    console.error('加载设置失败:', error);
+  }
 });
 
 </script>

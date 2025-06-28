@@ -26,6 +26,7 @@
     "lodash-es": "^4.17.21",
     "nprogress": "^0.2.0",
     "pinia": "^2.3.1",
+    "playwright": "^1.53.1",
     "sass": "^1.89.2",
     "sortablejs": "^1.15.6",
     "v-viewer": "^3.0.21",

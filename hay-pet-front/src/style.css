@@ -4,6 +4,8 @@
 @import './styles/color-picker-presets.css';
 @import './styles/view-toggle-presets.css';
 @import './styles/stats-card-presets.css';
+@import './styles/type-management-dialog.css';
+@import './styles/drag-sort-presets.css';
 
 /* 全局样式 */
 * {

@@ -133,7 +133,9 @@
               <pre><code>@import '@/styles/design-tokens.css';
 @import '@/styles/tag-presets.css';
 @import '@/styles/color-picker-presets.css';
-@import '@/styles/stats-card-presets.css';</code></pre>
+@import '@/styles/stats-card-presets.css';
+@import '@/styles/drag-sort-presets.css';
+@import '@/styles/page-header-presets.css';</code></pre>
             </div>
           </div>
           <div class="step">
@@ -142,7 +144,9 @@
               <h3>使用预设组件</h3>
               <pre><code>&lt;StandardTag text="示例标签" variant="primary" /&gt;
 &lt;StandardColorPicker v-model="color" /&gt;
-&lt;StandardStatsGrid :stats-items="statsData" /&gt;</code></pre>
+&lt;StandardStatsGrid :stats-items="statsData" /&gt;
+&lt;PageHeaderBar title="页面标题" @add-click="handleAdd" /&gt;
+&lt;CalendarViewPreset title="日历" :records="records" /&gt;</code></pre>
             </div>
           </div>
           <div class="step">
@@ -159,6 +163,38 @@
       <div class="version-info">
         <h2>📈 版本历史</h2>
         <div class="version-timeline">
+          <div class="version-item">
+            <div class="version-badge">v1.9.0</div>
+            <div class="version-content">
+              <h3>记录视图预设组件</h3>
+              <p>新增RecordViewsPreset组件，统一的三视图模式组件，支持卡片、时间线、表格视图切换，包含完整的交互功能、统一设计语言和高度可配置的字段映射</p>
+              <span class="version-date">2024-06-23</span>
+            </div>
+          </div>
+          <div class="version-item">
+            <div class="version-badge">v1.6.0</div>
+            <div class="version-content">
+              <h3>日历视图预设组件</h3>
+              <p>新增CalendarViewPreset组件，从事件记录页面提取的完整日历功能，支持月视图、周视图、年视图，包含记录指示器、悬浮提示和响应式设计</p>
+              <span class="version-date">2024-06-20</span>
+            </div>
+          </div>
+          <div class="version-item">
+            <div class="version-badge">v1.5.0</div>
+            <div class="version-content">
+              <h3>页面标题栏组件</h3>
+              <p>新增PageHeaderBar组件，基于事件记录页面设计，支持多种样式变体、主题色和自定义插槽</p>
+              <span class="version-date">2024-06-20</span>
+            </div>
+          </div>
+          <div class="version-item">
+            <div class="version-badge">v1.4.0</div>
+            <div class="version-content">
+              <h3>拖拽排序组件</h3>
+              <p>新增完整的拖拽排序解决方案，包括视觉反馈、数据库更新、错误处理和移动端优化</p>
+              <span class="version-date">2024-06-20</span>
+            </div>
+          </div>
           <div class="version-item">
             <div class="version-badge">v1.3.0</div>
             <div class="version-content">
@@ -256,6 +292,54 @@ const components = ref([
     icon: '📊',
     description: '自适应统计卡片组件，支持多种主题、尺寸和状态管理',
     version: 'v1.3.0',
+    status: 'stable'
+  },
+  {
+    name: 'DragSort 拖拽排序',
+    path: '/style_demo/drag-sort',
+    icon: '🔄',
+    description: '完整的拖拽排序解决方案，包括视觉反馈、数据库更新和错误处理',
+    version: 'v1.4.0',
+    status: 'stable'
+  },
+  {
+    name: 'PageHeaderBar 页面标题栏',
+    path: '/style_demo/page-header',
+    icon: '📋',
+    description: '统一的页面标题栏组件，基于事件记录页面设计，支持多种样式变体和自定义配置',
+    version: 'v1.5.0',
+    status: 'stable'
+  },
+  {
+    name: 'CalendarViewPreset 日历视图预设',
+    path: '/style_demo/calendar-view',
+    icon: '📅',
+    description: '完整的日历视图组件，支持月视图、周视图、年视图，包含记录指示器、悬浮提示和响应式设计',
+    version: 'v1.6.0',
+    status: 'stable'
+  },
+  {
+    name: 'EventRecordsPreset 事件记录预设',
+    path: '/style_demo/event-records',
+    icon: '📋',
+    description: '完整的事件记录页面预设，包含日历视图、统计卡片、筛选功能、记录展示等完整功能',
+    version: 'v1.7.0',
+    status: 'stable'
+  },
+  {
+    name: 'CalendarOptimized 优化日历视图',
+    path: '/style_demo/calendar-optimized',
+    icon: '✨',
+    description: '优化后的日历视图演示，包含今天日期高亮、增强的记录指示器、流畅动画等视觉优化',
+    version: 'v1.8.0',
+    status: 'stable'
+  },
+  {
+    name: 'RecordViewsPreset 记录视图预设',
+    path: '/style_demo/record-views-preset',
+    icon: '📋',
+    description: '统一的三视图模式组件，支持卡片、时间线、表格视图切换，包含完整的交互功能和统一设计语言',
+    version: 'v1.9.0',
     status: 'stable'
   }
 ])

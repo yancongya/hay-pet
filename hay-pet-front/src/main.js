@@ -11,8 +11,28 @@ import router from './router' // 导入路由
 import { initSettings, globalSettings } from './utils/settings' // 导入设置初始化函数和全局设置
 import { supabase } from './utils/supabase' // 导入统一的supabase实例
 
-// 初始化全局设置
-initSettings()
+// 初始化全局设置（异步）
+initSettings().catch(error => {
+  console.error('初始化设置失败:', error);
+});
+
+// 全局设置事件监听器为 passive，解决滚轮事件警告
+if (typeof window !== 'undefined') {
+  // 重写 addEventListener 以默认添加 passive 选项到滚轮事件
+  const originalAddEventListener = EventTarget.prototype.addEventListener;
+  EventTarget.prototype.addEventListener = function(type, listener, options) {
+    if (type === 'wheel' || type === 'mousewheel' || type === 'touchmove') {
+      if (typeof options === 'boolean') {
+        options = { capture: options, passive: true };
+      } else if (typeof options === 'object' && options !== null) {
+        options = { ...options, passive: true };
+      } else {
+        options = { passive: true };
+      }
+    }
+    return originalAddEventListener.call(this, type, listener, options);
+  };
+}
 
 const app = createApp(App)
 

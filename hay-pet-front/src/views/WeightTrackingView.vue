@@ -4,51 +4,43 @@
       <el-empty description="请先在左侧选择一个宠物以查看或记录体重"></el-empty>
     </div>
     <div v-else>
-      <!-- 页面标题和操作按钮 -->
-      <div class="page-header">
-        <div class="header-content">
-          <h2 class="page-title">体重追踪</h2>
-          <div class="header-actions">
-            <el-button 
-              class="add-weight-btn" 
-              type="primary" 
-              size="large"
-              @click="openAddDialog"
-            >
-              <el-icon class="add-icon"><Plus /></el-icon>
-              <span class="btn-text">添加体重记录</span>
-            </el-button>
+      <!-- 页面标题和操作按钮 - 使用预设组件 -->
+      <PageHeaderBar
+        title="体重追踪"
+        subtitle="管理您的宠物体重记录"
+        add-button-text="添加体重记录"
+        header-class="page-header--success"
+        @add-click="openAddDialog"
+      />
 
-          </div>
-        </div>
-      </div>
-
-      <!-- 体重概览卡片 -->
-      <div v-if="weightRecords.length > 0" class="weight-overview-section">
-        <el-card class="weight-chart-card" shadow="hover">
-          <template #header>
-            <div class="chart-card-header">
-              <span class="chart-title">体重变化趋势</span>
-              <div class="chart-controls">
-                <div class="chart-stats">
-                  <span class="stat-text">共 {{ weightRecords.length }} 条记录</span>
+      <!-- 统计信息卡片 - 移到标题栏下方 -->
+      <div class="stats-section">
+        <div class="stats-grid">
+          <!-- 当前时间段记录次数卡片 -->
+          <el-card class="stat-card current-period-count" shadow="hover">
+            <div class="stat-content">
+              <div class="stat-icon">
+                <el-icon><DataAnalysis /></el-icon>
+              </div>
+              <div class="stat-info">
+                <div class="stat-label">{{ currentPeriodStatTitle }}</div>
+                <div v-if="loading" class="stat-skeleton">
+                  <el-skeleton animated>
+                    <template #template>
+                      <el-skeleton-item variant="text" style="width: 50%; height: 24px; margin-bottom: 8px;" />
+                      <el-skeleton-item variant="text" style="width: 70%; height: 16px;" />
+                    </template>
+                  </el-skeleton>
                 </div>
+                <template v-else>
+                  <div class="stat-value">{{ filteredWeightRecords.length }}</div>
+                  <div class="stat-date">{{ currentPeriodTitle }}</div>
+                </template>
               </div>
             </div>
-          </template>
-          <div class="chart-content">
-            <v-chart 
-              class="weight-chart" 
-              :option="chartOption" 
-              :loading="loading"
-              :key="`chart-${weightRecords.length}`"
-              autoresize
-            />
-          </div>
-        </el-card>
+          </el-card>
 
-        <!-- 统计信息卡片 -->
-        <div class="stats-grid">
+          <!-- 最新体重卡片 -->
           <el-card class="stat-card latest-weight" shadow="hover">
             <div class="stat-content">
               <div class="stat-icon">
@@ -56,38 +48,209 @@
               </div>
               <div class="stat-info">
                 <div class="stat-label">最新体重</div>
-                <div class="stat-value">{{ latestWeight }}</div>
-                <div class="stat-date">{{ formatDate(latestWeightRecord?.date || latestWeightRecord?.created_at) }}</div>
+                <div v-if="loading" class="stat-skeleton">
+                  <el-skeleton animated>
+                    <template #template>
+                      <el-skeleton-item variant="text" style="width: 65%; height: 24px; margin-bottom: 8px;" />
+                      <el-skeleton-item variant="text" style="width: 45%; height: 16px;" />
+                    </template>
+                  </el-skeleton>
+                </div>
+                <template v-else>
+                  <div class="stat-value">{{ latestWeight }}</div>
+                  <div class="stat-date">{{ formatDate(latestWeightRecord?.date || latestWeightRecord?.created_at) }}</div>
+                </template>
               </div>
             </div>
           </el-card>
 
-          <el-card class="stat-card weight-trend" shadow="hover">
+          <!-- 平均体重卡片 -->
+          <el-card class="stat-card average-weight" shadow="hover">
+            <div class="stat-content">
+              <div class="stat-icon">
+                <el-icon><User /></el-icon>
+              </div>
+              <div class="stat-info">
+                <div class="stat-label">平均体重</div>
+                <div v-if="loading" class="stat-skeleton">
+                  <el-skeleton animated>
+                    <template #template>
+                      <el-skeleton-item variant="text" style="width: 55%; height: 24px; margin-bottom: 8px;" />
+                      <el-skeleton-item variant="text" style="width: 75%; height: 16px;" />
+                    </template>
+                  </el-skeleton>
+                </div>
+                <template v-else>
+                  <div class="stat-value">{{ averageWeight }}</div>
+                  <div class="stat-date">当前时间段</div>
+                </template>
+              </div>
+            </div>
+          </el-card>
+
+          <!-- 上次称重卡片 -->
+          <el-card class="stat-card last-weighing" shadow="hover">
+            <div class="stat-content">
+              <div class="stat-icon">
+                <el-icon><Timer /></el-icon>
+              </div>
+              <div class="stat-info">
+                <div class="stat-label">上次称重</div>
+                <div v-if="loading" class="stat-skeleton">
+                  <el-skeleton animated>
+                    <template #template>
+                      <el-skeleton-item variant="text" style="width: 60%; height: 24px; margin-bottom: 8px;" />
+                      <el-skeleton-item variant="text" style="width: 50%; height: 16px;" />
+                    </template>
+                  </el-skeleton>
+                </div>
+                <template v-else>
+                  <div class="stat-value">{{ lastWeighingTime }}</div>
+                  <div class="stat-date">距离现在</div>
+                </template>
+              </div>
+            </div>
+          </el-card>
+
+          <!-- 总体变化卡片 -->
+          <el-card class="stat-card total-weight-change" shadow="hover">
+            <div class="stat-content">
+              <div class="stat-icon">
+                <el-icon><ArrowUp /></el-icon>
+              </div>
+              <div class="stat-info">
+                <div class="stat-label">总体变化</div>
+                <div v-if="loading" class="stat-skeleton">
+                  <el-skeleton animated>
+                    <template #template>
+                      <el-skeleton-item variant="text" style="width: 70%; height: 24px; margin-bottom: 8px;" />
+                      <el-skeleton-item variant="text" style="width: 45%; height: 16px;" />
+                    </template>
+                  </el-skeleton>
+                </div>
+                <template v-else>
+                  <div class="stat-value" :class="{
+                    'weight-increase': totalWeightChange.trend === 'up',
+                    'weight-decrease': totalWeightChange.trend === 'down',
+                    'weight-stable': totalWeightChange.trend === 'stable'
+                  }">{{ totalWeightChange.value }}</div>
+                  <div class="stat-date">首次至今</div>
+                </template>
+              </div>
+            </div>
+          </el-card>
+
+          <!-- 体重变化对比卡片 - 可点击切换时间维度 -->
+          <el-card
+            class="stat-card weight-change-comparison clickable-stat-card"
+            shadow="hover"
+            @click="cyclePeriodDimension"
+          >
             <div class="stat-content">
               <div class="stat-icon">
                 <el-icon><TrendCharts /></el-icon>
+                <div class="cycle-indicator">
+                  <el-icon><RefreshRight /></el-icon>
+                </div>
               </div>
               <div class="stat-info">
-                <div class="stat-label">变化趋势</div>
-                <div class="stat-value" :class="weightTrendClass">{{ weightTrend }}</div>
-                <div class="stat-date">{{ weightTrendDescription }}</div>
-              </div>
-            </div>
-          </el-card>
-
-          <el-card class="stat-card weight-range" shadow="hover">
-            <div class="stat-content">
-              <div class="stat-icon">
-                <el-icon><DataAnalysis /></el-icon>
-              </div>
-              <div class="stat-info">
-                <div class="stat-label">体重范围</div>
-                <div class="stat-value">{{ weightRange }}</div>
-                <div class="stat-date">最高 - 最低</div>
+                <div class="stat-label">体重变化</div>
+                <div v-if="loading" class="stat-skeleton">
+                  <el-skeleton animated>
+                    <template #template>
+                      <el-skeleton-item variant="text" style="width: 75%; height: 24px; margin-bottom: 8px;" />
+                      <el-skeleton-item variant="text" style="width: 55%; height: 16px;" />
+                    </template>
+                  </el-skeleton>
+                </div>
+                <template v-else>
+                  <div class="stat-value" :class="{
+                    'weight-increase': weightChangeComparison.trend === 'up',
+                    'weight-decrease': weightChangeComparison.trend === 'down',
+                    'weight-stable': weightChangeComparison.trend === 'stable'
+                  }">{{ weightChangeComparison.value }}</div>
+                  <div class="stat-date">{{ weightChangeComparison.period }}</div>
+                  <div class="cycle-hint">点击切换时间维度</div>
+                </template>
               </div>
             </div>
           </el-card>
         </div>
+      </div>
+
+      <!-- 体重概览卡片 -->
+      <div class="weight-overview-section">
+        <el-card class="weight-chart-card" shadow="hover">
+          <template #header>
+            <div class="chart-card-header">
+              <!-- 左侧：标题区域 -->
+              <div class="header-left">
+                <span class="chart-title">体重变化趋势</span>
+              </div>
+
+              <!-- 右侧：控制区域 -->
+              <div class="header-right">
+                <!-- 时间导航组件 -->
+                <div class="time-navigation">
+                  <el-button
+                    text
+                    size="small"
+                    @click="navigateToPrevious"
+                    class="nav-btn"
+                    :icon="ArrowLeft"
+                  />
+                  <el-tooltip
+                    content="左键选择时间，右键回到当前时期"
+                    placement="bottom"
+                  >
+                    <el-button
+                      text
+                      @click="showTimePickerDialog"
+                      @contextmenu.prevent="jumpToCurrentPeriod"
+                      class="period-title-btn"
+                    >
+                      {{ currentPeriodTitle }}
+                    </el-button>
+                  </el-tooltip>
+                  <el-button
+                    text
+                    size="small"
+                    @click="navigateToNext"
+                    :disabled="!canNavigateToNext"
+                    class="nav-btn"
+                    :icon="ArrowRight"
+                  />
+                </div>
+              </div>
+            </div>
+          </template>
+          <div class="chart-content">
+            <!-- 图表加载状态 -->
+            <div v-if="loading" class="chart-skeleton">
+              <el-skeleton animated>
+                <template #template>
+                  <div class="skeleton-chart">
+                    <el-skeleton-item variant="text" style="width: 30%; margin: 0 auto 20px;" />
+                    <div class="skeleton-chart-area">
+                      <el-skeleton-item variant="rect" style="width: 100%; height: 300px;" />
+                    </div>
+                  </div>
+                </template>
+              </el-skeleton>
+            </div>
+            <!-- 实际图表 -->
+            <v-chart
+              v-else
+              ref="chartRef"
+              class="weight-chart"
+              :option="chartOption"
+              :key="`chart-${timeDimension}-${currentPeriodTitle}-${filteredWeightRecords.length}`"
+              autoresize
+              @click="handleChartClick"
+              @dblclick="handleChartDoubleClick"
+            />
+          </div>
+        </el-card>
       </div>
 
       <!-- 体重记录表格 -->
@@ -96,10 +259,10 @@
           <template #header>
             <div class="table-header">
               <span class="table-title">历史记录</span>
-              <el-button 
-                v-if="selectedRecords.length > 0" 
+              <el-button
+                v-if="selectedRecords.length > 0"
                 class="delete-batch-btn"
-                type="danger" 
+                type="danger"
                 size="default"
                 @click="batchDeleteRecords"
               >
@@ -108,8 +271,48 @@
               </el-button>
             </div>
           </template>
+
+          <!-- 表格加载状态 -->
+          <div v-if="loading" class="table-skeleton">
+            <el-skeleton animated>
+              <template #template>
+                <div class="skeleton-table">
+                  <div class="skeleton-table-header">
+                    <el-skeleton-item variant="text" style="width: 8%;" />
+                    <el-skeleton-item variant="text" style="width: 20%;" />
+                    <el-skeleton-item variant="text" style="width: 18%;" />
+                    <el-skeleton-item variant="text" style="width: 39%;" />
+                    <el-skeleton-item variant="text" style="width: 15%;" />
+                  </div>
+                  <div v-for="i in 6" :key="i" class="skeleton-table-row">
+                    <el-skeleton-item variant="circle" style="width: 20px; height: 20px;" />
+                    <el-skeleton-item variant="text" style="width: 85%;" />
+                    <el-skeleton-item variant="rect" style="width: 70px; height: 24px; border-radius: 12px;" />
+                    <el-skeleton-item variant="text" style="width: 90%;" />
+                    <el-skeleton-item variant="text" style="width: 60%;" />
+                  </div>
+                </div>
+              </template>
+            </el-skeleton>
+          </div>
+
+          <!-- 记录信息显示 -->
+          <div v-if="!loading && weightRecords.length > 0" class="table-info">
+            <span class="record-summary">
+              体重记录
+              <span class="record-count">
+                共 {{ totalRecords }} 条记录
+              </span>
+              <span class="page-info">
+                第 {{ currentPage }} 页，每页 {{ pageSize }} 条
+              </span>
+            </span>
+          </div>
+
+          <!-- 实际表格 -->
           <el-table
-            v-if="weightRecords.length > 0"
+            ref="tableRef"
+            v-if="!loading && weightRecords.length > 0"
             :data="sortedWeightRecords"
             style="width: 100%"
             @selection-change="handleSelectionChange"
@@ -199,7 +402,22 @@
               </template>
             </el-table-column>
           </el-table>
-          <el-empty v-else description="还没有体重记录，快去添加吧！">
+
+          <!-- 分页组件 -->
+          <div v-if="!loading && totalRecords > 0" class="pagination-container">
+            <el-pagination
+              v-model:current-page="currentPage"
+              v-model:page-size="pageSize"
+              :page-sizes="[5, 10, 20, 30, 50]"
+              :total="totalRecords"
+              layout="total, sizes, prev, pager, next, jumper"
+              @current-change="handlePageChange"
+              @size-change="handlePageSizeChange"
+              class="table-pagination"
+            />
+          </div>
+
+          <el-empty v-else-if="!loading && weightRecords.length === 0" description="还没有体重记录，快去添加吧！">
             <el-button type="primary" @click="openAddDialog">
               <el-icon><Plus /></el-icon>
               添加第一条记录
@@ -238,14 +456,70 @@
           </span>
         </template>
       </el-dialog>
+
+      <!-- 时间选择器对话框 -->
+      <el-dialog
+        v-model="showTimePicker"
+        :title="getTimePickerTitle()"
+        width="400px"
+        :before-close="() => showTimePicker = false"
+      >
+        <div class="time-picker-content">
+          <template v-if="timeDimension === 'month'">
+            <el-date-picker
+              v-model="tempSelectedDate"
+              type="month"
+              placeholder="选择月份"
+              format="YYYY年MM月"
+              value-format="YYYY-MM-DD"
+              style="width: 100%"
+            />
+          </template>
+          <template v-else-if="timeDimension === 'quarter'">
+            <div class="quarter-picker">
+              <el-select v-model="tempSelectedYear" placeholder="选择年份" style="width: 48%; margin-right: 4%">
+                <el-option
+                  v-for="year in getYearOptions()"
+                  :key="year"
+                  :label="`${year}年`"
+                  :value="year"
+                />
+              </el-select>
+              <el-select v-model="tempSelectedQuarter" placeholder="选择季度" style="width: 48%">
+                <el-option label="第1季度" :value="1" />
+                <el-option label="第2季度" :value="2" />
+                <el-option label="第3季度" :value="3" />
+                <el-option label="第4季度" :value="4" />
+              </el-select>
+            </div>
+          </template>
+          <template v-else-if="timeDimension === 'year'">
+            <el-date-picker
+              v-model="tempSelectedDate"
+              type="year"
+              placeholder="选择年份"
+              format="YYYY年"
+              value-format="YYYY-MM-DD"
+              style="width: 100%"
+            />
+          </template>
+        </div>
+        <template #footer>
+          <div class="dialog-footer">
+            <el-button @click="showTimePicker = false">取消</el-button>
+            <el-button type="primary" @click="confirmTimeSelection">确定</el-button>
+          </div>
+        </template>
+      </el-dialog>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
+import { ref, computed, onMounted, watch } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { Plus, Delete, Edit, ScaleToOriginal, TrendCharts, DataAnalysis, Calendar, ArrowUp, ArrowDown } from '@element-plus/icons-vue';
+import { Plus, Delete, Edit, ScaleToOriginal, TrendCharts, DataAnalysis, Calendar, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, RefreshRight, User, Timer } from '@element-plus/icons-vue';
+import PageHeaderBar from '@/components/common/PageHeaderBar.vue';
 import { use } from 'echarts/core';
 import { CanvasRenderer } from 'echarts/renderers';
 import { LineChart } from 'echarts/charts';
@@ -258,7 +532,7 @@ import {
 import VChart from 'vue-echarts';
 import { usePetStore } from '@/stores/pet';
 import { supabase } from '@/utils/supabase';
-import { formatWeight as utilFormatWeight, globalSettings, convertWeight } from '@/utils/settings';
+import { formatWeight as utilFormatWeight, globalSettings, convertWeight, loadSettings } from '@/utils/settings';
 
 // 注册ECharts组件
 use([
@@ -276,9 +550,33 @@ const weightRecords = ref<any[]>([]);
 const selectedRecords = ref<any[]>([]);
 const showDialog = ref(false);
 const isEditing = ref(false);
-const loading = ref(false);
+const loading = ref(true); // 初始状态为加载中
 const submitting = ref(false);
 const formRef = ref();
+
+// 时间维度切换相关状态
+const timeDimension = ref<'month' | 'quarter' | 'year'>('month');
+const currentDate = ref(new Date());
+
+// 时间选择器相关状态
+const showTimePicker = ref(false);
+const tempSelectedDate = ref('');
+const tempSelectedYear = ref(new Date().getFullYear());
+const tempSelectedQuarter = ref(Math.floor(new Date().getMonth() / 3) + 1);
+
+// 选中的日期（用于图表点击定位）
+const selectedDate = ref('');
+const selectedDateType = ref<'day' | 'month'>('day');
+
+// 分页相关状态
+const currentPage = ref(1);
+const pageSize = ref(20); // 默认每页20条
+const showPageSizeDialog = ref(false);
+const tempPageSize = ref(20);
+
+
+
+
 
 // 排序配置
 const sortConfig = ref({
@@ -298,17 +596,130 @@ const currentPetId = computed(() => {
   // 优先使用petStore中的currentPetId，如果没有则从localStorage获取
   return petStore.currentPetId || localStorage.getItem('currentPetId');
 });
+
+// 当前时间段标题
+const currentPeriodTitle = computed(() => {
+  const date = currentDate.value;
+  switch (timeDimension.value) {
+    case 'month':
+      return `${date.getFullYear()}年${date.getMonth() + 1}月`;
+    case 'quarter':
+      const quarter = Math.floor(date.getMonth() / 3) + 1;
+      return `${date.getFullYear()}年第${quarter}季度`;
+    case 'year':
+      return `${date.getFullYear()}年`;
+    default:
+      return '';
+  }
+});
+
+// 是否可以导航到下一个时间段
+const canNavigateToNext = computed(() => {
+  const now = new Date();
+  const current = currentDate.value;
+
+  switch (timeDimension.value) {
+    case 'month':
+      return current.getFullYear() < now.getFullYear() ||
+             (current.getFullYear() === now.getFullYear() && current.getMonth() < now.getMonth());
+    case 'quarter':
+      const currentQuarter = Math.floor(current.getMonth() / 3) + 1;
+      const nowQuarter = Math.floor(now.getMonth() / 3) + 1;
+      return current.getFullYear() < now.getFullYear() ||
+             (current.getFullYear() === now.getFullYear() && currentQuarter < nowQuarter);
+    case 'year':
+      return current.getFullYear() < now.getFullYear();
+    default:
+      return false;
+  }
+});
+
+
+
+
+
+// 计算当前时间段的范围
+const currentPeriodRange = computed(() => {
+  const now = new Date(currentDate.value);
+  let startDate: Date, endDate: Date;
+
+  switch (timeDimension.value) {
+    case 'month':
+      // 当前月
+      startDate = new Date(now.getFullYear(), now.getMonth(), 1);
+      endDate = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+      break;
+    case 'quarter':
+      // 当前季度
+      const currentQuarter = Math.floor(now.getMonth() / 3);
+      startDate = new Date(now.getFullYear(), currentQuarter * 3, 1);
+      endDate = new Date(now.getFullYear(), currentQuarter * 3 + 3, 0);
+      break;
+    case 'year':
+      // 当前年
+      startDate = new Date(now.getFullYear(), 0, 1);
+      endDate = new Date(now.getFullYear(), 11, 31);
+      break;
+    default:
+      // 默认返回当前月
+      startDate = new Date(now.getFullYear(), now.getMonth(), 1);
+      endDate = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+  }
+
+  return {
+    start: startDate,
+    end: endDate
+  };
+});
+
+// 筛选当前时间段的数据
+// 筛选当前时间段的数据（用于图表）
+const filteredWeightRecords = computed(() => {
+  const { start, end } = currentPeriodRange.value;
+
+  return weightRecords.value.filter(record => {
+    const recordDate = new Date(record.date || record.created_at);
+    return recordDate >= start && recordDate <= end;
+  });
+});
+
+// 显示在表格中的数据（在时间段基础上再按selectedDate筛选）
+const displayedWeightRecords = computed(() => {
+  let filtered = filteredWeightRecords.value;
+
+  // 如果有选中的日期，进一步筛选
+  if (selectedDate.value) {
+    filtered = filtered.filter(record => {
+      const recordDate = new Date(record.date || record.created_at);
+
+      if (selectedDateType.value === 'day') {
+        // 按日筛选：比较年月日
+        const targetDate = new Date(selectedDate.value);
+        return recordDate.getFullYear() === targetDate.getFullYear() &&
+               recordDate.getMonth() === targetDate.getMonth() &&
+               recordDate.getDate() === targetDate.getDate();
+      } else {
+        // 按月筛选：比较年月
+        const [year, month] = selectedDate.value.split('/');
+        return recordDate.getFullYear() === parseInt(year) &&
+               recordDate.getMonth() === parseInt(month) - 1; // 月份从0开始
+      }
+    });
+  }
+
+  return filtered;
+});
 const weightUnitDisplay = computed(() => globalSettings.weightUnit);
 
-// 排序后的体重记录
-const sortedWeightRecords = computed(() => {
-  if (!weightRecords.value.length) return [];
-  
-  const records = [...weightRecords.value];
-  
+// 所有排序后的体重记录（基于显示的记录，不分页）
+const allSortedWeightRecords = computed(() => {
+  if (!displayedWeightRecords.value.length) return [];
+
+  const records = [...displayedWeightRecords.value];
+
   return records.sort((a, b) => {
     let valueA, valueB;
-    
+
     if (sortConfig.value.field === 'date') {
       valueA = new Date(a.date || a.created_at).getTime();
       valueB = new Date(b.date || b.created_at).getTime();
@@ -316,7 +727,7 @@ const sortedWeightRecords = computed(() => {
       valueA = a.weight;
       valueB = b.weight;
     }
-    
+
     if (sortConfig.value.order === 'asc') {
       return valueA - valueB;
     } else {
@@ -325,12 +736,25 @@ const sortedWeightRecords = computed(() => {
   });
 });
 
+// 分页后的体重记录（用于表格显示）
+const sortedWeightRecords = computed(() => {
+  const allRecords = allSortedWeightRecords.value;
+  if (!allRecords.length) return [];
+
+  const start = (currentPage.value - 1) * pageSize.value;
+  const end = start + pageSize.value;
+  return allRecords.slice(start, end);
+});
+
+// 总记录数
+const totalRecords = computed(() => allSortedWeightRecords.value.length);
 
 
-// 计算属性
+
+// 计算属性 - 基于筛选后的数据
 const latestWeightRecord = computed(() => {
-  if (!weightRecords.value.length) return null;
-  return weightRecords.value
+  if (!filteredWeightRecords.value.length) return null;
+  return filteredWeightRecords.value
     .sort((a, b) => new Date(b.date || b.created_at).getTime() - new Date(a.date || a.created_at).getTime())[0];
 });
 
@@ -340,16 +764,16 @@ const latestWeight = computed(() => {
 });
 
 const weightTrend = computed(() => {
-  if (weightRecords.value.length < 2) return '数据不足';
-  
-  const sorted = [...weightRecords.value]
+  if (filteredWeightRecords.value.length < 2) return '数据不足';
+
+  const sorted = [...filteredWeightRecords.value]
     .sort((a, b) => new Date(a.date || a.created_at).getTime() - new Date(b.date || b.created_at).getTime());
-  
+
   const latest = sorted[sorted.length - 1]?.weight;
   const previous = sorted[sorted.length - 2]?.weight;
-  
+
   if (!latest || !previous) return '数据不足';
-  
+
   const diff = latest - previous;
   if (Math.abs(diff) < 0.1) return '稳定';
   return diff > 0 ? '上升' : '下降';
@@ -363,34 +787,403 @@ const weightTrendClass = computed(() => {
 });
 
 const weightTrendDescription = computed(() => {
-  if (weightRecords.value.length < 2) return '需要更多数据';
-  
-  const sorted = [...weightRecords.value]
+  if (filteredWeightRecords.value.length < 2) return '需要更多数据';
+
+  const sorted = [...filteredWeightRecords.value]
     .sort((a, b) => new Date(a.date || a.created_at).getTime() - new Date(b.date || b.created_at).getTime());
-  
+
   const latest = sorted[sorted.length - 1]?.weight;
   const previous = sorted[sorted.length - 2]?.weight;
-  
+
   if (!latest || !previous) return '数据异常';
-  
+
   const diff = Math.abs(latest - previous);
   const convertedDiff = convertWeight(diff, 'g', globalSettings.weightUnit);
   return `变化 ${convertedDiff.toFixed(1)} ${globalSettings.weightUnit}`;
 });
 
 const weightRange = computed(() => {
-  if (!weightRecords.value.length) return '无数据';
-  
-  const weights = weightRecords.value.map(r => r.weight);
+  if (!filteredWeightRecords.value.length) return '无数据';
+
+  const weights = filteredWeightRecords.value.map(r => r.weight);
   const max = Math.max(...weights);
   const min = Math.min(...weights);
-  
+
   return `${formatWeight(min)} - ${formatWeight(max)}`;
 });
 
+// 平均体重
+const averageWeight = computed(() => {
+  if (!filteredWeightRecords.value.length) return '无数据';
+
+  const weights = filteredWeightRecords.value.map(r => r.weight);
+  const sum = weights.reduce((acc, weight) => acc + weight, 0);
+  const average = sum / weights.length;
+
+  // 对平均值进行四舍五入，避免显示过多小数位
+  const roundedAverage = Math.round(average);
+
+  return formatWeight(roundedAverage);
+});
+
+// 上次称重时间
+const lastWeighingTime = computed(() => {
+  if (!latestWeightRecord.value) return '未记录';
+
+  const lastDate = new Date(latestWeightRecord.value.date || latestWeightRecord.value.created_at);
+  const now = new Date();
+  const diffTime = now.getTime() - lastDate.getTime();
+  const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+
+  if (diffDays === 0) return '今天';
+  if (diffDays === 1) return '昨天';
+  if (diffDays < 7) return `${diffDays}天前`;
+  if (diffDays < 30) return `${Math.floor(diffDays / 7)}周前`;
+  return `${Math.floor(diffDays / 30)}个月前`;
+});
+
+// 总体变化（首次记录到最新记录的差值）
+const totalWeightChange = computed(() => {
+  if (!weightRecords.value.length) return { value: '无数据', trend: 'stable' };
+  if (weightRecords.value.length < 2) return { value: '数据不足', trend: 'stable' };
+
+  // 获取所有记录并按时间排序
+  const sortedRecords = [...weightRecords.value].sort((a, b) =>
+    new Date(a.date || a.created_at).getTime() - new Date(b.date || b.created_at).getTime()
+  );
+
+  const firstRecord = sortedRecords[0];
+  const latestRecord = sortedRecords[sortedRecords.length - 1];
+
+  // 计算差值
+  const difference = latestRecord.weight - firstRecord.weight;
+  const convertedDiff = convertWeight(Math.abs(difference), 'g', globalSettings.weightUnit);
+
+  let trend: 'up' | 'down' | 'stable';
+  let value: string;
+
+  // 当体重变化很小时（小于100g），用克为单位显示更精确
+  const shouldUseGrams = Math.abs(difference) < 100;
+
+  if (difference > 0) {
+    trend = 'up';
+    if (shouldUseGrams) {
+      value = `+${Math.abs(difference).toFixed(0)}g`;
+    } else {
+      value = `+${convertedDiff.toFixed(1)} ${globalSettings.weightUnit}`;
+    }
+  } else if (difference < 0) {
+    trend = 'down';
+    if (shouldUseGrams) {
+      value = `-${Math.abs(difference).toFixed(0)}g`;
+    } else {
+      value = `-${convertedDiff.toFixed(1)} ${globalSettings.weightUnit}`;
+    }
+  } else {
+    trend = 'stable';
+    value = `0g`;
+  }
+
+  return { value, trend };
+});
+
+// 当前时间段统计标题
+const currentPeriodStatTitle = computed(() => {
+  switch (timeDimension.value) {
+    case 'month':
+      return '本月记录次数';
+    case 'quarter':
+      return '本季度记录次数';
+    case 'year':
+      return '本年记录次数';
+    default:
+      return '当前记录次数';
+  }
+});
+
+// 获取上一个时间段的数据
+const getPreviousPeriodData = () => {
+  const now = new Date(currentDate.value);
+  let startDate: Date, endDate: Date;
+
+  switch (timeDimension.value) {
+    case 'month':
+      // 上个月
+      startDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      endDate = new Date(now.getFullYear(), now.getMonth(), 0);
+      break;
+    case 'quarter':
+      // 上个季度
+      const currentQuarter = Math.floor(now.getMonth() / 3);
+      const prevQuarter = currentQuarter - 1;
+      if (prevQuarter < 0) {
+        // 去年第四季度
+        startDate = new Date(now.getFullYear() - 1, 9, 1);
+        endDate = new Date(now.getFullYear() - 1, 11, 31);
+      } else {
+        startDate = new Date(now.getFullYear(), prevQuarter * 3, 1);
+        endDate = new Date(now.getFullYear(), prevQuarter * 3 + 3, 0);
+      }
+      break;
+    case 'year':
+      // 去年
+      startDate = new Date(now.getFullYear() - 1, 0, 1);
+      endDate = new Date(now.getFullYear() - 1, 11, 31);
+      break;
+    default:
+      return [];
+  }
+
+  return weightRecords.value.filter(record => {
+    const recordDate = new Date(record.date || record.created_at);
+    return recordDate >= startDate && recordDate <= endDate;
+  });
+};
+
+// 体重变化对比
+const weightChangeComparison = computed(() => {
+  const currentPeriodRecords = filteredWeightRecords.value;
+  const previousPeriodRecords = getPreviousPeriodData();
+
+  // 获取时间段描述
+  const getPeriodDescription = () => {
+    switch (timeDimension.value) {
+      case 'month':
+        return '较上月';
+      case 'quarter':
+        return '较上季度';
+      case 'year':
+        return '较去年';
+      default:
+        return '较上期';
+    }
+  };
+
+  if (currentPeriodRecords.length === 0) {
+    return { value: '无数据', trend: 'stable', period: getPeriodDescription() };
+  }
+
+  if (previousPeriodRecords.length === 0) {
+    return { value: '无对比', trend: 'stable', period: getPeriodDescription() };
+  }
+
+  // 获取当前时间段最新的体重记录
+  const currentSorted = [...currentPeriodRecords].sort((a, b) =>
+    new Date(b.date || b.created_at).getTime() - new Date(a.date || a.created_at).getTime()
+  );
+  const currentLatestWeight = currentSorted[0].weight;
+
+  // 获取上个时间段最后的体重记录
+  const previousSorted = [...previousPeriodRecords].sort((a, b) =>
+    new Date(b.date || b.created_at).getTime() - new Date(a.date || a.created_at).getTime()
+  );
+  const previousLatestWeight = previousSorted[0].weight;
+
+  // 计算差值（当前时间段最新记录 - 上个时间段最后记录）
+  const difference = currentLatestWeight - previousLatestWeight;
+  const convertedDiff = convertWeight(Math.abs(difference), 'g', globalSettings.weightUnit);
+
+
+
+  let trend: 'up' | 'down' | 'stable';
+  let value: string;
+
+  // 直接显示体重变化数据，不使用"稳定"等总结文本
+  if (difference > 0) {
+    trend = 'up';
+    value = `+${convertedDiff.toFixed(1)} ${globalSettings.weightUnit}`;
+  } else if (difference < 0) {
+    trend = 'down';
+    value = `-${convertedDiff.toFixed(1)} ${globalSettings.weightUnit}`;
+  } else {
+    // 完全相等的情况，显示0变化
+    trend = 'stable';
+    value = `0.0 ${globalSettings.weightUnit}`;
+  }
+
+  return { value, trend, period: getPeriodDescription() };
+});
+
+// 生成图表数据的函数
+const generateChartData = () => {
+  const { start, end } = currentPeriodRange.value;
+  const records = filteredWeightRecords.value;
+
+  if (!records.length) {
+    return { labels: [], data: [] };
+  }
+
+  switch (timeDimension.value) {
+    case 'month':
+      return generateMonthData(start, end, records);
+    case 'quarter':
+      return generateQuarterData(start, end, records);
+    case 'year':
+      return generateYearData(start, end, records);
+    default:
+      return { labels: [], data: [] };
+  }
+};
+
+// 生成月视图数据（每天）
+const generateMonthData = (start: Date, end: Date, records: any[]) => {
+  const labels: string[] = [];
+  const data: (number | null)[] = [];
+
+  // 获取当月的天数
+  const year = start.getFullYear();
+  const month = start.getMonth();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+  // 获取所有历史数据，按时间排序
+  const allRecords = weightRecords.value
+    .sort((a, b) => new Date(a.date || a.created_at).getTime() - new Date(b.date || b.created_at).getTime());
+
+  let lastKnownWeight: number | null = null;
+
+  // 为当月每一天生成数据
+  for (let day = 1; day <= daysInMonth; day++) {
+    const currentDate = new Date(year, month, day);
+    labels.push(`${day}日`);
+
+    // 查找当天的记录（取最后一条记录）
+    const dayRecords = records.filter(record => {
+      const recordDate = new Date(record.date || record.created_at);
+      return recordDate.getDate() === day &&
+             recordDate.getMonth() === month &&
+             recordDate.getFullYear() === year;
+    });
+
+    if (dayRecords.length > 0) {
+      // 如果有多条记录，取最后一条
+      const latestRecord = dayRecords.sort((a, b) =>
+        new Date(b.date || b.created_at).getTime() - new Date(a.date || a.created_at).getTime()
+      )[0];
+      const convertedWeight = convertWeight(latestRecord.weight, 'g', globalSettings.weightUnit);
+      data.push(convertedWeight);
+      lastKnownWeight = convertedWeight;
+    } else {
+      // 如果当天没有记录，查找最近的历史数据
+      const currentDayDate = new Date(year, month, day);
+      const previousRecords = allRecords.filter(record => {
+        const recordDate = new Date(record.date || record.created_at);
+        return recordDate < currentDayDate;
+      });
+
+      if (previousRecords.length > 0) {
+        // 使用最近的历史数据
+        const latestRecord = previousRecords[previousRecords.length - 1];
+        const convertedWeight = convertWeight(latestRecord.weight, 'g', globalSettings.weightUnit);
+        data.push(convertedWeight);
+        lastKnownWeight = convertedWeight;
+      } else if (lastKnownWeight !== null) {
+        // 如果没有历史数据但有之前的已知数据，使用之前的数据
+        data.push(lastKnownWeight);
+      } else {
+        // 完全没有数据的情况
+        data.push(null);
+      }
+    }
+  }
+
+  return { labels, data };
+};
+
+// 生成季度视图数据（每月）
+const generateQuarterData = (start: Date, end: Date, records: any[]) => {
+  const labels: string[] = [];
+  const data: (number | null)[] = [];
+  const startMonth = start.getMonth();
+  const endMonth = end.getMonth();
+  const year = start.getFullYear();
+
+  // 找到第一个有记录的月份的数据作为基准
+  let baselineWeight: number | null = null;
+
+  for (let month = startMonth; month <= endMonth; month++) {
+    const monthRecords = records.filter(record => {
+      const recordDate = new Date(record.date || record.created_at);
+      return recordDate.getMonth() === month && recordDate.getFullYear() === year;
+    });
+
+    if (monthRecords.length > 0 && baselineWeight === null) {
+      const avgWeight = monthRecords.reduce((sum, record) => sum + record.weight, 0) / monthRecords.length;
+      baselineWeight = convertWeight(avgWeight, 'g', globalSettings.weightUnit);
+      break;
+    }
+  }
+
+  for (let month = startMonth; month <= endMonth; month++) {
+    labels.push(`${month + 1}月`);
+
+    // 查找当月的记录
+    const monthRecords = records.filter(record => {
+      const recordDate = new Date(record.date || record.created_at);
+      return recordDate.getMonth() === month && recordDate.getFullYear() === year;
+    });
+
+    if (monthRecords.length > 0) {
+      // 计算当月平均体重
+      const avgWeight = monthRecords.reduce((sum, record) => sum + record.weight, 0) / monthRecords.length;
+      const convertedWeight = convertWeight(avgWeight, 'g', globalSettings.weightUnit);
+      data.push(convertedWeight);
+    } else {
+      // 没有当月数据，如果还没有找到基准值则使用null，否则使用基准值
+      data.push(baselineWeight);
+    }
+  }
+
+  return { labels, data };
+};
+
+// 生成年视图数据（每月）
+const generateYearData = (start: Date, end: Date, records: any[]) => {
+  const labels: string[] = [];
+  const data: (number | null)[] = [];
+  const year = start.getFullYear();
+
+  // 找到第一个有记录的月份的数据作为基准
+  let baselineWeight: number | null = null;
+
+  for (let month = 0; month < 12; month++) {
+    const monthRecords = records.filter(record => {
+      const recordDate = new Date(record.date || record.created_at);
+      return recordDate.getMonth() === month && recordDate.getFullYear() === year;
+    });
+
+    if (monthRecords.length > 0 && baselineWeight === null) {
+      const avgWeight = monthRecords.reduce((sum, record) => sum + record.weight, 0) / monthRecords.length;
+      baselineWeight = convertWeight(avgWeight, 'g', globalSettings.weightUnit);
+      break;
+    }
+  }
+
+  for (let month = 0; month < 12; month++) {
+    labels.push(`${month + 1}月`);
+
+    // 查找当月的记录
+    const monthRecords = records.filter(record => {
+      const recordDate = new Date(record.date || record.created_at);
+      return recordDate.getMonth() === month && recordDate.getFullYear() === year;
+    });
+
+    if (monthRecords.length > 0) {
+      // 计算当月平均体重
+      const avgWeight = monthRecords.reduce((sum, record) => sum + record.weight, 0) / monthRecords.length;
+      const convertedWeight = convertWeight(avgWeight, 'g', globalSettings.weightUnit);
+      data.push(convertedWeight);
+    } else {
+      // 没有当月数据，如果还没有找到基准值则使用null，否则使用基准值
+      data.push(baselineWeight);
+    }
+  }
+
+  return { labels, data };
+};
+
 // ECharts图表配置
 const chartOption = computed(() => {
-  if (!weightRecords.value.length) {
+  if (!filteredWeightRecords.value.length) {
     return {
       title: {
         text: '暂无数据',
@@ -404,18 +1197,8 @@ const chartOption = computed(() => {
     };
   }
 
-  const sortedRecords = [...weightRecords.value]
-    .sort((a, b) => new Date(a.date || a.created_at).getTime() - new Date(b.date || b.created_at).getTime());
-
-  // 处理日期格式化
-  const labels = sortedRecords.map(record => {
-    const dateObj = new Date(record.date || record.created_at);
-    return dateObj.toLocaleDateString('zh-CN', {
-      month: 'numeric',
-      day: 'numeric'
-    });
-  });
-  const data = sortedRecords.map(record => convertWeight(record.weight, 'g', globalSettings.weightUnit));
+  // 根据时间维度生成图表数据
+  const chartData = generateChartData();
 
   return {
     title: {
@@ -431,16 +1214,40 @@ const chartOption = computed(() => {
     tooltip: {
       trigger: 'axis',
       backgroundColor: 'rgba(0, 0, 0, 0.8)',
-      borderColor: '#409EFF',
+      borderColor: '#67C23A',
       borderWidth: 1,
       textStyle: {
         color: '#ffffff'
       },
       formatter: (params: any) => {
         const point = params[0];
-        return `<div style="padding: 6px;">
-          <div style="margin-bottom: 6px; font-weight: 600;">${point.name}</div>
-          <div style="color: #409EFF;">● 体重: ${point.value} ${globalSettings.weightUnit}</div>
+        const currentWeight = parseFloat(point.value);
+
+        // 查找前一个数据点来计算变化
+        const currentIndex = chartData.labels.findIndex(label => label === point.name);
+        let changeText = '';
+
+        if (currentIndex > 0 && chartData.data[currentIndex - 1] !== null) {
+          const previousWeight = parseFloat(String(chartData.data[currentIndex - 1]));
+          const change = currentWeight - previousWeight;
+          const changeIcon = change > 0 ? '📈' : change < 0 ? '📉' : '➡️';
+          const changeColor = change > 0 ? '#F56C6C' : change < 0 ? '#67C23A' : '#909399';
+          changeText = `<div style="color: ${changeColor};">${changeIcon} 变化: ${change > 0 ? '+' : ''}${change.toFixed(1)} ${globalSettings.weightUnit}</div>`;
+        }
+
+        // 根据时间维度生成不同的提示信息
+        let interactionHint = '';
+        if (timeDimension.value === 'month') {
+          interactionHint = '💡 单击定位记录 | 双击查看详情';
+        } else {
+          interactionHint = '💡 单击定位记录 | 双击切换到月视图';
+        }
+
+        return `<div style="padding: 8px;">
+          <div style="margin-bottom: 8px; font-weight: 600; font-size: 14px;">${point.name}</div>
+          <div style="color: #67C23A; margin-bottom: 4px;">🏋️ 体重: ${currentWeight.toFixed(1)} ${globalSettings.weightUnit}</div>
+          ${changeText}
+          <div style="color: #909399; font-size: 12px; margin-top: 6px; border-top: 1px solid #333; padding-top: 4px;">${interactionHint}</div>
         </div>`;
       }
     },
@@ -453,7 +1260,7 @@ const chartOption = computed(() => {
     },
     xAxis: {
       type: 'category',
-      data: labels,
+      data: chartData.labels,
       axisLine: {
         lineStyle: {
           color: '#E4E7ED'
@@ -500,10 +1307,11 @@ const chartOption = computed(() => {
       {
         name: `体重 (${globalSettings.weightUnit})`,
         type: 'line',
-        data: data,
+        data: chartData.data,
         smooth: true,
         symbol: 'circle',
-        symbolSize: 10,
+        symbolSize: 8,
+        connectNulls: true,
         lineStyle: {
           width: 4,
           color: {
@@ -513,20 +1321,21 @@ const chartOption = computed(() => {
             x2: 1,
             y2: 0,
             colorStops: [
-              { offset: 0, color: '#409EFF' },
-              { offset: 1, color: '#67C23A' }
+              { offset: 0, color: '#67C23A' },
+              { offset: 0.5, color: '#409EFF' },
+              { offset: 1, color: '#E6A23C' }
             ]
           },
-          shadowColor: 'rgba(64, 158, 255, 0.3)',
-          shadowBlur: 10,
-          shadowOffsetY: 3
+          shadowColor: 'rgba(103, 194, 58, 0.4)',
+          shadowBlur: 12,
+          shadowOffsetY: 4
         },
         itemStyle: {
-          color: '#409EFF',
+          color: '#67C23A',
           borderColor: '#ffffff',
           borderWidth: 3,
-          shadowColor: 'rgba(64, 158, 255, 0.4)',
-          shadowBlur: 8
+          shadowColor: 'rgba(103, 194, 58, 0.5)',
+          shadowBlur: 10
         },
         areaStyle: {
           color: {
@@ -538,15 +1347,19 @@ const chartOption = computed(() => {
             colorStops: [
               {
                 offset: 0,
-                color: 'rgba(64, 158, 255, 0.25)'
+                color: 'rgba(103, 194, 58, 0.3)'
               },
               {
-                offset: 0.5,
-                color: 'rgba(103, 194, 58, 0.15)'
+                offset: 0.3,
+                color: 'rgba(64, 158, 255, 0.2)'
+              },
+              {
+                offset: 0.7,
+                color: 'rgba(230, 162, 60, 0.1)'
               },
               {
                 offset: 1,
-                color: 'rgba(64, 158, 255, 0.02)'
+                color: 'rgba(103, 194, 58, 0.02)'
               }
             ]
           }
@@ -554,8 +1367,16 @@ const chartOption = computed(() => {
         emphasis: {
           focus: 'series',
           itemStyle: {
+            shadowBlur: 20,
+            shadowColor: 'rgba(103, 194, 58, 0.8)',
+            scale: 1.3,
+            borderWidth: 4,
+            borderColor: '#ffffff'
+          },
+          lineStyle: {
+            width: 6,
             shadowBlur: 15,
-            shadowColor: 'rgba(64, 158, 255, 0.6)'
+            shadowColor: 'rgba(103, 194, 58, 0.6)'
           }
         },
         animationDuration: 2000,
@@ -605,17 +1426,27 @@ async function fetchWeightRecords() {
     weightRecords.value = [];
     return;
   }
-  
+
   loading.value = true;
+  const startTime = Date.now();
+
   try {
     const { data, error } = await supabase
       .from('weight_records')
       .select('*')
       .eq('pet_id', currentPetId.value)
       .order('date', { ascending: false });
-    
+
     if (error) throw error;
     weightRecords.value = data || [];
+
+    // 确保最小加载时间，避免闪烁
+    const elapsedTime = Date.now() - startTime;
+    const minLoadingTime = 500; // 最小加载时间500ms
+
+    if (elapsedTime < minLoadingTime) {
+      await new Promise(resolve => setTimeout(resolve, minLoadingTime - elapsedTime));
+    }
   } catch (error) {
     console.error('获取体重记录失败:', error);
     ElMessage.error('获取体重记录失败');
@@ -736,6 +1567,401 @@ function handleSort(field: 'date' | 'weight', order: 'asc' | 'desc') {
   sortConfig.value = { field, order };
 }
 
+// 循环切换时间维度
+const cyclePeriodDimension = () => {
+  const dimensions = ['month', 'quarter', 'year'] as const;
+  const currentIndex = dimensions.indexOf(timeDimension.value);
+  const nextIndex = (currentIndex + 1) % dimensions.length;
+  const nextDimension = dimensions[nextIndex];
+
+  timeDimension.value = nextDimension;
+
+  // 显示切换提示
+  const dimensionNames = {
+    month: '月',
+    quarter: '季度',
+    year: '年'
+  };
+
+  showMessage(`已切换到${dimensionNames[nextDimension]}视图`, 'success');
+};
+
+// 显示消息提示
+const showMessage = (message: string, type: 'success' | 'info' | 'warning' | 'error' = 'info') => {
+  ElMessage({
+    message,
+    type,
+    duration: 2000
+  });
+};
+
+// 跳转到当前时期的方法
+const jumpToCurrentPeriod = () => {
+  const now = new Date();
+  currentDate.value = now;
+
+  // 显示跳转提示
+  const dimensionNames = {
+    month: '本月',
+    quarter: '本季度',
+    year: '本年'
+  };
+
+  showMessage(`已跳转到${dimensionNames[timeDimension.value]}`, 'success');
+};
+
+// 时间导航方法
+const navigateToPrevious = () => {
+  const newDate = new Date(currentDate.value);
+
+  switch (timeDimension.value) {
+    case 'month':
+      newDate.setMonth(newDate.getMonth() - 1);
+      break;
+    case 'quarter':
+      newDate.setMonth(newDate.getMonth() - 3);
+      break;
+    case 'year':
+      newDate.setFullYear(newDate.getFullYear() - 1);
+      break;
+  }
+
+  currentDate.value = newDate;
+  showMessage(`已切换到${currentPeriodTitle.value}`, 'info');
+};
+
+const navigateToNext = () => {
+  const newDate = new Date(currentDate.value);
+
+  switch (timeDimension.value) {
+    case 'month':
+      newDate.setMonth(newDate.getMonth() + 1);
+      break;
+    case 'quarter':
+      newDate.setMonth(newDate.getMonth() + 3);
+      break;
+    case 'year':
+      newDate.setFullYear(newDate.getFullYear() + 1);
+      break;
+  }
+
+  currentDate.value = newDate;
+  showMessage(`已切换到${currentPeriodTitle.value}`, 'info');
+};
+
+// 图表点击事件处理
+const chartRef = ref();
+const tableRef = ref();
+
+const handleChartClick = (params: any) => {
+  // 检查参数结构
+  if (!params || !params.name) {
+    return;
+  }
+
+  // 根据点击的日期标签定位到对应记录
+  filterByDate(params.name);
+};
+
+// 图表双击事件处理
+const handleChartDoubleClick = (params: any) => {
+  // 检查参数结构和数据有效性
+  if (!params || !params.name || params.value === null || params.value === undefined) {
+    showMessage('该时间点没有记录数据', 'warning');
+    return;
+  }
+
+  // 检查是否为有效的数据点（非基准值填充）
+  if (!isValidDataPoint(params)) {
+    showMessage('该数据点为基准值，无法导航', 'warning');
+    return;
+  }
+
+  // 添加视觉反馈
+  addChartClickFeedback(params);
+
+  // 根据当前时间维度执行不同的导航逻辑
+  switch (timeDimension.value) {
+    case 'month':
+      // 月视图：双击数据点跳转到该日期的记录详情
+      handleMonthViewDoubleClick(params);
+      break;
+    case 'quarter':
+      // 季度视图：双击月份数据点切换到该月份的月视图
+      handleQuarterViewDoubleClick(params);
+      break;
+    case 'year':
+      // 年视图：双击月份数据点切换到该月份的月视图
+      handleYearViewDoubleClick(params);
+      break;
+  }
+};
+
+// 检查是否为有效的数据点（有实际记录，非基准值填充）
+const isValidDataPoint = (params: any) => {
+  const { start } = currentPeriodRange.value;
+  const records = filteredWeightRecords.value;
+
+  if (timeDimension.value === 'month') {
+    // 月视图：检查该日期是否有实际记录
+    const dayMatch = params.name.match(/(\d+)日/);
+    if (!dayMatch) return false;
+
+    const day = parseInt(dayMatch[1]);
+    const year = start.getFullYear();
+    const month = start.getMonth();
+
+    return records.some(record => {
+      const recordDate = new Date(record.date || record.created_at);
+      return recordDate.getDate() === day &&
+             recordDate.getMonth() === month &&
+             recordDate.getFullYear() === year;
+    });
+  } else {
+    // 季度/年视图：检查该月份是否有实际记录
+    const monthMatch = params.name.match(/(\d+)月/);
+    if (!monthMatch) return false;
+
+    const month = parseInt(monthMatch[1]) - 1;
+    const year = start.getFullYear();
+
+    return records.some(record => {
+      const recordDate = new Date(record.date || record.created_at);
+      return recordDate.getMonth() === month &&
+             recordDate.getFullYear() === year;
+    });
+  }
+};
+
+// 添加图表点击视觉反馈
+const addChartClickFeedback = (params: any) => {
+  // 简单的消息提示作为视觉反馈
+  const feedbackMessage = timeDimension.value === 'month'
+    ? `正在查看 ${params.name} 的记录详情...`
+    : `正在切换到 ${params.name} 的月视图...`;
+
+  showMessage(feedbackMessage, 'info');
+};
+
+// 月视图双击处理
+const handleMonthViewDoubleClick = (params: any) => {
+  // 在月视图中，双击数据点定位到该日期的记录并滚动到表格
+  filterByDate(params.name);
+
+  // 滚动到表格区域
+  setTimeout(() => {
+    const tableElement = document.querySelector('.weight-records-table');
+    if (tableElement) {
+      tableElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, 100);
+
+  showMessage(`已定位到 ${params.name} 的记录`, 'success');
+};
+
+// 季度视图双击处理
+const handleQuarterViewDoubleClick = (params: any) => {
+  // 解析月份标签（如"5月"）
+  const monthMatch = params.name.match(/(\d+)月/);
+  if (!monthMatch) return;
+
+  const targetMonth = parseInt(monthMatch[1]) - 1; // 转换为0-based月份
+  const currentYear = currentDate.value.getFullYear();
+
+  // 切换到月视图
+  timeDimension.value = 'month';
+
+  // 设置目标日期为该月份
+  currentDate.value = new Date(currentYear, targetMonth, 1);
+
+  showMessage(`已切换到 ${currentYear}年${targetMonth + 1}月 的月视图`, 'success');
+};
+
+// 年视图双击处理
+const handleYearViewDoubleClick = (params: any) => {
+  // 解析月份标签（如"5月"）
+  const monthMatch = params.name.match(/(\d+)月/);
+  if (!monthMatch) return;
+
+  const targetMonth = parseInt(monthMatch[1]) - 1; // 转换为0-based月份
+  const currentYear = currentDate.value.getFullYear();
+
+  // 切换到月视图
+  timeDimension.value = 'month';
+
+  // 设置目标日期为该月份
+  currentDate.value = new Date(currentYear, targetMonth, 1);
+
+  showMessage(`已切换到 ${currentYear}年${targetMonth + 1}月 的月视图`, 'success');
+};
+
+// 根据日期筛选并定位记录
+const filterByDate = (dateLabel: string) => {
+  // 将图表标签转换为实际日期
+  const targetDate = convertLabelToDate(dateLabel);
+
+  if (selectedDate.value === targetDate) {
+    // 如果已经选中了这个日期，则取消筛选
+    selectedDate.value = '';
+    selectedDateType.value = 'day';
+    showMessage('已取消日期筛选', 'info');
+  } else {
+    // 否则筛选该日期
+    selectedDate.value = targetDate;
+    showMessage(`已筛选 ${dateLabel} 的记录`, 'success');
+  }
+
+  // 滚动到表格顶部
+  scrollToTableTop();
+};
+
+// 将图表标签转换为日期格式
+const convertLabelToDate = (label: string): string => {
+  const currentYear = currentDate.value.getFullYear();
+  const currentMonth = currentDate.value.getMonth();
+
+  if (timeDimension.value === 'month') {
+    // 月视图：标签格式为 "1日", "2日" 等，按天筛选
+    selectedDateType.value = 'day';
+    const day = parseInt(label.replace('日', ''));
+    // 返回ISO日期格式，便于Date构造函数解析
+    return `${currentYear}-${(currentMonth + 1).toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}`;
+  } else if (timeDimension.value === 'quarter' || timeDimension.value === 'year') {
+    // 季度/年视图：标签格式为 "1月", "2月" 等，按月筛选
+    selectedDateType.value = 'month';
+    const month = parseInt(label.replace('月', ''));
+    // 返回年/月格式，便于分割解析
+    return `${currentYear}/${month}`;
+  }
+
+  return label;
+};
+
+// 滚动到表格顶部
+const scrollToTableTop = () => {
+  if (!tableRef.value) return;
+
+  setTimeout(() => {
+    const tableElement = tableRef.value.$el.querySelector('.el-table__body-wrapper');
+    if (tableElement) {
+      tableElement.scrollTo({
+        top: 0,
+        behavior: 'smooth'
+      });
+    }
+  }, 100);
+};
+
+// 滚动到表格中指定日期的记录
+const scrollToDateInTable = (targetDate: string) => {
+  if (!tableRef.value) return;
+
+  // 查找匹配日期的记录索引
+  const targetIndex = sortedWeightRecords.value.findIndex(record => {
+    const recordDate = formatDate(record.date || record.created_at);
+    return recordDate === targetDate || recordDate.startsWith(targetDate.substring(0, 7)); // 匹配年月
+  });
+
+  if (targetIndex !== -1) {
+    // 使用Element Plus表格的scrollTo方法
+    setTimeout(() => {
+      const tableElement = tableRef.value?.$el?.querySelector('.el-table__body-wrapper');
+      if (tableElement) {
+        const rowHeight = 60; // 估算的行高
+        const scrollTop = targetIndex * rowHeight;
+        tableElement.scrollTo({
+          top: scrollTop,
+          behavior: 'smooth'
+        });
+      }
+      showMessage(`已定位到 ${targetDate} 的记录`, 'success');
+    }, 100);
+  } else {
+    showMessage(`未找到 ${targetDate} 的记录`, 'warning');
+  }
+};
+
+// 时间选择器相关方法
+const showTimePickerDialog = () => {
+  // 初始化临时选择的值
+  const current = currentDate.value;
+
+  if (timeDimension.value === 'month' || timeDimension.value === 'year') {
+    tempSelectedDate.value = current.toISOString().split('T')[0];
+  } else if (timeDimension.value === 'quarter') {
+    tempSelectedYear.value = current.getFullYear();
+    tempSelectedQuarter.value = Math.floor(current.getMonth() / 3) + 1;
+  }
+
+  showTimePicker.value = true;
+};
+
+const confirmTimeSelection = () => {
+  let newDate: Date;
+
+  if (timeDimension.value === 'month' || timeDimension.value === 'year') {
+    newDate = new Date(tempSelectedDate.value);
+  } else if (timeDimension.value === 'quarter') {
+    // 季度选择：设置为该季度的第一个月
+    const quarterStartMonth = (tempSelectedQuarter.value - 1) * 3;
+    newDate = new Date(tempSelectedYear.value, quarterStartMonth, 1);
+  } else {
+    newDate = new Date();
+  }
+
+  currentDate.value = newDate;
+  showTimePicker.value = false;
+  showMessage(`已切换到${currentPeriodTitle.value}`, 'success');
+};
+
+const getTimePickerTitle = () => {
+  switch (timeDimension.value) {
+    case 'month':
+      return '选择月份';
+    case 'quarter':
+      return '选择季度';
+    case 'year':
+      return '选择年份';
+    default:
+      return '选择时间';
+  }
+};
+
+// 分页相关方法
+const handlePageChange = (page: number) => {
+  currentPage.value = page;
+};
+
+const handlePageSizeChange = (size: number) => {
+  pageSize.value = size;
+  currentPage.value = 1; // 重置到第一页
+};
+
+const showPageSizeSettings = () => {
+  tempPageSize.value = pageSize.value; // 初始化临时值
+  showPageSizeDialog.value = true;
+};
+
+const updatePageSize = (newSize: number) => {
+  if (newSize >= 5 && newSize <= 50) {
+    pageSize.value = newSize;
+    currentPage.value = 1; // 重置到第一页
+    showPageSizeDialog.value = false;
+    showMessage(`已设置每页显示 ${newSize} 条记录`, 'success');
+  } else {
+    showMessage('每页显示条数必须在5-50之间', 'warning');
+  }
+};
+
+const getYearOptions = () => {
+  const currentYear = new Date().getFullYear();
+  const years: number[] = [];
+  for (let year = currentYear - 5; year <= currentYear + 1; year++) {
+    years.push(year);
+  }
+  return years;
+};
+
 async function batchDeleteRecords() {
   if (selectedRecords.value.length === 0) return;
   
@@ -765,21 +1991,31 @@ async function batchDeleteRecords() {
   }
 }
 
+// 初始化时间控制
+const initializeTimeControls = () => {
+  const now = new Date();
+  currentDate.value = now;
+};
+
 // 生命周期
 onMounted(async () => {
+  // 重新加载最新的设置
+  try {
+    await loadSettings();
+  } catch (error) {
+    console.error('❌ 体重追踪页面：设置加载失败', error);
+  }
+
+  // 初始化时间控制
+  initializeTimeControls();
+
   // 确保petStore中有pets数据
   if (petStore.pets.length === 0) {
     await petStore.fetchPets();
   }
-  
-  fetchWeightRecords();
-  
-  // 监听当前宠物变化事件
-  window.addEventListener('currentPetChanged', fetchWeightRecords, { passive: true });
-});
 
-onBeforeUnmount(() => {
-  window.removeEventListener('currentPetChanged', fetchWeightRecords);
+  // 移除直接调用 fetchWeightRecords，由 watch(currentPetId) 的 immediate: true 处理初始加载
+  // 移除事件监听器，避免与 watch(currentPetId) 重复触发
 });
 
 // 监听当前宠物变化
@@ -799,6 +2035,11 @@ watch(currentPetId, (newPetId) => {
   padding: 20px;
   background: #f8f9fa;
   min-height: 100vh;
+}
+
+/* 统计信息卡片区域 */
+.stats-section {
+  margin-bottom: 24px;
 }
 
 .no-pet-selected {
@@ -933,6 +2174,30 @@ watch(currentPetId, (newPetId) => {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.chart-title-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.period-title {
+  font-size: 14px;
+  color: #909399;
+  font-weight: normal;
+}
+
+.time-dimension-selector {
+  display: flex;
+  align-items: center;
+}
+
+.navigation-controls {
+  display: flex;
+  align-items: center;
 }
 
 .chart-controls {
@@ -949,23 +2214,104 @@ watch(currentPetId, (newPetId) => {
   color: #303133;
 }
 
-.chart-stats {
-  display: flex;
-  gap: 16px;
-}
 
-.stat-text {
-  font-size: 14px;
-  color: #909399;
-}
 
 .chart-content {
   padding: 0;
+  position: relative;
+  min-height: 400px;
+}
+
+.chart-content > * {
+  transition: opacity 0.3s ease-in-out;
 }
 
 .weight-chart {
   height: 400px;
   width: 100%;
+  cursor: pointer;
+}
+
+.weight-chart:hover {
+  opacity: 0.95;
+}
+
+/* 骨架屏样式 */
+.chart-skeleton {
+  padding: 20px;
+}
+
+.skeleton-chart {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.skeleton-chart-area {
+  width: 100%;
+  margin-top: 20px;
+}
+
+.stat-skeleton {
+  min-height: 60px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.table-skeleton {
+  padding: 20px;
+}
+
+.skeleton-table {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.skeleton-table-header,
+.skeleton-table-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.skeleton-table-header {
+  padding-bottom: 12px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.skeleton-table-row {
+  padding: 12px 0;
+}
+
+/* 骨架屏动画优化 */
+.stat-skeleton .el-skeleton__item {
+  background: linear-gradient(90deg, #f2f2f2 25%, #e6e6e6 50%, #f2f2f2 75%);
+  background-size: 200% 100%;
+  animation: skeleton-loading 1.5s infinite;
+}
+
+.table-skeleton .el-skeleton__item {
+  background: linear-gradient(90deg, #f8f9fa 25%, #e9ecef 50%, #f8f9fa 75%);
+  background-size: 200% 100%;
+  animation: skeleton-loading 1.8s infinite;
+}
+
+.chart-skeleton .el-skeleton__item {
+  background: linear-gradient(90deg, #f5f5f5 25%, #eeeeee 50%, #f5f5f5 75%);
+  background-size: 200% 100%;
+  animation: skeleton-loading 2s infinite;
+}
+
+@keyframes skeleton-loading {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
 }
 
 /* 统计卡片网格 */
@@ -973,34 +2319,20 @@ watch(currentPetId, (newPetId) => {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
   gap: 20px;
+  margin-top: 24px;
 }
 
 .stat-card {
   border-radius: 12px;
-  overflow: hidden;
+  border: none;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
   transition: all 0.3s ease;
-  position: relative;
-}
-
-.stat-card::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 4px;
-  background: linear-gradient(90deg, #409EFF, #67C23A, #E6A23C);
-  opacity: 0;
-  transition: opacity 0.3s ease;
+  overflow: hidden;
 }
 
 .stat-card:hover {
   transform: translateY(-4px);
-  box-shadow: 0 8px 25px rgba(64, 158, 255, 0.15);
-}
-
-.stat-card:hover::before {
-  opacity: 1;
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
 }
 
 .stat-content {
@@ -1008,34 +2340,113 @@ watch(currentPetId, (newPetId) => {
   align-items: center;
   padding: 24px;
   gap: 16px;
+  min-height: 96px; /* 确保骨架屏和实际内容高度一致 */
+}
+
+.stat-info {
+  flex: 1;
+  transition: opacity 0.3s ease-in-out;
 }
 
 .stat-icon {
   width: 48px;
   height: 48px;
-  border-radius: 12px;
+  border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 24px;
   color: white;
+  flex-shrink: 0;
+}
+
+.current-period-count .stat-icon {
+  background: linear-gradient(135deg, #E6A23C, #F56C6C);
 }
 
 .latest-weight .stat-icon {
   background: linear-gradient(135deg, #409EFF, #67C23A);
 }
 
-.weight-trend .stat-icon {
-  background: linear-gradient(135deg, #E6A23C, #F56C6C);
+.average-weight .stat-icon {
+  background: linear-gradient(135deg, #409EFF, #67C23A);
 }
 
-.weight-range .stat-icon {
+.last-weighing .stat-icon {
   background: linear-gradient(135deg, #909399, #606266);
 }
 
-.stat-info {
-  flex: 1;
+.total-weight-change .stat-icon {
+  background: linear-gradient(135deg, #E6A23C, #F56C6C);
 }
+
+.weight-change-comparison .stat-icon {
+  background: linear-gradient(135deg, #67C23A, #409EFF);
+  position: relative;
+}
+
+/* 可点击统计卡片样式 */
+.clickable-stat-card {
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  overflow: visible;
+}
+
+.clickable-stat-card:hover {
+  transform: translateY(-6px) scale(1.02);
+  box-shadow: 0 12px 32px rgba(103, 194, 58, 0.25);
+}
+
+.clickable-stat-card:active {
+  transform: translateY(-2px) scale(1.01);
+}
+
+.cycle-indicator {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 16px;
+  height: 16px;
+  background: rgba(255, 255, 255, 0.9);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  color: #67C23A;
+  animation: pulse 2s infinite;
+}
+
+.cycle-hint {
+  font-size: 11px;
+  color: #67C23A;
+  margin-top: 2px;
+  font-weight: 500;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.clickable-stat-card:hover .cycle-hint {
+  opacity: 1;
+}
+
+@keyframes pulse {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.1);
+    opacity: 0.8;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+
 
 .stat-label {
   display: block;
@@ -1070,9 +2481,27 @@ watch(currentPetId, (newPetId) => {
   color: #909399;
 }
 
+/* 体重变化颜色 - 减少红色，增重绿色 */
+.stat-value.weight-decrease {
+  color: #F56C6C !important; /* 减少显示红色 */
+}
+
+.stat-value.weight-increase {
+  color: #67C23A !important; /* 增重显示绿色 */
+}
+
+.stat-value.weight-stable {
+  color: #909399 !important; /* 稳定显示灰色 */
+}
+
 /* 记录表格区域 */
 .weight-records-section {
   margin-bottom: 24px;
+}
+
+.weight-records-section .el-card__body {
+  transition: opacity 0.3s ease-in-out;
+  min-height: 200px;
 }
 
 .weight-records-section .el-card {
@@ -1092,10 +2521,87 @@ watch(currentPetId, (newPetId) => {
   color: #303133;
 }
 
+/* 表格信息样式 */
+.table-info {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  background: #f8f9fa;
+  border-radius: 8px 8px 0 0;
+  border-bottom: 1px solid #e4e7ed;
+  font-size: 14px;
+  color: #606266;
+}
+
+.record-summary {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-weight: 500;
+}
+
+.record-count {
+  color: #409EFF;
+  font-weight: 600;
+}
+
+.page-info {
+  color: #909399;
+  font-size: 13px;
+}
+
 /* 表格样式 */
 :deep(.el-table) {
-  border-radius: 8px;
+  border-radius: 0 0 8px 8px;
   overflow: hidden;
+}
+
+.table-info + :deep(.el-table) {
+  border-radius: 0 0 8px 8px;
+}
+
+/* 分页样式 */
+.pagination-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px 0;
+  border-top: 1px solid #f0f0f0;
+  margin-top: 16px;
+}
+
+.table-pagination {
+  --el-pagination-font-size: 14px;
+  --el-pagination-bg-color: #f8f9fa;
+  --el-pagination-text-color: #606266;
+  --el-pagination-border-radius: 6px;
+}
+
+.table-pagination :deep(.el-pagination__total) {
+  color: #909399;
+  font-weight: 500;
+}
+
+.table-pagination :deep(.el-pagination__sizes) {
+  margin-right: 16px;
+}
+
+.table-pagination :deep(.el-pager li) {
+  border-radius: 6px;
+  margin: 0 2px;
+  transition: all 0.3s ease;
+}
+
+.table-pagination :deep(.el-pager li:hover) {
+  background-color: #f0f9ff;
+  color: #409EFF;
+}
+
+.table-pagination :deep(.el-pager li.is-active) {
+  background-color: #409EFF;
+  color: white;
+  font-weight: 600;
 }
 
 :deep(.el-table .even-row) {
@@ -1223,6 +2729,8 @@ watch(currentPetId, (newPetId) => {
   .weight-tracking-view {
     padding: 16px;
   }
+
+
   
   .header-content {
     flex-direction: column;
@@ -1246,6 +2754,33 @@ watch(currentPetId, (newPetId) => {
   
   .add-icon, .delete-icon {
     margin-right: 0;
+  }
+
+  .pagination-container {
+    padding: 16px 0;
+  }
+
+  .table-pagination {
+    --el-pagination-font-size: 13px;
+  }
+
+  .table-pagination :deep(.el-pagination__sizes) {
+    margin-right: 8px;
+  }
+
+  .table-pagination :deep(.el-pagination__jump) {
+    margin-left: 8px;
+  }
+
+  .record-summary {
+    flex-direction: column;
+    gap: 8px;
+    align-items: flex-start;
+  }
+
+  .table-info {
+    padding: 10px 12px;
+    font-size: 13px;
   }
   
   .stats-grid {
@@ -1282,6 +2817,19 @@ watch(currentPetId, (newPetId) => {
     flex-direction: column;
     align-items: flex-start;
     gap: 12px;
+  }
+
+  .chart-controls {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .time-dimension-selector,
+  .navigation-controls {
+    width: 100%;
+    justify-content: center;
   }
   
   .column-header {
@@ -1333,6 +2881,174 @@ watch(currentPetId, (newPetId) => {
   
   .header-actions {
     gap: 12px;
+  }
+
+  /* 极小屏幕分页优化 */
+  .table-pagination {
+    --el-pagination-font-size: 12px;
+  }
+
+  .table-pagination :deep(.el-pagination__total),
+  .table-pagination :deep(.el-pagination__jump) {
+    display: none;
+  }
+
+  .pagination-container {
+    padding: 12px 0;
+  }
+}
+
+/* 图表卡片头部样式 */
+.chart-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  min-height: 48px;
+  padding: 4px 0;
+}
+
+.header-left {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.header-right {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.chart-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #303133;
+}
+
+/* 时间导航组件样式 */
+.time-navigation {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  background: #f8f9fa;
+  border-radius: 20px;
+  padding: 2px;
+  border: 1px solid #e9ecef;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
+}
+
+.nav-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  color: #606266;
+  background: transparent;
+  border: none;
+}
+
+.nav-btn:hover:not(:disabled) {
+  background: #409EFF;
+  color: white;
+  transform: scale(1.05);
+  box-shadow: 0 4px 12px rgba(64, 158, 255, 0.3);
+}
+
+.nav-btn:disabled {
+  color: #c0c4cc;
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.period-title-btn {
+  font-size: 14px;
+  color: #303133;
+  background: white;
+  padding: 6px 16px;
+  border-radius: 16px;
+  border: 1px solid #e9ecef;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  font-weight: 500;
+  min-width: 120px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  margin: 0 2px;
+}
+
+.period-title-btn:hover {
+  background: #f0f9ff;
+  color: #409EFF;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(64, 158, 255, 0.2);
+  border: 1px solid #409EFF;
+  cursor: context-menu;
+}
+
+/* 时间选择器对话框样式 */
+.time-picker-content {
+  padding: 20px 0;
+}
+
+.quarter-picker {
+  display: flex;
+  gap: 4%;
+  align-items: center;
+}
+
+/* 响应式布局 */
+@media (max-width: 768px) {
+  .chart-card-header {
+    flex-direction: column;
+    gap: 12px;
+    align-items: center;
+  }
+
+  .header-left {
+    order: 1;
+  }
+
+  .header-right {
+    order: 2;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+  }
+
+  .time-navigation {
+    order: 2;
+  }
+}
+
+@media (max-width: 480px) {
+  .chart-card-header {
+    gap: 8px;
+  }
+
+  .header-right {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .time-navigation {
+    gap: 1px;
+    padding: 2px;
+    order: 2;
+  }
+
+  .nav-btn {
+    width: 28px;
+    height: 28px;
+  }
+
+  .period-title-btn {
+    min-width: 100px;
+    font-size: 12px;
+    padding: 4px 12px;
   }
 }
 </style>

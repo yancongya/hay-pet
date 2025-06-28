@@ -3,7 +3,7 @@
     <template #header>
       <div class="card-header">
         <span class="card-title">健康记录摘要</span>
-        <el-button type="primary" link @click="router.push('/health-records')">
+        <el-button type="primary" link @click="router.push('/records')">
           <el-icon><Document /></el-icon>
           查看详细
         </el-button>
@@ -80,7 +80,7 @@
         </div>
       </div>
       <el-empty v-else description="暂无健康记录">
-        <el-button type="primary" @click="router.push('/health-records')">
+        <el-button type="primary" @click="router.push('/records')">
           <el-icon><Plus /></el-icon>
           添加健康记录
         </el-button>

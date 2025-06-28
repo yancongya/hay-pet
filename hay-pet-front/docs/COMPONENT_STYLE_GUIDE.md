@@ -19,7 +19,8 @@ src/
 │   ├── design-tokens.css           # 设计令牌配置
 │   ├── tag-presets.css             # 标签组件预设样式
 │   ├── color-picker-presets.css    # 颜色选择器预设样式
-│   └── stats-card-presets.css      # 统计卡片预设样式
+│   ├── stats-card-presets.css      # 统计卡片预设样式
+│   └── drag-sort-presets.css       # 拖拽排序预设样式
 ├── components/
 │   └── common/
 │       ├── StandardTag.vue         # 通用标签组件
@@ -474,6 +475,295 @@ const handleCardClick = ({ item, index }) => {
 </template>
 ```
 
+## 📅 CalendarViewPreset 日历视图预设组件
+
+### 概述
+
+`CalendarViewPreset` 是一个完整的日历视图组件，支持月视图、周视图、年视图，包含记录指示器、悬浮提示和响应式设计。该组件完全复刻了事件记录页面的日历功能，并提供了高度的可配置性。
+
+### 基础用法
+
+```vue
+<template>
+  <CalendarViewPreset
+    title="宠物健康记录日历"
+    :records="healthRecords"
+    :record-types="recordTypes"
+    :color-mapping="colorMapping"
+    :label-mapping="labelMapping"
+    @date-click="handleDateClick"
+    @view-change="handleViewChange"
+    @date-change="handleDateChange"
+  />
+</template>
+
+<script setup>
+import { ref, reactive } from 'vue'
+import CalendarViewPreset from '@/components/presets/CalendarViewPreset.vue'
+
+const healthRecords = ref([
+  {
+    id: 1,
+    record_type: 'vaccination',
+    date: '2024-06-15',
+    description: '狂犬病疫苗接种'
+  },
+  {
+    id: 2,
+    record_type: 'checkup',
+    date: '2024-06-10',
+    description: '常规体检'
+  }
+])
+
+const recordTypes = ref([
+  { value: 'vaccination', label: '疫苗接种', color: '#67C23A' },
+  { value: 'checkup', label: '体检', color: '#409EFF' }
+])
+
+const colorMapping = reactive({
+  vaccination: 'vaccination',
+  checkup: 'checkup'
+})
+
+const labelMapping = reactive({
+  vaccination: '疫苗接种',
+  checkup: '体检'
+})
+
+const handleDateClick = (dateStr, records) => {
+  console.log('点击日期:', dateStr, '记录:', records)
+}
+
+const handleViewChange = (newView) => {
+  console.log('视图切换:', newView)
+}
+
+const handleDateChange = (newDate) => {
+  console.log('日期变化:', newDate)
+}
+</script>
+```
+
+### 自定义字段映射
+
+```vue
+<template>
+  <CalendarViewPreset
+    title="事件记录日历"
+    :records="eventRecords"
+    record-id-field="event_id"
+    record-type-field="event_type"
+    record-date-field="event_date"
+    record-desc-field="event_description"
+    :color-mapping="eventColorMapping"
+    :label-mapping="eventLabelMapping"
+    initial-view="week"
+    @date-click="handleEventDateClick"
+  />
+</template>
+
+<script setup>
+const eventRecords = ref([
+  {
+    event_id: 'evt_1',
+    event_type: 'meeting',
+    event_date: '2024-06-20',
+    event_description: '团队会议'
+  }
+])
+
+const eventColorMapping = reactive({
+  meeting: 'checkup',
+  training: 'vaccination'
+})
+
+const eventLabelMapping = reactive({
+  meeting: '会议',
+  training: '培训'
+})
+</script>
+```
+
+### Props 参数说明
+
+| 参数 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| title | String | '日历视图' | 日历标题 |
+| records | Array | [] | 记录数据数组 |
+| recordIdField | String | 'id' | 记录ID字段名 |
+| recordTypeField | String | 'record_type' | 记录类型字段名 |
+| recordDateField | String | 'date' | 记录日期字段名 |
+| recordDescField | String | 'description' | 记录描述字段名 |
+| recordTypes | Array | [] | 记录类型配置数组 |
+| colorMapping | Object | {} | 颜色映射配置 |
+| labelMapping | Object | {} | 标签映射配置 |
+| initialView | String | 'month' | 初始视图模式：month/week/year |
+| initialDate | Date | new Date() | 初始日期 |
+
+### 事件说明
+
+| 事件名 | 参数 | 说明 |
+|--------|------|------|
+| date-click | (dateStr: string, records: Array) | 点击日期时触发 |
+| view-change | (newView: string) | 日历视图切换时触发 |
+| date-change | (newDate: Date) | 选中日期变化时触发 |
+| month-change | (month: number) | 月份变化时触发 |
+| year-change | (year: number) | 年份变化时触发 |
+
+### 特性功能
+
+#### 1. 三种视图模式
+- **月视图**：显示整月日历，支持记录指示器和悬浮提示
+- **周视图**：显示一周日历，适合查看详细的每日记录
+- **年视图**：显示全年月份，显示每月记录统计
+
+#### 2. 记录指示器
+- 在日历单元格中显示彩色圆点，表示当日有记录
+- 支持最多3个记录类型的圆点显示
+- 超过3个记录时显示"+N"更多指示器
+
+#### 3. 悬浮提示
+- 鼠标悬浮在有记录的日期上时显示详细信息
+- 显示记录类型标签和描述信息
+- 支持最多5条记录的预览，超出显示"还有N条记录"
+
+#### 4. 导航控制
+- 支持上一月/下一月、上一周/下一周、上一年/下一年导航
+- 提供"今天"按钮快速回到当前日期
+- 年份和月份下拉选择器
+
+#### 5. 响应式设计
+- 自动适配桌面、平板、手机等不同设备
+- 移动端优化布局和交互体验
+
+### 样式定制
+
+#### 记录类型样式映射
+
+组件内置了以下记录类型的样式：
+
+```css
+.record-dot.vaccination { background-color: #67C23A; } /* 疫苗接种 - 绿色 */
+.record-dot.deworming { background-color: #E6A23C; }   /* 驱虫 - 橙色 */
+.record-dot.checkup { background-color: #409EFF; }     /* 体检 - 蓝色 */
+.record-dot.illness { background-color: #F56C6C; }     /* 疾病 - 红色 */
+.record-dot.medication { background-color: #909399; }  /* 用药 - 灰色 */
+.record-dot.surgery { background-color: #F56C6C; }     /* 手术 - 红色 */
+.record-dot.other { background-color: #C0C4CC; }       /* 其他 - 浅灰 */
+```
+
+#### 自定义样式
+
+可以通过 `colorMapping` 属性自定义记录类型的样式映射：
+
+```javascript
+const colorMapping = reactive({
+  meeting: 'checkup',      // 会议使用体检样式（蓝色）
+  training: 'vaccination', // 培训使用疫苗样式（绿色）
+  deadline: 'illness'      // 截止日期使用疾病样式（红色）
+})
+```
+
+### 集成示例
+
+#### 在事件记录页面中使用
+
+```vue
+<template>
+  <div class="health-records-view">
+    <!-- 日历面板 -->
+    <CalendarViewPreset
+      title="健康记录日历"
+      :records="eventRecords"
+      :record-types="recordTypes"
+      :color-mapping="colorMapping"
+      :label-mapping="labelMapping"
+      @date-click="handleCalendarDateClick"
+      @view-change="handleCalendarViewChange"
+    />
+
+    <!-- 其他内容 -->
+  </div>
+</template>
+
+<script setup>
+// 使用现有的事件记录数据和配置
+const handleCalendarDateClick = (dateStr, records) => {
+  // 处理日期点击，可以筛选显示当日记录
+  selectedDateForFilter.value = dateStr
+  isDateFiltered.value = true
+}
+
+const handleCalendarViewChange = (newView) => {
+  // 处理视图切换
+  console.log('日历视图切换到:', newView)
+}
+</script>
+```
+
+#### 在提醒页面中使用
+
+```vue
+<template>
+  <div class="reminders-view">
+    <!-- 提醒日历 -->
+    <CalendarViewPreset
+      title="提醒日历"
+      :records="reminders"
+      record-id-field="reminder_id"
+      record-type-field="category"
+      record-date-field="due_date"
+      record-desc-field="content"
+      :color-mapping="reminderColorMapping"
+      :label-mapping="reminderLabelMapping"
+      initial-view="month"
+      @date-click="handleReminderDateClick"
+    />
+  </div>
+</template>
+```
+
+### 最佳实践
+
+#### 1. 数据结构规范
+确保记录数据包含必要的字段：
+```javascript
+const records = [
+  {
+    id: 1,                    // 唯一标识
+    record_type: 'vaccination', // 记录类型
+    date: '2024-06-15',       // 日期（YYYY-MM-DD格式）
+    description: '疫苗接种'    // 描述信息
+  }
+]
+```
+
+#### 2. 颜色映射配置
+建议为不同的记录类型配置语义化的颜色：
+```javascript
+const colorMapping = {
+  vaccination: 'vaccination', // 疫苗 - 绿色（健康）
+  illness: 'illness',         // 疾病 - 红色（警告）
+  checkup: 'checkup',         // 体检 - 蓝色（信息）
+  medication: 'medication'    // 用药 - 灰色（中性）
+}
+```
+
+#### 3. 事件处理
+合理处理日历事件，提供良好的用户体验：
+```javascript
+const handleDateClick = (dateStr, records) => {
+  if (records.length > 0) {
+    // 有记录时的处理逻辑
+    showRecordDetails(records)
+  } else {
+    // 无记录时的处理逻辑
+    showAddRecordDialog(dateStr)
+  }
+}
+```
+
 ## 🔮 未来扩展
 
 该预设系统为后续其他组件类型的标准化奠定了基础：
@@ -496,6 +786,422 @@ const handleCardClick = ({ item, index }) => {
 ```
 
 ### 2. 使用预设组件
+```vue
+<template>
+  <!-- 使用标准标签组件 -->
+  <StandardTag text="示例标签" variant="primary" />
+
+  <!-- 使用颜色选择器 -->
+  <StandardColorPicker v-model="color" />
+
+  <!-- 使用统计卡片 -->
+  <StandardStatsCard label="总数" :value="100" />
+</template>
+```
+
+## 🔄 拖拽排序组件
+
+### 概述
+
+拖拽排序组件提供了一套完整的拖拽排序解决方案，包括视觉反馈、数据库更新和错误处理机制。
+
+### 基础用法
+
+```vue
+<template>
+  <draggable
+    v-model="items"
+    v-bind="dragOptions"
+    @start="onDragStart"
+    @end="onDragEnd"
+    item-key="id"
+    class="draggable-container"
+  >
+    <template #item="{ element: item }">
+      <StandardTag
+        :text="item.label"
+        :draggable="true"
+        :class="{ 'is-dragging': isDragging }"
+        @click="handleItemClick(item)"
+      />
+    </template>
+  </draggable>
+</template>
+
+<script setup>
+import { ref } from 'vue'
+import draggable from 'vuedraggable'
+import StandardTag from '@/components/common/StandardTag.vue'
+
+const items = ref([
+  { id: 1, label: '项目1', sort_order: 1 },
+  { id: 2, label: '项目2', sort_order: 2 },
+  { id: 3, label: '项目3', sort_order: 3 }
+])
+
+const isDragging = ref(false)
+
+const dragOptions = {
+  animation: 300,
+  group: 'items',
+  disabled: false,
+  ghostClass: 'ghost'
+}
+
+const onDragStart = () => {
+  isDragging.value = true
+}
+
+const onDragEnd = async (evt) => {
+  isDragging.value = false
+
+  if (evt.oldIndex === evt.newIndex) {
+    return
+  }
+
+  try {
+    // 更新排序
+    const updates = items.value.map((item, index) => ({
+      id: item.id,
+      sort_order: index + 1
+    }))
+
+    // 批量更新数据库
+    for (const update of updates) {
+      await updateItemOrder(update.id, update.sort_order)
+    }
+
+    ElMessage.success('排序已保存')
+  } catch (error) {
+    console.error('保存排序失败:', error)
+    ElMessage.error('保存排序失败')
+    // 重新获取数据以恢复原始顺序
+    await fetchItems()
+  }
+}
+</script>
+```
+
+### 样式预设类
+
+```css
+/* 拖拽容器 */
+.draggable-container {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+/* 可拖拽元素 */
+.draggable-tag {
+  cursor: move;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  user-select: none;
+}
+
+/* 拖拽状态 */
+.draggable-tag.is-dragging {
+  opacity: 0.8;
+  transform: rotate(5deg) scale(1.05);
+  z-index: 1000;
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.2);
+  cursor: grabbing;
+}
+
+/* 幽灵元素 */
+.ghost {
+  opacity: 0.5;
+  background: linear-gradient(135deg, #c8ebfb 0%, #e3f2fd 100%) !important;
+  border: 2px dashed #409EFF !important;
+  transform: scale(0.95);
+  color: #409EFF !important;
+}
+
+/* 选中状态 */
+.sortable-chosen {
+  opacity: 0.8;
+  transform: scale(1.05);
+  box-shadow: 0 8px 25px rgba(64, 158, 255, 0.3);
+  z-index: 999;
+}
+
+/* 拖拽中 */
+.sortable-drag {
+  opacity: 0.8;
+  transform: rotate(5deg) scale(1.05);
+  z-index: 1000;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
+}
+```
+
+### 高级功能
+
+#### 1. 网格布局拖拽
+
+```vue
+<template>
+  <draggable
+    v-model="gridItems"
+    v-bind="dragOptions"
+    class="draggable-grid"
+    @start="onDragStart"
+    @end="onDragEnd"
+  >
+    <template #item="{ element: item }">
+      <div class="draggable-grid-item">
+        <StandardStatsCard
+          :label="item.label"
+          :value="item.value"
+          :variant="item.variant"
+        />
+      </div>
+    </template>
+  </draggable>
+</template>
+
+<style>
+.draggable-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 16px;
+}
+
+.draggable-grid-item.is-dragging {
+  opacity: 0.8;
+  transform: scale(1.05);
+  z-index: 1000;
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.2);
+}
+</style>
+```
+
+#### 2. 列表拖拽
+
+```vue
+<template>
+  <draggable
+    v-model="listItems"
+    v-bind="dragOptions"
+    tag="ul"
+    class="sortable-list"
+    @start="onDragStart"
+    @end="onDragEnd"
+  >
+    <template #item="{ element: item }">
+      <li class="sortable-list-item">
+        <div class="drag-handle">
+          <el-icon><Rank /></el-icon>
+        </div>
+        <span>{{ item.title }}</span>
+      </li>
+    </template>
+  </draggable>
+</template>
+
+<style>
+.sortable-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.sortable-list-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 8px;
+  margin-bottom: 8px;
+  background: white;
+  border: 1px solid #e5e7eb;
+  transition: all 0.3s ease;
+}
+
+.sortable-list-item.is-dragging {
+  opacity: 0.8;
+  transform: rotate(2deg) scale(1.02);
+  z-index: 1000;
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+}
+
+.drag-handle {
+  cursor: grab;
+  color: #909399;
+  padding: 4px;
+  border-radius: 4px;
+  transition: all 0.3s ease;
+}
+
+.drag-handle:hover {
+  color: #409EFF;
+  background: rgba(64, 158, 255, 0.1);
+}
+
+.drag-handle:active {
+  cursor: grabbing;
+}
+</style>
+```
+
+### 移动端优化
+
+```css
+/* 移动端拖拽优化 */
+@media (max-width: 768px) {
+  .draggable-container {
+    gap: 8px;
+  }
+
+  .draggable-tag {
+    touch-action: none; /* 防止移动端滚动冲突 */
+  }
+
+  .draggable-tag.is-dragging {
+    transform: rotate(3deg) scale(1.03);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+  }
+
+  .ghost {
+    transform: scale(0.98);
+  }
+
+  .sortable-chosen {
+    transform: scale(1.03);
+    box-shadow: 0 6px 20px rgba(64, 158, 255, 0.25);
+  }
+}
+```
+
+### 错误处理和回滚
+
+```javascript
+const onDragEnd = async (evt) => {
+  isDragging.value = false
+
+  if (evt.oldIndex === evt.newIndex) {
+    return
+  }
+
+  // 保存原始顺序用于回滚
+  const originalOrder = [...items.value]
+
+  try {
+    // 显示加载状态
+    isUpdating.value = true
+
+    // 更新排序
+    const updates = items.value.map((item, index) => ({
+      id: item.id,
+      sort_order: index + 1
+    }))
+
+    // 批量更新数据库
+    await Promise.all(
+      updates.map(update =>
+        updateItemOrder(update.id, update.sort_order)
+      )
+    )
+
+    ElMessage.success('排序已保存')
+  } catch (error) {
+    console.error('保存排序失败:', error)
+    ElMessage.error('保存排序失败，已恢复原始顺序')
+
+    // 回滚到原始顺序
+    items.value = originalOrder
+  } finally {
+    isUpdating.value = false
+  }
+}
+```
+
+### 最佳实践
+
+#### 1. 性能优化
+```javascript
+// 使用防抖避免频繁更新
+import { debounce } from 'lodash-es'
+
+const debouncedUpdate = debounce(async (updates) => {
+  await batchUpdateOrder(updates)
+}, 300)
+```
+
+#### 2. 用户体验
+```vue
+<template>
+  <!-- 添加拖拽提示 -->
+  <div v-if="isDragging" class="drag-feedback show">
+    正在调整顺序...
+  </div>
+
+  <!-- 加载状态 -->
+  <div v-if="isUpdating" class="drag-loading">
+    <!-- 拖拽容器内容 -->
+  </div>
+</template>
+```
+
+#### 3. 无障碍支持
+```vue
+<template>
+  <draggable
+    v-model="items"
+    v-bind="dragOptions"
+    role="list"
+    aria-label="可拖拽排序的项目列表"
+  >
+    <template #item="{ element: item }">
+      <div
+        role="listitem"
+        :aria-label="`项目 ${item.label}，位置 ${item.sort_order}`"
+        tabindex="0"
+        @keydown="handleKeyboardSort"
+      >
+        {{ item.label }}
+      </div>
+    </template>
+  </draggable>
+</template>
+```
+
+### 工具类
+
+```css
+/* 快速应用拖拽功能 */
+.draggable           /* 基础拖拽容器 */
+.draggable-item      /* 可拖拽项目 */
+.drag-handle         /* 拖拽手柄 */
+.drag-zone           /* 拖拽区域 */
+.drag-feedback       /* 拖拽反馈提示 */
+.drag-loading        /* 拖拽加载状态 */
+
+/* 状态类 */
+.is-dragging         /* 拖拽中状态 */
+.drag-disabled       /* 禁用拖拽 */
+.drag-over           /* 拖拽悬停 */
+```
+
+## 🎯 快速开始
+
+### 1. 引入样式文件
+确保在 `src/style.css` 中已引入设计令牌和预设样式：
+
+```css
+@import './styles/design-tokens.css';
+@import './styles/tag-presets.css';
+@import './styles/color-picker-presets.css';
+@import './styles/stats-card-presets.css';
+@import './styles/drag-sort-presets.css';
+```
+
+### 2. 安装依赖
+```bash
+npm install vuedraggable
+```
+
+### 3. 使用预设组件
 ```vue
 <template>
   <!-- 标签组件 -->

@@ -185,7 +185,7 @@ const filteredRecords = computed(() => {
 2. 访问：`http://localhost:5209/`
 3. 导航到：
    - **统计卡片演示**：`/style_demo/stats-card`
-   - **健康记录页面**：`/health-records`
+   - **事件记录页面**：`/records`
 
 ### 测试功能
 1. **统计卡片**：

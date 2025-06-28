@@ -65,9 +65,9 @@
         <span class="nav-text">宠物档案</span>
       </div>
       
-      <router-link to="/health-records" class="nav-item" active-class="active">
+      <router-link to="/records" class="nav-item" active-class="active">
         <el-icon class="nav-icon"><IconFirstAidKit /></el-icon>
-        <span class="nav-text">健康记录</span>
+        <span class="nav-text">事件记录</span>
       </router-link>
       
       <router-link to="/photo-album" class="nav-item" active-class="active">

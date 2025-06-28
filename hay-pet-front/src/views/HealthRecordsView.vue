@@ -22,272 +22,97 @@
         </div>
       </div>
 
-      <!-- 日历面板 -->
+      <!-- 日历面板 - 使用优化后的 CalendarViewPreset -->
       <div class="calendar-section">
-        <el-card class="calendar-card" shadow="hover">
-          <template #header>
-            <div class="calendar-header">
-              <div class="calendar-title-section">
-                <span class="calendar-title">日历视图</span>
-                <div class="current-date-info">
-                  {{ formatCurrentDate(selectedDate) }}
-                </div>
-              </div>
-              <div class="calendar-controls">
-                <!-- 导航按钮组 -->
-                <div class="navigation-buttons">
-                  <el-button
-                    @click="previousPeriod"
-                    size="small"
-                    circle
-                    class="nav-btn"
-                    :icon="ArrowLeft"
-                    title="上一月/上一周"
-                  ></el-button>
-                  <el-button
-                    @click="goToToday"
-                    size="small"
-                    class="today-btn"
-                    title="今天"
-                  >
-                    <el-icon><Calendar /></el-icon>
-                    <span class="today-text">今天</span>
-                  </el-button>
-                  <el-button
-                    @click="nextPeriod"
-                    size="small"
-                    circle
-                    class="nav-btn"
-                    :icon="ArrowRight"
-                    title="下一月/下一周"
-                  ></el-button>
-                </div>
-
-                <!-- 日期选择器组 -->
-                <div class="date-selectors">
-                  <!-- 年份选择器 -->
-                  <el-select
-                    v-model="currentYear"
-                    @change="handleYearChange"
-                    size="small"
-                    class="year-selector"
-                    placeholder="年份"
-                  >
-                    <el-option
-                      v-for="year in yearOptions"
-                      :key="year"
-                      :label="`${year}年`"
-                      :value="year"
-                    />
-                  </el-select>
-
-                  <!-- 月份选择器 -->
-                  <el-select
-                    v-model="currentMonth"
-                    @change="handleMonthChange"
-                    size="small"
-                    class="month-selector"
-                    placeholder="月份"
-                  >
-                    <el-option
-                      v-for="(month, index) in monthOptions"
-                      :key="index"
-                      :label="month"
-                      :value="index"
-                    />
-                  </el-select>
-                </div>
-
-                <!-- 视图切换按钮 -->
-                <EnhancedViewToggle
-                  v-model="calendarView"
-                  :options="calendarViewOptions"
-                  @change="handleCalendarViewChange"
-                />
-              </div>
-            </div>
-          </template>
-
-          <div class="calendar-content">
-          <!-- 月视图 -->
-          <el-calendar
-            v-if="calendarView === 'month'"
-            v-model="selectedDate"
-            class="health-calendar"
-            ref="calendarRef"
-          >
-            <template #date-cell="{ data }">
-              <div
-                class="calendar-cell"
-                :class="{
-                  'has-records': getRecordsForDate(data.day).length > 0,
-                  'selected-date': isSelectedDate(data.day)
-                }"
-                @click="handleDateClick(data.day)"
-                @mouseenter="handleDateHover(data.day, $event)"
-                @mouseleave="handleDateLeave"
-              >
-                <div class="date-number">{{ data.day.split('-').pop() }}</div>
-                <div class="record-indicators" v-if="getRecordsForDate(data.day).length > 0">
-                  <div
-                    v-for="record in getRecordsForDate(data.day).slice(0, 3)"
-                    :key="record.id"
-                    :class="['record-dot', getRecordTypeClass(record.record_type)]"
-                  ></div>
-                  <div
-                    v-if="getRecordsForDate(data.day).length > 3"
-                    class="more-indicator"
-                  >+{{ getRecordsForDate(data.day).length - 3 }}</div>
-                </div>
-              </div>
-            </template>
-          </el-calendar>
-
-          <!-- 周视图 -->
-          <div v-else-if="calendarView === 'week'" class="week-calendar">
-            <div class="week-header">
-              <div class="week-navigation">
-                <el-button
-                  @click="previousWeek"
-                  size="small"
-                  circle
-                  :icon="ArrowLeft"
-                ></el-button>
-                <div class="week-info">
-                  <span class="week-range">{{ currentWeekRange }}</span>
-                  <span class="week-number">第{{ currentWeekNumber }}周</span>
-                </div>
-                <el-button
-                  @click="nextWeek"
-                  size="small"
-                  circle
-                  :icon="ArrowRight"
-                ></el-button>
-              </div>
-            </div>
-            <div class="week-grid">
-              <div class="week-days-header">
-                <div
-                  v-for="day in weekDays"
-                  :key="day"
-                  class="week-day-header"
-                >
-                  {{ day }}
-                </div>
-              </div>
-              <div class="week-dates">
-                <div
-                  v-for="date in currentWeekDates"
-                  :key="date.dateStr"
-                  class="week-date-cell"
-                  :class="{
-                    'has-records': getRecordsForDate(date.dateStr).length > 0,
-                    'selected-date': isSelectedDate(date.dateStr),
-                    'today': date.isToday
-                  }"
-                  @click="handleDateClick(date.dateStr)"
-                  @mouseenter="handleDateHover(date.dateStr, $event)"
-                  @mouseleave="handleDateLeave"
-                >
-                  <div class="week-date-number">{{ date.day }}</div>
-                  <div class="week-record-indicators" v-if="getRecordsForDate(date.dateStr).length > 0">
-                    <div
-                      v-for="record in getRecordsForDate(date.dateStr).slice(0, 2)"
-                      :key="record.id"
-                      :class="['record-dot', getRecordTypeClass(record.record_type)]"
-                    ></div>
-                    <div
-                      v-if="getRecordsForDate(date.dateStr).length > 2"
-                      class="more-indicator"
-                    >+{{ getRecordsForDate(date.dateStr).length - 2 }}</div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- 年视图 -->
-          <div v-else-if="calendarView === 'year'" class="year-calendar">
-            <div class="year-header">
-              <div class="year-navigation">
-                <el-button
-                  @click="previousYear"
-                  size="small"
-                  circle
-                  :icon="ArrowLeft"
-                ></el-button>
-                <span class="year-title">{{ currentYear }}年</span>
-                <el-button
-                  @click="nextYear"
-                  size="small"
-                  circle
-                  :icon="ArrowRight"
-                ></el-button>
-              </div>
-            </div>
-            <div class="year-grid">
-              <div
-                v-for="(month, index) in yearMonths"
-                :key="index"
-                class="year-month-cell"
-                :class="{
-                  'has-records': getMonthRecordsCount(index) > 0,
-                  'current-month': isCurrentMonth(index)
-                }"
-                @click="goToMonth(index)"
-              >
-                <div class="month-name">{{ month }}</div>
-                <div class="month-stats">
-                  <div class="records-count">{{ getMonthRecordsCount(index) }}条记录</div>
-                  <div class="records-density" :class="getMonthDensityClass(index)">
-                    <div
-                      v-for="type in getMonthRecordTypes(index)"
-                      :key="type"
-                      :class="['density-dot', getRecordTypeClass(type)]"
-                    ></div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-          </div>
-        </el-card>
+        <CalendarViewPreset
+          title="事件记录日历"
+          :records="eventRecords"
+          :record-types="recordTypes"
+          :color-mapping="colorMapping"
+          :label-mapping="labelMapping"
+          :show-stats="false"
+          record-id-field="id"
+          record-type-field="record_type"
+          record-date-field="originalDate"
+          record-desc-field="description"
+          @date-click="handleCalendarDateClick"
+          @date-dblclick="handleCalendarDateDoubleClick"
+          @view-change="handleCalendarViewChange"
+          @date-change="handleCalendarDateChange"
+          @record-click="handleRecordClick"
+          @record-edit="handleRecordEdit"
+        />
       </div>
 
-      <!-- 悬浮提示框 -->
-      <div
-        v-if="showTooltip && tooltipRecords.length > 0"
-        class="records-tooltip"
-        :style="tooltipStyle"
-      >
-        <div class="tooltip-header">
-          <el-icon><Calendar /></el-icon>
-          {{ formatTooltipDate(tooltipDate) }}
-        </div>
-        <div class="tooltip-content">
-          <div
-            v-for="(record, index) in tooltipRecords.slice(0, 5)"
-            :key="record.id"
-            class="tooltip-record"
-          >
-            <el-tag
-              :type="getRecordTypeTag(record.record_type)"
-              size="small"
-              class="record-type-tag"
-            >
-              {{ getRecordTypeLabel(record.record_type) }}
-            </el-tag>
-            <span class="record-desc">
-              {{ truncateDescription(record.description) }}
-            </span>
+      <!-- 日历导航组件 -->
+      <div class="calendar-navigation-section">
+        <el-card shadow="hover">
+          <div class="navigation-content">
+            <!-- 导航按钮组 -->
+            <div class="navigation-buttons">
+              <el-button
+                @click="previousPeriod"
+                size="small"
+                circle
+                class="nav-btn"
+                :icon="ArrowLeft"
+                :title="getNavigationTitle('prev')"
+              ></el-button>
+              <el-button
+                @click="goToToday"
+                size="small"
+                class="today-btn"
+                title="今天"
+              >
+                <el-icon><Calendar /></el-icon>
+                <span class="today-text">今天</span>
+              </el-button>
+              <el-button
+                @click="nextPeriod"
+                size="small"
+                circle
+                class="nav-btn"
+                :icon="ArrowRight"
+                :title="getNavigationTitle('next')"
+              ></el-button>
+            </div>
+
+            <!-- 日期选择器组 -->
+            <div class="date-selectors">
+              <!-- 年份选择器 -->
+              <el-select
+                v-model="currentYear"
+                @change="handleYearChange"
+                size="small"
+                class="year-selector"
+                placeholder="年份"
+              >
+                <el-option
+                  v-for="year in yearOptions"
+                  :key="year"
+                  :label="`${year}年`"
+                  :value="year"
+                />
+              </el-select>
+
+              <!-- 月份选择器 -->
+              <el-select
+                v-model="currentMonth"
+                @change="handleMonthChange"
+                size="small"
+                class="month-selector"
+                placeholder="月份"
+              >
+                <el-option
+                  v-for="(month, index) in monthOptions"
+                  :key="index"
+                  :label="month"
+                  :value="index"
+                />
+              </el-select>
+            </div>
           </div>
-          <div
-            v-if="tooltipRecords.length > 5"
-            class="more-records-hint"
-          >
-            还有 {{ tooltipRecords.length - 5 }} 条记录...
-          </div>
-        </div>
+        </el-card>
       </div>
 
       <!-- 统计卡片面板 -->
@@ -417,23 +242,7 @@
 
       <!-- 记录展示区域 -->
       <div class="records-section">
-        <!-- 批量操作面板 -->
-        <div v-if="selectedRecords.length > 0" class="batch-actions-panel">
-          <el-card shadow="hover">
-            <div class="batch-actions-content">
-              <span class="selected-info">已选中 {{ selectedRecords.length }} 条记录</span>
-              <el-button
-                class="delete-batch-btn"
-                type="danger"
-                size="default"
-                @click="batchDeleteRecords"
-              >
-                <el-icon class="delete-icon"><Delete /></el-icon>
-                <span class="btn-text">删除选中</span>
-              </el-button>
-            </div>
-          </el-card>
-        </div>
+
 
         <!-- 视图切换动画容器 -->
         <transition name="view-fade" mode="out-in">
@@ -444,9 +253,13 @@
                 v-for="record in filteredRecords"
                 :key="record.id"
                 class="record-card"
-                shadow="hover"
-                @click="selectRecord(record)"
-                :class="{ 'selected': selectedRecords.includes(record) }"
+                :class="{
+                  'selected': selectedRecords.includes(record),
+                  'is-completed': record.is_completed
+                }"
+                :style="{ borderColor: record.is_completed ? '#d1d5db' : getRecordTypeColor(record.record_type) }"
+                :data-record-id="record.id"
+                @dblclick="editRecord(record)"
               >
                 <div class="record-content">
                   <div class="record-header">
@@ -470,12 +283,23 @@
                     </div>
                   </div>
                   <div class="record-actions">
-                    <el-button type="primary" link @click.stop="editRecord(record)">
-                      <el-icon><Edit /></el-icon>
-                    </el-button>
-                    <el-button type="danger" link @click.stop="deleteRecord(record.id)">
+                    <div
+                      class="completion-button"
+                      :class="{ 'is-completed': record.is_completed }"
+                      @click.stop="toggleRecordCompletion(record)"
+                      :title="record.is_completed ? '标记为未完成' : '标记为已完成'"
+                    >
+                      <el-icon v-if="record.is_completed" class="check-icon">
+                        <Check />
+                      </el-icon>
+                    </div>
+                    <div
+                      class="delete-button"
+                      @click.stop="deleteRecord(record.id)"
+                      :title="'删除记录'"
+                    >
                       <el-icon><Delete /></el-icon>
-                    </el-button>
+                    </div>
                   </div>
                 </div>
               </el-card>
@@ -490,52 +314,101 @@
 
           <!-- 时间线视图 -->
           <div v-else-if="viewMode === 'timeline'" key="timeline" class="timeline-view">
-            <el-card shadow="hover">
-              <template #header>
-                <span class="timeline-title">事件记录时间线</span>
-              </template>
-              <el-timeline v-if="filteredRecords.length > 0">
-                <el-timeline-item
-                  v-for="record in sortedRecords"
-                  :key="record.id"
-                  :timestamp="formatFullDateTime(record.date)"
-                  placement="top"
-                  :type="getTimelineType(record.record_type)"
-                  size="large"
+            <div class="simple-timeline">
+              <div v-if="filteredRecords.length > 0" class="timeline-container">
+                <div
+                  v-for="(group, date) in groupedRecords"
+                  :key="date"
+                  class="timeline-group"
                 >
-                  <el-card class="timeline-card" shadow="never">
-                    <div class="timeline-content">
-                      <div class="timeline-header">
-                        <el-tag :type="getRecordTypeTag(record.record_type)">
-                          {{ getRecordTypeLabel(record.record_type) }}
-                        </el-tag>
-                        <div class="timeline-actions">
-                          <el-button type="primary" link @click="editRecord(record)">
-                            <el-icon><Edit /></el-icon>
-                          </el-button>
-                          <el-button type="danger" link @click="deleteRecord(record.id)">
-                            <el-icon><Delete /></el-icon>
-                          </el-button>
+                  <!-- 日期分组头部 -->
+                  <div class="group-header">
+                    <div class="date-label">
+                      <span class="date-text">{{ formatGroupDate(date) }}</span>
+                      <span class="date-sub">{{ formatGroupDay(date) }}</span>
+                    </div>
+                  </div>
+
+                  <!-- 该日期的记录列表 -->
+                  <div class="group-items">
+                    <div
+                      v-for="(record, index) in group"
+                      :key="record.id"
+                      class="timeline-item"
+                      :class="[
+                        {
+                          'has-reminder': record.next_due_date,
+                          'is-completed': record.is_completed
+                        }
+                      ]"
+                      :style="{ borderColor: record.is_completed ? '#d1d5db' : getRecordTypeColor(record.record_type) }"
+                      @dblclick="editRecord(record)"
+                    >
+                      <!-- 左侧完成状态按钮 -->
+                      <div class="item-completion-left">
+                        <div
+                          class="completion-button"
+                          :class="{ 'is-completed': record.is_completed }"
+                          @click.stop="toggleRecordCompletion(record)"
+                          :title="record.is_completed ? '标记为未完成' : '标记为已完成'"
+                        >
+                          <el-icon v-if="record.is_completed" class="check-icon">
+                            <Check />
+                          </el-icon>
                         </div>
                       </div>
-                      <div class="timeline-body">
-                        <p>{{ record.description || '无描述' }}</p>
-                        <div v-if="record.next_due_date" class="timeline-reminder">
-                          <el-icon><Bell /></el-icon>
-                          下次提醒：{{ formatDate(record.next_due_date) }}
+
+                      <!-- 主要内容区域 -->
+                      <div class="item-content">
+                        <div class="content-header">
+                          <div class="item-category">
+                            <span
+                              class="category-dot"
+                              :style="{ backgroundColor: getRecordTypeColor(record.record_type) }"
+                            ></span>
+                            <span class="category-name">{{ getRecordTypeLabel(record.record_type) }}</span>
+                          </div>
+                          <div class="item-time">{{ formatRecordTime(record.date) }}</div>
                         </div>
+
+                        <div v-if="record.description" class="item-description">
+                          {{ record.description }}
+                        </div>
+                      </div>
+
+                      <!-- 右侧删除按钮 -->
+                      <div class="item-actions-right">
+                        <el-button
+                          type="danger"
+                          text
+                          size="small"
+                          @click.stop="deleteRecord(record.id)"
+                          class="delete-button"
+                          :title="'删除记录'"
+                        >
+                          <el-icon><Delete /></el-icon>
+                        </el-button>
                       </div>
                     </div>
-                  </el-card>
-                </el-timeline-item>
-              </el-timeline>
-              <el-empty v-else description="暂无事件记录，快去添加吧！">
+                  </div>
+                </div>
+              </div>
+
+              <!-- 简化空状态 -->
+              <div v-else class="simple-empty">
+                <div class="empty-icon">
+                  <el-icon><TrendCharts /></el-icon>
+                </div>
+                <div class="empty-text">
+                  <h3>暂无健康记录</h3>
+                  <p>开始记录您宠物的健康历程</p>
+                </div>
                 <el-button type="primary" @click="openAddDialog">
                   <el-icon><Plus /></el-icon>
-                  添加第一条记录
+                  添加记录
                 </el-button>
-              </el-empty>
-            </el-card>
+              </div>
+            </div>
           </div>
 
           <!-- 表格视图 -->
@@ -544,6 +417,24 @@
               <template #header>
                 <div class="table-header">
                   <span class="table-title">记录列表</span>
+                  <div v-if="selectedRecords.length > 0" class="table-batch-actions">
+                    <el-button
+                      type="success"
+                      size="small"
+                      @click="batchCompleteRecords"
+                    >
+                      <el-icon><Check /></el-icon>
+                      完成选中 ({{ selectedRecords.length }})
+                    </el-button>
+                    <el-button
+                      type="danger"
+                      size="small"
+                      @click="batchDeleteRecords"
+                    >
+                      <el-icon><Delete /></el-icon>
+                      删除选中 ({{ selectedRecords.length }})
+                    </el-button>
+                  </div>
                 </div>
               </template>
               <el-table
@@ -552,9 +443,10 @@
                 style="width: 100%"
                 @selection-change="handleSelectionChange"
                 :row-class-name="tableRowClassName"
+                @row-dblclick="editRecord"
               >
-                <el-table-column type="selection" width="55" />
-                <el-table-column label="日期" width="180">
+                <el-table-column type="selection" width="55" align="center" />
+                <el-table-column label="日期" width="160" align="center">
                   <template #default="{ row }">
                     <div class="date-cell">
                       <el-icon class="date-icon"><Calendar /></el-icon>
@@ -562,36 +454,53 @@
                     </div>
                   </template>
                 </el-table-column>
-                <el-table-column label="类型" width="120">
+                <el-table-column label="类型" width="140" align="center">
                   <template #default="{ row }">
-                    <el-tag :type="getRecordTypeTag(row.record_type)">
+                    <el-tag
+                      :type="getRecordTypeTag(row.record_type)"
+                      size="large"
+                      effect="light"
+                    >
                       {{ getRecordTypeLabel(row.record_type) }}
                     </el-tag>
                   </template>
                 </el-table-column>
-                <el-table-column label="描述">
+                <el-table-column label="描述" min-width="200">
                   <template #default="{ row }">
-                    <span class="description-text">{{ row.description || '-' }}</span>
+                    <span class="description-text" :title="row.description">
+                      {{ row.description || '无描述' }}
+                    </span>
                   </template>
                 </el-table-column>
-                <el-table-column label="下次提醒" width="150">
+                <el-table-column label="下次提醒" width="160" align="center">
                   <template #default="{ row }">
                     <span v-if="row.next_due_date" class="reminder-text">
                       <el-icon><Bell /></el-icon>
                       {{ formatDate(row.next_due_date) }}
                     </span>
-                    <span v-else>-</span>
+                    <span v-else class="no-reminder">-</span>
                   </template>
                 </el-table-column>
-                <el-table-column label="操作" width="150">
+                <el-table-column label="操作" width="120" align="center">
                   <template #default="{ row }">
                     <div class="action-buttons">
-                      <el-button type="primary" link @click="editRecord(row)">
-                        <el-icon><Edit /></el-icon>
-                      </el-button>
-                      <el-button type="danger" link @click="deleteRecord(row.id)">
+                      <div
+                        class="completion-button"
+                        :class="{ 'is-completed': row.is_completed }"
+                        @click.stop="toggleRecordCompletion(row)"
+                        :title="row.is_completed ? '标记为未完成' : '标记为已完成'"
+                      >
+                        <el-icon v-if="row.is_completed" class="check-icon">
+                          <Check />
+                        </el-icon>
+                      </div>
+                      <div
+                        class="delete-button"
+                        @click.stop="deleteRecord(row.id)"
+                        :title="'删除记录'"
+                      >
                         <el-icon><Delete /></el-icon>
-                      </el-button>
+                      </div>
                     </div>
                   </template>
                 </el-table-column>
@@ -654,78 +563,16 @@
       </el-dialog>
 
       <!-- 添加/编辑记录类型对话框 -->
-      <el-dialog
+      <TypeManagementDialog
         v-model="showAddTypeDialog"
-        :title="isEditTypeMode ? '编辑记录类型' : '添加记录类型'"
-        width="480px"
-        class="type-management-dialog"
-      >
-        <div class="type-form-container">
-          <el-form :model="currentRecordType" label-width="0px">
-            <!-- 类型名称 -->
-            <div class="form-section">
-              <div class="section-header">
-                <span class="section-title">类型名称</span>
-                <span class="required-mark">*</span>
-              </div>
-              <el-input
-                v-model="currentRecordType.label"
-                placeholder="请输入类型名称"
-                maxlength="20"
-                show-word-limit
-                class="type-name-input"
-              ></el-input>
-            </div>
-
-            <!-- 类型颜色 -->
-            <div class="form-section">
-              <div class="section-header">
-                <span class="section-title">类型颜色</span>
-                <span class="required-mark">*</span>
-                <div class="color-picker-container">
-                  <el-color-picker
-                    v-model="currentRecordType.color"
-                    @change="handleColorPickerChange"
-                    :title="'当前颜色: ' + currentRecordType.color"
-                    size="default"
-                    show-alpha
-                    :predefine="predefinedColors"
-                  />
-                </div>
-              </div>
-
-              <!-- 颜色选择区域 -->
-              <div class="color-selection-area">
-                <div class="unified-color-grid">
-                  <!-- 预设颜色按钮 -->
-                  <button
-                    v-for="color in predefinedColors"
-                    :key="color"
-                    @click.prevent="selectPresetColor(color)"
-                    :class="['color-button', { 'selected': currentRecordType.color === color }]"
-                    :style="{ backgroundColor: color }"
-                    :title="getColorName(color)"
-                    type="button"
-                  >
-                    <div v-if="currentRecordType.color === color" class="selected-indicator">
-                      <el-icon class="check-icon">
-                        <Check />
-                      </el-icon>
-                    </div>
-                  </button>
-                </div>
-              </div>
-            </div>
-          </el-form>
-        </div>
-
-        <template #footer>
-          <div class="dialog-footer-custom">
-            <el-button @click="cancelTypeDialog" class="cancel-btn">取消</el-button>
-            <el-button type="primary" @click="saveRecordType" class="save-btn">保存</el-button>
-          </div>
-        </template>
-      </el-dialog>
+        :is-edit-mode="isEditTypeMode"
+        type-label="记录类型"
+        :data="currentRecordType"
+        :predefined-colors="predefinedColors"
+        @save="handleRecordTypeSave"
+        @cancel="handleRecordTypeCancel"
+        @closed="resetTypeDialog"
+      />
 
       <!-- 右键菜单 -->
       <div
@@ -750,10 +597,12 @@
 <script setup>
 import { ref, onMounted, inject, watch, computed, nextTick } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { Plus, Delete, Edit, Calendar, Bell, Clock, Document, ArrowLeft, ArrowRight, Close, Check, TrendCharts } from '@element-plus/icons-vue';
+import { Plus, Delete, Edit, Calendar, Bell, Clock, Document, ArrowLeft, ArrowRight, Close, Check, TrendCharts, Monitor, Warning, Operation, Star, CircleCheck } from '@element-plus/icons-vue';
 import draggable from 'vuedraggable';
 import StandardTag from '@/components/common/StandardTag.vue';
 import EnhancedViewToggle from '@/components/common/EnhancedViewToggle.vue';
+import TypeManagementDialog from '@/components/common/TypeManagementDialog.vue';
+import CalendarViewPreset from '@/components/presets/CalendarViewPreset.vue';
 import { gsap } from 'gsap';
 import { useMotion } from '@vueuse/motion';
 
@@ -853,6 +702,52 @@ const viewModeOptions = [
   { value: 'table', label: '表格' }
 ];
 
+// 为 CalendarViewPreset 组件准备的映射
+const colorMapping = computed(() => {
+  const mapping = {};
+  recordTypes.value.forEach(type => {
+    mapping[type.value] = type.color;
+  });
+  return mapping;
+});
+
+const labelMapping = computed(() => {
+  const mapping = {};
+  recordTypes.value.forEach(type => {
+    mapping[type.value] = type.label;
+  });
+  return mapping;
+});
+
+// 年份选项
+const yearOptions = computed(() => {
+  const currentYear = new Date().getFullYear();
+  const years = [];
+  // 扩大年份范围：从1990年到未来20年
+  for (let i = 1990; i <= currentYear + 20; i++) {
+    years.push(i);
+  }
+  return years;
+});
+
+// 月份选项
+const monthOptions = computed(() => {
+  return [
+    '1月', '2月', '3月', '4月', '5月', '6月',
+    '7月', '8月', '9月', '10月', '11月', '12月'
+  ];
+});
+
+// 获取导航按钮标题
+const getNavigationTitle = (direction) => {
+  const viewTitles = {
+    month: direction === 'prev' ? '上一月' : '下一月',
+    week: direction === 'prev' ? '上一周' : '下一周',
+    year: direction === 'prev' ? '上一年' : '下一年'
+  };
+  return viewTitles[calendarView.value] || '';
+};
+
 const formatDate = (dateStr) => {
   if (!dateStr) return '';
   const date = new Date(dateStr);
@@ -864,6 +759,31 @@ const formatFullDateTime = (dateStr) => {
   if (!dateStr) return '';
   const date = new Date(dateStr);
   return date.toLocaleString(); // 显示完整的日期和时间
+};
+
+// 格式化时间线日期显示
+const formatTimelineDate = (dateStr) => {
+  if (!dateStr) return '';
+  const date = new Date(dateStr);
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const recordDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+
+  const diffTime = today.getTime() - recordDate.getTime();
+  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+  if (diffDays === 0) {
+    return '今天 ' + date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+  } else if (diffDays === 1) {
+    return '昨天 ' + date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+  } else if (diffDays < 7) {
+    return `${diffDays}天前 ` + date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+  } else {
+    return date.toLocaleDateString('zh-CN', {
+      month: '2-digit',
+      day: '2-digit'
+    }) + ' ' + date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+  }
 };
 
 // 获取记录类型标签样式
@@ -1019,6 +939,176 @@ const getTimelineType = (recordType) => {
   return typeMap[recordType] || 'info';
 };
 
+// 获取时间线点的样式类
+const getTimelineDotClass = (recordType) => {
+  const classMap = {
+    'vaccination': 'dot-success',
+    'deworming': 'dot-warning',
+    'checkup': 'dot-primary',
+    'illness': 'dot-danger',
+    'medication': 'dot-info',
+    'allergy': 'dot-danger',
+    'surgery': 'dot-danger',
+    'other': 'dot-info'
+  };
+  return classMap[recordType] || 'dot-info';
+};
+
+// 获取记录类型图标
+const getRecordIcon = (recordType) => {
+  const iconMap = {
+    'vaccination': 'CircleCheck',
+    'deworming': 'Star',
+    'checkup': 'Monitor',
+    'illness': 'Warning',
+    'medication': 'Plus',
+    'allergy': 'Warning',
+    'surgery': 'Operation',
+    'other': 'Document'
+  };
+  return iconMap[recordType] || 'Document';
+};
+
+// 获取记录类型颜色
+const getRecordTypeColor = (recordType) => {
+  const record = recordTypes.value.find(rt => rt.value === recordType);
+  return record ? record.color : '#909399';
+};
+
+// 获取标记样式类
+const getMarkerClass = (recordType) => {
+  const classMap = {
+    'vaccination': 'marker-success',
+    'deworming': 'marker-warning',
+    'checkup': 'marker-primary',
+    'illness': 'marker-danger',
+    'medication': 'marker-info',
+    'allergy': 'marker-danger',
+    'surgery': 'marker-danger',
+    'other': 'marker-info'
+  };
+  return classMap[recordType] || 'marker-info';
+};
+
+// 按日期分组记录
+const groupedRecords = computed(() => {
+  const groups = {};
+  sortedRecords.value.forEach(record => {
+    const date = record.date.split(' ')[0]; // 只取日期部分
+    if (!groups[date]) {
+      groups[date] = [];
+    }
+    groups[date].push(record);
+  });
+  return groups;
+});
+
+// 获取日期范围
+const getDateRange = () => {
+  if (filteredRecords.value.length === 0) return '';
+  const dates = filteredRecords.value.map(r => new Date(r.date));
+  const minDate = new Date(Math.min(...dates));
+  const maxDate = new Date(Math.max(...dates));
+
+  if (minDate.toDateString() === maxDate.toDateString()) {
+    return minDate.toLocaleDateString('zh-CN');
+  }
+
+  return `${minDate.toLocaleDateString('zh-CN')} - ${maxDate.toLocaleDateString('zh-CN')}`;
+};
+
+// 获取活跃的记录类型
+const getActiveTypes = () => {
+  const activeTypes = new Set(filteredRecords.value.map(r => r.record_type));
+  return recordTypes.value.filter(type => activeTypes.has(type.value));
+};
+
+// 获取类型记录数量
+const getTypeCount = (typeValue) => {
+  return filteredRecords.value.filter(r => r.record_type === typeValue).length;
+};
+
+// 格式化分组日期（主要显示）
+const formatGroupDate = (dateStr) => {
+  const date = new Date(dateStr);
+  const today = new Date();
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+
+  if (date.toDateString() === today.toDateString()) {
+    return '今天';
+  } else if (date.toDateString() === yesterday.toDateString()) {
+    return '昨天';
+  } else {
+    return date.toLocaleDateString('zh-CN', { month: 'long', day: 'numeric' });
+  }
+};
+
+// 格式化分组日期（次要显示）
+const formatGroupDay = (dateStr) => {
+  const date = new Date(dateStr);
+  return date.toLocaleDateString('zh-CN', { weekday: 'long' });
+};
+
+// 格式化记录时间
+const formatRecordTime = (dateStr) => {
+  const date = new Date(dateStr);
+  return date.toLocaleTimeString('zh-CN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  });
+};
+
+// 格式化提醒日期
+const formatReminderDate = (dateStr) => {
+  const date = new Date(dateStr);
+  const today = new Date();
+  const diffTime = date.getTime() - today.getTime();
+  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+  if (diffDays === 0) {
+    return '今天';
+  } else if (diffDays === 1) {
+    return '明天';
+  } else if (diffDays > 0) {
+    return `${diffDays}天后`;
+  } else {
+    return '已过期';
+  }
+};
+
+// 查看记录详情
+const viewRecordDetail = (record) => {
+  // 这里可以添加查看详情的逻辑，暂时使用编辑功能
+  editRecord(record);
+};
+
+// 切换记录完成状态
+const toggleRecordCompletion = async (record) => {
+  try {
+    const newCompletionStatus = !record.is_completed;
+
+    const { error } = await supabase
+      .from('event_records')
+      .update({ is_completed: newCompletionStatus })
+      .eq('id', record.id);
+
+    if (error) throw error;
+
+    // 更新本地数据
+    const recordIndex = eventRecords.value.findIndex(r => r.id === record.id);
+    if (recordIndex !== -1) {
+      eventRecords.value[recordIndex].is_completed = newCompletionStatus;
+    }
+
+    ElMessage.success(newCompletionStatus ? '记录已标记为完成' : '记录已标记为未完成');
+  } catch (error) {
+    console.error('更新记录状态失败:', error.message);
+    ElMessage.error('更新记录状态失败: ' + error.message);
+  }
+};
+
 // 处理日期选择
 const handleDatePick = (date) => {
   selectedDate.value = date;
@@ -1071,8 +1161,12 @@ const selectRecord = (record) => {
 };
 
 // 表格行类名
-const tableRowClassName = ({ rowIndex }) => {
-  return rowIndex % 2 === 0 ? 'even-row' : 'odd-row';
+const tableRowClassName = ({ row, rowIndex }) => {
+  let className = rowIndex % 2 === 0 ? 'even-row' : 'odd-row';
+  if (row.is_completed) {
+    className += ' is-completed';
+  }
+  return className;
 };
 
 // 新增方法 - 日历导航相关
@@ -1234,11 +1328,15 @@ const initializeWeekStart = (date) => {
 const previousPeriod = () => {
   if (calendarView.value === 'week') {
     previousWeek();
+  } else if (calendarView.value === 'year') {
+    previousYear();
   } else {
     // 月视图：上一月
     const newDate = new Date(selectedDate.value);
     newDate.setMonth(newDate.getMonth() - 1);
     selectedDate.value = newDate;
+    currentYear.value = newDate.getFullYear();
+    currentMonth.value = newDate.getMonth();
   }
 };
 
@@ -1246,11 +1344,15 @@ const previousPeriod = () => {
 const nextPeriod = () => {
   if (calendarView.value === 'week') {
     nextWeek();
+  } else if (calendarView.value === 'year') {
+    nextYear();
   } else {
     // 月视图：下一月
     const newDate = new Date(selectedDate.value);
     newDate.setMonth(newDate.getMonth() + 1);
     selectedDate.value = newDate;
+    currentYear.value = newDate.getFullYear();
+    currentMonth.value = newDate.getMonth();
   }
 };
 
@@ -1260,6 +1362,7 @@ const previousYear = () => {
   const newDate = new Date(selectedDate.value);
   newDate.setFullYear(newDate.getFullYear() - 1);
   selectedDate.value = newDate;
+  currentYear.value = newDate.getFullYear();
 };
 
 // 下一年
@@ -1267,6 +1370,7 @@ const nextYear = () => {
   const newDate = new Date(selectedDate.value);
   newDate.setFullYear(newDate.getFullYear() + 1);
   selectedDate.value = newDate;
+  currentYear.value = newDate.getFullYear();
 };
 
 // 年视图相关方法
@@ -1315,6 +1419,110 @@ const goToMonth = (monthIndex) => {
   calendarView.value = 'month';
 };
 
+// 处理日历组件的事件
+const handleCalendarDateClick = (dateStr) => {
+  // 处理日期点击事件，可以筛选该日期的记录
+  selectedDateForFilter.value = dateStr;
+  isDateFiltered.value = true;
+
+  // 滚动到记录展示区域
+  nextTick(() => {
+    const recordsSection = document.querySelector('.records-section');
+    if (recordsSection) {
+      recordsSection.scrollIntoView({ behavior: 'smooth' });
+    }
+  });
+};
+
+// 处理日历日期双击事件 - 新建事件记录
+const handleCalendarDateDoubleClick = (dateInfo) => {
+  if (!currentPetId.value) {
+    ElMessage.warning('请先选择一个宠物');
+    return;
+  }
+
+  // 重置当前记录并预设日期
+  resetCurrentRecord();
+  currentRecord.value.date = dateInfo.date; // 使用 YYYY-MM-DD 格式的日期
+
+  // 打开新建对话框
+  isEditMode.value = false;
+  showAddDialog.value = true;
+};
+
+// 处理悬浮面板中的记录点击事件
+const handleRecordClick = (record) => {
+  // 滚动到对应记录的位置
+  nextTick(() => {
+    // 首先确保记录在当前筛选结果中可见
+    // 优先使用原始日期，如果没有则尝试解析格式化日期
+    let dateForFilter = record.originalDate;
+
+    // 如果没有原始日期，尝试从格式化日期中解析
+    if (!dateForFilter && record.date) {
+      if (typeof record.date === 'string' && record.date.includes('年')) {
+        const match = record.date.match(/(\d{4})年(\d{1,2})月(\d{1,2})日/);
+        if (match) {
+          const [, year, month, day] = match;
+          dateForFilter = `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+        }
+      } else if (typeof record.date === 'string' && record.date.includes('-')) {
+        dateForFilter = record.date;
+      }
+    }
+
+    // 如果还是没有正确的格式，尝试从原始记录中获取
+    if (!dateForFilter) {
+      const originalRecord = eventRecords.value.find(r => r.id === record.id);
+      if (originalRecord) {
+        dateForFilter = originalRecord.originalDate || originalRecord.date;
+        // 如果还是格式化的日期，再次尝试解析
+        if (typeof dateForFilter === 'string' && dateForFilter.includes('年')) {
+          const match = dateForFilter.match(/(\d{4})年(\d{1,2})月(\d{1,2})日/);
+          if (match) {
+            const [, year, month, day] = match;
+            dateForFilter = `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+          }
+        }
+      }
+    }
+
+    selectedDateForFilter.value = dateForFilter;
+    isDateFiltered.value = true;
+
+    // 等待DOM更新后再滚动
+    setTimeout(() => {
+      const recordElement = document.querySelector(`[data-record-id="${record.id}"]`);
+      if (recordElement) {
+        recordElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        // 添加高亮效果
+        recordElement.classList.add('highlight-record');
+        setTimeout(() => {
+          recordElement.classList.remove('highlight-record');
+        }, 2000);
+      } else {
+        // 如果找不到具体记录元素，滚动到记录区域
+        const recordsSection = document.querySelector('.records-section');
+        if (recordsSection) {
+          recordsSection.scrollIntoView({ behavior: 'smooth' });
+        }
+      }
+    }, 100);
+  });
+};
+
+// 处理悬浮面板中的记录双击编辑事件
+const handleRecordEdit = (record) => {
+  editRecord(record);
+};
+
+// 处理日历日期变化事件
+const handleCalendarDateChange = (newDate) => {
+  selectedDate.value = newDate;
+  currentYear.value = newDate.getFullYear();
+  currentMonth.value = newDate.getMonth();
+};
+
 // 旧的视图切换代码已移除，现在使用 EnhancedViewToggle 组件
 
 // 计算属性：是否全选
@@ -1340,7 +1548,8 @@ const filteredRecords = computed(() => {
     targetDate.setHours(0, 0, 0, 0);
 
     records = records.filter(record => {
-      const recordDate = new Date(record.date || record.created_at);
+      // 使用原始日期进行比较，避免格式化日期导致的问题
+      const recordDate = new Date(record.originalDate || record.created_at);
       recordDate.setHours(0, 0, 0, 0);
       return recordDate.getTime() === targetDate.getTime();
     });
@@ -1352,7 +1561,7 @@ const filteredRecords = computed(() => {
 // 排序后的记录（用于时间线视图）
 const sortedRecords = computed(() => {
   return [...filteredRecords.value].sort((a, b) => {
-    return new Date(b.date || b.created_at).getTime() - new Date(a.date || a.created_at).getTime();
+    return new Date(b.originalDate || b.created_at).getTime() - new Date(a.originalDate || a.created_at).getTime();
   });
 });
 
@@ -1361,7 +1570,7 @@ const monthlyRecords = computed(() => {
   const currentMonthNum = new Date().getMonth();
   const currentYearNum = new Date().getFullYear();
   return eventRecords.value.filter(record => {
-    const recordDate = new Date(record.date || record.created_at);
+    const recordDate = new Date(record.originalDate || record.created_at);
     return recordDate.getMonth() === currentMonthNum && recordDate.getFullYear() === currentYearNum;
   }).length;
 });
@@ -1479,25 +1688,6 @@ const statsItems = computed(() => {
   ];
 
   return items;
-});
-
-// 年份选项
-const yearOptions = computed(() => {
-  const currentYear = new Date().getFullYear();
-  const years = [];
-  // 扩大年份范围：从1990年到未来20年
-  for (let i = 1990; i <= currentYear + 20; i++) {
-    years.push(i);
-  }
-  return years;
-});
-
-// 月份选项
-const monthOptions = computed(() => {
-  return [
-    '1月', '2月', '3月', '4月', '5月', '6月',
-    '7月', '8月', '9月', '10月', '11月', '12月'
-  ];
 });
 
 // 周视图相关计算属性
@@ -1620,6 +1810,44 @@ const batchDeleteRecords = async () => {
   }
 };
 
+// 批量完成记录
+const batchCompleteRecords = async () => {
+  if (selectedRecords.value.length === 0) {
+    ElMessage.warning('请先选择要完成的记录');
+    return;
+  }
+
+  try {
+    await ElMessageBox.confirm(
+      `确定要将选中的 ${selectedRecords.value.length} 条记录标记为已完成吗？`,
+      '批量完成确认',
+      {
+        confirmButtonText: '确定完成',
+        cancelButtonText: '取消',
+        type: 'info',
+      }
+    );
+
+    const idsToComplete = selectedRecords.value.map(record => record.id);
+
+    const { error } = await supabase
+      .from('event_records')
+      .update({ is_completed: true })
+      .in('id', idsToComplete);
+
+    if (error) throw error;
+
+    ElMessage.success(`成功完成 ${selectedRecords.value.length} 条记录`);
+    selectedRecords.value = [];
+    fetchEventRecords();
+  } catch (error) {
+    if (error !== 'cancel') {
+      console.error('批量完成记录失败:', error.message);
+      ElMessage.error('批量完成记录失败: ' + error.message);
+    }
+  }
+};
+
 const fetchEventRecords = async () => {
   if (!currentPetId.value) {
     eventRecords.value = [];
@@ -1632,7 +1860,15 @@ const fetchEventRecords = async () => {
       .eq('pet_id', currentPetId.value)
       .order('date', { ascending: false });
     if (error) throw error;
-    eventRecords.value = data.map(record => ({...record, date: formatDate(record.date), next_due_date: record.next_due_date ? formatDate(record.next_due_date) : null }));
+    eventRecords.value = data.map(record => ({
+      ...record,
+      // 保留原始日期用于比较和计算
+      originalDate: record.date,
+      originalNextDueDate: record.next_due_date,
+      // 格式化日期用于显示
+      date: formatDate(record.date),
+      next_due_date: record.next_due_date ? formatDate(record.next_due_date) : null
+    }));
   } catch (error) {
     console.error('获取事件记录失败:', error.message);
     ElMessage.error('获取事件记录失败: ' + error.message);
@@ -1657,15 +1893,18 @@ const saveRecord = async () => {
   }
 
   const recordToSave = {
-    ...currentRecord.value,
     pet_id: currentPetId.value,
+    record_type: currentRecord.value.record_type,
     // 确保日期是 YYYY-MM-DD 格式，如果已经是此格式则不需要转换
     date: currentRecord.value.date instanceof Date ? currentRecord.value.date.toISOString().split('T')[0] : currentRecord.value.date,
     next_due_date: currentRecord.value.next_due_date instanceof Date ? currentRecord.value.next_due_date.toISOString().split('T')[0] : (currentRecord.value.next_due_date || null),
     description: currentRecord.value.notes // 将表单的 notes 映射到数据库的 description
   };
-  // 移除前端专用的字段或确保它们不会被发送到数据库（如果数据库没有这些列）
-  delete recordToSave.notes; 
+
+  // 如果是编辑模式，添加ID
+  if (isEditMode.value) {
+    recordToSave.id = currentRecord.value.id;
+  }
 
   try {
     if (isEditMode.value) {
@@ -1697,18 +1936,19 @@ const editRecord = (record) => {
   // 从 eventRecords 查找原始记录，因为 record 可能是格式化后的
   const originalRecord = eventRecords.value.find(r => r.id === record.id);
   if (originalRecord) {
-      currentRecord.value = { 
-          ...originalRecord, 
-          date: originalRecord.date ? new Date(originalRecord.date.replace(/(\d{4})年(\d{1,2})月(\d{1,2})日/, '$1-$2-$3')) : '', // 将 "YYYY年M月D日" 转回 Date 对象或 YYYY-MM-DD
-          next_due_date: originalRecord.next_due_date ? new Date(originalRecord.next_due_date.replace(/(\d{4})年(\d{1,2})月(\d{1,2})日/, '$1-$2-$3')) : null,
+      currentRecord.value = {
+          ...originalRecord,
+          // 使用原始日期，如果没有则解析格式化日期
+          date: originalRecord.originalDate || (originalRecord.date ? originalRecord.date.replace(/(\d{4})年(\d{1,2})月(\d{1,2})日/, '$1-$2-$3') : ''),
+          next_due_date: originalRecord.originalNextDueDate || (originalRecord.next_due_date ? originalRecord.next_due_date.replace(/(\d{4})年(\d{1,2})月(\d{1,2})日/, '$1-$2-$3') : null),
           notes: originalRecord.description // 将数据库的 description 映射回表单的 notes
       };
   } else {
       // Fallback if not found, though ideally it should always be found
-      currentRecord.value = { 
-          ...record, 
-          date: record.date ? new Date(record.date.replace(/(\d{4})年(\d{1,2})月(\d{1,2})日/, '$1-$2-$3')) : '',
-          next_due_date: record.next_due_date ? new Date(record.next_due_date.replace(/(\d{4})年(\d{1,2})月(\d{1,2})日/, '$1-$2-$3')) : null,
+      currentRecord.value = {
+          ...record,
+          date: record.originalDate || (record.date ? record.date.replace(/(\d{4})年(\d{1,2})月(\d{1,2})日/, '$1-$2-$3') : ''),
+          next_due_date: record.originalNextDueDate || (record.next_due_date ? record.next_due_date.replace(/(\d{4})年(\d{1,2})月(\d{1,2})日/, '$1-$2-$3') : null),
           notes: record.description
       };
   }
@@ -1953,21 +2193,9 @@ const getColorName = (color) => {
   return colorNames[color] || '自定义颜色';
 };
 
-// 取消对话框
-const cancelTypeDialog = () => {
-  showAddTypeDialog.value = false;
-  // 重置表单
-  currentRecordType.value = {
-    value: '',
-    label: '',
-    color: '#409EFF'
-  };
-  isEditTypeMode.value = false;
-};
-
-// 保存记录类型
-const saveRecordType = async () => {
-  if (!currentRecordType.value.label.trim()) {
+// 处理记录类型保存
+const handleRecordTypeSave = async (formData) => {
+  if (!formData.label.trim()) {
     ElMessage.warning('请输入类型名称');
     return;
   }
@@ -1988,8 +2216,8 @@ const saveRecordType = async () => {
         // 如果是系统默认类型，创建用户个人化版本
         const personalizedType = {
           value: currentRecordType.value.value,
-          label: currentRecordType.value.label,
-          color: currentRecordType.value.color,
+          label: formData.label,
+          color: formData.color,
           is_system: false,
           user_id: user.id
         };
@@ -2005,8 +2233,8 @@ const saveRecordType = async () => {
         const { error } = await supabase
           .from('record_types')
           .update({
-            label: currentRecordType.value.label,
-            color: currentRecordType.value.color
+            label: formData.label,
+            color: formData.color
           })
           .eq('value', currentRecordType.value.value)
           .eq('user_id', user.id);
@@ -2020,8 +2248,8 @@ const saveRecordType = async () => {
 
       const newType = {
         value: `custom_${Date.now()}`, // 生成唯一值
-        label: currentRecordType.value.label,
-        color: currentRecordType.value.color,
+        label: formData.label,
+        color: formData.color,
         is_system: false,
         user_id: user.id,
         sort_order: maxSortOrder + 1
@@ -2047,6 +2275,19 @@ const saveRecordType = async () => {
     ElMessage.error('保存记录类型失败: ' + error.message);
   }
 };
+
+// 处理记录类型取消
+const handleRecordTypeCancel = () => {
+  showAddTypeDialog.value = false;
+  resetCurrentRecordType();
+};
+
+// 重置类型对话框
+const resetTypeDialog = () => {
+  resetCurrentRecordType();
+};
+
+
 
 // 重置当前记录类型
 const resetCurrentRecordType = () => {
@@ -2181,6 +2422,8 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+/* 引入类型管理对话框样式 */
+@import '@/styles/type-management-dialog.css';
 .health-records-view {
   padding: 20px;
   background: #f8f9fa;
@@ -3102,274 +3345,7 @@ onBeforeUnmount(() => {
   fill: rgba(64, 158, 255, 0.2);
 }
 
-/* ========== 标签管理对话框样式 ========== */
-
-/* 对话框整体样式 */
-.type-management-dialog {
-  --el-dialog-border-radius: 12px;
-}
-
-.type-management-dialog .el-dialog__header {
-  background: linear-gradient(135deg, #409EFF 0%, #67C23A 100%);
-  color: white;
-  border-radius: 12px 12px 0 0;
-  padding: 20px 24px;
-}
-
-.type-management-dialog .el-dialog__title {
-  color: white;
-  font-weight: 600;
-  font-size: 18px;
-}
-
-.type-management-dialog .el-dialog__headerbtn .el-dialog__close {
-  color: white;
-  font-size: 20px;
-}
-
-.type-management-dialog .el-dialog__headerbtn .el-dialog__close:hover {
-  color: rgba(255, 255, 255, 0.8);
-}
-
-.type-management-dialog .el-dialog__body {
-  padding: 24px;
-  background: #fafbfc;
-}
-
-/* 表单容器 */
-.type-form-container {
-  background: white;
-  border-radius: 12px;
-  padding: 24px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
-}
-
-/* 表单区域 */
-.form-section {
-  margin-bottom: 24px;
-}
-
-.form-section:last-child {
-  margin-bottom: 0;
-}
-
-.section-header {
-  display: flex;
-  align-items: center;
-  margin-bottom: 12px;
-}
-
-.section-title {
-  font-size: 16px;
-  font-weight: 600;
-  color: #303133;
-}
-
-.required-mark {
-  color: #F56C6C;
-  margin-left: 4px;
-  font-size: 14px;
-}
-
-/* 类型名称输入框 */
-.type-name-input {
-  --el-input-border-radius: 8px;
-}
-
-.type-name-input .el-input__inner {
-  font-size: 15px;
-  padding: 12px 16px;
-  border: 2px solid #E4E7ED;
-  transition: all 0.3s ease;
-}
-
-.type-name-input .el-input__inner:focus {
-  border-color: #409EFF;
-  box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.1);
-}
-
-/* 颜色选择区域 */
-.color-selection-area {
-  background: #f8f9fa;
-  border-radius: 12px;
-  padding: 20px;
-  border: 2px solid #E4E7ED;
-}
-
-/* 颜色选择器容器 */
-.color-picker-container {
-  margin-left: auto;
-}
-
-/* 统一颜色网格 */
-.unified-color-grid {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 12px;
-}
-
-.color-button {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  border: 3px solid transparent;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  overflow: hidden;
-}
-
-.color-button:hover {
-  transform: scale(1.1);
-  box-shadow:
-    0 6px 20px rgba(0, 0, 0, 0.25),
-    0 0 0 3px rgba(64, 158, 255, 0.2),
-    inset 0 1px 0 rgba(255, 255, 255, 0.3);
-  filter: brightness(1.1) saturate(1.1);
-}
-
-.color-button:active {
-  transform: scale(1.05);
-  transition: transform 0.1s ease;
-}
-
-.color-button.selected {
-  /* 移除外部蓝色描边，只保留基础样式 */
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-}
-
-.selected-indicator {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: linear-gradient(135deg, rgba(64, 158, 255, 0.9) 0%, rgba(103, 194, 58, 0.9) 100%);
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  backdrop-filter: blur(4px);
-  border: 2px solid rgba(255, 255, 255, 0.8);
-  box-shadow:
-    0 4px 12px rgba(0, 0, 0, 0.3),
-    inset 0 1px 0 rgba(255, 255, 255, 0.4);
-  animation: selectedPulse 0.3s ease-out;
-}
-
-.selected-indicator .check-icon {
-  color: white;
-  font-size: 22px;
-  font-weight: bold;
-  text-shadow:
-    0 2px 4px rgba(0, 0, 0, 0.6),
-    0 0 8px rgba(255, 255, 255, 0.4);
-  filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.5));
-  animation: checkIconBounce 0.4s ease-out 0.1s both;
-}
-
-@keyframes selectedPulse {
-  0% {
-    transform: scale(0.8);
-    opacity: 0;
-  }
-  50% {
-    transform: scale(1.1);
-  }
-  100% {
-    transform: scale(1);
-    opacity: 1;
-  }
-}
-
-@keyframes checkIconBounce {
-  0% {
-    transform: scale(0);
-    opacity: 0;
-  }
-  60% {
-    transform: scale(1.2);
-    opacity: 1;
-  }
-  100% {
-    transform: scale(1);
-    opacity: 1;
-  }
-}
-
-/* 移除自定义颜色按钮样式 - 现在使用Element Plus颜色选择器 */
-
-/* 对话框底部 */
-.dialog-footer-custom {
-  display: flex;
-  justify-content: center;
-  gap: 16px;
-  padding: 20px 24px;
-  background: #fafbfc;
-  border-radius: 0 0 12px 12px;
-}
-
-.cancel-btn {
-  padding: 10px 24px;
-  border-radius: 8px;
-  font-weight: 500;
-}
-
-.save-btn {
-  padding: 10px 24px;
-  border-radius: 8px;
-  font-weight: 500;
-  background: linear-gradient(135deg, #409EFF 0%, #67C23A 100%);
-  border: none;
-}
-
-.save-btn:hover {
-  background: linear-gradient(135deg, #337ECC 0%, #529B2E 100%);
-}
-
-/* 响应式设计 */
-
-@media (max-width: 768px) {
-  .type-management-dialog {
-    width: 90% !important;
-    margin: 5vh auto !important;
-  }
-
-  .section-header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
-  }
-
-  .color-picker-container {
-    margin-left: 0;
-  }
-
-  .unified-color-grid {
-    grid-template-columns: repeat(4, 1fr);
-    gap: 8px;
-  }
-
-  .color-button {
-    width: 36px;
-    height: 36px;
-  }
-
-  .selected-indicator {
-    border: 1.5px solid rgba(255, 255, 255, 0.8);
-    box-shadow:
-      0 3px 8px rgba(0, 0, 0, 0.25),
-      inset 0 1px 0 rgba(255, 255, 255, 0.3);
-  }
-
-  .selected-indicator .check-icon {
-    font-size: 18px;
-  }
-}
+/* ========== 类型管理对话框样式已移至全局样式文件 ========== */
 
 /* "全部"标签特殊样式 */
 .all-tag-standard {
@@ -3700,47 +3676,7 @@ onBeforeUnmount(() => {
   transform: translateY(0) scale(1);
 }
 
-/* 批量操作面板 */
-.batch-actions-panel {
-  margin-bottom: 20px;
-}
 
-.batch-actions-panel .el-card {
-  border-radius: 12px;
-  overflow: hidden;
-  border: 2px solid #F56C6C;
-  background: linear-gradient(135deg, #fef2f2 0%, #fef7f7 100%);
-}
-
-.batch-actions-content {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 12px 0;
-  gap: 24px;
-}
-
-.selected-info {
-  font-size: 14px;
-  font-weight: 500;
-  color: #F56C6C;
-}
-
-.delete-batch-btn {
-  background: linear-gradient(135deg, #F56C6C, #F78989);
-  border: none;
-  border-radius: 8px;
-  font-size: 13px;
-  padding: 8px 16px;
-  transition: all 0.3s ease;
-  color: white;
-}
-
-.delete-batch-btn:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(245, 108, 108, 0.3);
-  background: linear-gradient(135deg, #F78989, #F5A9A9);
-}
 
 /* 卡片视图 */
 .cards-view {
@@ -3759,36 +3695,26 @@ onBeforeUnmount(() => {
   transition: all 0.3s ease;
   cursor: pointer;
   position: relative;
-}
-
-.record-card::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 4px;
-  background: linear-gradient(90deg, #409EFF, #67C23A, #E6A23C);
-  opacity: 0;
-  transition: opacity 0.3s ease;
+  border: 2px solid;
 }
 
 .record-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 8px 25px rgba(64, 158, 255, 0.15);
-}
-
-.record-card:hover::before {
-  opacity: 1;
+  transform: scale(1.02);
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
 }
 
 .record-card.selected {
-  border: 2px solid #409EFF;
   box-shadow: 0 4px 12px rgba(64, 158, 255, 0.3);
 }
 
-.record-card.selected::before {
-  opacity: 1;
+.record-card.is-completed {
+  background: #f8f9fa;
+  opacity: 0.7;
+}
+
+.record-card.is-completed .record-description,
+.record-card.is-completed .record-type-badge {
+  color: #999999;
 }
 
 .record-content {
@@ -3858,66 +3784,343 @@ onBeforeUnmount(() => {
 .record-actions {
   display: flex;
   justify-content: flex-end;
+  align-items: center;
   gap: 8px;
 }
 
-/* 时间线视图 */
+.record-actions .completion-button {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid #d1d5db;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  position: relative;
+}
+
+.record-actions .completion-button:hover {
+  border-color: #10b981;
+  background: #f0fdf4;
+  transform: scale(1.1);
+}
+
+.record-actions .completion-button.is-completed {
+  border-color: #10b981;
+  background: #ffffff;
+}
+
+.record-actions .completion-button.is-completed:hover {
+  background: #f0fdf4;
+  transform: scale(1.1);
+}
+
+.record-actions .check-icon {
+  font-size: 14px;
+  font-weight: bold;
+  color: #10b981;
+  animation: checkmark-appear 0.3s ease-in-out;
+}
+
+.record-actions .delete-button {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+  background: transparent;
+  border: 2px solid #d1d5db;
+  color: #6b7280;
+  cursor: pointer;
+}
+
+.record-actions .delete-button:hover {
+  background: #fef2f2;
+  border-color: #dc2626;
+  color: #dc2626;
+}
+
+/* 简约时间线视图 */
 .timeline-view {
   margin-bottom: 24px;
 }
 
-.timeline-view .el-card {
+.simple-timeline {
+  background: #ffffff;
   border-radius: 12px;
+  border: 1px solid #e5e7eb;
   overflow: hidden;
 }
 
-.timeline-title {
-  font-size: 18px;
-  font-weight: 600;
-  color: #303133;
+.timeline-container {
+  padding: 24px;
 }
 
-.timeline-card {
-  border: none;
-  box-shadow: none;
-  background: #f8f9fa;
-  border-radius: 8px;
+/* 日期分组 */
+.timeline-group {
+  margin-bottom: 32px;
 }
 
-.timeline-content {
-  padding: 16px;
+.timeline-group:last-child {
+  margin-bottom: 0;
 }
 
-.timeline-header {
+.group-header {
+  margin-bottom: 16px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #f3f4f6;
+}
+
+.date-label {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 12px;
-}
-
-.timeline-actions {
-  display: flex;
+  align-items: baseline;
   gap: 8px;
 }
 
-.timeline-body p {
-  margin: 0 0 12px 0;
-  color: #606266;
-  line-height: 1.6;
+.date-text {
+  font-size: 16px;
+  font-weight: 600;
+  color: #374151;
 }
 
-.timeline-reminder {
+.date-sub {
+  font-size: 13px;
+  color: #6b7280;
+}
+
+/* 时间线项目 */
+.group-items {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.timeline-item {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  color: #E6A23C;
-  font-weight: 500;
+  gap: 12px;
+  padding: 12px 16px;
+  background: #fafbfc;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  transition: all 0.2s ease;
+  cursor: pointer;
+  min-height: 60px;
 }
 
-.timeline-reminder .el-icon {
-  font-size: 14px;
+.timeline-item:hover {
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  cursor: pointer;
 }
+
+.timeline-item.has-reminder {
+  border-left: 3px solid #f59e0b;
+  background: #fffbeb;
+}
+
+.timeline-item.is-completed {
+  background: #f8f9fa;
+  opacity: 0.7;
+}
+
+.timeline-item.is-completed .item-description,
+.timeline-item.is-completed .category-name {
+  color: #999999;
+}
+
+
+
+/* 主要内容 */
+.item-content {
+  flex: 1;
+  min-width: 0;
+  padding: 0 8px;
+}
+
+.content-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.item-time {
+  font-size: 12px;
+  color: #6b7280;
+  font-weight: 500;
+  font-family: 'SF Mono', 'Monaco', 'Consolas', monospace;
+}
+
+.item-category {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.category-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.category-name {
+  font-size: 14px;
+  color: #374151;
+  font-weight: 600;
+}
+
+.item-description {
+  font-size: 13px;
+  color: #6b7280;
+  line-height: 1.5;
+}
+
+/* 左侧完成状态按钮 */
+.item-completion-left {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  margin-right: 12px;
+}
+
+.completion-button {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid #d1d5db;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  position: relative;
+}
+
+.completion-button:hover {
+  border-color: #10b981;
+  background: #f0fdf4;
+  transform: scale(1.1);
+}
+
+.completion-button.is-completed {
+  border-color: #10b981;
+  background: #ffffff;
+}
+
+.completion-button.is-completed:hover {
+  background: #f0fdf4;
+  transform: scale(1.1);
+}
+
+.check-icon {
+  font-size: 14px;
+  font-weight: bold;
+  color: #10b981;
+  animation: checkmark-appear 0.3s ease-in-out;
+}
+
+@keyframes checkmark-appear {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* 右侧删除按钮 */
+.item-actions-right {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  margin-left: 12px;
+}
+
+.delete-button {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+  background: transparent;
+  border: 2px solid #d1d5db;
+  color: #6b7280;
+}
+
+.delete-button:hover {
+  background: #fef2f2;
+  border-color: #dc2626;
+  color: #dc2626;
+}
+
+/* 右侧状态（保留提醒功能） */
+.item-status {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.status-reminder {
+  position: relative;
+}
+
+.pulse-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f59e0b;
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+
+/* 简化空状态 */
+.simple-empty {
+  padding: 60px 24px;
+  text-align: center;
+  background: #fafbfc;
+}
+
+.empty-icon {
+  font-size: 48px;
+  color: #d1d5db;
+  margin-bottom: 16px;
+}
+
+.empty-text h3 {
+  font-size: 18px;
+  font-weight: 600;
+  color: #374151;
+  margin: 0 0 8px 0;
+}
+
+.empty-text p {
+  font-size: 14px;
+  color: #6b7280;
+  margin: 0 0 24px 0;
+}
+
+
+
+
 
 /* 表格视图 */
 .table-view {
@@ -3932,6 +4135,18 @@ onBeforeUnmount(() => {
 .table-header {
   display: flex;
   justify-content: space-between;
+  align-items: center;
+}
+
+.table-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #303133;
+}
+
+.table-batch-actions {
+  display: flex;
+  gap: 8px;
   align-items: center;
 }
 
@@ -3955,6 +4170,16 @@ onBeforeUnmount(() => {
   background-color: #ffffff;
 }
 
+:deep(.el-table .is-completed) {
+  background-color: #f8f9fa !important;
+  opacity: 0.7;
+  border-left: 3px solid #d1d5db;
+}
+
+:deep(.el-table .is-completed td) {
+  color: #999999;
+}
+
 :deep(.el-table th) {
   background-color: #f5f7fa;
   color: #606266;
@@ -3965,6 +4190,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 8px;
+  font-weight: 500;
 }
 
 .date-icon {
@@ -3974,10 +4200,17 @@ onBeforeUnmount(() => {
 
 .description-text {
   color: #606266;
-  max-width: 200px;
+  line-height: 1.5;
+  word-break: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+.no-reminder {
+  color: #c0c4cc;
+  font-style: italic;
 }
 
 .reminder-text {
@@ -3995,20 +4228,79 @@ onBeforeUnmount(() => {
 .action-buttons {
   display: flex;
   gap: 8px;
+  align-items: center;
+  justify-content: center;
 }
 
-/* 对话框样式 */
-:deep(.el-dialog) {
+.action-buttons .completion-button {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid #d1d5db;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  position: relative;
+}
+
+.action-buttons .completion-button:hover {
+  border-color: #10b981;
+  background: #f0fdf4;
+  transform: scale(1.1);
+}
+
+.action-buttons .completion-button.is-completed {
+  border-color: #10b981;
+  background: #ffffff;
+}
+
+.action-buttons .completion-button.is-completed:hover {
+  background: #f0fdf4;
+  transform: scale(1.1);
+}
+
+.action-buttons .check-icon {
+  font-size: 14px;
+  font-weight: bold;
+  color: #10b981;
+  animation: checkmark-appear 0.3s ease-in-out;
+}
+
+.action-buttons .delete-button {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+  background: transparent;
+  border: 2px solid #d1d5db;
+  color: #6b7280;
+  cursor: pointer;
+}
+
+.action-buttons .delete-button:hover {
+  background: #fef2f2;
+  border-color: #dc2626;
+  color: #dc2626;
+}
+
+/* 对话框样式 - 只应用于非类型管理对话框 */
+:deep(.el-dialog:not(.type-management-dialog)) {
   border-radius: 12px;
   overflow: hidden;
 }
 
-:deep(.el-dialog__header) {
+:deep(.el-dialog:not(.type-management-dialog) .el-dialog__header) {
   background: linear-gradient(135deg, #f8f9ff 0%, #f0f2ff 100%);
   padding: 20px 24px;
 }
 
-:deep(.el-dialog__title) {
+:deep(.el-dialog:not(.type-management-dialog) .el-dialog__title) {
   font-weight: 600;
   color: #303133;
 }
@@ -4230,6 +4522,95 @@ onBeforeUnmount(() => {
   .calendar-cell {
     min-height: 50px;
   }
+
+  /* 简约时间线响应式 */
+  .simple-timeline {
+    border-radius: 8px;
+    margin: 0 -8px;
+  }
+
+  .timeline-container {
+    padding: 16px;
+  }
+
+  .timeline-group {
+    margin-bottom: 24px;
+  }
+
+  .group-header {
+    margin-bottom: 12px;
+  }
+
+  .date-text {
+    font-size: 15px;
+  }
+
+  .date-sub {
+    font-size: 12px;
+  }
+
+  .group-items {
+    gap: 8px;
+  }
+
+  .timeline-item {
+    padding: 12px;
+    gap: 12px;
+  }
+
+  .item-time {
+    min-width: 50px;
+  }
+
+  .time-text {
+    font-size: 12px;
+  }
+
+  .time-dot {
+    width: 6px;
+    height: 6px;
+  }
+
+  .content-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .item-title {
+    font-size: 14px;
+  }
+
+  .item-actions {
+    opacity: 1;
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .item-description {
+    font-size: 13px;
+  }
+
+  .item-meta {
+    gap: 12px;
+    font-size: 11px;
+  }
+
+  .simple-empty {
+    padding: 40px 16px;
+  }
+
+  .empty-icon {
+    font-size: 40px;
+  }
+
+  .empty-text h3 {
+    font-size: 16px;
+  }
+
+  .empty-text p {
+    font-size: 13px;
+  }
 }
 
 @media (max-width: 480px) {
@@ -4447,6 +4828,173 @@ onBeforeUnmount(() => {
   .density-dot {
     width: 6px;
     height: 6px;
+  }
+}
+
+/* 记录高亮效果 */
+.highlight-record {
+  animation: highlight-pulse 2s ease-in-out;
+  transform: scale(1.02);
+  box-shadow: 0 8px 32px rgba(64, 158, 255, 0.3) !important;
+}
+
+@keyframes highlight-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(64, 158, 255, 0.7);
+  }
+  50% {
+    box-shadow: 0 0 0 10px rgba(64, 158, 255, 0.3);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(64, 158, 255, 0);
+  }
+}
+
+/* 悬浮提示框交互样式 */
+.records-tooltip {
+  pointer-events: auto !important;
+}
+
+.tooltip-record {
+  cursor: pointer;
+  padding: 8px;
+  border-radius: 6px;
+  transition: all 0.2s ease;
+}
+
+.tooltip-record:hover {
+  background-color: rgba(64, 158, 255, 0.1);
+  transform: translateX(2px);
+}
+
+.tooltip-record:active {
+  transform: translateX(1px) scale(0.98);
+}
+
+/* 日历导航组件样式 */
+.calendar-navigation-section {
+  margin-bottom: 20px;
+}
+
+.navigation-content {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 20px;
+  background: linear-gradient(135deg, #f8f9ff 0%, #f0f2ff 100%);
+  border-radius: 12px;
+}
+
+.navigation-buttons {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.nav-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid #e4e7ed;
+  background: white;
+  color: #606266;
+  transition: all 0.3s ease;
+}
+
+.nav-btn:hover {
+  border-color: #409EFF;
+  color: #409EFF;
+  transform: scale(1.05);
+}
+
+.today-btn {
+  padding: 8px 16px;
+  border-radius: 18px;
+  border: 1px solid #e4e7ed;
+  background: white;
+  color: #606266;
+  font-weight: 500;
+  transition: all 0.3s ease;
+}
+
+.today-btn:hover {
+  border-color: #409EFF;
+  color: #409EFF;
+  background: rgba(64, 158, 255, 0.05);
+}
+
+.today-text {
+  margin-left: 4px;
+}
+
+.date-selectors {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.year-selector,
+.month-selector {
+  min-width: 80px;
+}
+
+.year-selector .el-input__inner,
+.month-selector .el-input__inner {
+  border-radius: 8px;
+  border: 1px solid #e4e7ed;
+  background: white;
+  transition: all 0.3s ease;
+}
+
+.year-selector .el-input__inner:hover,
+.month-selector .el-input__inner:hover {
+  border-color: #409EFF;
+}
+
+/* 响应式设计 */
+@media (max-width: 768px) {
+  .navigation-content {
+    flex-direction: column;
+    gap: 16px;
+    padding: 12px 16px;
+  }
+
+  .navigation-buttons {
+    order: 2;
+  }
+
+  .date-selectors {
+    order: 1;
+  }
+
+  .today-text {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .calendar-navigation-section {
+    margin-bottom: 16px;
+  }
+
+  .navigation-content {
+    padding: 10px 12px;
+    gap: 12px;
+  }
+
+  .nav-btn {
+    width: 32px;
+    height: 32px;
+  }
+
+  .today-btn {
+    padding: 6px 12px;
+    font-size: 12px;
+  }
+
+  .year-selector,
+  .month-selector {
+    min-width: 70px;
   }
 }
 </style>
