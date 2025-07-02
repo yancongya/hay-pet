@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI提供商切换测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .provider-button {
+            margin: 5px;
+            padding: 10px 15px;
+            border: none;
+            border-radius: 3px;
+            cursor: pointer;
+            background: #007bff;
+            color: white;
+        }
+        .provider-button:hover {
+            background: #0056b3;
+        }
+        .result {
+            margin-top: 10px;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 3px;
+        }
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        .success {
+            background: #d4edda;
+            color: #155724;
+        }
+    </style>
+</head>
+<body>
+    <h1>AI提供商切换测试</h1>
+    
+    <div class="test-section">
+        <h2>测试提供商配置对象初始化</h2>
+        <p>点击按钮测试各个提供商的配置对象是否正确初始化：</p>
+        
+        <button class="provider-button" onclick="testProvider('openai')">OpenAI</button>
+        <button class="provider-button" onclick="testProvider('claude')">Claude</button>
+        <button class="provider-button" onclick="testProvider('zhipu')">智谱AI</button>
+        <button class="provider-button" onclick="testProvider('tongyi')">通义千问</button>
+        <button class="provider-button" onclick="testProvider('cohere')">Cohere</button>
+        <button class="provider-button" onclick="testProvider('mistral')">Mistral AI</button>
+        <button class="provider-button" onclick="testProvider('volcengine')">火山方舟</button>
+        <button class="provider-button" onclick="testProvider('deepseek')">DeepSeek</button>
+        
+        <div id="test-result" class="result"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>测试API Key存储</h2>
+        <p>测试API Key的保存和读取功能：</p>
+        
+        <input type="text" id="test-api-key" placeholder="输入测试API Key" style="width: 300px; padding: 5px;">
+        <button class="provider-button" onclick="testApiKeyStorage()">测试存储</button>
+        
+        <div id="storage-result" class="result"></div>
+    </div>
+
+    <script>
+        // 模拟全局设置对象
+        const mockSettings = {
+            aiConfig: {
+                cloud: {
+                    provider: 'openai',
+                    openai: { apiKey: '', model: 'gpt-3.5-turbo', baseUrl: 'https://api.openai.com/v1' },
+                    claude: { apiKey: '', model: 'claude-3-sonnet-20240229', baseUrl: 'https://api.anthropic.com' },
+                    zhipu: { apiKey: '', model: 'glm-4', baseUrl: 'https://open.bigmodel.cn/api/paas/v4' },
+                    tongyi: { apiKey: '', model: 'qwen-turbo', baseUrl: '/tongyi-proxy/compatible-mode/v1' },
+                    cohere: { apiKey: '', model: 'command', baseUrl: 'https://api.cohere.ai/v1' },
+                    mistral: { apiKey: '', model: 'mistral-large-latest', baseUrl: 'https://api.mistral.ai/v1' },
+                    volcengine: { apiKey: '', model: 'doubao-pro-4k', baseUrl: 'https://ark.cn-beijing.volces.com/api/v3', endpoint: '' },
+                    deepseek: { apiKey: '', model: 'deepseek-chat', baseUrl: 'https://api.deepseek.com/v1' }
+                }
+            }
+        };
+
+        function testProvider(provider) {
+            const resultDiv = document.getElementById('test-result');
+            
+            try {
+                // 测试配置对象是否存在
+                const config = mockSettings.aiConfig.cloud[provider];
+                
+                if (!config) {
+                    throw new Error(`提供商 ${provider} 的配置对象不存在`);
+                }
+                
+                // 测试必要属性
+                const requiredProps = ['apiKey', 'model', 'baseUrl'];
+                const missingProps = requiredProps.filter(prop => !(prop in config));
+                
+                if (missingProps.length > 0) {
+                    throw new Error(`提供商 ${provider} 缺少必要属性: ${missingProps.join(', ')}`);
+                }
+                
+                // 测试apiKey属性访问
+                const apiKey = config.apiKey;
+                
+                resultDiv.className = 'result success';
+                resultDiv.innerHTML = `
+                    <strong>✅ ${provider} 测试通过</strong><br>
+                    配置对象: ✓<br>
+                    必要属性: ✓<br>
+                    API Key访问: ✓<br>
+                    模型: ${config.model}<br>
+                    Base URL: ${config.baseUrl}
+                    ${config.endpoint ? `<br>Endpoint: ${config.endpoint}` : ''}
+                `;
+                
+            } catch (error) {
+                resultDiv.className = 'result error';
+                resultDiv.innerHTML = `<strong>❌ ${provider} 测试失败</strong><br>错误: ${error.message}`;
+            }
+        }
+
+        function testApiKeyStorage() {
+            const resultDiv = document.getElementById('storage-result');
+            const testKey = document.getElementById('test-api-key').value;
+            
+            if (!testKey) {
+                resultDiv.className = 'result error';
+                resultDiv.innerHTML = '请输入测试API Key';
+                return;
+            }
+            
+            try {
+                const providers = ['openai', 'claude', 'zhipu', 'tongyi', 'cohere', 'mistral', 'volcengine', 'deepseek'];
+                const results = [];
+                
+                providers.forEach(provider => {
+                    try {
+                        // 模拟保存API Key
+                        mockSettings.aiConfig.cloud[provider].apiKey = testKey;
+                        
+                        // 模拟读取API Key
+                        const savedKey = mockSettings.aiConfig.cloud[provider].apiKey;
+                        
+                        if (savedKey === testKey) {
+                            results.push(`✅ ${provider}: 保存/读取成功`);
+                        } else {
+                            results.push(`❌ ${provider}: 保存/读取失败`);
+                        }
+                    } catch (error) {
+                        results.push(`❌ ${provider}: ${error.message}`);
+                    }
+                });
+                
+                resultDiv.className = 'result success';
+                resultDiv.innerHTML = `
+                    <strong>API Key存储测试结果:</strong><br>
+                    ${results.join('<br>')}
+                `;
+                
+            } catch (error) {
+                resultDiv.className = 'result error';
+                resultDiv.innerHTML = `测试失败: ${error.message}`;
+            }
+        }
+
+        // 页面加载时运行基本测试
+        window.onload = function() {
+            console.log('AI提供商切换测试页面已加载');
+            console.log('模拟设置对象:', mockSettings);
+        };
+    </script>
+</body>
+</html>

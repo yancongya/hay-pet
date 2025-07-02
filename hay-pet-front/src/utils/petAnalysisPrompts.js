@@ -1,0 +1,617 @@
+// 宠物分析提示词生成器 - 个性化AI分析
+import { globalSettings, convertWeight } from './settings';
+import { optimizeWeightDataForAI } from './weightDataOptimizer';
+
+/**
+ * 品种特异性健康标准数据库
+ */
+export const BREED_HEALTH_STANDARDS = {
+  // 大型犬品种
+  '金毛': {
+    type: 'dog',
+    size: 'large',
+    idealWeight: { min: 25000, max: 34000 }, // 克
+    lifeStages: {
+      puppy: { months: [0, 18], weightGrowthRate: 'rapid' },
+      adult: { months: [18, 84], weightGrowthRate: 'stable' },
+      senior: { months: [84, 180], weightGrowthRate: 'declining' }
+    },
+    healthConcerns: ['髋关节发育不良', '肥胖倾向', '心脏病'],
+    exerciseNeeds: 'high',
+    feedingNotes: '容易过食，需要控制饮食量'
+  },
+  
+  '拉布拉多': {
+    type: 'dog',
+    size: 'large',
+    idealWeight: { min: 25000, max: 36000 },
+    lifeStages: {
+      puppy: { months: [0, 18], weightGrowthRate: 'rapid' },
+      adult: { months: [18, 84], weightGrowthRate: 'stable' },
+      senior: { months: [84, 168], weightGrowthRate: 'declining' }
+    },
+    healthConcerns: ['肥胖', '关节问题', '眼部疾病'],
+    exerciseNeeds: 'high',
+    feedingNotes: '食欲旺盛，容易肥胖，需要严格控制饮食'
+  },
+
+  // 中型犬品种
+  '柯基': {
+    type: 'dog',
+    size: 'medium',
+    idealWeight: { min: 10000, max: 14000 },
+    lifeStages: {
+      puppy: { months: [0, 12], weightGrowthRate: 'rapid' },
+      adult: { months: [12, 96], weightGrowthRate: 'stable' },
+      senior: { months: [96, 180], weightGrowthRate: 'declining' }
+    },
+    healthConcerns: ['椎间盘疾病', '肥胖', '髋关节发育不良'],
+    exerciseNeeds: 'medium',
+    feedingNotes: '腿短身长，容易发胖，需要控制体重保护脊椎'
+  },
+
+  '边牧': {
+    type: 'dog',
+    size: 'medium-large',
+    idealWeight: { min: 14000, max: 20000 },
+    lifeStages: {
+      puppy: { months: [0, 15], weightGrowthRate: 'rapid' },
+      adult: { months: [15, 84], weightGrowthRate: 'stable' },
+      senior: { months: [84, 168], weightGrowthRate: 'declining' }
+    },
+    healthConcerns: ['髋关节发育不良', '眼部疾病', '癫痫'],
+    exerciseNeeds: 'very_high',
+    feedingNotes: '高智商高运动量，需要充足的精神和体力刺激'
+  },
+
+  // 小型犬品种
+  '泰迪': {
+    type: 'dog',
+    size: 'small',
+    idealWeight: { min: 3000, max: 7000 },
+    lifeStages: {
+      puppy: { months: [0, 12], weightGrowthRate: 'rapid' },
+      adult: { months: [12, 96], weightGrowthRate: 'stable' },
+      senior: { months: [96, 192], weightGrowthRate: 'declining' }
+    },
+    healthConcerns: ['髌骨脱位', '牙齿问题', '低血糖'],
+    exerciseNeeds: 'medium',
+    feedingNotes: '新陈代谢快，需要少食多餐，注意血糖稳定'
+  },
+
+  '比熊': {
+    type: 'dog',
+    size: 'small',
+    idealWeight: { min: 3000, max: 6000 },
+    lifeStages: {
+      puppy: { months: [0, 12], weightGrowthRate: 'rapid' },
+      adult: { months: [12, 96], weightGrowthRate: 'stable' },
+      senior: { months: [96, 180], weightGrowthRate: 'declining' }
+    },
+    healthConcerns: ['髌骨脱位', '白内障', '皮肤过敏'],
+    exerciseNeeds: 'medium',
+    feedingNotes: '容易出现关节问题，需要控制体重'
+  },
+
+  // 猫咪品种
+  '英短': {
+    type: 'cat',
+    size: 'medium',
+    idealWeight: { min: 4000, max: 8000 },
+    lifeStages: {
+      kitten: { months: [0, 12], weightGrowthRate: 'rapid' },
+      adult: { months: [12, 84], weightGrowthRate: 'stable' },
+      senior: { months: [84, 180], weightGrowthRate: 'declining' }
+    },
+    healthConcerns: ['肥胖', '心脏病', '多囊肾'],
+    exerciseNeeds: 'low',
+    feedingNotes: '容易肥胖，需要控制饮食，鼓励运动'
+  },
+
+  '美短': {
+    type: 'cat',
+    size: 'medium',
+    idealWeight: { min: 3000, max: 7000 },
+    lifeStages: {
+      kitten: { months: [0, 12], weightGrowthRate: 'rapid' },
+      adult: { months: [12, 84], weightGrowthRate: 'stable' },
+      senior: { months: [84, 192], weightGrowthRate: 'declining' }
+    },
+    healthConcerns: ['心脏病', '髋关节发育不良'],
+    exerciseNeeds: 'medium',
+    feedingNotes: '活泼好动，新陈代谢较快'
+  },
+
+  '布偶': {
+    type: 'cat',
+    size: 'large',
+    idealWeight: { min: 4000, max: 9000 },
+    lifeStages: {
+      kitten: { months: [0, 18], weightGrowthRate: 'slow' }, // 布偶猫成熟较慢
+      adult: { months: [18, 84], weightGrowthRate: 'stable' },
+      senior: { months: [84, 180], weightGrowthRate: 'declining' }
+    },
+    healthConcerns: ['肥厚性心肌病', '多囊肾', '肥胖'],
+    exerciseNeeds: 'low',
+    feedingNotes: '温顺，运动量少，容易肥胖，需要鼓励活动'
+  }
+};
+
+/**
+ * 宠物分析提示词生成器
+ */
+export class PetAnalysisPromptGenerator {
+
+  /**
+   * 自动生成宠物档案系统prompt（第一层prompt）
+   * 替代用户手动编辑的systemPrompt
+   * @param {Object} petInfo - 宠物基础信息
+   * @returns {String} 生成的系统prompt
+   */
+  static generatePetProfileSystemPrompt(petInfo) {
+    if (!petInfo) {
+      return '你是一个专业的宠物健康分析师和兽医顾问，拥有丰富的宠物营养学和健康管理经验。请基于提供的数据进行专业分析。';
+    }
+
+    // 获取品种特异性信息
+    const breedStandard = this.getBreedStandard(petInfo.species || petInfo.type);
+    const ageInfo = this.calculateDetailedAge(petInfo.birth_date);
+
+    // 构建宠物档案信息
+    const petProfile = this.buildPetProfileText(petInfo, breedStandard, ageInfo);
+
+    return `你是一个专业的宠物健康分析师和兽医顾问，拥有丰富的宠物营养学和健康管理经验。
+
+当前分析对象档案：
+${petProfile}
+
+分析要求：
+1. 基于该宠物的品种特点和生命阶段进行个性化分析
+2. 考虑品种特异性的健康风险和营养需求
+3. 提供科学、专业的健康管理建议
+4. 识别潜在的健康问题和预防措施
+5. 建议适当的健康检查频率和注意事项
+
+请始终以专业、负责任的态度提供分析，确保建议的科学性和实用性。`;
+  }
+
+  /**
+   * 构建宠物档案文本
+   */
+  static buildPetProfileText(petInfo, breedStandard, ageInfo) {
+    let profileText = `- 姓名：${petInfo.name || '未知'}
+- 类型：${petInfo.type || '未知'}`;
+
+    if (petInfo.species) {
+      profileText += `\n- 品种：${petInfo.species}`;
+    }
+
+    if (petInfo.gender) {
+      const genderMap = {
+        'male': '雄性',
+        'female': '雌性',
+        'unknown': '未知'
+      };
+      profileText += `\n- 性别：${genderMap[petInfo.gender] || petInfo.gender}`;
+    }
+
+    if (ageInfo) {
+      profileText += `\n- 年龄：${ageInfo.years}岁${ageInfo.months % 12}个月`;
+      profileText += `\n- 生命阶段：${this.getLifeStageText(ageInfo.stage)}`;
+    }
+
+    if (petInfo.latest_weight_kg) {
+      // latest_weight_kg字段实际存储的是克，需要转换为用户设置的单位
+      profileText += `\n- 当前体重：${this.formatWeightForPrompt(petInfo.latest_weight_kg)}`;
+    }
+
+    // 移除品种特异性信息，专注于体重分析
+
+    return profileText;
+  }
+
+  /**
+   * 获取生命阶段文本
+   */
+  static getLifeStageText(stage) {
+    const stageMap = {
+      'young': '幼体期',
+      'adult': '成年期',
+      'senior': '老年期'
+    };
+    return stageMap[stage] || '未知阶段';
+  }
+
+  /**
+   * 获取运动需求文本
+   */
+  static getExerciseNeedsText(needs) {
+    const needsMap = {
+      'low': '低运动需求',
+      'moderate': '中等运动需求',
+      'high': '高运动需求'
+    };
+    return needsMap[needs] || needs;
+  }
+
+  /**
+   * 格式化体重用于prompt显示
+   */
+  static formatWeightForPrompt(weightInGrams) {
+    const unit = globalSettings.weightUnit || 'kg';
+    const convertedWeight = convertWeight(weightInGrams, 'g', unit);
+
+    if (unit === 'kg') {
+      return `${convertedWeight.toFixed(1)}kg`;
+    } else if (unit === 'g') {
+      return `${Math.round(convertedWeight)}g`;
+    } else if (unit === 'lb') {
+      return `${convertedWeight.toFixed(1)}lb`;
+    }
+    return `${convertedWeight}${unit}`;
+  }
+
+  /**
+   * 生成体重分析的完整prompt（双prompt系统）
+   * @param {Object} petInfo - 宠物信息
+   * @param {Array} weightRecords - 体重记录
+   * @param {Object} options - 分析选项
+   * @returns {Object} 包含systemPrompt和userPrompt的对象
+   */
+  static generateWeightAnalysisPrompts(petInfo, weightRecords, options = {}) {
+    // 第一层prompt：宠物档案系统prompt
+    const systemPrompt = this.generatePetProfileSystemPrompt(petInfo);
+
+    // 优化体重数据
+    const optimizedResult = optimizeWeightDataForAI(weightRecords, {
+      maxRecords: options.maxRecords || 50,
+      timeRangeMonths: options.timeRangeMonths || 6,
+      includeStatistics: true,
+      smartSampling: true
+    });
+
+    // 第二层prompt：体重数据分析请求
+    const userPrompt = this.generateWeightAnalysisUserPrompt(
+      optimizedResult.optimizedData,
+      optimizedResult.statistics,
+      optimizedResult.metadata,
+      options
+    );
+
+    return {
+      systemPrompt,
+      userPrompt,
+      metadata: {
+        dataOptimization: optimizedResult.metadata,
+        tokenEstimate: optimizedResult.metadata.optimizedCount * 10 // 粗略估算
+      }
+    };
+  }
+
+  /**
+   * 生成体重分析的用户prompt
+   */
+  static generateWeightAnalysisUserPrompt(optimizedData, statistics, metadata, options) {
+    let prompt = `以下为他的体重数据：
+
+## 📊 体重记录数据
+\`\`\`json
+${JSON.stringify(optimizedData, null, 2)}
+\`\`\``;
+
+    // 添加统计信息
+    if (statistics) {
+      prompt += `
+
+## 📈 数据统计摘要
+- **记录数量**：${statistics.count}条记录
+- **监测时间**：${statistics.earliest.date} 至 ${statistics.latest.date}
+- **体重范围**：${statistics.range.min} - ${statistics.range.max} ${statistics.unit}
+- **平均体重**：${statistics.range.avg} ${statistics.unit}
+- **最新体重**：${statistics.latest.weight} ${statistics.unit}
+- **整体趋势**：${this.getTrendText(statistics.trend)}`;
+    }
+
+    // 添加数据优化信息
+    if (metadata.optimizationApplied.timeFilter || metadata.optimizationApplied.sampling) {
+      prompt += `
+
+## ℹ️ 数据处理说明
+- 原始记录：${metadata.originalCount}条，已智能优化为${metadata.optimizedCount}条`;
+
+      if (metadata.optimizationApplied.timeFilter) {
+        prompt += `\n- 分析时间范围：最近${options.timeRangeMonths || 6}个月的数据`;
+      }
+
+      if (metadata.optimizationApplied.sampling) {
+        prompt += `\n- 数据采样：保留关键变化点和最新记录，确保分析准确性`;
+      }
+    }
+
+    prompt += `
+
+## 🎯 分析要求
+请提供一份专业、详细的体重健康分析报告，包含以下内容：
+
+### 1. 体重趋势分析
+- 分析体重变化的整体趋势和模式
+- 识别异常波动或突变点
+- 评估变化速度是否在健康范围内
+
+### 2. 健康状况评估
+- 基于品种标准评估当前体重是否合适
+- 考虑宠物的年龄、性别、生命阶段等因素
+- 给出健康评分和风险等级
+
+### 3. 专业建议
+- 提供具体的饮食管理建议
+- 推荐适合的运动方案
+- 给出日常护理注意事项
+
+### 4. 风险预警
+- 识别潜在的健康风险信号
+- 提醒需要关注的异常指标
+- 建议何时需要就医检查
+
+### 5. 后续监测计划
+- 建议体重监测频率
+- 推荐下次健康检查时间
+- 提供长期健康管理建议
+
+请用专业但易懂的语言撰写报告，确保宠物主人能够理解并执行建议。报告应该基于科学依据，考虑该宠物的具体情况，避免一般性的泛泛而谈。`;
+
+    return prompt;
+  }
+
+  /**
+   * 获取趋势文本描述
+   */
+  static getTrendText(trend) {
+    const trendMap = {
+      'increasing': '上升趋势',
+      'decreasing': '下降趋势',
+      'stable': '稳定',
+      'insufficient_data': '数据不足'
+    };
+    return trendMap[trend] || trend;
+  }
+  /**
+   * 生成体重分析提示词
+   * @param {Object} petInfo - 宠物信息
+   * @param {Array} weightRecords - 体重记录
+   * @param {Object} options - 选项
+   * @returns {Object} 包含systemPrompt和userPrompt的对象
+   */
+  static generateWeightAnalysisPrompt(petInfo, weightRecords, options = {}) {
+    const breedStandard = this.getBreedStandard(petInfo.species, petInfo.type);
+    const ageInfo = this.calculateDetailedAge(petInfo.birth_date);
+    const weightStats = this.calculateWeightStatistics(weightRecords);
+    
+    const systemPrompt = this.generateSystemPrompt(petInfo, breedStandard, ageInfo);
+    const userPrompt = this.generateUserPrompt(petInfo, weightRecords, weightStats, breedStandard, options);
+    
+    return { systemPrompt, userPrompt };
+  }
+
+  /**
+   * 获取品种标准
+   */
+  static getBreedStandard(species, type) {
+    return BREED_HEALTH_STANDARDS[species] || this.getGenericStandard(type);
+  }
+
+  /**
+   * 获取通用标准（当没有特定品种数据时）
+   */
+  static getGenericStandard(type) {
+    const genericStandards = {
+      '狗': {
+        type: 'dog',
+        size: 'medium',
+        idealWeight: { min: 10000, max: 25000 },
+        healthConcerns: ['肥胖', '关节问题'],
+        exerciseNeeds: 'medium',
+        feedingNotes: '根据体型和活动量调整饮食'
+      },
+      '猫': {
+        type: 'cat',
+        size: 'medium',
+        idealWeight: { min: 3000, max: 6000 },
+        healthConcerns: ['肥胖', '泌尿系统疾病'],
+        exerciseNeeds: 'medium',
+        feedingNotes: '控制饮食，鼓励运动'
+      }
+    };
+    
+    return genericStandards[type] || genericStandards['狗'];
+  }
+
+  /**
+   * 计算详细年龄信息
+   */
+  static calculateDetailedAge(birthDate) {
+    if (!birthDate) return null;
+    
+    const birth = new Date(birthDate);
+    const now = new Date();
+    const ageInMonths = (now.getFullYear() - birth.getFullYear()) * 12 + 
+                       (now.getMonth() - birth.getMonth());
+    
+    return {
+      months: ageInMonths,
+      years: Math.floor(ageInMonths / 12),
+      stage: this.getLifeStage(ageInMonths),
+      isYoung: ageInMonths < 12,
+      isAdult: ageInMonths >= 12 && ageInMonths < 84,
+      isSenior: ageInMonths >= 84
+    };
+  }
+
+  /**
+   * 获取生命阶段
+   */
+  static getLifeStage(ageInMonths) {
+    if (ageInMonths < 12) return 'young';
+    if (ageInMonths < 84) return 'adult';
+    return 'senior';
+  }
+
+  /**
+   * 计算体重统计信息
+   */
+  static calculateWeightStatistics(records) {
+    if (!records || records.length === 0) return null;
+
+    const weights = records.map(r => r.weight).filter(w => w > 0);
+    const sortedRecords = [...records].sort((a, b) => new Date(a.date) - new Date(b.date));
+    
+    const currentWeight = sortedRecords[sortedRecords.length - 1]?.weight;
+    const previousWeight = sortedRecords[sortedRecords.length - 2]?.weight;
+    const firstWeight = sortedRecords[0]?.weight;
+    
+    // 计算趋势
+    const recentWeights = sortedRecords.slice(-5).map(r => r.weight);
+    const trend = this.calculateTrend(recentWeights);
+    
+    return {
+      recordCount: records.length,
+      currentWeight,
+      previousWeight,
+      firstWeight,
+      weightChange: currentWeight && previousWeight ? currentWeight - previousWeight : 0,
+      totalWeightChange: currentWeight && firstWeight ? currentWeight - firstWeight : 0,
+      averageWeight: weights.reduce((sum, w) => sum + w, 0) / weights.length,
+      minWeight: Math.min(...weights),
+      maxWeight: Math.max(...weights),
+      trend,
+      dateRange: {
+        start: sortedRecords[0]?.date,
+        end: sortedRecords[sortedRecords.length - 1]?.date,
+        durationDays: Math.ceil((new Date(sortedRecords[sortedRecords.length - 1]?.date) - 
+                                new Date(sortedRecords[0]?.date)) / (1000 * 60 * 60 * 24))
+      }
+    };
+  }
+
+  /**
+   * 计算体重趋势
+   */
+  static calculateTrend(weights) {
+    if (weights.length < 2) return 'insufficient_data';
+    
+    let increasing = 0;
+    let decreasing = 0;
+    
+    for (let i = 1; i < weights.length; i++) {
+      if (weights[i] > weights[i-1]) increasing++;
+      else if (weights[i] < weights[i-1]) decreasing++;
+    }
+    
+    const total = weights.length - 1;
+    if (increasing / total > 0.6) return 'increasing';
+    if (decreasing / total > 0.6) return 'decreasing';
+    if (Math.abs(increasing - decreasing) / total < 0.3) return 'stable';
+    return 'fluctuating';
+  }
+
+  /**
+   * 生成系统提示词
+   */
+  static generateSystemPrompt(petInfo, breedStandard, ageInfo) {
+    // 移除品种特异性信息，专注于体重分析
+    const breedInfo = '';
+
+    const ageStageInfo = ageInfo ? `
+年龄阶段分析：
+- 当前年龄：${ageInfo.years}岁${ageInfo.months % 12}个月
+- 生命阶段：${ageInfo.stage === 'young' ? '幼体期' : ageInfo.stage === 'adult' ? '成年期' : '老年期'}
+- 阶段特点：${this.getStageCharacteristics(ageInfo.stage, petInfo.type)}` : '';
+
+    return `你是一位专业的宠物健康分析师和兽医顾问，拥有丰富的宠物营养学和健康管理经验。
+
+宠物档案：
+- 姓名：${petInfo.name}
+- 类型：${petInfo.type}
+- 品种：${petInfo.species || '混种'}
+- 性别：${petInfo.gender || '未知'}
+${ageStageInfo}
+${breedInfo}
+
+分析要求：
+1. 基于该品种的标准体重范围和生长模式进行评估
+2. 考虑宠物当前的生命阶段特点
+3. 识别潜在的健康风险和异常模式
+4. 提供个性化的饮食、运动和健康管理建议
+5. 建议适当的健康检查频率和注意事项
+
+请以专业、准确、关怀的语调提供分析，确保建议具有可操作性。`;
+  }
+
+  /**
+   * 获取生命阶段特点
+   */
+  static getStageCharacteristics(stage, type) {
+    const characteristics = {
+      young: {
+        dog: '快速生长期，需要高营养密度食物，体重增长应稳定',
+        cat: '快速生长期，需要高蛋白质食物，体重增长应稳定'
+      },
+      adult: {
+        dog: '体重应保持稳定，注意控制饮食防止肥胖',
+        cat: '体重应保持稳定，注意控制饮食防止肥胖'
+      },
+      senior: {
+        dog: '新陈代谢减缓，可能出现体重下降，需要易消化食物',
+        cat: '新陈代谢减缓，可能出现体重下降，需要易消化食物'
+      }
+    };
+    
+    return characteristics[stage]?.[type] || characteristics[stage]?.dog || '需要根据具体情况调整饮食和运动';
+  }
+
+  /**
+   * 生成用户提示词
+   */
+  static generateUserPrompt(petInfo, weightRecords, weightStats, breedStandard, options) {
+    const analysisDepth = options.analysisDepth || 'comprehensive';
+    
+    return `请分析以下体重数据并提供专业的健康评估：
+
+体重记录数据：
+${JSON.stringify(weightRecords.map(r => ({
+  date: r.date,
+  weight: this.formatWeightForPrompt(r.weight),
+  notes: r.notes || ''
+})), null, 2)}
+
+统计摘要：
+- 记录总数：${weightStats?.recordCount || 0}
+- 当前体重：${weightStats?.currentWeight ? this.formatWeightForPrompt(weightStats.currentWeight) : '无数据'}
+- 体重变化趋势：${weightStats?.trend || '无法确定'}
+- 记录时间跨度：${weightStats?.dateRange?.durationDays || 0}天
+
+请返回以下JSON格式的分析结果：
+{
+  "trend": "体重趋势 (increasing/decreasing/stable/fluctuating)",
+  "health_score": "健康评分 (0-100的整数)",
+  "key_insights": ["关键洞察1", "关键洞察2", "关键洞察3"],
+  "recommendations": ["专业建议1", "专业建议2", "专业建议3"],
+  "risk_factors": ["风险因素1", "风险因素2"],
+  "ideal_weight_range": {
+    "min": ${breedStandard?.idealWeight?.min || 'null'},
+    "max": ${breedStandard?.idealWeight?.max || 'null'},
+    "unit": "g"
+  },
+  "next_checkup": "建议下次检查时间描述",
+  "breed_specific_notes": ["品种特异性注意事项1", "品种特异性注意事项2"]
+}
+
+请确保分析结果：
+1. 基于该宠物的具体品种特点和年龄阶段
+2. 考虑体重变化的合理性和健康影响
+3. 提供具体可行的建议
+4. 突出任何需要关注的健康风险`;
+  }
+}
+
+export default PetAnalysisPromptGenerator;

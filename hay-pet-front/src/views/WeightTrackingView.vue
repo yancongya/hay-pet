@@ -11,7 +11,45 @@
         add-button-text="添加体重记录"
         header-class="page-header--success"
         @add-click="openAddDialog"
-      />
+      >
+        <template #actions>
+          <!-- AI分析配置按钮 -->
+          <el-button
+            v-if="weightRecords.length > 0"
+            type="success"
+            @click="showAiConfigPanel = true"
+            class="ai-analysis-btn"
+            size="large"
+          >
+            <el-icon><DataAnalysis /></el-icon>
+            AI智能分析
+          </el-button>
+
+          <!-- 测试AI服务按钮 -->
+          <el-button
+            type="warning"
+            @click="testAIService"
+            size="large"
+            style="margin-left: 8px;"
+          >
+            <el-icon><Tools /></el-icon>
+            测试AI服务
+          </el-button>
+
+          <!-- 默认添加按钮 -->
+          <el-button
+            class="add-btn"
+            type="primary"
+            size="large"
+            @click="openAddDialog"
+          >
+            <el-icon class="add-icon">
+              <Plus />
+            </el-icon>
+            <span class="btn-text">添加体重记录</span>
+          </el-button>
+        </template>
+      </PageHeaderBar>
 
       <!-- 统计信息卡片 - 移到标题栏下方 -->
       <div class="stats-section">
@@ -259,16 +297,40 @@
           <template #header>
             <div class="table-header">
               <span class="table-title">历史记录</span>
-              <el-button
-                v-if="selectedRecords.length > 0"
-                class="delete-batch-btn"
-                type="danger"
-                size="default"
-                @click="batchDeleteRecords"
-              >
-                <el-icon class="delete-icon"><Delete /></el-icon>
-                <span class="btn-text">删除选中 ({{ selectedRecords.length }})</span>
-              </el-button>
+              <div class="table-actions">
+                <!-- 导出导入按钮组 -->
+                <div class="export-import-group">
+                  <el-button
+                    type="primary"
+                    size="small"
+                    @click="showExportDialog = true"
+                    :disabled="weightRecords.length === 0"
+                  >
+                    <el-icon><Download /></el-icon>
+                    <span class="btn-text">导出</span>
+                  </el-button>
+                  <el-button
+                    type="success"
+                    size="small"
+                    @click="showImportDialog = true"
+                  >
+                    <el-icon><Upload /></el-icon>
+                    <span class="btn-text">导入</span>
+                  </el-button>
+                </div>
+
+                <!-- 批量删除按钮 -->
+                <el-button
+                  v-if="selectedRecords.length > 0"
+                  class="delete-batch-btn"
+                  type="danger"
+                  size="small"
+                  @click="batchDeleteRecords"
+                >
+                  <el-icon class="delete-icon"><Delete /></el-icon>
+                  <span class="btn-text">删除选中 ({{ selectedRecords.length }})</span>
+                </el-button>
+              </div>
             </div>
           </template>
 
@@ -426,6 +488,8 @@
         </el-card>
       </div>
 
+
+
       <!-- 添加/编辑体重记录对话框 -->
       <el-dialog v-model="showDialog" :title="isEditing ? '编辑体重记录' : '添加体重记录'" width="500px" @closed="resetForm">
         <el-form :model="weightForm" label-width="80px" :rules="rules" ref="formRef">
@@ -511,6 +575,85 @@
           </div>
         </template>
       </el-dialog>
+
+      <!-- 导出对话框 -->
+      <ExportDialog
+        v-model="showExportDialog"
+        :records="weightRecords"
+        :pet-info="currentPetInfo"
+        @exported="handleExportSuccess"
+      />
+
+      <!-- 导入对话框 -->
+      <ImportDialog
+        v-model="showImportDialog"
+        :pet-id="currentPetId"
+        @imported="handleImportSuccess"
+      />
+
+      <!-- AI分析配置面板对话框 -->
+      <el-dialog
+        v-model="showAiConfigPanel"
+        title=""
+        width="900px"
+        :close-on-click-modal="false"
+        :show-close="false"
+        class="ai-config-dialog"
+      >
+        <AiAnalysisConfigPanel
+          ref="aiConfigPanelRef"
+          :pet-info="currentPetInfo"
+          :weight-records="weightRecords"
+          :visible="showAiConfigPanel"
+          @close="showAiConfigPanel = false"
+          @open-settings="handleOpenSettings"
+          @start-analysis="handleStartAnalysis"
+        />
+      </el-dialog>
+
+      <!-- AI分析结果对话框 -->
+      <el-dialog
+        v-model="showAiAnalysisDialog"
+        title="AI智能分析报告"
+        width="800px"
+        :close-on-click-modal="false"
+      >
+        <div v-if="aiAnalysisResult" class="ai-analysis-content">
+          <!-- 直接显示AI服务商返回的原始内容 -->
+          <div class="analysis-section">
+            <h4 class="section-title">
+              <el-icon><DataAnalysis /></el-icon>
+              AI分析结果
+            </h4>
+            <div class="raw-content">
+              <pre>{{ aiAnalysisResult.rawContent || aiAnalysisResult }}</pre>
+            </div>
+          </div>
+
+          <!-- 分析元数据 -->
+          <div v-if="aiAnalysisResult.metadata" class="analysis-section metadata-section">
+            <h4 class="section-title">
+              <el-icon><Timer /></el-icon>
+              分析信息
+            </h4>
+            <div class="metadata-info">
+              <p><strong>AI提供商:</strong> {{ aiAnalysisResult.metadata.provider }}</p>
+              <p><strong>模型:</strong> {{ aiAnalysisResult.metadata.model }}</p>
+              <p><strong>分析时间:</strong> {{ new Date(aiAnalysisResult.metadata.timestamp).toLocaleString() }}</p>
+            </div>
+          </div>
+        </div>
+
+        <template #footer>
+          <div class="dialog-footer">
+            <el-button @click="showAiAnalysisDialog = false">关闭</el-button>
+            <el-button type="primary" @click="exportAiAnalysis">
+              <el-icon><Download /></el-icon>
+              导出报告
+            </el-button>
+          </div>
+        </template>
+      </el-dialog>
     </div>
   </div>
 </template>
@@ -518,8 +661,11 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { Plus, Delete, Edit, ScaleToOriginal, TrendCharts, DataAnalysis, Calendar, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, RefreshRight, User, Timer } from '@element-plus/icons-vue';
+import { Plus, Delete, Edit, ScaleToOriginal, TrendCharts, DataAnalysis, Calendar, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, RefreshRight, User, Timer, Download, Upload, Tools } from '@element-plus/icons-vue';
 import PageHeaderBar from '@/components/common/PageHeaderBar.vue';
+import ExportDialog from '@/components/export/ExportDialog.vue';
+import ImportDialog from '@/components/export/ImportDialog.vue';
+import AiAnalysisConfigPanel from '@/components/ai/AiAnalysisConfigPanel.vue';
 import { use } from 'echarts/core';
 import { CanvasRenderer } from 'echarts/renderers';
 import { LineChart } from 'echarts/charts';
@@ -553,6 +699,10 @@ const isEditing = ref(false);
 const loading = ref(true); // 初始状态为加载中
 const submitting = ref(false);
 const formRef = ref();
+
+// 导出导入对话框状态
+const showExportDialog = ref(false);
+const showImportDialog = ref(false);
 
 // 时间维度切换相关状态
 const timeDimension = ref<'month' | 'quarter' | 'year'>('month');
@@ -592,9 +742,23 @@ const weightForm = ref({
 
 const editingRecord = ref<any>(null);
 
+// AI分析相关状态
+const aiAnalyzing = ref(false);
+const aiAnalysisResult = ref(null);
+const showAiAnalysisDialog = ref(false);
+const showAiConfigPanel = ref(false);
+const aiConfigPanelRef = ref();
+const aiModelReady = ref(false);
+
 const currentPetId = computed(() => {
   // 优先使用petStore中的currentPetId，如果没有则从localStorage获取
   return petStore.currentPetId || localStorage.getItem('currentPetId');
+});
+
+// 当前宠物信息
+const currentPetInfo = computed(() => {
+  if (!currentPetId.value) return {};
+  return petStore.pets.find(pet => pet.id === currentPetId.value) || {};
 });
 
 // 当前时间段标题
@@ -1423,6 +1587,7 @@ function tableRowClassName({ rowIndex }: { rowIndex: number }): string {
 
 async function fetchWeightRecords() {
   if (!currentPetId.value) {
+    console.log('当前没有选中的宠物，清空体重记录');
     weightRecords.value = [];
     return;
   }
@@ -1431,6 +1596,8 @@ async function fetchWeightRecords() {
   const startTime = Date.now();
 
   try {
+    console.log('开始获取体重记录，宠物ID:', currentPetId.value);
+
     const { data, error } = await supabase
       .from('weight_records')
       .select('*')
@@ -1438,7 +1605,12 @@ async function fetchWeightRecords() {
       .order('date', { ascending: false });
 
     if (error) throw error;
-    weightRecords.value = data || [];
+
+    const newRecords = data || [];
+    console.log(`获取到 ${newRecords.length} 条体重记录`);
+
+    // 只有在成功获取数据时才更新记录
+    weightRecords.value = newRecords;
 
     // 确保最小加载时间，避免闪烁
     const elapsedTime = Date.now() - startTime;
@@ -1450,6 +1622,7 @@ async function fetchWeightRecords() {
   } catch (error) {
     console.error('获取体重记录失败:', error);
     ElMessage.error('获取体重记录失败');
+    // 发生错误时不清空现有数据，保护用户数据
   } finally {
     loading.value = false;
   }
@@ -1991,6 +2164,513 @@ async function batchDeleteRecords() {
   }
 }
 
+// 导出成功回调
+const handleExportSuccess = (result: any) => {
+  console.log('导出成功:', result);
+  ElMessage.success(`导出成功！文件名: ${result.filename}`);
+};
+
+// 导入成功回调
+const handleImportSuccess = async (result: any) => {
+  console.log('导入成功:', result);
+
+  // 检查导入结果
+  if (result.importedRecords > 0) {
+    ElMessage.success(`导入成功！共导入 ${result.importedRecords} 条记录`);
+
+    // 只有在成功导入记录时才刷新数据
+    try {
+      await fetchWeightRecords();
+
+      // 导入成功后，自动导航到包含数据的时间段
+      if (weightRecords.value.length > 0) {
+        // 找到最新的记录日期
+        const latestRecord = weightRecords.value
+          .sort((a, b) => new Date(b.date || b.created_at).getTime() - new Date(a.date || a.created_at).getTime())[0];
+
+        if (latestRecord) {
+          const latestDate = new Date(latestRecord.date || latestRecord.created_at);
+          currentDate.value = latestDate;
+
+          // 显示导航提示
+          const monthName = latestDate.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long' });
+          ElMessage.info(`已自动切换到 ${monthName}，显示导入的数据`);
+        }
+      }
+    } catch (error) {
+      console.error('刷新数据失败:', error);
+      ElMessage.error('数据刷新失败，请手动刷新页面');
+    }
+  } else {
+    // 没有导入任何记录
+    if (result.skippedRecords > 0) {
+      ElMessage.warning(`所有 ${result.skippedRecords} 条记录都被跳过，可能是重复数据`);
+    } else {
+      ElMessage.warning('没有导入任何记录');
+    }
+  }
+
+  // 如果有跳过的记录，显示提示
+  if (result.skippedRecords > 0 && result.importedRecords > 0) {
+    ElMessage.info(`跳过了 ${result.skippedRecords} 条重复记录`);
+  }
+};
+
+// 处理打开设置页面
+const handleOpenSettings = () => {
+  showAiConfigPanel.value = false;
+  // 这里可以添加路由跳转到设置页面
+  ElMessage.info('请在设置页面配置AI服务');
+};
+
+// 处理开始分析
+const handleStartAnalysis = async (configData: any) => {
+  try {
+    aiAnalyzing.value = true;
+
+    // 从配置面板获取调试信息方法
+    const addDebugInfo = aiConfigPanelRef.value?.addDebugInfo;
+
+    if (addDebugInfo) {
+      addDebugInfo('开始执行AI分析...', 'info');
+    }
+
+    // 检查AI模式
+    const aiMode = globalSettings.aiConfig?.mode || 'webllm';
+
+    if (aiMode === 'webllm') {
+      // 使用WebLLM本地分析
+      await performWebLLMAnalysis(configData, addDebugInfo);
+    } else {
+      // 使用云端API分析
+      await performCloudAnalysis(configData, addDebugInfo);
+    }
+
+    // 分析成功，关闭配置面板，显示结果
+    showAiConfigPanel.value = false;
+    showAiAnalysisDialog.value = true;
+    ElMessage.success('AI分析完成！');
+
+    if (addDebugInfo) {
+      addDebugInfo('AI分析完成，显示结果', 'success');
+    }
+
+  } catch (error) {
+    console.error('AI分析失败:', error);
+    ElMessage.error(`AI分析失败: ${error.message}`);
+
+    const addDebugInfo = aiConfigPanelRef.value?.addDebugInfo;
+    if (addDebugInfo) {
+      addDebugInfo(`AI分析失败: ${error.message}`, 'error');
+    }
+  } finally {
+    aiAnalyzing.value = false;
+    // 通知配置面板分析结束
+    if (aiConfigPanelRef.value) {
+      aiConfigPanelRef.value.setAnalyzing(false);
+    }
+  }
+};
+
+// 旧的分析方法已移除，现在使用配置面板触发分析
+
+// WebLLM本地分析
+const performWebLLMAnalysis = async (configData: any, addDebugInfo?: Function) => {
+  try {
+    const { WebLLMService } = await import('@/services/webllmService');
+
+    if (addDebugInfo) {
+      addDebugInfo('检查WebLLM模型状态...', 'info');
+    }
+
+    // 检查模型是否就绪
+    const isReady = await WebLLMService.isReady();
+    if (!isReady) {
+      throw new Error('WebLLM模型未下载或未就绪，请先在设置页面下载模型');
+    }
+
+    if (addDebugInfo) {
+      addDebugInfo('WebLLM模型已就绪，开始分析...', 'success');
+    }
+
+    // 使用配置面板提供的prompt
+    const promptData = configData.promptPreview;
+    if (!promptData) {
+      throw new Error('请先生成Prompt预览');
+    }
+
+    // 执行AI分析
+    const messages = [
+      { role: 'system', content: promptData.systemPrompt },
+      { role: 'user', content: promptData.userPrompt }
+    ];
+
+    const response = await WebLLMService.chat(messages);
+
+    // 直接使用AI返回的原始内容
+    if (response && response.choices && response.choices[0]?.message?.content) {
+      aiAnalysisResult.value = {
+        rawContent: response.choices[0].message.content,
+        metadata: {
+          provider: 'WebLLM',
+          model: globalSettings.aiConfig?.webllm?.model || 'phi-3-mini',
+          timestamp: new Date().toISOString(),
+          dataOptimization: configData.dataPreview?.metadata
+        }
+      };
+
+      if (addDebugInfo) {
+        addDebugInfo('WebLLM分析结果获取成功', 'success');
+      }
+    } else {
+      throw new Error('AI返回结果为空');
+    }
+  } catch (error) {
+    if (addDebugInfo) {
+      addDebugInfo(`WebLLM分析失败: ${error.message}`, 'error');
+    }
+    throw error;
+  }
+};
+
+
+// 云端API分析
+const performCloudAnalysis = async (configData: any, addDebugInfo?: Function) => {
+  try {
+    // 导入AI服务
+    const { simpleAIService } = await import('@/services/simpleAiService');
+
+    if (addDebugInfo) {
+      addDebugInfo('检查云端AI配置...', 'info');
+    }
+
+    // 检查AI配置
+    const cloudConfig = globalSettings.aiConfig?.cloud;
+    if (!cloudConfig?.provider || !cloudConfig[cloudConfig.provider]?.apiKey) {
+      throw new Error('请先在设置页面配置AI服务提供商和API密钥');
+    }
+
+    if (addDebugInfo) {
+      addDebugInfo(`使用${cloudConfig.provider}服务进行分析...`, 'info');
+    }
+
+    // 使用配置面板提供的prompt
+    const promptData = configData.promptPreview;
+    if (!promptData) {
+      throw new Error('请先生成Prompt预览');
+    }
+
+    // 构建消息数组
+    const messages = [
+      {
+        role: 'system',
+        content: promptData.systemPrompt
+      },
+      {
+        role: 'user',
+        content: promptData.userPrompt
+      }
+    ];
+
+    if (addDebugInfo) {
+      addDebugInfo(`发送请求到${cloudConfig.provider}...`, 'info');
+    }
+
+    // 调用AI服务
+    const response = await simpleAIService.chat(messages, {
+      temperature: 0.7,
+      maxTokens: 1500
+    });
+
+    if (addDebugInfo) {
+      addDebugInfo(`收到AI响应: ${JSON.stringify(response, null, 2).substring(0, 200)}...`, 'info');
+    }
+
+    // 直接使用AI返回的原始内容
+    if (response?.choices?.[0]?.message?.content) {
+      const analysisContent = response.choices[0].message.content;
+
+      if (addDebugInfo) {
+        addDebugInfo('收到AI响应，直接使用原始内容', 'info');
+      }
+
+      // 直接保存原始内容，不进行JSON解析
+      aiAnalysisResult.value = {
+        rawContent: analysisContent,
+        metadata: {
+          provider: cloudConfig.provider,
+          model: cloudConfig[cloudConfig.provider]?.model || 'unknown',
+          timestamp: new Date().toISOString(),
+          dataOptimization: configData.dataPreview?.metadata
+        }
+      };
+
+      if (addDebugInfo) {
+        addDebugInfo(`${cloudConfig.provider}分析完成，原始内容已保存`, 'success');
+      }
+    } else {
+      throw new Error('AI服务返回空结果');
+    }
+
+  } catch (error) {
+    if (addDebugInfo) {
+      addDebugInfo(`云端AI分析失败: ${error.message}`, 'error');
+    }
+    throw error; // 不再使用备用分析，直接抛出错误
+  }
+};
+
+// 生成备用分析结果
+const generateFallbackAnalysis = () => {
+  return {
+    trend: getWeightTrend(),
+    health_score: calculateHealthScore(),
+    key_insights: generateKeyInsights(),
+    recommendations: generateRecommendations(),
+    risk_factors: identifyRiskFactors(),
+    ideal_weight_range: getIdealWeightRange(),
+    next_checkup: '建议1个月后复查',
+    breed_specific_notes: getBreedSpecificNotes(),
+    metadata: {
+      provider: 'Fallback',
+      timestamp: new Date().toISOString()
+    }
+  };
+};
+
+// 获取体重趋势
+const getWeightTrend = () => {
+  if (weightRecords.value.length < 2) return 'stable';
+
+  const recent = weightRecords.value.slice(-5); // 最近5条记录
+  const weights = recent.map(r => r.weight);
+
+  const firstWeight = weights[0];
+  const lastWeight = weights[weights.length - 1];
+  const change = lastWeight - firstWeight;
+
+  if (Math.abs(change) < 100) return 'stable'; // 100g以内认为稳定
+  return change > 0 ? 'increasing' : 'decreasing';
+};
+
+// 计算健康评分
+const calculateHealthScore = () => {
+  const trend = getWeightTrend();
+  const recordCount = weightRecords.value.length;
+
+  let score = 70; // 基础分
+
+  // 根据趋势调整
+  if (trend === 'stable') score += 20;
+  else if (trend === 'fluctuating') score += 10;
+  else score += 5;
+
+  // 根据记录数量调整
+  if (recordCount >= 10) score += 10;
+  else if (recordCount >= 5) score += 5;
+
+  return Math.min(100, score);
+};
+
+// 生成关键洞察
+const generateKeyInsights = () => {
+  const insights = [];
+  const trend = getWeightTrend();
+  const petInfo = currentPetInfo.value;
+
+  if (trend === 'increasing') {
+    insights.push(`${petInfo.name}的体重呈上升趋势，需要关注饮食控制`);
+  } else if (trend === 'decreasing') {
+    insights.push(`${petInfo.name}的体重有所下降，建议检查食欲和健康状况`);
+  } else {
+    insights.push(`${petInfo.name}的体重保持稳定，这是健康的表现`);
+  }
+
+  if (weightRecords.value.length >= 10) {
+    insights.push('记录数据充足，分析结果更加可靠');
+  }
+
+  return insights;
+};
+
+// 生成建议
+const generateRecommendations = () => {
+  const recommendations = [];
+  const trend = getWeightTrend();
+  const petInfo = currentPetInfo.value;
+
+  if (trend === 'increasing') {
+    recommendations.push('适当减少食物分量，增加运动量');
+    recommendations.push('选择低热量、高纤维的宠物食品');
+  } else if (trend === 'decreasing') {
+    recommendations.push('检查是否有食欲不振或健康问题');
+    recommendations.push('考虑增加营养密度更高的食物');
+  }
+
+  recommendations.push('保持定期称重的好习惯');
+  recommendations.push('如有异常变化，及时咨询兽医');
+
+  return recommendations;
+};
+
+// 识别风险因素
+const identifyRiskFactors = () => {
+  const risks = [];
+  const trend = getWeightTrend();
+
+  if (trend === 'increasing') {
+    risks.push('体重持续增长可能导致肥胖相关疾病');
+  } else if (trend === 'decreasing') {
+    risks.push('体重下降可能提示潜在健康问题');
+  }
+
+  return risks;
+};
+
+// 获取理想体重范围
+const getIdealWeightRange = () => {
+  const petInfo = currentPetInfo.value;
+
+  // 根据品种和年龄估算理想体重范围
+  // 这里是简化的逻辑，实际应该基于更详细的品种数据
+  const currentWeight = weightRecords.value.length > 0 ?
+    weightRecords.value[weightRecords.value.length - 1].weight : 0;
+
+  return {
+    min: Math.round(currentWeight * 0.9),
+    max: Math.round(currentWeight * 1.1),
+    unit: 'g'
+  };
+};
+
+// 获取品种特异性注意事项
+const getBreedSpecificNotes = () => {
+  const petInfo = currentPetInfo.value;
+  const notes = [];
+
+  if (petInfo.breed) {
+    notes.push(`${petInfo.breed}需要特别关注体重管理`);
+    notes.push('建议根据品种特性调整饮食和运动计划');
+  }
+
+  return notes;
+};
+
+// AI分析结果相关辅助方法
+const getHealthScoreColor = (score: number) => {
+  if (score >= 80) return '#67c23a';
+  if (score >= 60) return '#e6a23c';
+  return '#f56c6c';
+};
+
+const getTrendTagType = (trend: string) => {
+  switch (trend) {
+    case 'stable': return 'success';
+    case 'increasing': return 'warning';
+    case 'decreasing': return 'danger';
+    default: return 'info';
+  }
+};
+
+const getTrendText = (trend: string) => {
+  const trendMap = {
+    'increasing': '上升趋势',
+    'decreasing': '下降趋势',
+    'stable': '稳定',
+    'fluctuating': '波动'
+  };
+  return trendMap[trend] || '未知';
+};
+
+// 测试AI服务
+const testAIService = async () => {
+  try {
+    console.log('🧪 开始测试AI服务...');
+
+    // 导入AI服务
+    const { simpleAIService } = await import('@/services/simpleAiService');
+
+    // 测试响应格式
+    const testResponse = await simpleAIService.testChatResponseFormat();
+    console.log('✅ AI服务响应格式测试通过:', testResponse);
+
+    // 创建一个模拟的AI原始响应内容
+    const mockRawContent = `根据您提供的宠物体重数据分析，我为您提供以下专业评估：
+
+**体重趋势分析：**
+您的宠物体重在过去几个月中表现出相对稳定的趋势，这是一个积极的健康指标。体重的轻微波动属于正常范围内。
+
+**健康状况评估：**
+- 当前体重状况：良好
+- 健康评分：85/100
+- 整体健康趋势：稳定向好
+
+**专业建议：**
+1. 继续保持当前的饮食结构和份量控制
+2. 建议每周进行3-4次适度运动
+3. 定期监测体重变化，建议每周称重一次
+4. 注意观察宠物的食欲和活动水平
+
+**注意事项：**
+- 如发现体重突然大幅变化（超过10%），请及时咨询兽医
+- 保持规律的作息时间
+- 确保充足的水分摄入
+
+**下次检查建议：**
+建议1个月后进行复查，继续监测体重趋势。
+
+此分析基于当前数据，如有任何健康疑虑，请咨询专业兽医。`;
+
+    const mockAnalysisResult = {
+      rawContent: mockRawContent,
+      metadata: {
+        provider: 'Test',
+        model: 'test-model',
+        timestamp: new Date().toISOString(),
+        dataOptimization: {
+          recordsUsed: weightRecords.value.length,
+          timeRange: '最近6个月'
+        }
+      }
+    };
+
+    // 设置测试结果并显示
+    aiAnalysisResult.value = mockAnalysisResult;
+    showAiAnalysisDialog.value = true;
+
+    ElMessage.success('AI服务测试完成！显示模拟分析结果');
+    console.log('🎉 AI服务测试完成，模拟结果已显示');
+
+  } catch (error) {
+    console.error('❌ AI服务测试失败:', error);
+    ElMessage.error(`AI服务测试失败: ${error.message}`);
+  }
+};
+
+// 导出AI分析报告
+const exportAiAnalysis = () => {
+  if (!aiAnalysisResult.value) return;
+
+  const exportData = {
+    petInfo: currentPetInfo.value,
+    analysisResult: aiAnalysisResult.value,
+    exportTime: new Date().toISOString(),
+    weightRecords: weightRecords.value
+  };
+
+  const blob = new Blob([JSON.stringify(exportData, null, 2)], {
+    type: 'application/json'
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${currentPetInfo.value.name}-AI分析报告-${new Date().toISOString().split('T')[0]}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+
+  ElMessage.success('AI分析报告已导出');
+};
+
 // 初始化时间控制
 const initializeTimeControls = () => {
   const now = new Date();
@@ -2519,6 +3199,103 @@ watch(currentPetId, (newPetId) => {
   font-size: 18px;
   font-weight: 600;
   color: #303133;
+}
+
+.table-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.export-import-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ai-analysis-btn {
+  margin-left: 12px;
+}
+
+/* AI分析对话框样式 */
+.ai-analysis-content {
+  max-height: 600px;
+  overflow-y: auto;
+}
+
+.analysis-section {
+  margin-bottom: 24px;
+  padding: 16px;
+  background: var(--el-fill-color-lighter);
+  border-radius: 8px;
+}
+
+.raw-content {
+  margin-top: 12px;
+}
+
+.raw-content pre {
+  background: #f8f9fa;
+  border: 1px solid #e9ecef;
+  border-radius: 6px;
+  padding: 16px;
+  margin: 0;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #333;
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+.section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.health-score {
+  display: flex;
+  justify-content: center;
+  margin: 16px 0;
+}
+
+.score-text {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.insights-list,
+.recommendations-list,
+.risks-list {
+  margin: 0;
+  padding-left: 20px;
+  list-style-type: disc;
+}
+
+.insights-list li,
+.recommendations-list li,
+.risks-list li {
+  margin-bottom: 8px;
+  line-height: 1.5;
+  color: var(--el-text-color-regular);
+}
+
+.weight-range {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--el-color-primary);
+  text-align: center;
+  padding: 12px;
+  background: var(--el-color-primary-light-9);
+  border-radius: 6px;
 }
 
 /* 表格信息样式 */
@@ -3050,5 +3827,15 @@ watch(currentPetId, (newPetId) => {
     font-size: 12px;
     padding: 4px 12px;
   }
+}
+
+/* AI配置面板对话框样式 */
+.ai-config-dialog .el-dialog__body {
+  padding: 0;
+}
+
+.ai-config-dialog .el-dialog {
+  border-radius: 12px;
+  overflow: hidden;
 }
 </style>

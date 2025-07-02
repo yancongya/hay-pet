@@ -219,23 +219,23 @@ const timelineOption = computed(() => {
 
 async function fetchHealthRecords() {
   if (!currentPet.value?.id) return;
-  
+
   loading.value = true;
   try {
-    // 从统一的健康记录表获取数据
+    // 从统一的事件记录表获取数据
     const { data, error } = await supabase
-      .from('health_records')
+      .from('event_records')
       .select('*')
       .eq('pet_id', currentPet.value.id)
       .order('date', { ascending: false })
       .limit(20);
-    
+
     if (error) {
-      console.error('获取健康记录失败:', error);
+      console.error('获取事件记录失败:', error);
       healthRecords.value = [];
       return;
     }
-    
+
     if (data) {
       healthRecords.value = data.map(record => ({
         ...record,
@@ -246,7 +246,7 @@ async function fetchHealthRecords() {
       healthRecords.value = [];
     }
   } catch (error) {
-    console.error('获取健康记录失败:', error);
+    console.error('获取事件记录失败:', error);
     healthRecords.value = [];
   } finally {
     loading.value = false;

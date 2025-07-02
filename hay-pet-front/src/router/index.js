@@ -1,7 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import HomeView from '../views/HomeView.vue';
 import PetProfileView from '../views/PetProfileView.vue';
-import HealthRecordsView from '../views/HealthRecordsView.vue';
+import EventRecordsView from '../views/EventRecordsView.vue';
 import PhotoAlbumView from '../views/PhotoAlbumView.vue';
 import RemindersView from '../views/RemindersView.vue';
 import WeightTrackingView from '../views/WeightTrackingView.vue'; // 新增
@@ -38,8 +38,8 @@ const routes = [
   },
   {
     path: '/records',
-    name: 'HealthRecords',
-    component: HealthRecordsView,
+    name: 'EventRecords',
+    component: EventRecordsView,
   },
   {
     path: '/photo-album',
@@ -60,6 +60,16 @@ const routes = [
     path: '/expense-tracking',
     name: 'ExpenseTracking',
     component: () => import('../views/ExpenseTrackingView.vue')
+  },
+  {
+    path: '/ai-summary',
+    name: 'AiSummary',
+    component: () => import('../views/AiSummaryView.vue'),
+  },
+  {
+    path: '/ai-summary',
+    name: 'AiSummary',
+    component: () => import('../views/AiSummaryView.vue'),
   },
   {
     path: '/settings',

@@ -79,10 +79,10 @@
           </div>
         </div>
       </div>
-      <el-empty v-else description="暂无健康记录">
+      <el-empty v-else description="暂无事件记录">
         <el-button type="primary" @click="router.push('/records')">
           <el-icon><Plus /></el-icon>
-          添加健康记录
+          添加事件记录
         </el-button>
       </el-empty>
     </div>
@@ -148,20 +148,20 @@ const recentRecords = computed(() => {
 
 async function fetchHealthRecords() {
   if (!currentPet.value?.id) return;
-  
+
   loading.value = true;
   try {
     const { data, error } = await supabase
-      .from('health_records')
+      .from('event_records')
       .select('*')
       .eq('pet_id', currentPet.value.id)
       .order('date', { ascending: false })
       .limit(20);
-    
+
     if (error) throw error;
     healthRecords.value = data || [];
   } catch (error) {
-    console.error('获取健康记录失败:', error);
+    console.error('获取事件记录失败:', error);
   } finally {
     loading.value = false;
   }

@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebLLM缓存管理测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .test-section {
+            background: white;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .status {
+            padding: 10px;
+            border-radius: 4px;
+            margin: 10px 0;
+        }
+        .status.success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .status.error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .status.warning {
+            background-color: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeaa7;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        button.danger {
+            background-color: #dc3545;
+        }
+        button.danger:hover {
+            background-color: #c82333;
+        }
+        button:disabled {
+            background-color: #6c757d;
+            cursor: not-allowed;
+        }
+        .log {
+            background-color: #f8f8f8;
+            border: 1px solid #ddd;
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 12px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        .storage-info {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 6px;
+            margin: 10px 0;
+        }
+        .storage-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        .stat-item {
+            text-align: center;
+            padding: 8px;
+            background: white;
+            border-radius: 4px;
+            border: 1px solid #dee2e6;
+        }
+        .stat-value {
+            font-size: 18px;
+            font-weight: bold;
+            color: #495057;
+        }
+        .stat-label {
+            font-size: 12px;
+            color: #6c757d;
+            margin-top: 4px;
+        }
+    </style>
+</head>
+<body>
+    <h1>WebLLM缓存管理功能测试</h1>
+    
+    <div class="test-section">
+        <h2>1. 存储使用情况</h2>
+        <button onclick="checkStorageUsage()">检查存储使用情况</button>
+        <div id="storage-status"></div>
+        <div id="storage-info" class="storage-info" style="display: none;">
+            <div class="storage-stats">
+                <div class="stat-item">
+                    <div class="stat-value" id="used-mb">-</div>
+                    <div class="stat-label">已使用 (MB)</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="quota-mb">-</div>
+                    <div class="stat-label">总配额 (MB)</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="available-mb">-</div>
+                    <div class="stat-label">可用空间 (MB)</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="usage-percent">-</div>
+                    <div class="stat-label">使用率 (%)</div>
+                </div>
+            </div>
+        </div>
+        <div id="storage-log" class="log"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>2. 模型缓存检查</h2>
+        <button onclick="checkModelCache()">检查模型缓存状态</button>
+        <div id="model-status"></div>
+        <div id="model-log" class="log"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>3. 单个模型删除测试</h2>
+        <select id="model-select">
+            <option value="phi-3-mini">Phi-3 Mini</option>
+            <option value="llama-3.1-8b">Llama-3.1 8B</option>
+            <option value="qwen2-7b">Qwen2 7B</option>
+        </select>
+        <button onclick="deleteModelCache()" class="danger">删除选中模型缓存</button>
+        <div id="delete-status"></div>
+        <div id="delete-log" class="log"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>4. 分类清理测试</h2>
+        <div style="display: flex; gap: 10px; margin-bottom: 15px; flex-wrap: wrap;">
+            <button onclick="clearModels()" class="danger">清理模型</button>
+            <button onclick="clearWasm()" class="danger">清理WASM</button>
+            <button onclick="clearAllCache()" class="danger">清理全部</button>
+        </div>
+        <div id="clear-status"></div>
+        <div id="clear-log" class="log"></div>
+    </div>
+
+    <script type="module">
+        // 检查存储使用情况
+        window.checkStorageUsage = async () => {
+            const statusDiv = document.getElementById('storage-status');
+            const logDiv = document.getElementById('storage-log');
+            const infoDiv = document.getElementById('storage-info');
+            
+            logDiv.innerHTML = '';
+            statusDiv.innerHTML = '<div class="status warning">正在检查存储使用情况...</div>';
+            
+            try {
+                const { WebLLMService } = await import('/src/services/webllmService.js');
+                
+                logDiv.innerHTML += '📊 正在获取存储使用情况...<br>';
+                const usage = await WebLLMService.getStorageUsage();
+                
+                logDiv.innerHTML += `✅ 存储信息获取成功<br>`;
+                logDiv.innerHTML += `📈 详细信息: ${JSON.stringify(usage, null, 2)}<br>`;
+                
+                // 更新显示
+                document.getElementById('used-mb').textContent = usage.usedMB;
+                document.getElementById('quota-mb').textContent = usage.quotaMB;
+                document.getElementById('available-mb').textContent = usage.availableMB;
+                document.getElementById('usage-percent').textContent = usage.usagePercent;
+                
+                infoDiv.style.display = 'block';
+                statusDiv.innerHTML = '<div class="status success">✅ 存储使用情况检查完成</div>';
+                
+            } catch (error) {
+                console.error('检查存储使用情况失败:', error);
+                logDiv.innerHTML += `❌ 错误: ${error.message}<br>`;
+                statusDiv.innerHTML = `<div class="status error">❌ 检查失败: ${error.message}</div>`;
+            }
+        };
+
+        // 检查模型缓存
+        window.checkModelCache = async () => {
+            const statusDiv = document.getElementById('model-status');
+            const logDiv = document.getElementById('model-log');
+            
+            logDiv.innerHTML = '';
+            statusDiv.innerHTML = '<div class="status warning">正在检查模型缓存...</div>';
+            
+            try {
+                const { WebLLMService } = await import('/src/services/webllmService.js');
+                
+                const models = ['phi-3-mini', 'llama-3.1-8b', 'qwen2-7b'];
+                const results = {};
+                
+                for (const model of models) {
+                    logDiv.innerHTML += `🔍 检查模型 ${model}...<br>`;
+                    const isReady = await WebLLMService.isReady(model);
+                    results[model] = isReady;
+                    logDiv.innerHTML += `${isReady ? '✅' : '❌'} ${model}: ${isReady ? '已缓存' : '未缓存'}<br>`;
+                }
+                
+                const cachedCount = Object.values(results).filter(Boolean).length;
+                statusDiv.innerHTML = `<div class="status success">✅ 检查完成，共有 ${cachedCount} 个模型已缓存</div>`;
+                
+            } catch (error) {
+                console.error('检查模型缓存失败:', error);
+                logDiv.innerHTML += `❌ 错误: ${error.message}<br>`;
+                statusDiv.innerHTML = `<div class="status error">❌ 检查失败: ${error.message}</div>`;
+            }
+        };
+
+        // 删除模型缓存
+        window.deleteModelCache = async () => {
+            const modelSelect = document.getElementById('model-select');
+            const statusDiv = document.getElementById('delete-status');
+            const logDiv = document.getElementById('delete-log');
+            
+            const selectedModel = modelSelect.value;
+            
+            if (!confirm(`确定要删除模型 "${selectedModel}" 的缓存吗？`)) {
+                return;
+            }
+            
+            logDiv.innerHTML = '';
+            statusDiv.innerHTML = '<div class="status warning">正在删除模型缓存...</div>';
+            
+            try {
+                const { WebLLMService } = await import('/src/services/webllmService.js');
+                
+                logDiv.innerHTML += `🗑️ 开始删除模型 ${selectedModel} 的缓存...<br>`;
+                await WebLLMService.deleteModelCache(selectedModel);
+                
+                logDiv.innerHTML += `✅ 模型 ${selectedModel} 缓存删除成功<br>`;
+                statusDiv.innerHTML = '<div class="status success">✅ 模型缓存删除成功</div>';
+                
+            } catch (error) {
+                console.error('删除模型缓存失败:', error);
+                logDiv.innerHTML += `❌ 错误: ${error.message}<br>`;
+                statusDiv.innerHTML = `<div class="status error">❌ 删除失败: ${error.message}</div>`;
+            }
+        };
+
+        // 清理模型缓存
+        window.clearModels = async () => {
+            if (!confirm('这将删除所有模型文件，但保留WASM运行时。确定要继续吗？')) {
+                return;
+            }
+
+            const statusDiv = document.getElementById('clear-status');
+            const logDiv = document.getElementById('clear-log');
+
+            logDiv.innerHTML = '';
+            statusDiv.innerHTML = '<div class="status warning">正在清理模型缓存...</div>';
+
+            try {
+                const { WebLLMService } = await import('/src/services/webllmService.js');
+
+                logDiv.innerHTML += '🗑️ 开始清理模型缓存...<br>';
+                await WebLLMService.clearModels();
+
+                logDiv.innerHTML += '✅ 模型缓存清理完成<br>';
+                statusDiv.innerHTML = '<div class="status success">✅ 模型缓存清理成功</div>';
+
+            } catch (error) {
+                console.error('清理模型缓存失败:', error);
+                logDiv.innerHTML += `❌ 错误: ${error.message}<br>`;
+                statusDiv.innerHTML = `<div class="status error">❌ 清理失败: ${error.message}</div>`;
+            }
+        };
+
+        // 清理WASM缓存
+        window.clearWasm = async () => {
+            if (!confirm('这将删除WASM运行时缓存，但保留模型文件。确定要继续吗？')) {
+                return;
+            }
+
+            const statusDiv = document.getElementById('clear-status');
+            const logDiv = document.getElementById('clear-log');
+
+            logDiv.innerHTML = '';
+            statusDiv.innerHTML = '<div class="status warning">正在清理WASM缓存...</div>';
+
+            try {
+                const { WebLLMService } = await import('/src/services/webllmService.js');
+
+                logDiv.innerHTML += '🗑️ 开始清理WASM缓存...<br>';
+                await WebLLMService.clearWasm();
+
+                logDiv.innerHTML += '✅ WASM缓存清理完成<br>';
+                statusDiv.innerHTML = '<div class="status success">✅ WASM缓存清理成功</div>';
+
+            } catch (error) {
+                console.error('清理WASM缓存失败:', error);
+                logDiv.innerHTML += `❌ 错误: ${error.message}<br>`;
+                statusDiv.innerHTML = `<div class="status error">❌ 清理失败: ${error.message}</div>`;
+            }
+        };
+
+        // 清除全部缓存
+        window.clearAllCache = async () => {
+            if (!confirm('⚠️ 这将删除所有WebLLM缓存！确定要继续吗？')) {
+                return;
+            }
+
+            const statusDiv = document.getElementById('clear-status');
+            const logDiv = document.getElementById('clear-log');
+
+            logDiv.innerHTML = '';
+            statusDiv.innerHTML = '<div class="status warning">正在清除全部缓存...</div>';
+
+            try {
+                const { WebLLMService } = await import('/src/services/webllmService.js');
+
+                logDiv.innerHTML += '🧹 开始清除所有WebLLM缓存...<br>';
+                await WebLLMService.clearAllCache();
+
+                logDiv.innerHTML += '✅ 所有WebLLM缓存清除完成<br>';
+                statusDiv.innerHTML = '<div class="status success">✅ 全部缓存清除成功</div>';
+
+            } catch (error) {
+                console.error('清除全部缓存失败:', error);
+                logDiv.innerHTML += `❌ 错误: ${error.message}<br>`;
+                statusDiv.innerHTML = `<div class="status error">❌ 清除失败: ${error.message}</div>`;
+            }
+        };
+    </script>
+</body>
+</html>

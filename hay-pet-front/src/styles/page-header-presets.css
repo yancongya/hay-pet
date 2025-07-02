@@ -298,3 +298,20 @@
 .page-header--danger .add-btn:hover {
   box-shadow: 0 8px 20px rgba(245, 108, 108, 0.4);
 }
+
+/* 信息主题 */
+.page-header--info .page-title {
+  background: linear-gradient(135deg, #409EFF, #79BBFF);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.page-header--info .add-btn {
+  background: linear-gradient(135deg, #409EFF 0%, #79BBFF 50%, #A0CFFF 100%);
+  box-shadow: 0 4px 12px rgba(64, 158, 255, 0.3);
+}
+
+.page-header--info .add-btn:hover {
+  box-shadow: 0 8px 20px rgba(64, 158, 255, 0.4);
+}

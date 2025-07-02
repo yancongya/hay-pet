@@ -43,6 +43,34 @@ export default defineConfig({
             }
           });
         }
+      },
+      '/volcengine-proxy': {
+        target: 'https://ark.cn-beijing.volces.com',
+        changeOrigin: true,
+        secure: true,
+        rewrite: (path) => path.replace(/^\/volcengine-proxy/, ''),
+        configure: (proxy, _options) => {
+          proxy.on('error', (err, _req, _res) => {
+            console.error('volcengine proxy error', err);
+          });
+          proxy.on('proxyReq', (proxyReq, req, _res) => {
+            console.log('Volcengine proxy request:', req.method, req.url);
+          });
+        }
+      },
+      '/tongyi-proxy': {
+        target: 'https://dashscope.aliyuncs.com',
+        changeOrigin: true,
+        secure: true,
+        rewrite: (path) => path.replace(/^\/tongyi-proxy/, ''),
+        configure: (proxy, _options) => {
+          proxy.on('error', (err, _req, _res) => {
+            console.error('tongyi proxy error', err);
+          });
+          proxy.on('proxyReq', (proxyReq, req, _res) => {
+            console.log('Tongyi proxy request:', req.method, req.url);
+          });
+        }
       }
     }
   },

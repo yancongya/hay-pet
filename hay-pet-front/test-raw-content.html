@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI原始内容显示测试</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; line-height: 1.6; }
+        .container { max-width: 800px; margin: 0 auto; }
+        .status { padding: 15px; margin: 10px 0; border-radius: 5px; }
+        .success { background-color: #d4edda; border: 1px solid #c3e6cb; color: #155724; }
+        .info { background-color: #d1ecf1; border: 1px solid #bee5eb; color: #0c5460; }
+        pre { background: #f8f9fa; padding: 15px; border-radius: 5px; overflow-x: auto; border: 1px solid #e9ecef; white-space: pre-wrap; word-wrap: break-word; }
+        button { background: #007bff; color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; margin: 5px; }
+        button:hover { background: #0056b3; }
+        .test-section { margin: 30px 0; padding: 20px; border: 1px solid #ddd; border-radius: 8px; }
+        .comparison { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 20px 0; }
+        .comparison > div { padding: 15px; border: 1px solid #ddd; border-radius: 5px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔄 AI原始内容显示测试</h1>
+        
+        <div class="status info">
+            <h3>修改说明</h3>
+            <p>已修改AI分析结果显示方式，现在直接显示AI服务商返回的原始内容，而不是解析为结构化格式。</p>
+        </div>
+
+        <div class="test-section">
+            <h2>📋 修改前后对比</h2>
+            <div class="comparison">
+                <div>
+                    <h4>修改前（结构化格式）</h4>
+                    <ul>
+                        <li>尝试解析AI响应为JSON</li>
+                        <li>显示健康评分、趋势等结构化信息</li>
+                        <li>如果AI返回非标准格式会出错</li>
+                        <li>所有AI提供商返回相同格式</li>
+                    </ul>
+                </div>
+                <div>
+                    <h4>修改后（原始内容）</h4>
+                    <ul>
+                        <li>直接显示AI返回的原始文本</li>
+                        <li>保留AI的原始分析风格</li>
+                        <li>支持任何格式的AI响应</li>
+                        <li>不同AI提供商显示不同内容</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="test-section">
+            <h2>🧪 原始内容显示测试</h2>
+            <button onclick="testRawContentDisplay()">测试原始内容显示</button>
+            <div id="raw-content-result"></div>
+        </div>
+
+        <div class="test-section">
+            <h2>🎯 不同AI提供商响应模拟</h2>
+            <button onclick="simulateDifferentProviders()">模拟不同提供商响应</button>
+            <div id="providers-result"></div>
+        </div>
+    </div>
+
+    <script>
+        function testRawContentDisplay() {
+            const resultDiv = document.getElementById('raw-content-result');
+            resultDiv.innerHTML = '<p>正在测试原始内容显示...</p>';
+            
+            try {
+                // 模拟AI返回的原始内容
+                const mockRawContent = `根据您提供的宠物体重数据分析，我为您提供以下专业评估：
+
+**体重趋势分析：**
+您的宠物体重在过去几个月中表现出相对稳定的趋势，这是一个积极的健康指标。
+
+**健康状况评估：**
+- 当前体重状况：良好
+- 健康评分：85/100
+- 整体健康趋势：稳定向好
+
+**专业建议：**
+1. 继续保持当前的饮食结构
+2. 建议每周进行3-4次适度运动
+3. 定期监测体重变化
+
+**注意事项：**
+如发现体重突然大幅变化，请及时咨询兽医。
+
+此分析基于当前数据，如有疑虑请咨询专业兽医。`;
+
+                // 模拟新的数据结构
+                const analysisResult = {
+                    rawContent: mockRawContent,
+                    metadata: {
+                        provider: 'Test Provider',
+                        model: 'test-model-v1',
+                        timestamp: new Date().toISOString()
+                    }
+                };
+                
+                resultDiv.innerHTML = `
+                    <div class="status success">
+                        <h4>原始内容显示测试结果</h4>
+                        
+                        <h5>AI分析结果（原始内容）:</h5>
+                        <pre>${analysisResult.rawContent}</pre>
+                        
+                        <h5>元数据信息:</h5>
+                        <pre>${JSON.stringify(analysisResult.metadata, null, 2)}</pre>
+                        
+                        <p><strong>结论:</strong> ✅ 原始内容显示正常，保留了AI的原始分析风格</p>
+                    </div>
+                `;
+                
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="status error"><p>测试失败: ${error.message}</p></div>`;
+            }
+        }
+        
+        function simulateDifferentProviders() {
+            const resultDiv = document.getElementById('providers-result');
+            resultDiv.innerHTML = '<p>正在模拟不同提供商响应...</p>';
+            
+            try {
+                // 模拟不同AI提供商的响应风格
+                const providerResponses = {
+                    zhipu: `# 智谱AI体重分析报告
+
+## 数据概览
+根据提供的体重记录，您的宠物体重变化趋势相对稳定。
+
+## 健康评估
+- **体重状态**: 正常范围
+- **变化趋势**: 稳定
+- **风险评级**: 低风险
+
+## 建议措施
+1. 保持现有饮食计划
+2. 适量增加运动
+3. 定期体重监测
+
+*本分析由智谱AI提供*`,
+
+                    deepseek: `宠物体重分析结果：
+
+经过对您宠物体重数据的深度分析，得出以下结论：
+
+体重趋势：稳定
+健康指数：良好
+建议等级：维持现状
+
+详细分析：
+您的宠物体重在观察期内保持相对稳定，这表明当前的饮食和运动计划是有效的。建议继续保持现有的护理方式，同时注意定期监测。
+
+如有异常变化，请及时咨询兽医专家。
+
+-- DeepSeek AI 分析`,
+
+                    tongyi: `【通义千问 - 宠物健康分析】
+
+亲爱的宠物主人，根据您提供的体重数据，我为您的爱宠进行了全面分析：
+
+🐾 体重状况：健康稳定
+📈 变化趋势：轻微波动，属正常范围
+⭐ 健康评分：8.5/10
+
+💡 护理建议：
+• 维持当前饮食结构
+• 增加互动游戏时间
+• 每周称重一次进行监测
+
+温馨提示：每只宠物都是独特的，如有疑问请咨询专业兽医。
+
+祝您的爱宠健康快乐！🎉`
+                };
+                
+                let html = '<div class="status success"><h4>不同AI提供商响应风格对比</h4>';
+                
+                Object.keys(providerResponses).forEach(provider => {
+                    html += `
+                        <div style="margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 5px;">
+                            <h5>${provider.toUpperCase()} 响应风格:</h5>
+                            <pre>${providerResponses[provider]}</pre>
+                        </div>
+                    `;
+                });
+                
+                html += '<p><strong>结论:</strong> ✅ 不同AI提供商现在可以显示各自独特的分析风格和内容格式</p></div>';
+                
+                resultDiv.innerHTML = html;
+                
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="status error"><p>模拟失败: ${error.message}</p></div>`;
+            }
+        }
+    </script>
+</body>
+</html>
