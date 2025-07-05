@@ -4,8 +4,7 @@
     <PageHeaderBar
       title="应用设置"
       subtitle="个性化您的 Hay!Pet 体验"
-      add-button-text="保存设置"
-      @add-click="saveAllSettings"
+      :show-add-button="false"
     />
 
     <!-- 设置内容 -->
@@ -187,6 +186,7 @@
                   type="primary"
                   size="small"
                   @click="showChangePasswordDialog = true"
+                  round
                 >
                   <el-icon><Edit /></el-icon>
                   修改密码
@@ -307,19 +307,61 @@
                   <div class="setting-description">选择本地AI模型</div>
                 </div>
                 <div class="setting-right">
-                  <el-select v-model="settings.aiConfig.webllm.model" size="small" style="width: 160px">
-                    <el-option value="phi-3-mini" label="Phi-3 Mini (2.4GB)">
-                      <span>Phi-3 Mini</span>
-                      <span style="float: right; color: #8492a6; font-size: 12px">2.4GB</span>
-                    </el-option>
-                    <el-option value="llama-3.1-8b" label="Llama-3.1 8B (4.8GB)">
-                      <span>Llama-3.1 8B</span>
-                      <span style="float: right; color: #8492a6; font-size: 12px">4.8GB</span>
-                    </el-option>
-                    <el-option value="qwen2-7b" label="Qwen2 7B (4.2GB)">
-                      <span>Qwen2 7B</span>
-                      <span style="float: right; color: #8492a6; font-size: 12px">4.2GB</span>
-                    </el-option>
+                  <el-select v-model="settings.aiConfig.webllm.model" size="small" style="width: 200px" @change="onWebLLMModelChange">
+                    <!-- 超轻量级模型组 -->
+                    <el-option-group label="超轻量级 (推荐)">
+                      <el-option value="qwen2.5-0.5b" label="Qwen2.5 0.5B (500MB)">
+                        <div class="model-option">
+                          <span class="model-name">Qwen2.5 0.5B</span>
+                          <div class="model-info">
+                            <span class="model-size">500MB</span>
+                            <span v-if="isModelDownloaded('qwen2.5-0.5b')" class="model-status-dot"></span>
+                          </div>
+                        </div>
+                      </el-option>
+                      <el-option value="smollm2-360m" label="SmolLM2 360M (360MB)">
+                        <div class="model-option">
+                          <span class="model-name">SmolLM2 360M</span>
+                          <div class="model-info">
+                            <span class="model-size">360MB</span>
+                            <span v-if="isModelDownloaded('smollm2-360m')" class="model-status-dot"></span>
+                          </div>
+                        </div>
+                      </el-option>
+                      <el-option value="qwen2-0.5b" label="Qwen2 0.5B (500MB)">
+                        <div class="model-option">
+                          <span class="model-name">Qwen2 0.5B</span>
+                          <div class="model-info">
+                            <span class="model-size">500MB</span>
+                            <span v-if="isModelDownloaded('qwen2-0.5b')" class="model-status-dot"></span>
+                          </div>
+                        </div>
+                      </el-option>
+                    </el-option-group>
+
+                    <!-- 轻量级模型组 -->
+                    <el-option-group label="轻量级">
+                      <el-option value="qwen2.5-1.5b" label="Qwen2.5 1.5B (1.5GB)">
+                        <div class="model-option">
+                          <span class="model-name">Qwen2.5 1.5B</span>
+                          <div class="model-info">
+                            <span class="model-size">1.5GB</span>
+                            <span v-if="isModelDownloaded('qwen2.5-1.5b')" class="model-status-dot"></span>
+                          </div>
+                        </div>
+                      </el-option>
+                      <el-option value="phi-3-mini" label="Phi-3 Mini (2.4GB)">
+                        <div class="model-option">
+                          <span class="model-name">Phi-3 Mini</span>
+                          <div class="model-info">
+                            <span class="model-size">2.4GB</span>
+                            <span v-if="isModelDownloaded('phi-3-mini')" class="model-status-dot"></span>
+                          </div>
+                        </div>
+                      </el-option>
+                    </el-option-group>
+
+
                   </el-select>
                 </div>
               </div>
@@ -328,20 +370,42 @@
               <div class="setting-item">
                 <div class="setting-left">
                   <el-icon class="setting-icon"><Download /></el-icon>
-                  <div class="setting-title">模型状态</div>
+                  <div class="setting-title">
+                    模型状态
+                    <!-- 存储空间警告图标 -->
+                    <el-popover
+                      v-if="storageInfo.availableMB < 1024"
+                      placement="top"
+                      :width="300"
+                      trigger="hover"
+                    >
+                      <template #reference>
+                        <el-icon class="storage-warning-icon" style="margin-left: 8px; color: #E6A23C; cursor: pointer;">
+                          <Warning />
+                        </el-icon>
+                      </template>
+                      <div class="storage-warning-content">
+                        <div class="warning-title">
+                          <el-icon style="color: #E6A23C; margin-right: 4px;"><Warning /></el-icon>
+                          存储空间可能不足
+                        </div>
+                        <div class="warning-description">
+                          可用空间: {{ storageInfo.availableMB }}MB<br>
+                          建议选择轻量级模型或清理缓存
+                        </div>
+                        <div class="warning-actions" style="margin-top: 8px;">
+                          <el-checkbox v-model="skipStorageCheck" size="small">
+                            跳过存储空间检查（强制下载）
+                          </el-checkbox>
+                        </div>
+                      </div>
+                    </el-popover>
+                  </div>
                   <div class="setting-description">当前模型的下载和加载状态</div>
                 </div>
                 <div class="setting-right">
                   <div class="model-status-controls">
-                    <el-tag
-                      :type="getModelStatusType()"
-                      size="small"
-                      class="status-tag"
-                    >
-                      {{ getModelStatusText() }}
-                    </el-tag>
-
-                    <!-- 下载/加载按钮 -->
+                    <!-- 下载按钮 - 显示下载状态和进度 -->
                     <el-button
                       v-if="!isModelReady()"
                       type="primary"
@@ -351,27 +415,32 @@
                       class="download-btn"
                     >
                       <el-icon v-if="!modelDownloading"><Download /></el-icon>
-                      {{ modelDownloading ? '下载中...' : '下载模型' }}
+                      {{ getDownloadButtonText() }}
                     </el-button>
 
+                    <!-- 测试连接按钮 - 模型就绪后显示 -->
                     <el-button
-                      v-else
-                      type="success"
+                      v-if="isModelReady()"
+                      type="primary"
                       size="small"
-                      disabled
+                      :loading="testingWebLLMConnection"
+                      @click="testWebLLMConnection"
+                      class="test-btn"
+                      round
                     >
-                      <el-icon><CircleCheck /></el-icon>
-                      已就绪
+                      <el-icon v-if="!testingWebLLMConnection"><Connection /></el-icon>
+                      {{ getTestButtonText() }}
                     </el-button>
 
-                    <!-- 删除当前模型按钮 -->
+                    <!-- 删除模型按钮 - 模型就绪后显示 -->
                     <el-button
-                      v-if="modelStatus === 'ready'"
+                      v-if="isModelReady()"
                       size="small"
-                      type="warning"
+                      type="danger"
                       plain
                       @click="deleteCurrentModel"
                       style="margin-left: 8px;"
+                      round
                     >
                       <el-icon><Delete /></el-icon>
                       删除模型
@@ -380,25 +449,7 @@
                 </div>
               </div>
 
-              <!-- 下载进度 -->
-              <div v-show="modelDownloading" class="setting-item">
-                <div class="setting-left">
-                  <el-icon class="setting-icon"><Timer /></el-icon>
-                  <div class="setting-title">下载进度</div>
-                  <div class="setting-description">{{ downloadStatusText || '准备下载...' }}</div>
-                </div>
-                <div class="setting-right">
-                  <div class="progress-container">
-                    <!-- 简化的进度条 -->
-                    <el-progress
-                      :percentage="downloadProgress || 0"
-                      :status="downloadProgress >= 100 ? 'success' : ''"
-                      :stroke-width="8"
-                      :show-text="true"
-                    />
-                  </div>
-                </div>
-              </div>
+
 
               <!-- 自动加载 -->
               <div class="setting-item">
@@ -412,57 +463,147 @@
                 </div>
               </div>
 
-              <!-- 存储管理 -->
+              <!-- 存储管理（紧凑版） -->
               <div class="setting-item">
                 <div class="setting-left">
                   <el-icon class="setting-icon"><FolderOpened /></el-icon>
                   <div class="setting-title">存储管理</div>
-                  <div class="setting-description">管理WebLLM模型存储和缓存</div>
+                  <div class="setting-description">管理WebLLM存储数据</div>
                 </div>
                 <div class="setting-right">
-                  <div class="storage-info">
-                    <div class="storage-stats">
-                      <span class="storage-text">已用: {{ storageInfo.usedMB }}MB</span>
-                      <span class="storage-text">可用: {{ storageInfo.availableMB }}MB</span>
-                      <span class="storage-text">使用率: {{ storageInfo.usagePercent }}%</span>
+                  <div class="compact-storage-info">
+                    <!-- 简化的存储概览 -->
+                    <div class="storage-summary">
+                      <el-popover
+                        placement="top"
+                        :width="300"
+                        trigger="hover"
+                        :content="`总存储: ${storageInfo.usedMB}MB / ${storageInfo.totalMB}MB\n使用率: ${storageInfo.usagePercent}%\nWebLLM数据库: ${storageInfo.webllmDatabaseCount || 0}个\nWebLLM缓存: ${storageInfo.webllmCacheCount || 0}个`"
+                      >
+                        <template #reference>
+                          <div class="storage-summary-content">
+                            <span class="summary-text">可用: {{ storageInfo.availableMB }}MB</span>
+                            <span class="summary-divider">|</span>
+                            <span class="summary-text">WebLLM: {{ (storageInfo.webllmDatabaseCount || 0) + (storageInfo.webllmCacheCount || 0) }}项</span>
+                            <el-icon class="info-icon"><InfoFilled /></el-icon>
+                          </div>
+                        </template>
+                        <div class="storage-detail-popover">
+                          <div class="detail-section">
+                            <h4>存储使用情况</h4>
+                            <div class="detail-item">
+                              <span>总存储:</span>
+                              <span>{{ storageInfo.usedMB }}MB / {{ storageInfo.totalMB }}MB</span>
+                            </div>
+                            <div class="detail-item">
+                              <span>可用空间:</span>
+                              <span>{{ storageInfo.availableMB }}MB</span>
+                            </div>
+                            <div class="detail-item">
+                              <span>使用率:</span>
+                              <span>{{ storageInfo.usagePercent }}%</span>
+                            </div>
+                          </div>
+                          <div class="detail-section">
+                            <h4>WebLLM数据</h4>
+                            <div class="detail-item">
+                              <span>数据库:</span>
+                              <span>{{ storageInfo.webllmDatabaseCount || 0 }}个</span>
+                            </div>
+                            <div class="detail-item">
+                              <span>缓存:</span>
+                              <span>{{ storageInfo.webllmCacheCount || 0 }}个</span>
+                            </div>
+                          </div>
+                        </div>
+                      </el-popover>
                     </div>
-                    <div class="storage-actions">
+
+                    <!-- 紧凑的操作按钮 -->
+                    <div class="compact-storage-actions">
                       <el-button
                         size="small"
                         type="info"
-                        plain
                         @click="refreshStorageInfo"
+                        :loading="refreshingStorage"
+                        plain
+                        round
                       >
                         <el-icon><Refresh /></el-icon>
                         刷新
                       </el-button>
-                      <el-button
-                        size="small"
-                        type="warning"
-                        plain
-                        @click="confirmClearModels"
+
+                      <el-popover
+                        placement="bottom"
+                        :width="400"
+                        trigger="click"
+                        v-model:visible="showAnalysisPopover"
                       >
-                        <el-icon><Box /></el-icon>
-                        清理模型
-                      </el-button>
-                      <el-button
-                        size="small"
-                        type="warning"
-                        plain
-                        @click="confirmClearWasm"
-                      >
-                        <el-icon><Cpu /></el-icon>
-                        清理WASM
-                      </el-button>
+                        <template #reference>
+                          <el-button
+                            size="small"
+                            type="primary"
+                            @click="analyzeStorageData"
+                            :loading="analyzingStorage"
+                            round
+                          >
+                            <el-icon><DataAnalysis /></el-icon>
+                            分析
+                          </el-button>
+                        </template>
+                        <div class="analysis-popover">
+                          <div class="popover-header">
+                            <h4>存储分析结果</h4>
+                            <div class="analysis-status">{{ clearingStatus }}</div>
+                          </div>
+                          <div class="analysis-logs" v-if="clearingLogs.length > 0">
+                            <div v-for="(log, index) in clearingLogs" :key="index" class="analysis-log-item">
+                              {{ log }}
+                            </div>
+                          </div>
+                        </div>
+                      </el-popover>
+
                       <el-button
                         size="small"
                         type="danger"
+                        @click="clearWebLLMCache"
+                        :loading="clearingWebLLMCache"
                         plain
-                        @click="confirmClearAllCache"
+                        round
                       >
                         <el-icon><Delete /></el-icon>
-                        清理全部
+                        清理
                       </el-button>
+
+                      <el-popover
+                        placement="bottom"
+                        :width="400"
+                        trigger="click"
+                        v-model:visible="showClearingPopover"
+                      >
+                        <template #reference>
+                          <el-button
+                            size="small"
+                            type="danger"
+                            @click="forceClearAllCacheWithPopover"
+                            :loading="clearingWebLLMCache"
+                          >
+                            强制清理
+                          </el-button>
+                        </template>
+                        <div class="clearing-popover">
+                          <div class="popover-header">
+                            <h4>强制清理进度</h4>
+                            <div class="clearing-status-text">{{ clearingStatus }}</div>
+                          </div>
+                          <div class="clearing-logs-container" v-if="clearingLogs.length > 0">
+                            <div v-for="(log, index) in clearingLogs" :key="index" class="clearing-log-item">
+                              {{ log }}
+                            </div>
+                          </div>
+                        </div>
+                      </el-popover>
                     </div>
                   </div>
                 </div>
@@ -593,13 +734,39 @@
                       />
                       <el-button
                         size="small"
+                        type="primary"
+                        @click="testAiConfig"
+                        :loading="testingAiConfig"
+                        :disabled="settings.aiConfig.cloud.provider !== 'zhipu' || !hasApiKey('zhipu')"
+                        style="margin-left: 8px"
+                        round
+                      >
+                        <el-icon><CircleCheck /></el-icon>
+                        {{ testingAiConfig ? '测试中...' : '测试' }}
+                      </el-button>
+                      <el-button
+                        size="small"
                         type="danger"
                         @click="clearApiKey('zhipu')"
                         :disabled="!hasApiKey('zhipu')"
                         style="margin-left: 8px"
+                        plain
+                        round
                       >
                         <el-icon><Delete /></el-icon>
                         清空
+                      </el-button>
+                      <el-button
+                        size="small"
+                        type="info"
+                        @click="clearCurrentProviderCache('zhipu')"
+                        :disabled="!hasApiKey('zhipu')"
+                        style="margin-left: 8px"
+                        plain
+                        round
+                      >
+                        <el-icon><Refresh /></el-icon>
+                        清除缓存
                       </el-button>
                     </div>
                   </div>
@@ -656,13 +823,39 @@
                       />
                       <el-button
                         size="small"
+                        type="primary"
+                        @click="testAiConfig"
+                        :loading="testingAiConfig"
+                        :disabled="settings.aiConfig.cloud.provider !== 'tongyi' || !hasApiKey('tongyi')"
+                        style="margin-left: 8px"
+                        round
+                      >
+                        <el-icon><CircleCheck /></el-icon>
+                        {{ testingAiConfig ? '测试中...' : '测试' }}
+                      </el-button>
+                      <el-button
+                        size="small"
                         type="danger"
                         @click="clearTongyiApiKey"
                         :disabled="!hasApiKey('tongyi')"
                         style="margin-left: 8px"
+                        plain
+                        round
                       >
                         <el-icon><Delete /></el-icon>
                         清空
+                      </el-button>
+                      <el-button
+                        size="small"
+                        type="info"
+                        @click="clearCurrentProviderCache('tongyi')"
+                        :disabled="!hasApiKey('tongyi')"
+                        style="margin-left: 8px"
+                        plain
+                        round
+                      >
+                        <el-icon><Refresh /></el-icon>
+                        清除缓存
                       </el-button>
                     </div>
                   </div>
@@ -726,13 +919,39 @@
                       />
                       <el-button
                         size="small"
+                        type="primary"
+                        @click="testAiConfig"
+                        :loading="testingAiConfig"
+                        :disabled="settings.aiConfig.cloud.provider !== 'volcengine' || !hasApiKey('volcengine')"
+                        style="margin-left: 8px"
+                        round
+                      >
+                        <el-icon><CircleCheck /></el-icon>
+                        {{ testingAiConfig ? '测试中...' : '测试' }}
+                      </el-button>
+                      <el-button
+                        size="small"
                         type="danger"
                         @click="clearApiKey('volcengine')"
                         :disabled="!hasApiKey('volcengine')"
                         style="margin-left: 8px"
+                        plain
+                        round
                       >
                         <el-icon><Delete /></el-icon>
                         清空
+                      </el-button>
+                      <el-button
+                        size="small"
+                        type="info"
+                        @click="clearCurrentProviderCache('volcengine')"
+                        :disabled="!hasApiKey('volcengine')"
+                        style="margin-left: 8px"
+                        plain
+                        round
+                      >
+                        <el-icon><Refresh /></el-icon>
+                        清除缓存
                       </el-button>
                     </div>
                   </div>
@@ -816,13 +1035,39 @@
                       />
                       <el-button
                         size="small"
+                        type="primary"
+                        @click="testAiConfig"
+                        :loading="testingAiConfig"
+                        :disabled="settings.aiConfig.cloud.provider !== 'deepseek' || !hasApiKey('deepseek')"
+                        style="margin-left: 8px"
+                        round
+                      >
+                        <el-icon><CircleCheck /></el-icon>
+                        {{ testingAiConfig ? '测试中...' : '测试' }}
+                      </el-button>
+                      <el-button
+                        size="small"
                         type="danger"
                         @click="clearApiKey('deepseek')"
                         :disabled="!hasApiKey('deepseek')"
                         style="margin-left: 8px"
+                        plain
+                        round
                       >
                         <el-icon><Delete /></el-icon>
                         清空
+                      </el-button>
+                      <el-button
+                        size="small"
+                        type="info"
+                        @click="clearCurrentProviderCache('deepseek')"
+                        :disabled="!hasApiKey('deepseek')"
+                        style="margin-left: 8px"
+                        plain
+                        round
+                      >
+                        <el-icon><Refresh /></el-icon>
+                        清除缓存
                       </el-button>
                     </div>
                   </div>
@@ -831,189 +1076,9 @@
               </template>
             </div>
 
-            <!-- AI总结功能配置 -->
-            <div v-if="settings.aiConfig.mode === 'cloud'" class="setting-group">
-              <div class="group-title">AI总结功能</div>
-
-              <!-- 加载状态 -->
-              <div v-if="aiConfigLoading" class="ai-summary-skeleton">
-                <el-skeleton animated>
-                  <template #template>
-                    <div v-for="i in 2" :key="i" class="setting-item">
-                      <div class="setting-left">
-                        <el-skeleton-item variant="circle" style="width: 20px; height: 20px;" />
-                        <div style="margin-left: 12px; flex: 1;">
-                          <el-skeleton-item variant="text" style="width: 120px; height: 16px; margin-bottom: 4px;" />
-                          <el-skeleton-item variant="text" style="width: 180px; height: 12px;" />
-                        </div>
-                      </div>
-                      <div class="setting-right">
-                        <el-skeleton-item variant="text" style="width: 300px; height: 60px;" />
-                      </div>
-                    </div>
-                  </template>
-                </el-skeleton>
-              </div>
-
-              <!-- 实际内容 -->
-              <template v-else>
-
-              <!-- 系统级基础Prompt - 自动生成说明 -->
-              <div class="setting-item">
-                <div class="setting-left">
-                  <el-icon class="setting-icon"><Setting /></el-icon>
-                  <div class="setting-title">系统基础Prompt</div>
-                  <div class="setting-description">自动基于宠物档案信息生成个性化prompt</div>
-                </div>
-                <div class="setting-right">
-                  <div class="auto-prompt-info">
-                    <el-tag type="success" size="small">
-                      <el-icon><Check /></el-icon>
-                      自动生成
-                    </el-tag>
-                    <div class="auto-prompt-description">
-                      系统将自动读取当前宠物的档案信息（品种、年龄、性别等）生成个性化的AI分析prompt，无需手动配置。
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- 数据传输优化设置已移至AI分析面板 -->
-              <div class="setting-item">
-                <div class="setting-left">
-                  <el-icon class="setting-icon"><DataAnalysis /></el-icon>
-                  <div class="setting-title">数据传输优化</div>
-                  <div class="setting-description">数据优化配置已移至体重追踪页面的AI分析面板中</div>
-                </div>
-                <div class="setting-right">
-                  <el-tag type="info" size="small">
-                    <el-icon><InfoFilled /></el-icon>
-                    在AI分析时配置
-                  </el-tag>
-                </div>
-              </div>
 
 
 
-              <!-- API Key缓存管理 -->
-              <div class="setting-item">
-                <div class="setting-left">
-                  <el-icon class="setting-icon"><FolderOpened /></el-icon>
-                  <div class="setting-title">API Key缓存管理</div>
-                  <div class="setting-description">管理本地缓存的API密钥</div>
-                </div>
-                <div class="setting-right">
-                  <div class="cache-management">
-                    <el-button
-                      size="small"
-                      type="warning"
-                      @click="clearAllApiKeysCache"
-                      :disabled="!hasAnyApiKey"
-                    >
-                      <el-icon><Delete /></el-icon>
-                      清空所有缓存
-                    </el-button>
-                    <el-button
-                      size="small"
-                      @click="showApiKeyStatus"
-                    >
-                      <el-icon><View /></el-icon>
-                      查看状态
-                    </el-button>
-                  </div>
-                </div>
-              </div>
-
-              <!-- 测试AI配置 -->
-              <div class="setting-item">
-                <div class="setting-left">
-                  <el-icon class="setting-icon"><Connection /></el-icon>
-                  <div class="setting-title">测试配置</div>
-                  <div class="setting-description">测试当前AI配置是否正常工作</div>
-                </div>
-                <div class="setting-right">
-                  <el-button
-                    size="small"
-                    type="primary"
-                    @click="testAiConfig"
-                    :loading="testingAiConfig"
-                  >
-                    <el-icon><CircleCheck /></el-icon>
-                    测试连接
-                  </el-button>
-                </div>
-              </div>
-              </template>
-            </div>
-
-            <!-- 分析偏好设置 -->
-            <div class="setting-group">
-              <div class="group-title">分析偏好</div>
-
-              <!-- 加载状态 -->
-              <div v-if="aiConfigLoading" class="preferences-skeleton">
-                <el-skeleton animated>
-                  <template #template>
-                    <div v-for="i in 4" :key="i" class="setting-item">
-                      <div class="setting-left">
-                        <el-skeleton-item variant="circle" style="width: 20px; height: 20px;" />
-                        <div style="margin-left: 12px; flex: 1;">
-                          <el-skeleton-item variant="text" style="width: 100px; height: 16px; margin-bottom: 4px;" />
-                          <el-skeleton-item variant="text" style="width: 160px; height: 12px;" />
-                        </div>
-                      </div>
-                      <div class="setting-right">
-                        <el-skeleton-item variant="text" style="width: 120px; height: 32px;" />
-                      </div>
-                    </div>
-                  </template>
-                </el-skeleton>
-              </div>
-
-              <!-- 实际内容 -->
-              <template v-else>
-
-              <!-- 分析深度 -->
-              <div class="setting-item">
-                <div class="setting-left">
-                  <el-icon class="setting-icon"><TrendCharts /></el-icon>
-                  <div class="setting-title">分析深度</div>
-                  <div class="setting-description">选择AI分析的详细程度</div>
-                </div>
-                <div class="setting-right">
-                  <el-select v-model="settings.aiConfig.preferences.analysisDepth" size="small" style="width: 120px">
-                    <el-option value="basic" label="基础" />
-                    <el-option value="standard" label="标准" />
-                    <el-option value="comprehensive" label="全面" />
-                  </el-select>
-                </div>
-              </div>
-
-              <!-- 品种特异性分析 -->
-              <div class="setting-item">
-                <div class="setting-left">
-                  <el-icon class="setting-icon"><Star /></el-icon>
-                  <div class="setting-title">品种特异性分析</div>
-                  <div class="setting-description">基于宠物品种提供专业建议</div>
-                </div>
-                <div class="setting-right">
-                  <el-switch v-model="settings.aiConfig.preferences.includeBreedSpecific" />
-                </div>
-              </div>
-
-              <!-- 隐私模式 -->
-              <div class="setting-item">
-                <div class="setting-left">
-                  <el-icon class="setting-icon"><Lock /></el-icon>
-                  <div class="setting-title">隐私优先</div>
-                  <div class="setting-description">优先使用本地AI，保护数据隐私</div>
-                </div>
-                <div class="setting-right">
-                  <el-switch v-model="settings.aiConfig.preferences.privacyMode" />
-                </div>
-              </div>
-              </template>
-            </div>
           </div>
         </el-card>
 
@@ -1034,9 +1099,52 @@
       </el-form>
       <template #footer>
         <span class="dialog-footer">
-          <el-button @click="showChangePasswordDialog = false">取消</el-button>
-          <el-button type="primary" @click="handleChangePassword">确认修改</el-button>
+          <el-button @click="showChangePasswordDialog = false" round>取消</el-button>
+          <el-button type="primary" @click="handleChangePassword" round>确认修改</el-button>
         </span>
+      </template>
+    </el-dialog>
+
+    <!-- Prompt预览对话框 -->
+    <el-dialog
+      v-model="showPromptDialog"
+      title="基础Prompt预览"
+      width="800px"
+      :close-on-click-modal="false"
+    >
+      <div v-if="promptPreview" class="prompt-preview-content">
+        <div class="prompt-section">
+          <h4 class="prompt-section-title">
+            <el-icon><Setting /></el-icon>
+            系统Prompt (基于宠物档案)
+          </h4>
+          <div class="prompt-text">{{ promptPreview.systemPrompt }}</div>
+        </div>
+
+        <div class="prompt-section">
+          <h4 class="prompt-section-title">
+            <el-icon><Message /></el-icon>
+            用户Prompt (示例)
+          </h4>
+          <div class="prompt-text">{{ promptPreview.userPrompt }}</div>
+        </div>
+
+        <div class="prompt-stats">
+          <el-tag type="info">总长度: {{ promptPreview.combinedLength }} 字符</el-tag>
+          <el-tag type="success" style="margin-left: 8px">
+            基于宠物: {{ promptPreview.petName || '未知' }}
+          </el-tag>
+        </div>
+      </div>
+
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button @click="showPromptDialog = false" round>关闭</el-button>
+          <el-button type="primary" @click="copyPromptToClipboard" round>
+            <el-icon><CopyDocument /></el-icon>
+            复制系统Prompt
+          </el-button>
+        </div>
       </template>
     </el-dialog>
 
@@ -1045,12 +1153,12 @@
 
 <script setup>
 import { ref, computed, inject, onMounted, watch, nextTick } from 'vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { ElMessage, ElMessageBox, ElLoading } from 'element-plus';
 import {
   Lock, Setting, Calendar, Sunny, Bell, User, Message,
   CircleCheck, Edit, Grid, Platform, DataAnalysis, Cpu,
   Link, Box, Download, Key, TrendCharts, Star, Timer,
-  ArrowDown, Refresh, View, Delete, FolderOpened, EditPen, Connection, Check, InfoFilled
+  ArrowDown, Refresh, View, Delete, FolderOpened, EditPen, Connection, Check, InfoFilled, Tools, Search, CopyDocument, Warning
 } from '@element-plus/icons-vue';
 import PageHeaderBar from '@/components/common/PageHeaderBar.vue';
 import {
@@ -1088,13 +1196,45 @@ const modelDownloading = ref(false);
 const downloadProgress = ref(0);
 const downloadStatusText = ref('');
 
-// 存储信息
+// 存储信息（增强版）
 const storageInfo = ref({
   usedMB: 0,
   quotaMB: 0,
   availableMB: 0,
-  usagePercent: 0
+  usagePercent: 0,
+  webllmUsed: 0,
+  webllmUsedMB: 0,
+  webllmModels: [],
+  webllmDatabases: [],
+  webllmCaches: [],
+  indexedDBDatabases: [],
+  cacheStorages: [],
+  webllmDatabaseCount: 0,
+  webllmCacheCount: 0
 });
+
+const refreshingStorage = ref(false);
+const clearingWebLLMCache = ref(false);
+const diagnosing = ref(false);
+const fixingStorage = ref(false);
+
+// 清理日志和状态
+const clearingLogs = ref([]);
+const clearingStatus = ref('');
+const showClearingLogs = ref(false);
+const analyzingStorage = ref(false);
+
+// 弹出框控制
+const showAnalysisPopover = ref(false);
+const showClearingPopover = ref(false);
+
+// WebLLM模型下载状态跟踪
+const downloadedModels = ref(new Set());
+
+// Prompt生成预览
+const promptGenerating = ref(false);
+const showPromptDialog = ref(false);
+const promptPreview = ref(null);
 
 // 页面加载状态
 const loading = ref(true);
@@ -1103,6 +1243,13 @@ const aiConfigLoading = ref(true);
 
 // AI配置测试状态
 const testingAiConfig = ref(false);
+
+// WebLLM测试状态
+const testingWebLLMConnection = ref(false);
+const webllmTestStatus = ref(''); // 测试状态文本
+
+// 存储空间检查选项
+const skipStorageCheck = ref(false);
 
 // API Key状态
 const apiKeyStatus = ref({});
@@ -1116,6 +1263,15 @@ const hasAnyApiKey = computed(() => {
 // 排序后的provider列表
 const sortedProviders = computed(() => {
   return getSortedProviders();
+});
+
+// 当前宠物信息
+const currentPetInfo = computed(() => {
+  if (!globalSettings.currentPetId) {
+    return null;
+  }
+
+  return globalSettings.pets?.find(pet => pet.id === globalSettings.currentPetId) || null;
 });
 
 // Provider选择变化处理
@@ -1224,6 +1380,385 @@ const confirmClearWasm = async () => {
   }
 };
 
+// 清理WebLLM缓存（不删除全部）
+const clearWebLLMCache = async () => {
+  clearingWebLLMCache.value = true;
+  try {
+    await ElMessageBox.confirm(
+      '这将清理WebLLM相关的缓存数据，可能有助于解决下载问题。\n\n清理后需要重新下载模型。\n\n确定要继续吗？',
+      '清理WebLLM缓存',
+      {
+        confirmButtonText: '确定清理',
+        cancelButtonText: '取消',
+        type: 'warning'
+      }
+    );
+
+    const { WebLLMService } = await import('@/services/webllmService');
+
+    // 创建WebLLM服务实例来调用实例方法
+    const webllmService = new WebLLMService();
+    await webllmService.clearModelCache();
+
+    ElMessage.success('WebLLM缓存已清理！');
+
+    // 重置模型状态
+    modelStatus.value = 'not_downloaded';
+
+    // 清理下载状态
+    downloadedModels.value.clear();
+    localStorage.removeItem('webllm_downloaded_models');
+
+    // 刷新存储信息
+    await refreshStorageInfo();
+  } catch (error) {
+    if (error !== 'cancel') {
+      console.error('清理WebLLM缓存失败:', error);
+      ElMessage.error('清理缓存失败: ' + error.message);
+    }
+  } finally {
+    clearingWebLLMCache.value = false;
+  }
+};
+
+// 强制清理所有缓存（基于storage-explorer.html）
+const forceClearAllCache = async () => {
+  try {
+    await ElMessageBox.confirm(
+      '💥 这将强制清理所有可能的WebLLM缓存！\n\n包括所有包含model、cache、wasm等关键词的缓存。\n\n确定要继续吗？',
+      '强制清理所有缓存',
+      {
+        confirmButtonText: '强制清理',
+        cancelButtonText: '取消',
+        type: 'warning'
+      }
+    );
+
+    clearingWebLLMCache.value = true;
+    clearingLogs.value = [];
+    showClearingLogs.value = true;
+    clearingStatus.value = '正在强制清理所有缓存...';
+
+    let totalCleared = 0;
+
+    // 1. 清理所有可疑的Cache Storage
+    clearingLogs.value.push('🧹 清理Cache Storage...');
+    if ('caches' in window) {
+      const cacheNames = await caches.keys();
+      for (const cacheName of cacheNames) {
+        const lowerName = cacheName.toLowerCase();
+        if (lowerName.includes('webllm') ||
+            lowerName.includes('mlc') ||
+            lowerName.includes('tvmjs') ||
+            lowerName.includes('wasm') ||
+            lowerName.includes('model') ||
+            lowerName.includes('config') ||
+            lowerName.includes('cache')) {
+          clearingLogs.value.push(`🗑️ 删除缓存: ${cacheName}`);
+          try {
+            await caches.delete(cacheName);
+            totalCleared++;
+          } catch (error) {
+            clearingLogs.value.push(`⚠️ 删除缓存 ${cacheName} 失败: ${error.message}`);
+          }
+        }
+      }
+    }
+
+    // 2. 清理所有可疑的IndexedDB
+    clearingLogs.value.push('🧹 清理IndexedDB...');
+    if ('indexedDB' in window) {
+      const databases = await indexedDB.databases();
+      for (const db of databases) {
+        if (db.name) {
+          const lowerName = db.name.toLowerCase();
+          if (lowerName.includes('webllm') ||
+              lowerName.includes('mlc') ||
+              lowerName.includes('tvmjs') ||
+              lowerName.includes('wasm') ||
+              lowerName.includes('model') ||
+              lowerName.includes('cache')) {
+            clearingLogs.value.push(`🗑️ 删除数据库: ${db.name}`);
+            try {
+              indexedDB.deleteDatabase(db.name);
+              totalCleared++;
+            } catch (error) {
+              clearingLogs.value.push(`⚠️ 删除 ${db.name} 失败: ${error.message}`);
+            }
+          }
+        }
+      }
+    }
+
+    // 3. 清理LocalStorage
+    clearingLogs.value.push('🧹 清理LocalStorage...');
+    const keysToRemove = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key) {
+        const lowerKey = key.toLowerCase();
+        if (lowerKey.includes('webllm') ||
+            lowerKey.includes('mlc') ||
+            lowerKey.includes('tvmjs')) {
+          keysToRemove.push(key);
+        }
+      }
+    }
+
+    for (const key of keysToRemove) {
+      clearingLogs.value.push(`🗑️ 删除LocalStorage: ${key}`);
+      localStorage.removeItem(key);
+      totalCleared++;
+    }
+
+    clearingLogs.value.push(`✅ 强制清理完成，共清理 ${totalCleared} 项`);
+    clearingStatus.value = '✅ 强制清理成功';
+    ElMessage.success('强制清理成功！');
+
+    // 重置模型状态
+    modelStatus.value = 'not_downloaded';
+
+    // 清理下载状态
+    downloadedModels.value.clear();
+    localStorage.removeItem('webllm_downloaded_models');
+
+    // 刷新存储信息
+    await refreshStorageInfo();
+
+  } catch (error) {
+    if (error !== 'cancel') {
+      console.error('强制清理失败:', error);
+      clearingStatus.value = '❌ 强制清理失败: ' + error.message;
+      clearingLogs.value.push('❌ 强制清理失败: ' + error.message);
+      ElMessage.error('强制清理失败: ' + error.message);
+    }
+  } finally {
+    clearingWebLLMCache.value = false;
+  }
+};
+
+// 带弹出框的强制清理
+const forceClearAllCacheWithPopover = async () => {
+  showClearingPopover.value = true;
+  await forceClearAllCache();
+};
+
+// 检查模型是否已下载
+const isModelDownloaded = (modelKey) => {
+  return downloadedModels.value.has(modelKey);
+};
+
+// WebLLM模型选择变化处理
+const onWebLLMModelChange = (modelKey) => {
+  console.log('WebLLM模型选择变化:', modelKey);
+  // 保存到localStorage
+  localStorage.setItem('webllm_selected_model', modelKey);
+};
+
+// 加载WebLLM本地数据
+const loadWebLLMLocalData = () => {
+  try {
+    // 加载已下载的模型列表
+    const savedDownloadedModels = localStorage.getItem('webllm_downloaded_models');
+    if (savedDownloadedModels) {
+      const modelsArray = JSON.parse(savedDownloadedModels);
+      downloadedModels.value = new Set(modelsArray);
+      console.log('已加载下载的模型列表:', modelsArray);
+    }
+
+    // 加载上次选择的模型
+    const savedSelectedModel = localStorage.getItem('webllm_selected_model');
+    if (savedSelectedModel && settings.aiConfig.webllm.model !== savedSelectedModel) {
+      settings.aiConfig.webllm.model = savedSelectedModel;
+      console.log('已恢复选择的模型:', savedSelectedModel);
+    }
+  } catch (error) {
+    console.error('加载WebLLM本地数据失败:', error);
+  }
+};
+
+// 生成Prompt预览
+const generatePromptPreview = async () => {
+  promptGenerating.value = true;
+
+  try {
+    // 动态导入PetAnalysisPromptGenerator
+    const { PetAnalysisPromptGenerator } = await import('@/utils/petAnalysisPrompts');
+
+    let systemPrompt;
+    let petName = '未选择宠物';
+
+    if (currentPetInfo.value) {
+      // 有宠物信息时生成个性化prompt
+      systemPrompt = PetAnalysisPromptGenerator.generatePetProfileSystemPrompt(currentPetInfo.value);
+      petName = currentPetInfo.value.name;
+    } else {
+      // 没有宠物信息时生成通用prompt
+      systemPrompt = `你是一位专业的宠物健康顾问和营养师，具有丰富的宠物护理经验。
+
+请基于提供的宠物信息和数据，提供专业、准确、实用的健康分析和建议。
+
+分析要求：
+1. 基于科学的宠物营养学和兽医学知识
+2. 考虑不同品种、年龄、体型的特殊需求
+3. 提供具体可行的建议和改善方案
+4. 如有健康风险，及时提醒就医
+
+请以专业但易懂的方式回答，帮助宠物主人更好地照顾他们的宠物。`;
+
+      ElMessage.info('当前未选择宠物，生成通用系统Prompt');
+    }
+
+    promptPreview.value = {
+      systemPrompt,
+      userPrompt: '这是一个示例用户prompt，实际使用时会根据具体的分析需求（如体重分析、健康评估等）生成相应的用户prompt。',
+      combinedLength: systemPrompt.length + 150,
+      petName
+    };
+
+    showPromptDialog.value = true;
+    ElMessage.success(`Prompt生成成功，长度: ${promptPreview.value.combinedLength}字符`);
+  } catch (error) {
+    console.error('Prompt生成失败:', error);
+    ElMessage.error(`Prompt生成失败: ${error.message}`);
+  } finally {
+    promptGenerating.value = false;
+  }
+};
+
+// 复制Prompt到剪贴板
+const copyPromptToClipboard = async () => {
+  if (!promptPreview.value) return;
+
+  try {
+    await navigator.clipboard.writeText(promptPreview.value.systemPrompt);
+    ElMessage.success('系统Prompt已复制到剪贴板');
+  } catch (error) {
+    console.error('复制失败:', error);
+    ElMessage.error('复制失败，请手动复制');
+  }
+};
+
+// 分析存储数据
+const analyzeStorageData = async () => {
+  analyzingStorage.value = true;
+  clearingLogs.value = [];
+  showAnalysisPopover.value = true;
+  clearingStatus.value = '正在分析存储数据...';
+
+  try {
+    // 分析IndexedDB
+    clearingLogs.value.push('🔍 分析IndexedDB数据库...');
+    const databases = await indexedDB.databases();
+    clearingLogs.value.push(`📊 找到 ${databases.length} 个数据库：`);
+
+    let webllmDbCount = 0;
+    for (const db of databases) {
+      const isWebLLM = db.name && (
+        db.name.includes('webllm') ||
+        db.name.includes('mlc') ||
+        db.name.includes('tvmjs')
+      );
+
+      if (isWebLLM) {
+        webllmDbCount++;
+        clearingLogs.value.push(`🎯 ${db.name} (版本: ${db.version || 'unknown'})`);
+      } else {
+        clearingLogs.value.push(`📁 ${db.name} (版本: ${db.version || 'unknown'})`);
+      }
+    }
+
+    // 分析Cache Storage
+    clearingLogs.value.push('🔍 分析Cache Storage...');
+    const cacheNames = await caches.keys();
+    clearingLogs.value.push(`📊 找到 ${cacheNames.length} 个缓存：`);
+
+    let webllmCacheCount = 0;
+    for (const cacheName of cacheNames) {
+      const isWebLLM = cacheName.includes('webllm') ||
+                     cacheName.includes('mlc') ||
+                     cacheName.includes('tvmjs');
+
+      if (isWebLLM) {
+        webllmCacheCount++;
+        clearingLogs.value.push(`🎯 ${cacheName}`);
+      } else {
+        clearingLogs.value.push(`📁 ${cacheName}`);
+      }
+    }
+
+    clearingLogs.value.push(`✅ 分析完成: 找到 ${webllmDbCount} 个WebLLM数据库, ${webllmCacheCount} 个WebLLM缓存`);
+    clearingStatus.value = '✅ 分析完成';
+
+  } catch (error) {
+    console.error('分析存储数据失败:', error);
+    clearingStatus.value = '❌ 分析失败: ' + error.message;
+    clearingLogs.value.push('❌ 分析失败: ' + error.message);
+  } finally {
+    analyzingStorage.value = false;
+  }
+};
+
+// 存储诊断
+const diagnoseStorage = async () => {
+  diagnosing.value = true;
+  try {
+    const { WebLLMService } = await import('@/services/webllmService');
+
+    // 获取详细的存储信息
+    const usage = await WebLLMService.getStorageUsage();
+
+    // 检查浏览器兼容性
+    const compatibility = await WebLLMService.checkDeviceCompatibility();
+
+    // 生成诊断报告
+    let report = '📊 存储诊断报告\n\n';
+
+    // 基本信息
+    report += `🔧 浏览器兼容性:\n`;
+    report += `  WebGPU: ${compatibility.webgpu ? '✅ 支持' : '❌ 不支持'}\n`;
+    report += `  SharedArrayBuffer: ${compatibility.sharedArrayBuffer ? '✅ 支持' : '❌ 不支持'}\n`;
+    report += `  总体兼容: ${compatibility.compatible ? '✅ 兼容' : '❌ 不兼容'}\n\n`;
+
+    // 存储信息
+    report += `💾 存储空间:\n`;
+    report += `  总配额: ${usage.quotaMB}MB\n`;
+    report += `  已使用: ${usage.usedMB}MB\n`;
+    report += `  可用空间: ${usage.availableMB}MB\n`;
+    report += `  使用率: ${usage.usagePercent}%\n\n`;
+
+    // WebLLM特定存储
+    report += `🤖 WebLLM存储:\n`;
+    report += `  WebLLM使用: ${usage.webllmUsedMB}MB\n`;
+    report += `  已缓存模型: ${usage.webllmModels?.filter(m => m.cached).length || 0}个\n`;
+    report += `  数据库数量: ${usage.webllmDatabases?.length || 0}个\n\n`;
+
+    // 建议
+    report += `💡 建议:\n`;
+    if (usage.availableMB < 2048) {
+      report += `  ⚠️ 可用空间不足，建议清理浏览器缓存或释放磁盘空间\n`;
+    }
+    if (!compatibility.compatible) {
+      report += `  ⚠️ 浏览器不兼容WebLLM，请使用Chrome/Edge等支持WebGPU的浏览器\n`;
+    }
+    if (usage.availableMB >= 2048 && compatibility.compatible) {
+      report += `  ✅ 存储和兼容性检查通过，可以正常使用WebLLM\n`;
+    }
+
+    // 显示诊断结果
+    await ElMessageBox.alert(report, '存储诊断报告', {
+      confirmButtonText: '确定',
+      type: 'info'
+    });
+
+  } catch (error) {
+    console.error('存储诊断失败:', error);
+    ElMessage.error('存储诊断失败: ' + error.message);
+  } finally {
+    diagnosing.value = false;
+  }
+};
+
 // 确认清除全部缓存
 const confirmClearAllCache = async () => {
   try {
@@ -1258,18 +1793,198 @@ const confirmClearAllCache = async () => {
   }
 };
 
-// 刷新存储信息
-const refreshStorageInfo = async () => {
+// 一键释放存储空间
+const quickFixStorage = async () => {
+  fixingStorage.value = true;
   try {
     const { WebLLMService } = await import('@/services/webllmService');
-    const usage = await WebLLMService.getStorageUsage();
-    storageInfo.value = usage;
+
+    // 显示进度提示
+    const loadingInstance = ElLoading.service({
+      lock: true,
+      text: '正在释放存储空间...',
+      background: 'rgba(0, 0, 0, 0.7)'
+    });
+
+    try {
+      // 1. 清理WebLLM缓存
+      const webllmService = new WebLLMService();
+      await webllmService.clearModelCache();
+      loadingInstance.text = '清理WebLLM缓存完成，继续清理其他缓存...';
+
+      // 2. 清理浏览器缓存
+      if ('caches' in window) {
+        const cacheNames = await caches.keys();
+        for (const cacheName of cacheNames) {
+          await caches.delete(cacheName);
+        }
+      }
+      loadingInstance.text = '清理浏览器缓存完成，检查存储空间...';
+
+      // 3. 刷新存储信息
+      await refreshStorageInfo();
+
+      loadingInstance.close();
+
+      // 检查释放效果
+      if (storageInfo.value.availableMB >= 2048) {
+        ElMessage.success(`✅ 存储空间释放成功！可用空间: ${storageInfo.value.availableMB}MB`);
+      } else {
+        ElMessage.warning(`⚠️ 已释放部分空间，当前可用: ${storageInfo.value.availableMB}MB，建议选择轻量级模型`);
+      }
+
+    } catch (error) {
+      loadingInstance.close();
+      throw error;
+    }
+
+  } catch (error) {
+    console.error('释放存储空间失败:', error);
+    ElMessage.error('释放存储空间失败: ' + error.message);
+  } finally {
+    fixingStorage.value = false;
+  }
+};
+
+// 显示轻量模型推荐
+const showLightModelRecommendation = async () => {
+  try {
+    const { getRecommendedLightModels } = await import('@/services/webllmService');
+    const lightModels = getRecommendedLightModels();
+
+    let message = '🎯 推荐轻量级模型（适合当前存储空间）:\n\n';
+
+    lightModels.forEach((model, index) => {
+      message += `${index + 1}. ${model.key.toUpperCase()}\n`;
+      message += `   大小: ${model.size}\n`;
+      message += `   描述: ${model.description}\n\n`;
+    });
+
+    message += '💡 这些模型虽然体积小，但对于宠物数据分析完全够用！';
+
+    const result = await ElMessageBox.confirm(
+      message,
+      '轻量级模型推荐',
+      {
+        confirmButtonText: '选择第一个推荐模型',
+        cancelButtonText: '我知道了',
+        type: 'info'
+      }
+    );
+
+    // 如果用户选择应用推荐模型
+    if (result === 'confirm' && lightModels.length > 0) {
+      settings.aiConfig.webllm.model = lightModels[0].key;
+      await saveSettings();
+      ElMessage.success(`已切换到推荐模型: ${lightModels[0].key.toUpperCase()}`);
+    }
+
+  } catch (error) {
+    if (error !== 'cancel') {
+      console.error('显示模型推荐失败:', error);
+      ElMessage.error('显示模型推荐失败: ' + error.message);
+    }
+  }
+};
+
+// 增强的存储信息检查（基于storage-explorer.html）
+const refreshStorageInfo = async () => {
+  refreshingStorage.value = true;
+  try {
+    // 1. 基础存储信息
+    const estimate = await navigator.storage.estimate();
+    const usedMB = Math.round((estimate.usage || 0) / 1024 / 1024);
+    const quotaMB = Math.round((estimate.quota || 0) / 1024 / 1024);
+    const availableMB = quotaMB - usedMB;
+    const usagePercent = Math.round((usedMB / quotaMB) * 100);
+
+    // 2. 分析IndexedDB数据库
+    let indexedDBDatabases = [];
+    let webllmDatabaseCount = 0;
+    try {
+      const databases = await indexedDB.databases();
+      for (const db of databases) {
+        const isWebLLM = db.name && (
+          db.name.includes('webllm') ||
+          db.name.includes('mlc') ||
+          db.name.includes('tvmjs')
+        );
+
+        indexedDBDatabases.push({
+          name: db.name,
+          version: db.version || 'unknown',
+          isWebLLM
+        });
+
+        if (isWebLLM) {
+          webllmDatabaseCount++;
+        }
+      }
+    } catch (err) {
+      console.warn('无法获取IndexedDB信息:', err);
+    }
+
+    // 3. 分析Cache Storage
+    let cacheStorages = [];
+    let webllmCacheCount = 0;
+    try {
+      const cacheNames = await caches.keys();
+      for (const cacheName of cacheNames) {
+        const isWebLLM = cacheName.includes('webllm') ||
+                        cacheName.includes('mlc') ||
+                        cacheName.includes('tvmjs');
+
+        cacheStorages.push({
+          name: cacheName,
+          isWebLLM
+        });
+
+        if (isWebLLM) {
+          webllmCacheCount++;
+        }
+      }
+    } catch (err) {
+      console.warn('无法获取Cache Storage信息:', err);
+    }
+
+    // 更新存储信息
+    storageInfo.value = {
+      usedMB,
+      totalMB: quotaMB,
+      availableMB,
+      usagePercent,
+      webllmUsedMB: 0, // 保持兼容性
+      webllmModels: [], // 保持兼容性
+      webllmDatabases: indexedDBDatabases.filter(db => db.isWebLLM),
+      webllmCaches: cacheStorages.filter(cache => cache.isWebLLM),
+      indexedDBDatabases,
+      cacheStorages,
+      webllmDatabaseCount,
+      webllmCacheCount
+    };
+
+    console.log('存储信息更新:', {
+      总存储: `${usedMB}MB / ${quotaMB}MB`,
+      WebLLM数据库: webllmDatabaseCount,
+      WebLLM缓存: webllmCacheCount,
+      总数据库: indexedDBDatabases.length,
+      总缓存: cacheStorages.length
+    });
+
   } catch (error) {
     console.error('获取存储信息失败:', error);
+    ElMessage.error('获取存储信息失败: ' + error.message);
+  } finally {
+    refreshingStorage.value = false;
   }
 };
 
 const modelStatus = ref('not_downloaded'); // 'not_downloaded' | 'downloading' | 'ready' | 'error'
+
+// 计算已缓存的模型数量
+const cachedModelsCount = computed(() => {
+  return storageInfo.value.webllmModels?.filter(model => model.cached).length || 0;
+});
 
 const userEmail = computed(() => user.value?.email || '未登录');
 
@@ -1390,6 +2105,38 @@ const isModelReady = () => {
   return modelStatus.value === 'ready';
 };
 
+// 获取下载按钮文本 - 显示详细进度
+const getDownloadButtonText = () => {
+  if (modelDownloading.value) {
+    const statusText = downloadStatusText.value;
+
+    if (statusText) {
+      // 状态文本已经包含了进度信息，直接显示
+      return statusText;
+    } else {
+      // 如果没有状态文本，显示基本的下载状态
+      const progress = Math.round((downloadProgress.value || 0) * 100) / 100;
+      if (progress > 0) {
+        return `下载中... ${progress}%`;
+      }
+      return '下载中...';
+    }
+  }
+
+  switch (modelStatus.value) {
+    case 'error': return '重新下载';
+    default: return '下载模型';
+  }
+};
+
+// 获取测试按钮文本
+const getTestButtonText = () => {
+  if (testingWebLLMConnection.value) {
+    return webllmTestStatus.value || '测试中...';
+  }
+  return '测试连接';
+};
+
 const downloadModel = async () => {
   if (modelDownloading.value) return;
 
@@ -1426,12 +2173,19 @@ const downloadModel = async () => {
 
     // 初始化WebLLM服务（这会触发模型下载）
     await webllmService.initialize({
-      model: settings.aiConfig.webllm.model
+      model: settings.aiConfig.webllm.model,
+      skipStorageCheck: skipStorageCheck.value
     });
 
     modelStatus.value = 'ready';
     downloadProgress.value = 100;
     downloadStatusText.value = '模型下载完成';
+
+    // 将模型标记为已下载
+    downloadedModels.value.add(settings.aiConfig.webllm.model);
+    // 保存到localStorage
+    const downloadedModelsArray = Array.from(downloadedModels.value);
+    localStorage.setItem('webllm_downloaded_models', JSON.stringify(downloadedModelsArray));
 
     ElMessage.success('AI模型下载完成！');
 
@@ -1461,10 +2215,80 @@ const checkModelStatus = async () => {
     const currentModel = settings.aiConfig.webllm.model;
     const isReady = await WebLLMService.isReady(currentModel);
     modelStatus.value = isReady ? 'ready' : 'not_downloaded';
-    console.log(`模型 ${currentModel} 状态:`, modelStatus.value);
+
+    // 如果模型已准备好，将其添加到已下载列表
+    if (isReady) {
+      downloadedModels.value.add(currentModel);
+      // 保存到localStorage
+      const downloadedModelsArray = Array.from(downloadedModels.value);
+      localStorage.setItem('webllm_downloaded_models', JSON.stringify(downloadedModelsArray));
+    }
+
+    // 模型状态检查完成
   } catch (error) {
     console.error('检查模型状态失败:', error);
     modelStatus.value = 'not_downloaded';
+  }
+};
+
+// WebLLM连接测试
+const testWebLLMConnection = async () => {
+  if (testingWebLLMConnection.value) return;
+
+  testingWebLLMConnection.value = true;
+  webllmTestStatus.value = '初始化测试...';
+
+  try {
+    // 步骤1: 导入WebLLM服务
+    webllmTestStatus.value = '导入WebLLM服务...';
+    const { WebLLMService } = await import('@/services/webllmService');
+
+    // 步骤2: 检查设备兼容性
+    webllmTestStatus.value = '检查设备兼容性...';
+    const compatibility = await WebLLMService.checkDeviceCompatibility();
+    if (!compatibility.compatible) {
+      throw new Error(`设备不兼容: ${compatibility.webgpuReason}`);
+    }
+
+    // 步骤3: 创建WebLLM服务实例
+    webllmTestStatus.value = '创建服务实例...';
+    const webllmService = new WebLLMService();
+
+    // 步骤4: 初始化服务和加载模型
+    webllmTestStatus.value = 'WebLLM引擎创建和模型加载...';
+    await webllmService.initialize({
+      model: settings.aiConfig.webllm.model
+    });
+
+    // 步骤5: 发送测试消息
+    webllmTestStatus.value = '发送测试消息...';
+    const response = await webllmService.chatCompletion([
+      { role: 'user', content: '你好，请回复"测试成功"' }
+    ], {
+      temperature: 0.1,
+      max_tokens: 20
+    });
+
+    // 步骤6: 验证响应
+    webllmTestStatus.value = '验证响应...';
+    if (response && response.choices && response.choices[0]?.message?.content) {
+      webllmTestStatus.value = '测试成功！';
+      ElMessage.success('WebLLM连接测试成功！模型响应正常');
+      console.log('WebLLM测试响应:', response.choices[0].message.content);
+    } else {
+      throw new Error('模型无响应或响应格式错误');
+    }
+
+  } catch (error) {
+    console.error('WebLLM连接测试失败:', error);
+    webllmTestStatus.value = '测试失败';
+    ElMessage.error(`WebLLM连接测试失败: ${error.message}`);
+  } finally {
+    // 延迟重置状态，让用户看到最终状态
+    setTimeout(() => {
+      testingWebLLMConnection.value = false;
+      webllmTestStatus.value = '';
+    }, 2000);
   }
 };
 
@@ -1549,6 +2373,29 @@ const clearTongyiApiKey = async () => {
   } catch (error) {
     if (error !== 'cancel') {
       ElMessage.error(`清空API Key失败: ${error.message}`);
+    }
+  }
+};
+
+// 清除当前服务商的缓存
+const clearCurrentProviderCache = async (provider) => {
+  try {
+    await ElMessageBox.confirm(
+      `确定要清除 ${provider} 的API Key缓存吗？`,
+      '确认清除缓存',
+      {
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
+        type: 'warning'
+      }
+    );
+
+    removeApiKeyFromStorage(provider);
+    refreshApiKeyStatus();
+    ElMessage.success(`${provider} API Key缓存已清除`);
+  } catch (error) {
+    if (error !== 'cancel') {
+      ElMessage.error(`清除缓存失败: ${error.message}`);
     }
   }
 };
@@ -1667,24 +2514,29 @@ onMounted(async () => {
 
     // 加载基础设置
     await loadSettings();
-    console.log('设置加载完成:', settings);
+
+    // 加载WebLLM相关的本地存储数据
+    loadWebLLMLocalData();
 
     // 基础设置和首页设置加载完成
     settingsLoading.value = false;
 
-    // 强制重新加载API密钥
-    await loadApiKeysFromStorage();
-    console.log('API密钥重新加载完成');
+    // 延迟加载非关键数据
+    nextTick(async () => {
+      try {
+        // 强制重新加载API密钥
+        await loadApiKeysFromStorage();
 
-    // 加载API Key状态
-    refreshApiKeyStatus();
+        // 加载API Key状态
+        refreshApiKeyStatus();
 
-    // AI配置加载完成
-    aiConfigLoading.value = false;
-
-    // 验证API密钥状态
-    const activeProviders = ['zhipu', 'tongyi', 'volcengine', 'deepseek'];
-    console.log('API密钥状态验证完成');
+        // AI配置加载完成
+        aiConfigLoading.value = false;
+      } catch (error) {
+        console.error('延迟数据加载失败:', error);
+        aiConfigLoading.value = false;
+      }
+    });
 
     // 检查AI模型状态
     if (settings.aiConfig.mode === 'webllm') {
@@ -1830,8 +2682,17 @@ onMounted(async () => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 16px 0;
+  padding: 16px;
   border-bottom: 1px solid #f0f0f0;
+  transition: all 0.3s ease;
+  border-radius: 8px;
+  margin: 0 -16px 8px -16px;
+}
+
+.setting-item:hover {
+  background-color: var(--el-fill-color-extra-light);
+  transform: translateY(-1px);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
 }
 
 .setting-item:last-child {
@@ -1919,11 +2780,235 @@ onMounted(async () => {
   }
 }
 
-/* 存储管理样式 */
+/* 紧凑的存储管理样式 */
+.compact-storage-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 280px;
+}
+
+.storage-summary {
+  flex: 1;
+}
+
+.storage-summary-content {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: var(--el-fill-color-lighter);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.storage-summary-content:hover {
+  background: var(--el-fill-color-light);
+}
+
+.summary-text {
+  font-size: 12px;
+  color: var(--el-text-color-primary);
+  font-weight: 500;
+}
+
+.summary-divider {
+  color: var(--el-text-color-placeholder);
+  font-size: 12px;
+}
+
+.info-icon {
+  font-size: 14px;
+  color: var(--el-color-info);
+}
+
+.compact-storage-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.compact-storage-actions .el-button {
+  min-width: 60px;
+  padding: 4px 12px;
+}
+
+/* 弹出框样式 */
+.storage-detail-popover {
+  padding: 0;
+}
+
+.detail-section {
+  margin-bottom: 16px;
+}
+
+.detail-section:last-child {
+  margin-bottom: 0;
+}
+
+.detail-section h4 {
+  margin: 0 0 8px 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+  border-bottom: 1px solid var(--el-border-color-lighter);
+  padding-bottom: 4px;
+}
+
+.detail-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 0;
+  font-size: 13px;
+}
+
+.detail-item span:first-child {
+  color: var(--el-text-color-regular);
+}
+
+.detail-item span:last-child {
+  color: var(--el-text-color-primary);
+  font-weight: 500;
+}
+
+/* 分析和清理弹出框样式 */
+.analysis-popover,
+.clearing-popover {
+  padding: 0;
+}
+
+.popover-header {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+  background: var(--el-fill-color-lighter);
+}
+
+.popover-header h4 {
+  margin: 0 0 4px 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.analysis-status,
+.clearing-status-text {
+  font-size: 12px;
+  color: var(--el-text-color-regular);
+}
+
+.analysis-logs,
+.clearing-logs-container {
+  max-height: 200px;
+  overflow-y: auto;
+  padding: 8px 16px;
+  font-family: 'Courier New', monospace;
+  font-size: 11px;
+  line-height: 1.4;
+  background: var(--el-fill-color-darker);
+}
+
+.analysis-log-item,
+.clearing-log-item {
+  padding: 2px 0;
+  color: var(--el-text-color-regular);
+  word-break: break-all;
+  border-bottom: 1px solid var(--el-border-color-extra-light);
+}
+
+.analysis-log-item:last-child,
+.clearing-log-item:last-child {
+  border-bottom: none;
+}
+
+.analysis-log-item:hover,
+.clearing-log-item:hover {
+  background: var(--el-fill-color-light);
+  padding: 2px 4px;
+  border-radius: 3px;
+}
+
+/* 保持原有存储管理样式兼容性 */
 .storage-info {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+/* 现代化按钮样式增强 */
+.el-button {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.el-button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.el-button:active {
+  transform: translateY(0);
+}
+
+.el-button.is-round {
+  border-radius: 20px;
+}
+
+/* API密钥输入组样式优化 */
+.api-key-input-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.api-key-input-group .el-input {
+  transition: all 0.3s ease;
+}
+
+.api-key-input-group .el-input:focus-within {
+  transform: scale(1.02);
+  box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.2);
+}
+
+/* 存储空间警告图标样式 */
+.storage-warning-icon {
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.6;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.storage-warning-content {
+  padding: 4px 0;
+}
+
+.warning-title {
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+  color: #E6A23C;
+  margin-bottom: 8px;
+}
+
+.warning-description {
+  color: #606266;
+  line-height: 1.4;
+  margin-bottom: 8px;
+}
+
+.warning-actions {
+  border-top: 1px solid #EBEEF5;
+  padding-top: 8px;
 }
 
 .storage-stats {
@@ -1932,12 +3017,27 @@ onMounted(async () => {
   flex-wrap: wrap;
 }
 
+.webllm-storage-stats {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--el-border-color-lighter);
+}
+
 .storage-text {
   font-size: 12px;
   color: #666;
   background: #f5f7fa;
   padding: 4px 8px;
   border-radius: 4px;
+}
+
+.webllm-text {
+  background: #e8f4fd;
+  color: #409eff;
+  border: 1px solid #b3d8ff;
 }
 
 .storage-actions {
@@ -1996,6 +3096,39 @@ onMounted(async () => {
   flex-shrink: 0;
 }
 
+/* WebLLM模型选择样式 */
+.model-option {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+}
+
+.model-name {
+  flex: 1;
+  font-size: 14px;
+}
+
+.model-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.model-size {
+  font-size: 12px;
+  color: #67c23a;
+  font-weight: 500;
+}
+
+.model-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: #67c23a;
+  flex-shrink: 0;
+}
+
 .cache-management {
   display: flex;
   gap: 8px;
@@ -2017,6 +3150,73 @@ onMounted(async () => {
 .api-key-link:hover {
   color: var(--el-color-primary-light-3);
   text-decoration: underline;
+}
+
+/* API测试项样式 */
+.api-test-item {
+  margin-top: 8px;
+  padding: 8px 16px;
+  background: var(--el-fill-color-lighter);
+  border-radius: 6px;
+  border-left: 3px solid var(--el-color-primary);
+}
+
+.test-description {
+  font-size: 13px;
+  color: var(--el-text-color-regular);
+}
+
+/* Prompt预览样式 */
+.prompt-preview-actions {
+  margin-top: 12px;
+}
+
+.prompt-preview-content {
+  max-height: 600px;
+  overflow-y: auto;
+}
+
+.prompt-section {
+  margin-bottom: 24px;
+}
+
+.prompt-section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+  border-bottom: 1px solid var(--el-border-color-lighter);
+  padding-bottom: 8px;
+}
+
+.prompt-text {
+  background: var(--el-fill-color-darker);
+  border: 1px solid var(--el-border-color);
+  border-radius: 6px;
+  padding: 16px;
+  font-family: 'Courier New', monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--el-text-color-primary);
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.prompt-stats {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--el-border-color-lighter);
+}
+
+.auto-prompt-info {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 /* 骨架屏样式 */

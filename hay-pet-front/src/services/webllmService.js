@@ -5,32 +5,54 @@ import * as webllm from '@mlc-ai/web-llm';
  * WebLLM模型配置 - 使用官方预设模型
  */
 export const WEBLLM_MODELS = {
-  // 轻量级模型 - 推荐用于快速响应
+  // 超轻量级模型 - 适合存储空间有限的情况
+  'qwen2.5-0.5b': {
+    model_id: 'Qwen2.5-0.5B-Instruct-q4f16_1-MLC',
+    size: '500MB',
+    description: '超轻量模型，中文优化，适合基础数据分析',
+    minMemory: 1,
+    recommended: true,
+    category: 'ultra-light'
+  },
+
+  'smollm2-360m': {
+    model_id: 'SmolLM2-360M-Instruct-q0f16-MLC',
+    size: '360MB',
+    description: '极轻量模型，快速响应，适合简单分析',
+    minMemory: 1,
+    recommended: true,
+    category: 'ultra-light'
+  },
+
+  'qwen2-0.5b': {
+    model_id: 'Qwen2-0.5B-Instruct-q4f16_1-MLC',
+    size: '500MB',
+    description: '轻量模型，中文优化，快速分析',
+    minMemory: 1,
+    recommended: true,
+    category: 'ultra-light'
+  },
+
+  // 轻量级模型 - 平衡性能与大小
+  'qwen2.5-1.5b': {
+    model_id: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC',
+    size: '1.5GB',
+    description: '平衡模型，中文优化，性能与大小兼顾',
+    minMemory: 2,
+    recommended: true,
+    category: 'light'
+  },
+
   'phi-3-mini': {
     model_id: 'Phi-3-mini-4k-instruct-q4f16_1-MLC',
     size: '2.4GB',
     description: '轻量级模型，快速响应，适合基础分析',
     minMemory: 4,
-    recommended: true
+    recommended: false,
+    category: 'light'
   },
 
-  // 标准模型 - 平衡性能和质量
-  'llama-3.1-8b': {
-    model_id: 'Llama-3.1-8B-Instruct-q4f32_1-MLC',
-    size: '4.8GB',
-    description: '标准模型，更强的分析能力',
-    minMemory: 8,
-    recommended: false
-  },
 
-  // 中文优化模型
-  'qwen2-7b': {
-    model_id: 'Qwen2-7B-Instruct-q4f16_1-MLC',
-    size: '4.2GB',
-    description: '中文优化模型，适合中文分析',
-    minMemory: 8,
-    recommended: false
-  }
 };
 
 /**
@@ -51,6 +73,37 @@ export function getAvailableModels() {
   return webllm.prebuiltAppConfig.model_list.filter(model =>
     Object.values(WEBLLM_MODELS).some(config => config.model_id === model.model_id)
   );
+}
+
+/**
+ * 按类别获取模型列表
+ */
+export function getModelsByCategory() {
+  const categories = {
+    'ultra-light': { name: '超轻量级 (≤500MB)', models: [] },
+    'light': { name: '轻量级 (500MB-3GB)', models: [] }
+  };
+
+  Object.entries(WEBLLM_MODELS).forEach(([key, config]) => {
+    const category = config.category || 'standard';
+    if (categories[category]) {
+      categories[category].models.push({
+        key,
+        ...config
+      });
+    }
+  });
+
+  return categories;
+}
+
+/**
+ * 获取推荐的轻量级模型（适合存储空间有限的情况）
+ */
+export function getRecommendedLightModels() {
+  return Object.entries(WEBLLM_MODELS)
+    .filter(([key, config]) => config.category === 'ultra-light' && config.recommended)
+    .map(([key, config]) => ({ key, ...config }));
 }
 
 /**
@@ -116,10 +169,10 @@ export class WebLLMService {
     // 推荐模型
     let recommendedModel = null;
     if (deviceInfo.webgpu) {
-      if (deviceInfo.memory >= 8) {
-        recommendedModel = WEBLLM_MODELS['llama-3.1-8b'];
-      } else {
+      if (deviceInfo.memory >= 4) {
         recommendedModel = WEBLLM_MODELS['phi-3-mini'];
+      } else {
+        recommendedModel = WEBLLM_MODELS['qwen2.5-0.5b'];
       }
     }
 
@@ -135,11 +188,11 @@ export class WebLLMService {
    */
   static getRecommendedModel() {
     const memory = navigator.deviceMemory || 4;
-    
-    if (memory >= 8) {
-      return WEBLLM_MODELS['llama-3.1-8b'];
-    } else {
+
+    if (memory >= 4) {
       return WEBLLM_MODELS['phi-3-mini'];
+    } else {
+      return WEBLLM_MODELS['qwen2.5-0.5b'];
     }
   }
 
@@ -197,11 +250,15 @@ export class WebLLMService {
       }
 
       // 选择模型
-      const modelKey = config.model || 'phi-3-mini';
+      const modelKey = config.model || 'qwen2.5-0.5b'; // 默认使用轻量模型
       const modelConfig = WEBLLM_MODELS[modelKey];
       if (!modelConfig) {
         throw new Error(`不支持的模型: ${modelKey}`);
       }
+
+      // 检查存储空间（根据模型大小），允许跳过检查
+      const skipStorageCheck = config.skipStorageCheck || false;
+      await this.checkStorageSpace(modelKey, skipStorageCheck);
 
       this.currentModel = modelConfig;
 
@@ -235,10 +292,29 @@ export class WebLLMService {
       console.log('🚀 使用CreateMLCEngine创建引擎并加载模型');
       console.log('🎯 模型ID:', modelConfig.model_id);
 
-      this.engine = await webllm.CreateMLCEngine(
-        modelConfig.model_id,
-        { initProgressCallback }
-      );
+      // 尝试创建引擎，如果失败则尝试清理缓存后重试
+      try {
+        this.engine = await webllm.CreateMLCEngine(
+          modelConfig.model_id,
+          { initProgressCallback }
+        );
+      } catch (error) {
+        console.warn('首次创建引擎失败，尝试清理缓存后重试:', error.message);
+
+        if (error.message.includes('Cache') || error.message.includes('add')) {
+          // 清理相关缓存
+          await this.clearModelCache();
+
+          // 重试创建引擎
+          console.log('🔄 清理缓存后重试创建引擎');
+          this.engine = await webllm.CreateMLCEngine(
+            modelConfig.model_id,
+            { initProgressCallback }
+          );
+        } else {
+          throw error;
+        }
+      }
 
       console.log('✅ WebLLM引擎创建和模型加载完成');
 
@@ -693,15 +769,28 @@ ${JSON.stringify(weightData, null, 2)}
    */
   static async getStorageUsage() {
     try {
+      // 获取总存储配额
       const estimate = await navigator.storage.estimate();
+      const totalQuota = estimate.quota || 0;
+      const totalUsed = estimate.usage || 0;
+
+      // 获取WebLLM特定的存储使用情况
+      const webllmUsage = await this.getWebLLMSpecificUsage();
 
       return {
-        used: estimate.usage || 0,
-        quota: estimate.quota || 0,
-        usedMB: Math.round((estimate.usage || 0) / 1024 / 1024),
-        quotaMB: Math.round((estimate.quota || 0) / 1024 / 1024),
-        availableMB: Math.round(((estimate.quota || 0) - (estimate.usage || 0)) / 1024 / 1024),
-        usagePercent: estimate.quota ? Math.round((estimate.usage / estimate.quota) * 100) : 0
+        // 总存储信息
+        used: totalUsed,
+        quota: totalQuota,
+        usedMB: Math.round(totalUsed / 1024 / 1024),
+        quotaMB: Math.round(totalQuota / 1024 / 1024),
+        availableMB: Math.round((totalQuota - totalUsed) / 1024 / 1024),
+        usagePercent: totalQuota ? Math.round((totalUsed / totalQuota) * 100) : 0,
+
+        // WebLLM特定存储信息
+        webllmUsed: webllmUsage.used,
+        webllmUsedMB: Math.round(webllmUsage.used / 1024 / 1024),
+        webllmModels: webllmUsage.models,
+        webllmDatabases: webllmUsage.databases
       };
     } catch (error) {
       console.error('获取存储使用情况失败:', error);
@@ -711,8 +800,435 @@ ${JSON.stringify(weightData, null, 2)}
         usedMB: 0,
         quotaMB: 0,
         availableMB: 0,
-        usagePercent: 0
+        usagePercent: 0,
+        webllmUsed: 0,
+        webllmUsedMB: 0,
+        webllmModels: [],
+        webllmDatabases: []
       };
+    }
+  }
+
+  /**
+   * 获取WebLLM特定的存储使用情况
+   */
+  static async getWebLLMSpecificUsage() {
+    try {
+      let totalWebLLMUsage = 0;
+      const modelInfo = [];
+      const databaseInfo = [];
+
+      // 1. 检查已下载的模型
+      for (const [modelKey, modelConfig] of Object.entries(WEBLLM_MODELS)) {
+        try {
+          const hasCache = await webllm.hasModelInCache(modelConfig.model_id);
+          if (hasCache) {
+            // 估算模型大小（从配置中获取）
+            const sizeStr = modelConfig.size;
+            const sizeGB = parseFloat(sizeStr.replace('GB', ''));
+            const sizeBytes = sizeGB * 1024 * 1024 * 1024;
+
+            totalWebLLMUsage += sizeBytes;
+            modelInfo.push({
+              key: modelKey,
+              id: modelConfig.model_id,
+              size: sizeStr,
+              sizeBytes: sizeBytes,
+              cached: true
+            });
+          } else {
+            modelInfo.push({
+              key: modelKey,
+              id: modelConfig.model_id,
+              size: modelConfig.size,
+              sizeBytes: 0,
+              cached: false
+            });
+          }
+        } catch (error) {
+          console.warn(`检查模型 ${modelKey} 缓存状态失败:`, error);
+          modelInfo.push({
+            key: modelKey,
+            id: modelConfig.model_id,
+            size: modelConfig.size,
+            sizeBytes: 0,
+            cached: false,
+            error: error.message
+          });
+        }
+      }
+
+      // 2. 检查IndexedDB中的WebLLM相关数据库
+      if ('indexedDB' in window) {
+        try {
+          const databases = await indexedDB.databases();
+          for (const db of databases) {
+            if (db.name && (
+              db.name.includes('webllm') ||
+              db.name.includes('mlc') ||
+              db.name.includes('tvmjs')
+            )) {
+              // 尝试估算数据库大小
+              const dbSize = await this.estimateIndexedDBSize(db.name);
+              databaseInfo.push({
+                name: db.name,
+                version: db.version,
+                estimatedSize: dbSize,
+                type: 'IndexedDB'
+              });
+              totalWebLLMUsage += dbSize;
+            }
+          }
+        } catch (error) {
+          console.warn('检查IndexedDB数据库失败:', error);
+        }
+      }
+
+      // 3. 检查Cache Storage中的WebLLM相关缓存
+      if ('caches' in window) {
+        try {
+          const cacheNames = await caches.keys();
+          for (const cacheName of cacheNames) {
+            if (cacheName.includes('webllm') ||
+                cacheName.includes('mlc') ||
+                cacheName.includes('tvmjs')) {
+              const cacheSize = await this.estimateCacheSize(cacheName);
+              databaseInfo.push({
+                name: cacheName,
+                estimatedSize: cacheSize,
+                type: 'Cache Storage'
+              });
+              totalWebLLMUsage += cacheSize;
+            }
+          }
+        } catch (error) {
+          console.warn('检查Cache Storage失败:', error);
+        }
+      }
+
+      return {
+        used: totalWebLLMUsage,
+        models: modelInfo,
+        databases: databaseInfo
+      };
+    } catch (error) {
+      console.error('获取WebLLM特定存储使用情况失败:', error);
+      return {
+        used: 0,
+        models: [],
+        databases: []
+      };
+    }
+  }
+
+  /**
+   * 估算IndexedDB数据库大小
+   */
+  static async estimateIndexedDBSize(dbName) {
+    return new Promise((resolve) => {
+      try {
+        const request = indexedDB.open(dbName);
+
+        request.onsuccess = (event) => {
+          const db = event.target.result;
+          let totalSize = 0;
+          let completedStores = 0;
+          const storeNames = Array.from(db.objectStoreNames);
+
+          if (storeNames.length === 0) {
+            db.close();
+            resolve(0);
+            return;
+          }
+
+          const transaction = db.transaction(storeNames, 'readonly');
+
+          storeNames.forEach(storeName => {
+            const store = transaction.objectStore(storeName);
+            const request = store.getAll();
+
+            request.onsuccess = () => {
+              const data = request.result;
+              // 估算数据大小（简单的JSON序列化大小估算）
+              try {
+                const jsonStr = JSON.stringify(data);
+                totalSize += new Blob([jsonStr]).size;
+              } catch (e) {
+                // 如果无法序列化，使用默认估算
+                totalSize += data.length * 1024; // 假设每条记录1KB
+              }
+
+              completedStores++;
+              if (completedStores === storeNames.length) {
+                db.close();
+                resolve(totalSize);
+              }
+            };
+
+            request.onerror = () => {
+              completedStores++;
+              if (completedStores === storeNames.length) {
+                db.close();
+                resolve(totalSize);
+              }
+            };
+          });
+        };
+
+        request.onerror = () => {
+          console.warn(`无法打开数据库 ${dbName}`);
+          resolve(0);
+        };
+
+        // 超时处理
+        setTimeout(() => {
+          resolve(0);
+        }, 5000);
+
+      } catch (error) {
+        console.warn(`估算数据库 ${dbName} 大小失败:`, error);
+        resolve(0);
+      }
+    });
+  }
+
+  /**
+   * 估算Cache Storage大小
+   */
+  static async estimateCacheSize(cacheName) {
+    try {
+      const cache = await caches.open(cacheName);
+      const requests = await cache.keys();
+      let totalSize = 0;
+
+      for (const request of requests) {
+        try {
+          const response = await cache.match(request);
+          if (response) {
+            const blob = await response.blob();
+            totalSize += blob.size;
+          }
+        } catch (error) {
+          console.warn(`估算缓存项大小失败:`, error);
+        }
+      }
+
+      return totalSize;
+    } catch (error) {
+      console.warn(`估算缓存 ${cacheName} 大小失败:`, error);
+      return 0;
+    }
+  }
+
+  /**
+   * 检查存储空间是否足够
+   * @param {string} modelKey - 模型键名，用于计算所需空间
+   * @param {boolean} skipCheck - 是否跳过存储空间检查
+   */
+  async checkStorageSpace(modelKey = 'qwen2.5-0.5b', skipCheck = false) {
+    try {
+      const estimate = await navigator.storage.estimate();
+      const usedMB = Math.round((estimate.usage || 0) / 1024 / 1024);
+      const quotaMB = Math.round((estimate.quota || 0) / 1024 / 1024);
+      const availableMB = quotaMB - usedMB;
+
+      console.log(`📊 存储空间检查: 已用 ${usedMB}MB / 总计 ${quotaMB}MB (可用 ${availableMB}MB)`);
+
+      // 如果跳过检查，直接返回
+      if (skipCheck) {
+        console.log('⏭️ 跳过存储空间检查');
+        return true;
+      }
+
+      // 根据模型大小计算所需空间，使用更宽松的要求
+      const modelConfig = WEBLLM_MODELS[modelKey];
+      let requiredMB = 512; // 默认512MB，更宽松
+
+      if (modelConfig && modelConfig.size) {
+        // 解析模型大小并添加较小的缓冲区
+        const sizeStr = modelConfig.size.toLowerCase();
+        if (sizeStr.includes('gb')) {
+          const sizeGB = parseFloat(sizeStr);
+          requiredMB = Math.ceil(sizeGB * 1024 * 1.2); // 只添加20%缓冲区
+        } else if (sizeStr.includes('mb')) {
+          const sizeMB = parseFloat(sizeStr);
+          requiredMB = Math.ceil(sizeMB * 1.5); // 只添加50%缓冲区
+        }
+      }
+
+      console.log(`📦 模型 ${modelKey} 预计需要 ${requiredMB}MB 存储空间`);
+
+      if (availableMB < requiredMB) {
+        console.warn(`⚠️ 存储空间可能不足: 需要至少 ${requiredMB}MB，当前可用 ${availableMB}MB`);
+
+        // 尝试清理一些缓存
+        await this.clearOldCaches();
+
+        // 重新检查
+        const newEstimate = await navigator.storage.estimate();
+        const newAvailableMB = Math.round(((newEstimate.quota || 0) - (newEstimate.usage || 0)) / 1024 / 1024);
+
+        if (newAvailableMB < requiredMB) {
+          // 不再抛出错误，只是警告
+          console.warn(`⚠️ 存储空间不足警告: 需要至少 ${requiredMB}MB，清理后仍只有 ${newAvailableMB}MB 可用。建议清理更多缓存或选择更小的模型。`);
+          // 继续执行，让用户自己决定
+        }
+      }
+
+      return true;
+    } catch (error) {
+      console.error('检查存储空间失败:', error);
+      // 不再抛出错误，只是警告
+      console.warn('存储空间检查失败，继续执行...');
+      return true;
+    }
+  }
+
+  /**
+   * 清理模型相关缓存（增强版）
+   */
+  async clearModelCache() {
+    try {
+      console.log('🧹 开始清理WebLLM相关缓存...');
+
+      let clearedCaches = 0;
+      let clearedDatabases = 0;
+
+      // 1. 清理Cache Storage（更彻底的匹配）
+      if ('caches' in window) {
+        const cacheNames = await caches.keys();
+        console.log(`📋 找到 ${cacheNames.length} 个缓存`);
+
+        for (const cacheName of cacheNames) {
+          // 更宽泛的匹配模式
+          if (cacheName.toLowerCase().includes('webllm') ||
+              cacheName.toLowerCase().includes('mlc') ||
+              cacheName.toLowerCase().includes('tvmjs') ||
+              cacheName.toLowerCase().includes('wasm') ||
+              cacheName.includes('model') ||
+              cacheName.includes('config')) {
+            console.log(`🗑️ 删除缓存: ${cacheName}`);
+            try {
+              await caches.delete(cacheName);
+              clearedCaches++;
+            } catch (error) {
+              console.warn(`删除缓存 ${cacheName} 失败:`, error);
+            }
+          }
+        }
+      }
+
+      // 2. 清理IndexedDB（更彻底的匹配）
+      if ('indexedDB' in window) {
+        try {
+          const databases = await indexedDB.databases();
+          console.log(`📋 找到 ${databases.length} 个数据库`);
+
+          for (const db of databases) {
+            if (db.name && (
+              db.name.toLowerCase().includes('webllm') ||
+              db.name.toLowerCase().includes('mlc') ||
+              db.name.toLowerCase().includes('tvmjs') ||
+              db.name.toLowerCase().includes('wasm') ||
+              db.name.includes('model') ||
+              db.name.includes('cache')
+            )) {
+              console.log(`🗑️ 删除数据库: ${db.name}`);
+              try {
+                const deleteRequest = indexedDB.deleteDatabase(db.name);
+                await new Promise((resolve, reject) => {
+                  deleteRequest.onsuccess = () => {
+                    clearedDatabases++;
+                    resolve();
+                  };
+                  deleteRequest.onerror = () => {
+                    console.warn(`删除数据库 ${db.name} 失败:`, deleteRequest.error);
+                    resolve(); // 继续执行
+                  };
+                  deleteRequest.onblocked = () => {
+                    console.warn(`数据库 ${db.name} 删除被阻塞，可能有其他标签页在使用`);
+                    resolve(); // 继续执行，不阻塞整个流程
+                  };
+                  // 添加超时处理
+                  setTimeout(() => {
+                    console.warn(`删除数据库 ${db.name} 超时`);
+                    resolve();
+                  }, 5000);
+                });
+              } catch (error) {
+                console.warn(`删除数据库 ${db.name} 失败:`, error);
+              }
+            }
+          }
+        } catch (error) {
+          console.warn('清理IndexedDB时出错:', error);
+        }
+      }
+
+      // 3. 清理LocalStorage中的WebLLM相关数据
+      try {
+        const keysToRemove = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const key = localStorage.key(i);
+          if (key && (
+            key.toLowerCase().includes('webllm') ||
+            key.toLowerCase().includes('mlc') ||
+            key.toLowerCase().includes('tvmjs')
+          )) {
+            keysToRemove.push(key);
+          }
+        }
+
+        for (const key of keysToRemove) {
+          console.log(`🗑️ 删除LocalStorage: ${key}`);
+          localStorage.removeItem(key);
+        }
+      } catch (error) {
+        console.warn('清理LocalStorage时出错:', error);
+      }
+
+      console.log(`✅ WebLLM缓存清理完成: 清理了 ${clearedCaches} 个缓存, ${clearedDatabases} 个数据库`);
+    } catch (error) {
+      console.error('清理模型缓存失败:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * 清理旧的缓存以释放空间
+   */
+  async clearOldCaches() {
+    try {
+      console.log('🧹 清理旧缓存以释放空间...');
+
+      if ('caches' in window) {
+        const cacheNames = await caches.keys();
+
+        // 删除一些可能的旧缓存
+        const oldCachePatterns = [
+          'workbox-',
+          'runtime-',
+          'precache-',
+          'sw-',
+          'v1-',
+          'v2-',
+          'old-'
+        ];
+
+        for (const cacheName of cacheNames) {
+          for (const pattern of oldCachePatterns) {
+            if (cacheName.includes(pattern)) {
+              console.log(`🗑️ 删除旧缓存: ${cacheName}`);
+              await caches.delete(cacheName);
+              break;
+            }
+          }
+        }
+      }
+
+      console.log('✅ 旧缓存清理完成');
+    } catch (error) {
+      console.warn('清理旧缓存失败:', error);
     }
   }
 

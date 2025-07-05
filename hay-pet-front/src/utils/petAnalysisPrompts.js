@@ -150,7 +150,7 @@ export class PetAnalysisPromptGenerator {
    */
   static generatePetProfileSystemPrompt(petInfo) {
     if (!petInfo) {
-      return '你是一个专业的宠物健康分析师和兽医顾问，拥有丰富的宠物营养学和健康管理经验。请基于提供的数据进行专业分析。';
+      return '你是专业的宠物健康分析师。请分析体重数据并提供健康建议。';
     }
 
     // 获取品种特异性信息
@@ -160,19 +160,12 @@ export class PetAnalysisPromptGenerator {
     // 构建宠物档案信息
     const petProfile = this.buildPetProfileText(petInfo, breedStandard, ageInfo);
 
-    return `你是一个专业的宠物健康分析师和兽医顾问，拥有丰富的宠物营养学和健康管理经验。
+    return `你是专业的宠物健康分析师。
 
-当前分析对象档案：
+宠物档案：
 ${petProfile}
 
-分析要求：
-1. 基于该宠物的品种特点和生命阶段进行个性化分析
-2. 考虑品种特异性的健康风险和营养需求
-3. 提供科学、专业的健康管理建议
-4. 识别潜在的健康问题和预防措施
-5. 建议适当的健康检查频率和注意事项
-
-请始终以专业、负责任的态度提供分析，确保建议的科学性和实用性。`;
+请根据这只宠物的具体情况分析体重数据，提供专业的健康评估和建议。`;
   }
 
   /**
@@ -258,17 +251,40 @@ ${petProfile}
    * @param {Object} options - 分析选项
    * @returns {Object} 包含systemPrompt和userPrompt的对象
    */
-  static generateWeightAnalysisPrompts(petInfo, weightRecords, options = {}) {
+  static async generateWeightAnalysisPrompts(petInfo, weightRecords, options = {}) {
     // 第一层prompt：宠物档案系统prompt
     const systemPrompt = this.generatePetProfileSystemPrompt(petInfo);
 
-    // 优化体重数据
-    const optimizedResult = optimizeWeightDataForAI(weightRecords, {
-      maxRecords: options.maxRecords || 50,
-      timeRangeMonths: options.timeRangeMonths || 6,
-      includeStatistics: true,
-      smartSampling: true
-    });
+    let optimizedResult;
+
+    if (options.useFullData) {
+      // 使用完整数据，但需要进行格式化处理
+      const { WeightDataOptimizer } = await import('./weightDataOptimizer');
+      const formattedData = WeightDataOptimizer.simplifyDataFormat(weightRecords);
+
+      optimizedResult = {
+        optimizedData: formattedData,
+        statistics: null,
+        metadata: {
+          originalCount: weightRecords.length,
+          optimizedCount: formattedData.length,
+          compressionRatio: 1.0,
+          optimizationApplied: {
+            timeFilter: false,
+            sampling: false,
+            formatSimplification: true // 仍然需要格式化
+          }
+        }
+      };
+    } else {
+      // 优化体重数据
+      optimizedResult = optimizeWeightDataForAI(weightRecords, {
+        maxRecords: options.maxRecords || 50,
+        timeRangeMonths: options.timeRangeMonths || 6,
+        includeStatistics: true,
+        smartSampling: options.smartSampling !== false
+      });
+    }
 
     // 第二层prompt：体重数据分析请求
     const userPrompt = this.generateWeightAnalysisUserPrompt(
@@ -283,7 +299,8 @@ ${petProfile}
       userPrompt,
       metadata: {
         dataOptimization: optimizedResult.metadata,
-        tokenEstimate: optimizedResult.metadata.optimizedCount * 10 // 粗略估算
+        tokenEstimate: optimizedResult.metadata.optimizedCount * 10, // 粗略估算
+        useFullData: options.useFullData || false
       }
     };
   }
@@ -292,73 +309,39 @@ ${petProfile}
    * 生成体重分析的用户prompt
    */
   static generateWeightAnalysisUserPrompt(optimizedData, statistics, metadata, options) {
-    let prompt = `以下为他的体重数据：
+    // 为小模型简化数据格式，避免复杂的JSON
+    let prompt = `体重记录数据：\n`;
 
-## 📊 体重记录数据
-\`\`\`json
-${JSON.stringify(optimizedData, null, 2)}
-\`\`\``;
+    // 根据是否使用完整数据决定显示方式
+    if (optimizedData && optimizedData.length > 0) {
+      let recordsToShow;
 
-    // 添加统计信息
-    if (statistics) {
-      prompt += `
-
-## 📈 数据统计摘要
-- **记录数量**：${statistics.count}条记录
-- **监测时间**：${statistics.earliest.date} 至 ${statistics.latest.date}
-- **体重范围**：${statistics.range.min} - ${statistics.range.max} ${statistics.unit}
-- **平均体重**：${statistics.range.avg} ${statistics.unit}
-- **最新体重**：${statistics.latest.weight} ${statistics.unit}
-- **整体趋势**：${this.getTrendText(statistics.trend)}`;
-    }
-
-    // 添加数据优化信息
-    if (metadata.optimizationApplied.timeFilter || metadata.optimizationApplied.sampling) {
-      prompt += `
-
-## ℹ️ 数据处理说明
-- 原始记录：${metadata.originalCount}条，已智能优化为${metadata.optimizedCount}条`;
-
-      if (metadata.optimizationApplied.timeFilter) {
-        prompt += `\n- 分析时间范围：最近${options.timeRangeMonths || 6}个月的数据`;
+      if (options.useFullData) {
+        // 使用完整数据时，显示所有记录
+        recordsToShow = optimizedData;
+        prompt += `（完整数据 - 共${optimizedData.length}条记录）\n`;
+      } else {
+        // 智能筛选模式时，显示所有筛选后的数据
+        recordsToShow = optimizedData;
+        prompt += `（智能筛选数据 - 共${optimizedData.length}条记录）\n`;
       }
 
-      if (metadata.optimizationApplied.sampling) {
-        prompt += `\n- 数据采样：保留关键变化点和最新记录，确保分析准确性`;
-      }
+      recordsToShow.forEach(record => {
+        const weight = record.weight || record.weight_value || record.value;
+        // 从全局设置获取单位，优化后的数据已经转换为正确单位
+        const unit = globalSettings.weightUnit || 'kg';
+        const notes = record.notes ? ` (${record.notes})` : '';
+        prompt += `${record.date}: ${weight}${unit}${notes}\n`;
+      });
     }
+
+
 
     prompt += `
 
-## 🎯 分析要求
-请提供一份专业、详细的体重健康分析报告，包含以下内容：
+请分析以上体重数据，提供健康评估报告。包括：体重趋势、健康状况、饮食建议、运动建议、注意事项。
 
-### 1. 体重趋势分析
-- 分析体重变化的整体趋势和模式
-- 识别异常波动或突变点
-- 评估变化速度是否在健康范围内
-
-### 2. 健康状况评估
-- 基于品种标准评估当前体重是否合适
-- 考虑宠物的年龄、性别、生命阶段等因素
-- 给出健康评分和风险等级
-
-### 3. 专业建议
-- 提供具体的饮食管理建议
-- 推荐适合的运动方案
-- 给出日常护理注意事项
-
-### 4. 风险预警
-- 识别潜在的健康风险信号
-- 提醒需要关注的异常指标
-- 建议何时需要就医检查
-
-### 5. 后续监测计划
-- 建议体重监测频率
-- 推荐下次健康检查时间
-- 提供长期健康管理建议
-
-请用专业但易懂的语言撰写报告，确保宠物主人能够理解并执行建议。报告应该基于科学依据，考虑该宠物的具体情况，避免一般性的泛泛而谈。`;
+请用简单易懂的语言直接开始分析：`;
 
     return prompt;
   }

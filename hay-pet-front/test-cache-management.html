@@ -180,8 +180,30 @@
                 const usage = await WebLLMService.getStorageUsage();
                 
                 logDiv.innerHTML += `✅ 存储信息获取成功<br>`;
-                logDiv.innerHTML += `📈 详细信息: ${JSON.stringify(usage, null, 2)}<br>`;
-                
+                logDiv.innerHTML += `📈 总存储: ${usage.usedMB}MB / ${usage.quotaMB}MB (${usage.usagePercent}%)<br>`;
+                logDiv.innerHTML += `🤖 WebLLM存储: ${usage.webllmUsedMB}MB<br>`;
+                logDiv.innerHTML += `📦 已缓存模型: ${usage.webllmModels?.filter(m => m.cached).length || 0}个<br>`;
+                logDiv.innerHTML += `🗄️ 数据库数量: ${usage.webllmDatabases?.length || 0}个<br>`;
+
+                // 显示模型详情
+                if (usage.webllmModels && usage.webllmModels.length > 0) {
+                    logDiv.innerHTML += '<br>📋 模型详情:<br>';
+                    usage.webllmModels.forEach(model => {
+                        const status = model.cached ? '✅ 已缓存' : '❌ 未缓存';
+                        const size = model.cached ? ` (${model.size})` : '';
+                        logDiv.innerHTML += `  - ${model.key}: ${status}${size}<br>`;
+                    });
+                }
+
+                // 显示数据库详情
+                if (usage.webllmDatabases && usage.webllmDatabases.length > 0) {
+                    logDiv.innerHTML += '<br>🗄️ 数据库详情:<br>';
+                    usage.webllmDatabases.forEach(db => {
+                        const sizeMB = Math.round(db.estimatedSize / 1024 / 1024);
+                        logDiv.innerHTML += `  - ${db.name} (${db.type}): ${sizeMB}MB<br>`;
+                    });
+                }
+
                 // 更新显示
                 document.getElementById('used-mb').textContent = usage.usedMB;
                 document.getElementById('quota-mb').textContent = usage.quotaMB;

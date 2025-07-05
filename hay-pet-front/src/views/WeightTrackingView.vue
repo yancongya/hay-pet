@@ -25,15 +25,15 @@
             AI智能分析
           </el-button>
 
-          <!-- 测试AI服务按钮 -->
+          <!-- AI分析历史按钮 -->
           <el-button
-            type="warning"
-            @click="testAIService"
+            type="info"
+            @click="showAnalysisHistory = true"
+            class="history-btn"
             size="large"
-            style="margin-left: 8px;"
           >
-            <el-icon><Tools /></el-icon>
-            测试AI服务
+            <el-icon><Document /></el-icon>
+            分析历史
           </el-button>
 
           <!-- 默认添加按钮 -->
@@ -591,68 +591,55 @@
         @imported="handleImportSuccess"
       />
 
-      <!-- AI分析配置面板对话框 -->
+      <!-- AI分析配置面板 -->
+      <div
+        v-if="showAiConfigPanel"
+        class="ai-config-overlay"
+        @click.self="showAiConfigPanel = false"
+      >
+        <div class="ai-config-container">
+          <AiAnalysisConfigPanel
+            ref="aiConfigPanelRef"
+            :pet-info="currentPetInfo"
+            :weight-records="weightRecords"
+            :visible="showAiConfigPanel"
+            @close="showAiConfigPanel = false"
+            @open-settings="handleOpenSettings"
+            @start-analysis="handleStartAnalysis"
+          />
+        </div>
+      </div>
+
+
+
+      <!-- AI分析结果面板 -->
+      <div v-if="showAiAnalysisDialog" class="analysis-report-panel">
+        <ProfessionalAnalysisReport
+          :pet-info="currentPetInfo"
+          :analysis-text="getAnalysisText(aiAnalysisResult)"
+          :metadata="getAnalysisMetadata(aiAnalysisResult)"
+          :is-streaming="aiAnalyzing"
+          :latest-weight="latestWeightValue"
+          :typing-speed="0"
+          :saving-report="savingReport"
+          @close="showAiAnalysisDialog = false"
+          @save="saveAnalysisReport"
+          @export="exportAiAnalysis"
+        />
+      </div>
+
+      <!-- AI分析历史记录对话框 -->
       <el-dialog
-        v-model="showAiConfigPanel"
+        v-model="showAnalysisHistory"
         title=""
-        width="900px"
+        width="950px"
         :close-on-click-modal="false"
         :show-close="false"
-        class="ai-config-dialog"
+        class="history-dialog"
       >
-        <AiAnalysisConfigPanel
-          ref="aiConfigPanelRef"
-          :pet-info="currentPetInfo"
-          :weight-records="weightRecords"
-          :visible="showAiConfigPanel"
-          @close="showAiConfigPanel = false"
-          @open-settings="handleOpenSettings"
-          @start-analysis="handleStartAnalysis"
+        <AnalysisHistoryPanel
+          @close="showAnalysisHistory = false"
         />
-      </el-dialog>
-
-      <!-- AI分析结果对话框 -->
-      <el-dialog
-        v-model="showAiAnalysisDialog"
-        title="AI智能分析报告"
-        width="800px"
-        :close-on-click-modal="false"
-      >
-        <div v-if="aiAnalysisResult" class="ai-analysis-content">
-          <!-- 直接显示AI服务商返回的原始内容 -->
-          <div class="analysis-section">
-            <h4 class="section-title">
-              <el-icon><DataAnalysis /></el-icon>
-              AI分析结果
-            </h4>
-            <div class="raw-content">
-              <pre>{{ aiAnalysisResult.rawContent || aiAnalysisResult }}</pre>
-            </div>
-          </div>
-
-          <!-- 分析元数据 -->
-          <div v-if="aiAnalysisResult.metadata" class="analysis-section metadata-section">
-            <h4 class="section-title">
-              <el-icon><Timer /></el-icon>
-              分析信息
-            </h4>
-            <div class="metadata-info">
-              <p><strong>AI提供商:</strong> {{ aiAnalysisResult.metadata.provider }}</p>
-              <p><strong>模型:</strong> {{ aiAnalysisResult.metadata.model }}</p>
-              <p><strong>分析时间:</strong> {{ new Date(aiAnalysisResult.metadata.timestamp).toLocaleString() }}</p>
-            </div>
-          </div>
-        </div>
-
-        <template #footer>
-          <div class="dialog-footer">
-            <el-button @click="showAiAnalysisDialog = false">关闭</el-button>
-            <el-button type="primary" @click="exportAiAnalysis">
-              <el-icon><Download /></el-icon>
-              导出报告
-            </el-button>
-          </div>
-        </template>
       </el-dialog>
     </div>
   </div>
@@ -660,12 +647,16 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue';
+import { useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { Plus, Delete, Edit, ScaleToOriginal, TrendCharts, DataAnalysis, Calendar, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, RefreshRight, User, Timer, Download, Upload, Tools } from '@element-plus/icons-vue';
+import { Plus, Delete, Edit, ScaleToOriginal, TrendCharts, DataAnalysis, Calendar, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, RefreshRight, User, Timer, Download, Upload, DocumentAdd, Document, Loading } from '@element-plus/icons-vue';
 import PageHeaderBar from '@/components/common/PageHeaderBar.vue';
 import ExportDialog from '@/components/export/ExportDialog.vue';
 import ImportDialog from '@/components/export/ImportDialog.vue';
 import AiAnalysisConfigPanel from '@/components/ai/AiAnalysisConfigPanel.vue';
+import AnalysisHistoryPanel from '@/components/ai/AnalysisHistoryPanel.vue';
+import StreamingText from '@/components/common/StreamingText.vue';
+import ProfessionalAnalysisReport from '@/components/ai/ProfessionalAnalysisReport.vue';
 import { use } from 'echarts/core';
 import { CanvasRenderer } from 'echarts/renderers';
 import { LineChart } from 'echarts/charts';
@@ -691,6 +682,7 @@ use([
 ]);
 
 const petStore = usePetStore();
+const router = useRouter();
 
 const weightRecords = ref<any[]>([]);
 const selectedRecords = ref<any[]>([]);
@@ -747,8 +739,10 @@ const aiAnalyzing = ref(false);
 const aiAnalysisResult = ref(null);
 const showAiAnalysisDialog = ref(false);
 const showAiConfigPanel = ref(false);
+const showAnalysisHistory = ref(false);
 const aiConfigPanelRef = ref();
 const aiModelReady = ref(false);
+const savingReport = ref(false);
 
 const currentPetId = computed(() => {
   // 优先使用petStore中的currentPetId，如果没有则从localStorage获取
@@ -925,6 +919,11 @@ const latestWeightRecord = computed(() => {
 const latestWeight = computed(() => {
   if (!latestWeightRecord.value) return '未记录';
   return formatWeight(latestWeightRecord.value.weight);
+});
+
+const latestWeightValue = computed(() => {
+  if (!latestWeightRecord.value) return null;
+  return convertWeight(latestWeightRecord.value.weight, 'g', 'kg').toFixed(1);
 });
 
 const weightTrend = computed(() => {
@@ -2219,14 +2218,17 @@ const handleImportSuccess = async (result: any) => {
 // 处理打开设置页面
 const handleOpenSettings = () => {
   showAiConfigPanel.value = false;
-  // 这里可以添加路由跳转到设置页面
-  ElMessage.info('请在设置页面配置AI服务');
+  // 跳转到设置页面的AI配置部分
+  router.push('/settings?tab=ai');
 };
 
 // 处理开始分析
 const handleStartAnalysis = async (configData: any) => {
   try {
+    // 立即显示分析对话框和设置状态
+    showAiAnalysisDialog.value = true;
     aiAnalyzing.value = true;
+    aiAnalysisResult.value = ''; // 清空之前的结果
 
     // 从配置面板获取调试信息方法
     const addDebugInfo = aiConfigPanelRef.value?.addDebugInfo;
@@ -2235,20 +2237,16 @@ const handleStartAnalysis = async (configData: any) => {
       addDebugInfo('开始执行AI分析...', 'info');
     }
 
-    // 检查AI模式
-    const aiMode = globalSettings.aiConfig?.mode || 'webllm';
-
-    if (aiMode === 'webllm') {
-      // 使用WebLLM本地分析
-      await performWebLLMAnalysis(configData, addDebugInfo);
-    } else {
-      // 使用云端API分析
-      await performCloudAnalysis(configData, addDebugInfo);
+    // 固定使用云端API分析
+    if (addDebugInfo) {
+      addDebugInfo('使用云端API模式进行分析', 'info');
+      addDebugInfo(`配置数据: ${JSON.stringify(configData, null, 2)}`, 'info');
     }
 
-    // 分析成功，关闭配置面板，显示结果
-    showAiConfigPanel.value = false;
-    showAiAnalysisDialog.value = true;
+    // 使用云端API分析（流式输出）
+    await performStreamingCloudAnalysis(configData, addDebugInfo);
+
+    // 分析完成
     ElMessage.success('AI分析完成！');
 
     if (addDebugInfo) {
@@ -2272,73 +2270,25 @@ const handleStartAnalysis = async (configData: any) => {
   }
 };
 
+// 处理分析完成
+const handleAnalysisComplete = (result) => {
+  console.log('AI分析完成:', result);
+  ElMessage.success('AI分析完成');
+  // 可以在这里处理分析结果
+};
+
 // 旧的分析方法已移除，现在使用配置面板触发分析
 
-// WebLLM本地分析
-const performWebLLMAnalysis = async (configData: any, addDebugInfo?: Function) => {
-  try {
-    const { WebLLMService } = await import('@/services/webllmService');
+// WebLLM相关方法已移除，只保留云端API分析
 
-    if (addDebugInfo) {
-      addDebugInfo('检查WebLLM模型状态...', 'info');
-    }
 
-    // 检查模型是否就绪
-    const isReady = await WebLLMService.isReady();
-    if (!isReady) {
-      throw new Error('WebLLM模型未下载或未就绪，请先在设置页面下载模型');
-    }
-
-    if (addDebugInfo) {
-      addDebugInfo('WebLLM模型已就绪，开始分析...', 'success');
-    }
-
-    // 使用配置面板提供的prompt
-    const promptData = configData.promptPreview;
-    if (!promptData) {
-      throw new Error('请先生成Prompt预览');
-    }
-
-    // 执行AI分析
-    const messages = [
-      { role: 'system', content: promptData.systemPrompt },
-      { role: 'user', content: promptData.userPrompt }
-    ];
-
-    const response = await WebLLMService.chat(messages);
-
-    // 直接使用AI返回的原始内容
-    if (response && response.choices && response.choices[0]?.message?.content) {
-      aiAnalysisResult.value = {
-        rawContent: response.choices[0].message.content,
-        metadata: {
-          provider: 'WebLLM',
-          model: globalSettings.aiConfig?.webllm?.model || 'phi-3-mini',
-          timestamp: new Date().toISOString(),
-          dataOptimization: configData.dataPreview?.metadata
-        }
-      };
-
-      if (addDebugInfo) {
-        addDebugInfo('WebLLM分析结果获取成功', 'success');
-      }
-    } else {
-      throw new Error('AI返回结果为空');
-    }
-  } catch (error) {
-    if (addDebugInfo) {
-      addDebugInfo(`WebLLM分析失败: ${error.message}`, 'error');
-    }
-    throw error;
-  }
-};
 
 
 // 云端API分析
 const performCloudAnalysis = async (configData: any, addDebugInfo?: Function) => {
   try {
-    // 导入AI服务
-    const { simpleAIService } = await import('@/services/simpleAiService');
+    // 导入AI服务工厂
+    const { AIServiceFactory } = await import('@/services/aiService');
 
     if (addDebugInfo) {
       addDebugInfo('检查云端AI配置...', 'info');
@@ -2360,6 +2310,11 @@ const performCloudAnalysis = async (configData: any, addDebugInfo?: Function) =>
       throw new Error('请先生成Prompt预览');
     }
 
+    if (addDebugInfo) {
+      addDebugInfo(`使用专业体重分析prompt，系统prompt长度: ${promptData.systemPrompt?.length || 0}字符`, 'info');
+      addDebugInfo(`用户prompt长度: ${promptData.userPrompt?.length || 0}字符`, 'info');
+    }
+
     // 构建消息数组
     const messages = [
       {
@@ -2376,10 +2331,16 @@ const performCloudAnalysis = async (configData: any, addDebugInfo?: Function) =>
       addDebugInfo(`发送请求到${cloudConfig.provider}...`, 'info');
     }
 
+    // 创建AI服务实例
+    const providerConfig = cloudConfig[cloudConfig.provider] || {};
+    const aiService = await AIServiceFactory.createService(cloudConfig.provider, {
+      [cloudConfig.provider]: providerConfig
+    });
+
     // 调用AI服务
-    const response = await simpleAIService.chat(messages, {
-      temperature: 0.7,
-      maxTokens: 1500
+    const response = await aiService.chatCompletion(messages, {
+      temperature: 0.3, // 降低随机性，提高分析的一致性
+      max_tokens: 2000  // 增加token限制以获得更详细的分析
     });
 
     if (addDebugInfo) {
@@ -2391,7 +2352,7 @@ const performCloudAnalysis = async (configData: any, addDebugInfo?: Function) =>
       const analysisContent = response.choices[0].message.content;
 
       if (addDebugInfo) {
-        addDebugInfo('收到AI响应，直接使用原始内容', 'info');
+        addDebugInfo('收到AI响应，使用专业体重分析结果', 'info');
       }
 
       // 直接保存原始内容，不进行JSON解析
@@ -2401,12 +2362,13 @@ const performCloudAnalysis = async (configData: any, addDebugInfo?: Function) =>
           provider: cloudConfig.provider,
           model: cloudConfig[cloudConfig.provider]?.model || 'unknown',
           timestamp: new Date().toISOString(),
-          dataOptimization: configData.dataPreview?.metadata
+          dataOptimization: configData.dataPreview?.metadata,
+          promptType: 'professional_weight_analysis'
         }
       };
 
       if (addDebugInfo) {
-        addDebugInfo(`${cloudConfig.provider}分析完成，原始内容已保存`, 'success');
+        addDebugInfo(`${cloudConfig.provider}专业体重分析完成，原始内容已保存`, 'success');
       }
     } else {
       throw new Error('AI服务返回空结果');
@@ -2419,6 +2381,151 @@ const performCloudAnalysis = async (configData: any, addDebugInfo?: Function) =>
     throw error; // 不再使用备用分析，直接抛出错误
   }
 };
+
+// 流式云端API分析
+const performStreamingCloudAnalysis = async (configData: any, addDebugInfo?: Function) => {
+  try {
+    // 导入简单AI服务
+    const { simpleAIService } = await import('@/services/simpleAiService');
+
+    if (addDebugInfo) {
+      addDebugInfo('检查云端AI配置...', 'info');
+    }
+
+    // 检查AI配置
+    const cloudConfig = globalSettings.aiConfig?.cloud;
+    if (!cloudConfig?.provider || !cloudConfig[cloudConfig.provider]?.apiKey) {
+      throw new Error('请先在设置页面配置AI服务提供商和API密钥');
+    }
+
+    if (addDebugInfo) {
+      addDebugInfo(`使用${cloudConfig.provider}服务进行流式分析...`, 'info');
+    }
+
+    // 使用配置面板提供的prompt
+    const promptData = configData.promptPreview;
+    if (!promptData) {
+      throw new Error('请先生成Prompt预览');
+    }
+
+    if (addDebugInfo) {
+      addDebugInfo(`使用专业体重分析prompt，开始流式输出...`, 'info');
+    }
+
+    // 构建消息数组
+    const messages = [
+      {
+        role: 'system',
+        content: promptData.systemPrompt
+      },
+      {
+        role: 'user',
+        content: promptData.userPrompt
+      }
+    ];
+
+    // 开始流式分析
+    let fullContent = '';
+    let chunkCount = 0;
+    const startTime = Date.now();
+
+    if (addDebugInfo) {
+      addDebugInfo('开始接收流式数据...', 'info');
+    }
+
+    const streamGenerator = simpleAIService.streamChatCompletion(messages, {
+      temperature: 0.3,
+      max_tokens: 2000
+    });
+
+    for await (const chunk of streamGenerator) {
+      chunkCount++;
+      fullContent += chunk;
+
+      // 实时更新显示的内容
+      aiAnalysisResult.value = fullContent;
+
+      // 第一个chunk的调试信息
+      if (chunkCount === 1 && addDebugInfo) {
+        const firstChunkTime = Date.now() - startTime;
+        addDebugInfo(`收到第一个数据块 (${firstChunkTime}ms): "${chunk.substring(0, 20)}..."`, 'success');
+      }
+
+      // 每20个chunk输出一次进度
+      if (chunkCount % 20 === 0 && addDebugInfo) {
+        addDebugInfo(`已接收 ${chunkCount} 个数据块，当前长度: ${fullContent.length} 字符`, 'info');
+      }
+    }
+
+    if (addDebugInfo) {
+      const totalTime = Date.now() - startTime;
+      addDebugInfo(`流式接收完成，共 ${chunkCount} 个数据块，总时长: ${totalTime}ms`, 'success');
+    }
+
+    // 分析完成后，添加metadata信息
+    const config = cloudConfig[cloudConfig.provider];
+    const totalTime = Date.now() - startTime;
+    const estimatedTokens = Math.ceil(fullContent.length / 4); // 粗略估算token数量
+
+    // 创建包含metadata的结果对象
+    const analysisWithMetadata = {
+      content: fullContent,
+      metadata: {
+        provider: cloudConfig.provider,
+        model: config.model || getDefaultModelName(cloudConfig.provider),
+        tokenUsage: estimatedTokens,
+        duration: totalTime,
+        timestamp: new Date().toISOString(),
+        chunkCount: chunkCount
+      }
+    };
+
+    // 更新结果，但保持显示的内容不变
+    aiAnalysisResult.value = analysisWithMetadata;
+
+    if (addDebugInfo) {
+      addDebugInfo('流式分析完成', 'success');
+    }
+
+  } catch (error) {
+    if (addDebugInfo) {
+      addDebugInfo(`流式AI分析失败: ${error.message}`, 'error');
+    }
+    throw error;
+  }
+};
+
+// 获取默认模型名称的辅助函数
+const getDefaultModelName = (provider: string) => {
+  const defaultModels = {
+    'zhipu': 'glm-4',
+    'tongyi': 'qwen-turbo',
+    'deepseek': 'deepseek-chat',
+    'volcengine': '火山方舟'
+  };
+  return defaultModels[provider] || 'unknown';
+};
+
+// 获取分析文本内容
+const getAnalysisText = (result: any) => {
+  if (typeof result === 'string') {
+    return result;
+  }
+  if (result && typeof result === 'object') {
+    return result.content || result.rawContent || '';
+  }
+  return '';
+};
+
+// 获取分析元数据
+const getAnalysisMetadata = (result: any) => {
+  if (result && typeof result === 'object' && result.metadata) {
+    return result.metadata;
+  }
+  return null;
+};
+
+
 
 // 生成备用分析结果
 const generateFallbackAnalysis = () => {
@@ -2582,93 +2689,147 @@ const getTrendText = (trend: string) => {
   return trendMap[trend] || '未知';
 };
 
-// 测试AI服务
-const testAIService = async () => {
+// 测试AI服务方法已移除
+
+// 保存AI分析报告到历史记录
+const saveAnalysisReport = async () => {
+  if (!aiAnalysisResult.value) return;
+
+  savingReport.value = true;
   try {
-    console.log('🧪 开始测试AI服务...');
-
-    // 导入AI服务
-    const { simpleAIService } = await import('@/services/simpleAiService');
-
-    // 测试响应格式
-    const testResponse = await simpleAIService.testChatResponseFormat();
-    console.log('✅ AI服务响应格式测试通过:', testResponse);
-
-    // 创建一个模拟的AI原始响应内容
-    const mockRawContent = `根据您提供的宠物体重数据分析，我为您提供以下专业评估：
-
-**体重趋势分析：**
-您的宠物体重在过去几个月中表现出相对稳定的趋势，这是一个积极的健康指标。体重的轻微波动属于正常范围内。
-
-**健康状况评估：**
-- 当前体重状况：良好
-- 健康评分：85/100
-- 整体健康趋势：稳定向好
-
-**专业建议：**
-1. 继续保持当前的饮食结构和份量控制
-2. 建议每周进行3-4次适度运动
-3. 定期监测体重变化，建议每周称重一次
-4. 注意观察宠物的食欲和活动水平
-
-**注意事项：**
-- 如发现体重突然大幅变化（超过10%），请及时咨询兽医
-- 保持规律的作息时间
-- 确保充足的水分摄入
-
-**下次检查建议：**
-建议1个月后进行复查，继续监测体重趋势。
-
-此分析基于当前数据，如有任何健康疑虑，请咨询专业兽医。`;
-
-    const mockAnalysisResult = {
-      rawContent: mockRawContent,
+    // 创建分析报告记录
+    const reportRecord = {
+      id: Date.now().toString(), // 简单的ID生成
+      petId: currentPetId.value,
+      petName: currentPetInfo.value?.name || '未知宠物',
+      analysisResult: aiAnalysisResult.value,
+      timestamp: new Date().toISOString(),
       metadata: {
-        provider: 'Test',
-        model: 'test-model',
-        timestamp: new Date().toISOString(),
-        dataOptimization: {
-          recordsUsed: weightRecords.value.length,
-          timeRange: '最近6个月'
-        }
+        provider: aiAnalysisResult.value.metadata?.provider || '未知',
+        model: aiAnalysisResult.value.metadata?.model || '未知',
+        recordCount: weightRecords.value.length
       }
     };
 
-    // 设置测试结果并显示
-    aiAnalysisResult.value = mockAnalysisResult;
-    showAiAnalysisDialog.value = true;
+    // 获取现有的分析历史记录
+    const existingReports = JSON.parse(localStorage.getItem('ai-analysis-history') || '[]');
 
-    ElMessage.success('AI服务测试完成！显示模拟分析结果');
-    console.log('🎉 AI服务测试完成，模拟结果已显示');
+    // 添加新记录到开头
+    existingReports.unshift(reportRecord);
 
+    // 限制历史记录数量（最多保存20条）
+    if (existingReports.length > 20) {
+      existingReports.splice(20);
+    }
+
+    // 保存到本地存储
+    localStorage.setItem('ai-analysis-history', JSON.stringify(existingReports));
+
+    ElMessage.success('分析报告已保存到历史记录');
   } catch (error) {
-    console.error('❌ AI服务测试失败:', error);
-    ElMessage.error(`AI服务测试失败: ${error.message}`);
+    console.error('保存分析报告失败:', error);
+    ElMessage.error('保存分析报告失败');
+  } finally {
+    savingReport.value = false;
   }
 };
 
-// 导出AI分析报告
+// 导出AI分析报告为Markdown格式
 const exportAiAnalysis = () => {
   if (!aiAnalysisResult.value) return;
 
-  const exportData = {
-    petInfo: currentPetInfo.value,
-    analysisResult: aiAnalysisResult.value,
-    exportTime: new Date().toISOString(),
-    weightRecords: weightRecords.value
-  };
+  const reportDate = new Date();
+  const petInfo = currentPetInfo.value;
+  const analysisContent = typeof aiAnalysisResult.value === 'string'
+    ? aiAnalysisResult.value
+    : aiAnalysisResult.value.rawContent || '';
 
-  const blob = new Blob([JSON.stringify(exportData, null, 2)], {
-    type: 'application/json'
+  // 生成Markdown内容
+  const markdownContent = generateMarkdownReport(petInfo, analysisContent, reportDate);
+
+  const blob = new Blob([markdownContent], {
+    type: 'text/markdown;charset=utf-8'
   });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${currentPetInfo.value.name}-AI分析报告-${new Date().toISOString().split('T')[0]}.json`;
+  a.download = `${petInfo.name || '宠物'}-AI分析报告-${reportDate.toISOString().split('T')[0]}.md`;
   a.click();
   URL.revokeObjectURL(url);
 
-  ElMessage.success('AI分析报告已导出');
+  ElMessage.success('AI分析报告已导出为Markdown文档');
+};
+
+// 生成Markdown格式的报告
+const generateMarkdownReport = (petInfo, analysisContent, reportDate) => {
+  const formatDate = (date) => date.toLocaleDateString('zh-CN', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric'
+  });
+
+  const calculateAge = (birthDate) => {
+    if (!birthDate) return '未知';
+    const birth = new Date(birthDate);
+    const now = new Date();
+    const diffTime = Math.abs(now - birth);
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+    if (diffDays < 30) {
+      return `${diffDays}天`;
+    } else if (diffDays < 365) {
+      const months = Math.floor(diffDays / 30);
+      return `${months}个月`;
+    } else {
+      const years = Math.floor(diffDays / 365);
+      const months = Math.floor((diffDays % 365) / 30);
+      return months > 0 ? `${years}岁${months}个月` : `${years}岁`;
+    }
+  };
+
+  return `# 🐾 AI智能健康分析报告
+
+## 📋 报告信息
+
+- **报告日期**: ${formatDate(reportDate)}
+- **报告ID**: RPT-${Date.now().toString(36).toUpperCase()}
+- **AI引擎**: ${aiAnalysisResult.value?.metadata?.provider || '未知'}
+
+---
+
+## 🐕 宠物档案
+
+| 项目 | 信息 |
+|------|------|
+| **姓名** | ${petInfo.name || '未知'} |
+| **品种** | ${petInfo.species || '未知'} |
+| **年龄** | ${calculateAge(petInfo.birth_date)} |
+| **当前体重** | ${latestWeightValue.value || '未记录'}kg |
+
+---
+
+## 📊 AI分析结果
+
+${analysisContent}
+
+---
+
+## ⚠️ 免责声明
+
+> **重要提示**: 本报告由AI智能分析生成，仅供参考。如有健康问题，请咨询专业兽医。
+
+---
+
+## 📝 报告元数据
+
+- **生成时间**: ${reportDate.toLocaleString('zh-CN')}
+- **数据来源**: 体重记录 (${weightRecords.value.length}条)
+- **分析模型**: ${aiAnalysisResult.value?.metadata?.model || '未知'}
+
+---
+
+*本报告由 Hay!Pet 宠物健康管理系统生成*
+`;
 };
 
 // 初始化时间控制
@@ -3221,6 +3382,43 @@ watch(currentPetId, (newPetId) => {
 .ai-analysis-content {
   max-height: 600px;
   overflow-y: auto;
+}
+
+.analyzing-indicator {
+  margin-left: 12px;
+  color: var(--el-color-primary);
+  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.streaming-content {
+  margin-top: 12px;
+}
+
+/* AI分析结果面板样式 */
+.analysis-report-panel {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  overflow-y: auto;
+}
+
+.analysis-report-panel .professional-report {
+  max-width: 900px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  margin: auto;
 }
 
 .analysis-section {
@@ -3829,13 +4027,45 @@ watch(currentPetId, (newPetId) => {
   }
 }
 
-/* AI配置面板对话框样式 */
-.ai-config-dialog .el-dialog__body {
-  padding: 0;
+/* AI配置面板覆盖层样式 */
+.ai-config-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000;
+  padding: 20px;
 }
 
-.ai-config-dialog .el-dialog {
-  border-radius: 12px;
+.ai-config-container {
+  width: 100%;
+  max-width: 900px;
+  max-height: 90vh;
   overflow: hidden;
+  border-radius: 12px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+}
+
+/* 移动端适配 */
+@media (max-width: 768px) {
+  .ai-config-overlay {
+    padding: 10px;
+  }
+
+  .ai-config-container {
+    max-width: 100%;
+    max-height: 95vh;
+    border-radius: 8px;
+  }
+}
+
+/* 历史记录对话框样式 */
+.history-dialog :deep(.el-dialog__body) {
+  padding: 0;
 }
 </style>

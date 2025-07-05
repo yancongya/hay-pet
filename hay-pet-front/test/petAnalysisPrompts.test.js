@@ -21,7 +21,7 @@ const mockWeightRecords = [
 ];
 
 // 测试函数
-function testPetAnalysisPrompts() {
+async function testPetAnalysisPrompts() {
   console.log('🧪 开始测试宠物分析提示词生成器...\n');
 
   try {
@@ -34,7 +34,7 @@ function testPetAnalysisPrompts() {
 
     // 测试2: 生成完整的双prompt系统
     console.log('🔧 测试2: 生成完整的双prompt系统');
-    const promptResult = PetAnalysisPromptGenerator.generateWeightAnalysisPrompts(
+    const promptResult = await PetAnalysisPromptGenerator.generateWeightAnalysisPrompts(
       mockPetInfo,
       mockWeightRecords,
       { maxRecords: 10, timeRangeMonths: 6 }
@@ -54,7 +54,7 @@ function testPetAnalysisPrompts() {
 
     // 测试4: 测试边界情况 - 无体重记录
     console.log('🔧 测试4: 测试边界情况 - 无体重记录');
-    const emptyWeightPrompt = PetAnalysisPromptGenerator.generateWeightAnalysisPrompts(
+    const emptyWeightPrompt = await PetAnalysisPromptGenerator.generateWeightAnalysisPrompts(
       mockPetInfo,
       [],
       {}

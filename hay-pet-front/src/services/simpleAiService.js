@@ -122,6 +122,40 @@ export class SimpleAIService {
   }
 
   /**
+   * 流式调用AI API
+   * @param {Array} messages - 消息数组
+   * @param {Object} options - 选项
+   * @returns {AsyncGenerator} 流式响应生成器
+   */
+  async *streamChatCompletion(messages, options = {}) {
+    const cloudConfig = globalSettings.aiConfig.cloud;
+    const provider = cloudConfig.provider;
+    const config = cloudConfig[provider];
+
+    if (!config || !config.apiKey) {
+      throw new Error(`${provider}配置不完整`);
+    }
+
+    // 根据提供商调用不同的流式API
+    switch (provider) {
+      case 'zhipu':
+        yield* this.streamZhipu(messages, config, options);
+        break;
+      case 'tongyi':
+        yield* this.streamTongyi(messages, config, options);
+        break;
+      case 'deepseek':
+        yield* this.streamDeepSeek(messages, config, options);
+        break;
+      case 'volcengine':
+        yield* this.streamVolcengine(messages, config, options);
+        break;
+      default:
+        throw new Error(`${provider}暂不支持流式输出`);
+    }
+  }
+
+  /**
    * 使用完整prompt调用AI API
    * @param {string} finalPrompt - 最终组合的prompt
    * @param {Object} options - 选项
@@ -260,6 +294,91 @@ export class SimpleAIService {
   }
 
   /**
+   * 流式调用智谱AI API
+   */
+  async *streamZhipu(messages, config, options) {
+    const requestBody = {
+      model: config.model || 'glm-4',
+      messages: messages,
+      temperature: options.temperature || 0.3,
+      max_tokens: options.maxTokens || 2000,
+      stream: true
+    };
+
+    const response = await fetch(`${config.baseUrl || 'https://open.bigmodel.cn/api/paas/v4'}/chat/completions`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${config.apiKey}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(requestBody)
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.error?.message || `智谱AI API请求失败: ${response.status}`);
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        // 累积缓冲区内容
+        buffer += decoder.decode(value, { stream: true });
+
+        // 按行分割处理
+        const lines = buffer.split('\n');
+        // 保留最后一行（可能不完整）
+        buffer = lines.pop() || '';
+
+        for (const line of lines) {
+          const trimmedLine = line.trim();
+          if (trimmedLine.startsWith('data: ')) {
+            const data = trimmedLine.slice(6);
+            if (data === '[DONE]') return;
+
+            try {
+              const parsed = JSON.parse(data);
+              const content = parsed.choices?.[0]?.delta?.content;
+              if (content) {
+                yield content;
+              }
+            } catch (e) {
+              console.warn('解析流式数据失败:', data, e);
+            }
+          }
+        }
+      }
+
+      // 处理剩余的缓冲区内容
+      if (buffer.trim()) {
+        const trimmedLine = buffer.trim();
+        if (trimmedLine.startsWith('data: ')) {
+          const data = trimmedLine.slice(6);
+          if (data !== '[DONE]') {
+            try {
+              const parsed = JSON.parse(data);
+              const content = parsed.choices?.[0]?.delta?.content;
+              if (content) {
+                yield content;
+              }
+            } catch (e) {
+              console.warn('解析最后的流式数据失败:', data, e);
+            }
+          }
+        }
+      }
+    } finally {
+      reader.releaseLock();
+    }
+  }
+
+  /**
    * 调用通义千问API (使用OpenAI兼容接口)
    */
   async callTongyi(messages, config, options) {
@@ -286,6 +405,91 @@ export class SimpleAIService {
 
     const data = await response.json();
     return data.choices?.[0]?.message?.content || '总结失败';
+  }
+
+  /**
+   * 流式调用通义千问API
+   */
+  async *streamTongyi(messages, config, options) {
+    const requestBody = {
+      model: config.model || 'qwen-turbo',
+      messages: messages,
+      temperature: options.temperature || 0.3,
+      max_tokens: options.maxTokens || 2000,
+      stream: true
+    };
+
+    const response = await fetch(`${config.baseUrl || '/tongyi-proxy/compatible-mode/v1'}/chat/completions`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${config.apiKey}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(requestBody)
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.error?.message || `通义千问API请求失败: ${response.status}`);
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        // 累积缓冲区内容
+        buffer += decoder.decode(value, { stream: true });
+
+        // 按行分割处理
+        const lines = buffer.split('\n');
+        // 保留最后一行（可能不完整）
+        buffer = lines.pop() || '';
+
+        for (const line of lines) {
+          const trimmedLine = line.trim();
+          if (trimmedLine.startsWith('data: ')) {
+            const data = trimmedLine.slice(6);
+            if (data === '[DONE]') return;
+
+            try {
+              const parsed = JSON.parse(data);
+              const content = parsed.choices?.[0]?.delta?.content;
+              if (content) {
+                yield content;
+              }
+            } catch (e) {
+              console.warn('通义千问解析流式数据失败:', data, e);
+            }
+          }
+        }
+      }
+
+      // 处理剩余的缓冲区内容
+      if (buffer.trim()) {
+        const trimmedLine = buffer.trim();
+        if (trimmedLine.startsWith('data: ')) {
+          const data = trimmedLine.slice(6);
+          if (data !== '[DONE]') {
+            try {
+              const parsed = JSON.parse(data);
+              const content = parsed.choices?.[0]?.delta?.content;
+              if (content) {
+                yield content;
+              }
+            } catch (e) {
+              console.warn('通义千问解析最后的流式数据失败:', data, e);
+            }
+          }
+        }
+      }
+    } finally {
+      reader.releaseLock();
+    }
   }
 
   /**
@@ -389,6 +593,73 @@ export class SimpleAIService {
   }
 
   /**
+   * 流式调用火山方舟API
+   */
+  async *streamVolcengine(messages, config, options) {
+    const model = config.endpoint || config.model;
+
+    if (!model) {
+      throw new Error('火山方舟需要配置Endpoint ID作为模型标识符');
+    }
+
+    const requestBody = {
+      model: model,
+      messages: messages,
+      temperature: options.temperature || 0.3,
+      max_tokens: options.maxTokens || 2000,
+      stream: true
+    };
+
+    const headers = {
+      'Authorization': `Bearer ${config.apiKey}`,
+      'Content-Type': 'application/json'
+    };
+
+    const response = await fetch(`${config.baseUrl || '/volcengine-proxy/api/v3'}/chat/completions`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(requestBody)
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.error?.message || `火山方舟API请求失败: ${response.status}`);
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        const chunk = decoder.decode(value);
+        const lines = chunk.split('\n').filter(line => line.trim());
+
+        for (const line of lines) {
+          if (line.startsWith('data: ')) {
+            const data = line.slice(6);
+            if (data === '[DONE]') return;
+
+            try {
+              const parsed = JSON.parse(data);
+              const content = parsed.choices?.[0]?.delta?.content;
+              if (content) {
+                yield content;
+              }
+            } catch (e) {
+              // 忽略解析错误
+            }
+          }
+        }
+      }
+    } finally {
+      reader.releaseLock();
+    }
+  }
+
+  /**
    * 调用DeepSeek API
    */
   async callDeepSeek(messages, config, options) {
@@ -415,6 +686,65 @@ export class SimpleAIService {
 
     const data = await response.json();
     return data.choices?.[0]?.message?.content || '总结失败';
+  }
+
+  /**
+   * 流式调用DeepSeek API
+   */
+  async *streamDeepSeek(messages, config, options) {
+    const requestBody = {
+      model: config.model || 'deepseek-chat',
+      messages: messages,
+      temperature: options.temperature || 0.3,
+      max_tokens: options.maxTokens || 2000,
+      stream: true
+    };
+
+    const response = await fetch(`${config.baseUrl || 'https://api.deepseek.com/v1'}/chat/completions`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${config.apiKey}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(requestBody)
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.error?.message || `DeepSeek API请求失败: ${response.status}`);
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        const chunk = decoder.decode(value);
+        const lines = chunk.split('\n').filter(line => line.trim());
+
+        for (const line of lines) {
+          if (line.startsWith('data: ')) {
+            const data = line.slice(6);
+            if (data === '[DONE]') return;
+
+            try {
+              const parsed = JSON.parse(data);
+              const content = parsed.choices?.[0]?.delta?.content;
+              if (content) {
+                yield content;
+              }
+            } catch (e) {
+              // 忽略解析错误
+            }
+          }
+        }
+      }
+    } finally {
+      reader.releaseLock();
+    }
   }
 
   /**
