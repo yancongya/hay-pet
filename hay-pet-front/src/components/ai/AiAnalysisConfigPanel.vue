@@ -12,6 +12,14 @@
         <el-button
           link
           size="small"
+          @click="$emit('open-history')"
+          class="history-btn"
+        >
+          <el-icon><Document /></el-icon>
+        </el-button>
+        <el-button
+          link
+          size="small"
           @click="$emit('open-settings')"
           class="settings-btn"
         >
@@ -28,6 +36,8 @@
       <el-icon><Warning /></el-icon>
       <span>AI服务尚未配置，请先前往设置页面配置AI服务</span>
     </div>
+
+
 
     <!-- 主体区域 -->
     <main class="panel-main">
@@ -162,6 +172,7 @@
           :loading="promptGenerating"
           :disabled="!selectedProvider || providerStatus[selectedProvider] !== 'connected'"
           size="large"
+          class="action-btn"
         >
           <el-icon><Document /></el-icon>
           {{ promptPreview ? '重新生成' : '生成Prompt' }}
@@ -171,18 +182,20 @@
           v-if="promptPreview"
           @click="showPromptDialog = true"
           size="large"
-          type="info"
+          type="primary"
+          class="action-btn secondary-btn"
         >
           <el-icon><View /></el-icon>
           查看Prompt
         </el-button>
 
         <el-button
-          type="primary"
+          type="success"
           @click="startAnalysis"
           :loading="analyzing"
           :disabled="!promptPreview"
           size="large"
+          class="action-btn primary-btn"
         >
           <el-icon><DataAnalysis /></el-icon>
           开始分析
@@ -191,13 +204,9 @@
     </footer>
   </div>
 
-    <!-- Prompt查看对话框 -->
-    <el-dialog
-      v-model="showPromptDialog"
-      width="800px"
-      :close-on-click-modal="false"
-    >
-      <template #header>
+    <!-- Prompt查看对话框 - 自定义遮罩层 -->
+    <div v-if="showPromptDialog" class="custom-dialog-overlay" @click.self="showPromptDialog = false">
+      <div class="custom-dialog-container">
         <div class="prompt-dialog-content">
           <h3 class="dialog-main-title">完整Prompt预览</h3>
           <p class="dialog-subtitle">也可复制到其他AI工具进行分析</p>
@@ -234,12 +243,12 @@
             </el-button>
           </div>
         </div>
-      </template>
-    </el-dialog>
+      </div>
+    </div>
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue';
+import { ref, computed, watch, onMounted, nextTick } from 'vue';
 import { ElMessage } from 'element-plus';
 import {
   DataAnalysis, Close, Setting, Connection, Cpu, Document,
@@ -250,55 +259,125 @@ import { globalSettings } from '@/utils/settings';
 import { optimizeWeightDataForAI } from '@/utils/weightDataOptimizer';
 import { PetAnalysisPromptGenerator } from '@/utils/petAnalysisPrompts';
 
-// AI模式固定为云端API
-const selectedAiMode = ref('cloud')
+// AI模式从全局设置读取
+const selectedAiMode = ref(globalSettings?.aiConfig?.mode || 'webllm')
 
 // AI服务商选择
 const selectedProvider = ref('')
 const providerStatus = ref({})
 
+// WebLLM模型配置
+const webllmModels = ref(null)
+// 已缓存的WebLLM模型列表
+const cachedWebLLMModels = ref(new Set())
+// 模型检查状态
+const modelCheckCompleted = ref(false)
+
 const availableProviders = computed(() => {
   const providers = [];
+  console.log('计算availableProviders，globalSettings状态:', {
+    hasGlobalSettings: !!globalSettings,
+    hasAiConfig: !!globalSettings?.aiConfig,
+    webllmModelsLoaded: !!webllmModels.value,
+    cachedModelsCount: cachedWebLLMModels.value.size
+  });
 
-  // 安全检查 - globalSettings 是 reactive 对象，不需要 .value
-  if (!globalSettings || !globalSettings.aiConfig || !globalSettings.aiConfig.cloud) {
-    console.log('AI配置不可用:', { globalSettings: !!globalSettings, aiConfig: !!globalSettings?.aiConfig, cloud: !!globalSettings?.aiConfig?.cloud });
-    return providers;
+  // 检查云端API服务商（只有在有AI配置时才检查）
+  if (globalSettings?.aiConfig?.cloud) {
+    const cloudConfig = globalSettings.aiConfig.cloud;
+    console.log('云端配置:', cloudConfig);
+
+    if (cloudConfig.zhipu?.apiKey) {
+      providers.push({
+        key: 'zhipu',
+        name: '智谱AI',
+        icon: '/zhipu.svg',
+        type: 'cloud'
+      });
+    }
+
+    if (cloudConfig.tongyi?.apiKey) {
+      providers.push({
+        key: 'tongyi',
+        name: '通义千问',
+        icon: '/Tongyi-Qianwen.svg',
+        type: 'cloud'
+      });
+    }
+
+    if (cloudConfig.volcengine?.apiKey) {
+      providers.push({
+        key: 'volcengine',
+        name: '火山方舟',
+        icon: '/huoshan.svg',
+        type: 'cloud'
+      });
+    }
+
+    if (cloudConfig.deepseek?.apiKey) {
+      providers.push({
+        key: 'deepseek',
+        name: 'DeepSeek',
+        icon: '/deepseek.svg',
+        type: 'cloud'
+      });
+    }
   }
 
-  const cloudConfig = globalSettings.aiConfig.cloud;
-  console.log('云端配置:', cloudConfig);
+  // 检查WebLLM模型 - 显示所有可用的模型
+  if (webllmModels.value) {
+    console.log('WebLLM模型配置已加载，检查可用模型...');
 
-  if (cloudConfig.zhipu?.apiKey) {
-    providers.push({
-      key: 'zhipu',
-      name: '智谱AI',
-      icon: '/zhipu.svg'
-    });
-  }
+    if (cachedWebLLMModels.value.size > 0) {
+      console.log('添加已缓存的WebLLM模型到服务商列表:', Array.from(cachedWebLLMModels.value));
+      // 为每个已缓存的模型创建服务商选项
+      for (const modelKey of cachedWebLLMModels.value) {
+        const modelConfig = webllmModels.value[modelKey];
+        if (modelConfig) {
+          providers.push({
+            key: `webllm-${modelKey}`,
+            name: getModelDisplayName(modelKey, modelConfig),
+            icon: '/webllm.svg',
+            type: 'webllm',
+            modelKey: modelKey,
+            modelConfig: modelConfig,
+            isCached: true
+          });
+        }
+      }
+    } else {
+      // 如果还没检查完缓存状态，或者没有缓存的模型，显示默认模型
+      console.log('没有已缓存的模型，添加默认模型选项');
+      const defaultModel = globalSettings?.aiConfig?.webllm?.model || 'smollm2-360m';
+      if (webllmModels.value[defaultModel]) {
+        console.log('添加默认WebLLM模型到列表:', defaultModel);
+        providers.push({
+          key: `webllm-${defaultModel}`,
+          name: getModelDisplayName(defaultModel, webllmModels.value[defaultModel]),
+          icon: '/webllm.svg',
+          type: 'webllm',
+          modelKey: defaultModel,
+          modelConfig: webllmModels.value[defaultModel],
+          isCached: false
+        });
+      }
 
-  if (cloudConfig.tongyi?.apiKey) {
-    providers.push({
-      key: 'tongyi',
-      name: '通义千问',
-      icon: '/Tongyi-Qianwen.svg'
-    });
-  }
-
-  if (cloudConfig.volcengine?.apiKey) {
-    providers.push({
-      key: 'volcengine',
-      name: '火山方舟',
-      icon: '/huoshan.svg'
-    });
-  }
-
-  if (cloudConfig.deepseek?.apiKey) {
-    providers.push({
-      key: 'deepseek',
-      name: 'DeepSeek',
-      icon: '/deepseek.svg'
-    });
+      // 如果有其他推荐模型，也添加进去
+      const recommendedModels = ['qwen2.5-1.5b', 'qwen2.5-0.5b'];
+      for (const modelKey of recommendedModels) {
+        if (modelKey !== defaultModel && webllmModels.value[modelKey]) {
+          providers.push({
+            key: `webllm-${modelKey}`,
+            name: getModelDisplayName(modelKey, webllmModels.value[modelKey]),
+            icon: '/webllm.svg',
+            type: 'webllm',
+            modelKey: modelKey,
+            modelConfig: webllmModels.value[modelKey],
+            isCached: false
+          });
+        }
+      }
+    }
   }
 
   console.log('可用服务商:', providers);
@@ -322,7 +401,7 @@ const props = defineProps({
 });
 
 // Emits
-const emit = defineEmits(['close', 'open-settings', 'start-analysis']);
+const emit = defineEmits(['close', 'open-settings', 'open-history', 'start-analysis']);
 
 // 响应式数据
 const connectionTesting = ref(false);
@@ -401,14 +480,34 @@ const currentProvider = computed(() => {
   }
 });
 
+// 强制刷新触发器
+const configRefreshTrigger = ref(0);
+
 const isConfigured = computed(() => {
-  if (selectedAiMode.value === 'webllm') {
-    return true; // WebLLM模式默认认为已配置
+  // 访问触发器以确保响应式更新
+  configRefreshTrigger.value;
+
+  const mode = selectedAiMode.value;
+  const webllmProviders = availableProviders.value.filter(p => p.type === 'webllm');
+
+  console.log('计算isConfigured状态 (触发器:', configRefreshTrigger.value, '):');
+  console.log('- selectedAiMode:', mode);
+  console.log('- webllmProviders count:', webllmProviders.length);
+  console.log('- webllmProviders:', webllmProviders.map(p => p.name));
+
+  if (mode === 'webllm') {
+    // WebLLM模式：如果有WebLLM服务商，就认为已配置
+    const result = webllmProviders.length > 0;
+    console.log('- WebLLM配置状态:', result);
+    return result;
   } else {
-    const cloudConfig = globalSettings.aiConfig?.cloud;
+    // 云端模式：检查API密钥
+    const cloudConfig = globalSettings?.aiConfig?.cloud;
     const provider = cloudConfig?.provider;
     const config = cloudConfig?.[provider];
-    return config && config.apiKey && config.apiKey.trim();
+    const result = !!(config && config.apiKey && config.apiKey.trim());
+    console.log('- 云端配置状态:', result);
+    return result;
   }
 });
 
@@ -525,8 +624,14 @@ const testProvider = async (providerKey) => {
   try {
     providerStatus.value[providerKey] = 'testing';
 
-    // 这里可以添加实际的测试逻辑
-    await new Promise(resolve => setTimeout(resolve, 1000));
+    // 检查是否为WebLLM模型
+    if (providerKey.startsWith('webllm-')) {
+      const modelKey = providerKey.replace('webllm-', '');
+      await testWebLLMModel(modelKey);
+    } else {
+      // 云端API测试逻辑
+      await testCloudProvider(providerKey);
+    }
 
     providerStatus.value[providerKey] = 'connected';
 
@@ -546,6 +651,33 @@ const testProvider = async (providerKey) => {
 
     ElMessage.error(`${getProviderName(providerKey)} 连接测试失败: ${error.message}`);
   }
+};
+
+// WebLLM模型测试
+const testWebLLMModel = async (modelKey) => {
+  const { WebLLMService } = await import('@/services/webllmService');
+
+  // 检查模型是否已下载
+  const isReady = await WebLLMService.isReady(modelKey);
+  if (!isReady) {
+    throw new Error('模型未下载，请前往设置页面下载模型');
+  }
+
+  // 检查设备兼容性
+  const compatibility = await WebLLMService.checkDeviceCompatibility();
+  if (!compatibility.compatible) {
+    throw new Error(`设备不兼容: ${compatibility.webgpuReason}`);
+  }
+
+  // 简单的模型加载测试
+  const webllmService = new WebLLMService();
+  await webllmService.initialize({ model: modelKey });
+};
+
+// 云端API测试
+const testCloudProvider = async (providerKey) => {
+  // 这里可以添加实际的云端API测试逻辑
+  await new Promise(resolve => setTimeout(resolve, 1000));
 };
 
 const getProviderName = (key) => {
@@ -751,19 +883,38 @@ const generatePromptPreview = async () => {
 const startAnalysis = () => {
   analyzing.value = true;
 
+  // 获取当前选择的provider信息
+  const currentProvider = availableProviders.value.find(p => p.key === selectedProvider.value);
+
+  if (!currentProvider) {
+    ElMessage.error('请选择一个AI服务商');
+    analyzing.value = false;
+    return;
+  }
+
   emit('start-analysis', {
     optimizationConfig: optimizationConfig.value,
     promptPreview: promptPreview.value,
     dataPreview: dataPreview.value,
-    aiMode: selectedAiMode.value
+    aiMode: selectedAiMode.value,
+    provider: currentProvider
   });
+};
+
+// 暴露方法给父组件调用
+const setAnalyzing = (value) => {
+  analyzing.value = value;
 };
 
 
 
 // 监听器
-watch(() => props.visible, (newVal) => {
+watch(() => props.visible, async (newVal) => {
   if (newVal) {
+    // 面板打开时刷新模型缓存状态
+    if (webllmModels.value) {
+      await checkAllModelsCached();
+    }
     initializeProvider();
     refreshPreview();
   }
@@ -788,24 +939,136 @@ watch(() => availableProviders.value, (newProviders) => {
 // 初始化服务商
 const initializeProvider = () => {
   if (availableProviders.value.length > 0) {
-    const currentProvider = globalSettings?.aiConfig?.cloud?.provider;
-    if (currentProvider && availableProviders.value.find(p => p.key === currentProvider)) {
-      selectedProvider.value = currentProvider;
+    let selectedProviderKey = null;
+
+    // 根据当前AI模式选择provider
+    if (selectedAiMode.value === 'webllm') {
+      // WebLLM模式：查找WebLLM provider
+      const webllmProvider = availableProviders.value.find(p => p.type === 'webllm');
+      if (webllmProvider) {
+        selectedProviderKey = webllmProvider.key;
+        console.log('选择WebLLM服务商:', selectedProviderKey);
+      }
     } else {
-      selectedProvider.value = availableProviders.value[0].key;
+      // 云端API模式：查找云端provider
+      const currentProvider = globalSettings?.aiConfig?.cloud?.provider;
+      if (currentProvider && availableProviders.value.find(p => p.key === currentProvider)) {
+        selectedProviderKey = currentProvider;
+        console.log('选择云端API服务商:', selectedProviderKey);
+      }
     }
+
+    // 如果没有找到合适的provider，使用第一个可用的
+    if (!selectedProviderKey) {
+      selectedProviderKey = availableProviders.value[0].key;
+      console.log('使用默认服务商:', selectedProviderKey);
+    }
+
+    selectedProvider.value = selectedProviderKey;
+  }
+};
+
+// 生成模型显示名称
+const getModelDisplayName = (modelKey, modelConfig) => {
+  const modelNames = {
+    'qwen2.5-0.5b': '通义千问 0.5B (极轻量)',
+    'qwen2.5-1.5b': '通义千问 1.5B (平衡)',
+    'qwen2-0.5b': '通义千问2 0.5B (轻量)',
+    'smollm2-360m': 'SmolLM2 360M (超轻)',
+    'phi-3-mini': 'Phi-3 Mini (轻量)',
+  };
+
+  return modelNames[modelKey] || `${modelConfig.description.split('，')[0]} (本地)`;
+};
+
+// 检查模型是否已缓存
+const checkModelCached = async (modelKey, modelConfig) => {
+  try {
+    const webllm = await import('@mlc-ai/web-llm');
+    const hasCache = await webllm.hasModelInCache(modelConfig.model_id);
+    console.log(`模型 ${modelKey} (${modelConfig.model_id}) 缓存状态:`, hasCache);
+    return hasCache;
+  } catch (error) {
+    console.error('检查模型缓存失败:', modelKey, error);
+    return false;
+  }
+};
+
+// 检查所有WebLLM模型的缓存状态
+const checkAllModelsCached = async () => {
+  if (!webllmModels.value) return;
+
+  console.log('开始检查所有WebLLM模型的缓存状态...');
+  modelCheckCompleted.value = false;
+  const cachedModels = new Set();
+
+  for (const [modelKey, modelConfig] of Object.entries(webllmModels.value)) {
+    try {
+      const isCached = await checkModelCached(modelKey, modelConfig);
+      if (isCached) {
+        cachedModels.add(modelKey);
+        console.log(`✅ 模型 ${modelKey} 已缓存`);
+      } else {
+        console.log(`❌ 模型 ${modelKey} 未缓存`);
+      }
+    } catch (error) {
+      console.warn(`检查模型 ${modelKey} 缓存状态失败:`, error);
+    }
+  }
+
+  cachedWebLLMModels.value = cachedModels;
+  modelCheckCompleted.value = true;
+  console.log('已缓存的WebLLM模型:', Array.from(cachedModels));
+  console.log('模型缓存检查完成，配置状态:', cachedModels.size > 0 ? '已配置' : '未配置');
+
+  // 触发配置状态重新计算
+  configRefreshTrigger.value++;
+  console.log('触发配置状态刷新，触发器值:', configRefreshTrigger.value);
+};
+
+// 初始化WebLLM模型配置
+const initializeWebLLMModels = async () => {
+  try {
+    const { WEBLLM_MODELS } = await import('@/services/webllmService');
+    webllmModels.value = WEBLLM_MODELS;
+    console.log('WebLLM模型配置已加载:', Object.keys(WEBLLM_MODELS));
+
+    // 检查所有模型的缓存状态
+    await checkAllModelsCached();
+
+    // 强制触发availableProviders重新计算，并重新初始化provider
+    nextTick(() => {
+      console.log('WebLLM模型加载后，可用服务商:', availableProviders.value);
+      // 重新初始化provider选择
+      initializeProvider();
+      // 再次触发配置状态刷新
+      configRefreshTrigger.value++;
+      console.log('初始化完成后触发配置状态刷新，触发器值:', configRefreshTrigger.value);
+    });
+  } catch (error) {
+    console.error('加载WebLLM模型配置失败:', error);
   }
 };
 
 // 生命周期
 onMounted(async () => {
-  // 初始化AI模式为云端API
-  selectedAiMode.value = 'cloud';
+  console.log('AI配置面板组件挂载，开始初始化...');
+  console.log('全局设置状态:', globalSettings);
 
-  // 同步更新全局设置（安全检查）
+  // 初始化WebLLM模型配置
+  await initializeWebLLMModels();
+
+  // 强制设置AI模式为webllm（根据用户需求）
+  selectedAiMode.value = 'webllm';
+
+  // 同时更新全局设置
   if (globalSettings && globalSettings.aiConfig) {
-    globalSettings.aiConfig.mode = 'cloud';
+    globalSettings.aiConfig.mode = 'webllm';
   }
+
+  console.log('强制设置AI模式为:', selectedAiMode.value);
+  console.log('全局设置中的AI配置:', globalSettings?.aiConfig);
+  console.log('全局设置中的AI模式:', globalSettings?.aiConfig?.mode);
 
   // 初始化服务商
   initializeProvider();
@@ -813,13 +1076,21 @@ onMounted(async () => {
   if (props.visible) {
     refreshPreview();
   }
+
+  console.log('AI配置面板初始化完成');
+  console.log('- 可用服务商数量:', availableProviders.value.length);
+  console.log('- WebLLM服务商数量:', availableProviders.value.filter(p => p.type === 'webllm').length);
+  console.log('- 已缓存模型数量:', cachedWebLLMModels.value.size);
+  console.log('- 配置状态:', isConfigured.value);
 });
 
 // 暴露方法给父组件
 defineExpose({
-  setAnalyzing: (value) => {
-    analyzing.value = value;
-  }
+  setAnalyzing,
+  addDebugInfo: (message, type = 'info') => {
+    console.log(`[AI分析调试] ${type.toUpperCase()}: ${message}`);
+  },
+  refreshModelCache: checkAllModelsCached
 });
 </script>
 
@@ -829,8 +1100,8 @@ defineExpose({
 /* 面板容器 */
 .ai-config-panel {
   background: var(--el-bg-color);
-  border-radius: 16px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+  border-radius: 12px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.15);
   overflow: hidden;
   max-width: 1000px;
   width: 100%;
@@ -844,9 +1115,10 @@ defineExpose({
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 20px;
-  background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%);
-  border-bottom: 1px solid var(--el-border-color-light);
+  padding: 24px;
+  background: var(--el-bg-color);
+  border-bottom: 1px solid var(--el-border-color-lighter);
+  flex-shrink: 0;
 }
 
 .header-left {
@@ -947,7 +1219,7 @@ defineExpose({
 .panel-main {
   flex: 1;
   overflow-y: auto;
-  padding: 20px;
+  padding: 24px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -1072,9 +1344,38 @@ defineExpose({
   gap: 12px;
 }
 
-/* Prompt对话框头部样式 */
-.prompt-dialog-header {
-  padding-bottom: 16px;
+/* 自定义对话框遮罩层 */
+.custom-dialog-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000;
+}
+
+/* 自定义对话框容器 */
+.custom-dialog-container {
+  width: 800px;
+  max-width: 90vw;
+  max-height: 90vh;
+  background: white;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  overflow: hidden;
+}
+
+/* Prompt对话框内容样式 */
+.prompt-dialog-content {
+  text-align: center;
+  padding: 24px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
 }
 
 .dialog-main-title {
@@ -1102,6 +1403,23 @@ defineExpose({
   font-size: 13px;
   padding: 4px 12px;
   border-radius: 16px;
+}
+
+.prompt-textarea {
+  margin: 20px 0;
+  text-align: left;
+  flex: 1;
+  min-height: 400px;
+  font-family: 'Courier New', monospace;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.prompt-actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 16px;
 }
 
 /* 无服务商提示 */
@@ -1346,9 +1664,9 @@ defineExpose({
 
 /* 底部操作区 */
 .panel-footer {
-  padding: 20px;
-  background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%);
-  border-top: 1px solid var(--el-border-color-light);
+  padding: 24px;
+  background: var(--el-bg-color);
+  border-top: 1px solid var(--el-border-color-lighter);
   flex-shrink: 0;
 }
 
@@ -1356,6 +1674,30 @@ defineExpose({
   display: flex;
   justify-content: center;
   gap: 16px;
+}
+
+/* 统一按钮样式 */
+.action-btn {
+  min-width: 140px;
+  height: 40px;
+  border-radius: 8px;
+  font-weight: 500;
+  transition: all 0.3s ease;
+}
+
+.action-btn:hover {
+  transform: none;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.action-btn.primary-btn {
+  background: var(--el-color-success);
+  border-color: var(--el-color-success);
+}
+
+.action-btn.secondary-btn {
+  background: var(--el-color-primary-light-3);
+  border-color: var(--el-color-primary-light-3);
 }
 
 .action-buttons .el-button {
@@ -1419,15 +1761,17 @@ defineExpose({
 
   .action-buttons {
     flex-direction: column;
-    gap: 12px;
+    gap: 16px;
   }
 
-  .action-buttons .el-button {
+  .action-btn {
     min-width: auto;
+    width: 100%;
+    height: 44px; /* 移动端更大的触摸目标 */
   }
 
   .panel-footer {
-    padding: 16px;
+    padding: 20px 16px;
   }
 }
 

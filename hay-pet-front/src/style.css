@@ -72,13 +72,14 @@ body {
 }
 
 .el-button {
-  border-radius: 10px;
+  border-radius: 8px;
   font-weight: 500;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.3s ease;
 }
 
+/* 移除全局按钮hover变换，由各组件自定义 */
 .el-button:hover {
-  transform: translateY(-2px);
+  /* transform: translateY(-2px); */
 }
 
 .el-input__wrapper {
@@ -191,41 +192,41 @@ body {
 
 /* vue3-photo-preview 全局z-index修复 */
 .PhotoView-Portal {
-  z-index: 3000 !important;
+  z-index: 5000 !important;
 }
 
 .PhotoView {
-  z-index: 3000 !important;
+  z-index: 5000 !important;
 }
 
 .PhotoView-Slider {
-  z-index: 3000 !important;
+  z-index: 5000 !important;
 }
 
 .PhotoView-Backdrop {
-  z-index: 3000 !important;
+  z-index: 5000 !important;
 }
 
 .PhotoView-PhotoWrap {
-  z-index: 3000 !important;
+  z-index: 5000 !important;
 }
 
 /* 确保所有可能的vue3-photo-preview相关元素都有足够高的z-index */
 [class*="PhotoView"] {
-  z-index: 3000 !important;
+  z-index: 5000 !important;
 }
 
 [class*="photo-slider"] {
-  z-index: 3000 !important;
+  z-index: 5000 !important;
 }
 
 [class*="PhotoSlider"] {
-  z-index: 3000 !important;
+  z-index: 5000 !important;
 }
 
 /* 确保预览组件在所有对话框之上 */
 body > div[class*="PhotoView"],
 body > div[class*="photo-slider"],
 body > div[class*="PhotoSlider"] {
-  z-index: 3000 !important;
+  z-index: 5000 !important;
 }

@@ -16,7 +16,7 @@ const defaultSettings = {
 
     // WebLLM本地模式配置
     webllm: {
-      model: 'phi-3-mini', // 默认使用轻量级模型
+      model: 'smollm2-360m', // 默认使用超轻量级模型
       autoLoad: false, // 是否自动加载模型
       enableCache: true // 是否启用模型缓存
     },

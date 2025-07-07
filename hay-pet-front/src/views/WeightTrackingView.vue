@@ -17,7 +17,7 @@
           <el-button
             v-if="weightRecords.length > 0"
             type="success"
-            @click="showAiConfigPanel = true"
+            @click="handleOpenAiConfigPanel"
             class="ai-analysis-btn"
             size="large"
           >
@@ -25,16 +25,7 @@
             AI智能分析
           </el-button>
 
-          <!-- AI分析历史按钮 -->
-          <el-button
-            type="info"
-            @click="showAnalysisHistory = true"
-            class="history-btn"
-            size="large"
-          >
-            <el-icon><Document /></el-icon>
-            分析历史
-          </el-button>
+
 
           <!-- 默认添加按钮 -->
           <el-button
@@ -592,55 +583,68 @@
       />
 
       <!-- AI分析配置面板 -->
-      <div
-        v-if="showAiConfigPanel"
-        class="ai-config-overlay"
-        @click.self="showAiConfigPanel = false"
-      >
-        <div class="ai-config-container">
-          <AiAnalysisConfigPanel
-            ref="aiConfigPanelRef"
-            :pet-info="currentPetInfo"
-            :weight-records="weightRecords"
-            :visible="showAiConfigPanel"
-            @close="showAiConfigPanel = false"
-            @open-settings="handleOpenSettings"
-            @start-analysis="handleStartAnalysis"
-          />
+      <Transition name="panel-fade" appear>
+        <div
+          v-if="aiConfigPanelInitialized && showAiConfigPanel"
+          class="ai-config-overlay"
+          @click.self="handleAiConfigPanelClose"
+        >
+          <Transition name="panel-scale" appear>
+            <div v-if="showAiConfigPanel" class="ai-config-container">
+              <AiAnalysisConfigPanel
+                ref="aiConfigPanelRef"
+                :pet-info="currentPetInfo"
+                :weight-records="weightRecords"
+                :visible="showAiConfigPanel"
+                @close="handleAiConfigPanelClose"
+                @open-settings="handleOpenSettings"
+                @open-history="handleOpenHistory"
+                @start-analysis="handleStartAnalysis"
+              />
+            </div>
+          </Transition>
         </div>
-      </div>
+      </Transition>
 
 
 
       <!-- AI分析结果面板 -->
-      <div v-if="showAiAnalysisDialog" class="analysis-report-panel">
-        <ProfessionalAnalysisReport
-          :pet-info="currentPetInfo"
-          :analysis-text="getAnalysisText(aiAnalysisResult)"
-          :metadata="getAnalysisMetadata(aiAnalysisResult)"
-          :is-streaming="aiAnalyzing"
-          :latest-weight="latestWeightValue"
-          :typing-speed="0"
-          :saving-report="savingReport"
-          @close="showAiAnalysisDialog = false"
-          @save="saveAnalysisReport"
-          @export="exportAiAnalysis"
-        />
-      </div>
+      <Transition name="panel-fade" appear>
+        <div v-if="showAiAnalysisDialog" class="analysis-report-panel">
+          <Transition name="panel-scale" appear>
+            <div v-if="showAiAnalysisDialog" class="analysis-report-container">
+              <ProfessionalAnalysisReport
+                :pet-info="currentPetInfo"
+                :analysis-text="getAnalysisText(aiAnalysisResult)"
+                :metadata="getAnalysisMetadata(aiAnalysisResult)"
+                :is-streaming="aiAnalyzing"
+                :typing-speed="0"
+                :saving-report="savingReport"
+                @close="handleAnalysisReportClose"
+                @save="saveAnalysisReport"
+                @export="exportAiAnalysis"
+              />
+            </div>
+          </Transition>
+        </div>
+      </Transition>
 
-      <!-- AI分析历史记录对话框 -->
-      <el-dialog
-        v-model="showAnalysisHistory"
-        title=""
-        width="950px"
-        :close-on-click-modal="false"
-        :show-close="false"
-        class="history-dialog"
-      >
-        <AnalysisHistoryPanel
-          @close="showAnalysisHistory = false"
-        />
-      </el-dialog>
+      <!-- AI分析历史记录管理面板 -->
+      <Transition name="panel-fade" appear>
+        <div
+          v-if="showAnalysisHistoryManager"
+          class="history-overlay"
+          @click.self="showAnalysisHistoryManager = false"
+        >
+          <Transition name="panel-scale" appear>
+            <div v-if="showAnalysisHistoryManager" class="history-container">
+              <AnalysisHistoryManager
+                @close="showAnalysisHistoryManager = false"
+              />
+            </div>
+          </Transition>
+        </div>
+      </Transition>
     </div>
   </div>
 </template>
@@ -654,9 +658,10 @@ import PageHeaderBar from '@/components/common/PageHeaderBar.vue';
 import ExportDialog from '@/components/export/ExportDialog.vue';
 import ImportDialog from '@/components/export/ImportDialog.vue';
 import AiAnalysisConfigPanel from '@/components/ai/AiAnalysisConfigPanel.vue';
-import AnalysisHistoryPanel from '@/components/ai/AnalysisHistoryPanel.vue';
+import AnalysisHistoryManager from '@/components/ai/AnalysisHistoryManager.vue';
 import StreamingText from '@/components/common/StreamingText.vue';
 import ProfessionalAnalysisReport from '@/components/ai/ProfessionalAnalysisReport.vue';
+import AnalysisReportService from '@/services/analysisReportService.js';
 import { use } from 'echarts/core';
 import { CanvasRenderer } from 'echarts/renderers';
 import { LineChart } from 'echarts/charts';
@@ -739,10 +744,14 @@ const aiAnalyzing = ref(false);
 const aiAnalysisResult = ref(null);
 const showAiAnalysisDialog = ref(false);
 const showAiConfigPanel = ref(false);
-const showAnalysisHistory = ref(false);
+const showAnalysisHistoryManager = ref(false);
 const aiConfigPanelRef = ref();
 const aiModelReady = ref(false);
 const savingReport = ref(false);
+// 跟踪是否从配置面板启动的分析，用于决定关闭报告面板时是否恢复配置面板
+const analysisStartedFromConfig = ref(false);
+// 跟踪配置面板是否已经初始化过，用于保持状态
+const aiConfigPanelInitialized = ref(false);
 
 const currentPetId = computed(() => {
   // 优先使用petStore中的currentPetId，如果没有则从localStorage获取
@@ -2222,10 +2231,19 @@ const handleOpenSettings = () => {
   router.push('/settings?tab=ai');
 };
 
+// 处理打开历史记录
+const handleOpenHistory = () => {
+  showAiConfigPanel.value = false;
+  showAnalysisHistoryManager.value = true;
+};
+
 // 处理开始分析
 const handleStartAnalysis = async (configData: any) => {
   try {
-    // 立即显示分析对话框和设置状态
+    // 标记分析是从配置面板启动的
+    analysisStartedFromConfig.value = true;
+    // 隐藏AI配置面板，显示分析报告面板
+    showAiConfigPanel.value = false;
     showAiAnalysisDialog.value = true;
     aiAnalyzing.value = true;
     aiAnalysisResult.value = ''; // 清空之前的结果
@@ -2237,14 +2255,25 @@ const handleStartAnalysis = async (configData: any) => {
       addDebugInfo('开始执行AI分析...', 'info');
     }
 
-    // 固定使用云端API分析
+    // 根据选择的provider决定使用哪种分析方式
+    const provider = configData.provider;
     if (addDebugInfo) {
-      addDebugInfo('使用云端API模式进行分析', 'info');
       addDebugInfo(`配置数据: ${JSON.stringify(configData, null, 2)}`, 'info');
     }
 
-    // 使用云端API分析（流式输出）
-    await performStreamingCloudAnalysis(configData, addDebugInfo);
+    if (provider && provider.type === 'webllm') {
+      // 使用WebLLM本地分析
+      if (addDebugInfo) {
+        addDebugInfo(`使用WebLLM本地模式进行分析 - 模型: ${provider.modelKey}`, 'info');
+      }
+      await performWebLLMAnalysis(configData, addDebugInfo);
+    } else {
+      // 使用云端API分析（流式输出）
+      if (addDebugInfo) {
+        addDebugInfo('使用云端API模式进行分析', 'info');
+      }
+      await performStreamingCloudAnalysis(configData, addDebugInfo);
+    }
 
     // 分析完成
     ElMessage.success('AI分析完成！');
@@ -2275,6 +2304,33 @@ const handleAnalysisComplete = (result) => {
   console.log('AI分析完成:', result);
   ElMessage.success('AI分析完成');
   // 可以在这里处理分析结果
+};
+
+// 处理打开AI配置面板
+const handleOpenAiConfigPanel = () => {
+  // 确保配置面板已初始化
+  if (!aiConfigPanelInitialized.value) {
+    aiConfigPanelInitialized.value = true;
+  }
+  showAiConfigPanel.value = true;
+};
+
+// 处理AI配置面板关闭
+const handleAiConfigPanelClose = () => {
+  showAiConfigPanel.value = false;
+  // 重置标志，因为用户主动关闭了配置面板
+  analysisStartedFromConfig.value = false;
+};
+
+// 处理分析报告面板关闭
+const handleAnalysisReportClose = () => {
+  showAiAnalysisDialog.value = false;
+  // 如果分析是从配置面板启动的且分析没有在进行中，恢复显示AI配置面板
+  if (analysisStartedFromConfig.value && !aiAnalyzing.value) {
+    showAiConfigPanel.value = true;
+  }
+  // 重置标志
+  analysisStartedFromConfig.value = false;
 };
 
 // 旧的分析方法已移除，现在使用配置面板触发分析
@@ -2379,6 +2435,127 @@ const performCloudAnalysis = async (configData: any, addDebugInfo?: Function) =>
       addDebugInfo(`云端AI分析失败: ${error.message}`, 'error');
     }
     throw error; // 不再使用备用分析，直接抛出错误
+  }
+};
+
+// WebLLM本地分析
+const performWebLLMAnalysis = async (configData: any, addDebugInfo?: Function) => {
+  try {
+    // 导入WebLLM服务
+    const { getWebLLMService } = await import('@/services/webllmService');
+
+    if (addDebugInfo) {
+      addDebugInfo('初始化WebLLM服务...', 'info');
+    }
+
+    // 获取模型配置
+    const provider = configData.provider;
+    const modelKey = provider.modelKey;
+
+    if (addDebugInfo) {
+      addDebugInfo(`使用模型: ${modelKey}`, 'info');
+    }
+
+    // 获取全局WebLLM服务实例
+    const webllmService = getWebLLMService();
+
+    // 检查服务是否已经初始化
+    if (webllmService.isInitialized) {
+      if (addDebugInfo) {
+        addDebugInfo('WebLLM服务已初始化，直接使用', 'info');
+      }
+    } else {
+      if (addDebugInfo) {
+        addDebugInfo('WebLLM服务未初始化，开始初始化...', 'info');
+      }
+    }
+
+    if (addDebugInfo) {
+      addDebugInfo('准备初始化WebLLM服务...', 'info');
+    }
+
+    // 初始化服务（如果已经初始化则跳过）
+    try {
+      await webllmService.initialize({ model: modelKey });
+      if (addDebugInfo) {
+        addDebugInfo('WebLLM服务初始化成功', 'success');
+      }
+    } catch (error) {
+      if (addDebugInfo) {
+        addDebugInfo(`WebLLM初始化失败: ${error.message}`, 'error');
+      }
+      throw new Error(`WebLLM初始化失败: ${error.message}`);
+    }
+
+    // 使用配置面板提供的prompt
+    const promptData = configData.promptPreview;
+    if (!promptData) {
+      throw new Error('请先生成Prompt预览');
+    }
+
+    if (addDebugInfo) {
+      addDebugInfo('开始本地AI分析...', 'info');
+    }
+
+    // 构建消息数组
+    const messages = [
+      {
+        role: 'system',
+        content: promptData.systemPrompt
+      },
+      {
+        role: 'user',
+        content: promptData.userPrompt
+      }
+    ];
+
+    const startTime = Date.now();
+
+    // 执行分析
+    const result = await webllmService.chatCompletion(messages, {
+      temperature: 0.3,
+      max_tokens: 2000
+    });
+
+    const totalTime = Date.now() - startTime;
+
+    if (addDebugInfo) {
+      addDebugInfo(`本地分析完成，耗时: ${totalTime}ms`, 'success');
+    }
+
+    // 提取分析结果
+    let analysisContent = '';
+    if (result.choices && result.choices[0]?.message?.content) {
+      analysisContent = result.choices[0].message.content;
+    } else {
+      throw new Error('WebLLM返回结果格式错误');
+    }
+
+    // 创建包含metadata的结果对象
+    const analysisWithMetadata = {
+      content: analysisContent,
+      metadata: {
+        provider: 'webllm',
+        model: modelKey,
+        tokenUsage: result.usage?.total_tokens || Math.ceil(analysisContent.length / 4),
+        duration: totalTime,
+        timestamp: new Date().toISOString(),
+        isLocal: true
+      }
+    };
+
+    // 更新结果
+    aiAnalysisResult.value = analysisWithMetadata;
+
+    if (addDebugInfo) {
+      addDebugInfo('WebLLM分析完成', 'success');
+    }
+
+  } catch (error) {
+    if (addDebugInfo) {
+      addDebugInfo(`WebLLM分析失败: ${error.message}`, 'error');
+    }
+    throw error;
   }
 };
 
@@ -2691,44 +2868,52 @@ const getTrendText = (trend: string) => {
 
 // 测试AI服务方法已移除
 
-// 保存AI分析报告到历史记录
+// 保存AI分析报告到Supabase数据库
 const saveAnalysisReport = async () => {
   if (!aiAnalysisResult.value) return;
 
   savingReport.value = true;
   try {
-    // 创建分析报告记录
-    const reportRecord = {
-      id: Date.now().toString(), // 简单的ID生成
+    // 获取分析内容
+    let analysisContent = '';
+    if (typeof aiAnalysisResult.value === 'string') {
+      analysisContent = aiAnalysisResult.value;
+    } else if (aiAnalysisResult.value.rawContent) {
+      analysisContent = aiAnalysisResult.value.rawContent;
+    } else if (aiAnalysisResult.value.content) {
+      analysisContent = aiAnalysisResult.value.content;
+    }
+
+    if (!analysisContent || analysisContent.trim() === '') {
+      throw new Error('分析内容为空，无法保存');
+    }
+
+    // 准备报告数据
+    const reportData = {
       petId: currentPetId.value,
       petName: currentPetInfo.value?.name || '未知宠物',
-      analysisResult: aiAnalysisResult.value,
-      timestamp: new Date().toISOString(),
+      analysisContent: analysisContent,
       metadata: {
         provider: aiAnalysisResult.value.metadata?.provider || '未知',
         model: aiAnalysisResult.value.metadata?.model || '未知',
-        recordCount: weightRecords.value.length
+        recordCount: weightRecords.value.length,
+        petSpecies: currentPetInfo.value?.species || '未知',
+        petBirthDate: currentPetInfo.value?.birth_date || null,
+        analysisDate: new Date().toISOString()
       }
     };
 
-    // 获取现有的分析历史记录
-    const existingReports = JSON.parse(localStorage.getItem('ai-analysis-history') || '[]');
+    // 使用AnalysisReportService保存到Supabase
+    const result = await AnalysisReportService.saveReport(reportData);
 
-    // 添加新记录到开头
-    existingReports.unshift(reportRecord);
-
-    // 限制历史记录数量（最多保存20条）
-    if (existingReports.length > 20) {
-      existingReports.splice(20);
+    if (result.success) {
+      ElMessage.success('分析报告已保存到历史记录');
+    } else {
+      throw new Error(result.error || '保存失败');
     }
-
-    // 保存到本地存储
-    localStorage.setItem('ai-analysis-history', JSON.stringify(existingReports));
-
-    ElMessage.success('分析报告已保存到历史记录');
   } catch (error) {
     console.error('保存分析报告失败:', error);
-    ElMessage.error('保存分析报告失败');
+    ElMessage.error(`保存分析报告失败: ${error.message}`);
   } finally {
     savingReport.value = false;
   }
@@ -2740,9 +2925,14 @@ const exportAiAnalysis = () => {
 
   const reportDate = new Date();
   const petInfo = currentPetInfo.value;
-  const analysisContent = typeof aiAnalysisResult.value === 'string'
-    ? aiAnalysisResult.value
-    : aiAnalysisResult.value.rawContent || '';
+  let analysisContent = '';
+  if (typeof aiAnalysisResult.value === 'string') {
+    analysisContent = aiAnalysisResult.value;
+  } else if (aiAnalysisResult.value.rawContent) {
+    analysisContent = aiAnalysisResult.value.rawContent;
+  } else if (aiAnalysisResult.value.content) {
+    analysisContent = aiAnalysisResult.value.content;
+  }
 
   // 生成Markdown内容
   const markdownContent = generateMarkdownReport(petInfo, analysisContent, reportDate);
@@ -3374,8 +3564,19 @@ watch(currentPetId, (newPetId) => {
   gap: 8px;
 }
 
+/* AI分析按钮统一样式 */
 .ai-analysis-btn {
-  margin-left: 12px;
+  margin-left: 16px;
+  min-width: 140px;
+  height: 40px;
+  border-radius: 8px;
+  font-weight: 500;
+  transition: all 0.3s ease;
+}
+
+.ai-analysis-btn:hover {
+  transform: none;
+  box-shadow: 0 2px 8px rgba(103, 194, 58, 0.2);
 }
 
 /* AI分析对话框样式 */
@@ -3411,6 +3612,14 @@ watch(currentPetId, (newPetId) => {
   justify-content: center;
   padding: 20px;
   overflow-y: auto;
+}
+
+.analysis-report-container {
+  max-width: 900px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  margin: auto;
 }
 
 .analysis-report-panel .professional-report {
@@ -4027,6 +4236,72 @@ watch(currentPetId, (newPetId) => {
   }
 }
 
+/* 统一面板动画样式 */
+.panel-fade-enter-active,
+.panel-fade-leave-active {
+  transition: opacity 0.3s ease;
+}
+
+.panel-fade-enter-from,
+.panel-fade-leave-to {
+  opacity: 0;
+}
+
+.panel-scale-enter-active,
+.panel-scale-leave-active {
+  transition: all 0.35s cubic-bezier(0.25, 0.8, 0.25, 1);
+  /* 硬件加速优化 */
+  transform: translate3d(0, 0, 0);
+  will-change: transform, opacity;
+}
+
+.panel-scale-enter-from,
+.panel-scale-leave-to {
+  opacity: 0;
+  transform: scale(0.95) translateY(10px) translate3d(0, 0, 0);
+}
+
+.panel-scale-enter-to,
+.panel-scale-leave-from {
+  opacity: 1;
+  transform: scale(1) translateY(0) translate3d(0, 0, 0);
+}
+
+/* 移动端动画性能优化 */
+@media (max-width: 768px) {
+  .panel-scale-enter-active,
+  .panel-scale-leave-active {
+    transition: all 0.25s ease-out;
+  }
+
+  .panel-scale-enter-from,
+  .panel-scale-leave-to {
+    transform: scale(0.98) translateY(5px) translate3d(0, 0, 0);
+  }
+}
+
+/* 低性能设备动画优化 */
+@media (prefers-reduced-motion: reduce) {
+  .panel-fade-enter-active,
+  .panel-fade-leave-active,
+  .panel-scale-enter-active,
+  .panel-scale-leave-active {
+    transition: opacity 0.2s ease;
+  }
+
+  .panel-scale-enter-from,
+  .panel-scale-leave-to {
+    transform: none;
+    opacity: 0;
+  }
+
+  .panel-scale-enter-to,
+  .panel-scale-leave-from {
+    transform: none;
+    opacity: 1;
+  }
+}
+
 /* AI配置面板覆盖层样式 */
 .ai-config-overlay {
   position: fixed;
@@ -4051,6 +4326,22 @@ watch(currentPetId, (newPetId) => {
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
 }
 
+/* AI分析报告面板样式 */
+.analysis-report-panel {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2100; /* 比AI配置面板更高的层级 */
+  padding: 20px;
+  overflow-y: auto;
+}
+
 /* 移动端适配 */
 @media (max-width: 768px) {
   .ai-config-overlay {
@@ -4062,10 +4353,79 @@ watch(currentPetId, (newPetId) => {
     max-height: 95vh;
     border-radius: 8px;
   }
+
+  .analysis-report-container {
+    max-width: 100%;
+    max-height: 95vh;
+    margin: 0;
+  }
+
+  .history-container {
+    max-width: 100%;
+    max-height: 95vh;
+  }
+
+  /* 移动端AI分析按钮优化 */
+  .ai-analysis-btn {
+    margin-left: 8px;
+    min-width: 120px;
+    height: 44px; /* 更大的触摸目标 */
+    font-size: 14px;
+  }
 }
 
-/* 历史记录对话框样式 */
-.history-dialog :deep(.el-dialog__body) {
-  padding: 0;
+/* 历史记录覆盖层样式 */
+.history-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000;
+  backdrop-filter: blur(4px);
+}
+
+.history-container {
+  max-width: 95vw;
+  max-height: 95vh;
+  width: 950px;
+}
+
+/* 确保vue3-photo-preview在历史记录对话框之上 */
+:deep(.PhotoView-Portal) {
+  z-index: 5000 !important;
+}
+
+:deep(.PhotoView) {
+  z-index: 5000 !important;
+}
+
+:deep(.PhotoView-Slider) {
+  z-index: 5000 !important;
+}
+
+:deep(.PhotoView-Backdrop) {
+  z-index: 5000 !important;
+}
+
+:deep(.PhotoView-PhotoWrap) {
+  z-index: 5000 !important;
+}
+
+/* 确保所有可能的vue3-photo-preview相关元素都有足够高的z-index */
+:deep([class*="PhotoView"]) {
+  z-index: 5000 !important;
+}
+
+:deep([class*="photo-slider"]) {
+  z-index: 5000 !important;
+}
+
+:deep([class*="PhotoSlider"]) {
+  z-index: 5000 !important;
 }
 </style>

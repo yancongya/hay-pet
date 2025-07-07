@@ -43,6 +43,7 @@ app.use(pinia)
 // 注册Element Plus
 app.use(ElementPlus, {
   locale: zhCn,
+  zIndex: 3000,
 })
 
 // 注册Motion插件

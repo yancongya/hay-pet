@@ -236,9 +236,9 @@ onMounted(() => {
 
 <style scoped>
 .analysis-history-panel {
-  background: white;
+  background: var(--el-bg-color);
   border-radius: 12px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.15);
   width: 100%;
   max-width: 900px;
   max-height: 90vh;
@@ -251,8 +251,8 @@ onMounted(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 20px 24px;
-  border-bottom: 1px solid #f0f0f0;
+  padding: 24px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   color: white;
 }

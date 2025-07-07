@@ -1250,4 +1250,17 @@ ${JSON.stringify(weightData, null, 2)}
   }
 }
 
+// 创建全局WebLLM服务实例
+let globalWebLLMService = null;
+
+/**
+ * 获取全局WebLLM服务实例
+ */
+export const getWebLLMService = () => {
+  if (!globalWebLLMService) {
+    globalWebLLMService = new WebLLMService();
+  }
+  return globalWebLLMService;
+};
+
 export default WebLLMService;

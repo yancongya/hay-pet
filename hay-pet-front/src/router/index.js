@@ -7,6 +7,7 @@ import RemindersView from '../views/RemindersView.vue';
 import WeightTrackingView from '../views/WeightTrackingView.vue'; // 新增
 // import ExpenseTrackingView from '../views/ExpenseTrackingView.vue'; // 暂时移除
 import SettingsView from '../views/SettingsView.vue';
+import ImageExportTest from '../views/ImageExportTest.vue'; // 测试页面
 
 // Style Demo 相关页面
 import StyleDemoIndex from '../views/style_demo/StyleDemoIndex.vue';
@@ -75,6 +76,12 @@ const routes = [
     path: '/settings',
     name: 'Settings',
     component: SettingsView,
+  },
+  {
+    path: '/test-image-export',
+    name: 'ImageExportTest',
+    component: ImageExportTest,
+    meta: { requiresAuth: false }
   },
   // Style Demo 路由 - 无需登录验证
   {
