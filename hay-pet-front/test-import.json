@@ -1,0 +1,89 @@
+{
+  "metadata": {
+    "exportDate": "2024-01-15T10:30:00.000Z",
+    "petId": "test-pet-1",
+    "petName": "测试宠物",
+    "petBreed": "金毛",
+    "petSpecies": "狗",
+    "recordCount": 5,
+    "dateRange": {
+      "start": "2024-01-10",
+      "end": "2024-01-16"
+    },
+    "currency": "CNY",
+    "totalAmount": 310.50,
+    "categories": ["用品", "医疗", "美容", "玩具", "其他"],
+    "exportOptions": {
+      "includeImages": true,
+      "hideAmounts": false
+    },
+    "exportVersion": "1.0"
+  },
+  "records": [
+    {
+      "date": "2024-01-10",
+      "category": "用品",
+      "amount": {
+        "value": 25.50,
+        "currency": "CNY",
+        "display": "¥25.50"
+      },
+      "description": "狗粮",
+      "notes": "优质狗粮",
+      "createdAt": "2024-01-10T08:00:00.000Z",
+      "id": "test-1"
+    },
+    {
+      "date": "2024-01-12",
+      "category": "医疗",
+      "amount": {
+        "value": 150.00,
+        "currency": "CNY",
+        "display": "¥150.00"
+      },
+      "description": "疫苗接种",
+      "notes": "年度疫苗",
+      "createdAt": "2024-01-12T09:00:00.000Z",
+      "id": "test-2"
+    },
+    {
+      "date": "2024-01-14",
+      "category": "美容",
+      "amount": {
+        "value": 80.00,
+        "currency": "CNY",
+        "display": "¥80.00"
+      },
+      "description": "洗澡美容",
+      "notes": "专业美容",
+      "createdAt": "2024-01-14T14:00:00.000Z",
+      "id": "test-3"
+    },
+    {
+      "date": "2024-01-15",
+      "category": "玩具",
+      "amount": {
+        "value": 35.00,
+        "currency": "CNY",
+        "display": "¥35.00"
+      },
+      "description": "新玩具",
+      "notes": "互动玩具",
+      "createdAt": "2024-01-15T16:00:00.000Z",
+      "id": "test-4"
+    },
+    {
+      "date": "2024-01-16",
+      "category": "其他",
+      "amount": {
+        "value": 20.00,
+        "currency": "CNY",
+        "display": "¥20.00"
+      },
+      "description": "其他费用",
+      "notes": "杂项支出",
+      "createdAt": "2024-01-16T10:00:00.000Z",
+      "id": "test-5"
+    }
+  ]
+}

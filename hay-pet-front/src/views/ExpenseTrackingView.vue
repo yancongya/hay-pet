@@ -472,6 +472,27 @@
                 </div>
               </div>
               <div class="table-actions">
+                <!-- 导出导入按钮组 -->
+                <div class="export-import-group">
+                  <el-button
+                    type="primary"
+                    size="small"
+                    @click="openExportDialog"
+                    :disabled="expenseRecords.length === 0"
+                  >
+                    <el-icon><Download /></el-icon>
+                    <span class="btn-text">导出</span>
+                  </el-button>
+                  <el-button
+                    type="success"
+                    size="small"
+                    @click="openImportDialog"
+                  >
+                    <el-icon><Upload /></el-icon>
+                    <span class="btn-text">导入</span>
+                  </el-button>
+                </div>
+
                 <el-button
                   v-if="selectedCategory || selectedDate"
                   type="info"
@@ -1017,6 +1038,21 @@
         </div>
       </template>
     </el-dialog>
+
+    <!-- 导出对话框 -->
+    <ExpenseExportDialog
+      v-model="showExportDialog"
+      :records="expenseRecords"
+      :pet-info="currentPetInfo"
+      @exported="handleExportSuccess"
+    />
+
+    <!-- 导入对话框 -->
+    <ExpenseImportDialog
+      v-model="showImportDialog"
+      :pet-info="currentPetInfo"
+      @imported="handleImportSuccess"
+    />
   </div>
 </template>
 
@@ -1040,7 +1076,7 @@ const formatFileSize = (bytes: number): string => {
 import {
   Plus, Delete, Edit, Money, TrendCharts, DataAnalysis, Calendar, ArrowUp, ArrowDown, ArrowLeft, ArrowRight,
   Food, FirstAidKit, Basketball, ShoppingBag, Brush, MoreFilled, Close, Minus, RefreshRight, Camera,
-  Loading, InfoFilled, Setting, View, Hide
+  Loading, InfoFilled, Setting, View, Hide, Download, Upload
 } from '@element-plus/icons-vue';
 import EnhancedViewToggle from '@/components/common/EnhancedViewToggle.vue';
 import StandardTag from '@/components/common/StandardTag.vue';
@@ -1048,6 +1084,8 @@ import TypeManagementDialog from '@/components/common/TypeManagementDialog.vue';
 import AddButton from '@/components/common/AddButton.vue';
 import PageHeaderBar from '@/components/common/PageHeaderBar.vue';
 import StandardColorPicker from '@/components/common/StandardColorPicker.vue';
+import ExpenseExportDialog from '@/components/export/ExpenseExportDialog.vue';
+import ExpenseImportDialog from '@/components/import/ExpenseImportDialog.vue';
 import VueDraggable from 'vuedraggable';
 import { use } from 'echarts/core';
 import { CanvasRenderer } from 'echarts/renderers';
@@ -1083,6 +1121,8 @@ const petStore = usePetStore();
 const expenseRecords = ref<any[]>([]);
 const selectedRecords = ref<any[]>([]);
 const showDialog = ref(false);
+const showExportDialog = ref(false);
+const showImportDialog = ref(false);
 const isEditing = ref(false);
 const loading = ref(true); // 初始状态为加载中
 const submitting = ref(false);
@@ -1243,6 +1283,33 @@ const rules = {
 const currentPetId = computed(() => {
   // 优先使用petStore中的currentPetId，如果没有则从localStorage获取
   return petStore.currentPetId || localStorage.getItem('currentPetId');
+});
+
+// 当前宠物信息
+const currentPetInfo = computed(() => {
+  const petId = currentPetId.value;
+  if (!petId) return null;
+
+  // 从petStore获取宠物信息
+  const pet = petStore.pets.find(p => p.id === petId);
+  if (pet) {
+    return {
+      id: pet.id,
+      name: pet.name,
+      breed: pet.breed,
+      age: pet.age,
+      avatar: pet.avatar
+    };
+  }
+
+  // 如果petStore中没有，返回基本信息
+  return {
+    id: petId,
+    name: '未知宠物',
+    breed: '',
+    age: null,
+    avatar: null
+  };
 });
 
 // 当前时间段标题
@@ -3781,6 +3848,11 @@ onMounted(async () => {
   // 添加ESC键监听
   document.addEventListener('keydown', handleEscKey);
 
+  // 确保petStore中有pets数据
+  if (petStore.pets.length === 0) {
+    await petStore.fetchPets();
+  }
+
   // 获取当前选中的宠物ID
   const petId = localStorage.getItem('currentPetId');
 
@@ -3813,6 +3885,28 @@ watch(isChartCollapsed, async (newValue) => {
     }, 100);
   }
 });
+
+// 导出导入相关方法
+const openExportDialog = () => {
+  showExportDialog.value = true;
+};
+
+const openImportDialog = () => {
+  showImportDialog.value = true;
+};
+
+const handleExportSuccess = (result: any) => {
+  console.log('导出成功:', result);
+  ElMessage.success(`导出成功！文件名: ${result.filename}`);
+};
+
+const handleImportSuccess = async (result: any) => {
+  console.log('导入成功:', result);
+  ElMessage.success(`导入成功！共导入 ${result.recordCount} 条记录`);
+
+  // 刷新数据
+  await fetchExpenseRecords();
+};
 
 onBeforeUnmount(() => {
   window.removeEventListener('currentPetChanged', handleCurrentPetChanged);
@@ -5400,6 +5494,17 @@ onBeforeUnmount(() => {
 
 .privacy-toggle-btn:active {
   transform: scale(0.95);
+}
+
+/* 导出导入按钮组样式 */
+.export-import-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.export-import-group .btn-text {
+  margin-left: 4px;
 }
 
 /* 隐私模式图片占位符样式 */

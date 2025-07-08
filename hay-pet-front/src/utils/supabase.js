@@ -25,8 +25,32 @@ try {
     // 创建一个模拟的supabase对象用于开发
     const mockUser = { id: 'mock-user-id', email: 'test@example.com' }
     const mockPets = [
-      { id: 'mock-pet-1', name: '小白', species: '猫', user_id: 'mock-user-id' },
-      { id: 'mock-pet-2', name: '小黑', species: '狗', user_id: 'mock-user-id' }
+      {
+        id: 'mock-pet-1',
+        name: '小白',
+        type: '猫',
+        species: '英短',
+        user_id: 'mock-user-id',
+        gender: 'female',
+        birth_date: '2022-01-01',
+        avatar_url: null,
+        created_at: '2024-01-01T00:00:00Z',
+        updated_at: '2024-01-01T00:00:00Z',
+        latest_weight_kg: 4500
+      },
+      {
+        id: 'mock-pet-2',
+        name: '小黑',
+        type: '狗',
+        species: '金毛',
+        user_id: 'mock-user-id',
+        gender: 'male',
+        birth_date: '2021-06-15',
+        avatar_url: null,
+        created_at: '2024-01-01T00:00:00Z',
+        updated_at: '2024-01-01T00:00:00Z',
+        latest_weight_kg: 28000
+      }
     ]
     
     supabase = {
@@ -80,8 +104,32 @@ try {
   // 使用模拟对象
   const mockUser = { id: 'mock-user-id', email: 'test@example.com' }
   const mockPets = [
-    { id: 'mock-pet-1', name: '小白', species: '猫', user_id: 'mock-user-id' },
-    { id: 'mock-pet-2', name: '小黑', species: '狗', user_id: 'mock-user-id' }
+    {
+      id: 'mock-pet-1',
+      name: '小白',
+      type: '猫',
+      species: '英短',
+      user_id: 'mock-user-id',
+      gender: 'female',
+      birth_date: '2022-01-01',
+      avatar_url: null,
+      created_at: '2024-01-01T00:00:00Z',
+      updated_at: '2024-01-01T00:00:00Z',
+      latest_weight_kg: 4500
+    },
+    {
+      id: 'mock-pet-2',
+      name: '小黑',
+      type: '狗',
+      species: '金毛',
+      user_id: 'mock-user-id',
+      gender: 'male',
+      birth_date: '2021-06-15',
+      avatar_url: null,
+      created_at: '2024-01-01T00:00:00Z',
+      updated_at: '2024-01-01T00:00:00Z',
+      latest_weight_kg: 28000
+    }
   ]
   
   supabase = {
