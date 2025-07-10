@@ -89,9 +89,9 @@ const initMarkdownRenderer = () => {
 // 计算属性 - 渲染后的Markdown
 const renderedMarkdown = computed(() => {
 
-  // 始终显示一些内容，即使是空的
+  // 如果没有内容，返回空的占位符
   if (!displayText.value || displayText.value.trim().length === 0) {
-    return '<div style="color: #999; text-align: center; padding: 40px; background: #f8f9fa; border-radius: 8px; border: 2px dashed #ddd;"><p>🤖 AI正在分析中...</p><p style="font-size: 14px; margin-top: 10px;">请稍候，分析结果将在此处显示</p></div>';
+    return '<div style="min-height: 20px;"></div>';
   }
 
   // 尝试使用markdown渲染器

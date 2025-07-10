@@ -257,7 +257,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue';
+import { ref, computed, onMounted, watch, nextTick } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { 
   TrendCharts, DataAnalysis, Setting, Lock, CloudFilled, 
@@ -484,8 +484,15 @@ const exportAnalysis = () => {
 };
 
 // 生命周期
-onMounted(async () => {
-  await checkServiceAvailability();
+onMounted(() => {
+  // 使用 nextTick 确保组件完全挂载后再执行异步操作
+  nextTick(async () => {
+    try {
+      await checkServiceAvailability();
+    } catch (error) {
+      console.error('AI分析面板初始化失败:', error);
+    }
+  });
 });
 
 // 监听AI模式变化

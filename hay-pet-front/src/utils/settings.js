@@ -51,7 +51,8 @@ const defaultSettings = {
       deepseek: {
         apiKey: '',
         model: 'deepseek-chat',
-        baseUrl: 'https://api.deepseek.com/v1'
+        baseUrl: 'https://api.deepseek.com/v1',
+        showThinking: false // 是否显示思考过程
       },
 
       // 系统级基础Prompt（自动生成，基于宠物档案信息）

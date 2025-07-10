@@ -9,22 +9,26 @@
         </div>
       </div>
       <div class="header-right">
-        <el-button
-          link
-          size="small"
-          @click="$emit('open-history')"
-          class="history-btn"
-        >
-          <el-icon><Document /></el-icon>
-        </el-button>
-        <el-button
-          link
-          size="small"
-          @click="$emit('open-settings')"
-          class="settings-btn"
-        >
-          <el-icon><Setting /></el-icon>
-        </el-button>
+        <el-tooltip content="查看分析历史" placement="bottom">
+          <el-button
+            link
+            size="small"
+            @click="$emit('open-history')"
+            class="history-btn"
+          >
+            <el-icon><Document /></el-icon>
+          </el-button>
+        </el-tooltip>
+        <el-tooltip content="AI服务配置" placement="bottom">
+          <el-button
+            link
+            size="small"
+            @click="$emit('open-settings')"
+            class="settings-btn"
+          >
+            <el-icon><Setting /></el-icon>
+          </el-button>
+        </el-tooltip>
         <el-button text @click="$emit('close')" class="close-btn">
           <el-icon><Close /></el-icon>
         </el-button>
@@ -43,98 +47,217 @@
     <main class="panel-main">
       <!-- AI服务商选择 -->
       <div v-if="isAiConfigAvailable && availableProviders.length > 0" class="provider-selection">
-        <div class="provider-grid">
-          <div
-            v-for="provider in availableProviders"
-            :key="provider.key"
-            class="provider-card"
-            :class="{
-              active: selectedProvider === provider.key,
-              connected: providerStatus[provider.key] === 'connected',
-              'connected-inactive': providerStatus[provider.key] === 'connected' && selectedProvider !== provider.key
-            }"
-            @click="selectProvider(provider.key)"
-            @dblclick="testProvider(provider.key)"
-          >
-            <div class="provider-icon">
-              <img :src="provider.icon" :alt="provider.name" />
+        <!-- 统一的AI服务商&模型选择 -->
+        <div class="provider-group">
+          <div class="provider-group-title">
+            <div class="title-left">
+              <el-icon><Platform /></el-icon>
+              <span>AI服务商&模型选择</span>
             </div>
-            <div class="provider-name">{{ provider.name }}</div>
-            <div class="provider-status">
-              <el-tag
-                :type="getProviderStatusType(provider.key)"
-                size="small"
-                v-if="providerStatus[provider.key]"
+            <div class="title-right">
+              <el-text type="info" size="small">
+                <span class="step-number">0.</span>
+                {{ selectedProvider ? '双击服务商卡片可进行连接测试' : '可选择AI服务商（也可稍后使用）' }}
+              </el-text>
+            </div>
+          </div>
+          <div class="provider-grid" :class="providerGridClass">
+            <!-- 云端API服务商 -->
+            <div
+              v-for="provider in cloudProviders"
+              :key="provider.key"
+              class="provider-card"
+              :class="{
+                active: selectedProvider === provider.key,
+                connected: providerStatus[provider.key] === 'connected',
+                'connected-inactive': providerStatus[provider.key] === 'connected' && selectedProvider !== provider.key
+              }"
+              @click="selectProvider(provider.key)"
+              @dblclick="testProvider(provider.key)"
+              @contextmenu="provider.key === 'deepseek' ? handleDeepSeekRightClick($event, provider) : null"
+            >
+              <!-- 状态指示点 -->
+              <el-tooltip
+                :content="getProviderStatusText(provider.key) || '未连接'"
+                placement="top"
+                v-if="providerStatus[provider.key] || selectedProvider === provider.key"
               >
-                {{ getProviderStatusText(provider.key) }}
-              </el-tag>
+                <div
+                  class="status-indicator"
+                  :class="getStatusIndicatorClass(provider.key)"
+                ></div>
+              </el-tooltip>
+
+              <div class="provider-content">
+                <div class="provider-icon">
+                  <img :src="provider.icon" :alt="provider.name" />
+                </div>
+                <div class="provider-name">
+                  {{ provider.name }}
+                  <!-- DeepSeek思考过程指示器 -->
+                  <el-tooltip
+                    v-if="provider.key === 'deepseek' && getDeepSeekThinkingStatus()"
+                    content="已启用思考过程显示"
+                    placement="top"
+                  >
+                    <span
+                      class="thinking-indicator-card brain-icon"
+                      @click.stop="toggleDeepSeekThinking"
+                    >
+                      🧠
+                    </span>
+                  </el-tooltip>
+                </div>
+              </div>
+            </div>
+
+            <!-- 本地AI模型 -->
+            <div
+              v-for="provider in webllmProviders"
+              :key="provider.key"
+              class="provider-card"
+              :class="{
+                active: selectedProvider === provider.key,
+                connected: providerStatus[provider.key] === 'connected',
+                'connected-inactive': providerStatus[provider.key] === 'connected' && selectedProvider !== provider.key
+              }"
+              @click="selectProvider(provider.key)"
+              @dblclick="testProvider(provider.key)"
+            >
+              <!-- 状态指示点 -->
+              <el-tooltip
+                :content="getProviderStatusText(provider.key) || (provider.isCached ? '已下载' : '未下载')"
+                placement="top"
+                v-if="providerStatus[provider.key] || selectedProvider === provider.key || provider.isCached"
+              >
+                <div
+                  class="status-indicator"
+                  :class="getStatusIndicatorClass(provider.key, provider.isCached)"
+                ></div>
+              </el-tooltip>
+
+              <div class="provider-content">
+                <div class="provider-icon">
+                  <img :src="provider.icon" :alt="provider.name" />
+                </div>
+                <div class="provider-name">{{ provider.name }}</div>
+              </div>
             </div>
           </div>
         </div>
-        <div class="provider-tip">
-          <el-text type="info" size="small">
-            <span class="step-number">1.</span> 先双击服务商卡片可进行连接测试
-          </el-text>
-        </div>
+
+
       </div>
 
       <!-- 无可用服务商提示 -->
       <div v-else class="no-providers-tip">
         <el-alert
           title="暂无可用的AI服务商"
-          description="请先前往设置页面配置AI服务商的API密钥"
           type="warning"
           :closable="false"
           show-icon
-        />
+        >
+          <template #default>
+            <p>请先配置AI服务：</p>
+            <ul style="margin: 8px 0; padding-left: 20px;">
+              <li><strong>云端API</strong>：前往设置页面配置API密钥（火山方舟、DeepSeek等）</li>
+              <li><strong>本地模型</strong>：前往设置页面下载WebLLM模型</li>
+            </ul>
+            <el-button
+              type="primary"
+              size="small"
+              @click="$emit('open-settings')"
+              style="margin-top: 8px;"
+            >
+              前往设置页面
+            </el-button>
+          </template>
+        </el-alert>
       </div>
 
       <!-- 数据配置容器 -->
       <div class="data-config-container">
-        <div class="config-form">
-          <div class="form-item">
-            <label>时间范围</label>
-            <el-select
-              v-model="optimizationConfig.timeRangeMonths"
-              @change="updateOptimization"
-              size="default"
-            >
-              <el-option label="3个月" :value="3" />
-              <el-option label="6个月" :value="6" />
-              <el-option label="12个月" :value="12" />
-              <el-option label="全部" :value="0" />
-            </el-select>
+        <div class="data-config-group">
+          <div class="data-config-group-title">
+            <div class="title-left">
+              <el-icon><DataAnalysis /></el-icon>
+              <span>数据选择</span>
+            </div>
+            <div class="title-right">
+              <el-text type="info" size="small">
+                <span class="step-number">1.</span>
+                进行数据选择
+              </el-text>
+            </div>
           </div>
 
-          <div class="data-selection-section">
-            <div class="form-item">
-              <label>数据选择</label>
-              <el-radio-group
-                v-model="optimizationConfig.dataMode"
-                @change="updateOptimization"
-                size="default"
-              >
-                <el-radio value="full">使用完整数据</el-radio>
-                <el-radio value="smart">
-                  智能筛选
-                  <el-tooltip
-                    content="保留最新10%、最早5%的记录，其余均匀采样，确保数据代表性"
-                    placement="top"
-                  >
-                    <el-icon style="margin-left: 4px; color: #909399;"><QuestionFilled /></el-icon>
-                  </el-tooltip>
-                </el-radio>
-              </el-radio-group>
+          <div class="config-form">
+            <!-- 数据选择区域 -->
+            <div class="data-selection-section">
+              <div class="form-item">
+                <label>数据选择</label>
+                <el-radio-group
+                  v-model="optimizationConfig.dataMode"
+                  @change="updateOptimization"
+                  size="default"
+                >
+                  <el-radio value="full">使用完整数据</el-radio>
+                  <el-radio value="smart">
+                    智能筛选
+                    <el-tooltip
+                      content="保留最新10%、最早5%的记录，其余均匀采样，确保数据代表性"
+                      placement="top"
+                    >
+                      <el-icon style="margin-left: 4px; color: #909399;"><QuestionFilled /></el-icon>
+                    </el-tooltip>
+                  </el-radio>
+                </el-radio-group>
+              </div>
+              <div class="form-item max-records-item" v-if="optimizationConfig.dataMode === 'smart'">
+                <label>最大记录数</label>
+                <el-input-number
+                  v-model="optimizationConfig.maxRecords"
+                  :min="5"
+                  :max="50"
+                  @change="updateOptimization"
+                  size="default"
+                />
+              </div>
             </div>
-            <div class="form-item max-records-item" v-if="optimizationConfig.dataMode === 'smart'">
-              <label>最大记录数</label>
-              <el-input-number
-                v-model="optimizationConfig.maxRecords"
-                :min="5"
-                :max="50"
-                @change="updateOptimization"
-                size="default"
-              />
+
+            <!-- 时间范围选择区域 -->
+            <div class="form-item">
+              <label>时间范围</label>
+              <div class="time-range-section">
+                <div class="time-range-preset">
+                  <el-select
+                    v-model="optimizationConfig.timeRangeMonths"
+                    @change="handlePresetTimeRangeChange"
+                    size="default"
+                    placeholder="选择预设范围"
+                  >
+                    <el-option label="3个月" :value="3" />
+                    <el-option label="6个月" :value="6" />
+                    <el-option label="12个月" :value="12" />
+                    <el-option label="全部" :value="0" />
+                  </el-select>
+                </div>
+
+                <div class="time-range-custom">
+                  <el-date-picker
+                    v-model="customDateRange"
+                    type="daterange"
+                    range-separator="至"
+                    start-placeholder="开始日期"
+                    end-placeholder="结束日期"
+                    format="YYYY-MM-DD"
+                    value-format="YYYY-MM-DD"
+                    @change="handleCustomDateRangeChange"
+                    size="default"
+                    style="width: 100%;"
+                  />
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -153,12 +276,7 @@
           </div>
         </div>
 
-        <!-- 数据选择备注 -->
-        <div class="data-config-tip">
-          <el-text type="info" size="small">
-            <span class="step-number">2.</span> 进行数据选择
-          </el-text>
-        </div>
+
       </div>
 
     </main>
@@ -166,17 +284,20 @@
     <!-- 底部操作区 -->
     <footer class="panel-footer">
       <div class="action-buttons">
-        <el-button
-          :type="promptPreview ? 'success' : 'primary'"
-          @click="generatePromptPreview"
-          :loading="promptGenerating"
-          :disabled="!selectedProvider || providerStatus[selectedProvider] !== 'connected'"
-          size="large"
-          class="action-btn"
-        >
-          <el-icon><Document /></el-icon>
-          {{ promptPreview ? '重新生成' : '生成Prompt' }}
-        </el-button>
+        <div class="step-button-wrapper">
+          <span v-if="!promptPreview" class="step-number-text">2.</span>
+          <el-button
+            :type="promptPreview ? 'success' : 'primary'"
+            @click="generatePromptPreview"
+            :loading="promptGenerating"
+            :disabled="!dataPreview"
+            size="large"
+            class="action-btn"
+          >
+            <el-icon><Document /></el-icon>
+            {{ promptPreview ? '重新生成' : '生成Prompt' }}
+          </el-button>
+        </div>
 
         <el-button
           v-if="promptPreview"
@@ -249,13 +370,13 @@
 
 <script setup>
 import { ref, computed, watch, onMounted, nextTick } from 'vue';
-import { ElMessage } from 'element-plus';
+import { ElMessage, ElMessageBox } from 'element-plus';
 import {
   DataAnalysis, Close, Setting, Connection, Cpu, Document,
   View, MoreFilled, Tools, RefreshLeft, Refresh, Loading, DocumentCopy, Warning,
-  ChatDotRound, Monitor, Platform, QuestionFilled, InfoFilled
+  ChatDotRound, Monitor, Platform, QuestionFilled, InfoFilled, Star, MagicStick
 } from '@element-plus/icons-vue';
-import { globalSettings } from '@/utils/settings';
+import { globalSettings, saveSettings } from '@/utils/settings';
 import { optimizeWeightDataForAI } from '@/utils/weightDataOptimizer';
 import { PetAnalysisPromptGenerator } from '@/utils/petAnalysisPrompts';
 
@@ -275,17 +396,10 @@ const modelCheckCompleted = ref(false)
 
 const availableProviders = computed(() => {
   const providers = [];
-  console.log('计算availableProviders，globalSettings状态:', {
-    hasGlobalSettings: !!globalSettings,
-    hasAiConfig: !!globalSettings?.aiConfig,
-    webllmModelsLoaded: !!webllmModels.value,
-    cachedModelsCount: cachedWebLLMModels.value.size
-  });
 
   // 检查云端API服务商（只有在有AI配置时才检查）
   if (globalSettings?.aiConfig?.cloud) {
     const cloudConfig = globalSettings.aiConfig.cloud;
-    console.log('云端配置:', cloudConfig);
 
     if (cloudConfig.zhipu?.apiKey) {
       providers.push({
@@ -324,13 +438,10 @@ const availableProviders = computed(() => {
     }
   }
 
-  // 检查WebLLM模型 - 显示所有可用的模型
+  // 检查WebLLM模型 - 只显示已下载完成的模型
   if (webllmModels.value) {
-    console.log('WebLLM模型配置已加载，检查可用模型...');
-
     if (cachedWebLLMModels.value.size > 0) {
-      console.log('添加已缓存的WebLLM模型到服务商列表:', Array.from(cachedWebLLMModels.value));
-      // 为每个已缓存的模型创建服务商选项
+      // 只为已缓存的模型创建服务商选项
       for (const modelKey of cachedWebLLMModels.value) {
         const modelConfig = webllmModels.value[modelKey];
         if (modelConfig) {
@@ -345,43 +456,35 @@ const availableProviders = computed(() => {
           });
         }
       }
-    } else {
-      // 如果还没检查完缓存状态，或者没有缓存的模型，显示默认模型
-      console.log('没有已缓存的模型，添加默认模型选项');
-      const defaultModel = globalSettings?.aiConfig?.webllm?.model || 'smollm2-360m';
-      if (webllmModels.value[defaultModel]) {
-        console.log('添加默认WebLLM模型到列表:', defaultModel);
-        providers.push({
-          key: `webllm-${defaultModel}`,
-          name: getModelDisplayName(defaultModel, webllmModels.value[defaultModel]),
-          icon: '/webllm.svg',
-          type: 'webllm',
-          modelKey: defaultModel,
-          modelConfig: webllmModels.value[defaultModel],
-          isCached: false
-        });
-      }
-
-      // 如果有其他推荐模型，也添加进去
-      const recommendedModels = ['qwen2.5-1.5b', 'qwen2.5-0.5b'];
-      for (const modelKey of recommendedModels) {
-        if (modelKey !== defaultModel && webllmModels.value[modelKey]) {
-          providers.push({
-            key: `webllm-${modelKey}`,
-            name: getModelDisplayName(modelKey, webllmModels.value[modelKey]),
-            icon: '/webllm.svg',
-            type: 'webllm',
-            modelKey: modelKey,
-            modelConfig: webllmModels.value[modelKey],
-            isCached: false
-          });
-        }
-      }
     }
+    // 不显示未下载的模型，避免用户选择后无法使用
   }
 
-  console.log('可用服务商:', providers);
   return providers;
+})
+
+// 分离云端和本地服务商
+const cloudProviders = computed(() => {
+  return availableProviders.value.filter(provider => provider.type === 'cloud');
+})
+
+const webllmProviders = computed(() => {
+  return availableProviders.value.filter(provider => provider.type === 'webllm');
+})
+
+// 计算总的provider数量，用于智能布局
+const totalProviderCount = computed(() => {
+  return cloudProviders.value.length + webllmProviders.value.length;
+})
+
+// 智能布局类名
+const providerGridClass = computed(() => {
+  const count = totalProviderCount.value;
+  if (count <= 6) {
+    return 'provider-grid-single-row';
+  } else {
+    return 'provider-grid-multi-row';
+  }
 })
 
 // Props
@@ -392,7 +495,16 @@ const props = defineProps({
   },
   weightRecords: {
     type: Array,
-    required: true
+    default: () => []
+  },
+  expenseRecords: {
+    type: Array,
+    default: () => []
+  },
+  analysisType: {
+    type: String,
+    default: 'weight', // 'weight' | 'expense'
+    validator: (value) => ['weight', 'expense'].includes(value)
   },
   visible: {
     type: Boolean,
@@ -411,13 +523,32 @@ const analyzing = ref(false);
 const showPromptDialog = ref(false);
 const editablePrompt = ref('');
 
+// 自定义日期范围
+const customDateRange = ref([]);
+
 // 优化配置
 const optimizationConfig = ref({
-  timeRangeMonths: 6,
-  maxRecords: 15,
+  timeRangeMonths: 12,
+  maxRecords: 50,
   includeStatistics: true,
-  dataMode: 'smart'  // 'smart' | 'full'
+  dataMode: 'smart',  // 'smart' | 'full'
+  minAmount: 0, // 仅用于花费分析
+  customDateRange: null // 自定义日期范围
 });
+
+// 初始化优化配置
+const initOptimizationConfig = () => {
+  optimizationConfig.value = {
+    timeRangeMonths: props.analysisType === 'expense' ? 12 : 6,
+    maxRecords: props.analysisType === 'expense' ? 50 : 15,
+    includeStatistics: true,
+    dataMode: 'smart',
+    minAmount: 0,
+    customDateRange: null
+  };
+  // 确保自定义日期范围为空
+  customDateRange.value = [];
+};
 
 // 数据预览
 const dataPreview = ref(null);
@@ -490,24 +621,15 @@ const isConfigured = computed(() => {
   const mode = selectedAiMode.value;
   const webllmProviders = availableProviders.value.filter(p => p.type === 'webllm');
 
-  console.log('计算isConfigured状态 (触发器:', configRefreshTrigger.value, '):');
-  console.log('- selectedAiMode:', mode);
-  console.log('- webllmProviders count:', webllmProviders.length);
-  console.log('- webllmProviders:', webllmProviders.map(p => p.name));
-
   if (mode === 'webllm') {
     // WebLLM模式：如果有WebLLM服务商，就认为已配置
-    const result = webllmProviders.length > 0;
-    console.log('- WebLLM配置状态:', result);
-    return result;
+    return webllmProviders.length > 0;
   } else {
     // 云端模式：检查API密钥
     const cloudConfig = globalSettings?.aiConfig?.cloud;
     const provider = cloudConfig?.provider;
     const config = cloudConfig?.[provider];
-    const result = !!(config && config.apiKey && config.apiKey.trim());
-    console.log('- 云端配置状态:', result);
-    return result;
+    return !!(config && config.apiKey && config.apiKey.trim());
   }
 });
 
@@ -609,7 +731,6 @@ const selectProvider = async (providerKey) => {
   try {
     const { saveSettings } = await import('@/utils/settings');
     await saveSettings();
-    console.log(`AI服务商已切换到: ${providerKey}`);
 
     ElMessage.success(`已选择${getProviderLabel(providerKey)}`);
   } catch (error) {
@@ -685,6 +806,22 @@ const getProviderName = (key) => {
   return provider ? provider.name : key;
 };
 
+// 获取状态指示器的CSS类名
+const getStatusIndicatorClass = (providerKey, isCached = false) => {
+  const status = providerStatus.value[providerKey];
+
+  if (status === 'connected') {
+    return 'status-connected';
+  } else if (status === 'testing') {
+    return 'status-testing';
+  } else if (isCached) {
+    // 本地模型已下载状态
+    return 'status-cached';
+  } else {
+    return 'status-disconnected';
+  }
+};
+
 const getProviderStatusType = (providerKey) => {
   const status = providerStatus.value[providerKey];
   switch (status) {
@@ -708,6 +845,7 @@ const getProviderStatusText = (providerKey) => {
 // 云端API模式不需要模型选择逻辑
 
 const updateOptimization = () => {
+  // 时间范围配置已在各自的处理方法中更新
   refreshPreview();
 };
 
@@ -719,7 +857,16 @@ const smartSampleWeightData = async (records, config) => {
 
   // 按时间范围筛选
   let filteredRecords = records;
-  if (config.timeRangeMonths > 0) {
+  if (config.customDateRange && config.customDateRange.length === 2) {
+    // 使用自定义日期范围
+    const startDate = new Date(config.customDateRange[0]);
+    const endDate = new Date(config.customDateRange[1]);
+    filteredRecords = records.filter(record => {
+      const recordDate = new Date(record.date);
+      return recordDate >= startDate && recordDate <= endDate;
+    });
+  } else if (config.timeRangeMonths > 0) {
+    // 使用预设时间范围
     const cutoffDate = new Date();
     cutoffDate.setMonth(cutoffDate.getMonth() - config.timeRangeMonths);
     filteredRecords = records.filter(record => new Date(record.date) >= cutoffDate);
@@ -793,8 +940,105 @@ const smartSampleWeightData = async (records, config) => {
   };
 };
 
+// 花费数据智能筛选算法
+const smartSampleExpenseData = async (records, config) => {
+  if (!records || records.length === 0) {
+    return { optimizedData: [], statistics: null, metadata: { originalCount: 0, optimizedCount: 0 } };
+  }
+
+  // 按时间范围筛选
+  let filteredRecords = records;
+  if (config.customDateRange && config.customDateRange.length === 2) {
+    // 使用自定义日期范围
+    const startDate = new Date(config.customDateRange[0]);
+    const endDate = new Date(config.customDateRange[1]);
+    filteredRecords = records.filter(record => {
+      const recordDate = new Date(record.date || record.created_at);
+      return recordDate >= startDate && recordDate <= endDate;
+    });
+  } else if (config.timeRangeMonths > 0) {
+    // 使用预设时间范围
+    const cutoffDate = new Date();
+    cutoffDate.setMonth(cutoffDate.getMonth() - config.timeRangeMonths);
+    filteredRecords = records.filter(record => new Date(record.date || record.created_at) >= cutoffDate);
+  }
+
+  // 按金额筛选
+  if (config.minAmount > 0) {
+    filteredRecords = filteredRecords.filter(record => parseFloat(record.amount || 0) >= config.minAmount);
+  }
+
+  // 如果记录数少于最大记录数，直接返回
+  if (filteredRecords.length <= config.maxRecords) {
+    return {
+      optimizedData: filteredRecords,
+      statistics: null,
+      metadata: {
+        originalCount: records.length,
+        optimizedCount: filteredRecords.length,
+        timeRange: config.timeRangeMonths,
+        optimization: '智能筛选'
+      }
+    };
+  }
+
+  // 智能采样算法 - 针对花费数据优化
+  const sampledRecords = [];
+  const targetCount = config.maxRecords;
+
+  // 1. 保留最新的记录（最近20%）
+  const recentCount = Math.max(1, Math.floor(targetCount * 0.2));
+  const sortedByDate = [...filteredRecords].sort((a, b) => new Date(b.date || b.created_at) - new Date(a.date || a.created_at));
+  const recentRecords = sortedByDate.slice(0, recentCount);
+  sampledRecords.push(...recentRecords);
+
+  // 2. 保留高金额记录（30%）
+  const highAmountCount = Math.max(1, Math.floor(targetCount * 0.3));
+  const sortedByAmount = [...filteredRecords].sort((a, b) => parseFloat(b.amount || 0) - parseFloat(a.amount || 0));
+  const highAmountRecords = sortedByAmount.slice(0, highAmountCount);
+
+  // 去重并添加
+  const existingIds = new Set(sampledRecords.map(r => r.id));
+  for (const record of highAmountRecords) {
+    if (!existingIds.has(record.id) && sampledRecords.length < targetCount) {
+      sampledRecords.push(record);
+      existingIds.add(record.id);
+    }
+  }
+
+  // 3. 从剩余记录中均匀采样（50%）
+  const remainingTargetCount = targetCount - sampledRecords.length;
+  if (remainingTargetCount > 0) {
+    const remainingRecords = filteredRecords.filter(record => !existingIds.has(record.id));
+
+    if (remainingRecords.length > 0) {
+      const step = Math.max(1, Math.floor(remainingRecords.length / remainingTargetCount));
+      for (let i = 0; i < remainingTargetCount && i * step < remainingRecords.length; i++) {
+        const index = i * step;
+        sampledRecords.push(remainingRecords[index]);
+      }
+    }
+  }
+
+  // 按日期排序
+  sampledRecords.sort((a, b) => new Date(a.date || a.created_at) - new Date(b.date || b.created_at));
+
+  return {
+    optimizedData: sampledRecords,
+    statistics: null,
+    metadata: {
+      originalCount: records.length,
+      optimizedCount: sampledRecords.length,
+      timeRange: config.timeRangeMonths,
+      optimization: '智能筛选'
+    }
+  };
+};
+
 const refreshPreview = async () => {
-  if (props.weightRecords.length === 0) {
+  const records = props.analysisType === 'expense' ? props.expenseRecords : props.weightRecords;
+
+  if (records.length === 0) {
     dataPreview.value = null;
     return;
   }
@@ -802,31 +1046,61 @@ const refreshPreview = async () => {
   try {
     if (optimizationConfig.value.dataMode === 'full') {
       // 使用完整数据，但需要进行格式化处理
-      const { WeightDataOptimizer } = await import('@/utils/weightDataOptimizer');
-      const formattedData = WeightDataOptimizer.simplifyDataFormat(props.weightRecords);
+      if (props.analysisType === 'expense') {
+        const { ExpenseDataOptimizer } = await import('@/utils/expenseDataOptimizer');
+        const formattedData = ExpenseDataOptimizer.simplifyDataFormat(props.expenseRecords);
 
-      dataPreview.value = {
-        optimizedData: formattedData,
-        statistics: null,
-        metadata: {
-          originalCount: props.weightRecords.length,
-          optimizedCount: formattedData.length,
-          compressionRatio: 1.0,
-          timeRange: {
-            start: props.weightRecords[props.weightRecords.length - 1]?.date,
-            end: props.weightRecords[0]?.date
-          },
-          optimizationApplied: {
-            timeFilter: false,
-            sampling: false,
-            formatSimplification: true // 仍然需要格式化
+        dataPreview.value = {
+          optimizedData: formattedData,
+          statistics: null,
+          metadata: {
+            originalCount: props.expenseRecords.length,
+            optimizedCount: formattedData.length,
+            compressionRatio: 1.0,
+            timeRange: {
+              start: props.expenseRecords[props.expenseRecords.length - 1]?.date,
+              end: props.expenseRecords[0]?.date
+            },
+            optimizationApplied: {
+              timeFilter: false,
+              amountFilter: false,
+              sampling: false,
+              formatSimplification: true
+            }
           }
-        }
-      };
+        };
+      } else {
+        const { WeightDataOptimizer } = await import('@/utils/weightDataOptimizer');
+        const formattedData = WeightDataOptimizer.simplifyDataFormat(props.weightRecords);
+
+        dataPreview.value = {
+          optimizedData: formattedData,
+          statistics: null,
+          metadata: {
+            originalCount: props.weightRecords.length,
+            optimizedCount: formattedData.length,
+            compressionRatio: 1.0,
+            timeRange: {
+              start: props.weightRecords[props.weightRecords.length - 1]?.date,
+              end: props.weightRecords[0]?.date
+            },
+            optimizationApplied: {
+              timeFilter: false,
+              sampling: false,
+              formatSimplification: true
+            }
+          }
+        };
+      }
     } else {
       // 使用优化数据
-      const result = await smartSampleWeightData(props.weightRecords, optimizationConfig.value);
-      dataPreview.value = result;
+      if (props.analysisType === 'expense') {
+        const result = await smartSampleExpenseData(props.expenseRecords, optimizationConfig.value);
+        dataPreview.value = result;
+      } else {
+        const result = await smartSampleWeightData(props.weightRecords, optimizationConfig.value);
+        dataPreview.value = result;
+      }
     }
   } catch (error) {
     ElMessage.error(`数据预览失败: ${error.message}`);
@@ -852,21 +1126,33 @@ const generatePromptPreview = async () => {
       useFullData: optimizationConfig.value.dataMode === 'full'
     };
 
-    // 直接调用生成用户Prompt的方法，使用已筛选的数据
-    const systemPrompt = PetAnalysisPromptGenerator.generatePetProfileSystemPrompt(props.petInfo);
-    const userPrompt = PetAnalysisPromptGenerator.generateWeightAnalysisUserPrompt(
-      optimizedData,
-      dataPreview.value.statistics,
-      metadata,
-      promptConfig
-    );
+    // 根据分析类型调用相应的prompt生成方法
+    let systemPrompt, userPrompt;
+
+    if (props.analysisType === 'expense') {
+      systemPrompt = PetAnalysisPromptGenerator.generateExpenseAnalysisSystemPrompt(props.petInfo);
+      userPrompt = PetAnalysisPromptGenerator.generateExpenseAnalysisUserPrompt(
+        optimizedData,
+        dataPreview.value.statistics,
+        metadata,
+        promptConfig
+      );
+    } else {
+      systemPrompt = PetAnalysisPromptGenerator.generatePetProfileSystemPrompt(props.petInfo);
+      userPrompt = PetAnalysisPromptGenerator.generateWeightAnalysisUserPrompt(
+        optimizedData,
+        dataPreview.value.statistics,
+        metadata,
+        promptConfig
+      );
+    }
 
     const result = {
       systemPrompt,
       userPrompt,
       metadata: {
         dataOptimization: metadata,
-        tokenEstimate: metadata.optimizedCount * 10,
+        tokenEstimate: metadata.optimizedCount * (props.analysisType === 'expense' ? 15 : 10),
         useFullData: promptConfig.useFullData || false
       }
     };
@@ -886,8 +1172,29 @@ const startAnalysis = () => {
   // 获取当前选择的provider信息
   const currentProvider = availableProviders.value.find(p => p.key === selectedProvider.value);
 
+  // 如果没有选择AI服务商，提示用户可以复制prompt到其他平台使用
   if (!currentProvider) {
-    ElMessage.error('请选择一个AI服务商');
+    ElMessageBox.confirm(
+      '未选择AI服务商，您可以复制生成的Prompt到其他AI平台使用。是否查看Prompt？',
+      '提示',
+      {
+        confirmButtonText: '查看Prompt',
+        cancelButtonText: '取消',
+        type: 'info'
+      }
+    ).then(() => {
+      showPromptDialog.value = true;
+    }).catch(() => {
+      // 用户取消
+    }).finally(() => {
+      analyzing.value = false;
+    });
+    return;
+  }
+
+  // 检查AI服务商连接状态
+  if (providerStatus.value[selectedProvider.value] !== 'connected') {
+    ElMessage.error('AI服务商未连接，请先测试连接');
     analyzing.value = false;
     return;
   }
@@ -921,6 +1228,18 @@ watch(() => props.visible, async (newVal) => {
 });
 
 watch(() => props.weightRecords, () => {
+  if (props.visible && props.analysisType === 'weight') {
+    refreshPreview();
+  }
+});
+
+watch(() => props.expenseRecords, () => {
+  if (props.visible && props.analysisType === 'expense') {
+    refreshPreview();
+  }
+});
+
+watch(() => props.analysisType, () => {
   if (props.visible) {
     refreshPreview();
   }
@@ -932,7 +1251,7 @@ watch(() => availableProviders.value, (newProviders) => {
       selectedProvider.value = newProviders[0].key;
     }
   } catch (error) {
-    console.warn('Error in availableProviders watcher:', error);
+    // 静默处理错误
   }
 }, { immediate: true });
 
@@ -947,24 +1266,18 @@ const initializeProvider = () => {
       const webllmProvider = availableProviders.value.find(p => p.type === 'webllm');
       if (webllmProvider) {
         selectedProviderKey = webllmProvider.key;
-        console.log('选择WebLLM服务商:', selectedProviderKey);
       }
     } else {
       // 云端API模式：查找云端provider
       const currentProvider = globalSettings?.aiConfig?.cloud?.provider;
       if (currentProvider && availableProviders.value.find(p => p.key === currentProvider)) {
         selectedProviderKey = currentProvider;
-        console.log('选择云端API服务商:', selectedProviderKey);
       }
     }
 
-    // 如果没有找到合适的provider，使用第一个可用的
-    if (!selectedProviderKey) {
-      selectedProviderKey = availableProviders.value[0].key;
-      console.log('使用默认服务商:', selectedProviderKey);
-    }
-
-    selectedProvider.value = selectedProviderKey;
+    // 移除默认选择逻辑，让用户主动选择
+    // 只有在全局设置中有明确配置时才自动选择
+    selectedProvider.value = selectedProviderKey || '';
   }
 };
 
@@ -986,7 +1299,6 @@ const checkModelCached = async (modelKey, modelConfig) => {
   try {
     const webllm = await import('@mlc-ai/web-llm');
     const hasCache = await webllm.hasModelInCache(modelConfig.model_id);
-    console.log(`模型 ${modelKey} (${modelConfig.model_id}) 缓存状态:`, hasCache);
     return hasCache;
   } catch (error) {
     console.error('检查模型缓存失败:', modelKey, error);
@@ -998,7 +1310,6 @@ const checkModelCached = async (modelKey, modelConfig) => {
 const checkAllModelsCached = async () => {
   if (!webllmModels.value) return;
 
-  console.log('开始检查所有WebLLM模型的缓存状态...');
   modelCheckCompleted.value = false;
   const cachedModels = new Set();
 
@@ -1007,9 +1318,6 @@ const checkAllModelsCached = async () => {
       const isCached = await checkModelCached(modelKey, modelConfig);
       if (isCached) {
         cachedModels.add(modelKey);
-        console.log(`✅ 模型 ${modelKey} 已缓存`);
-      } else {
-        console.log(`❌ 模型 ${modelKey} 未缓存`);
       }
     } catch (error) {
       console.warn(`检查模型 ${modelKey} 缓存状态失败:`, error);
@@ -1018,12 +1326,9 @@ const checkAllModelsCached = async () => {
 
   cachedWebLLMModels.value = cachedModels;
   modelCheckCompleted.value = true;
-  console.log('已缓存的WebLLM模型:', Array.from(cachedModels));
-  console.log('模型缓存检查完成，配置状态:', cachedModels.size > 0 ? '已配置' : '未配置');
 
   // 触发配置状态重新计算
   configRefreshTrigger.value++;
-  console.log('触发配置状态刷新，触发器值:', configRefreshTrigger.value);
 };
 
 // 初始化WebLLM模型配置
@@ -1031,19 +1336,16 @@ const initializeWebLLMModels = async () => {
   try {
     const { WEBLLM_MODELS } = await import('@/services/webllmService');
     webllmModels.value = WEBLLM_MODELS;
-    console.log('WebLLM模型配置已加载:', Object.keys(WEBLLM_MODELS));
 
     // 检查所有模型的缓存状态
     await checkAllModelsCached();
 
     // 强制触发availableProviders重新计算，并重新初始化provider
     nextTick(() => {
-      console.log('WebLLM模型加载后，可用服务商:', availableProviders.value);
       // 重新初始化provider选择
       initializeProvider();
       // 再次触发配置状态刷新
       configRefreshTrigger.value++;
-      console.log('初始化完成后触发配置状态刷新，触发器值:', configRefreshTrigger.value);
     });
   } catch (error) {
     console.error('加载WebLLM模型配置失败:', error);
@@ -1051,44 +1353,145 @@ const initializeWebLLMModels = async () => {
 };
 
 // 生命周期
-onMounted(async () => {
-  console.log('AI配置面板组件挂载，开始初始化...');
-  console.log('全局设置状态:', globalSettings);
+onMounted(() => {
+  // 初始化优化配置
+  initOptimizationConfig();
 
-  // 初始化WebLLM模型配置
-  await initializeWebLLMModels();
+  // 使用 nextTick 确保组件完全挂载后再执行异步操作
+  nextTick(async () => {
+    try {
+      // 初始化WebLLM模型配置
+      await initializeWebLLMModels();
 
-  // 强制设置AI模式为webllm（根据用户需求）
-  selectedAiMode.value = 'webllm';
+      // 强制设置AI模式为webllm（根据用户需求）
+      selectedAiMode.value = 'webllm';
 
-  // 同时更新全局设置
-  if (globalSettings && globalSettings.aiConfig) {
-    globalSettings.aiConfig.mode = 'webllm';
-  }
+      // 同时更新全局设置
+      if (globalSettings && globalSettings.aiConfig) {
+        globalSettings.aiConfig.mode = 'webllm';
+      }
 
-  console.log('强制设置AI模式为:', selectedAiMode.value);
-  console.log('全局设置中的AI配置:', globalSettings?.aiConfig);
-  console.log('全局设置中的AI模式:', globalSettings?.aiConfig?.mode);
+      // 初始化服务商
+      initializeProvider();
 
-  // 初始化服务商
-  initializeProvider();
-
-  if (props.visible) {
-    refreshPreview();
-  }
-
-  console.log('AI配置面板初始化完成');
-  console.log('- 可用服务商数量:', availableProviders.value.length);
-  console.log('- WebLLM服务商数量:', availableProviders.value.filter(p => p.type === 'webllm').length);
-  console.log('- 已缓存模型数量:', cachedWebLLMModels.value.size);
-  console.log('- 配置状态:', isConfigured.value);
+      if (props.visible) {
+        refreshPreview();
+      }
+    } catch (error) {
+      console.error('AI配置面板初始化失败:', error);
+    }
+  });
 });
+
+// 获取DeepSeek思考过程状态
+const getDeepSeekThinkingStatus = () => {
+  return globalSettings?.aiConfig?.cloud?.deepseek?.showThinking || false;
+};
+
+// 切换DeepSeek思考模式
+const toggleDeepSeekThinking = async () => {
+  try {
+    const currentStatus = getDeepSeekThinkingStatus();
+
+    // 确保DeepSeek配置存在
+    if (!globalSettings.aiConfig) {
+      globalSettings.aiConfig = {};
+    }
+    if (!globalSettings.aiConfig.cloud) {
+      globalSettings.aiConfig.cloud = {};
+    }
+    if (!globalSettings.aiConfig.cloud.deepseek) {
+      globalSettings.aiConfig.cloud.deepseek = {};
+    }
+
+    // 切换状态
+    globalSettings.aiConfig.cloud.deepseek.showThinking = !currentStatus;
+
+    // 保存设置
+    await saveSettings();
+
+    const newStatus = !currentStatus;
+    ElMessage.success(`DeepSeek思考过程显示已${newStatus ? '开启' : '关闭'}`);
+
+  } catch (error) {
+    console.error('切换DeepSeek思考模式失败:', error);
+    ElMessage.error('切换思考模式失败');
+  }
+};
+
+// 处理预设时间范围变化
+const handlePresetTimeRangeChange = (months) => {
+  if (months !== null && months !== undefined) {
+    // 选择预设范围时，清空自定义日期范围
+    customDateRange.value = [];
+    optimizationConfig.value.customDateRange = null;
+  }
+  updateOptimization();
+};
+
+// 处理自定义日期范围变化
+const handleCustomDateRangeChange = (dateRange) => {
+  if (dateRange && dateRange.length === 2) {
+    // 选择自定义范围时，清空预设时间范围选择
+    optimizationConfig.value.timeRangeMonths = null;
+    optimizationConfig.value.customDateRange = dateRange;
+  } else {
+    optimizationConfig.value.customDateRange = null;
+  }
+  updateOptimization();
+};
+
+// 处理DeepSeek右键菜单
+const handleDeepSeekRightClick = async (event, provider) => {
+  event.preventDefault();
+
+  try {
+    const currentStatus = getDeepSeekThinkingStatus();
+    const action = currentStatus ? '关闭' : '开启';
+
+    await ElMessageBox.confirm(
+      `当前思考过程显示状态：${currentStatus ? '已开启' : '已关闭'}\n\n是否要${action}思考过程显示？`,
+      'DeepSeek思考过程设置',
+      {
+        confirmButtonText: `${action}思考过程`,
+        cancelButtonText: '取消',
+        type: 'info',
+        customClass: 'deepseek-thinking-dialog'
+      }
+    );
+
+    // 切换状态
+    if (!globalSettings.aiConfig) {
+      globalSettings.aiConfig = {};
+    }
+    if (!globalSettings.aiConfig.cloud) {
+      globalSettings.aiConfig.cloud = {};
+    }
+    if (!globalSettings.aiConfig.cloud.deepseek) {
+      globalSettings.aiConfig.cloud.deepseek = {};
+    }
+
+    globalSettings.aiConfig.cloud.deepseek.showThinking = !currentStatus;
+
+    // 保存设置
+    const { saveSettings } = await import('@/utils/settings');
+    await saveSettings();
+
+    ElMessage.success(`思考过程显示已${!currentStatus ? '开启' : '关闭'}`);
+
+  } catch (error) {
+    if (error !== 'cancel') {
+      console.error('切换思考过程状态失败:', error);
+      ElMessage.error('设置失败，请重试');
+    }
+  }
+};
 
 // 暴露方法给父组件
 defineExpose({
   setAnalyzing,
   addDebugInfo: (message, type = 'info') => {
-    console.log(`[AI分析调试] ${type.toUpperCase()}: ${message}`);
+    // 静默处理调试信息
   },
   refreshModelCache: checkAllModelsCached
 });
@@ -1105,7 +1508,7 @@ defineExpose({
   overflow: hidden;
   max-width: 1000px;
   width: 100%;
-  max-height: 90vh;
+  max-height: 85vh;
   display: flex;
   flex-direction: column;
 }
@@ -1162,9 +1565,7 @@ defineExpose({
   flex: 1;
 }
 
-.provider-status {
-  margin-left: 8px;
-}
+/* 移除原有的provider-status样式，改用状态指示点 */
 
 .connection-indicator {
   display: flex;
@@ -1218,8 +1619,8 @@ defineExpose({
 /* 主体区域 */
 .panel-main {
   flex: 1;
-  overflow-y: auto;
-  padding: 24px;
+  overflow: visible;
+  padding: 20px 24px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -1234,17 +1635,103 @@ defineExpose({
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
 }
 
-.provider-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 16px;
+.provider-group {
+  margin-bottom: 20px;
+}
+
+.provider-group:last-child {
   margin-bottom: 12px;
 }
 
+.provider-group-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 600;
+  color: #2c3e50;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #e9ecef;
+}
+
+.provider-group-title .title-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.provider-group-title .title-right {
+  display: flex;
+  align-items: center;
+}
+
+.provider-group-title .el-icon {
+  color: #409EFF;
+}
+
+/* 数据配置组样式 */
+.data-config-group {
+  margin-bottom: 24px;
+}
+
+.data-config-group-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 600;
+  color: #303133;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #e9ecef;
+}
+
+.data-config-group-title .title-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.data-config-group-title .title-right {
+  display: flex;
+  align-items: center;
+}
+
+.data-config-group-title .el-icon {
+  color: #409EFF;
+}
+
+.provider-grid {
+  display: grid;
+  gap: 12px;
+}
+
+/* 智能布局：≤6个服务商时单行显示 */
+.provider-grid-single-row {
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+}
+
+/* 智能布局：>6个服务商时多行显示，每行3个 */
+.provider-grid-multi-row {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+/* 中等屏幕适配 */
+@media (max-width: 1024px) and (min-width: 769px) {
+  .provider-grid-single-row {
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  }
+
+  .provider-grid-multi-row {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
 .provider-card {
-  padding: 16px;
+  padding: 12px 8px;
   border: 2px solid var(--el-border-color-light);
-  border-radius: 12px;
+  border-radius: 8px;
   text-align: center;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -1254,6 +1741,11 @@ defineExpose({
   -webkit-user-select: none;
   -moz-user-select: none;
   -ms-user-select: none;
+  min-height: 80px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
 }
 
 .provider-card:hover {
@@ -1288,6 +1780,55 @@ defineExpose({
   opacity: 0.9 !important;
 }
 
+/* 状态指示点样式 */
+.status-indicator {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  z-index: 2;
+}
+
+.status-connected {
+  background-color: #67C23A;
+  box-shadow: 0 0 4px rgba(103, 194, 58, 0.4);
+}
+
+.status-testing {
+  background-color: #E6A23C;
+  box-shadow: 0 0 4px rgba(230, 162, 60, 0.4);
+  animation: pulse 2s infinite;
+}
+
+.status-cached {
+  background-color: #409EFF;
+  box-shadow: 0 0 4px rgba(64, 158, 255, 0.4);
+}
+
+.status-disconnected {
+  background-color: #C0C4CC;
+  box-shadow: 0 0 4px rgba(192, 196, 204, 0.4);
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+/* 卡片内容容器 */
+.provider-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+/* 移除WebLLM卡片特殊样式，统一使用标准卡片样式 */
+
 /* 基础已连接状态 - 作为后备 */
 .provider-card.connected {
   border-color: var(--el-color-success);
@@ -1300,10 +1841,11 @@ defineExpose({
 }
 
 .provider-icon {
-  margin-bottom: 8px;
+  margin-bottom: 6px;
   display: flex;
   justify-content: center;
   align-items: center;
+  flex-shrink: 0;
 }
 
 .provider-icon img {
@@ -1313,18 +1855,42 @@ defineExpose({
 }
 
 .provider-name {
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--el-text-color-primary);
-  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  line-height: 1.2;
+  text-align: center;
+  width: 100%;
 }
 
-.provider-status {
-  min-height: 24px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
+.thinking-indicator-card {
+  color: #f39c12;
+  font-size: 16px;
+  animation: thinking-pulse-card 2s ease-in-out infinite;
+  cursor: pointer;
+  user-select: none;
 }
+
+.brain-icon {
+  font-size: 14px;
+  display: inline-block;
+  transition: transform 0.2s ease;
+}
+
+.brain-icon:hover {
+  transform: scale(1.1);
+}
+
+@keyframes thinking-pulse-card {
+  0%, 100% { opacity: 0.7; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.1); }
+}
+
+/* 移除provider-status样式，已改用状态指示点 */
 
 .provider-tip {
   text-align: center;
@@ -1593,6 +2159,23 @@ defineExpose({
   margin-right: 4px;
 }
 
+/* 时间范围选择区域布局 */
+.time-range-section {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+
+.time-range-preset {
+  flex: 1;
+  min-width: 150px;
+}
+
+.time-range-custom {
+  flex: 2;
+  min-width: 200px;
+}
+
 /* 数据选择区域布局 */
 .data-selection-section {
   display: flex;
@@ -1690,6 +2273,21 @@ defineExpose({
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 
+/* 步骤按钮包装器样式 */
+.step-button-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.step-number-text {
+  font-size: 16px;
+  font-weight: 600;
+  color: #409EFF;
+  flex-shrink: 0;
+  min-width: 20px;
+}
+
 .action-btn.primary-btn {
   background: var(--el-color-success);
   border-color: var(--el-color-success);
@@ -1699,6 +2297,8 @@ defineExpose({
   background: var(--el-color-primary-light-3);
   border-color: var(--el-color-primary-light-3);
 }
+
+
 
 .action-buttons .el-button {
   min-width: 140px;
@@ -1710,6 +2310,19 @@ defineExpose({
   .ai-config-panel {
     max-height: 95vh;
     border-radius: 8px;
+  }
+
+  /* 移动端标题布局 */
+  .provider-group-title,
+  .data-config-group-title {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .provider-group-title .title-right,
+  .data-config-group-title .title-right {
+    align-self: flex-end;
   }
 
   .panel-header {
@@ -1740,9 +2353,43 @@ defineExpose({
     padding: 16px;
   }
 
-  .provider-grid {
-    grid-template-columns: repeat(2, 1fr);
+  /* 移动端时间范围选择布局 */
+  .time-range-section {
+    flex-direction: column;
     gap: 12px;
+  }
+
+  .time-range-preset,
+  .time-range-custom {
+    flex: 1;
+    min-width: auto;
+  }
+
+  .provider-grid-single-row {
+    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+    gap: 8px;
+  }
+
+  .provider-grid-multi-row {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+
+  /* 移动端状态指示点调整 */
+  .status-indicator {
+    top: 6px;
+    right: 6px;
+    width: 6px;
+    height: 6px;
+  }
+
+  .provider-icon img {
+    width: 24px;
+    height: 24px;
+  }
+
+  .provider-name {
+    font-size: 11px;
   }
 
   .config-form {
@@ -1768,6 +2415,16 @@ defineExpose({
     min-width: auto;
     width: 100%;
     height: 44px; /* 移动端更大的触摸目标 */
+  }
+
+  /* 移动端步骤按钮样式 */
+  .step-button-wrapper {
+    gap: 6px;
+  }
+
+  .step-number-text {
+    font-size: 17px;
+    min-width: 22px;
   }
 
   .panel-footer {

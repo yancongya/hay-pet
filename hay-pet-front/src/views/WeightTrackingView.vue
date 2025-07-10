@@ -650,7 +650,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue';
+import { ref, computed, onMounted, watch, nextTick } from 'vue';
 import { useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { Plus, Delete, Edit, ScaleToOriginal, TrendCharts, DataAnalysis, Calendar, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, RefreshRight, User, Timer, Download, Upload, DocumentAdd, Document, Loading } from '@element-plus/icons-vue';
@@ -2396,7 +2396,7 @@ const performCloudAnalysis = async (configData: any, addDebugInfo?: Function) =>
     // 调用AI服务
     const response = await aiService.chatCompletion(messages, {
       temperature: 0.3, // 降低随机性，提高分析的一致性
-      max_tokens: 2000  // 增加token限制以获得更详细的分析
+      maxTokens: 2000  // 增加token限制以获得更详细的分析
     });
 
     if (addDebugInfo) {
@@ -3029,24 +3029,27 @@ const initializeTimeControls = () => {
 };
 
 // 生命周期
-onMounted(async () => {
-  // 重新加载最新的设置
-  try {
-    await loadSettings();
-  } catch (error) {
-    console.error('❌ 体重追踪页面：设置加载失败', error);
-  }
-
-  // 初始化时间控制
+onMounted(() => {
+  // 初始化时间控制（同步操作）
   initializeTimeControls();
 
-  // 确保petStore中有pets数据
-  if (petStore.pets.length === 0) {
-    await petStore.fetchPets();
-  }
+  // 使用 nextTick 确保组件完全挂载后再执行异步操作
+  nextTick(async () => {
+    try {
+      // 重新加载最新的设置
+      await loadSettings();
 
-  // 移除直接调用 fetchWeightRecords，由 watch(currentPetId) 的 immediate: true 处理初始加载
-  // 移除事件监听器，避免与 watch(currentPetId) 重复触发
+      // 确保petStore中有pets数据
+      if (petStore.pets.length === 0) {
+        await petStore.fetchPets();
+      }
+
+      // 移除直接调用 fetchWeightRecords，由 watch(currentPetId) 的 immediate: true 处理初始加载
+      // 移除事件监听器，避免与 watch(currentPetId) 重复触发
+    } catch (error) {
+      console.error('❌ 体重追踪页面：初始化失败', error);
+    }
+  });
 });
 
 // 监听当前宠物变化

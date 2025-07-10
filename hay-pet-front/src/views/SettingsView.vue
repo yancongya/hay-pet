@@ -670,10 +670,23 @@
                     >
                       <div class="provider-option">
                         <span class="provider-label">{{ provider.label }}</span>
-                        <span
-                          v-if="hasApiKey(provider.value)"
-                          class="provider-status-dot"
-                        ></span>
+                        <div class="provider-indicators">
+                          <!-- 思考过程指示器 -->
+                          <el-tooltip
+                            v-if="provider.value === 'deepseek' && settings.aiConfig.cloud.deepseek?.showThinking"
+                            content="已启用思考过程显示"
+                            placement="top"
+                          >
+                            <el-icon class="thinking-indicator">
+                              <Star />
+                            </el-icon>
+                          </el-tooltip>
+                          <!-- API密钥状态指示器 -->
+                          <span
+                            v-if="hasApiKey(provider.value)"
+                            class="provider-status-dot"
+                          ></span>
+                        </div>
                       </div>
                     </el-option>
                   </el-select>
@@ -1070,6 +1083,22 @@
                         清除缓存
                       </el-button>
                     </div>
+                  </div>
+                </div>
+
+                <!-- DeepSeek思考过程开关 -->
+                <div class="setting-item">
+                  <div class="setting-left">
+                    <el-icon class="setting-icon"><View /></el-icon>
+                    <div class="setting-title">显示思考过程</div>
+                    <div class="setting-description">显示DeepSeek模型的推理步骤和思考过程</div>
+                  </div>
+                  <div class="setting-right">
+                    <el-switch
+                      v-model="settings.aiConfig.cloud.deepseek.showThinking"
+                      @change="saveSettings"
+                      :disabled="settings.aiConfig.cloud.provider !== 'deepseek'"
+                    />
                   </div>
                 </div>
               </div>
@@ -2505,54 +2534,57 @@ watch(() => settings.aiConfig.mode, async (newMode) => {
 });
 
 // 组件挂载时加载设置
-onMounted(async () => {
-  try {
-    // 开始加载
-    loading.value = true;
-    settingsLoading.value = true;
-    aiConfigLoading.value = true;
+onMounted(() => {
+  // 开始加载
+  loading.value = true;
+  settingsLoading.value = true;
+  aiConfigLoading.value = true;
 
-    // 加载基础设置
-    await loadSettings();
+  // 使用 nextTick 确保组件完全挂载后再执行异步操作
+  nextTick(async () => {
+    try {
+      // 加载基础设置
+      await loadSettings();
 
-    // 加载WebLLM相关的本地存储数据
-    loadWebLLMLocalData();
+      // 加载WebLLM相关的本地存储数据
+      loadWebLLMLocalData();
 
-    // 基础设置和首页设置加载完成
-    settingsLoading.value = false;
+      // 基础设置和首页设置加载完成
+      settingsLoading.value = false;
 
-    // 延迟加载非关键数据
-    nextTick(async () => {
-      try {
-        // 强制重新加载API密钥
-        await loadApiKeysFromStorage();
+      // 延迟加载非关键数据
+      nextTick(async () => {
+        try {
+          // 强制重新加载API密钥
+          await loadApiKeysFromStorage();
 
-        // 加载API Key状态
-        refreshApiKeyStatus();
+          // 加载API Key状态
+          refreshApiKeyStatus();
 
-        // AI配置加载完成
-        aiConfigLoading.value = false;
-      } catch (error) {
-        console.error('延迟数据加载失败:', error);
-        aiConfigLoading.value = false;
+          // AI配置加载完成
+          aiConfigLoading.value = false;
+        } catch (error) {
+          console.error('延迟数据加载失败:', error);
+          aiConfigLoading.value = false;
+        }
+      });
+
+      // 检查AI模型状态
+      if (settings.aiConfig.mode === 'webllm') {
+        await checkModelStatus();
+        await refreshStorageInfo();
       }
-    });
 
-    // 检查AI模型状态
-    if (settings.aiConfig.mode === 'webllm') {
-      await checkModelStatus();
-      await refreshStorageInfo();
+      // 所有加载完成
+      loading.value = false;
+    } catch (error) {
+      console.error('加载设置失败:', error);
+      // 即使出错也要停止加载状态
+      loading.value = false;
+      settingsLoading.value = false;
+      aiConfigLoading.value = false;
     }
-
-    // 所有加载完成
-    loading.value = false;
-  } catch (error) {
-    console.error('加载设置失败:', error);
-    // 即使出错也要停止加载状态
-    loading.value = false;
-    settingsLoading.value = false;
-    aiConfigLoading.value = false;
-  }
+  });
 });
 
 </script>
@@ -3087,12 +3119,28 @@ onMounted(async () => {
   flex: 1;
 }
 
+.provider-indicators {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.thinking-indicator {
+  color: #f39c12;
+  font-size: 14px;
+  animation: thinking-pulse 2s ease-in-out infinite;
+}
+
+@keyframes thinking-pulse {
+  0%, 100% { opacity: 0.7; }
+  50% { opacity: 1; }
+}
+
 .provider-status-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background-color: #67c23a;
-  margin-left: 8px;
   flex-shrink: 0;
 }
 

@@ -1,5 +1,6 @@
 // WebLLM服务实现 - 基于官方WebLLM项目
 import * as webllm from '@mlc-ai/web-llm';
+import { webllmLogger } from '@/utils/logger';
 
 /**
  * WebLLM模型配置 - 使用官方预设模型
@@ -227,16 +228,15 @@ export class WebLLMService {
       // 获取模型配置
       const modelConfig = WEBLLM_MODELS[modelKey];
       if (!modelConfig) {
-        console.error('未知的模型:', modelKey);
+        webllmLogger.error('未知的模型:', modelKey);
         return false;
       }
 
       // 检查是否有缓存的模型
       const hasCache = await webllm.hasModelInCache(modelConfig.model_id);
-      console.log(`检查模型 ${modelConfig.model_id} 缓存状态:`, hasCache);
       return hasCache;
     } catch (error) {
-      console.error('检查模型缓存失败:', error);
+      webllmLogger.error('检查模型缓存失败:', error);
       return false;
     }
   }
@@ -264,8 +264,6 @@ export class WebLLMService {
 
       // 简化的进度回调 - 直接使用WebLLM原生信息并本地化
       const initProgressCallback = (report) => {
-        console.log('📊 WebLLM进度回调:', report);
-
         // 直接使用WebLLM提供的进度信息
         const progress = (report.progress || 0) * 100;
         const originalText = report.text || 'Loading model...';
@@ -283,15 +281,12 @@ export class WebLLMService {
               text: localizedText
             });
           } catch (error) {
-            console.error('进度回调执行失败:', error);
+            webllmLogger.error('进度回调执行失败:', error);
           }
         });
       };
 
       // 使用WebLLM官方的CreateMLCEngine工厂函数
-      console.log('🚀 使用CreateMLCEngine创建引擎并加载模型');
-      console.log('🎯 模型ID:', modelConfig.model_id);
-
       // 尝试创建引擎，如果失败则尝试清理缓存后重试
       try {
         this.engine = await webllm.CreateMLCEngine(
@@ -299,14 +294,11 @@ export class WebLLMService {
           { initProgressCallback }
         );
       } catch (error) {
-        console.warn('首次创建引擎失败，尝试清理缓存后重试:', error.message);
-
         if (error.message.includes('Cache') || error.message.includes('add')) {
           // 清理相关缓存
           await this.clearModelCache();
 
           // 重试创建引擎
-          console.log('🔄 清理缓存后重试创建引擎');
           this.engine = await webllm.CreateMLCEngine(
             modelConfig.model_id,
             { initProgressCallback }
@@ -316,16 +308,13 @@ export class WebLLMService {
         }
       }
 
-      console.log('✅ WebLLM引擎创建和模型加载完成');
-
       this.isInitialized = true;
       this.loadingProgress = 1;
 
-      console.log(`WebLLM服务初始化成功，使用模型: ${modelConfig.model_id}`);
       return true;
 
     } catch (error) {
-      console.error('WebLLM服务初始化失败:', error);
+      webllmLogger.error('WebLLM服务初始化失败:', error);
       this.isInitialized = false;
       this.engine = null;
       throw error;
@@ -481,11 +470,14 @@ export class WebLLMService {
     }
 
     try {
+      // 参数名兼容性处理
+      const maxTokens = options.maxTokens || options.max_tokens || 2048;
+
       // 使用WebLLM的chat.completions.create方法
       const response = await this.engine.chat.completions.create({
         messages,
         temperature: options.temperature || 0.3,
-        max_tokens: options.max_tokens || 2048,
+        max_tokens: maxTokens,
         response_format: options.response_format,
         ...options
       });
@@ -510,10 +502,13 @@ export class WebLLMService {
     }
 
     try {
+      // 参数名兼容性处理
+      const maxTokens = options.maxTokens || options.max_tokens || 2048;
+
       const stream = await this.engine.chat.completions.create({
         messages,
         temperature: options.temperature || 0.3,
-        max_tokens: options.max_tokens || 2048,
+        max_tokens: maxTokens,
         stream: true,
         ...options
       });
@@ -599,12 +594,8 @@ ${JSON.stringify(weightData, null, 2)}
         throw new Error(`未知的模型: ${modelKey}`);
       }
 
-      console.log(`🗑️ 开始删除模型 ${modelConfig.model_id} 的缓存...`);
-
       // 使用WebLLM官方API删除模型缓存
       await webllm.deleteModelInCache(modelConfig.model_id);
-
-      console.log(`✅ 模型 ${modelConfig.model_id} 缓存删除成功`);
       return true;
     } catch (error) {
       console.error(`删除模型 ${modelKey} 缓存失败:`, error);
@@ -617,15 +608,12 @@ ${JSON.stringify(weightData, null, 2)}
    */
   static async clearModels() {
     try {
-      console.log('🗑️ 开始清理模型缓存...');
-
       // 清理IndexedDB中的模型数据
       if ('indexedDB' in window) {
         try {
           const databases = await indexedDB.databases();
           for (const db of databases) {
             if (db.name && (db.name.includes('webllm-model') || db.name.includes('mlc-model'))) {
-              console.log('🗑️ 删除模型数据库:', db.name);
               indexedDB.deleteDatabase(db.name);
             }
           }
@@ -640,7 +628,6 @@ ${JSON.stringify(weightData, null, 2)}
           const cacheNames = await caches.keys();
           for (const cacheName of cacheNames) {
             if (cacheName.includes('model') && (cacheName.includes('webllm') || cacheName.includes('mlc'))) {
-              console.log('🗑️ 删除模型缓存:', cacheName);
               await caches.delete(cacheName);
             }
           }
@@ -649,7 +636,6 @@ ${JSON.stringify(weightData, null, 2)}
         }
       }
 
-      console.log('✅ 模型缓存清理完成');
       return true;
     } catch (error) {
       console.error('清理模型缓存失败:', error);
@@ -1032,11 +1018,10 @@ ${JSON.stringify(weightData, null, 2)}
       const quotaMB = Math.round((estimate.quota || 0) / 1024 / 1024);
       const availableMB = quotaMB - usedMB;
 
-      console.log(`📊 存储空间检查: 已用 ${usedMB}MB / 总计 ${quotaMB}MB (可用 ${availableMB}MB)`);
+      webllmLogger.info(`存储空间检查: 已用 ${usedMB}MB / 总计 ${quotaMB}MB (可用 ${availableMB}MB)`);
 
       // 如果跳过检查，直接返回
       if (skipCheck) {
-        console.log('⏭️ 跳过存储空间检查');
         return true;
       }
 
@@ -1056,10 +1041,10 @@ ${JSON.stringify(weightData, null, 2)}
         }
       }
 
-      console.log(`📦 模型 ${modelKey} 预计需要 ${requiredMB}MB 存储空间`);
+      webllmLogger.info(`模型 ${modelKey} 预计需要 ${requiredMB}MB 存储空间`);
 
       if (availableMB < requiredMB) {
-        console.warn(`⚠️ 存储空间可能不足: 需要至少 ${requiredMB}MB，当前可用 ${availableMB}MB`);
+        webllmLogger.warn(`存储空间可能不足: 需要至少 ${requiredMB}MB，当前可用 ${availableMB}MB`);
 
         // 尝试清理一些缓存
         await this.clearOldCaches();
@@ -1070,16 +1055,16 @@ ${JSON.stringify(weightData, null, 2)}
 
         if (newAvailableMB < requiredMB) {
           // 不再抛出错误，只是警告
-          console.warn(`⚠️ 存储空间不足警告: 需要至少 ${requiredMB}MB，清理后仍只有 ${newAvailableMB}MB 可用。建议清理更多缓存或选择更小的模型。`);
+          webllmLogger.warn(`存储空间不足: 需要至少 ${requiredMB}MB，清理后仍只有 ${newAvailableMB}MB 可用`);
           // 继续执行，让用户自己决定
         }
       }
 
       return true;
     } catch (error) {
-      console.error('检查存储空间失败:', error);
+      webllmLogger.error('检查存储空间失败:', error);
       // 不再抛出错误，只是警告
-      console.warn('存储空间检查失败，继续执行...');
+      webllmLogger.warn('存储空间检查失败，继续执行...');
       return true;
     }
   }
@@ -1089,15 +1074,12 @@ ${JSON.stringify(weightData, null, 2)}
    */
   async clearModelCache() {
     try {
-      console.log('🧹 开始清理WebLLM相关缓存...');
-
       let clearedCaches = 0;
       let clearedDatabases = 0;
 
       // 1. 清理Cache Storage（更彻底的匹配）
       if ('caches' in window) {
         const cacheNames = await caches.keys();
-        console.log(`📋 找到 ${cacheNames.length} 个缓存`);
 
         for (const cacheName of cacheNames) {
           // 更宽泛的匹配模式
@@ -1107,12 +1089,11 @@ ${JSON.stringify(weightData, null, 2)}
               cacheName.toLowerCase().includes('wasm') ||
               cacheName.includes('model') ||
               cacheName.includes('config')) {
-            console.log(`🗑️ 删除缓存: ${cacheName}`);
             try {
               await caches.delete(cacheName);
               clearedCaches++;
             } catch (error) {
-              console.warn(`删除缓存 ${cacheName} 失败:`, error);
+              webllmLogger.warn(`删除缓存 ${cacheName} 失败:`, error);
             }
           }
         }
@@ -1122,7 +1103,6 @@ ${JSON.stringify(weightData, null, 2)}
       if ('indexedDB' in window) {
         try {
           const databases = await indexedDB.databases();
-          console.log(`📋 找到 ${databases.length} 个数据库`);
 
           for (const db of databases) {
             if (db.name && (
@@ -1133,7 +1113,6 @@ ${JSON.stringify(weightData, null, 2)}
               db.name.includes('model') ||
               db.name.includes('cache')
             )) {
-              console.log(`🗑️ 删除数据库: ${db.name}`);
               try {
                 const deleteRequest = indexedDB.deleteDatabase(db.name);
                 await new Promise((resolve, reject) => {
@@ -1142,26 +1121,26 @@ ${JSON.stringify(weightData, null, 2)}
                     resolve();
                   };
                   deleteRequest.onerror = () => {
-                    console.warn(`删除数据库 ${db.name} 失败:`, deleteRequest.error);
+                    webllmLogger.warn(`删除数据库 ${db.name} 失败:`, deleteRequest.error);
                     resolve(); // 继续执行
                   };
                   deleteRequest.onblocked = () => {
-                    console.warn(`数据库 ${db.name} 删除被阻塞，可能有其他标签页在使用`);
+                    webllmLogger.warn(`数据库 ${db.name} 删除被阻塞，可能有其他标签页在使用`);
                     resolve(); // 继续执行，不阻塞整个流程
                   };
                   // 添加超时处理
                   setTimeout(() => {
-                    console.warn(`删除数据库 ${db.name} 超时`);
+                    webllmLogger.warn(`删除数据库 ${db.name} 超时`);
                     resolve();
                   }, 5000);
                 });
               } catch (error) {
-                console.warn(`删除数据库 ${db.name} 失败:`, error);
+                webllmLogger.warn(`删除数据库 ${db.name} 失败:`, error);
               }
             }
           }
         } catch (error) {
-          console.warn('清理IndexedDB时出错:', error);
+          webllmLogger.warn('清理IndexedDB时出错:', error);
         }
       }
 
@@ -1180,16 +1159,15 @@ ${JSON.stringify(weightData, null, 2)}
         }
 
         for (const key of keysToRemove) {
-          console.log(`🗑️ 删除LocalStorage: ${key}`);
           localStorage.removeItem(key);
         }
       } catch (error) {
-        console.warn('清理LocalStorage时出错:', error);
+        webllmLogger.warn('清理LocalStorage时出错:', error);
       }
 
-      console.log(`✅ WebLLM缓存清理完成: 清理了 ${clearedCaches} 个缓存, ${clearedDatabases} 个数据库`);
+      webllmLogger.info(`WebLLM缓存清理完成: 清理了 ${clearedCaches} 个缓存, ${clearedDatabases} 个数据库`);
     } catch (error) {
-      console.error('清理模型缓存失败:', error);
+      webllmLogger.error('清理模型缓存失败:', error);
       throw error;
     }
   }
@@ -1199,8 +1177,6 @@ ${JSON.stringify(weightData, null, 2)}
    */
   async clearOldCaches() {
     try {
-      console.log('🧹 清理旧缓存以释放空间...');
-
       if ('caches' in window) {
         const cacheNames = await caches.keys();
 
@@ -1218,17 +1194,14 @@ ${JSON.stringify(weightData, null, 2)}
         for (const cacheName of cacheNames) {
           for (const pattern of oldCachePatterns) {
             if (cacheName.includes(pattern)) {
-              console.log(`🗑️ 删除旧缓存: ${cacheName}`);
               await caches.delete(cacheName);
               break;
             }
           }
         }
       }
-
-      console.log('✅ 旧缓存清理完成');
     } catch (error) {
-      console.warn('清理旧缓存失败:', error);
+      webllmLogger.warn('清理旧缓存失败:', error);
     }
   }
 
@@ -1243,9 +1216,9 @@ ${JSON.stringify(weightData, null, 2)}
       }
       this.isInitialized = false;
       this.loadingCallbacks.clear();
-      console.log('WebLLM服务资源已释放');
+      webllmLogger.info('WebLLM服务资源已释放');
     } catch (error) {
-      console.error('释放WebLLM服务资源失败:', error);
+      webllmLogger.error('释放WebLLM服务资源失败:', error);
     }
   }
 }

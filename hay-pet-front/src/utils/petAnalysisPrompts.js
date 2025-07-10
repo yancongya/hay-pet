@@ -1,6 +1,7 @@
 // 宠物分析提示词生成器 - 个性化AI分析
 import { globalSettings, convertWeight } from './settings';
 import { optimizeWeightDataForAI } from './weightDataOptimizer';
+import { optimizeExpenseDataForAI } from './expenseDataOptimizer';
 
 /**
  * 品种特异性健康标准数据库
@@ -172,9 +173,14 @@ ${petProfile}
    * 构建宠物档案文本
    */
   static buildPetProfileText(petInfo, breedStandard, ageInfo) {
-    let profileText = `- 姓名：${petInfo.name || '未知'}
-- 类型：${petInfo.type || '未知'}`;
+    let profileText = `- 姓名：${petInfo.name || '未知'}`;
 
+    // 添加种类信息
+    if (petInfo.type) {
+      profileText += `\n- 种类：${petInfo.type}`;
+    }
+
+    // 添加品种信息
     if (petInfo.species) {
       profileText += `\n- 品种：${petInfo.species}`;
     }
@@ -188,17 +194,13 @@ ${petProfile}
       profileText += `\n- 性别：${genderMap[petInfo.gender] || petInfo.gender}`;
     }
 
-    if (ageInfo) {
-      profileText += `\n- 年龄：${ageInfo.years}岁${ageInfo.months % 12}个月`;
-      profileText += `\n- 生命阶段：${this.getLifeStageText(ageInfo.stage)}`;
+    // 添加饲养时长信息
+    if (petInfo.contract_date) {
+      const contractInfo = this.calculateDetailedAge(petInfo.contract_date);
+      if (contractInfo) {
+        profileText += `\n- 饲养时长：${contractInfo.years}年${contractInfo.months % 12}个月`;
+      }
     }
-
-    if (petInfo.latest_weight_kg) {
-      // latest_weight_kg字段实际存储的是克，需要转换为用户设置的单位
-      profileText += `\n- 当前体重：${this.formatWeightForPrompt(petInfo.latest_weight_kg)}`;
-    }
-
-    // 移除品种特异性信息，专注于体重分析
 
     return profileText;
   }
@@ -594,6 +596,163 @@ ${JSON.stringify(weightRecords.map(r => ({
 2. 考虑体重变化的合理性和健康影响
 3. 提供具体可行的建议
 4. 突出任何需要关注的健康风险`;
+  }
+
+  /**
+   * 生成花费分析的系统prompt
+   * @param {Object} petInfo - 宠物信息
+   * @param {Object} options - 选项（保留兼容性，但不再需要showThinking）
+   * @returns {String} 系统prompt
+   */
+  static generateExpenseAnalysisSystemPrompt(petInfo, options = {}) {
+    if (!petInfo) {
+      return '你是专业的宠物消费分析师。请分析花费数据并提供消费建议。';
+    }
+
+    // 构建简化的宠物档案信息
+    const petProfile = this.buildPetProfileText(petInfo, null, null);
+
+    return `你是专业的宠物消费分析师，请根据宠物的花费数据提供消费分析和建议。
+
+宠物信息：
+${petProfile}
+
+请分析花费数据，提供简洁实用的消费评估和建议。`;
+  }
+
+  /**
+   * 生成花费分析提示词（完整版本）
+   * @param {Object} petInfo - 宠物信息
+   * @param {Array} expenseRecords - 花费记录
+   * @param {Object} options - 分析选项
+   * @returns {Object} 包含systemPrompt和userPrompt的对象
+   */
+  static async generateExpenseAnalysisPrompts(petInfo, expenseRecords, options = {}) {
+    // 第一层prompt：宠物档案系统prompt
+    const systemPrompt = this.generateExpenseAnalysisSystemPrompt(petInfo, options);
+
+    let optimizedResult;
+
+    if (options.useFullData) {
+      // 使用完整数据，但需要进行格式化处理
+      const { ExpenseDataOptimizer } = await import('./expenseDataOptimizer');
+      const formattedData = ExpenseDataOptimizer.simplifyDataFormat(expenseRecords);
+
+      optimizedResult = {
+        optimizedData: formattedData,
+        statistics: null,
+        metadata: {
+          originalCount: expenseRecords.length,
+          optimizedCount: formattedData.length,
+          compressionRatio: 1.0,
+          optimizationApplied: {
+            timeFilter: false,
+            amountFilter: false,
+            sampling: false,
+            formatSimplification: true
+          }
+        }
+      };
+    } else {
+      // 优化花费数据
+      optimizedResult = optimizeExpenseDataForAI(expenseRecords, {
+        maxRecords: options.maxRecords || 100,
+        timeRangeMonths: options.timeRangeMonths || 12,
+        includeStatistics: true,
+        smartSampling: options.smartSampling !== false,
+        includeCategories: true,
+        minAmount: options.minAmount || 0
+      });
+    }
+
+    // 第二层prompt：花费数据分析请求
+    const userPrompt = this.generateExpenseAnalysisUserPrompt(
+      optimizedResult.optimizedData,
+      optimizedResult.statistics,
+      optimizedResult.metadata,
+      options
+    );
+
+    return {
+      systemPrompt,
+      userPrompt,
+      statistics: optimizedResult.statistics, // 添加统计数据
+      metadata: {
+        dataOptimization: optimizedResult.metadata,
+        tokenEstimate: optimizedResult.metadata.optimizedCount * 15, // 花费数据比体重数据复杂
+        useFullData: options.useFullData || false
+      }
+    };
+  }
+
+  /**
+   * 生成花费分析的用户prompt
+   */
+  static generateExpenseAnalysisUserPrompt(optimizedData, statistics, metadata, options) {
+    let prompt = `花费记录数据：\n`;
+
+    // 根据是否使用完整数据决定显示方式
+    if (optimizedData && optimizedData.length > 0) {
+      let recordsToShow;
+
+      if (options.useFullData) {
+        recordsToShow = optimizedData;
+        prompt += `（完整数据 - 共${optimizedData.length}条记录）\n`;
+      } else {
+        recordsToShow = optimizedData;
+        prompt += `（智能筛选数据 - 共${optimizedData.length}条记录）\n`;
+      }
+
+      recordsToShow.forEach(record => {
+        const amount = record.amount || 0;
+        const category = record.category || '未分类';
+        const description = record.description ? ` - ${record.description}` : '';
+        prompt += `${record.date}: ¥${amount} [${category}]${description}\n`;
+      });
+    }
+
+    // 添加统计信息（如果有）
+    if (statistics) {
+      prompt += `\n统计信息：\n`;
+      prompt += `- 总记录数：${statistics.count}条\n`;
+      prompt += `- 总花费：¥${statistics.range.total}\n`;
+      prompt += `- 平均花费：¥${statistics.range.avg}\n`;
+      prompt += `- 最高单笔：¥${statistics.range.max}\n`;
+      prompt += `- 最低单笔：¥${statistics.range.min}\n`;
+      prompt += `- 消费趋势：${this.getExpenseTrendText(statistics.trend)}\n`;
+
+      // 添加类别统计
+      if (statistics.categories) {
+        prompt += `\n类别分布：\n`;
+        Object.entries(statistics.categories).forEach(([category, stats]) => {
+          prompt += `- ${category}：¥${stats.total} (${stats.count}次, ${stats.percentage}%)\n`;
+        });
+      }
+    }
+
+    prompt += `
+
+请分析以上花费数据，提供简洁的消费分析报告，包括：
+1. 消费模式分析
+2. 预算建议
+3. 节约建议
+
+请用简洁明了的语言直接开始分析：`;
+
+    return prompt;
+  }
+
+  /**
+   * 获取花费趋势文本描述
+   */
+  static getExpenseTrendText(trend) {
+    const trendMap = {
+      'increasing': '上升趋势',
+      'decreasing': '下降趋势',
+      'stable': '稳定',
+      'insufficient_data': '数据不足'
+    };
+    return trendMap[trend] || trend;
   }
 }
 

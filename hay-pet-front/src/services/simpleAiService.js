@@ -1,6 +1,7 @@
 // 简化版AI服务 - 直接使用原有服务，不依赖ModelFusion
 import { globalSettings } from '@/utils/settings';
 import { createPrompt, promptTemplates } from '@/utils/promptBuilder';
+import { aiLogger } from '@/utils/logger';
 
 /**
  * 简化版AI总结服务
@@ -16,10 +17,9 @@ export class SimpleAIService {
   async initialize() {
     try {
       this.initialized = true;
-      console.log('简化AI服务初始化成功');
       return true;
     } catch (error) {
-      console.error('简化AI服务初始化失败:', error);
+      aiLogger.error('简化AI服务初始化失败:', error);
       this.initialized = false;
       return false;
     }
@@ -47,10 +47,9 @@ export class SimpleAIService {
     const provider = cloudConfig.provider;
 
     try {
-      console.log(`使用${provider}进行总结`);
       return await this.callAIAPI(text, options);
     } catch (error) {
-      console.error(`${provider}总结失败:`, error);
+      aiLogger.error(`${provider}总结失败:`, error);
       throw new Error(`总结失败: ${error.message}`);
     }
   }
@@ -75,7 +74,7 @@ export class SimpleAIService {
       // 调用AI API
       return await this.callAIAPIWithPrompt(finalPrompt);
     } catch (error) {
-      console.error(`页面级分析失败:`, error);
+      aiLogger.error(`分析失败:`, error);
       throw new Error(`分析失败: ${error.message}`);
     }
   }
@@ -98,7 +97,7 @@ export class SimpleAIService {
 
       return await this.callAIAPIWithPrompt(finalPrompt);
     } catch (error) {
-      console.error(`自定义prompt分析失败:`, error);
+      aiLogger.error(`分析失败:`, error);
       throw new Error(`分析失败: ${error.message}`);
     }
   }
@@ -136,6 +135,11 @@ export class SimpleAIService {
       throw new Error(`${provider}配置不完整`);
     }
 
+    // 参数名兼容性处理
+    if (options.max_tokens && !options.maxTokens) {
+      options.maxTokens = options.max_tokens;
+    }
+
     // 根据提供商调用不同的流式API
     switch (provider) {
       case 'zhipu':
@@ -167,6 +171,11 @@ export class SimpleAIService {
 
     if (!config || !config.apiKey) {
       throw new Error(`${provider}配置不完整，请检查API Key`);
+    }
+
+    // 参数名兼容性处理
+    if (options.max_tokens && !options.maxTokens) {
+      options.maxTokens = options.max_tokens;
     }
 
     const messages = [
@@ -667,7 +676,7 @@ export class SimpleAIService {
       model: config.model || 'deepseek-chat',
       messages: messages,
       temperature: options.temperature || 0.3,
-      max_tokens: options.maxTokens || 1000
+      max_tokens: Math.min(options.maxTokens || 1000, 8192) // DeepSeek API限制最大8192
     };
 
     const response = await fetch(`${config.baseUrl || 'https://api.deepseek.com/v1'}/chat/completions`, {
@@ -685,20 +694,34 @@ export class SimpleAIService {
     }
 
     const data = await response.json();
-    return data.choices?.[0]?.message?.content || '总结失败';
+    const content = data.choices?.[0]?.message?.content || '总结失败';
+
+    // 如果启用了思考过程显示，解析思考过程
+    if (config.showThinking && content.includes('<think>')) {
+      return this.parseDeepSeekThinking(content);
+    }
+
+    return content;
   }
 
   /**
    * 流式调用DeepSeek API
    */
   async *streamDeepSeek(messages, config, options) {
+    // 根据是否启用思考过程选择模型
+    const modelName = config.showThinking ? 'deepseek-reasoner' : (config.model || 'deepseek-chat');
+
     const requestBody = {
-      model: config.model || 'deepseek-chat',
+      model: modelName,
       messages: messages,
-      temperature: options.temperature || 0.3,
-      max_tokens: options.maxTokens || 2000,
+      max_tokens: Math.min(options.maxTokens || 4000, 8192), // DeepSeek API限制最大8192
       stream: true
     };
+
+    // deepseek-reasoner不支持temperature等参数
+    if (modelName !== 'deepseek-reasoner') {
+      requestBody.temperature = options.temperature || 0.3;
+    }
 
     const response = await fetch(`${config.baseUrl || 'https://api.deepseek.com/v1'}/chat/completions`, {
       method: 'POST',
@@ -716,11 +739,18 @@ export class SimpleAIService {
 
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
+    let fullContent = '';
+    let fullReasoningContent = '';
+    let isReasonerModel = modelName === 'deepseek-reasoner';
+
+
 
     try {
       while (true) {
         const { done, value } = await reader.read();
-        if (done) break;
+        if (done) {
+          break;
+        }
 
         const chunk = decoder.decode(value);
         const lines = chunk.split('\n').filter(line => line.trim());
@@ -728,16 +758,70 @@ export class SimpleAIService {
         for (const line of lines) {
           if (line.startsWith('data: ')) {
             const data = line.slice(6);
-            if (data === '[DONE]') return;
+
+            if (data === '[DONE]') {
+              // 流式结束
+
+              if (isReasonerModel && fullReasoningContent) {
+                // deepseek-reasoner模型：返回结构化的思考过程和最终答案
+                yield {
+                  type: 'final',
+                  content: {
+                    type: 'deepseek_reasoning',
+                    thinking: fullReasoningContent,
+                    answer: fullContent,
+                    hasThinking: true
+                  }
+                };
+                return;
+              }
+              return;
+            }
 
             try {
               const parsed = JSON.parse(data);
-              const content = parsed.choices?.[0]?.delta?.content;
-              if (content) {
-                yield content;
+              if (parsed.choices && parsed.choices[0] && parsed.choices[0].delta) {
+                const delta = parsed.choices[0].delta;
+
+                // 处理推理内容（思考过程）- 仅在deepseek-reasoner模型中存在
+                if (delta.reasoning_content) {
+                  const reasoningContent = delta.reasoning_content;
+                  fullReasoningContent += reasoningContent;
+
+                  // 实时输出思考过程
+                  yield {
+                    type: 'reasoning',
+                    content: reasoningContent,
+                    isThinking: true
+                  };
+
+                  // 让出控制权，避免阻塞事件循环
+                  await new Promise(resolve => setTimeout(resolve, 0));
+                }
+
+                // 处理最终回答内容
+                if (delta.content) {
+                  const content = delta.content;
+                  fullContent += content;
+
+                  if (isReasonerModel) {
+                    // 推理模型：标记为最终答案
+                    yield {
+                      type: 'content',
+                      content: content,
+                      isThinking: false
+                    };
+
+                    // 让出控制权，避免阻塞事件循环
+                    await new Promise(resolve => setTimeout(resolve, 0));
+                  } else {
+                    // 普通模型：直接输出
+                    yield content;
+                  }
+                }
               }
             } catch (e) {
-              // 忽略解析错误
+              console.warn('解析DeepSeek响应失败:', e, 'Data:', data);
             }
           }
         }
@@ -886,10 +970,7 @@ export class SimpleAIService {
         created: Math.floor(Date.now() / 1000)
       };
 
-      console.log('🧪 AI服务响应格式测试:');
-      console.log('响应对象:', mockResponse);
-      console.log('内容提取:', mockResponse.choices?.[0]?.message?.content);
-      console.log('格式验证:', mockResponse.choices && mockResponse.choices[0] && mockResponse.choices[0].message ? '✅ 通过' : '❌ 失败');
+      // 响应格式测试（静默）
 
       return mockResponse;
     } catch (error) {
@@ -903,6 +984,38 @@ export class SimpleAIService {
    */
   async dispose() {
     this.initialized = false;
+  }
+
+  /**
+   * 解析DeepSeek思考过程
+   */
+  parseDeepSeekThinking(content) {
+    try {
+      // 查找思考过程标签（保留兼容性，但现在主要使用deepseek-reasoner模型）
+      const thinkMatch = content.match(/<think>([\s\S]*?)<\/think>/);
+      const thinking = thinkMatch ? thinkMatch[1].trim() : '';
+
+      // 提取最终答案（思考过程标签之外的内容）
+      let answer = content;
+      if (thinkMatch) {
+        answer = content.replace(/<think>[\s\S]*?<\/think>/, '').trim();
+      }
+
+      return {
+        type: 'deepseek_thinking',
+        thinking: thinking,
+        answer: answer,
+        hasThinking: !!thinking
+      };
+    } catch (error) {
+      console.error('解析DeepSeek思考过程失败:', error);
+      return {
+        type: 'deepseek_thinking',
+        thinking: '',
+        answer: content,
+        hasThinking: false
+      };
+    }
   }
 }
 

@@ -8,9 +8,7 @@
       <PageHeaderBar
         title="花费追踪"
         subtitle="管理您的宠物花费记录"
-        add-button-text="添加花费记录"
         header-class="page-header--warning"
-        @add-click="openAddDialog"
       >
         <template #title-extra>
           <el-button
@@ -23,6 +21,32 @@
             <el-icon>
               <component :is="showAmounts ? 'View' : 'Hide'" />
             </el-icon>
+          </el-button>
+        </template>
+        <template #actions>
+          <!-- AI分析配置按钮 -->
+          <el-button
+            v-if="expenseRecords.length > 0"
+            type="warning"
+            @click="handleOpenAiConfigPanel"
+            class="ai-analysis-btn"
+            size="large"
+          >
+            <el-icon><DataAnalysis /></el-icon>
+            AI智能分析
+          </el-button>
+
+          <!-- 添加花费记录按钮 -->
+          <el-button
+            class="add-btn"
+            type="primary"
+            size="large"
+            @click="openAddDialog"
+          >
+            <el-icon class="add-icon">
+              <Plus />
+            </el-icon>
+            <span class="btn-text">添加花费记录</span>
           </el-button>
         </template>
       </PageHeaderBar>
@@ -1053,6 +1077,72 @@
       :pet-info="currentPetInfo"
       @imported="handleImportSuccess"
     />
+
+    <!-- AI分析配置面板 -->
+    <Transition name="panel-fade" appear>
+      <div
+        v-if="aiConfigPanelInitialized && showAiConfigPanel"
+        class="ai-config-overlay"
+        @click.self="handleAiConfigPanelClose"
+      >
+        <Transition name="panel-scale" appear>
+          <div v-if="showAiConfigPanel" class="ai-config-container">
+            <AiAnalysisConfigPanel
+              ref="aiConfigPanelRef"
+              :pet-info="currentPetInfo"
+              :expense-records="expenseRecords"
+              :visible="showAiConfigPanel"
+              analysis-type="expense"
+              @close="handleAiConfigPanelClose"
+              @open-settings="handleOpenSettings"
+              @open-history="handleOpenHistory"
+              @start-analysis="handleStartAnalysis"
+            />
+          </div>
+        </Transition>
+      </div>
+    </Transition>
+
+    <!-- AI分析结果面板 -->
+    <Transition name="panel-fade" appear>
+      <div v-if="showAiAnalysisDialog" class="analysis-report-panel">
+        <Transition name="panel-scale" appear>
+          <div v-if="showAiAnalysisDialog" class="analysis-report-container">
+            <ProfessionalAnalysisReport
+              :pet-info="currentPetInfo"
+              :analysis-text="getAnalysisText(aiAnalysisResult)"
+              :metadata="getAnalysisMetadata(aiAnalysisResult)"
+              :statistics="aiAnalysisStatistics"
+              :is-streaming="aiAnalyzing"
+              :typing-speed="0"
+              :saving-report="savingReport"
+              analysis-type="expense"
+              report-title="AI花费分析报告"
+              report-subtitle="宠物消费行为评估与建议"
+              @close="handleAnalysisReportClose"
+              @save="saveAnalysisReport"
+              @export="exportAiAnalysis"
+              @regenerate="handleRegenerateAnalysis"
+            />
+          </div>
+        </Transition>
+      </div>
+    </Transition>
+
+    <!-- AI分析历史记录管理器 -->
+    <Transition name="panel-fade" appear>
+      <div v-if="showAnalysisHistoryManager" class="analysis-history-overlay">
+        <Transition name="panel-scale" appear>
+          <div v-if="showAnalysisHistoryManager" class="analysis-history-container">
+            <AnalysisHistoryManager
+              :visible="showAnalysisHistoryManager"
+              analysis-type="expense"
+              @close="showAnalysisHistoryManager = false"
+            />
+          </div>
+        </Transition>
+      </div>
+    </Transition>
   </div>
 </template>
 
@@ -1086,6 +1176,11 @@ import PageHeaderBar from '@/components/common/PageHeaderBar.vue';
 import StandardColorPicker from '@/components/common/StandardColorPicker.vue';
 import ExpenseExportDialog from '@/components/export/ExpenseExportDialog.vue';
 import ExpenseImportDialog from '@/components/import/ExpenseImportDialog.vue';
+import AiAnalysisConfigPanel from '@/components/ai/AiAnalysisConfigPanel.vue';
+import AnalysisHistoryManager from '@/components/ai/AnalysisHistoryManager.vue';
+import StreamingText from '@/components/common/StreamingText.vue';
+import ProfessionalAnalysisReport from '@/components/ai/ProfessionalAnalysisReport.vue';
+import AnalysisReportService from '@/services/analysisReportService.js';
 import VueDraggable from 'vuedraggable';
 import { use } from 'echarts/core';
 import { CanvasRenderer } from 'echarts/renderers';
@@ -1100,6 +1195,8 @@ import {
 import VChart from 'vue-echarts';
 import { usePetStore } from '@/stores/pet';
 import { supabase } from '@/utils/supabase';
+import { globalSettings } from '@/utils/settings';
+import { useRouter } from 'vue-router';
 import { PhotoProvider, PhotoConsumer } from 'vue3-photo-preview';
 import 'vue3-photo-preview/dist/index.css';
 
@@ -1117,6 +1214,7 @@ use([
 ]);
 
 const petStore = usePetStore();
+const router = useRouter();
 
 const expenseRecords = ref<any[]>([]);
 const selectedRecords = ref<any[]>([]);
@@ -1253,6 +1351,24 @@ const predefinedCategoryColors = [
 
 const editingRecord = ref<any>(null);
 
+// AI分析相关状态
+const aiAnalyzing = ref(false);
+const aiAnalysisResult = ref(null);
+const aiAnalysisStatistics = ref(null); // 添加统计数据状态
+const aiAnalysisMetadata = ref(null); // 添加元数据状态（包含思考过程）
+const showAiAnalysisDialog = ref(false);
+const showAiConfigPanel = ref(false);
+const showAnalysisHistoryManager = ref(false);
+const aiConfigPanelRef = ref();
+const aiModelReady = ref(false);
+const savingReport = ref(false);
+// 跟踪是否从配置面板启动的分析，用于决定关闭报告面板时是否恢复配置面板
+const analysisStartedFromConfig = ref(false);
+// 保存最后使用的分析配置，用于重新生成
+const lastAnalysisConfig = ref(null);
+// 跟踪配置面板是否已经初始化过，用于保持状态
+const aiConfigPanelInitialized = ref(false);
+
 // 上传状态管理
 const uploadState = ref({
   isUploading: false,
@@ -1296,9 +1412,17 @@ const currentPetInfo = computed(() => {
     return {
       id: pet.id,
       name: pet.name,
-      breed: pet.breed,
-      age: pet.age,
-      avatar: pet.avatar
+      type: pet.type,
+      species: pet.species,
+      birth_date: pet.birth_date,
+      gender: pet.gender,
+      weight: pet.weight,
+      latest_weight_kg: pet.latest_weight_kg,
+      avatar_url: pet.avatar_url,
+      notes: pet.notes,
+      contract_date: pet.contract_date,
+      created_at: pet.created_at,
+      updated_at: pet.updated_at
     };
   }
 
@@ -1306,9 +1430,17 @@ const currentPetInfo = computed(() => {
   return {
     id: petId,
     name: '未知宠物',
-    breed: '',
-    age: null,
-    avatar: null
+    type: '未知',
+    species: '未知',
+    birth_date: null,
+    gender: 'unknown',
+    weight: null,
+    latest_weight_kg: null,
+    avatar_url: null,
+    notes: null,
+    contract_date: null,
+    created_at: null,
+    updated_at: null
   };
 });
 
@@ -3841,34 +3973,41 @@ const handleEscKey = (event: KeyboardEvent) => {
 };
 
 // 生命周期
-onMounted(async () => {
+onMounted(() => {
   // 监听当前宠物变化
   window.addEventListener('currentPetChanged', handleCurrentPetChanged, { passive: true });
 
   // 添加ESC键监听
   document.addEventListener('keydown', handleEscKey);
 
-  // 确保petStore中有pets数据
-  if (petStore.pets.length === 0) {
-    await petStore.fetchPets();
-  }
+  // 使用 nextTick 确保组件完全挂载后再执行异步操作
+  nextTick(async () => {
+    try {
+      // 确保petStore中有pets数据
+      if (petStore.pets.length === 0) {
+        await petStore.fetchPets();
+      }
 
-  // 获取当前选中的宠物ID
-  const petId = localStorage.getItem('currentPetId');
+      // 获取当前选中的宠物ID
+      const petId = localStorage.getItem('currentPetId');
 
-  if (petId) {
-    await Promise.all([
-      fetchExpenseRecords(),
-      fetchExpenseCategories()
-    ]);
-  } else {
-    // 在模拟模式下设置默认宠物ID
-    localStorage.setItem('currentPetId', 'mock-pet-1');
-    await Promise.all([
-      fetchExpenseRecords(),
-      fetchExpenseCategories()
-    ]);
-  }
+      if (petId) {
+        await Promise.all([
+          fetchExpenseRecords(),
+          fetchExpenseCategories()
+        ]);
+      } else {
+        // 在模拟模式下设置默认宠物ID
+        localStorage.setItem('currentPetId', 'mock-pet-1');
+        await Promise.all([
+          fetchExpenseRecords(),
+          fetchExpenseCategories()
+        ]);
+      }
+    } catch (error) {
+      console.error('花费追踪页面初始化失败:', error);
+    }
+  });
 });
 
 
@@ -3885,6 +4024,457 @@ watch(isChartCollapsed, async (newValue) => {
     }, 100);
   }
 });
+
+// AI分析相关方法
+// 处理打开AI配置面板
+const handleOpenAiConfigPanel = () => {
+  // 确保配置面板已初始化
+  if (!aiConfigPanelInitialized.value) {
+    aiConfigPanelInitialized.value = true;
+  }
+  showAiConfigPanel.value = true;
+};
+
+// 处理AI配置面板关闭
+const handleAiConfigPanelClose = () => {
+  showAiConfigPanel.value = false;
+  // 重置标志，因为用户主动关闭了配置面板
+  analysisStartedFromConfig.value = false;
+};
+
+// 处理分析报告面板关闭
+const handleAnalysisReportClose = () => {
+  showAiAnalysisDialog.value = false;
+  // 如果分析是从配置面板启动的且分析没有在进行中，恢复显示AI配置面板
+  if (analysisStartedFromConfig.value && !aiAnalyzing.value) {
+    showAiConfigPanel.value = true;
+  }
+  // 重置标志
+  analysisStartedFromConfig.value = false;
+};
+
+// 处理重新生成分析报告
+const handleRegenerateAnalysis = async () => {
+  try {
+    // 检查是否有保存的配置
+    if (!lastAnalysisConfig.value) {
+      showMessage('没有找到上次的分析配置，请重新配置', 'warning');
+      // 关闭分析报告面板，显示配置面板
+      showAiAnalysisDialog.value = false;
+      showAiConfigPanel.value = true;
+      analysisStartedFromConfig.value = true;
+      return;
+    }
+
+    // 清空当前分析结果
+    aiAnalysisResult.value = '';
+    aiAnalysisMetadata.value = {};
+    aiAnalysisStatistics.value = [];
+
+    // 开始重新生成（保持在当前面板）
+    aiAnalyzing.value = true;
+
+    showMessage('开始重新生成分析报告...', 'info');
+
+    // 根据AI模式选择分析方法
+    const provider = lastAnalysisConfig.value.provider;
+
+    if (provider && provider.type === 'webllm') {
+      // 使用WebLLM本地分析
+      await performWebLLMExpenseAnalysis(lastAnalysisConfig.value);
+    } else {
+      // 使用云端API分析（流式输出）
+      await performStreamingCloudExpenseAnalysis(lastAnalysisConfig.value);
+    }
+
+    // 分析完成
+    showMessage('重新生成完成！', 'success');
+
+  } catch (error) {
+    console.error('重新生成失败:', error);
+    showMessage(`重新生成失败: ${error.message}`, 'error');
+  } finally {
+    aiAnalyzing.value = false;
+  }
+};
+
+// 处理打开设置页面
+const handleOpenSettings = () => {
+  showAiConfigPanel.value = false;
+  showAnalysisHistoryManager.value = false;
+  // 跳转到设置页面的AI配置部分
+  router.push('/settings?tab=ai');
+};
+
+// 处理打开历史记录
+const handleOpenHistory = () => {
+  showAiConfigPanel.value = false;
+  showAnalysisHistoryManager.value = true;
+};
+
+// 处理开始分析
+const handleStartAnalysis = async (configData: any) => {
+  try {
+    // 保存配置数据，用于重新生成
+    lastAnalysisConfig.value = configData;
+
+    // 标记分析是从配置面板启动的
+    analysisStartedFromConfig.value = true;
+    // 隐藏AI配置面板，显示分析报告面板
+    showAiConfigPanel.value = false;
+    showAiAnalysisDialog.value = true;
+    aiAnalyzing.value = true;
+    aiAnalysisResult.value = null; // 重置结果状态
+
+    // 从配置面板获取调试信息方法
+    const addDebugInfo = aiConfigPanelRef.value?.addDebugInfo;
+
+    if (addDebugInfo) {
+      addDebugInfo('开始执行AI分析...', 'info');
+    }
+
+    // 根据AI模式选择分析方法
+    const provider = configData.provider;
+
+    if (provider && provider.type === 'webllm') {
+      // 使用WebLLM本地分析
+      if (addDebugInfo) {
+        addDebugInfo(`使用WebLLM本地模式进行分析 - 模型: ${provider.modelKey}`, 'info');
+      }
+      await performWebLLMExpenseAnalysis(configData, addDebugInfo);
+    } else {
+      // 使用云端API分析（流式输出）
+      if (addDebugInfo) {
+        addDebugInfo('使用云端API模式进行分析', 'info');
+      }
+      await performStreamingCloudExpenseAnalysis(configData, addDebugInfo);
+    }
+
+    // 分析完成
+    ElMessage.success('AI分析完成！');
+
+    if (addDebugInfo) {
+      addDebugInfo('AI分析完成，显示结果', 'success');
+    }
+
+  } catch (error) {
+    console.error('AI分析失败:', error);
+    ElMessage.error(`AI分析失败: ${error.message}`);
+
+    const addDebugInfo = aiConfigPanelRef.value?.addDebugInfo;
+    if (addDebugInfo) {
+      addDebugInfo(`AI分析失败: ${error.message}`, 'error');
+    }
+  } finally {
+    console.log('🔧 [调试] 设置 aiAnalyzing = false');
+    aiAnalyzing.value = false;
+    console.log('🔧 [调试] aiAnalyzing 当前值:', aiAnalyzing.value);
+
+    // 使用 nextTick 确保状态更新
+    await nextTick();
+    console.log('🔧 [调试] nextTick 后 aiAnalyzing 值:', aiAnalyzing.value);
+
+    // 通知配置面板分析结束
+    if (aiConfigPanelRef.value) {
+      aiConfigPanelRef.value.setAnalyzing(false);
+    }
+  }
+};
+
+// 处理分析完成
+const handleAnalysisComplete = (result) => {
+  console.log('AI分析完成:', result);
+  ElMessage.success('AI分析完成');
+  // 可以在这里处理分析结果
+};
+
+// 流式云端API花费分析
+const performStreamingCloudExpenseAnalysis = async (configData: any, addDebugInfo?: Function) => {
+  try {
+    // 导入简单AI服务
+    const { simpleAIService } = await import('@/services/simpleAiService');
+
+    if (addDebugInfo) {
+      addDebugInfo('检查云端AI配置...', 'info');
+    }
+
+    // 检查AI配置
+    const cloudConfig = globalSettings.aiConfig?.cloud;
+    if (!cloudConfig?.provider || !cloudConfig[cloudConfig.provider]?.apiKey) {
+      throw new Error('请先在设置页面配置AI服务提供商和API密钥');
+    }
+
+    if (addDebugInfo) {
+      addDebugInfo(`使用${cloudConfig.provider}进行花费分析`, 'info');
+    }
+
+    // 导入花费分析prompt生成器
+    const { PetAnalysisPromptGenerator } = await import('@/utils/petAnalysisPrompts');
+
+    // 生成花费分析prompt
+    const promptData = await PetAnalysisPromptGenerator.generateExpenseAnalysisPrompts(
+      currentPetInfo.value,
+      expenseRecords.value,
+      {
+        maxRecords: configData.optimizationConfig?.maxRecords || 100,
+        timeRangeMonths: configData.optimizationConfig?.timeRangeMonths || 12,
+        useFullData: configData.optimizationConfig?.dataMode === 'full',
+        showThinking: cloudConfig.provider === 'deepseek' && cloudConfig[cloudConfig.provider]?.showThinking
+      }
+    );
+
+    if (addDebugInfo) {
+      addDebugInfo(`使用专业花费分析prompt，系统prompt长度: ${promptData.systemPrompt?.length || 0}字符`, 'info');
+      addDebugInfo(`用户prompt长度: ${promptData.userPrompt?.length || 0}字符`, 'info');
+    }
+
+    // 保存统计数据
+    aiAnalysisStatistics.value = promptData.statistics;
+
+    // 构建消息数组
+    const messages = [
+      {
+        role: 'system',
+        content: promptData.systemPrompt
+      },
+      {
+        role: 'user',
+        content: promptData.userPrompt
+      }
+    ];
+
+    if (addDebugInfo) {
+      addDebugInfo('开始接收流式数据...', 'info');
+      addDebugInfo(`DeepSeek思考过程设置: ${cloudConfig[cloudConfig.provider]?.showThinking ? '启用' : '禁用'}`, 'info');
+    }
+
+    const streamGenerator = simpleAIService.streamChatCompletion(messages, {
+      temperature: 0.3,
+      maxTokens: 2000
+    });
+
+    let fullContent = '';
+    let thinkingContent = '';
+    let answerContent = '';
+    const startTime = Date.now();
+
+    for await (const chunk of streamGenerator) {
+      // 处理DeepSeek推理模型的特殊格式
+      if (chunk && typeof chunk === 'object') {
+        if (chunk.type === 'reasoning' && chunk.isThinking) {
+          // 实时显示思考过程
+          thinkingContent += chunk.content;
+
+          // 实时更新思考过程到元数据
+          aiAnalysisMetadata.value = {
+            ...aiAnalysisMetadata.value,
+            thinking: thinkingContent,
+            hasThinking: true
+          };
+
+          // 构建包含元数据的临时对象，让组件能够显示思考过程
+          const tempAnalysisWithMetadata = {
+            content: fullContent || '', // 当前的最终答案内容（可能为空）
+            metadata: aiAnalysisMetadata.value
+          };
+
+          aiAnalysisResult.value = tempAnalysisWithMetadata;
+
+          // 让出控制权，确保UI能够实时更新
+          await nextTick();
+          continue;
+        }
+
+        if (chunk.type === 'content' && !chunk.isThinking) {
+          // 实时显示最终答案
+          answerContent += chunk.content;
+          fullContent += chunk.content;
+
+          // 构建包含元数据的完整对象
+          const currentAnalysisWithMetadata = {
+            content: fullContent,
+            metadata: aiAnalysisMetadata.value
+          };
+
+          aiAnalysisResult.value = currentAnalysisWithMetadata;
+
+          // 让出控制权，确保UI能够实时更新
+          await nextTick();
+          continue;
+        }
+
+        if (chunk.type === 'final' && chunk.content?.type === 'deepseek_reasoning') {
+          // DeepSeek推理模型最终结果
+          const parsed = chunk.content;
+          thinkingContent = parsed.thinking;
+          answerContent = parsed.answer;
+          fullContent = parsed.answer; // 显示最终答案
+
+          // 保存思考过程到元数据
+          aiAnalysisMetadata.value = {
+            ...aiAnalysisMetadata.value,
+            thinking: thinkingContent,
+            hasThinking: parsed.hasThinking
+          };
+
+          // 构建包含元数据的分析结果对象
+          const analysisWithMetadata = {
+            content: fullContent,
+            metadata: aiAnalysisMetadata.value
+          };
+
+          aiAnalysisResult.value = analysisWithMetadata;
+          break;
+        }
+      }
+
+      // 尝试两种方式累积内容
+      let chunkText = '';
+      if (typeof chunk === 'string') {
+        chunkText = chunk;
+      } else if (chunk && chunk.content) {
+        chunkText = chunk.content;
+      }
+
+      if (chunkText) {
+        fullContent += chunkText;
+        // 实时更新显示内容（与体重追踪页面保持一致）
+        aiAnalysisResult.value = fullContent;
+      }
+    }
+
+    // 流式传输完成，更新最终结果
+    const config = cloudConfig[cloudConfig.provider];
+    const totalTime = Date.now() - startTime;
+    const estimatedTokens = Math.ceil(fullContent.length / 4); // 粗略估算token数量
+
+    // 创建包含metadata的结果对象（与体重追踪页面保持一致）
+    const analysisWithMetadata = {
+      content: fullContent,
+      metadata: {
+        provider: cloudConfig.provider,
+        model: config.model || getDefaultModelName(cloudConfig.provider),
+        tokenUsage: estimatedTokens,
+        duration: totalTime,
+        timestamp: new Date().toISOString(),
+        dataOptimization: configData.dataPreview?.metadata,
+        promptType: 'professional_expense_analysis',
+        // 合并思考过程信息
+        ...(aiAnalysisMetadata.value || {})
+      }
+    };
+
+    aiAnalysisResult.value = analysisWithMetadata;
+
+    if (addDebugInfo) {
+      addDebugInfo(`${cloudConfig.provider}专业花费分析完成，用时${totalTime}ms`, 'success');
+    }
+
+  } catch (error) {
+    console.error('流式云端花费分析失败:', error);
+    throw error;
+  }
+};
+
+// WebLLM本地花费分析
+const performWebLLMExpenseAnalysis = async (configData: any, addDebugInfo?: Function) => {
+  try {
+    // 导入WebLLM服务
+    const { getWebLLMService } = await import('@/services/webllmService');
+
+    if (addDebugInfo) {
+      addDebugInfo('初始化WebLLM服务...', 'info');
+    }
+
+    const webllmService = await getWebLLMService();
+    const provider = configData.provider;
+    const modelKey = provider.modelKey;
+
+    if (addDebugInfo) {
+      addDebugInfo(`使用模型: ${modelKey}`, 'info');
+    }
+
+    // 导入花费分析prompt生成器
+    const { PetAnalysisPromptGenerator } = await import('@/utils/petAnalysisPrompts');
+
+    // 生成花费分析prompt
+    const promptData = await PetAnalysisPromptGenerator.generateExpenseAnalysisPrompts(
+      currentPetInfo.value,
+      expenseRecords.value,
+      {
+        maxRecords: configData.optimizationConfig?.maxRecords || 100,
+        timeRangeMonths: configData.optimizationConfig?.timeRangeMonths || 12,
+        useFullData: configData.optimizationConfig?.dataMode === 'full',
+        showThinking: false // WebLLM不支持思考过程
+      }
+    );
+
+    if (addDebugInfo) {
+      addDebugInfo(`生成花费分析prompt完成`, 'info');
+    }
+
+    // 保存统计数据
+    aiAnalysisStatistics.value = promptData.statistics;
+
+    // 构建消息数组
+    const messages = [
+      {
+        role: 'system',
+        content: promptData.systemPrompt
+      },
+      {
+        role: 'user',
+        content: promptData.userPrompt
+      }
+    ];
+
+    const startTime = Date.now();
+
+    // 执行分析
+    const result = await webllmService.chatCompletion(messages, {
+      temperature: 0.3,
+      maxTokens: 2000
+    });
+
+    const totalTime = Date.now() - startTime;
+
+    if (addDebugInfo) {
+      addDebugInfo(`WebLLM分析完成，用时${totalTime}ms`, 'info');
+    }
+
+    // 处理分析结果
+    let analysisContent;
+    if (result?.choices?.[0]?.message?.content) {
+      analysisContent = result.choices[0].message.content;
+    } else {
+      throw new Error('WebLLM返回结果格式错误');
+    }
+
+    // 创建包含metadata的结果对象
+    const analysisWithMetadata = {
+      content: analysisContent,
+      metadata: {
+        provider: 'webllm',
+        model: modelKey,
+        tokenUsage: result.usage?.total_tokens || Math.ceil(analysisContent.length / 4),
+        duration: totalTime,
+        timestamp: new Date().toISOString(),
+        dataOptimization: configData.dataPreview?.metadata,
+        promptType: 'professional_expense_analysis'
+      }
+    };
+
+    aiAnalysisResult.value = analysisWithMetadata;
+
+    if (addDebugInfo) {
+      addDebugInfo('WebLLM花费分析完成', 'success');
+    }
+
+  } catch (error) {
+    console.error('WebLLM花费分析失败:', error);
+    throw error;
+  }
+};
 
 // 导出导入相关方法
 const openExportDialog = () => {
@@ -3906,6 +4496,148 @@ const handleImportSuccess = async (result: any) => {
 
   // 刷新数据
   await fetchExpenseRecords();
+};
+
+// 获取默认模型名称
+const getDefaultModelName = (provider: string) => {
+  const defaultModels = {
+    'openai': 'gpt-3.5-turbo',
+    'zhipu': 'glm-4',
+    'tongyi': 'qwen-turbo',
+    'claude': 'claude-3-haiku',
+    'deepseek': 'deepseek-chat',
+    'volcengine': 'doubao-lite-4k'
+  };
+  return defaultModels[provider] || 'unknown';
+};
+
+// 获取分析文本内容
+const getAnalysisText = (result: any) => {
+  if (typeof result === 'string') {
+    return result;
+  }
+  if (result && typeof result === 'object') {
+    return result.content || result.rawContent || '';
+  }
+  return '';
+};
+
+// 获取分析元数据
+const getAnalysisMetadata = (result: any) => {
+  if (result && typeof result === 'object' && result.metadata) {
+    return result.metadata;
+  }
+  return null;
+};
+
+// 保存AI分析报告到Supabase数据库
+const saveAnalysisReport = async () => {
+  if (!aiAnalysisResult.value) return;
+
+  savingReport.value = true;
+  try {
+    // 获取分析内容
+    const analysisContent = getAnalysisText(aiAnalysisResult.value);
+    const metadata = getAnalysisMetadata(aiAnalysisResult.value);
+
+    const reportData = {
+      petId: currentPetId.value,
+      petName: currentPetInfo.value?.name || '未知宠物',
+      analysisContent: analysisContent,
+      metadata: {
+        ...metadata,
+        recordCount: expenseRecords.value.length,
+        petSpecies: currentPetInfo.value?.species || '未知',
+        petBirthDate: currentPetInfo.value?.birth_date || null,
+        analysisType: 'expense',
+        analysisDate: new Date().toISOString()
+      }
+    };
+
+    // 使用AnalysisReportService保存到Supabase
+    const result = await AnalysisReportService.saveReport(reportData);
+
+    if (result.success) {
+      ElMessage.success('分析报告已保存到历史记录');
+    } else {
+      throw new Error(result.error || '保存失败');
+    }
+  } catch (error) {
+    console.error('保存分析报告失败:', error);
+    ElMessage.error('保存分析报告失败');
+  } finally {
+    savingReport.value = false;
+  }
+};
+
+// 导出AI分析报告为Markdown格式
+const exportAiAnalysis = () => {
+  if (!aiAnalysisResult.value) return;
+
+  const reportDate = new Date();
+  const petInfo = currentPetInfo.value;
+  let analysisContent = '';
+
+  if (typeof aiAnalysisResult.value === 'string') {
+    analysisContent = aiAnalysisResult.value;
+  } else if (aiAnalysisResult.value.content) {
+    analysisContent = aiAnalysisResult.value.content;
+  }
+
+  // 生成Markdown内容
+  const markdownContent = generateMarkdownExpenseReport(petInfo, analysisContent, reportDate);
+
+  const blob = new Blob([markdownContent], {
+    type: 'text/markdown;charset=utf-8'
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${petInfo?.name || '宠物'}-花费分析报告-${reportDate.toISOString().split('T')[0]}.md`;
+  link.click();
+  URL.revokeObjectURL(url);
+
+  ElMessage.success('AI分析报告已导出为Markdown文档');
+};
+
+// 生成Markdown格式的花费分析报告
+const generateMarkdownExpenseReport = (petInfo, analysisContent, reportDate) => {
+  const formatDate = (date) => date.toLocaleDateString('zh-CN', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric'
+  });
+
+  const metadata = getAnalysisMetadata(aiAnalysisResult.value);
+
+  return `# 🐾 ${petInfo?.name || '宠物'} - AI花费分析报告
+
+## 📊 报告信息
+
+- **宠物姓名**: ${petInfo?.name || '未知'}
+- **品种**: ${petInfo?.species || '未知'}
+- **报告日期**: ${formatDate(reportDate)}
+- **分析引擎**: ${metadata?.provider || '未知'}
+- **数据记录数**: ${expenseRecords.value.length}条
+
+---
+
+## 💰 分析结果
+
+${analysisContent}
+
+---
+
+## 📝 报告说明
+
+- 本报告基于宠物的历史花费记录生成
+- 分析结果仅供参考，具体消费决策请结合实际情况
+- 建议定期记录和分析宠物花费，以便更好地管理预算
+
+---
+
+*报告生成时间: ${reportDate.toLocaleString('zh-CN')}*
+*由 Hay!Pet 宠物管理系统 AI分析功能生成*`;
 };
 
 onBeforeUnmount(() => {
@@ -6673,6 +7405,152 @@ onBeforeUnmount(() => {
 
 .progress-text {
   font-weight: 500;
+}
+
+/* AI分析相关样式 */
+.ai-analysis-btn {
+  background: linear-gradient(135deg, #E6A23C, #F56C6C);
+  border: none;
+  border-radius: 12px;
+  padding: 12px 20px;
+  font-size: 16px;
+  font-weight: 500;
+  transition: all 0.3s ease;
+  box-shadow: 0 4px 12px rgba(230, 162, 60, 0.3);
+  margin-right: 12px; /* 添加右边距 */
+}
+
+.ai-analysis-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(230, 162, 60, 0.4);
+}
+
+/* 添加按钮样式 */
+.add-btn {
+  background: linear-gradient(135deg, #409EFF, #67C23A);
+  border: none;
+  border-radius: 12px;
+  padding: 12px 24px;
+  font-size: 16px;
+  font-weight: 500;
+  transition: all 0.3s ease;
+  box-shadow: 0 4px 12px rgba(64, 158, 255, 0.3);
+}
+
+.add-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(64, 158, 255, 0.4);
+}
+
+.add-icon {
+  margin-right: 8px;
+}
+
+.btn-text {
+  font-weight: 500;
+}
+
+/* AI配置面板覆盖层 */
+.ai-config-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 2000;
+  backdrop-filter: blur(4px);
+}
+
+.ai-config-container {
+  width: 90%;
+  max-width: 1000px;
+  max-height: 90vh;
+  overflow: hidden;
+}
+
+/* AI分析报告面板 */
+.analysis-report-panel {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 2000;
+  backdrop-filter: blur(4px);
+}
+
+.analysis-report-container {
+  width: 90%;
+  max-width: 1200px;
+  max-height: 90vh;
+  overflow: hidden;
+}
+
+/* AI历史记录面板 */
+.analysis-history-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 2000;
+  backdrop-filter: blur(4px);
+}
+
+.analysis-history-container {
+  width: 90%;
+  max-width: 1000px;
+  max-height: 90vh;
+  overflow: hidden;
+}
+
+/* 面板动画 */
+.panel-fade-enter-active,
+.panel-fade-leave-active {
+  transition: opacity 0.3s ease;
+}
+
+.panel-fade-enter-from,
+.panel-fade-leave-to {
+  opacity: 0;
+}
+
+.panel-scale-enter-active,
+.panel-scale-leave-active {
+  transition: all 0.3s ease;
+}
+
+.panel-scale-enter-from,
+.panel-scale-leave-to {
+  opacity: 0;
+  transform: scale(0.9) translateY(20px);
+}
+
+/* 移动端适配 */
+@media (max-width: 768px) {
+  .ai-config-container,
+  .analysis-report-container,
+  .analysis-history-container {
+    width: 95%;
+    max-height: 95vh;
+  }
+
+  .ai-analysis-btn {
+    padding: 10px 16px;
+    font-size: 14px;
+  }
 }
 
 .enhanced-progress-bar {

@@ -2702,22 +2702,29 @@ const showMessage = (message, type = 'info') => {
 // 定时器变量
 let cycleCheckInterval = null;
 
-onMounted(async () => {
-  await fetchReminders();
-  await loadReminderCategories();
+onMounted(() => {
+  // 使用 nextTick 确保组件完全挂载后再执行异步操作
+  nextTick(async () => {
+    try {
+      await fetchReminders();
+      await loadReminderCategories();
 
-  // 检查并重置循环任务
-  await checkAndResetCycleTasks();
+      // 检查并重置循环任务
+      await checkAndResetCycleTasks();
 
-  // 设置定期检查循环任务（每小时检查一次）
-  cycleCheckInterval = setInterval(checkAndResetCycleTasks, 60 * 60 * 1000);
+      // 设置定期检查循环任务（每小时检查一次）
+      cycleCheckInterval = setInterval(checkAndResetCycleTasks, 60 * 60 * 1000);
 
-  // 初始化快速表单的默认日期为今天
-  const today = new Date();
-  today.setHours(12, 0, 0, 0); // 设置默认时间为中午12点
-  quickForm.value.due_date = today;
+      // 初始化快速表单的默认日期为今天
+      const today = new Date();
+      today.setHours(12, 0, 0, 0); // 设置默认时间为中午12点
+      quickForm.value.due_date = today;
 
-  window.addEventListener('currentPetChanged', handleCurrentPetChanged, { passive: true });
+      window.addEventListener('currentPetChanged', handleCurrentPetChanged, { passive: true });
+    } catch (error) {
+      console.error('提醒页面初始化失败:', error);
+    }
+  });
 });
 
 // 组件卸载时清除定时器
