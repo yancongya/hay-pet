@@ -208,18 +208,18 @@ const startSummary = async () => {
 const getTemplatePrompt = (templateKey) => {
   const cloudConfig = globalSettings.aiConfig.cloud;
   const templates = cloudConfig.promptTemplates || {};
-  
+
   switch (templateKey) {
     case 'brief':
-      return templates.brief || '请用一句话总结：\n\n{text}';
+      return templates.brief || '请用简洁的Markdown格式总结核心要点，突出最重要的信息：\n\n{text}';
     case 'detailed':
-      return templates.detailed || '请详细总结以下内容，包括要点和关键信息：\n\n{text}';
+      return templates.detailed || '请提供详细的Markdown格式分析报告，包含表格、背景信息、关键发现、具体建议和注意事项：\n\n{text}';
     case 'bullet':
-      return templates.bullet || '请用要点形式总结以下内容：\n\n{text}';
+      return templates.bullet || '请用Markdown格式的清晰要点列表总结，每个要点简洁明了且具有实用价值：\n\n{text}';
     case 'analysis':
-      return templates.analysis || '请分析以下内容并提供见解：\n\n{text}';
+      return templates.analysis || '请进行深入的专业分析，使用Markdown格式输出，包含趋势分析、见解和预测性建议：\n\n{text}';
     default:
-      return cloudConfig.summaryPrompt || '请总结以下内容：\n\n{text}';
+      return cloudConfig.summaryPrompt || '请对以下内容进行专业分析和总结，使用Markdown格式输出，重点突出关键信息和实用建议：\n\n{text}';
   }
 };
 

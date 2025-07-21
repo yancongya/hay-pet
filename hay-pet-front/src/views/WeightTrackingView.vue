@@ -585,17 +585,19 @@
       <!-- AI分析配置面板 -->
       <Transition name="panel-fade" appear>
         <div
-          v-if="aiConfigPanelInitialized && showAiConfigPanel"
+          v-if="aiConfigPanelInitialized"
           class="ai-config-overlay"
+          :class="{ 'panel-hidden': !showAiConfigPanel }"
           @click.self="handleAiConfigPanelClose"
         >
           <Transition name="panel-scale" appear>
-            <div v-if="showAiConfigPanel" class="ai-config-container">
+            <div v-show="showAiConfigPanel" class="ai-config-container">
               <AiAnalysisConfigPanel
                 ref="aiConfigPanelRef"
                 :pet-info="currentPetInfo"
                 :weight-records="weightRecords"
                 :visible="showAiConfigPanel"
+                analysis-type="weight"
                 @close="handleAiConfigPanelClose"
                 @open-settings="handleOpenSettings"
                 @open-history="handleOpenHistory"
@@ -614,12 +616,17 @@
           <Transition name="panel-scale" appear>
             <div v-if="showAiAnalysisDialog" class="analysis-report-container">
               <ProfessionalAnalysisReport
+                ref="professionalAnalysisReportRef"
                 :pet-info="currentPetInfo"
                 :analysis-text="getAnalysisText(aiAnalysisResult)"
                 :metadata="getAnalysisMetadata(aiAnalysisResult)"
+                :prompt-data="aiAnalysisPromptData"
                 :is-streaming="aiAnalyzing"
                 :typing-speed="0"
                 :saving-report="savingReport"
+                analysis-type="weight"
+                report-title="AI体重分析报告"
+                report-subtitle="宠物体重健康评估与建议"
                 @close="handleAnalysisReportClose"
                 @save="saveAnalysisReport"
                 @export="exportAiAnalysis"
@@ -742,10 +749,12 @@ const editingRecord = ref<any>(null);
 // AI分析相关状态
 const aiAnalyzing = ref(false);
 const aiAnalysisResult = ref(null);
+const aiAnalysisPromptData = ref({});
 const showAiAnalysisDialog = ref(false);
 const showAiConfigPanel = ref(false);
 const showAnalysisHistoryManager = ref(false);
 const aiConfigPanelRef = ref();
+const professionalAnalysisReportRef = ref();
 const aiModelReady = ref(false);
 const savingReport = ref(false);
 // 跟踪是否从配置面板启动的分析，用于决定关闭报告面板时是否恢复配置面板
@@ -2240,6 +2249,8 @@ const handleOpenHistory = () => {
 // 处理开始分析
 const handleStartAnalysis = async (configData: any) => {
   try {
+    console.log('开始AI分析，设置analysisStartedFromConfig为true');
+
     // 标记分析是从配置面板启动的
     analysisStartedFromConfig.value = true;
     // 隐藏AI配置面板，显示分析报告面板
@@ -2282,6 +2293,14 @@ const handleStartAnalysis = async (configData: any) => {
       addDebugInfo('AI分析完成，显示结果', 'success');
     }
 
+    // 触发彩带动画 - 在真正分析完成时
+    if (professionalAnalysisReportRef.value) {
+      // 延迟一点让用户看到"AI分析完成!"消息
+      setTimeout(() => {
+        professionalAnalysisReportRef.value.triggerConfetti();
+      }, 1000);
+    }
+
   } catch (error) {
     console.error('AI分析失败:', error);
     ElMessage.error(`AI分析失败: ${error.message}`);
@@ -2291,11 +2310,14 @@ const handleStartAnalysis = async (configData: any) => {
       addDebugInfo(`AI分析失败: ${error.message}`, 'error');
     }
   } finally {
+    console.log('AI分析完成，设置aiAnalyzing为false');
     aiAnalyzing.value = false;
     // 通知配置面板分析结束
     if (aiConfigPanelRef.value) {
       aiConfigPanelRef.value.setAnalyzing(false);
     }
+
+    console.log('分析结束后状态 - analysisStartedFromConfig:', analysisStartedFromConfig.value, 'aiAnalyzing:', aiAnalyzing.value);
   }
 };
 
@@ -2317,20 +2339,36 @@ const handleOpenAiConfigPanel = () => {
 
 // 处理AI配置面板关闭
 const handleAiConfigPanelClose = () => {
+  console.log('用户主动关闭AI配置面板');
   showAiConfigPanel.value = false;
-  // 重置标志，因为用户主动关闭了配置面板
-  analysisStartedFromConfig.value = false;
+  // 只有在没有进行分析时才重置标志
+  // 如果正在分析或刚完成分析，保持标志以便后续恢复面板
+  if (!aiAnalyzing.value && !showAiAnalysisDialog.value) {
+    console.log('重置analysisStartedFromConfig标志');
+    analysisStartedFromConfig.value = false;
+  } else {
+    console.log('保持analysisStartedFromConfig标志，因为分析相关');
+  }
 };
 
 // 处理分析报告面板关闭
 const handleAnalysisReportClose = () => {
+  console.log('关闭分析报告面板，analysisStartedFromConfig:', analysisStartedFromConfig.value, 'aiAnalyzing:', aiAnalyzing.value);
+
   showAiAnalysisDialog.value = false;
+
   // 如果分析是从配置面板启动的且分析没有在进行中，恢复显示AI配置面板
+  // 配置面板会保持之前的配置状态，不会重置
   if (analysisStartedFromConfig.value && !aiAnalyzing.value) {
+    console.log('恢复显示AI配置面板');
     showAiConfigPanel.value = true;
+    // 只有在成功恢复配置面板后才重置标志
+    analysisStartedFromConfig.value = false;
+  } else {
+    console.log('不恢复AI配置面板，条件不满足');
+    // 如果不恢复配置面板，也要重置标志
+    analysisStartedFromConfig.value = false;
   }
-  // 重置标志
-  analysisStartedFromConfig.value = false;
 };
 
 // 旧的分析方法已移除，现在使用配置面板触发分析
@@ -2370,6 +2408,15 @@ const performCloudAnalysis = async (configData: any, addDebugInfo?: Function) =>
       addDebugInfo(`使用专业体重分析prompt，系统prompt长度: ${promptData.systemPrompt?.length || 0}字符`, 'info');
       addDebugInfo(`用户prompt长度: ${promptData.userPrompt?.length || 0}字符`, 'info');
     }
+
+    // 保存prompt数据供报告面板使用
+    aiAnalysisPromptData.value = {
+      systemPrompt: promptData.systemPrompt,
+      userPrompt: promptData.userPrompt
+    };
+
+    // 控制台日志：AI分析
+    console.log('🤖 [AI分析] 开始体重分析');
 
     // 构建消息数组
     const messages = [
@@ -2588,6 +2635,15 @@ const performStreamingCloudAnalysis = async (configData: any, addDebugInfo?: Fun
     if (addDebugInfo) {
       addDebugInfo(`使用专业体重分析prompt，开始流式输出...`, 'info');
     }
+
+    // 保存prompt数据供报告面板使用
+    aiAnalysisPromptData.value = {
+      systemPrompt: promptData.systemPrompt,
+      userPrompt: promptData.userPrompt
+    };
+
+    // 控制台日志：流式AI分析
+    console.log('🌊 [流式AI分析] 开始体重分析');
 
     // 构建消息数组
     const messages = [
@@ -3620,16 +3676,12 @@ watch(currentPetId, (newPetId) => {
 .analysis-report-container {
   max-width: 900px;
   width: 100%;
-  max-height: 90vh;
-  overflow-y: auto;
   margin: auto;
 }
 
 .analysis-report-panel .professional-report {
   max-width: 900px;
   width: 100%;
-  max-height: 90vh;
-  overflow-y: auto;
   margin: auto;
 }
 
@@ -4318,6 +4370,15 @@ watch(currentPetId, (newPetId) => {
   justify-content: center;
   z-index: 2000;
   padding: 20px;
+  transition: all 0.3s ease;
+}
+
+/* 隐藏AI配置面板但保持组件实例 */
+.ai-config-overlay.panel-hidden {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  z-index: -1;
 }
 
 .ai-config-container {
@@ -4359,8 +4420,12 @@ watch(currentPetId, (newPetId) => {
 
   .analysis-report-container {
     max-width: 100%;
-    max-height: 95vh;
     margin: 0;
+  }
+
+  .analysis-report-panel {
+    padding: 10px;
+    align-items: center;
   }
 
   .history-container {

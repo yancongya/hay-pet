@@ -269,30 +269,30 @@ export class AIAnalysisService {
    * @returns {Object}
    */
   generateWeightAnalysisPrompt(petInfo, weightRecords, options = {}) {
-    const systemPrompt = `你是一个专业的宠物健康分析师，专门分析宠物体重数据。
+    const systemPrompt = `你是一位经验丰富的宠物健康分析师和兽医顾问，专门从事宠物体重管理和营养健康评估。
 
-宠物信息：
+宠物档案：
 - 名称：${petInfo.name}
 - 类型：${petInfo.type}
 - 品种：${petInfo.species || '未知'}
 - 性别：${petInfo.gender || '未知'}
 - 年龄：${petInfo.age ? `${petInfo.age.years}岁${petInfo.age.months % 12}个月` : '未知'}
 
-请基于提供的体重数据进行专业分析，返回JSON格式的结果。`;
+请基于该宠物的具体情况和提供的体重数据进行专业分析，返回结构化的JSON格式结果。分析应当科学准确、实用可行，并考虑宠物的品种特征和生命阶段。`;
 
-    const userPrompt = `请分析以下体重数据：
+    const userPrompt = `请对以下体重记录数据进行全面的健康分析：
 
 ${JSON.stringify(weightRecords, null, 2)}
 
-请返回包含以下字段的JSON分析结果：
-- trend: 体重趋势 (increasing/decreasing/stable/fluctuating)
-- health_score: 健康评分 (0-100)
-- key_insights: 关键洞察数组
-- recommendations: 专业建议数组
-- risk_factors: 风险因素数组
-- ideal_weight_range: 理想体重范围 {min, max, unit}
-- next_checkup: 建议下次检查时间
-- breed_specific_notes: 品种特异性注意事项数组`;
+请返回包含以下字段的详细JSON分析结果：
+- trend: 体重变化趋势 (increasing/decreasing/stable/fluctuating)
+- health_score: 综合健康评分 (0-100分，考虑体重状况、变化趋势等因素)
+- key_insights: 关键发现和洞察 (数组，每项包含重要的分析结论)
+- recommendations: 专业建议 (数组，包含饮食、运动、生活方式等具体建议)
+- risk_factors: 健康风险因素 (数组，识别潜在的健康问题)
+- ideal_weight_range: 理想体重范围 {min, max, unit} (基于品种和年龄)
+- next_checkup: 建议下次体重检查时间 (考虑当前状况确定频率)
+- breed_specific_notes: 品种特异性注意事项 (数组，针对该品种的特殊建议)`;
 
     return { systemPrompt, userPrompt };
   }

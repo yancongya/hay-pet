@@ -10,9 +10,20 @@ import App from './App.vue'
 import router from './router' // 导入路由
 import { initSettings, globalSettings } from './utils/settings' // 导入设置初始化函数和全局设置
 import { supabase } from './utils/supabase' // 导入统一的supabase实例
+import { initializeStorageManager } from './services/storage' // 导入存储管理器初始化函数
 
-// 初始化全局设置（异步）
-initSettings().catch(error => {
+// 初始化全局设置和存储管理器（异步）
+initSettings().then(() => {
+  // 设置初始化完成后，初始化存储管理器
+  initializeStorageManager(supabase);
+
+  // 开发环境下暴露测试函数
+  if (import.meta.env.DEV) {
+    import('./utils/storageTest.js').then(({ exposeTestFunctions }) => {
+      exposeTestFunctions();
+    });
+  }
+}).catch(error => {
   console.error('初始化设置失败:', error);
 });
 

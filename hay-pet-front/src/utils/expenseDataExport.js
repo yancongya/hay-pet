@@ -236,14 +236,14 @@ async function exportExpenseToJSON(exportData, filename) {
  * 导出为ZIP格式（包含图片）
  */
 async function exportExpenseToZipWithImages(exportData, filename, records, downloadImages = false) {
-  console.log('开始ZIP导出:', { filename, recordCount: records.length, downloadImages });
+  console.log('开始ZIP导出');
 
   const zip = new JSZip();
 
   // 添加数据文件
   const jsonString = JSON.stringify(exportData, null, 2);
   zip.file(`${filename}.json`, jsonString);
-  console.log('已添加数据文件到ZIP');
+  // 数据文件已添加到ZIP
 
   // 如果需要下载图片
   if (downloadImages) {
@@ -1104,7 +1104,7 @@ export async function detectDuplicateRecords(importData, existingData = []) {
         reason: duplicateReason,
         duplicateWith
       });
-      console.log(`记录 ${index} 标记为重复:`, duplicateReason);
+      // 记录标记为重复
     }
   });
 
@@ -1115,7 +1115,7 @@ export async function detectDuplicateRecords(importData, existingData = []) {
     duplicateDetails
   };
 
-  console.log('重复检测完成:', result);
+  // 重复检测完成
   return result;
 }
 

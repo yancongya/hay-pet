@@ -9,6 +9,29 @@ const defaultSettings = {
   weightUnit: 'kg', // 默认使用千克
   dateFormat: 'YYYY-MM-DD', // 默认日期格式
 
+  // 存储配置
+  storage: {
+    provider: 'supabase', // 'supabase' | '123pan'
+
+    // 123云盘配置
+    cloudPan123: {
+      clientId: '',
+      clientSecret: '',
+      baseUrl: 'https://open-api.123pan.com',
+      basePath: '',
+      enabled: false,
+      maxFileSize: 50 * 1024 * 1024, // 50MB
+      allowedTypes: ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
+    },
+
+    // 保留Supabase配置用于兼容
+    supabase: {
+      enabled: true,
+      bucket: 'pet-media',
+      maxFileSize: 50 * 1024 * 1024 // 50MB
+    }
+  },
+
   // AI分析配置
   aiConfig: {
     // AI模式选择
@@ -53,25 +76,49 @@ const defaultSettings = {
         model: 'deepseek-chat',
         baseUrl: 'https://api.deepseek.com/v1',
         showThinking: false // 是否显示思考过程
-      },
-
-      // 系统级基础Prompt（自动生成，基于宠物档案信息）
-      // 注意：此字段已改为自动生成，不再支持用户编辑
-      autoGenerateSystemPrompt: true,
-
-      // 默认总结Prompt（作为第一层prompt的一部分）
-      summaryPrompt: '请对以下内容进行分析和总结，要求简洁明了、重点突出。',
-
-      // 预设Prompt模板（用于页面级别的第二层prompt）
-      promptTemplates: {
-        brief: '请用一句话总结要点',
-        detailed: '请详细总结，包括要点和关键信息',
-        bullet: '请用要点形式总结',
-        analysis: '请深入分析并提供见解',
-        health: '请从宠物健康角度进行分析',
-        behavior: '请从宠物行为角度进行分析',
-        nutrition: '请从宠物营养角度进行分析'
       }
+    },
+
+    // AI服务商支持的模型列表
+    supportedModels: {
+      zhipu: [
+        { value: 'glm-4', label: 'GLM-4', description: '智谱AI最新主力模型，综合能力强' },
+        { value: 'glm-3-turbo', label: 'GLM-3-Turbo', description: '快速响应模型，速度优先' }
+      ],
+      tongyi: [
+        { value: 'qwen-turbo', label: 'Qwen-Turbo', description: '快速版本，响应迅速' },
+        { value: 'qwen-max', label: 'Qwen-Max', description: '最强性能模型，质量最高' },
+        { value: 'qwen-plus', label: 'Qwen-Plus', description: '平衡版本，性能与速度兼顾' },
+        { value: 'qwen-long', label: 'Qwen-Long', description: '长文档处理专用模型' }
+      ],
+      deepseek: [
+        { value: 'deepseek-chat', label: 'DeepSeek-Chat', description: '通用对话模型，适合日常交流' },
+        { value: 'deepseek-reasoner', label: 'DeepSeek-Reasoner', description: '推理模型，支持复杂逻辑思考' },
+        { value: 'deepseek-coder', label: 'DeepSeek-Coder', description: '代码专用模型，编程任务首选' }
+      ],
+      volcengine: [
+        { value: 'doubao-pro-4k', label: '豆包Pro-4K', description: '高性能模型，4K上下文' },
+        { value: 'doubao-lite-4k', label: '豆包Lite-4K', description: '轻量级模型，快速响应' },
+        { value: 'doubao-pro-32k', label: '豆包Pro-32K', description: '长文本模型，32K上下文' }
+      ]
+    },
+
+    // 系统级基础Prompt（自动生成，基于宠物档案信息）
+    // 注意：此字段已改为自动生成，不再支持用户编辑
+    autoGenerateSystemPrompt: true,
+
+    // 默认总结Prompt（作为第一层prompt的一部分）
+    summaryPrompt: '请对以下内容进行专业分析和总结，使用丰富的Markdown格式输出，充分利用**加粗**、*斜体*、<u>下划线</u>、~~删除线~~、==高亮==等格式，重点突出关键信息和实用建议。',
+
+    // 预设Prompt模板（用于页面级别的第二层prompt）
+    promptTemplates: {
+      brief: '请用简洁的Markdown格式总结核心要点，使用**加粗**突出最重要的信息',
+      detailed: '请提供详细的Markdown格式分析报告，包含表格、背景信息、关键发现、具体建议和注意事项。使用**加粗**、*斜体*、<u>下划线</u>、==高亮==等格式丰富内容层次',
+      bullet: '请用Markdown格式的清晰要点列表总结，每个要点简洁明了且具有实用价值。使用**加粗**标记重要要点，*斜体*标记次要信息',
+      analysis: '请进行深入的专业分析，使用丰富的Markdown格式输出，包含趋势分析、见解和预测性建议。使用==高亮==标记关键发现，<u>下划线</u>强调重要建议',
+      health: '请从宠物健康角度进行专业分析，使用丰富的Markdown格式，包含健康评估、风险提醒、预防措施和改善建议。使用**加粗**突出健康风险，<u>下划线</u>标记重要注意事项',
+      behavior: '请从宠物行为学角度分析，使用丰富的Markdown格式，包含行为模式分析、心理状态评估、训练建议和行为改善计划。使用*斜体*描述行为特征，**加粗**标记训练要点',
+      nutrition: '请从宠物营养学角度分析，使用丰富的Markdown格式，包含营养配比建议、摄入量建议、食谱推荐和饮食注意事项。使用**加粗**标记推荐食物，~~删除线~~标记不建议食物'
     },
 
     // 分析偏好设置

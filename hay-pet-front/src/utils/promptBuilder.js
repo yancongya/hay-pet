@@ -86,7 +86,7 @@ export class PromptBuilder {
    */
   getDefaultSystemPrompt() {
     const cloudConfig = globalSettings.aiConfig?.cloud;
-    return cloudConfig?.systemPrompt || '你是一个专业的AI助手，请根据用户要求提供准确有用的分析。';
+    return cloudConfig?.systemPrompt || '你是一位专业的AI分析师，具备丰富的数据分析和咨询经验。请基于提供的信息进行准确、实用的分析，并使用Markdown格式输出。';
   }
 
   /**
@@ -94,7 +94,7 @@ export class PromptBuilder {
    */
   getDefaultSummaryPrompt() {
     const cloudConfig = globalSettings.aiConfig?.cloud;
-    return cloudConfig?.summaryPrompt || '请对以下内容进行分析和总结。';
+    return cloudConfig?.summaryPrompt || '请对以下内容进行专业分析和总结，使用Markdown格式输出，重点突出关键信息和实用建议。';
   }
 
   /**
@@ -141,13 +141,13 @@ export class PromptTemplateManager {
    */
   static getDefaultTemplates() {
     return {
-      brief: '请用一句话总结要点',
-      detailed: '请详细总结，包括要点和关键信息',
-      bullet: '请用要点形式总结',
-      analysis: '请深入分析并提供见解',
-      health: '请从宠物健康角度进行分析',
-      behavior: '请从宠物行为角度进行分析',
-      nutrition: '请从宠物营养角度进行分析'
+      brief: '请用简洁的Markdown格式总结核心要点，突出最重要的信息',
+      detailed: '请提供详细的Markdown格式分析报告，包含表格、背景信息、关键发现、具体建议和注意事项',
+      bullet: '请用Markdown格式的清晰要点列表总结，每个要点简洁明了且具有实用价值',
+      analysis: '请进行深入的专业分析，使用Markdown格式输出，包含趋势分析、见解和预测性建议',
+      health: '请从宠物健康角度进行专业分析，使用Markdown格式，包含健康评估、风险提醒、预防措施和改善建议',
+      behavior: '请从宠物行为学角度分析，使用Markdown格式，包含行为模式分析、心理状态评估、训练建议和行为改善计划',
+      nutrition: '请从宠物营养学角度分析，使用Markdown格式，包含营养配比建议、摄入量建议、食谱推荐和饮食注意事项'
     };
   }
 

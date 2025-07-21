@@ -1,39 +1,53 @@
 <template>
-  <div class="ai-config-panel">
-    <!-- 头部区域 -->
-    <header class="panel-header">
-      <div class="header-left">
-        <div class="header-title">
+  <el-dialog
+    v-model="visible"
+    width="70%"
+    :max-width="600"
+    :before-close="handleClose"
+    class="ai-config-dialog"
+  >
+    <template #header>
+      <div class="dialog-header">
+        <div class="header-left">
           <el-icon class="title-icon"><DataAnalysis /></el-icon>
-          <h3>AI智能分析配置</h3>
+          <span class="title-text">AI智能分析配置</span>
+        </div>
+        <div class="header-right">
+          <el-tooltip content="查看分析历史" placement="bottom">
+            <el-button
+              link
+              size="small"
+              @click="$emit('open-history')"
+              class="header-btn"
+            >
+              <el-icon><Document /></el-icon>
+            </el-button>
+          </el-tooltip>
+          <el-tooltip content="重新配置" placement="bottom" v-if="hasBeenConfigured">
+            <el-button
+              link
+              size="small"
+              @click="handleResetConfiguration"
+              class="header-btn"
+            >
+              <el-icon><RefreshLeft /></el-icon>
+            </el-button>
+          </el-tooltip>
+          <el-tooltip content="AI服务配置" placement="bottom">
+            <el-button
+              link
+              size="small"
+              @click="$emit('open-settings')"
+              class="header-btn"
+            >
+              <el-icon><Setting /></el-icon>
+            </el-button>
+          </el-tooltip>
         </div>
       </div>
-      <div class="header-right">
-        <el-tooltip content="查看分析历史" placement="bottom">
-          <el-button
-            link
-            size="small"
-            @click="$emit('open-history')"
-            class="history-btn"
-          >
-            <el-icon><Document /></el-icon>
-          </el-button>
-        </el-tooltip>
-        <el-tooltip content="AI服务配置" placement="bottom">
-          <el-button
-            link
-            size="small"
-            @click="$emit('open-settings')"
-            class="settings-btn"
-          >
-            <el-icon><Setting /></el-icon>
-          </el-button>
-        </el-tooltip>
-        <el-button text @click="$emit('close')" class="close-btn">
-          <el-icon><Close /></el-icon>
-        </el-button>
-      </div>
-    </header>
+    </template>
+    <div class="dialog-content">
+
 
     <!-- 未配置提示 -->
     <div v-if="!isConfigured" class="config-warning">
@@ -47,12 +61,12 @@
     <main class="panel-main">
       <!-- AI服务商选择 -->
       <div v-if="isAiConfigAvailable && availableProviders.length > 0" class="provider-selection">
-        <!-- 统一的AI服务商&模型选择 -->
+        <!-- AI服务商选择 -->
         <div class="provider-group">
           <div class="provider-group-title">
             <div class="title-left">
               <el-icon><Platform /></el-icon>
-              <span>AI服务商&模型选择</span>
+              <span>AI服务商选择</span>
             </div>
             <div class="title-right">
               <el-text type="info" size="small">
@@ -63,30 +77,30 @@
           </div>
           <div class="provider-grid" :class="providerGridClass">
             <!-- 云端API服务商 -->
-            <div
+            <el-tooltip
               v-for="provider in cloudProviders"
               :key="provider.key"
-              class="provider-card"
-              :class="{
-                active: selectedProvider === provider.key,
-                connected: providerStatus[provider.key] === 'connected',
-                'connected-inactive': providerStatus[provider.key] === 'connected' && selectedProvider !== provider.key
-              }"
-              @click="selectProvider(provider.key)"
-              @dblclick="testProvider(provider.key)"
-              @contextmenu="provider.key === 'deepseek' ? handleDeepSeekRightClick($event, provider) : null"
+              :content="getProviderTooltipContent(provider.key)"
+              placement="top"
+              :show-after="500"
             >
-              <!-- 状态指示点 -->
-              <el-tooltip
-                :content="getProviderStatusText(provider.key) || '未连接'"
-                placement="top"
-                v-if="providerStatus[provider.key] || selectedProvider === provider.key"
+              <div
+                class="provider-card"
+                :class="{
+                  active: selectedProvider === provider.key,
+                  connected: providerStatus[provider.key] === 'connected',
+                  'connected-inactive': providerStatus[provider.key] === 'connected' && selectedProvider !== provider.key
+                }"
+                @click="selectProvider(provider.key)"
+                @dblclick="testProvider(provider.key)"
+                @contextmenu="provider.key === 'deepseek' ? handleDeepSeekRightClick($event, provider) : null"
               >
-                <div
-                  class="status-indicator"
-                  :class="getStatusIndicatorClass(provider.key)"
-                ></div>
-              </el-tooltip>
+              <!-- 状态指示点 -->
+              <div
+                class="status-indicator"
+                :class="getStatusIndicatorClass(provider.key)"
+                v-if="providerStatus[provider.key] || selectedProvider === provider.key"
+              ></div>
 
               <div class="provider-content">
                 <div class="provider-icon">
@@ -96,12 +110,13 @@
                   {{ provider.name }}
                   <!-- DeepSeek思考过程指示器 -->
                   <el-tooltip
-                    v-if="provider.key === 'deepseek' && getDeepSeekThinkingStatus()"
-                    content="已启用思考过程显示"
+                    v-if="provider.key === 'deepseek'"
+                    :content="getDeepSeekThinkingStatus() ? '已启用思考过程显示' : '点击启用思考过程'"
                     placement="top"
                   >
                     <span
                       class="thinking-indicator-card brain-icon"
+                      :class="{ 'thinking-active': getDeepSeekThinkingStatus() }"
                       @click.stop="toggleDeepSeekThinking"
                     >
                       🧠
@@ -110,31 +125,32 @@
                 </div>
               </div>
             </div>
+            </el-tooltip>
 
             <!-- 本地AI模型 -->
-            <div
+            <el-tooltip
               v-for="provider in webllmProviders"
               :key="provider.key"
-              class="provider-card"
-              :class="{
-                active: selectedProvider === provider.key,
-                connected: providerStatus[provider.key] === 'connected',
-                'connected-inactive': providerStatus[provider.key] === 'connected' && selectedProvider !== provider.key
-              }"
-              @click="selectProvider(provider.key)"
-              @dblclick="testProvider(provider.key)"
+              :content="getWebLLMTooltipContent(provider)"
+              placement="top"
+              :show-after="500"
             >
-              <!-- 状态指示点 -->
-              <el-tooltip
-                :content="getProviderStatusText(provider.key) || (provider.isCached ? '已下载' : '未下载')"
-                placement="top"
-                v-if="providerStatus[provider.key] || selectedProvider === provider.key || provider.isCached"
+              <div
+                class="provider-card"
+                :class="{
+                  active: selectedProvider === provider.key,
+                  connected: providerStatus[provider.key] === 'connected',
+                  'connected-inactive': providerStatus[provider.key] === 'connected' && selectedProvider !== provider.key
+                }"
+                @click="selectProvider(provider.key)"
+                @dblclick="testProvider(provider.key)"
               >
-                <div
-                  class="status-indicator"
-                  :class="getStatusIndicatorClass(provider.key, provider.isCached)"
-                ></div>
-              </el-tooltip>
+              <!-- 状态指示点 -->
+              <div
+                class="status-indicator"
+                :class="getStatusIndicatorClass(provider.key, provider.isCached)"
+                v-if="providerStatus[provider.key] || selectedProvider === provider.key || provider.isCached"
+              ></div>
 
               <div class="provider-content">
                 <div class="provider-icon">
@@ -143,8 +159,12 @@
                 <div class="provider-name">{{ provider.name }}</div>
               </div>
             </div>
+            </el-tooltip>
           </div>
         </div>
+
+
+
 
 
       </div>
@@ -302,12 +322,22 @@
         <el-button
           v-if="promptPreview"
           @click="showPromptDialog = true"
+          @mouseenter="isPromptButtonHovered = true"
+          @mouseleave="isPromptButtonHovered = false"
           size="large"
           type="primary"
-          class="action-btn secondary-btn"
+          class="action-btn prompt-btn"
         >
-          <el-icon><View /></el-icon>
-          查看Prompt
+          <el-icon><component :is="isPromptButtonHovered ? View : Document" /></el-icon>
+          <div class="prompt-btn-text-container">
+            <div
+              class="prompt-btn-text"
+              :class="{ 'flipped': isPromptButtonHovered }"
+            >
+              <span class="text-front">{{ promptTokenCount.toLocaleString() }} tokens</span>
+              <span class="text-back">查看prompt</span>
+            </div>
+          </div>
         </el-button>
 
         <el-button
@@ -366,6 +396,7 @@
         </div>
       </div>
     </div>
+  </el-dialog>
 </template>
 
 <script setup>
@@ -386,6 +417,9 @@ const selectedAiMode = ref(globalSettings?.aiConfig?.mode || 'webllm')
 // AI服务商选择
 const selectedProvider = ref('')
 const providerStatus = ref({})
+
+// Prompt按钮状态
+const isPromptButtonHovered = ref(false)
 
 // WebLLM模型配置
 const webllmModels = ref(null)
@@ -447,7 +481,7 @@ const availableProviders = computed(() => {
         if (modelConfig) {
           providers.push({
             key: `webllm-${modelKey}`,
-            name: getModelDisplayName(modelKey, modelConfig),
+            name: getWebLLMModelDisplayName(modelKey, modelConfig),
             icon: '/webllm.svg',
             type: 'webllm',
             modelKey: modelKey,
@@ -487,6 +521,17 @@ const providerGridClass = computed(() => {
   }
 })
 
+// Drawer 控制
+const visible = computed({
+  get: () => props.visible,
+  set: (value) => {
+    if (!value) {
+      emit('close')
+    }
+  }
+})
+
+
 // Props
 const props = defineProps({
   petInfo: {
@@ -514,6 +559,11 @@ const props = defineProps({
 
 // Emits
 const emit = defineEmits(['close', 'open-settings', 'open-history', 'start-analysis']);
+
+// Drawer 关闭处理
+const handleClose = () => {
+  emit('close')
+}
 
 // 响应式数据
 const connectionTesting = ref(false);
@@ -585,6 +635,8 @@ const promptTokenCount = computed(() => {
   return Math.round(chineseChars * 1.5 + otherChars * 0.75);
 });
 
+// Prompt按钮文本翻转动画已在模板中直接实现
+
 // 监听combinedPrompt变化，同步到可编辑内容
 watch(combinedPrompt, (newPrompt) => {
   if (newPrompt) {
@@ -618,19 +670,11 @@ const isConfigured = computed(() => {
   // 访问触发器以确保响应式更新
   configRefreshTrigger.value;
 
-  const mode = selectedAiMode.value;
-  const webllmProviders = availableProviders.value.filter(p => p.type === 'webllm');
+  const providers = availableProviders.value;
 
-  if (mode === 'webllm') {
-    // WebLLM模式：如果有WebLLM服务商，就认为已配置
-    return webllmProviders.length > 0;
-  } else {
-    // 云端模式：检查API密钥
-    const cloudConfig = globalSettings?.aiConfig?.cloud;
-    const provider = cloudConfig?.provider;
-    const config = cloudConfig?.[provider];
-    return !!(config && config.apiKey && config.apiKey.trim());
-  }
+  // 简化逻辑：只要有任何可用的服务商，就认为已配置
+  // 不管是云端还是WebLLM，只要用户能看到服务商选项，就说明已配置
+  return providers.length > 0;
 });
 
 
@@ -678,22 +722,38 @@ const testConnection = async () => {
   connectionTesting.value = true;
 
   try {
+    // 导入测试日志工具
+    const { createTestLogger } = await import('@/utils/testLogger');
+    const logger = createTestLogger(`${currentProvider.value}连接测试`);
+
+    logger.start(`开始测试${currentProvider.value}连接`);
+
     // 测试云端API
     const { simpleAIService } = await import('@/services/simpleAiService');
+
+    logger.step('正在发送测试请求');
     const testResult = await simpleAIService.testCurrentConfig();
 
     if (testResult.success) {
-      connectionStatus.value = 'connected';
-      ElMessage.success(`${currentProvider.value}连接成功`);
+      saveConnectionStatus('connected');
+      logger.success('连接测试成功');
+      ElMessage.success(`✅ ${currentProvider.value}连接成功`);
     } else {
-      connectionStatus.value = 'disconnected';
-      ElMessage.error(`${currentProvider.value}连接失败: ${testResult.error}`);
+      saveConnectionStatus('disconnected');
+      logger.error('连接测试失败', testResult.error);
+      ElMessage.error(`❌ ${currentProvider.value}连接失败: ${testResult.error}`);
     }
   } catch (error) {
-    connectionStatus.value = 'disconnected';
-    ElMessage.error(`连接测试失败: ${error.message}`);
+    saveConnectionStatus('disconnected');
+    const { createTestLogger } = await import('@/utils/testLogger');
+    const logger = createTestLogger(`${currentProvider.value}连接测试`);
+    logger.error('连接测试异常', error);
+    ElMessage.error(`❌ 连接测试失败: ${error.message}`);
   } finally {
     connectionTesting.value = false;
+    const { createTestLogger } = await import('@/utils/testLogger');
+    const logger = createTestLogger(`${currentProvider.value}连接测试`);
+    logger.finish();
   }
 };
 
@@ -727,6 +787,12 @@ const selectProvider = async (providerKey) => {
 
   globalSettings.aiConfig.cloud.provider = providerKey;
 
+  // 保存最后使用的服务商选择（用于下次打开面板时恢复）
+  if (!globalSettings.aiConfig.lastUsed) {
+    globalSettings.aiConfig.lastUsed = {};
+  }
+  globalSettings.aiConfig.lastUsed.provider = providerKey;
+
   // 保存设置
   try {
     const { saveSettings } = await import('@/utils/settings');
@@ -758,7 +824,7 @@ const testProvider = async (providerKey) => {
 
     // 如果测试的是当前选中的服务商，更新连接状态
     if (selectedProvider.value === providerKey) {
-      connectionStatus.value = 'connected';
+      saveConnectionStatus('connected');
     }
 
     ElMessage.success(`${getProviderName(providerKey)} 连接测试成功`);
@@ -767,7 +833,7 @@ const testProvider = async (providerKey) => {
 
     // 如果测试的是当前选中的服务商，更新连接状态
     if (selectedProvider.value === providerKey) {
-      connectionStatus.value = 'disconnected';
+      saveConnectionStatus('disconnected');
     }
 
     ElMessage.error(`${getProviderName(providerKey)} 连接测试失败: ${error.message}`);
@@ -800,6 +866,10 @@ const testCloudProvider = async (providerKey) => {
   // 这里可以添加实际的云端API测试逻辑
   await new Promise(resolve => setTimeout(resolve, 1000));
 };
+
+
+
+
 
 const getProviderName = (key) => {
   const provider = availableProviders.value.find(p => p.key === key);
@@ -842,7 +912,100 @@ const getProviderStatusText = (providerKey) => {
   }
 };
 
-// 云端API模式不需要模型选择逻辑
+// 获取服务商当前选择的模型
+const getCurrentModel = (providerKey) => {
+  const cloudConfig = globalSettings?.aiConfig?.cloud;
+  if (!cloudConfig) return null;
+
+  switch (providerKey) {
+    case 'zhipu':
+      return cloudConfig.zhipu?.model || 'glm-4';
+    case 'tongyi':
+      return cloudConfig.tongyi?.model || 'qwen-turbo';
+    case 'volcengine':
+      return cloudConfig.volcengine?.model || '未设置';
+    case 'deepseek':
+      return cloudConfig.deepseek?.model || 'deepseek-chat';
+    default:
+      return null;
+  }
+};
+
+// 获取模型的显示名称
+const getModelDisplayName = (providerKey, modelValue) => {
+  if (!modelValue) return '未设置';
+
+  // 定义模型映射表
+  const modelMappings = {
+    zhipu: {
+      'glm-4': 'GLM-4',
+      'glm-3-turbo': 'GLM-3-Turbo'
+    },
+    tongyi: {
+      'qwen-turbo': 'Qwen-Turbo',
+      'qwen-max': 'Qwen-Max',
+      'qwen-plus': 'Qwen-Plus',
+      'qwen-long': 'Qwen-Long'
+    },
+    deepseek: {
+      'deepseek-chat': 'DeepSeek-Chat',
+      'deepseek-reasoner': 'DeepSeek-Reasoner',
+      'deepseek-coder': 'DeepSeek-Coder'
+    },
+    volcengine: {
+      // 火山方舟的模型名称通常是自定义的
+    }
+  };
+
+  const mapping = modelMappings[providerKey];
+  return mapping?.[modelValue] || modelValue;
+};
+
+// 获取服务商卡片的悬浮提示内容
+const getProviderTooltipContent = (providerKey) => {
+  const currentModel = getCurrentModel(providerKey);
+  const modelDisplayName = getModelDisplayName(providerKey, currentModel);
+
+  if (!currentModel) return '未设置';
+
+  // 定义模型特点描述
+  const modelFeatures = {
+    zhipu: {
+      'glm-4': '多模态大模型\n支持图文理解',
+      'glm-3-turbo': '快速响应模型\n适合日常对话'
+    },
+    tongyi: {
+      'qwen-turbo': '高速处理模型\n快速响应',
+      'qwen-max': '最强性能模型\n复杂推理',
+      'qwen-plus': '平衡性能模型\n通用场景',
+      'qwen-long': '长文本模型\n大容量处理'
+    },
+    deepseek: {
+      'deepseek-chat': '通用对话模型\n日常交流',
+      'deepseek-reasoner': '推理专用模型\n深度思考',
+      'deepseek-coder': '编程专用模型\n代码生成'
+    },
+    volcengine: {
+      // 火山方舟模型特点可根据具体模型添加
+    }
+  };
+
+  const features = modelFeatures[providerKey]?.[currentModel];
+  return features ? `${modelDisplayName}\n${features}` : modelDisplayName;
+};
+
+// 获取本地AI模型的悬浮提示内容
+const getWebLLMTooltipContent = (provider) => {
+  const status = providerStatus.value[provider.key];
+  const statusText = getProviderStatusText(provider.key);
+  const cacheStatus = provider.isCached ? '已下载' : '未下载';
+
+  let content = `状态: ${statusText || '未连接'}`;
+  content += `\n模型: ${provider.name}`;
+  content += `\n缓存: ${cacheStatus}`;
+
+  return content;
+};
 
 const updateOptimization = () => {
   // 时间范围配置已在各自的处理方法中更新
@@ -946,6 +1109,9 @@ const smartSampleExpenseData = async (records, config) => {
     return { optimizedData: [], statistics: null, metadata: { originalCount: 0, optimizedCount: 0 } };
   }
 
+  // 导入ExpenseDataOptimizer
+  const { ExpenseDataOptimizer } = await import('@/utils/expenseDataOptimizer');
+
   // 按时间范围筛选
   let filteredRecords = records;
   if (config.customDateRange && config.customDateRange.length === 2) {
@@ -970,9 +1136,12 @@ const smartSampleExpenseData = async (records, config) => {
 
   // 如果记录数少于最大记录数，直接返回
   if (filteredRecords.length <= config.maxRecords) {
+    // 生成统计数据
+    const statistics = ExpenseDataOptimizer.generateStatistics(filteredRecords, true);
+
     return {
       optimizedData: filteredRecords,
-      statistics: null,
+      statistics,
       metadata: {
         originalCount: records.length,
         optimizedCount: filteredRecords.length,
@@ -1023,9 +1192,12 @@ const smartSampleExpenseData = async (records, config) => {
   // 按日期排序
   sampledRecords.sort((a, b) => new Date(a.date || a.created_at) - new Date(b.date || b.created_at));
 
+  // 生成统计数据
+  const statistics = ExpenseDataOptimizer.generateStatistics(sampledRecords, true);
+
   return {
     optimizedData: sampledRecords,
-    statistics: null,
+    statistics,
     metadata: {
       originalCount: records.length,
       optimizedCount: sampledRecords.length,
@@ -1049,10 +1221,12 @@ const refreshPreview = async () => {
       if (props.analysisType === 'expense') {
         const { ExpenseDataOptimizer } = await import('@/utils/expenseDataOptimizer');
         const formattedData = ExpenseDataOptimizer.simplifyDataFormat(props.expenseRecords);
+        // 生成统计数据
+        const statistics = ExpenseDataOptimizer.generateStatistics(props.expenseRecords, true);
 
         dataPreview.value = {
           optimizedData: formattedData,
-          statistics: null,
+          statistics,
           metadata: {
             originalCount: props.expenseRecords.length,
             optimizedCount: formattedData.length,
@@ -1158,6 +1332,10 @@ const generatePromptPreview = async () => {
     };
 
     promptPreview.value = result;
+    // 保存prompt预览状态
+    savePromptPreview(result);
+    // 标记为已配置，避免重新打开时重置状态
+    saveConfiguredState(true);
     ElMessage.success(`Prompt生成成功，长度: ${combinedPrompt.value.length}字符`);
   } catch (error) {
     ElMessage.error(`Prompt生成失败: ${error.message}`);
@@ -1199,9 +1377,38 @@ const startAnalysis = () => {
     return;
   }
 
+  // 检查用户是否修改了prompt
+  let finalPromptData = promptPreview.value;
+
+  // 如果用户修改了prompt，使用修改后的内容
+  if (editablePrompt.value && editablePrompt.value !== combinedPrompt.value) {
+    // 解析修改后的prompt，尝试分离系统prompt和用户prompt
+    const modifiedPrompt = editablePrompt.value;
+
+    // 简单的分离逻辑：如果包含两个换行符，认为是分离的
+    const parts = modifiedPrompt.split('\n\n');
+    if (parts.length >= 2) {
+      finalPromptData = {
+        systemPrompt: parts[0],
+        userPrompt: parts.slice(1).join('\n\n'),
+        metadata: promptPreview.value.metadata
+      };
+    } else {
+      // 如果无法分离，将整个内容作为用户prompt
+      finalPromptData = {
+        systemPrompt: promptPreview.value.systemPrompt,
+        userPrompt: modifiedPrompt,
+        metadata: promptPreview.value.metadata
+      };
+    }
+  }
+
+  // 标记为已配置，避免重新打开时重置状态
+  saveConfiguredState(true);
+
   emit('start-analysis', {
     optimizationConfig: optimizationConfig.value,
-    promptPreview: promptPreview.value,
+    promptPreview: finalPromptData,
     dataPreview: dataPreview.value,
     aiMode: selectedAiMode.value,
     provider: currentProvider
@@ -1215,15 +1422,114 @@ const setAnalyzing = (value) => {
 
 
 
+// 状态持久化标志 - 使用sessionStorage保持状态
+const getStorageKey = () => `ai-config-${props.analysisType}-${props.petInfo?.id || 'default'}`;
+
+// 初始化配置状态
+const getInitialConfiguredState = () => {
+  try {
+    const stored = sessionStorage.getItem(`${getStorageKey()}-configured`);
+    return stored === 'true';
+  } catch {
+    return false;
+  }
+};
+
+const hasBeenConfigured = ref(getInitialConfiguredState());
+
+// 保存配置状态到sessionStorage
+const saveConfiguredState = (value) => {
+  try {
+    const key = `${getStorageKey()}-configured`;
+    sessionStorage.setItem(key, value.toString());
+    hasBeenConfigured.value = value;
+    console.log('保存配置状态:', value, 'key:', key);
+  } catch (error) {
+    console.warn('无法保存配置状态:', error);
+    hasBeenConfigured.value = value;
+  }
+};
+
+// 保存prompt预览状态
+const savePromptPreview = (preview) => {
+  try {
+    if (preview) {
+      sessionStorage.setItem(`${getStorageKey()}-prompt`, JSON.stringify(preview));
+    } else {
+      sessionStorage.removeItem(`${getStorageKey()}-prompt`);
+    }
+  } catch (error) {
+    console.warn('无法保存prompt预览:', error);
+  }
+};
+
+// 恢复prompt预览状态
+const restorePromptPreview = () => {
+  try {
+    const key = `${getStorageKey()}-prompt`;
+    const stored = sessionStorage.getItem(key);
+    if (stored) {
+      promptPreview.value = JSON.parse(stored);
+      console.log('恢复prompt预览成功:', key);
+    } else {
+      console.log('没有找到保存的prompt预览:', key);
+    }
+  } catch (error) {
+    console.warn('无法恢复prompt预览:', error);
+  }
+};
+
+// 保存连接状态
+const saveConnectionStatus = (status) => {
+  try {
+    sessionStorage.setItem(`${getStorageKey()}-connection`, status);
+    connectionStatus.value = status;
+  } catch (error) {
+    console.warn('无法保存连接状态:', error);
+    connectionStatus.value = status;
+  }
+};
+
+// 恢复连接状态
+const restoreConnectionStatus = () => {
+  try {
+    const key = `${getStorageKey()}-connection`;
+    const stored = sessionStorage.getItem(key);
+    if (stored && ['connected', 'disconnected', 'unknown'].includes(stored)) {
+      connectionStatus.value = stored;
+      console.log('恢复连接状态成功:', stored, 'key:', key);
+    } else {
+      console.log('没有找到保存的连接状态:', key);
+    }
+  } catch (error) {
+    console.warn('无法恢复连接状态:', error);
+  }
+};
+
 // 监听器
 watch(() => props.visible, async (newVal) => {
   if (newVal) {
+    console.log('AI配置面板打开，hasBeenConfigured:', hasBeenConfigured.value);
+
     // 面板打开时刷新模型缓存状态
     if (webllmModels.value) {
       await checkAllModelsCached();
     }
-    initializeProvider();
-    refreshPreview();
+
+    // 只在首次打开或者没有配置过时才初始化
+    if (!hasBeenConfigured.value) {
+      console.log('首次打开，初始化配置');
+      initializeProvider();
+      refreshPreview();
+    } else {
+      // 已经配置过，恢复之前的状态
+      console.log('恢复之前的配置状态');
+      restorePromptPreview();
+      restoreConnectionStatus();
+      if (webllmModels.value) {
+        await checkAllModelsCached();
+      }
+    }
   }
 });
 
@@ -1247,42 +1553,71 @@ watch(() => props.analysisType, () => {
 
 watch(() => availableProviders.value, (newProviders) => {
   try {
-    if (newProviders && newProviders.length > 0 && !selectedProvider.value) {
-      selectedProvider.value = newProviders[0].key;
+    // 通过initializeProvider来处理服务商选择
+    if (newProviders && newProviders.length > 0) {
+      initializeProvider();
     }
   } catch (error) {
     // 静默处理错误
   }
 }, { immediate: true });
 
+// 监听DeepSeek模型变化，自动调整思考过程开关
+watch(() => globalSettings?.aiConfig?.cloud?.deepseek?.model, async (newModel) => {
+  if (globalSettings?.aiConfig?.cloud?.provider === 'deepseek') {
+    if (newModel === 'deepseek-reasoner') {
+      // 切换到reasoner模型时，自动开启思考过程
+      if (!globalSettings.aiConfig.cloud.deepseek.showThinking) {
+        globalSettings.aiConfig.cloud.deepseek.showThinking = true;
+        const { saveSettings } = await import('@/utils/settings');
+        await saveSettings();
+        ElMessage.success('已自动开启思考过程显示（DeepSeek-Reasoner模型默认支持）');
+      }
+    } else {
+      // 切换到其他模型时，自动关闭思考过程
+      if (globalSettings.aiConfig.cloud.deepseek.showThinking) {
+        globalSettings.aiConfig.cloud.deepseek.showThinking = false;
+        const { saveSettings } = await import('@/utils/settings');
+        await saveSettings();
+        ElMessage.info('已自动关闭思考过程显示（当前模型不支持）');
+      }
+    }
+  }
+});
+
 // 初始化服务商
 const initializeProvider = () => {
   if (availableProviders.value.length > 0) {
     let selectedProviderKey = null;
 
-    // 根据当前AI模式选择provider
-    if (selectedAiMode.value === 'webllm') {
-      // WebLLM模式：查找WebLLM provider
-      const webllmProvider = availableProviders.value.find(p => p.type === 'webllm');
-      if (webllmProvider) {
-        selectedProviderKey = webllmProvider.key;
-      }
+    // 优先恢复上次使用的服务商选择
+    const lastUsedProvider = globalSettings?.aiConfig?.lastUsed?.provider;
+    if (lastUsedProvider && availableProviders.value.find(p => p.key === lastUsedProvider)) {
+      selectedProviderKey = lastUsedProvider;
     } else {
-      // 云端API模式：查找云端provider
-      const currentProvider = globalSettings?.aiConfig?.cloud?.provider;
-      if (currentProvider && availableProviders.value.find(p => p.key === currentProvider)) {
-        selectedProviderKey = currentProvider;
+      // 如果没有上次使用的记录，根据当前AI模式选择provider
+      if (selectedAiMode.value === 'webllm') {
+        // WebLLM模式：查找WebLLM provider
+        const webllmProvider = availableProviders.value.find(p => p.type === 'webllm');
+        if (webllmProvider) {
+          selectedProviderKey = webllmProvider.key;
+        }
+      } else {
+        // 云端API模式：查找云端provider
+        const currentProvider = globalSettings?.aiConfig?.cloud?.provider;
+        if (currentProvider && availableProviders.value.find(p => p.key === currentProvider)) {
+          selectedProviderKey = currentProvider;
+        }
       }
     }
 
-    // 移除默认选择逻辑，让用户主动选择
-    // 只有在全局设置中有明确配置时才自动选择
+    // 只有在有明确配置或上次使用记录时才自动选择，否则让用户主动选择
     selectedProvider.value = selectedProviderKey || '';
   }
 };
 
-// 生成模型显示名称
-const getModelDisplayName = (modelKey, modelConfig) => {
+// 生成WebLLM模型显示名称
+const getWebLLMModelDisplayName = (modelKey, modelConfig) => {
   const modelNames = {
     'qwen2.5-0.5b': '通义千问 0.5B (极轻量)',
     'qwen2.5-1.5b': '通义千问 1.5B (平衡)',
@@ -1360,19 +1695,21 @@ onMounted(() => {
   // 使用 nextTick 确保组件完全挂载后再执行异步操作
   nextTick(async () => {
     try {
+      // 加载API密钥
+      const { loadApiKeysFromStorage } = await import('@/utils/settings');
+      await loadApiKeysFromStorage();
+
       // 初始化WebLLM模型配置
       await initializeWebLLMModels();
 
-      // 强制设置AI模式为webllm（根据用户需求）
-      selectedAiMode.value = 'webllm';
-
-      // 同时更新全局设置
-      if (globalSettings && globalSettings.aiConfig) {
-        globalSettings.aiConfig.mode = 'webllm';
-      }
+      // 使用设置页面的AI模式配置，而不是强制设置
+      selectedAiMode.value = globalSettings?.aiConfig?.mode || 'cloud';
 
       // 初始化服务商
       initializeProvider();
+
+      // 初始化DeepSeek思考过程状态
+      await initializeDeepSeekThinkingState();
 
       if (props.visible) {
         refreshPreview();
@@ -1383,15 +1720,56 @@ onMounted(() => {
   });
 });
 
+// 初始化DeepSeek思考过程状态
+const initializeDeepSeekThinkingState = async () => {
+  if (globalSettings?.aiConfig?.cloud?.provider === 'deepseek') {
+    const currentModel = globalSettings?.aiConfig?.cloud?.deepseek?.model;
+    const currentThinking = globalSettings?.aiConfig?.cloud?.deepseek?.showThinking;
+
+    if (currentModel === 'deepseek-reasoner') {
+      // reasoner模型应该默认开启思考过程
+      if (!currentThinking) {
+        // 确保配置存在
+        if (!globalSettings.aiConfig) {
+          globalSettings.aiConfig = {};
+        }
+        if (!globalSettings.aiConfig.cloud) {
+          globalSettings.aiConfig.cloud = {};
+        }
+        if (!globalSettings.aiConfig.cloud.deepseek) {
+          globalSettings.aiConfig.cloud.deepseek = {};
+        }
+
+        globalSettings.aiConfig.cloud.deepseek.showThinking = true;
+        const { saveSettings } = await import('@/utils/settings');
+        await saveSettings();
+      }
+    } else {
+      // 其他模型应该默认关闭思考过程
+      if (currentThinking) {
+        globalSettings.aiConfig.cloud.deepseek.showThinking = false;
+        const { saveSettings } = await import('@/utils/settings');
+        await saveSettings();
+      }
+    }
+  }
+};
+
 // 获取DeepSeek思考过程状态
 const getDeepSeekThinkingStatus = () => {
-  return globalSettings?.aiConfig?.cloud?.deepseek?.showThinking || false;
+  const currentModel = globalSettings?.aiConfig?.cloud?.deepseek?.model;
+  const isReasonerModel = currentModel === 'deepseek-reasoner';
+  const showThinking = globalSettings?.aiConfig?.cloud?.deepseek?.showThinking || false;
+
+  // 返回是否开启了思考过程（不管当前模型是什么）
+  return showThinking;
 };
 
 // 切换DeepSeek思考模式
 const toggleDeepSeekThinking = async () => {
   try {
-    const currentStatus = getDeepSeekThinkingStatus();
+    const currentModel = globalSettings?.aiConfig?.cloud?.deepseek?.model;
+    const currentThinkingStatus = globalSettings?.aiConfig?.cloud?.deepseek?.showThinking || false;
 
     // 确保DeepSeek配置存在
     if (!globalSettings.aiConfig) {
@@ -1404,14 +1782,44 @@ const toggleDeepSeekThinking = async () => {
       globalSettings.aiConfig.cloud.deepseek = {};
     }
 
-    // 切换状态
-    globalSettings.aiConfig.cloud.deepseek.showThinking = !currentStatus;
+    // 如果当前是关闭状态，要开启思考过程
+    if (!currentThinkingStatus) {
+      // 检查当前模型是否支持思考过程
+      if (currentModel !== 'deepseek-reasoner') {
+        try {
+          await ElMessageBox.confirm(
+            '思考过程功能需要使用DeepSeek-Reasoner模型。确认开启后将自动切换模型。',
+            '开启思考过程',
+            {
+              confirmButtonText: '确认开启',
+              cancelButtonText: '取消',
+              type: 'info',
+              center: true
+            }
+          );
 
-    // 保存设置
-    await saveSettings();
+          // 用户确认切换模型
+          globalSettings.aiConfig.cloud.deepseek.model = 'deepseek-reasoner';
+          globalSettings.aiConfig.cloud.deepseek.showThinking = true;
+          await saveSettings();
 
-    const newStatus = !currentStatus;
-    ElMessage.success(`DeepSeek思考过程显示已${newStatus ? '开启' : '关闭'}`);
+          ElMessage.success('已切换到DeepSeek-Reasoner模型并启用思考过程');
+        } catch (error) {
+          // 用户取消，不做任何操作
+          return;
+        }
+      } else {
+        // 当前模型支持思考过程，直接开启
+        globalSettings.aiConfig.cloud.deepseek.showThinking = true;
+        await saveSettings();
+        ElMessage.success('思考过程显示已开启');
+      }
+    } else {
+      // 关闭思考过程
+      globalSettings.aiConfig.cloud.deepseek.showThinking = false;
+      await saveSettings();
+      ElMessage.success('思考过程显示已关闭');
+    }
 
   } catch (error) {
     console.error('切换DeepSeek思考模式失败:', error);
@@ -1446,38 +1854,75 @@ const handleDeepSeekRightClick = async (event, provider) => {
   event.preventDefault();
 
   try {
-    const currentStatus = getDeepSeekThinkingStatus();
-    const action = currentStatus ? '关闭' : '开启';
+    const currentModel = globalSettings?.aiConfig?.cloud?.deepseek?.model;
+    const currentThinkingStatus = globalSettings?.aiConfig?.cloud?.deepseek?.showThinking || false;
+    const isReasonerModel = currentModel === 'deepseek-reasoner';
 
-    await ElMessageBox.confirm(
-      `当前思考过程显示状态：${currentStatus ? '已开启' : '已关闭'}\n\n是否要${action}思考过程显示？`,
-      'DeepSeek思考过程设置',
-      {
-        confirmButtonText: `${action}思考过程`,
-        cancelButtonText: '取消',
-        type: 'info',
-        customClass: 'deepseek-thinking-dialog'
+    // 如果当前不是reasoner模型且要开启思考过程，需要先切换模型
+    if (!currentThinkingStatus && !isReasonerModel) {
+      await ElMessageBox.confirm(
+        '思考过程功能仅在DeepSeek-Reasoner模型中可用。是否切换到DeepSeek-Reasoner模型并开启思考过程？',
+        '切换模型确认',
+        {
+          confirmButtonText: '切换模型',
+          cancelButtonText: '取消',
+          type: 'info',
+          center: true
+        }
+      );
+
+      // 确保配置存在
+      if (!globalSettings.aiConfig) {
+        globalSettings.aiConfig = {};
       }
-    );
+      if (!globalSettings.aiConfig.cloud) {
+        globalSettings.aiConfig.cloud = {};
+      }
+      if (!globalSettings.aiConfig.cloud.deepseek) {
+        globalSettings.aiConfig.cloud.deepseek = {};
+      }
 
-    // 切换状态
-    if (!globalSettings.aiConfig) {
-      globalSettings.aiConfig = {};
+      // 切换模型并开启思考过程
+      globalSettings.aiConfig.cloud.deepseek.model = 'deepseek-reasoner';
+      globalSettings.aiConfig.cloud.deepseek.showThinking = true;
+
+      const { saveSettings } = await import('@/utils/settings');
+      await saveSettings();
+
+      ElMessage.success('已切换到DeepSeek-Reasoner模型并启用思考过程');
+    } else {
+      // 普通的开启/关闭操作
+      const action = currentThinkingStatus ? '关闭' : '开启';
+
+      await ElMessageBox.confirm(
+        `当前思考过程显示状态：${currentThinkingStatus ? '已开启' : '已关闭'}\n\n是否要${action}思考过程显示？`,
+        'DeepSeek思考过程设置',
+        {
+          confirmButtonText: `${action}思考过程`,
+          cancelButtonText: '取消',
+          type: 'info',
+          customClass: 'deepseek-thinking-dialog'
+        }
+      );
+
+      // 确保配置存在
+      if (!globalSettings.aiConfig) {
+        globalSettings.aiConfig = {};
+      }
+      if (!globalSettings.aiConfig.cloud) {
+        globalSettings.aiConfig.cloud = {};
+      }
+      if (!globalSettings.aiConfig.cloud.deepseek) {
+        globalSettings.aiConfig.cloud.deepseek = {};
+      }
+
+      globalSettings.aiConfig.cloud.deepseek.showThinking = !currentThinkingStatus;
+
+      const { saveSettings } = await import('@/utils/settings');
+      await saveSettings();
+
+      ElMessage.success(`思考过程显示已${!currentThinkingStatus ? '开启' : '关闭'}`);
     }
-    if (!globalSettings.aiConfig.cloud) {
-      globalSettings.aiConfig.cloud = {};
-    }
-    if (!globalSettings.aiConfig.cloud.deepseek) {
-      globalSettings.aiConfig.cloud.deepseek = {};
-    }
-
-    globalSettings.aiConfig.cloud.deepseek.showThinking = !currentStatus;
-
-    // 保存设置
-    const { saveSettings } = await import('@/utils/settings');
-    await saveSettings();
-
-    ElMessage.success(`思考过程显示已${!currentStatus ? '开启' : '关闭'}`);
 
   } catch (error) {
     if (error !== 'cancel') {
@@ -1487,66 +1932,133 @@ const handleDeepSeekRightClick = async (event, provider) => {
   }
 };
 
+// 重置配置状态的方法
+const resetConfigurationState = () => {
+  saveConfiguredState(false);
+  promptPreview.value = null;
+  dataPreview.value = null;
+  promptGenerating.value = false;
+  analyzing.value = false;
+  // 清除sessionStorage中的所有相关状态
+  try {
+    sessionStorage.removeItem(`${getStorageKey()}-configured`);
+    sessionStorage.removeItem(`${getStorageKey()}-prompt`);
+    sessionStorage.removeItem(`${getStorageKey()}-connection`);
+  } catch (error) {
+    console.warn('无法清除配置状态:', error);
+  }
+  // 重置连接状态
+  connectionStatus.value = 'unknown';
+};
+
+// 处理重置配置的用户操作
+const handleResetConfiguration = async () => {
+  try {
+    await ElMessageBox.confirm(
+      '确定要重新配置吗？这将清除当前的所有配置信息，包括已生成的Prompt。',
+      '重新配置确认',
+      {
+        confirmButtonText: '确定重置',
+        cancelButtonText: '取消',
+        type: 'warning'
+      }
+    );
+
+    // 重置配置状态
+    resetConfigurationState();
+
+    // 重新初始化
+    initializeProvider();
+    refreshPreview();
+
+    ElMessage.success('配置已重置，请重新配置分析参数');
+  } catch (error) {
+    // 用户取消操作
+  }
+};
+
 // 暴露方法给父组件
 defineExpose({
   setAnalyzing,
   addDebugInfo: (message, type = 'info') => {
     // 静默处理调试信息
   },
-  refreshModelCache: checkAllModelsCached
+  refreshModelCache: checkAllModelsCached,
+  resetConfigurationState
 });
 </script>
 
 <style scoped>
 
 
-/* 面板容器 */
-.ai-config-panel {
-  background: var(--el-bg-color);
-  border-radius: 12px;
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.15);
+/* Dialog 样式 */
+.ai-config-dialog {
+  --el-dialog-padding-primary: 0;
+}
+
+.ai-config-dialog :deep(.el-dialog__body) {
+  padding: 0;
+  height: 60vh;
   overflow: hidden;
-  max-width: 1000px;
-  width: 100%;
-  max-height: 85vh;
   display: flex;
   flex-direction: column;
 }
 
-/* 头部区域 */
-.panel-header {
+.ai-config-dialog :deep(.el-dialog__header) {
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+
+/* Dialog Header 样式 */
+.dialog-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 24px;
-  background: var(--el-bg-color);
-  border-bottom: 1px solid var(--el-border-color-lighter);
-  flex-shrink: 0;
+  width: 100%;
 }
 
 .header-left {
   display: flex;
   align-items: center;
-  gap: 24px;
-}
-
-.header-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.header-title h3 {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 600;
-  color: var(--el-text-color-primary);
+  gap: 12px;
 }
 
 .title-icon {
   font-size: 20px;
   color: var(--el-color-primary);
 }
+
+.title-text {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.header-btn {
+  color: var(--el-text-color-regular);
+  transition: color 0.3s;
+}
+
+.header-btn:hover {
+  color: var(--el-color-primary);
+}
+
+/* Dialog 内容容器 */
+.dialog-content {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--el-bg-color);
+  overflow: hidden;
+}
+
+
 
 .provider-selector {
   display: flex;
@@ -1586,6 +2098,16 @@ defineExpose({
   /* 移除呼吸效果 */
 }
 
+.reset-btn {
+  color: var(--el-color-warning);
+  transition: all 0.3s ease;
+}
+
+.reset-btn:hover {
+  color: var(--el-color-warning);
+  background: var(--el-color-warning-light-9);
+}
+
 .close-btn {
   color: #666 !important;
   font-size: 20px;
@@ -1619,11 +2141,12 @@ defineExpose({
 /* 主体区域 */
 .panel-main {
   flex: 1;
-  overflow: visible;
   padding: 20px 24px;
   display: flex;
   flex-direction: column;
   gap: 12px;
+  overflow-y: auto;
+  min-height: 0;
 }
 
 /* 服务商选择 */
@@ -1653,17 +2176,30 @@ defineExpose({
   margin-bottom: 12px;
   padding-bottom: 8px;
   border-bottom: 1px solid #e9ecef;
+  min-height: 32px; /* 确保有足够的高度 */
 }
 
 .provider-group-title .title-left {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0; /* 防止收缩 */
 }
 
 .provider-group-title .title-right {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
+  flex-shrink: 0; /* 防止收缩 */
+  margin-left: 16px; /* 确保与左侧有足够间距 */
+}
+
+.provider-group-title .title-right .el-text,
+.data-config-group-title .title-right .el-text {
+  display: flex;
+  align-items: center;
+  line-height: 1.4;
+  white-space: nowrap;
 }
 
 .provider-group-title .el-icon {
@@ -1868,11 +2404,18 @@ defineExpose({
 }
 
 .thinking-indicator-card {
-  color: #f39c12;
+  color: #909399;
   font-size: 16px;
-  animation: thinking-pulse-card 2s ease-in-out infinite;
   cursor: pointer;
   user-select: none;
+  transition: all 0.3s ease;
+  opacity: 0.6;
+}
+
+.thinking-indicator-card.thinking-active {
+  color: #f39c12;
+  animation: thinking-pulse-card 2s ease-in-out infinite;
+  opacity: 1;
 }
 
 .brain-icon {
@@ -1897,11 +2440,9 @@ defineExpose({
   margin-top: 8px;
 }
 
-.step-number {
-  color: var(--el-color-primary);
-  font-weight: 600;
-  margin-right: 4px;
-}
+
+
+
 
 /* Prompt对话框样式 */
 .dialog-footer-centered {
@@ -1975,7 +2516,8 @@ defineExpose({
   margin: 20px 0;
   text-align: left;
   flex: 1;
-  min-height: 400px;
+  min-height: 200px; /* 减少最小高度以适应 Drawer */
+  max-height: 400px; /* 添加最大高度限制 */
   font-family: 'Courier New', monospace;
   font-size: 13px;
   line-height: 1.5;
@@ -2077,8 +2619,9 @@ defineExpose({
 
 .preview-stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
   gap: 16px;
+  width: 100%;
 }
 
 .stat-card {
@@ -2089,6 +2632,8 @@ defineExpose({
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
   border: 1px solid var(--el-border-color-lighter);
   transition: all 0.2s ease;
+  min-width: 0; /* 允许收缩 */
+  overflow: hidden; /* 防止内容溢出 */
 }
 
 .stat-card:hover {
@@ -2116,6 +2661,9 @@ defineExpose({
   color: var(--el-text-color-secondary);
   margin-bottom: 6px;
   font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .stat-value {
@@ -2123,6 +2671,9 @@ defineExpose({
   font-size: 18px;
   font-weight: 700;
   color: var(--el-color-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .optimization-info {
@@ -2144,6 +2695,7 @@ defineExpose({
   border-radius: 8px;
   padding: 16px;
   margin-bottom: 16px;
+  flex-shrink: 0; /* 防止容器被压缩 */
 }
 
 .data-config-tip {
@@ -2153,10 +2705,15 @@ defineExpose({
   text-align: center;
 }
 
+/* 步骤编号样式 */
 .step-number {
   color: #409eff;
-  font-weight: 500;
-  margin-right: 4px;
+  font-weight: 600;
+  margin-right: 6px;
+  font-size: 13px;
+  display: inline-block;
+  min-width: 16px;
+  text-align: left;
 }
 
 /* 时间范围选择区域布局 */
@@ -2164,16 +2721,35 @@ defineExpose({
   display: flex;
   gap: 16px;
   align-items: center;
+  flex-wrap: nowrap; /* 确保不换行 */
 }
 
 .time-range-preset {
-  flex: 1;
-  min-width: 150px;
+  flex: 0 0 auto; /* 不伸缩，保持内容宽度 */
+  min-width: 120px;
+  max-width: 150px;
 }
 
 .time-range-custom {
-  flex: 2;
+  flex: 1; /* 占用剩余空间 */
   min-width: 200px;
+}
+
+/* 确保日期选择器在容器内正确显示 */
+.time-range-custom .el-date-editor {
+  width: 100%;
+}
+
+/* 触摸设备优化 */
+@media (hover: none) and (pointer: coarse) {
+  .action-btn {
+    min-height: 44px; /* 确保触摸目标足够大 */
+  }
+
+  .time-range-preset .el-select,
+  .time-range-custom .el-date-editor {
+    min-height: 40px; /* 确保表单元素触摸友好 */
+  }
 }
 
 /* 数据选择区域布局 */
@@ -2182,15 +2758,17 @@ defineExpose({
   gap: 24px;
   align-items: flex-start;
   margin-top: 16px;
+  flex-wrap: wrap; /* 允许换行 */
 }
 
 .data-selection-section .form-item {
   flex: 1;
+  min-width: 0; /* 允许收缩 */
 }
 
 .max-records-item {
   flex: 0 0 auto !important;
-  min-width: 200px;
+  min-width: 180px; /* 减少最小宽度 */
 }
 
 /* 配置表单 */
@@ -2259,17 +2837,43 @@ defineExpose({
   gap: 16px;
 }
 
-/* 统一按钮样式 */
+/* 统一按钮样式 - 参考页面标题栏设计 */
 .action-btn {
   min-width: 140px;
   height: 40px;
-  border-radius: 8px;
-  font-weight: 500;
-  transition: all 0.3s ease;
+  border-radius: 12px;
+  font-weight: 600;
+  font-size: 14px;
+  border: none;
+  position: relative;
+  overflow: hidden;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+/* 按钮光泽效果 */
+.action-btn::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+  transition: left 0.5s;
 }
 
 .action-btn:hover {
-  transform: none;
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+}
+
+.action-btn:hover::before {
+  left: 100%;
+}
+
+.action-btn:active {
+  transform: translateY(0);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 
@@ -2288,14 +2892,119 @@ defineExpose({
   min-width: 20px;
 }
 
-.action-btn.primary-btn {
-  background: var(--el-color-success);
-  border-color: var(--el-color-success);
+/* 生成Prompt按钮 - 蓝色渐变 */
+.action-btn:not(.prompt-btn):not(.primary-btn) {
+  background: linear-gradient(135deg, #409EFF 0%, #36D1DC 50%, #5B86E5 100%);
+  color: white;
+  box-shadow: 0 4px 12px rgba(64, 158, 255, 0.3);
 }
 
-.action-btn.secondary-btn {
-  background: var(--el-color-primary-light-3);
-  border-color: var(--el-color-primary-light-3);
+.action-btn:not(.prompt-btn):not(.primary-btn):hover {
+  box-shadow: 0 8px 20px rgba(64, 158, 255, 0.4);
+}
+
+/* 查看Prompt按钮 - 紫色渐变 */
+.action-btn.prompt-btn {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #8e44ad 100%);
+  color: white;
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+}
+
+.action-btn.prompt-btn:hover {
+  box-shadow: 0 8px 20px rgba(102, 126, 234, 0.4);
+}
+
+/* 开始分析按钮 - 绿色渐变 */
+.action-btn.primary-btn {
+  background: linear-gradient(135deg, #67C23A 0%, #85CE61 50%, #95D475 100%);
+  color: white;
+  box-shadow: 0 4px 12px rgba(103, 194, 58, 0.3);
+}
+
+.action-btn.primary-btn:hover {
+  box-shadow: 0 8px 20px rgba(103, 194, 58, 0.4);
+}
+
+/* 按钮禁用状态 */
+.action-btn:disabled,
+.action-btn.is-disabled {
+  background: linear-gradient(135deg, #c0c4cc 0%, #d3d4d6 50%, #e4e7ed 100%) !important;
+  color: #a8abb2 !important;
+  cursor: not-allowed;
+  transform: none !important;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05) !important;
+}
+
+.action-btn:disabled::before,
+.action-btn.is-disabled::before {
+  display: none;
+}
+
+/* 按钮加载状态优化 */
+.action-btn.is-loading {
+  position: relative;
+}
+
+.action-btn.is-loading .el-icon {
+  animation: button-loading-spin 1s linear infinite;
+}
+
+@keyframes button-loading-spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+/* Prompt按钮特殊样式 */
+.action-btn.prompt-btn {
+  min-width: 160px; /* 稍微宽一点以容纳token数量 */
+}
+
+.action-btn.prompt-btn .el-icon {
+  margin-right: 8px; /* 增加图标与文本的间距 */
+  transition: all 0.3s ease;
+}
+
+/* 所有action-btn的图标间距优化 */
+.action-btn .el-icon {
+  margin-right: 6px;
+}
+
+/* Prompt按钮文本翻转动画 */
+.prompt-btn-text-container {
+  display: inline-block;
+  perspective: 1000px;
+  height: 1.2em; /* 固定高度避免布局跳动 */
+}
+
+.prompt-btn-text {
+  position: relative;
+  display: inline-block;
+  transform-style: preserve-3d;
+  transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+  height: 100%;
+}
+
+.prompt-btn-text.flipped {
+  transform: rotateX(180deg);
+}
+
+.prompt-btn-text .text-front,
+.prompt-btn-text .text-back {
+  backface-visibility: hidden;
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.prompt-btn-text .text-front {
+  transform: rotateX(0deg);
+}
+
+.prompt-btn-text .text-back {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  transform: rotateX(180deg);
 }
 
 
@@ -2305,38 +3014,140 @@ defineExpose({
   font-weight: 500;
 }
 
-/* 响应式设计 */
-@media (max-width: 768px) {
-  .ai-config-panel {
-    max-height: 95vh;
-    border-radius: 8px;
+/* 中等屏幕尺寸优化 */
+@media (max-width: 1024px) and (min-width: 769px) {
+  .ai-config-dialog {
+    width: 80%;
+    max-width: 650px;
   }
 
-  /* 移动端标题布局 */
+  .time-range-preset {
+    min-width: 100px;
+    max-width: 130px;
+  }
+
+  .time-range-custom {
+    min-width: 180px;
+  }
+
+  .action-btn {
+    min-width: 120px;
+    font-size: 13px;
+  }
+
+  /* 中等屏幕数据选择优化 */
+  .data-selection-section {
+    gap: 16px;
+  }
+
+  .max-records-item {
+    min-width: 160px;
+  }
+
+  /* 中等屏幕统计卡片优化 */
+  .preview-stats {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+  }
+
+  .stat-card {
+    padding: 14px 10px;
+  }
+
+  .stat-label {
+    font-size: 11px;
+  }
+
+  .stat-value {
+    font-size: 16px;
+  }
+
+  /* 中等屏幕单选按钮优化 */
+  .el-radio__label {
+    font-size: 13px;
+  }
+}
+
+/* 小屏幕设备响应式设计 */
+@media (max-width: 768px) {
+  .ai-config-dialog {
+    width: 90% !important;
+    margin: 5vh auto;
+  }
+
+  .ai-config-dialog :deep(.el-dialog__body) {
+    height: 70vh;
+    padding: 0;
+  }
+
+  .dialog-content {
+    height: 100%;
+  }
+
+  .dialog-header {
+    flex-direction: column;
+    gap: 12px;
+    align-items: flex-start;
+  }
+
+  .header-right {
+    align-self: flex-end;
+  }
+
+  /* 移动端标题布局优化 */
   .provider-group-title,
   .data-config-group-title {
-    flex-direction: column;
-    align-items: flex-start;
+    flex-direction: row; /* 保持水平布局 */
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap; /* 允许换行 */
     gap: 8px;
+    min-height: 40px; /* 增加最小高度 */
+  }
+
+  .provider-group-title .title-left,
+  .data-config-group-title .title-left {
+    flex: 1;
+    min-width: 0; /* 允许收缩 */
   }
 
   .provider-group-title .title-right,
   .data-config-group-title .title-right {
-    align-self: flex-end;
+    flex-shrink: 0;
+    margin-left: 8px;
+    text-align: right;
   }
 
-  .panel-header {
-    padding: 16px;
-    flex-direction: column;
-    gap: 16px;
-    align-items: stretch;
+  /* 如果空间不足，提示文本换行显示 */
+  @media (max-width: 480px) {
+    .provider-group-title,
+    .data-config-group-title {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+    }
+
+    .provider-group-title .title-right,
+    .data-config-group-title .title-right {
+      align-self: flex-end;
+      margin-left: 0;
+      margin-top: 4px;
+    }
+
+    .provider-group-title .title-right .el-text,
+    .data-config-group-title .title-right .el-text {
+      white-space: normal; /* 允许换行 */
+      text-align: right;
+      max-width: 200px; /* 限制最大宽度 */
+    }
+
+    .step-number {
+      font-size: 12px;
+      margin-right: 4px;
+    }
   }
 
-  .header-left {
-    flex-direction: column;
-    gap: 16px;
-    align-items: stretch;
-  }
+
 
   .provider-selector {
     flex-direction: column;
@@ -2347,22 +3158,109 @@ defineExpose({
   .panel-main {
     padding: 16px;
     gap: 16px;
+    flex: 1;
+    overflow-y: auto;
   }
 
   .provider-selection {
     padding: 16px;
   }
 
-  /* 移动端时间范围选择布局 */
-  .time-range-section {
+  /* 数据选择区域移动端优化 */
+  .data-selection-section {
     flex-direction: column;
-    gap: 12px;
+    gap: 16px;
   }
 
-  .time-range-preset,
-  .time-range-custom {
-    flex: 1;
+  .max-records-item {
     min-width: auto;
+    width: 100%;
+  }
+
+  /* 表单元素自适应 */
+  .form-item {
+    margin-bottom: 16px;
+  }
+
+  .form-item label {
+    font-size: 13px;
+    margin-bottom: 6px;
+  }
+
+  /* 输入框和选择器优化 */
+  .el-input-number,
+  .el-select,
+  .el-date-editor {
+    width: 100% !important;
+  }
+
+  .el-input-number .el-input__inner {
+    text-align: center;
+  }
+
+  /* 单选按钮组优化 - 保持横向排布 */
+  .el-radio-group {
+    display: flex;
+    flex-direction: row; /* 保持水平排列 */
+    gap: 12px;
+    width: 100%;
+    flex-wrap: wrap; /* 允许换行 */
+  }
+
+  .el-radio {
+    margin-right: 0 !important;
+    margin-bottom: 0 !important;
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+  }
+
+  .el-radio__label {
+    font-size: 12px;
+    padding-left: 6px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* 移动端时间范围选择布局 - 保持水平排列 */
+  .time-range-section {
+    flex-direction: row; /* 保持水平布局 */
+    gap: 8px; /* 减少间距以适应小屏幕 */
+    flex-wrap: nowrap; /* 不换行 */
+  }
+
+  .time-range-preset {
+    flex: 0 0 auto; /* 不伸缩，保持内容宽度 */
+    min-width: 80px; /* 最小宽度确保可用性 */
+    max-width: 100px; /* 限制最大宽度 */
+  }
+
+  .time-range-custom {
+    flex: 1; /* 占用剩余空间 */
+    min-width: 0; /* 允许收缩 */
+  }
+
+  /* 移动端日期选择器优化 */
+  .time-range-custom .el-date-editor {
+    width: 100% !important;
+  }
+
+  .time-range-custom .el-date-editor .el-input__inner {
+    font-size: 12px; /* 稍小的字体以适应小屏幕 */
+    padding: 0 8px; /* 减少内边距 */
+  }
+
+  /* 日期范围分隔符优化 */
+  .time-range-custom .el-date-editor .el-range-separator {
+    font-size: 12px;
+    padding: 0 2px;
+  }
+
+  .time-range-custom .el-date-editor .el-range-input {
+    font-size: 12px;
   }
 
   .provider-grid-single-row {
@@ -2406,15 +3304,64 @@ defineExpose({
     gap: 12px;
   }
 
-  .action-buttons {
+  .stat-card {
+    padding: 12px 8px;
+    min-height: 60px;
+    display: flex;
     flex-direction: column;
-    gap: 16px;
+    justify-content: center;
+  }
+
+  .stat-label {
+    font-size: 11px;
+    margin-bottom: 4px;
+  }
+
+  .stat-value {
+    font-size: 16px;
+  }
+
+  .action-buttons {
+    flex-direction: row; /* 保持水平布局 */
+    gap: 12px; /* 减少间距以适应小屏幕 */
+    justify-content: center;
+    flex-wrap: nowrap; /* 不换行 */
   }
 
   .action-btn {
-    min-width: auto;
-    width: 100%;
+    min-width: 90px; /* 进一步减少最小宽度 */
+    flex: 1; /* 平分可用空间 */
+    max-width: 130px; /* 减少最大宽度 */
     height: 44px; /* 移动端更大的触摸目标 */
+    border-radius: 10px; /* 移动端稍小的圆角 */
+    font-size: 13px; /* 稍小的字体大小 */
+    padding: 0 6px; /* 减少内边距 */
+  }
+
+  /* Prompt按钮特殊处理 */
+  .action-btn.prompt-btn {
+    min-width: 110px; /* 为token数量留出空间 */
+    max-width: 150px;
+  }
+
+  /* 步骤按钮包装器优化 */
+  .step-button-wrapper {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+    justify-content: center;
+  }
+
+  .step-number-text {
+    font-size: 14px;
+    white-space: nowrap;
+  }
+
+  /* 移动端按钮悬停效果调整 */
+  .action-btn:hover {
+    transform: none; /* 移动端不使用悬浮效果 */
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
   }
 
   /* 移动端步骤按钮样式 */
@@ -2429,6 +3376,214 @@ defineExpose({
 
   .panel-footer {
     padding: 20px 16px;
+  }
+}
+
+/* 超小屏幕设备优化 */
+@media (max-width: 480px) {
+  .ai-config-dialog {
+    width: 98% !important;
+    margin: 2vh auto;
+  }
+
+  .ai-config-dialog :deep(.el-dialog__body) {
+    height: 75vh;
+  }
+
+  /* 超小屏幕时间范围优化 */
+  .time-range-section {
+    gap: 6px;
+  }
+
+  .time-range-preset {
+    min-width: 70px;
+    max-width: 85px;
+  }
+
+  .time-range-preset .el-select {
+    font-size: 12px;
+  }
+
+  .time-range-custom .el-date-editor .el-input__inner {
+    font-size: 11px;
+    padding: 0 6px;
+  }
+
+  /* 超小屏幕按钮优化 */
+  .action-buttons {
+    gap: 6px;
+    padding: 0 6px;
+    flex-wrap: wrap; /* 允许换行 */
+    justify-content: center;
+  }
+
+  .action-btn {
+    min-width: 70px;
+    font-size: 11px;
+    padding: 0 4px;
+    height: 38px;
+    border-radius: 8px;
+    flex: 1;
+    max-width: 110px;
+  }
+
+  /* 超小屏幕Prompt按钮优化 */
+  .action-btn.prompt-btn {
+    min-width: 85px;
+    max-width: 120px;
+    font-size: 10px;
+  }
+
+  .step-number-text {
+    font-size: 11px;
+  }
+
+  .step-button-wrapper {
+    gap: 4px;
+  }
+
+  /* 按钮图标优化 */
+  .action-btn .el-icon {
+    margin-right: 3px;
+    font-size: 14px;
+  }
+
+  /* Prompt按钮文本容器优化 */
+  .prompt-btn-text-container {
+    font-size: 10px;
+  }
+
+  /* 表单项间距优化 */
+  .form-item {
+    margin-bottom: 12px;
+  }
+
+  .form-item label {
+    font-size: 13px;
+    margin-bottom: 6px;
+  }
+
+  /* 超小屏幕数据选择优化 */
+  .data-selection-section {
+    gap: 12px;
+  }
+
+  .max-records-item {
+    min-width: auto;
+  }
+
+  /* 超小屏幕统计卡片优化 */
+  .preview-stats {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .stat-card {
+    padding: 10px 6px;
+    min-height: 50px;
+  }
+
+  .stat-label {
+    font-size: 10px;
+    margin-bottom: 3px;
+  }
+
+  .stat-value {
+    font-size: 14px;
+  }
+
+  /* 输入框优化 */
+  .el-input-number {
+    width: 100% !important;
+  }
+
+  .el-input-number .el-input__inner {
+    font-size: 14px;
+    text-align: center;
+  }
+
+  /* 选择器优化 */
+  .el-select {
+    width: 100% !important;
+  }
+
+  .el-select .el-input__inner {
+    font-size: 12px;
+  }
+
+  /* 超小屏幕单选按钮优化 */
+  .el-radio-group {
+    gap: 8px;
+  }
+
+  .el-radio__label {
+    font-size: 11px;
+    padding-left: 4px;
+  }
+
+  .el-radio__input {
+    transform: scale(0.9); /* 稍微缩小单选按钮 */
+  }
+
+  /* 对话框头部优化 */
+  .dialog-header {
+    flex-direction: column;
+    gap: 8px;
+    align-items: flex-start;
+  }
+
+  .header-right {
+    align-self: flex-end;
+    gap: 6px;
+  }
+
+  .title-text {
+    font-size: 16px;
+  }
+}
+
+/* 极小屏幕优化 (≤360px) */
+@media (max-width: 360px) {
+  .action-buttons {
+    gap: 4px;
+    padding: 0 4px;
+  }
+
+  .action-btn {
+    min-width: 60px;
+    font-size: 10px;
+    padding: 0 3px;
+    height: 36px;
+    max-width: 90px;
+  }
+
+  .action-btn.prompt-btn {
+    min-width: 75px;
+    max-width: 100px;
+    font-size: 9px;
+  }
+
+  .step-number-text {
+    font-size: 10px;
+  }
+
+  .el-radio__label {
+    font-size: 10px;
+    padding-left: 3px;
+  }
+
+  .el-radio__input {
+    transform: scale(0.8);
+  }
+
+  /* 按钮文本进一步缩小 */
+  .action-btn .el-icon {
+    margin-right: 2px;
+    font-size: 12px;
+  }
+
+  .prompt-btn-text-container {
+    font-size: 9px;
   }
 }
 

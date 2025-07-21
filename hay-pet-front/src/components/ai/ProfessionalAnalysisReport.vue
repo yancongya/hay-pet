@@ -1,166 +1,156 @@
-<template>
+﻿<template>
   <div class="professional-report">
     <!-- 报告头部 -->
     <header class="report-header">
       <div class="report-title">
         <h1>
-          <el-icon><DataAnalysis /></el-icon>
-          {{ reportTitle }}
+          <span class="title-emoji">{{ titleEmoji }}</span>
+          {{ petInfo?.name || '宠物' }}的 {{ dynamicReportTitle }}
         </h1>
         <div class="report-subtitle">{{ reportSubtitle }}</div>
       </div>
-      <div class="report-meta">
-        <div class="meta-item">
-          <el-icon><Calendar /></el-icon>
-          <span>报告日期：{{ formatDate(reportDate) }}</span>
-        </div>
-        <div class="meta-item" v-if="metadata?.provider">
-          <el-icon><Platform /></el-icon>
-          <span>AI引擎：{{ metadata.provider }}</span>
-        </div>
-      </div>
+      <!-- 移除报告日期和AI引擎信息 -->
     </header>
 
-    <!-- 宠物消费分析 -->
+    <!-- 宠物档案信息 -->
     <div class="pet-profile-card">
-      <div class="profile-header">
-        <div class="profile-icon">💰</div>
-        <div class="profile-title">宠物消费分析</div>
-      </div>
-
-      <div class="profile-content">
-        <div class="profile-row">
-          <div class="profile-item">
-            <span class="profile-label">姓名：</span>
-            <span class="profile-value">{{ petInfo?.name || '未知' }}</span>
-          </div>
-          <div class="profile-item">
-            <span class="profile-label">种类：</span>
-            <span class="profile-value">{{ petInfo?.type || '未知' }}</span>
-          </div>
-          <div class="profile-item">
-            <span class="profile-label">品种：</span>
-            <span class="profile-value">{{ petInfo?.species || '未知' }}</span>
-          </div>
-          <div class="profile-item">
-            <span class="profile-label">性别：</span>
-            <span class="profile-value">{{ getGenderText(petInfo?.gender) }}</span>
-          </div>
-          <div class="profile-item" v-if="petInfo?.contract_date">
-            <span class="profile-label">饲养时长：</span>
-            <span class="profile-value">{{ calculateContractDuration(petInfo.contract_date) }}</span>
+      <!-- 第一行：宠物头像居中 -->
+      <div class="pet-avatar-section">
+        <div class="pet-avatar">
+          <img
+            v-if="petInfo?.avatar_url"
+            :src="petInfo.avatar_url"
+            :alt="petInfo?.name || '宠物头像'"
+            class="avatar-image"
+            @error="handleAvatarError"
+          />
+          <div v-else class="avatar-placeholder">
+            {{ getPetEmoji(petInfo?.type || petInfo?.species) }}
           </div>
         </div>
+      </div>
 
+      <!-- 第二行：宠物信息文本居中 -->
+      <div class="pet-info-section">
+        <div class="pet-info-text">
+          {{ formatPetInfo(petInfo) }}
+        </div>
+      </div>
 
+      <!-- 第三行：统计卡片 - 仅在花费分析时显示 -->
+      <div v-if="analysisType === 'expense' && statistics" class="profile-stats">
+        <div class="profile-stats-grid">
+          <div class="profile-stat-card">
+            <div class="stat-card-icon">💰</div>
+            <div class="stat-card-label">总花费</div>
+            <div class="stat-card-value">¥{{ statistics?.range?.total || 0 }}</div>
+          </div>
+          <div class="profile-stat-card">
+            <div class="stat-card-icon">📊</div>
+            <div class="stat-card-label">平均花费</div>
+            <div class="stat-card-value">¥{{ statistics?.range?.avg || 0 }}</div>
+          </div>
+          <div class="profile-stat-card">
+            <div class="stat-card-icon">📈</div>
+            <div class="stat-card-label">最高花费</div>
+            <div class="stat-card-value">¥{{ statistics?.range?.max || 0 }}</div>
+          </div>
+          <div class="profile-stat-card">
+            <div class="stat-card-icon">🔢</div>
+            <div class="stat-card-label">消费次数</div>
+            <div class="stat-card-value">{{ statistics?.count || 0 }}</div>
+          </div>
+        </div>
       </div>
     </div>
 
     <!-- 分析内容 -->
     <section class="analysis-content">
       <header class="content-header">
-        <el-icon><Document /></el-icon>
-        <span>分析报告</span>
-        <span v-if="isStreaming" class="streaming-indicator">
-          <el-icon class="is-loading"><Loading /></el-icon>
-          正在生成...
-        </span>
-        <!-- 复制按钮 -->
-        <div v-if="!isStreaming && analysisText" class="copy-actions">
-          <el-tooltip content="复制内容" placement="top" :z-index="3000">
+        <!-- 操作按钮 -->
+        <div class="header-actions">
+          <!-- 流式生成指示器 -->
+          <span v-if="isStreaming" class="streaming-indicator">
+            <el-icon class="is-loading"><Loading /></el-icon>
+            正在生成...
+          </span>
+          <!-- 查看Prompt按钮 -->
+          <el-tooltip content="查看输入Prompt" placement="top">
             <el-button
-              @click="copyText"
-              :icon="DocumentCopy"
+              @click="viewPrompt"
+              :icon="View"
               size="default"
               text
               class="copy-btn"
             />
           </el-tooltip>
-          <el-tooltip content="复制Markdown" placement="top" :z-index="3000">
-            <el-button
-              @click="copyMarkdown"
-              :icon="Document"
-              size="default"
-              text
-              class="copy-btn"
-            />
-          </el-tooltip>
+          <!-- 复制按钮 -->
+          <div v-if="!isStreaming && analysisText" class="copy-actions">
+            <el-tooltip content="复制内容" placement="top">
+              <el-button
+                @click="copyText"
+                :icon="DocumentCopy"
+                size="default"
+                text
+                class="copy-btn"
+              />
+            </el-tooltip>
+            <el-tooltip content="复制Markdown" placement="top">
+              <el-button
+                @click="copyMarkdown"
+                :icon="Document"
+                size="default"
+                text
+                class="copy-btn"
+              />
+            </el-tooltip>
+          </div>
         </div>
       </header>
 
-      <!-- 统计卡片 - 仅在花费分析时显示 -->
-      <div v-if="analysisType === 'expense' && statistics && statistics.range" class="analysis-stats">
-        <div class="analysis-stats-grid">
-          <div class="analysis-stat-card">
-            <div class="stat-card-icon">💰</div>
-            <div class="stat-card-content">
-              <div class="stat-card-label">总花费</div>
-              <div class="stat-card-value">¥{{ statistics.range.total || 0 }}</div>
-            </div>
-          </div>
-          <div class="analysis-stat-card">
-            <div class="stat-card-icon">📊</div>
-            <div class="stat-card-content">
-              <div class="stat-card-label">平均花费</div>
-              <div class="stat-card-value">¥{{ statistics.range.avg || 0 }}</div>
-            </div>
-          </div>
-          <div class="analysis-stat-card">
-            <div class="stat-card-icon">📈</div>
-            <div class="stat-card-content">
-              <div class="stat-card-label">最高花费</div>
-              <div class="stat-card-value">¥{{ statistics.range.max || 0 }}</div>
-            </div>
-          </div>
-          <div class="analysis-stat-card">
-            <div class="stat-card-icon">🔢</div>
-            <div class="stat-card-content">
-              <div class="stat-card-label">消费次数</div>
-              <div class="stat-card-value">{{ statistics.count || 0 }}</div>
-            </div>
-          </div>
-        </div>
-      </div>
+      <!-- 可滚动的内容区域 -->
+      <div class="analysis-content-body">
+        <!-- 移除加载状态文本提示，只保留标题右侧的状态指示器 -->
 
-      <!-- 移除加载状态文本提示，只保留标题右侧的状态指示器 -->
-
-      <!-- DeepSeek思考过程 -->
-      <div v-if="metadata?.hasThinking && metadata?.thinking" class="thinking-section">
-        <el-collapse v-model="activeThinkingCollapse">
-          <el-collapse-item name="thinking">
-            <template #title>
-              <div class="thinking-title">
-                <div class="thinking-title-left">
-                  <!-- 思考进行中状态：只显示加载动画和"思考中..." -->
-                  <span v-if="isStreaming && !analysisText" class="streaming-indicator">
-                    <el-icon class="is-loading"><Loading /></el-icon>
-                    思考中...
-                  </span>
-                  <!-- 思考完成状态：显示绿色打勾图标和"思考完成" -->
-                  <span v-else class="thinking-completed">
-                    <el-icon class="thinking-check-icon"><Check /></el-icon>
-                    思考完成
-                  </span>
+        <!-- DeepSeek思考过程 -->
+        <div v-if="metadata?.hasThinking && metadata?.thinking" class="thinking-section">
+          <el-collapse v-model="activeThinkingCollapse">
+            <el-collapse-item name="thinking">
+              <template #title>
+                <div class="thinking-title">
+                  <div class="thinking-title-left">
+                    <!-- 思考进行中状态：只显示加载动画和"思考中..." -->
+                    <span v-if="isStreaming && !analysisText" class="streaming-indicator">
+                      <el-icon class="is-loading"><Loading /></el-icon>
+                      思考中...
+                    </span>
+                    <!-- 思考完成状态：显示绿色打勾图标和"思考完成" -->
+                    <span v-else class="thinking-completed">
+                      <el-icon class="thinking-check-icon"><Check /></el-icon>
+                      思考完成
+                    </span>
+                  </div>
+                  <el-tag size="small" type="info" class="thinking-title-tag">DeepSeek</el-tag>
                 </div>
-                <el-tag size="small" type="info" class="thinking-title-tag">DeepSeek</el-tag>
+              </template>
+              <div class="thinking-content">
+                <div class="thinking-text">{{ metadata.thinking }}</div>
               </div>
-            </template>
-            <div class="thinking-content">
-              <div class="thinking-text">{{ metadata.thinking }}</div>
-            </div>
-          </el-collapse-item>
-        </el-collapse>
-      </div>
+            </el-collapse-item>
+          </el-collapse>
+        </div>
 
-      <!-- 流式Markdown渲染显示 - 一旦有内容就立即显示 -->
-      <StreamingMarkdown
-        v-if="!metadata?.hasThinking || analysisText"
-        :initial-text="analysisText"
-        :show-controls="false"
-        :typing-speed="0"
-        ref="streamingMarkdownRef"
-        class="report-content"
-      />
+        <!-- 流式Markdown渲染显示 - 一旦有内容就立即显示 -->
+        <StreamingMarkdown
+          v-if="!metadata?.hasThinking || analysisText"
+          :initial-text="analysisText"
+          :show-controls="false"
+          :typing-speed="0"
+          ref="streamingMarkdownRef"
+          class="report-content"
+          @complete="onAnalysisComplete"
+        />
+      </div>
     </section>
 
     <!-- 报告章节（如果AI返回结构化数据） -->
@@ -238,6 +228,7 @@
           <span>报告ID：{{ reportId }}</span>
         </div>
         <div class="meta-row" v-if="metadata">
+          <span v-if="metadata.provider">AI引擎：{{ metadata.provider }}</span>
           <span v-if="metadata.model">使用模型：{{ metadata.model }}</span>
           <span v-if="metadata.tokenUsage">消耗Token：{{ metadata.tokenUsage }}</span>
           <span v-if="metadata.duration">生成耗时：{{ formatDuration(metadata.duration) }}</span>
@@ -246,70 +237,84 @@
 
       <!-- 操作按钮 -->
       <div class="footer-actions">
-        <el-button
-          type="warning"
-          @click="handleRegenerate"
-          size="large"
-          class="action-btn"
-          :disabled="isStreaming"
-        >
-          <el-icon><Refresh /></el-icon>
-          重新生成
-        </el-button>
-        <el-button
-          @click="$emit('close')"
-          size="large"
-          class="action-btn"
-        >
-          关闭
-        </el-button>
-        <el-button
-          type="success"
-          @click="$emit('save')"
-          :loading="savingReport"
-          size="large"
-          class="action-btn"
-        >
-          <el-icon><DocumentAdd /></el-icon>
-          保存报告
-        </el-button>
-        <el-button
-          type="primary"
-          @click="$emit('export')"
-          size="large"
-          class="action-btn"
-        >
-          <el-icon><Download /></el-icon>
-          导出报告
-        </el-button>
-        <el-button
-          v-if="!isStreaming && analysisText && !previewImageUrl"
-          type="primary"
-          @click="exportAsImage"
-          :loading="exportingImage"
-          size="large"
-          class="action-btn"
-        >
-          <el-icon><Picture /></el-icon>
-          生成图片
-        </el-button>
-
-        <!-- 查看图片按钮 -->
-        <PhotoProvider v-if="previewImageUrl">
-          <PhotoConsumer
-            :src="previewImageUrl"
-            :intro="`${petInfo?.name || '宠物'} - AI健康分析报告`"
+        <div class="action-row">
+          <!-- 重新生成按钮 - 只在报告生成完成后显示 -->
+          <el-button
+            v-if="!isStreaming"
+            type="warning"
+            @click="handleRegenerate"
+            size="large"
+            class="action-btn"
           >
-            <el-button
-              type="success"
-              size="large"
-              class="action-btn"
+            <el-icon><Refresh /></el-icon>
+            <span class="btn-text">重新生成</span>
+          </el-button>
+
+          <el-button
+            type="danger"
+            @click="$emit('close')"
+            size="large"
+            class="action-btn"
+          >
+            <el-icon><Close /></el-icon>
+            <span class="btn-text">关闭</span>
+          </el-button>
+          <el-button
+            type="success"
+            @click="$emit('save')"
+            :loading="savingReport"
+            size="large"
+            class="action-btn"
+          >
+            <el-icon><DocumentAdd /></el-icon>
+            <span class="btn-text">保存报告</span>
+          </el-button>
+          <el-button
+            type="primary"
+            @click="$emit('export')"
+            size="large"
+            class="action-btn"
+          >
+            <el-icon><Download /></el-icon>
+            <span class="btn-text">导出报告</span>
+          </el-button>
+          <el-button
+            v-if="!isStreaming && analysisText && !previewImageUrl"
+            type="primary"
+            @click="exportAsImage"
+            :loading="exportingImage"
+            size="large"
+            class="action-btn"
+          >
+            <el-icon><Picture /></el-icon>
+            <span class="btn-text">生成图片</span>
+          </el-button>
+
+          <!-- 查看图片按钮 -->
+          <PhotoProvider
+            v-if="previewImageUrl"
+            :toolbarVisible="false"
+            :counterVisible="false"
+            :downloadVisible="false"
+            :rotateVisible="false"
+            :flipVisible="false"
+            :zoomVisible="false"
+          >
+            <PhotoConsumer
+              :src="previewImageUrl"
+              :intro="`${petInfo?.name || '宠物'} - AI健康分析报告`"
             >
-              <el-icon><View /></el-icon>
-              查看图片
-            </el-button>
-          </PhotoConsumer>
-        </PhotoProvider>
+              <el-button
+                type="success"
+                size="large"
+                class="action-btn"
+              >
+                <el-icon><View /></el-icon>
+                <span class="btn-text">查看图片</span>
+              </el-button>
+            </PhotoConsumer>
+          </PhotoProvider>
+        </div>
       </div>
     </footer>
   </div>
@@ -323,96 +328,76 @@
     v-show="false"
   >
     <div class="export-report">
-      <!-- 报告头部 -->
-      <header class="export-header">
-        <h1>🐾 {{ reportTitle }}</h1>
-        <div class="export-subtitle">{{ reportSubtitle }}</div>
-        <div class="export-meta">
-          <div class="meta-item">
-            📅 报告日期：{{ formatDate(reportDate) }}
-          </div>
-          <div class="meta-item" v-if="metadata?.provider">
-            🤖 AI引擎：{{ metadata.provider }}
-          </div>
-        </div>
-      </header>
-
-      <!-- 宠物消费分析 -->
+      <!-- AI分析报告标题 -->
       <section class="export-section">
-        <div class="export-profile-header">
-          <div class="export-profile-icon">💰</div>
-          <div class="export-profile-title">宠物消费分析</div>
-        </div>
+        <h2 class="export-analysis-title">{{ petInfo?.name || '宠物' }}的 {{ dynamicReportTitle }}</h2>
+      </section>
 
+      <!-- 宠物档案信息 -->
+      <section class="export-section">
         <div class="export-profile-content">
-          <div class="export-profile-row">
-            <div class="export-profile-item">
-              <span class="export-profile-label">姓名：</span>
-              <span class="export-profile-value">{{ petInfo?.name || '未知' }}</span>
-            </div>
-            <div class="export-profile-item">
-              <span class="export-profile-label">种类：</span>
-              <span class="export-profile-value">{{ petInfo?.type || '未知' }}</span>
-            </div>
-            <div class="export-profile-item">
-              <span class="export-profile-label">品种：</span>
-              <span class="export-profile-value">{{ petInfo?.species || '未知' }}</span>
-            </div>
-            <div class="export-profile-item">
-              <span class="export-profile-label">性别：</span>
-              <span class="export-profile-value">{{ getGenderText(petInfo?.gender) }}</span>
-            </div>
-            <div class="export-profile-item" v-if="petInfo?.contract_date">
-              <span class="export-profile-label">饲养时长：</span>
-              <span class="export-profile-value">{{ calculateContractDuration(petInfo.contract_date) }}</span>
+          <!-- 第一行：宠物头像居中 -->
+          <div class="export-pet-avatar-section">
+            <div class="export-pet-avatar">
+              <img
+                v-if="petInfo?.avatar_url"
+                :src="petInfo.avatar_url"
+                :alt="petInfo?.name || '宠物头像'"
+                class="export-avatar-image"
+                @error="handleAvatarError"
+              />
+              <div v-else class="export-avatar-placeholder">
+                {{ getPetEmoji(petInfo?.type || petInfo?.species) }}
+              </div>
             </div>
           </div>
 
+          <!-- 第二行：宠物信息文本居中 -->
+          <div class="export-pet-info-section">
+            <div class="export-pet-info-summary">
+              {{ formatPetInfo(petInfo) }}
+            </div>
+          </div>
 
+          <!-- 第三行：统计卡片 - 仅在花费分析时显示 -->
+          <div v-if="analysisType === 'expense' && statistics" class="export-profile-stats">
+            <div class="export-profile-stats-grid">
+              <div class="export-profile-stat-card">
+                <div class="export-stat-card-icon">💰</div>
+                <div class="export-stat-card-label">总花费</div>
+                <div class="export-stat-card-value">¥{{ statistics?.range?.total || 0 }}</div>
+              </div>
+              <div class="export-profile-stat-card">
+                <div class="export-stat-card-icon">📊</div>
+                <div class="export-stat-card-label">平均花费</div>
+                <div class="export-stat-card-value">¥{{ statistics?.range?.avg || 0 }}</div>
+              </div>
+              <div class="export-profile-stat-card">
+                <div class="export-stat-card-icon">📈</div>
+                <div class="export-stat-card-label">最高花费</div>
+                <div class="export-stat-card-value">¥{{ statistics?.range?.max || 0 }}</div>
+              </div>
+              <div class="export-profile-stat-card">
+                <div class="export-stat-card-icon">🔢</div>
+                <div class="export-stat-card-label">消费次数</div>
+                <div class="export-stat-card-value">{{ statistics?.count || 0 }}</div>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
       <!-- AI分析内容 -->
       <section class="export-section">
-        <h2>📊 分析报告</h2>
-
-        <!-- 统计数据卡片 - 仅在花费分析时显示 -->
-        <div v-if="analysisType === 'expense' && statistics && statistics.range" class="export-analysis-stats">
-          <div class="export-analysis-stats-grid">
-            <div class="export-analysis-stat-card">
-              <div class="export-stat-card-icon">💰</div>
-              <div class="export-stat-card-content">
-                <div class="export-stat-card-label">总花费</div>
-                <div class="export-stat-card-value">¥{{ statistics.range.total || 0 }}</div>
-              </div>
-            </div>
-            <div class="export-analysis-stat-card">
-              <div class="export-stat-card-icon">📊</div>
-              <div class="export-stat-card-content">
-                <div class="export-stat-card-label">平均花费</div>
-                <div class="export-stat-card-value">¥{{ statistics.range.avg || 0 }}</div>
-              </div>
-            </div>
-            <div class="export-analysis-stat-card">
-              <div class="export-stat-card-icon">📈</div>
-              <div class="export-stat-card-content">
-                <div class="export-stat-card-label">最高花费</div>
-                <div class="export-stat-card-value">¥{{ statistics.range.max || 0 }}</div>
-              </div>
-            </div>
-            <div class="export-analysis-stat-card">
-              <div class="export-stat-card-icon">🔢</div>
-              <div class="export-stat-card-content">
-                <div class="export-stat-card-label">消费次数</div>
-                <div class="export-stat-card-value">{{ statistics.count || 0 }}</div>
-              </div>
-            </div>
-          </div>
-        </div>
-
         <!-- 图片导出时不包含思考过程，只显示最终分析结果 -->
-
-        <div class="markdown-content" v-html="renderedMarkdown"></div>
+        <!-- 使用StreamingMarkdown组件确保Emoji正确渲染 -->
+        <StreamingMarkdown
+          :initial-text="props.analysisText"
+          :streaming="false"
+          :show-controls="false"
+          :typing-speed="0"
+          class="export-markdown-content"
+        />
       </section>
 
       <!-- 免责声明 -->
@@ -435,20 +420,60 @@
         </div>
       </footer>
     </div>
+
+    <!-- Prompt查看对话框 -->
+    <el-dialog
+      v-model="showPromptDialog"
+      title="Prompt内容"
+      width="600px"
+      top="10vh"
+      append-to-body
+      modal
+      :modal-class="'prompt-dialog-modal'"
+      :z-index="5000"
+      class="prompt-dialog"
+    >
+      <div v-if="promptData && (promptData.systemPrompt || promptData.userPrompt)" class="prompt-content">
+        <el-input
+          :model-value="getCombinedPrompt()"
+          type="textarea"
+          :rows="15"
+          readonly
+          resize="vertical"
+          class="prompt-textarea"
+          placeholder="暂无Prompt内容"
+        />
+      </div>
+      <div v-else class="no-prompt">
+        <el-empty description="暂无Prompt数据" />
+      </div>
+
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button @click="showPromptDialog = false">关闭</el-button>
+          <el-button type="primary" @click="copyPromptToClipboard">
+            <el-icon><DocumentCopy /></el-icon>
+            复制
+          </el-button>
+        </div>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue';
+import { ref, computed, watch, nextTick } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import {
-  DataAnalysis, Calendar, Platform, User, Document, Loading,
+  Wallet, Calendar, Platform, User, Document, Loading,
   TrendCharts, ScaleToOriginal, Warning, InfoFilled, Apple, Trophy,
-  DocumentAdd, Download, DocumentCopy, Picture, View, Cpu, Check, Refresh
+  DocumentAdd, Download, DocumentCopy, Picture, View, Cpu, Check, Refresh, Close
 } from '@element-plus/icons-vue';
 import StreamingMarkdown from '@/components/common/StreamingMarkdown.vue';
 import * as htmlToImage from 'html-to-image';
 import { PhotoProvider, PhotoConsumer } from 'vue3-photo-preview';
+import 'vue3-photo-preview/dist/index.css';
+import confetti from 'canvas-confetti';
 
 // Props
 const props = defineProps({
@@ -497,6 +522,10 @@ const props = defineProps({
   reportSubtitle: {
     type: String,
     default: '宠物体重健康评估与建议'
+  },
+  promptData: {
+    type: Object,
+    default: () => ({})
   }
 });
 
@@ -515,137 +544,41 @@ const hasStartedStreaming = ref(false);
 const exportingImage = ref(false);
 const previewImageUrl = ref('');
 
+// Prompt查看相关状态
+const showPromptDialog = ref(false);
+
 // 计算属性
 const reportDate = computed(() => new Date());
 const reportId = computed(() => `RPT-${Date.now().toString(36).toUpperCase()}`);
 
-// 处理Markdown表格和特殊格式
-const processMarkdownTables = (html) => {
-  const lines = html.split('\n');
-  const processedLines = [];
-  let inTable = false;
-  let tableRows = [];
-
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i].trim();
-
-    // 检查是否是表格行（包含 | 分隔符）
-    if (line.includes('|') && line.split('|').length >= 3) {
-      // 检查下一行是否是分隔符行（如 |---|---|---|）
-      const nextLine = i + 1 < lines.length ? lines[i + 1].trim() : '';
-      const isSeparatorLine = /^\|?[\s\-\|:]+\|?$/.test(nextLine);
-
-      if (!inTable) {
-        // 开始新表格
-        inTable = true;
-        tableRows = [];
-      }
-
-      // 处理表格行
-      if (!isSeparatorLine && !/^\|?[\s\-\|:]+\|?$/.test(line)) {
-        const cells = line.split('|').map(cell => cell.trim()).filter(cell => cell !== '');
-        const isHeaderRow = tableRows.length === 0;
-        const tag = isHeaderRow ? 'th' : 'td';
-        const rowHtml = `<tr>${cells.map(cell => `<${tag}>${cell}</${tag}>`).join('')}</tr>`;
-        tableRows.push(rowHtml);
-      }
-
-      // 跳过分隔符行
-      if (isSeparatorLine) {
-        i++; // 跳过分隔符行
-      }
-    } else {
-      // 非表格行，如果之前在表格中，结束表格
-      if (inTable) {
-        const tableHtml = `<table class="markdown-table">${tableRows.join('')}</table>`;
-        processedLines.push(tableHtml);
-        inTable = false;
-        tableRows = [];
-      }
-
-      // 处理特殊的预格式化表格（如你截图中的格式）
-      if (line.includes('|') && (line.includes('---') || line.includes('元/月') || line.includes('%'))) {
-        // 将这种格式转换为表格
-        const formattedLine = `<div class="formatted-table-row">${line}</div>`;
-        processedLines.push(formattedLine);
-      } else {
-        processedLines.push(line);
-      }
-    }
-  }
-
-  // 处理最后的表格
-  if (inTable && tableRows.length > 0) {
-    const tableHtml = `<table class="markdown-table">${tableRows.join('')}</table>`;
-    processedLines.push(tableHtml);
-  }
-
-  return processedLines.join('\n');
-};
-
-// 渲染Markdown内容用于导出
-const renderedMarkdown = computed(() => {
-  if (!props.analysisText) return '';
-
-  // 简单的Markdown渲染，转换为HTML
-  let html = props.analysisText
-    // 标题 (按从多到少的顺序处理，避免冲突)
-    .replace(/^##### (.*$)/gim, '<h5>$1</h5>')
-    .replace(/^#### (.*$)/gim, '<h4>$1</h4>')
-    .replace(/^### (.*$)/gim, '<h3>$1</h3>')
-    .replace(/^## (.*$)/gim, '<h2>$1</h2>')
-    .replace(/^# (.*$)/gim, '<h1>$1</h1>')
-    // 粗体
-    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-    // 斜体
-    .replace(/\*(.*?)\*/g, '<em>$1</em>')
-    // 列表项 (支持多种格式)
-    .replace(/^[\*\-\+] (.*$)/gim, '<li>$1</li>')
-    .replace(/^\d+\. (.*$)/gim, '<li>$1</li>');
-
-  // 处理表格
-  html = processMarkdownTables(html);
-
-  // 处理连续的列表项，将它们包装在ul标签中
-  html = html.replace(/(<li>.*?<\/li>(\s*<li>.*?<\/li>)*)/gs, '<ul>$1</ul>');
-
-  // 处理段落 - 将连续的非标签行包装为段落
-  const lines = html.split('\n');
-  const processedLines = [];
-  let currentParagraph = [];
-
-  for (const line of lines) {
-    const trimmedLine = line.trim();
-
-    // 如果是空行，结束当前段落
-    if (!trimmedLine) {
-      if (currentParagraph.length > 0) {
-        processedLines.push(`<p>${currentParagraph.join(' ')}</p>`);
-        currentParagraph = [];
-      }
-      continue;
-    }
-
-    // 如果是标题、列表或已经是HTML标签，直接添加
-    if (trimmedLine.match(/^<(h[1-6]|ul|li)/)) {
-      if (currentParagraph.length > 0) {
-        processedLines.push(`<p>${currentParagraph.join(' ')}</p>`);
-        currentParagraph = [];
-      }
-      processedLines.push(trimmedLine);
-    } else {
-      // 普通文本行，添加到当前段落
-      currentParagraph.push(trimmedLine);
-    }
-  }
-
-  // 处理最后的段落
-  if (currentParagraph.length > 0) {
-    processedLines.push(`<p>${currentParagraph.join(' ')}</p>`);
-  }
-
-  return processedLines.join('');
+// 动态标题和emoji
+const titleEmoji = computed(() => {
+  return props.analysisType === 'expense' ? '💰' : '📊';
 });
+
+const dynamicReportTitle = computed(() => {
+  return props.analysisType === 'expense' ? 'AI花费分析报告' : 'AI体重分析报告';
+});
+
+// 监听statistics变化
+watch(() => props.statistics, (newStats) => {
+  // 统计数据更新处理
+}, { immediate: true });
+
+// 彩带动画状态管理
+const hasTriggeredConfetti = ref(false);
+
+// 监听分析文本变化，重新生成时重置彩带动画状态
+watch(() => props.analysisText, (newText) => {
+  // 如果重新生成（内容被清空），重置标志
+  if (!newText) {
+    hasTriggeredConfetti.value = false;
+  }
+});
+
+// 注意：已移除processMarkdownTables函数，现在使用StreamingMarkdown组件的markdown-it渲染器
+
+// 注意：已移除自定义Markdown渲染器，现在使用StreamingMarkdown组件确保Emoji正确渲染
 
 // 计算年龄
 const calculateAge = (birthDate) => {
@@ -677,25 +610,128 @@ const getGenderText = (gender) => {
   return genderMap[gender] || '未知';
 };
 
-// 计算饲养时长
-const calculateContractDuration = (contractDate) => {
-  if (!contractDate) return '未知';
-  const contract = new Date(contractDate);
+// 获取性别简称（公/母）
+const getGenderShort = (gender) => {
+  const genderMap = {
+    'male': '公',
+    'female': '母',
+    'unknown': '未知性别'
+  };
+  return genderMap[gender] || '未知性别';
+};
+
+// 计算月龄
+const calculateAgeInMonths = (birthDate) => {
+  if (!birthDate) return null;
+  const birth = new Date(birthDate);
   const now = new Date();
-  const diffTime = Math.abs(now - contract);
+  const diffTime = Math.abs(now - birth);
   const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 
   if (diffDays < 30) {
-    return `${diffDays}天`;
-  } else if (diffDays < 365) {
-    const months = Math.floor(diffDays / 30);
-    return `${months}个月`;
+    return Math.max(1, Math.floor(diffDays / 7)); // 不足一个月按周计算，最少1周
   } else {
-    const years = Math.floor(diffDays / 365);
-    const months = Math.floor((diffDays % 365) / 30);
-    return months > 0 ? `${years}年${months}个月` : `${years}年`;
+    return Math.floor(diffDays / 30);
   }
 };
+
+// 格式化宠物信息为一行显示
+const formatPetInfo = (petInfo) => {
+  if (!petInfo) return '宠物信息未知';
+
+  const name = petInfo.name || '未知';
+  const ageInMonths = calculateAgeInMonths(petInfo.birth_date);
+  const gender = getGenderShort(petInfo.gender);
+  const breed = petInfo.species || petInfo.breed || petInfo.type || '未知品种';
+
+  // 构建年龄部分 - 统一显示为月数
+  let agePart = '';
+  if (ageInMonths !== null && ageInMonths >= 0) {
+    if (ageInMonths < 1) {
+      agePart = '幼体';
+    } else {
+      agePart = `${ageInMonths}个月的`;
+    }
+  } else {
+    agePart = '年龄未知的';
+  }
+
+  // 构建性别部分
+  const genderPart = gender !== '未知性别' ? gender : '';
+
+  // 组合最终格式：名字：年龄+性别+品种+一只
+  let result = name + '：';
+
+  // 添加年龄
+  result += agePart;
+
+  // 添加性别（如果有）
+  if (genderPart) {
+    result += genderPart;
+  }
+
+  // 添加品种
+  result += breed;
+
+  // 添加"一只"
+  result += '一只';
+
+  return result;
+};
+
+// 获取宠物类型对应的emoji
+const getPetEmoji = (type) => {
+  const emojiMap = {
+    '猫': '🐱',
+    '狗': '🐶',
+    '鸟': '🐦',
+    '鹦鹉': '🦜',
+    '玄凤': '🦜',
+    '虎皮鹦鹉': '🦜',
+    '文鸟': '🐦',
+    '兔子': '🐰',
+    '仓鼠': '🐹',
+    '鱼': '🐠',
+    '龟': '🐢',
+    '蛇': '🐍',
+    '蜥蜴': '🦎',
+    '鸭': '🦆',
+    '鹅': '🪿',
+    '鸡': '🐔'
+  };
+
+  // 尝试匹配类型关键词
+  for (const [key, emoji] of Object.entries(emojiMap)) {
+    if (type && type.includes(key)) {
+      return emoji;
+    }
+  }
+
+  // 默认宠物emoji
+  return '🐾';
+};
+
+// 处理头像加载错误
+const handleAvatarError = (event) => {
+  // 头像加载失败时隐藏img元素，让v-else显示默认emoji
+  const img = event.target;
+  const avatarContainer = img.closest('.pet-avatar, .export-pet-avatar');
+
+  if (avatarContainer) {
+    // 隐藏图片元素
+    img.style.display = 'none';
+
+    // 创建emoji占位符
+    const placeholder = document.createElement('div');
+    placeholder.className = img.closest('.export-pet-avatar') ? 'export-avatar-placeholder' : 'avatar-placeholder';
+    placeholder.textContent = getPetEmoji(petInfo.value?.type || petInfo.value?.species);
+
+    // 添加占位符
+    avatarContainer.appendChild(placeholder);
+  }
+};
+
+
 
 // 格式化耗时
 const formatDuration = (duration) => {
@@ -802,6 +838,46 @@ const copyMarkdown = async () => {
   }
 };
 
+// 查看Prompt
+const viewPrompt = () => {
+  if (!props.promptData || (!props.promptData.systemPrompt && !props.promptData.userPrompt)) {
+    ElMessage.warning('暂无Prompt数据');
+    return;
+  }
+  showPromptDialog.value = true;
+};
+
+// 获取合并的Prompt内容
+const getCombinedPrompt = () => {
+  if (!props.promptData) return '';
+
+  const systemPrompt = props.promptData.systemPrompt || '';
+  const userPrompt = props.promptData.userPrompt || '';
+
+  let combined = '';
+  if (systemPrompt) {
+    combined += `=== 系统Prompt ===\n${systemPrompt}`;
+  }
+  if (userPrompt) {
+    if (combined) combined += '\n\n';
+    combined += `=== 用户Prompt ===\n${userPrompt}`;
+  }
+
+  return combined;
+};
+
+// 复制Prompt到剪贴板
+const copyPromptToClipboard = async () => {
+  try {
+    const combinedPrompt = getCombinedPrompt();
+    await navigator.clipboard.writeText(combinedPrompt);
+    ElMessage.success('Prompt已复制到剪贴板');
+    showPromptDialog.value = false;
+  } catch (error) {
+    ElMessage.error('复制失败，请手动复制');
+  }
+};
+
 // 重新生成报告
 const handleRegenerate = async () => {
   try {
@@ -832,6 +908,107 @@ const handleRegenerate = async () => {
   }
 };
 
+// 彩带爆开动画
+const triggerConfetti = () => {
+  // 创建高层级的canvas用于彩带动画
+  const createHighZIndexCanvas = () => {
+    const canvas = document.createElement('canvas');
+    canvas.style.position = 'fixed';
+    canvas.style.top = '0';
+    canvas.style.left = '0';
+    canvas.style.width = '100%';
+    canvas.style.height = '100%';
+    canvas.style.pointerEvents = 'none';
+    canvas.style.zIndex = '10000'; // 确保在对话框之上
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    document.body.appendChild(canvas);
+
+    // 5秒后移除canvas
+    setTimeout(() => {
+      if (canvas.parentNode) {
+        canvas.parentNode.removeChild(canvas);
+      }
+    }, 5000);
+
+    return canvas;
+  };
+
+  const canvas = createHighZIndexCanvas();
+  const myConfetti = confetti.create(canvas, { resize: true });
+
+  // 基础彩带效果
+  const basicConfetti = () => {
+    myConfetti({
+      particleCount: 100,
+      spread: 70,
+      origin: { y: 0.6 }
+    });
+  };
+
+  // 左右两侧爆开效果
+  const sideConfetti = () => {
+    myConfetti({
+      particleCount: 50,
+      angle: 60,
+      spread: 55,
+      origin: { x: 0, y: 0.8 }
+    });
+    myConfetti({
+      particleCount: 50,
+      angle: 120,
+      spread: 55,
+      origin: { x: 1, y: 0.8 }
+    });
+  };
+
+  // 彩虹色彩带
+  const rainbowConfetti = () => {
+    const colors = ['#ff0000', '#ff8000', '#ffff00', '#80ff00', '#00ff00', '#00ff80', '#00ffff', '#0080ff', '#0000ff', '#8000ff', '#ff00ff', '#ff0080'];
+    myConfetti({
+      particleCount: 80,
+      spread: 60,
+      origin: { y: 0.7 },
+      colors: colors
+    });
+  };
+
+  // 执行动画序列
+  basicConfetti();
+  setTimeout(sideConfetti, 200);
+  setTimeout(rainbowConfetti, 400);
+
+  // 额外的小爆炸效果
+  setTimeout(() => {
+    myConfetti({
+      particleCount: 30,
+      spread: 40,
+      origin: { x: 0.3, y: 0.5 }
+    });
+  }, 600);
+
+  setTimeout(() => {
+    myConfetti({
+      particleCount: 30,
+      spread: 40,
+      origin: { x: 0.7, y: 0.5 }
+    });
+  }, 800);
+};
+
+// 处理分析完成事件（现在不自动触发彩带动画）
+const onAnalysisComplete = (text) => {
+  // 分析完成事件处理，不自动触发彩带动画
+};
+
+// 手动触发彩带动画的方法（供父组件调用）
+const triggerConfettiManually = () => {
+  if (!hasTriggeredConfetti.value) {
+    triggerConfetti();
+    hasTriggeredConfetti.value = true;
+  }
+};
+
 // 导出为图片
 const exportAsImage = async () => {
   if (!props.analysisText) {
@@ -857,8 +1034,16 @@ const exportAsImage = async () => {
     exportElement.style.left = '-9999px';
     exportElement.style.top = '0';
 
-    // 等待DOM更新
-    await new Promise(resolve => setTimeout(resolve, 100));
+    // 等待DOM更新和Markdown渲染完成
+    await nextTick();
+    await new Promise(resolve => setTimeout(resolve, 500));
+
+    // 确保Markdown内容已经渲染
+    const markdownContent = exportElement.querySelector('.export-markdown-content .markdown-content');
+    if (markdownContent && markdownContent.innerHTML.includes('##')) {
+      // 如果还包含原始Markdown语法，再等待一下
+      await new Promise(resolve => setTimeout(resolve, 300));
+    }
 
     // 获取导出容器的实际内容
     const exportReportElement = exportElement.querySelector('.export-report');
@@ -869,7 +1054,7 @@ const exportAsImage = async () => {
       pixelRatio: 2,
       backgroundColor: '#ffffff',
       width: 800, // 固定宽度，确保一致性
-      height: exportReportElement.scrollHeight + 50, // 减少额外高度
+      height: exportReportElement.scrollHeight + 40, // 优化高度
       skipFonts: true,
       includeQueryParams: false,
       filter: (node) => {
@@ -924,7 +1109,8 @@ defineExpose({
   getStreamingMarkdown: () => streamingMarkdownRef.value,
   getReportContent: () => props.analysisText,
   getRenderedHtml: () => streamingMarkdownRef.value?.renderedHtml,
-  exportAsImage
+  exportAsImage,
+  triggerConfetti: triggerConfettiManually
 });
 </script>
 
@@ -935,9 +1121,8 @@ defineExpose({
   background: var(--el-bg-color);
   border-radius: 12px;
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.15);
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
+  display: block;
+  position: relative;
 }
 
 /* 报告头部 */
@@ -946,8 +1131,12 @@ defineExpose({
   color: white;
   padding: 24px;
   display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
+  justify-content: center;
+  align-items: center;
+}
+
+.report-title {
+  text-align: center;
 }
 
 .report-title h1 {
@@ -956,13 +1145,36 @@ defineExpose({
   font-weight: 600;
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
+}
+
+.title-icon {
+  font-size: 24px;
+}
+
+.title-emoji {
+  font-size: 24px;
+  margin-right: 8px;
+}
+
+.clickable-icon {
+  cursor: pointer;
+  transition: all 0.3s ease;
+  border-radius: 4px;
+  padding: 4px;
+}
+
+.clickable-icon:hover {
+  background: rgba(255, 255, 255, 0.2);
+  transform: scale(1.1);
 }
 
 .report-subtitle {
   font-size: 14px;
   opacity: 0.9;
   margin-top: 4px;
+  text-align: center;
 }
 
 .report-meta {
@@ -979,11 +1191,67 @@ defineExpose({
 
 /* 宠物档案卡片 - 质检报告风格 */
 .pet-profile-card {
-  margin: 20px;
+  margin: 8px 20px 20px 20px; /* 减少顶部边距，保持左右下边距 */
   background: #ffffff;
   border-radius: 12px;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
   overflow: hidden;
+  background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+}
+
+/* 第一行：宠物头像区域 */
+.pet-avatar-section {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px 20px 12px 20px;
+}
+
+/* 宠物头像容器 */
+.pet-avatar {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #ffffff;
+  border: 3px solid #e9ecef;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+/* 头像图片 */
+.avatar-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+/* 头像占位符 */
+.avatar-placeholder {
+  font-size: 32px;
+  line-height: 1;
+}
+
+/* 第二行：宠物信息区域 */
+.pet-info-section {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 0 20px 16px 20px;
+}
+
+/* 宠物信息文本 */
+.pet-info-text {
+  font-size: 16px;
+  font-weight: 500;
+  color: #2c3e50;
+  line-height: 1.4;
+  letter-spacing: 0.5px;
+  text-align: center;
+  word-break: break-word;
 }
 
 .profile-header {
@@ -1045,17 +1313,26 @@ defineExpose({
 /* 分析内容 */
 .analysis-content {
   margin: 20px;
-  max-height: 400px;
-  overflow-y: auto;
   border: 1px solid #e4e7ed;
   border-radius: 8px;
   background: #fff;
+  max-height: 400px; /* 限制分析内容区域的高度 */
+  display: flex;
+  flex-direction: column;
+  overflow: hidden; /* 防止外部滚动 */
+}
+
+/* 可滚动的内容主体 */
+.analysis-content-body {
+  flex: 1;
+  overflow-y: auto; /* 添加垂直滚动 */
+  overflow-x: hidden;
 }
 
 .content-header {
   display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: space-between;
   padding: 16px 24px;
   background: var(--el-fill-color-extra-light);
   border-bottom: 1px solid var(--el-border-color-lighter);
@@ -1063,22 +1340,42 @@ defineExpose({
   color: #303133;
   position: sticky;
   top: 0;
-  z-index: 10;
-  margin: -1px -1px 0 -1px;
-  border-radius: 8px 8px 0 0;
+  z-index: 100;
+  overflow: visible;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  flex-direction: row;
+}
+
+.header-left .el-icon {
+  font-size: 16px;
+  color: #409eff;
+  flex-shrink: 0;
+}
+
+.header-left span {
+  font-size: 16px;
+  font-weight: 600;
+  color: #303133;
 }
 
 .streaming-indicator {
-  margin-left: auto;
+  margin-right: 8px;
   color: #409eff;
   font-size: 14px;
   display: flex;
   align-items: center;
   gap: 4px;
+  white-space: nowrap;
 }
 
 .copy-actions {
-  margin-left: auto;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -1105,12 +1402,66 @@ defineExpose({
   height: 40px;
   border-radius: 8px;
   font-weight: 500;
-  transition: all 0.3s ease;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  overflow: hidden;
 }
 
 .action-btn:hover {
-  transform: none;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.action-btn:active {
+  transform: translateY(0);
+  transition: all 0.1s ease;
+}
+
+.action-btn:focus {
+  outline: none;
+}
+
+/* 按钮类型特定的hover效果 */
+.action-btn.el-button--warning:hover {
+  box-shadow: 0 4px 12px rgba(230, 162, 60, 0.3);
+}
+
+.action-btn.el-button--danger:hover {
+  box-shadow: 0 4px 12px rgba(245, 108, 108, 0.3);
+}
+
+.action-btn.el-button--success:hover {
+  box-shadow: 0 4px 12px rgba(103, 194, 58, 0.3);
+}
+
+.action-btn.el-button--primary:hover {
+  box-shadow: 0 4px 12px rgba(64, 158, 255, 0.3);
+}
+
+.action-btn.el-button--info:hover {
+  box-shadow: 0 4px 12px rgba(144, 147, 153, 0.3);
+}
+
+/* 按钮图标动画 */
+.action-btn .el-icon {
+  transition: transform 0.3s ease;
+}
+
+.action-btn:hover .el-icon {
+  transform: scale(1.1);
+}
+
+/* 禁用状态优化 */
+.action-btn:disabled {
+  transform: none !important;
+  box-shadow: none !important;
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.action-btn:disabled:hover {
+  transform: none !important;
+  box-shadow: none !important;
 }
 
 .loading-placeholder {
@@ -1147,6 +1498,85 @@ defineExpose({
   padding: 16px;
   min-height: auto;
   max-height: none;
+}
+
+/* 确保分析面板中的标题颜色正确显示 - 最高优先级 */
+.analysis-content .streaming-markdown .markdown-content :deep(h1),
+.analysis-content .streaming-markdown .markdown-content :deep(h1) * {
+  color: #e74c3c !important;
+  text-shadow: 0 1px 2px rgba(231, 76, 60, 0.3) !important;
+  background: none !important;
+  -webkit-background-clip: unset !important;
+  -webkit-text-fill-color: #e74c3c !important;
+  background-clip: unset !important;
+}
+
+.analysis-content .streaming-markdown .markdown-content :deep(h2),
+.analysis-content .streaming-markdown .markdown-content :deep(h2) * {
+  color: #3498db !important;
+  text-shadow: 0 1px 2px rgba(52, 152, 219, 0.3) !important;
+  background: none !important;
+  -webkit-background-clip: unset !important;
+  -webkit-text-fill-color: #3498db !important;
+  background-clip: unset !important;
+}
+
+.analysis-content .streaming-markdown .markdown-content :deep(h3),
+.analysis-content .streaming-markdown .markdown-content :deep(h3) * {
+  color: #27ae60 !important;
+  text-shadow: 0 1px 2px rgba(39, 174, 96, 0.3) !important;
+  background: none !important;
+  -webkit-background-clip: unset !important;
+  -webkit-text-fill-color: #27ae60 !important;
+  background-clip: unset !important;
+}
+
+.analysis-content .streaming-markdown .markdown-content :deep(h4),
+.analysis-content .streaming-markdown .markdown-content :deep(h4) * {
+  color: #9b59b6 !important;
+  text-shadow: 0 1px 2px rgba(155, 89, 182, 0.3) !important;
+  background: none !important;
+  -webkit-background-clip: unset !important;
+  -webkit-text-fill-color: #9b59b6 !important;
+  background-clip: unset !important;
+}
+
+.analysis-content .streaming-markdown .markdown-content :deep(h5),
+.analysis-content .streaming-markdown .markdown-content :deep(h5) * {
+  color: #f39c12 !important;
+  text-shadow: 0 1px 2px rgba(243, 156, 18, 0.3) !important;
+  background: none !important;
+  -webkit-background-clip: unset !important;
+  -webkit-text-fill-color: #f39c12 !important;
+  background-clip: unset !important;
+}
+
+.analysis-content .streaming-markdown .markdown-content :deep(h6),
+.analysis-content .streaming-markdown .markdown-content :deep(h6) * {
+  color: #e67e22 !important;
+  text-shadow: 0 1px 2px rgba(230, 126, 34, 0.3) !important;
+  background: none !important;
+  -webkit-background-clip: unset !important;
+  -webkit-text-fill-color: #e67e22 !important;
+  background-clip: unset !important;
+}
+
+.analysis-content .streaming-markdown .markdown-content :deep(strong) {
+  color: #e74c3c !important;
+  text-shadow: 0 1px 1px rgba(231, 76, 60, 0.2) !important;
+  background: none !important;
+  -webkit-background-clip: unset !important;
+  -webkit-text-fill-color: #e74c3c !important;
+  background-clip: unset !important;
+}
+
+.analysis-content .streaming-markdown .markdown-content :deep(em) {
+  color: #8e44ad !important;
+  text-shadow: 0 1px 1px rgba(142, 68, 173, 0.2) !important;
+  background: none !important;
+  -webkit-background-clip: unset !important;
+  -webkit-text-fill-color: #8e44ad !important;
+  background-clip: unset !important;
 }
 
 /* 结构化章节 */
@@ -1306,6 +1736,15 @@ defineExpose({
 
 
 
+/* 自定义字体定义 - 导出样式 */
+@font-face {
+  font-family: 'YouSheYuFeiTeJianKangTi';
+  src: url('/YouSheYuFeiTeJianKangTi-2.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
 /* 导出容器样式 */
 .export-container {
   position: absolute;
@@ -1313,7 +1752,145 @@ defineExpose({
   top: 0;
   width: 800px;
   background: white;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-family: 'YouSheYuFeiTeJianKangTi', -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+
+/* 导出容器中的StreamingMarkdown样式 */
+.export-container .export-markdown-content {
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  color: inherit;
+}
+
+.export-container .export-markdown-content :deep(.markdown-content) {
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  color: inherit;
+}
+
+/* 导出容器中的Markdown标题样式 - 彩色可爱风格 */
+.export-container .export-markdown-content :deep(.markdown-content h1) {
+  color: #e74c3c !important;
+  font-size: 18px !important;
+  font-weight: 600 !important;
+  margin: 16px 0 8px 0 !important;
+  padding-bottom: 4px !important;
+  border-bottom: 2px solid #e74c3c !important;
+}
+
+.export-container .export-markdown-content :deep(.markdown-content h2) {
+  color: #3498db !important;
+  font-size: 16px !important;
+  font-weight: 600 !important;
+  margin: 12px 0 6px 0 !important;
+  padding-left: 8px !important;
+  border-left: 3px solid #3498db !important;
+}
+
+.export-container .export-markdown-content :deep(.markdown-content h3) {
+  color: #27ae60 !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  margin: 10px 0 4px 0 !important;
+}
+
+.export-container .export-markdown-content :deep(.markdown-content h4) {
+  color: #9b59b6 !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  margin: 8px 0 4px 0 !important;
+}
+
+.export-container .export-markdown-content :deep(.markdown-content h5) {
+  color: #f39c12 !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  margin: 6px 0 3px 0 !important;
+}
+
+.export-container .export-markdown-content :deep(.markdown-content h6) {
+  color: #e67e22 !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  margin: 6px 0 3px 0 !important;
+}
+
+/* 导出容器中的表格样式 */
+.export-container .export-markdown-content :deep(.markdown-content table) {
+  width: 100% !important;
+  border-collapse: collapse !important;
+  margin: 8px 0 !important;
+  font-size: 12px !important;
+}
+
+.export-container .export-markdown-content :deep(.markdown-content th),
+.export-container .export-markdown-content :deep(.markdown-content td) {
+  border: 1px solid #ddd !important;
+  padding: 6px 8px !important;
+  text-align: left !important;
+}
+
+.export-container .export-markdown-content :deep(.markdown-content th) {
+  background: #f8f9fa !important;
+  font-weight: 600 !important;
+  color: #2c3e50 !important;
+}
+
+/* 导出容器中的列表样式 */
+.export-container .export-markdown-content :deep(.markdown-content ul),
+.export-container .export-markdown-content :deep(.markdown-content ol) {
+  margin: 6px 0 !important;
+  padding-left: 16px !important;
+}
+
+.export-container .export-markdown-content :deep(.markdown-content li) {
+  margin: 2px 0 !important;
+  color: #2c3e50 !important;
+}
+
+/* 导出容器中的段落样式 */
+.export-container .export-markdown-content :deep(.markdown-content p) {
+  margin: 6px 0 !important;
+  color: #2c3e50 !important;
+  line-height: 1.4 !important;
+}
+
+/* 导出容器中的强调样式 */
+.export-container .export-markdown-content :deep(.markdown-content strong) {
+  color: #e74c3c !important;
+  font-weight: 600 !important;
+}
+
+.export-container .export-markdown-content :deep(.markdown-content em) {
+  color: #8e44ad !important;
+  font-style: italic !important;
+}
+
+/* 导出容器中的新增格式支持 */
+.export-container .export-markdown-content :deep(.markdown-content u) {
+  color: #16a085 !important;
+  text-decoration: underline !important;
+  text-decoration-color: #16a085 !important;
+  text-decoration-thickness: 1px !important;
+  text-underline-offset: 1px !important;
+}
+
+.export-container .export-markdown-content :deep(.markdown-content del),
+.export-container .export-markdown-content :deep(.markdown-content s) {
+  color: #95a5a6 !important;
+  text-decoration: line-through !important;
+  text-decoration-color: #e74c3c !important;
+  text-decoration-thickness: 1px !important;
+}
+
+.export-container .export-markdown-content :deep(.markdown-content mark) {
+  background: #f1c40f !important;
+  color: #2c3e50 !important;
+  padding: 1px 2px !important;
+  border-radius: 2px !important;
+  font-weight: 500 !important;
 }
 
 .export-report {
@@ -1321,47 +1898,17 @@ defineExpose({
   padding: 20px !important;
   background: white !important;
   color: #2c3e50 !important;
-  line-height: 1.3 !important;
+  line-height: 1.4 !important;
   font-size: 13px !important;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Helvetica, Arial, sans-serif !important;
 }
 
-.export-header {
-  text-align: center;
-  margin-bottom: 16px;
-  padding-bottom: 10px;
-  border-bottom: 2px solid #409EFF;
-  background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
-  margin: -20px -20px 16px -20px;
-  padding: 16px 20px 10px 20px;
-}
-
-.export-header h1 {
-  font-size: 22px;
-  color: #2c3e50;
-  margin: 0 0 4px 0;
-  font-weight: 700;
-  letter-spacing: 1px;
-}
-
-.export-subtitle {
-  font-size: 13px;
-  color: #6c757d;
-  margin-bottom: 8px;
-  font-weight: 500;
-}
-
-.export-meta {
-  display: flex;
-  justify-content: center;
-  gap: 24px;
-  font-size: 11px;
-  color: #495057;
-  font-weight: 500;
-}
-
 .export-section {
-  margin-bottom: 10px !important;
+  margin-bottom: 16px !important;
+}
+
+.export-section:first-child {
+  margin-top: 0 !important;
 }
 
 .export-section h2 {
@@ -1374,6 +1921,12 @@ defineExpose({
   font-weight: 600;
   letter-spacing: 0.5px;
   box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+}
+
+/* 导出版本分析报告标题样式 */
+.export-analysis-title::before {
+  content: "💰 ";
+  margin-right: 4px;
 }
 
 /* 导出版本宠物档案样式 - 质检报告风格 */
@@ -1398,10 +1951,112 @@ defineExpose({
 
 .export-profile-content {
   background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
-  padding: 8px 10px;
+  padding: 12px;
   border-radius: 6px;
   border: 1px solid #dee2e6;
   box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+}
+
+/* 导出版本第一行：宠物头像区域 */
+.export-pet-avatar-section {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+/* 导出版本宠物头像 */
+.export-pet-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #ffffff;
+  border: 2px solid #e9ecef;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+/* 导出版本头像图片 */
+.export-avatar-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+/* 导出版本头像占位符 */
+.export-avatar-placeholder {
+  font-size: 24px;
+  line-height: 1;
+}
+
+/* 导出版本第二行：宠物信息区域 */
+.export-pet-info-section {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+/* 导出版本的统一格式宠物信息显示 */
+.export-pet-info-summary {
+  font-size: 14px;
+  font-weight: 500;
+  color: #2c3e50;
+  line-height: 1.3;
+  letter-spacing: 0.3px;
+  text-align: center;
+  word-break: break-word;
+}
+
+/* 导出版本第三行：统计卡片区域 */
+.export-profile-stats {
+  margin-top: 0;
+}
+
+.export-profile-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.export-profile-stat-card {
+  background: #ffffff;
+  border: 1px solid #e9ecef;
+  border-radius: 4px;
+  padding: 6px 4px;
+  text-align: center !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.export-stat-card-icon {
+  font-size: 16px;
+  margin-bottom: 2px;
+  text-align: center;
+}
+
+.export-stat-card-label {
+  font-size: 10px;
+  color: #6c757d;
+  margin-bottom: 2px;
+  font-weight: 500;
+  text-align: center;
+  width: 100%;
+}
+
+.export-stat-card-value {
+  font-size: 12px;
+  font-weight: 600;
+  color: #2c3e50;
+  text-align: center;
+  width: 100%;
 }
 
 .export-profile-row {
@@ -1625,15 +2280,89 @@ defineExpose({
 
 .footer-actions {
   display: flex;
-  justify-content: center;
+  flex-direction: column;
   gap: 16px;
-  padding: 20px 0;
+  padding: 20px;
   margin-top: 20px;
   border-top: 1px solid var(--el-border-color-lighter);
   background: var(--el-bg-color);
   position: relative;
   z-index: 10;
+}
+
+/* 按钮行布局 */
+.action-row {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
   flex-wrap: wrap;
+}
+
+/* 操作按钮统一样式 */
+.action-btn {
+  min-width: 100px;
+  flex: 1 1 auto;
+  max-width: 140px;
+  transition: all 0.3s ease;
+}
+
+/* 按钮文本样式 */
+.btn-text {
+  margin-left: 4px;
+  transition: all 0.3s ease;
+}
+
+/* 中等屏幕适配 - 文本开始缩小 */
+@media (max-width: 1024px) and (min-width: 769px) {
+  .action-btn {
+    min-width: 90px;
+    max-width: 120px;
+    font-size: 14px;
+  }
+
+  .btn-text {
+    font-size: 13px;
+  }
+
+  .action-row {
+    gap: 6px;
+  }
+}
+
+/* 小屏幕适配 - 文本进一步缩小 */
+@media (max-width: 768px) and (min-width: 481px) {
+  .action-btn {
+    min-width: 70px;
+    max-width: 100px;
+    font-size: 13px;
+  }
+
+  .btn-text {
+    font-size: 12px;
+  }
+
+  .action-row {
+    gap: 6px;
+  }
+}
+
+/* 小屏幕适配 */
+@media (max-width: 768px) and (min-width: 481px) {
+  .footer-actions {
+    padding: 16px 12px;
+  }
+
+  .secondary-action {
+    min-width: 100px;
+    width: 100px;
+    flex: 0 0 100px;
+    font-size: 13px;
+    padding: 0 8px;
+  }
+
+  .secondary-row {
+    gap: 6px;
+  }
 }
 
 /* DeepSeek思考过程样式 */
@@ -1691,10 +2420,199 @@ defineExpose({
 
 /* 导出版本样式优化 - 移除思考过程相关样式 */
 
+/* Prompt对话框样式 */
+:deep(.prompt-dialog) {
+  z-index: 5000 !important;
+}
+
+:deep(.prompt-dialog .el-dialog) {
+  z-index: 5000 !important;
+}
+
+:deep(.prompt-dialog .el-dialog__wrapper) {
+  z-index: 5000 !important;
+}
+
+:deep(.prompt-dialog .el-overlay) {
+  z-index: 5000 !important;
+}
+
+/* 全局确保prompt对话框在最顶层 */
+:global(.el-dialog__wrapper.prompt-dialog) {
+  z-index: 5000 !important;
+}
+
+:global(.prompt-dialog-modal) {
+  z-index: 4999 !important;
+  background: rgba(0, 0, 0, 0.5) !important;
+}
+
+.prompt-dialog .el-dialog__body {
+  padding: 20px;
+}
+
+/* Prompt内容容器样式已移除，使用默认样式 */
+
+.prompt-textarea {
+  font-family: 'Courier New', monospace;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.prompt-textarea :deep(.el-textarea__inner) {
+  background: #ffffff;
+  border: 1px solid #dcdfe6;
+  border-radius: 6px;
+  padding: 16px;
+  min-height: 450px;
+  resize: vertical;
+}
+
+.no-prompt {
+  text-align: center;
+  padding: 40px 20px;
+}
+
+.dialog-footer {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  margin-left: auto;
+  position: relative;
+  z-index: 1000;
+}
+
 @media (max-width: 768px) {
+  .professional-report {
+    margin: 0; /* 移除外边距 */
+    border-radius: 8px 8px 0 0; /* 只保留顶部圆角 */
+  }
+
   .report-header {
     flex-direction: column;
-    gap: 16px;
+    gap: 12px; /* 减少间距 */
+    padding: 16px; /* 减少内边距 */
+  }
+
+  .pet-profile-card {
+    margin: 4px 10px 10px 10px; /* 减少顶部边距，保持左右下边距 */
+  }
+
+  /* 移动端头像区域 */
+  .pet-avatar-section {
+    padding: 16px 16px 10px 16px;
+  }
+
+  /* 移动端头像 */
+  .pet-avatar {
+    width: 56px;
+    height: 56px;
+    border-width: 2px;
+  }
+
+  .avatar-placeholder {
+    font-size: 28px;
+  }
+
+  /* 移动端宠物信息区域 */
+  .pet-info-section {
+    padding: 0 16px 12px 16px;
+  }
+
+  /* 移动端宠物信息文本 */
+  .pet-info-text {
+    font-size: 14px;
+    line-height: 1.3;
+  }
+
+  /* 移动端统计卡片区域 */
+  .profile-stats {
+    padding: 0 16px 16px 16px;
+  }
+
+  /* 移动端导出版本样式 */
+  .export-pet-avatar-section {
+    margin-bottom: 6px;
+  }
+
+  .export-pet-avatar {
+    width: 40px;
+    height: 40px;
+    border-width: 1px;
+  }
+
+  .export-avatar-placeholder {
+    font-size: 20px;
+  }
+
+  .export-pet-info-section {
+    margin-bottom: 8px;
+  }
+
+  .export-pet-info-summary {
+    font-size: 12px;
+    line-height: 1.3;
+  }
+
+  .export-profile-stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 4px;
+  }
+
+  .export-profile-stat-card {
+    padding: 4px 2px;
+  }
+
+  .export-stat-card-icon {
+    font-size: 14px;
+  }
+
+  .export-stat-card-label {
+    font-size: 9px;
+  }
+
+  .export-stat-card-value {
+    font-size: 11px;
+  }
+
+  /* 移动端宠物信息区域 */
+  .pet-info-section {
+    padding: 12px 16px;
+    gap: 12px;
+  }
+
+  /* 移动端头像 */
+  .pet-avatar {
+    width: 48px;
+    height: 48px;
+  }
+
+  .avatar-placeholder {
+    font-size: 24px;
+  }
+
+  /* 移动端宠物信息文本 */
+  .pet-info-text {
+    font-size: 14px;
+    line-height: 1.3;
+  }
+
+  .export-pet-info-summary {
+    font-size: 12px;
+    padding: 6px 10px;
+    line-height: 1.3;
+  }
+
+  .analysis-content {
+    margin: 10px; /* 减少边距 */
+    max-height: 300px; /* 移动端稍微减少高度 */
   }
 
   .pet-details {
@@ -1732,15 +2650,64 @@ defineExpose({
   }
 
   .footer-actions {
-    flex-direction: column;
-    gap: 16px;
-    padding: 20px 16px;
+    gap: 12px;
+    padding: 16px;
   }
 
+  /* 移动端按钮行布局 */
+  .action-row {
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  /* 移动端按钮样式 - 文本继续缩小 */
   .action-btn {
-    width: 100%;
-    height: 44px; /* 移动端更大的触摸目标 */
-    min-width: auto;
+    flex: 1;
+    height: 40px;
+    font-size: 12px;
+    padding: 0 6px;
+    min-width: 0;
+    white-space: nowrap;
+  }
+
+  .btn-text {
+    font-size: 11px;
+  }
+
+  /* 超小屏幕时 - 只显示图标 */
+  @media (max-width: 480px) {
+    .action-btn {
+      font-size: 12px;
+      padding: 0 4px;
+      height: 38px;
+      min-width: 38px;
+      max-width: 38px;
+      flex: 0 0 38px;
+    }
+
+    .btn-text {
+      display: none; /* 隐藏文本，只显示图标 */
+    }
+
+    .action-row {
+      gap: 4px;
+      justify-content: center;
+    }
+  }
+
+  /* 极小屏幕时 - 图标更紧凑 */
+  @media (max-width: 360px) {
+    .action-btn {
+      height: 36px;
+      min-width: 36px;
+      max-width: 36px;
+      flex: 0 0 36px;
+      padding: 0 2px;
+    }
+
+    .action-row {
+      gap: 3px;
+    }
   }
 
   .stats-grid {
@@ -1752,13 +2719,45 @@ defineExpose({
   }
 
   .profile-stats-grid {
-    grid-template-columns: repeat(2, 1fr) !important;
+    display: grid !important;
+    grid-template-columns: repeat(4, 1fr);
     gap: 4px;
+  }
+
+  .profile-stat-card {
+    padding: 6px 8px;
+    min-height: 36px;
+    gap: 4px;
+  }
+
+  /* 中等宽度：显示图标+数值 */
+  .stat-card-label {
+    display: none;
   }
 
   .export-profile-stats-grid {
     grid-template-columns: repeat(2, 1fr) !important;
     gap: 2px;
+  }
+}
+
+/* 更小宽度：只显示图标 */
+@media (max-width: 400px) {
+  .profile-stat-card {
+    padding: 4px;
+    min-height: 32px;
+    justify-content: center;
+  }
+
+  .stat-card-label,
+  .stat-card-value {
+    display: none;
+  }
+
+  .stat-card-icon {
+    width: 20px;
+    height: 20px;
+    font-size: 14px;
   }
 
   .profile-stat-bar {
@@ -1851,50 +2850,101 @@ defineExpose({
   flex-shrink: 0;
 }
 
-.stat-card-content {
-  flex: 1;
-  text-align: left;
-}
-
 .stat-card-label {
   font-size: 11px;
   color: #6c757d;
-  margin-bottom: 2px;
   font-weight: 500;
+  flex-shrink: 0;
+  margin-right: 4px;
 }
 
 .stat-card-value {
   font-size: 14px;
   font-weight: 600;
   color: #2c3e50;
+  flex-shrink: 0;
 }
 
-/* 宠物档案内的统计横条样式 - 紧凑版本 */
+/* 中等宽度响应式：显示图标+标题+数值 */
+@media (max-width: 600px) and (min-width: 401px) {
+  .pet-avatar-section {
+    padding: 14px 16px 8px 16px;
+  }
+
+  .pet-avatar {
+    width: 52px;
+    height: 52px;
+  }
+
+  .avatar-placeholder {
+    font-size: 26px;
+  }
+
+  .pet-info-section {
+    padding: 0 16px 10px 16px;
+  }
+
+  .pet-info-text {
+    font-size: 15px;
+  }
+
+  .profile-stats {
+    padding: 0 16px 14px 16px;
+  }
+
+  .profile-stats-grid {
+    gap: 6px;
+  }
+
+  .profile-stat-card {
+    padding: 6px 8px;
+    gap: 6px;
+  }
+
+  .stat-card-label {
+    font-size: 10px;
+  }
+
+  .stat-card-value {
+    font-size: 12px;
+  }
+
+  .stat-card-icon {
+    width: 20px;
+    height: 20px;
+    font-size: 14px;
+  }
+}
+
+/* 第三行：统计卡片区域 */
 .profile-stats {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid #e9ecef;
-}
-
-.profile-stats-title {
-  font-size: 12px;
-  font-weight: 600;
-  color: #2c3e50;
-  margin-bottom: 8px;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.profile-stats-title::before {
-  content: '📊';
-  font-size: 14px;
+  padding: 0 20px 20px 20px;
 }
 
 .profile-stats-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
+  gap: 8px;
+}
+
+.profile-stat-card {
+  background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+  border: 1px solid #dee2e6;
+  border-radius: 8px;
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: all 0.3s ease;
+  min-height: 44px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.profile-stat-card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  border-color: #409EFF;
 }
 
 .profile-stat-bar {
@@ -2113,5 +3163,177 @@ defineExpose({
   font-size: 10px;
   color: #6c757d;
   font-weight: 500;
+}
+
+/* Prompt对话框样式 - 卡片风格 */
+.prompt-dialog {
+  :deep(.el-dialog) {
+    border-radius: 12px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+    border: 1px solid #e4e7ed;
+  }
+
+  :deep(.el-dialog__header) {
+    padding: 16px 20px 12px;
+    border-bottom: 1px solid #f0f0f0;
+
+    .el-dialog__title {
+      font-size: 16px;
+      font-weight: 600;
+      color: #303133;
+    }
+  }
+
+  :deep(.el-dialog__body) {
+    padding: 16px 20px;
+  }
+
+  :deep(.el-dialog__footer) {
+    padding: 12px 20px 16px;
+    border-top: 1px solid #f0f0f0;
+  }
+
+  .prompt-content {
+    height: 350px;
+  }
+
+  .prompt-textarea {
+    height: 100%;
+
+    :deep(.el-textarea__inner) {
+      height: 350px !important;
+      min-height: 350px !important;
+      max-height: 350px !important;
+      padding: 12px;
+      font-family: 'Courier New', monospace;
+      font-size: 12px;
+      line-height: 1.4;
+      resize: none;
+      border: 1px solid #e4e7ed;
+      border-radius: 6px;
+      background: #fafafa;
+    }
+  }
+
+  .no-prompt {
+    height: 150px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .dialog-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+
+    .el-button {
+      padding: 8px 16px;
+      font-size: 14px;
+    }
+  }
+}
+
+/* vue3-photo-preview 完全隐藏工具栏样式 */
+:deep(.PhotoSlider) {
+  z-index: 9999 !important;
+}
+
+/* 隐藏所有工具栏相关元素 */
+:deep(.PhotoSlider__toolbarLeft),
+:deep(.PhotoSlider__toolbarRight),
+:deep(.PhotoSlider__toolbar),
+:deep(.PhotoSlider__toolbarItem),
+:deep(.PhotoSlider__Counter),
+:deep(.PhotoSlider__BannerWrap) {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+}
+
+/* 隐藏所有工具栏按钮 */
+:deep(.PhotoSlider__toolbarLeft *),
+:deep(.PhotoSlider__toolbarRight *) {
+  display: none !important;
+  visibility: hidden !important;
+}
+
+/* 保留关闭按钮，但简化样式 */
+:deep(.PhotoSlider__CloseButton) {
+  z-index: 10000 !important;
+  background: rgba(0, 0, 0, 0.6) !important;
+  border-radius: 50% !important;
+  width: 40px !important;
+  height: 40px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  top: 20px !important;
+  right: 20px !important;
+  transition: all 0.3s ease !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+}
+
+:deep(.PhotoSlider__CloseButton:hover) {
+  background: rgba(0, 0, 0, 0.8) !important;
+  transform: scale(1.1) !important;
+}
+
+/* 确保图片居中显示 */
+:deep(.PhotoSlider__PhotoBox) {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+/* 强制隐藏所有可能的工具栏元素 */
+:deep(.PhotoSlider [class*="toolbar"]),
+:deep(.PhotoSlider [class*="Toolbar"]) {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+}
+
+</style>
+
+<!-- 全局样式，确保工具栏完全隐藏 -->
+<style>
+/* 全局隐藏vue3-photo-preview工具栏 */
+.PhotoSlider__toolbarLeft,
+.PhotoSlider__toolbarRight,
+.PhotoSlider__toolbar,
+.PhotoSlider__toolbarItem,
+.PhotoSlider__Counter,
+.PhotoSlider__BannerWrap {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* 隐藏所有工具栏按钮 */
+.PhotoSlider__toolbarLeft *,
+.PhotoSlider__toolbarRight * {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+/* 保留关闭按钮 */
+.PhotoSlider__CloseButton {
+  display: flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+}
+
+/* 强制隐藏所有可能的工具栏元素 */
+.PhotoSlider [class*="toolbar"],
+.PhotoSlider [class*="Toolbar"] {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
 }
 </style>

@@ -1081,12 +1081,13 @@
     <!-- AI分析配置面板 -->
     <Transition name="panel-fade" appear>
       <div
-        v-if="aiConfigPanelInitialized && showAiConfigPanel"
+        v-if="aiConfigPanelInitialized"
         class="ai-config-overlay"
+        :class="{ 'panel-hidden': !showAiConfigPanel }"
         @click.self="handleAiConfigPanelClose"
       >
         <Transition name="panel-scale" appear>
-          <div v-if="showAiConfigPanel" class="ai-config-container">
+          <div v-show="showAiConfigPanel" class="ai-config-container">
             <AiAnalysisConfigPanel
               ref="aiConfigPanelRef"
               :pet-info="currentPetInfo"
@@ -1109,10 +1110,12 @@
         <Transition name="panel-scale" appear>
           <div v-if="showAiAnalysisDialog" class="analysis-report-container">
             <ProfessionalAnalysisReport
+              ref="professionalAnalysisReportRef"
               :pet-info="currentPetInfo"
               :analysis-text="getAnalysisText(aiAnalysisResult)"
               :metadata="getAnalysisMetadata(aiAnalysisResult)"
               :statistics="aiAnalysisStatistics"
+              :prompt-data="aiAnalysisPromptData"
               :is-streaming="aiAnalyzing"
               :typing-speed="0"
               :saving-report="savingReport"
@@ -1360,6 +1363,7 @@ const showAiAnalysisDialog = ref(false);
 const showAiConfigPanel = ref(false);
 const showAnalysisHistoryManager = ref(false);
 const aiConfigPanelRef = ref();
+const professionalAnalysisReportRef = ref();
 const aiModelReady = ref(false);
 const savingReport = ref(false);
 // 跟踪是否从配置面板启动的分析，用于决定关闭报告面板时是否恢复配置面板
@@ -1368,6 +1372,8 @@ const analysisStartedFromConfig = ref(false);
 const lastAnalysisConfig = ref(null);
 // 跟踪配置面板是否已经初始化过，用于保持状态
 const aiConfigPanelInitialized = ref(false);
+// 保存prompt数据，用于在报告中查看
+const aiAnalysisPromptData = ref(null);
 
 // 上传状态管理
 const uploadState = ref({
@@ -2852,7 +2858,6 @@ const handleImageChange = (file: any, fileList: any[]) => {
         );
 
         if (isDuplicate) {
-          console.log(`文件 ${fileItem.raw.name} 已存在，跳过添加`);
           return;
         }
 
@@ -4037,20 +4042,36 @@ const handleOpenAiConfigPanel = () => {
 
 // 处理AI配置面板关闭
 const handleAiConfigPanelClose = () => {
+  console.log('用户主动关闭AI配置面板');
   showAiConfigPanel.value = false;
-  // 重置标志，因为用户主动关闭了配置面板
-  analysisStartedFromConfig.value = false;
+  // 只有在没有进行分析时才重置标志
+  // 如果正在分析或刚完成分析，保持标志以便后续恢复面板
+  if (!aiAnalyzing.value && !showAiAnalysisDialog.value) {
+    console.log('重置analysisStartedFromConfig标志');
+    analysisStartedFromConfig.value = false;
+  } else {
+    console.log('保持analysisStartedFromConfig标志，因为分析相关');
+  }
 };
 
 // 处理分析报告面板关闭
 const handleAnalysisReportClose = () => {
+  console.log('关闭分析报告面板，analysisStartedFromConfig:', analysisStartedFromConfig.value, 'aiAnalyzing:', aiAnalyzing.value);
+
   showAiAnalysisDialog.value = false;
+
   // 如果分析是从配置面板启动的且分析没有在进行中，恢复显示AI配置面板
+  // 配置面板会保持之前的配置状态，不会重置
   if (analysisStartedFromConfig.value && !aiAnalyzing.value) {
+    console.log('恢复显示AI配置面板');
     showAiConfigPanel.value = true;
+    // 只有在成功恢复配置面板后才重置标志
+    analysisStartedFromConfig.value = false;
+  } else {
+    console.log('不恢复AI配置面板，条件不满足');
+    // 如果不恢复配置面板，也要重置标志
+    analysisStartedFromConfig.value = false;
   }
-  // 重置标志
-  analysisStartedFromConfig.value = false;
 };
 
 // 处理重新生成分析报告
@@ -4069,7 +4090,7 @@ const handleRegenerateAnalysis = async () => {
     // 清空当前分析结果
     aiAnalysisResult.value = '';
     aiAnalysisMetadata.value = {};
-    aiAnalysisStatistics.value = [];
+    aiAnalysisStatistics.value = null;
 
     // 开始重新生成（保持在当前面板）
     aiAnalyzing.value = true;
@@ -4115,6 +4136,8 @@ const handleOpenHistory = () => {
 // 处理开始分析
 const handleStartAnalysis = async (configData: any) => {
   try {
+    console.log('开始AI分析，设置analysisStartedFromConfig为true');
+
     // 保存配置数据，用于重新生成
     lastAnalysisConfig.value = configData;
 
@@ -4157,8 +4180,15 @@ const handleStartAnalysis = async (configData: any) => {
       addDebugInfo('AI分析完成，显示结果', 'success');
     }
 
+    // 触发彩带动画 - 在真正分析完成时
+    if (professionalAnalysisReportRef.value) {
+      // 延迟一点让用户看到"AI分析完成!"消息
+      setTimeout(() => {
+        professionalAnalysisReportRef.value.triggerConfetti();
+      }, 1000);
+    }
+
   } catch (error) {
-    console.error('AI分析失败:', error);
     ElMessage.error(`AI分析失败: ${error.message}`);
 
     const addDebugInfo = aiConfigPanelRef.value?.addDebugInfo;
@@ -4166,24 +4196,23 @@ const handleStartAnalysis = async (configData: any) => {
       addDebugInfo(`AI分析失败: ${error.message}`, 'error');
     }
   } finally {
-    console.log('🔧 [调试] 设置 aiAnalyzing = false');
+    console.log('AI分析完成，设置aiAnalyzing为false');
     aiAnalyzing.value = false;
-    console.log('🔧 [调试] aiAnalyzing 当前值:', aiAnalyzing.value);
 
     // 使用 nextTick 确保状态更新
     await nextTick();
-    console.log('🔧 [调试] nextTick 后 aiAnalyzing 值:', aiAnalyzing.value);
 
     // 通知配置面板分析结束
     if (aiConfigPanelRef.value) {
       aiConfigPanelRef.value.setAnalyzing(false);
     }
+
+    console.log('分析结束后状态 - analysisStartedFromConfig:', analysisStartedFromConfig.value, 'aiAnalyzing:', aiAnalyzing.value);
   }
 };
 
 // 处理分析完成
 const handleAnalysisComplete = (result) => {
-  console.log('AI分析完成:', result);
   ElMessage.success('AI分析完成');
   // 可以在这里处理分析结果
 };
@@ -4208,28 +4237,25 @@ const performStreamingCloudExpenseAnalysis = async (configData: any, addDebugInf
       addDebugInfo(`使用${cloudConfig.provider}进行花费分析`, 'info');
     }
 
-    // 导入花费分析prompt生成器
-    const { PetAnalysisPromptGenerator } = await import('@/utils/petAnalysisPrompts');
-
-    // 生成花费分析prompt
-    const promptData = await PetAnalysisPromptGenerator.generateExpenseAnalysisPrompts(
-      currentPetInfo.value,
-      expenseRecords.value,
-      {
-        maxRecords: configData.optimizationConfig?.maxRecords || 100,
-        timeRangeMonths: configData.optimizationConfig?.timeRangeMonths || 12,
-        useFullData: configData.optimizationConfig?.dataMode === 'full',
-        showThinking: cloudConfig.provider === 'deepseek' && cloudConfig[cloudConfig.provider]?.showThinking
-      }
-    );
+    // 使用配置面板提供的prompt（支持用户修改）
+    const promptData = configData.promptPreview;
+    if (!promptData) {
+      throw new Error('请先生成Prompt预览');
+    }
 
     if (addDebugInfo) {
-      addDebugInfo(`使用专业花费分析prompt，系统prompt长度: ${promptData.systemPrompt?.length || 0}字符`, 'info');
+      addDebugInfo(`使用配置面板的prompt，系统prompt长度: ${promptData.systemPrompt?.length || 0}字符`, 'info');
       addDebugInfo(`用户prompt长度: ${promptData.userPrompt?.length || 0}字符`, 'info');
     }
 
-    // 保存统计数据
-    aiAnalysisStatistics.value = promptData.statistics;
+    // 保存统计数据和prompt数据
+    aiAnalysisStatistics.value = configData.dataPreview?.statistics || null;
+    aiAnalysisPromptData.value = {
+      systemPrompt: promptData.systemPrompt,
+      userPrompt: promptData.userPrompt
+    };
+
+
 
     // 构建消息数组
     const messages = [
@@ -4371,7 +4397,6 @@ const performStreamingCloudExpenseAnalysis = async (configData: any, addDebugInf
     }
 
   } catch (error) {
-    console.error('流式云端花费分析失败:', error);
     throw error;
   }
 };
@@ -4394,27 +4419,24 @@ const performWebLLMExpenseAnalysis = async (configData: any, addDebugInfo?: Func
       addDebugInfo(`使用模型: ${modelKey}`, 'info');
     }
 
-    // 导入花费分析prompt生成器
-    const { PetAnalysisPromptGenerator } = await import('@/utils/petAnalysisPrompts');
-
-    // 生成花费分析prompt
-    const promptData = await PetAnalysisPromptGenerator.generateExpenseAnalysisPrompts(
-      currentPetInfo.value,
-      expenseRecords.value,
-      {
-        maxRecords: configData.optimizationConfig?.maxRecords || 100,
-        timeRangeMonths: configData.optimizationConfig?.timeRangeMonths || 12,
-        useFullData: configData.optimizationConfig?.dataMode === 'full',
-        showThinking: false // WebLLM不支持思考过程
-      }
-    );
-
-    if (addDebugInfo) {
-      addDebugInfo(`生成花费分析prompt完成`, 'info');
+    // 使用配置面板提供的prompt（支持用户修改）
+    const promptData = configData.promptPreview;
+    if (!promptData) {
+      throw new Error('请先生成Prompt预览');
     }
 
-    // 保存统计数据
-    aiAnalysisStatistics.value = promptData.statistics;
+    if (addDebugInfo) {
+      addDebugInfo(`使用配置面板的prompt进行WebLLM分析`, 'info');
+    }
+
+    // 保存统计数据和prompt数据
+    aiAnalysisStatistics.value = configData.dataPreview?.statistics || null;
+    aiAnalysisPromptData.value = {
+      systemPrompt: promptData.systemPrompt,
+      userPrompt: promptData.userPrompt
+    };
+
+
 
     // 构建消息数组
     const messages = [
@@ -4471,7 +4493,6 @@ const performWebLLMExpenseAnalysis = async (configData: any, addDebugInfo?: Func
     }
 
   } catch (error) {
-    console.error('WebLLM花费分析失败:', error);
     throw error;
   }
 };
@@ -4486,12 +4507,10 @@ const openImportDialog = () => {
 };
 
 const handleExportSuccess = (result: any) => {
-  console.log('导出成功:', result);
   ElMessage.success(`导出成功！文件名: ${result.filename}`);
 };
 
 const handleImportSuccess = async (result: any) => {
-  console.log('导入成功:', result);
   ElMessage.success(`导入成功！共导入 ${result.recordCount} 条记录`);
 
   // 刷新数据
@@ -7463,6 +7482,15 @@ onBeforeUnmount(() => {
   align-items: center;
   z-index: 2000;
   backdrop-filter: blur(4px);
+  transition: all 0.3s ease;
+}
+
+/* 隐藏AI配置面板但保持组件实例 */
+.ai-config-overlay.panel-hidden {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  z-index: -1;
 }
 
 .ai-config-container {
@@ -7485,13 +7513,13 @@ onBeforeUnmount(() => {
   align-items: center;
   z-index: 2000;
   backdrop-filter: blur(4px);
+  padding: 20px;
+  overflow-y: auto;
 }
 
 .analysis-report-container {
   width: 90%;
   max-width: 1200px;
-  max-height: 90vh;
-  overflow: hidden;
 }
 
 /* AI历史记录面板 */
@@ -7544,7 +7572,11 @@ onBeforeUnmount(() => {
   .analysis-report-container,
   .analysis-history-container {
     width: 95%;
-    max-height: 95vh;
+  }
+
+  .analysis-report-panel {
+    padding: 10px;
+    align-items: center;
   }
 
   .ai-analysis-btn {

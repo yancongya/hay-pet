@@ -20,10 +20,12 @@ export class HybridAIService {
       // 初始化ModelFusion服务
       await modelFusionService.initialize();
       this.initialized = true;
-      console.log('混合AI服务初始化成功');
+      if (process.env.NODE_ENV === 'development') {
+        console.log('🔧 混合AI服务初始化成功');
+      }
       return true;
     } catch (error) {
-      console.error('混合AI服务初始化失败:', error);
+      console.error('❌ 混合AI服务初始化失败:', error.message);
       this.initialized = false;
       return false;
     }
@@ -53,22 +55,30 @@ export class HybridAIService {
     try {
       // 检查是否支持ModelFusion
       if (modelFusionService.isProviderSupported(provider)) {
-        console.log(`使用ModelFusion进行总结 (${provider})`);
+        if (process.env.NODE_ENV === 'development') {
+          console.log(`🔧 使用ModelFusion进行总结 (${provider})`);
+        }
         return await modelFusionService.summarize(text, options);
       } else {
-        console.log(`使用原有服务进行总结 (${provider})`);
+        if (process.env.NODE_ENV === 'development') {
+          console.log(`🔧 使用原有服务进行总结 (${provider})`);
+        }
         return await this.fallbackSummarize(text, options);
       }
     } catch (error) {
-      console.error(`${provider}总结失败，尝试回退:`, error);
-      
+      if (process.env.NODE_ENV === 'development') {
+        console.error(`❌ ${provider}总结失败，尝试回退:`, error.message);
+      }
+
       // 如果ModelFusion失败，尝试回退到原有服务
       if (modelFusionService.isProviderSupported(provider)) {
         try {
-          console.log('回退到原有服务');
+          if (process.env.NODE_ENV === 'development') {
+            console.log('🔄 回退到原有服务');
+          }
           return await this.fallbackSummarize(text, options);
         } catch (fallbackError) {
-          console.error('回退服务也失败:', fallbackError);
+          console.error('❌ 回退服务也失败:', fallbackError.message);
           throw new Error(`总结失败: ${error.message}`);
         }
       } else {
@@ -90,7 +100,7 @@ export class HybridAIService {
       const aiService = await AIServiceFactory.createService(provider, { [provider]: providerConfig });
 
       // 构建消息
-      const promptTemplate = options.template || cloudConfig.summaryPrompt || '请总结以下内容：\n\n{text}';
+      const promptTemplate = options.template || cloudConfig.summaryPrompt || '请对以下内容进行专业分析和总结，使用Markdown格式输出，重点突出关键信息和实用建议：\n\n{text}';
       const prompt = promptTemplate.replace('{text}', text);
       
       const messages = [
@@ -112,7 +122,7 @@ export class HybridAIService {
         throw new Error('AI返回结果为空');
       }
     } catch (error) {
-      console.error('回退总结失败:', error);
+      console.error('❌ 回退总结失败:', error.message);
       throw new Error(`回退总结失败: ${error.message}`);
     }
   }
@@ -142,7 +152,9 @@ export class HybridAIService {
         const summary = await this.summarize(text, options);
         results.push(summary);
       } catch (error) {
-        console.error(`批量总结失败:`, error);
+        if (process.env.NODE_ENV === 'development') {
+          console.error(`❌ 批量总结失败:`, error.message);
+        }
         results.push(`总结失败: ${error.message}`);
       }
     }

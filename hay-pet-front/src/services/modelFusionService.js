@@ -17,13 +17,15 @@ export class ModelFusionService {
     try {
       // 动态导入ModelFusion
       this.modelfusion = await import('modelfusion');
-      console.log('ModelFusion导入成功:', Object.keys(this.modelfusion));
 
       this.initialized = true;
-      console.log('ModelFusion服务初始化成功');
+      // 只在开发环境输出详细日志
+      if (process.env.NODE_ENV === 'development') {
+        console.log('🔧 ModelFusion服务初始化成功');
+      }
       return true;
     } catch (error) {
-      console.error('ModelFusion服务初始化失败:', error);
+      console.error('❌ ModelFusion服务初始化失败:', error);
       this.initialized = false;
       return false;
     }
@@ -69,7 +71,7 @@ export class ModelFusionService {
       this.models.set(provider, model);
       return model;
     } catch (error) {
-      console.error(`初始化${provider}模型失败:`, error);
+      console.error(`❌ 初始化${provider}模型失败:`, error.message);
       throw error;
     }
   }
@@ -131,17 +133,20 @@ export class ModelFusionService {
       
       return result;
     } catch (error) {
-      console.error('AI总结失败:', error);
-      
+      // 只在开发环境输出详细错误日志
+      if (process.env.NODE_ENV === 'development') {
+        console.error('❌ AI总结失败:', error);
+      }
+
       // 如果是API Key相关错误，提供更友好的错误信息
       if (error.message.includes('API key') || error.message.includes('401')) {
         throw new Error('API Key无效或已过期，请检查配置');
       }
-      
+
       if (error.message.includes('quota') || error.message.includes('limit')) {
         throw new Error('API配额不足，请检查账户余额');
       }
-      
+
       throw new Error(`AI总结失败: ${error.message}`);
     }
   }
@@ -160,7 +165,9 @@ export class ModelFusionService {
         const summary = await this.summarize(text, options);
         results.push(summary);
       } catch (error) {
-        console.error(`批量总结失败 (文本: ${text.substring(0, 50)}...):`, error);
+        if (process.env.NODE_ENV === 'development') {
+          console.error(`❌ 批量总结失败 (文本: ${text.substring(0, 50)}...):`, error.message);
+        }
         results.push(`总结失败: ${error.message}`);
       }
     }

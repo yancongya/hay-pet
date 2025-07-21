@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🎉 彩带动画测试</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Helvetica, Arial, sans-serif;
+            padding: 40px;
+            text-align: center;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            margin: 0;
+            color: white;
+        }
+        
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 40px;
+            border-radius: 20px;
+            backdrop-filter: blur(10px);
+        }
+        
+        h1 {
+            font-size: 2.5em;
+            margin-bottom: 30px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        .btn {
+            background: #ff6b6b;
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            font-size: 18px;
+            border-radius: 50px;
+            cursor: pointer;
+            margin: 10px;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+        
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+        }
+        
+        .btn.success { background: #51cf66; }
+        .btn.warning { background: #ffd43b; color: #333; }
+        .btn.info { background: #74c0fc; }
+        
+        .description {
+            margin: 30px 0;
+            font-size: 16px;
+            line-height: 1.6;
+            opacity: 0.9;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎉 彩带动画测试</h1>
+        
+        <div class="description">
+            点击下面的按钮测试不同的彩带爆开效果！<br>
+            这些效果将在AI分析完成后自动触发。
+        </div>
+        
+        <button class="btn" onclick="basicConfetti()">🎊 基础彩带</button>
+        <button class="btn success" onclick="sideConfetti()">🎆 左右爆开</button>
+        <button class="btn warning" onclick="rainbowConfetti()">🌈 彩虹彩带</button>
+        <button class="btn info" onclick="fullSequence()">✨ 完整序列</button>
+        
+        <div class="description" style="margin-top: 40px;">
+            <strong>完整序列</strong>包含：<br>
+            基础爆开 → 左右爆开 → 彩虹彩带 → 额外小爆炸
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <script>
+        // 基础彩带效果
+        function basicConfetti() {
+            confetti({
+                particleCount: 100,
+                spread: 70,
+                origin: { y: 0.6 }
+            });
+        }
+
+        // 左右两侧爆开效果
+        function sideConfetti() {
+            confetti({
+                particleCount: 50,
+                angle: 60,
+                spread: 55,
+                origin: { x: 0, y: 0.8 }
+            });
+            confetti({
+                particleCount: 50,
+                angle: 120,
+                spread: 55,
+                origin: { x: 1, y: 0.8 }
+            });
+        }
+
+        // 彩虹色彩带
+        function rainbowConfetti() {
+            const colors = ['#ff0000', '#ff8000', '#ffff00', '#80ff00', '#00ff00', '#00ff80', '#00ffff', '#0080ff', '#0000ff', '#8000ff', '#ff00ff', '#ff0080'];
+            confetti({
+                particleCount: 80,
+                spread: 60,
+                origin: { y: 0.7 },
+                colors: colors
+            });
+        }
+
+        // 完整动画序列
+        function fullSequence() {
+            // 基础彩带
+            basicConfetti();
+            
+            // 左右爆开
+            setTimeout(() => {
+                sideConfetti();
+            }, 200);
+            
+            // 彩虹彩带
+            setTimeout(() => {
+                rainbowConfetti();
+            }, 400);
+            
+            // 额外的小爆炸效果
+            setTimeout(() => {
+                confetti({
+                    particleCount: 30,
+                    spread: 40,
+                    origin: { x: 0.3, y: 0.5 }
+                });
+            }, 600);
+            
+            setTimeout(() => {
+                confetti({
+                    particleCount: 30,
+                    spread: 40,
+                    origin: { x: 0.7, y: 0.5 }
+                });
+            }, 800);
+        }
+
+        // 页面加载完成后的欢迎动画
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                basicConfetti();
+            }, 500);
+        });
+    </script>
+</body>
+</html>

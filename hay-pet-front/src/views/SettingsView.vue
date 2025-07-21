@@ -784,6 +784,38 @@
                     </div>
                   </div>
                 </div>
+
+                <!-- 智谱AI模型选择 -->
+                <div class="setting-item">
+                  <div class="setting-left">
+                    <el-icon class="setting-icon"><Box /></el-icon>
+                    <div class="setting-title">模型选择</div>
+                    <div class="setting-description">选择智谱AI模型</div>
+                  </div>
+                  <div class="setting-right">
+                    <el-select
+                      v-model="settings.aiConfig.cloud.zhipu.model"
+                      size="small"
+                      style="width: 200px"
+                      @change="saveSettings"
+                      :disabled="settings.aiConfig.cloud.provider !== 'zhipu'"
+                    >
+                      <el-option
+                        v-for="model in getAvailableModels('zhipu')"
+                        :key="model.value"
+                        :value="model.value"
+                        :label="model.label"
+                      >
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                          <span>{{ model.label }}</span>
+                          <el-tag v-if="model.description" size="small" type="info" style="margin-left: 8px;">
+                            {{ model.description }}
+                          </el-tag>
+                        </div>
+                      </el-option>
+                    </el-select>
+                  </div>
+                </div>
               </div>
 
               <!-- 通义千问配置 -->
@@ -871,6 +903,38 @@
                         清除缓存
                       </el-button>
                     </div>
+                  </div>
+                </div>
+
+                <!-- 通义千问模型选择 -->
+                <div class="setting-item">
+                  <div class="setting-left">
+                    <el-icon class="setting-icon"><Box /></el-icon>
+                    <div class="setting-title">模型选择</div>
+                    <div class="setting-description">选择通义千问模型</div>
+                  </div>
+                  <div class="setting-right">
+                    <el-select
+                      v-model="settings.aiConfig.cloud.tongyi.model"
+                      size="small"
+                      style="width: 200px"
+                      @change="saveSettings"
+                      :disabled="settings.aiConfig.cloud.provider !== 'tongyi'"
+                    >
+                      <el-option
+                        v-for="model in getAvailableModels('tongyi')"
+                        :key="model.value"
+                        :value="model.value"
+                        :label="model.label"
+                      >
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                          <span>{{ model.label }}</span>
+                          <el-tag v-if="model.description" size="small" type="info" style="margin-left: 8px;">
+                            {{ model.description }}
+                          </el-tag>
+                        </div>
+                      </el-option>
+                    </el-select>
                   </div>
                 </div>
 
@@ -967,6 +1031,38 @@
                         清除缓存
                       </el-button>
                     </div>
+                  </div>
+                </div>
+
+                <!-- 火山方舟模型选择 -->
+                <div class="setting-item">
+                  <div class="setting-left">
+                    <el-icon class="setting-icon"><Box /></el-icon>
+                    <div class="setting-title">模型选择</div>
+                    <div class="setting-description">选择火山方舟模型（参考）</div>
+                  </div>
+                  <div class="setting-right">
+                    <el-select
+                      v-model="settings.aiConfig.cloud.volcengine.model"
+                      size="small"
+                      style="width: 200px"
+                      @change="saveSettings"
+                      :disabled="settings.aiConfig.cloud.provider !== 'volcengine'"
+                    >
+                      <el-option
+                        v-for="model in getAvailableModels('volcengine')"
+                        :key="model.value"
+                        :value="model.value"
+                        :label="model.label"
+                      >
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                          <span>{{ model.label }}</span>
+                          <el-tag v-if="model.description" size="small" type="info" style="margin-left: 8px;">
+                            {{ model.description }}
+                          </el-tag>
+                        </div>
+                      </el-option>
+                    </el-select>
                   </div>
                 </div>
 
@@ -1086,18 +1182,55 @@
                   </div>
                 </div>
 
+                <!-- DeepSeek模型选择 -->
+                <div class="setting-item">
+                  <div class="setting-left">
+                    <el-icon class="setting-icon"><Box /></el-icon>
+                    <div class="setting-title">模型选择</div>
+                    <div class="setting-description">选择DeepSeek AI模型</div>
+                  </div>
+                  <div class="setting-right">
+                    <el-select
+                      v-model="settings.aiConfig.cloud.deepseek.model"
+                      size="small"
+                      style="width: 200px"
+                      @change="saveSettings"
+                      :disabled="settings.aiConfig.cloud.provider !== 'deepseek'"
+                    >
+                      <el-option
+                        v-for="model in getAvailableModels('deepseek')"
+                        :key="model.value"
+                        :value="model.value"
+                        :label="model.label"
+                      >
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                          <span>{{ model.label }}</span>
+                          <el-tag v-if="model.description" size="small" type="info" style="margin-left: 8px;">
+                            {{ model.description }}
+                          </el-tag>
+                        </div>
+                      </el-option>
+                    </el-select>
+                  </div>
+                </div>
+
                 <!-- DeepSeek思考过程开关 -->
                 <div class="setting-item">
                   <div class="setting-left">
                     <el-icon class="setting-icon"><View /></el-icon>
                     <div class="setting-title">显示思考过程</div>
-                    <div class="setting-description">显示DeepSeek模型的推理步骤和思考过程</div>
+                    <div class="setting-description">
+                      {{ isDeepSeekThinkingSupported ?
+                        '显示DeepSeek-Reasoner模型的推理步骤和思考过程' :
+                        '开启后将自动切换到DeepSeek-Reasoner模型以支持思考过程'
+                      }}
+                    </div>
                   </div>
                   <div class="setting-right">
                     <el-switch
                       v-model="settings.aiConfig.cloud.deepseek.showThinking"
-                      @change="saveSettings"
-                      :disabled="settings.aiConfig.cloud.provider !== 'deepseek'"
+                      @change="handleThinkingSwitchChange"
+                      :disabled="isThinkingSwitchDisabled"
                     />
                   </div>
                 </div>
@@ -1110,6 +1243,9 @@
 
           </div>
         </el-card>
+
+        <!-- 存储配置卡片 -->
+        <StorageSettings />
 
       </div>
 
@@ -1205,6 +1341,7 @@ import {
 } from '@/utils/settings';
 import { apiKeyStorage } from '@/utils/apiKeyStorage';
 import DashboardBlockManager from '@/components/settings/DashboardBlockManager.vue';
+import StorageSettings from '@/components/settings/StorageSettings.vue';
 
 
 const supabase = inject('supabase');
@@ -1309,6 +1446,11 @@ const onProviderChange = (newProvider) => {
   updateProviderHistory(newProvider);
   // 保存设置
   saveSettings();
+};
+
+// 获取可用模型列表
+const getAvailableModels = (providerKey) => {
+  return settings.aiConfig?.supportedModels?.[providerKey] || [];
 };
 
 // 删除当前模型
@@ -2017,6 +2159,17 @@ const cachedModelsCount = computed(() => {
 
 const userEmail = computed(() => user.value?.email || '未登录');
 
+// 计算当前DeepSeek模型是否支持思考功能
+const isDeepSeekThinkingSupported = computed(() => {
+  const currentModel = settings.aiConfig?.cloud?.deepseek?.model;
+  return currentModel === 'deepseek-reasoner';
+});
+
+// 计算思考过程开关是否应该禁用（只有在非DeepSeek提供商时才禁用）
+const isThinkingSwitchDisabled = computed(() => {
+  return settings.aiConfig.cloud.provider !== 'deepseek';
+});
+
 // 体重单位选项
 const weightUnits = ref([
   { value: 'g', label: '克 (g)' },
@@ -2494,27 +2647,107 @@ const showApiKeyStatus = () => {
   });
 };
 
+// 初始化DeepSeek思考过程状态
+const initializeDeepSeekThinkingState = async () => {
+  if (settings.aiConfig.cloud.provider === 'deepseek') {
+    const currentModel = settings.aiConfig.cloud.deepseek.model;
+    const currentThinking = settings.aiConfig.cloud.deepseek.showThinking;
+
+    if (currentModel === 'deepseek-reasoner') {
+      // reasoner模型应该默认开启思考过程
+      if (!currentThinking) {
+        settings.aiConfig.cloud.deepseek.showThinking = true;
+        await saveSettings();
+      }
+    } else {
+      // 其他模型应该默认关闭思考过程
+      if (currentThinking) {
+        settings.aiConfig.cloud.deepseek.showThinking = false;
+        await saveSettings();
+      }
+    }
+  }
+};
+
+// 处理思考过程开关变化
+const handleThinkingSwitchChange = async (value) => {
+  // 如果是关闭思考过程，直接保存
+  if (!value) {
+    await saveSettings();
+    return;
+  }
+
+  // 如果是开启思考过程，检查当前模型是否支持
+  if (!isDeepSeekThinkingSupported.value) {
+    // 当前模型不支持，自动切换到reasoner模型
+    try {
+      await ElMessageBox.confirm(
+        '思考过程功能需要使用DeepSeek-Reasoner模型。确认开启后将自动切换模型。',
+        '开启思考过程',
+        {
+          confirmButtonText: '确认开启',
+          cancelButtonText: '取消',
+          type: 'info',
+          center: true
+        }
+      );
+
+      // 用户确认，切换模型并开启思考过程
+      settings.aiConfig.cloud.deepseek.model = 'deepseek-reasoner';
+      settings.aiConfig.cloud.deepseek.showThinking = true;
+      await saveSettings();
+
+      ElMessage.success('已切换到DeepSeek-Reasoner模型并启用思考过程');
+    } catch (error) {
+      // 用户取消，恢复开关状态
+      settings.aiConfig.cloud.deepseek.showThinking = false;
+    }
+  } else {
+    // 当前模型支持思考过程，直接保存
+    await saveSettings();
+    ElMessage.success('思考过程显示已开启');
+  }
+};
+
 // 测试AI配置
 const testAiConfig = async () => {
   testingAiConfig.value = true;
 
   try {
+    // 导入测试日志工具
+    const { createTestLogger } = await import('@/utils/testLogger');
+    const logger = createTestLogger('AI配置测试');
+
+    logger.start('开始测试AI配置');
+
     // 动态导入混合AI服务
     const { hybridAIService } = await import('@/services/hybridAiService');
+
+    logger.step('正在测试API连接');
 
     // 测试当前配置
     const result = await hybridAIService.testCurrentConfig();
 
     if (result.success) {
-      ElMessage.success(`配置测试成功！使用${result.provider.service} (${result.provider.provider})`);
+      logger.success('API测试成功', {
+        provider: result.provider.provider,
+        service: result.provider.service
+      });
+      ElMessage.success(`✅ 配置测试成功！使用${result.provider.service} (${result.provider.provider})`);
     } else {
-      ElMessage.error(`配置测试失败: ${result.error}`);
+      logger.error('API测试失败', result.error);
+      ElMessage.error(`❌ 配置测试失败: ${result.error}`);
     }
   } catch (error) {
-    console.error('测试AI配置失败:', error);
-    ElMessage.error(`测试失败: ${error.message}`);
+    const { createTestLogger } = await import('@/utils/testLogger');
+    const logger = createTestLogger('AI配置测试');
+    logger.error('测试AI配置失败', error);
+    ElMessage.error(`❌ 测试失败: ${error.message}`);
   } finally {
     testingAiConfig.value = false;
+    const { createTestLogger } = await import('@/utils/testLogger');
+    const logger = createTestLogger('AI配置测试');
+    logger.finish();
   }
 };
 
@@ -2523,6 +2756,27 @@ watch(() => settings.aiConfig.webllm.model, async (newModel) => {
   if (settings.aiConfig.mode === 'webllm' && newModel) {
     console.log('模型选择变化:', newModel);
     await checkModelStatus();
+  }
+});
+
+// 监听DeepSeek模型变化，自动调整思考过程开关
+watch(() => settings.aiConfig.cloud.deepseek.model, async (newModel) => {
+  if (settings.aiConfig.cloud.provider === 'deepseek') {
+    if (newModel === 'deepseek-reasoner') {
+      // 切换到reasoner模型时，自动开启思考过程
+      if (!settings.aiConfig.cloud.deepseek.showThinking) {
+        settings.aiConfig.cloud.deepseek.showThinking = true;
+        await saveSettings();
+        ElMessage.success('已自动开启思考过程显示（DeepSeek-Reasoner模型默认支持）');
+      }
+    } else {
+      // 切换到其他模型时，自动关闭思考过程
+      if (settings.aiConfig.cloud.deepseek.showThinking) {
+        settings.aiConfig.cloud.deepseek.showThinking = false;
+        await saveSettings();
+        ElMessage.info('已自动关闭思考过程显示（当前模型不支持）');
+      }
+    }
   }
 });
 
@@ -2560,6 +2814,9 @@ onMounted(() => {
 
           // 加载API Key状态
           refreshApiKeyStatus();
+
+          // 初始化DeepSeek思考过程状态
+          await initializeDeepSeekThinkingState();
 
           // AI配置加载完成
           aiConfigLoading.value = false;

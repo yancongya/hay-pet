@@ -31,7 +31,7 @@
 </template>
 
 <script setup>
-import { ref, computed, nextTick, watch, onMounted } from 'vue';
+import { ref, computed, nextTick, watch, onMounted, onUnmounted } from 'vue';
 import { ElMessage } from 'element-plus';
 import MarkdownIt from 'markdown-it';
 
@@ -80,10 +80,33 @@ const initMarkdownRenderer = () => {
       typographer: true, // 启用排版功能
       breaks: true       // 将换行符转换为<br>
     });
+
+    // 确保表格插件已启用（markdown-it默认包含）
+    console.log('StreamingMarkdown - 渲染器初始化成功');
   } catch (error) {
     console.error('StreamingMarkdown - 渲染器初始化失败:', error);
     markdownRenderer = null;
   }
+};
+
+// 预处理Markdown内容，优化AI生成的格式
+const preprocessMarkdown = (text) => {
+  if (!text) return text;
+
+  // 处理AI可能生成的伪图表代码块，转换为更好的格式
+  let processed = text;
+
+  // 将包含数据的代码块转换为列表或表格
+  processed = processed.replace(/```\s*\n([^`]*(?:占比|百分比|¥|\%)[^`]*)\n```/g, (match, content) => {
+    // 如果代码块包含数据信息，转换为列表
+    const lines = content.trim().split('\n');
+    if (lines.length > 1) {
+      return lines.map(line => line.trim() ? `- ${line.trim()}` : '').filter(Boolean).join('\n');
+    }
+    return content;
+  });
+
+  return processed;
 };
 
 // 计算属性 - 渲染后的Markdown
@@ -97,7 +120,9 @@ const renderedMarkdown = computed(() => {
   // 尝试使用markdown渲染器
   if (markdownRenderer) {
     try {
-      return markdownRenderer.render(displayText.value);
+      // 预处理内容
+      const processedText = preprocessMarkdown(displayText.value);
+      return markdownRenderer.render(processedText);
     } catch (error) {
       console.error('Markdown渲染错误:', error);
       // 渲染失败，显示原始内容
@@ -191,6 +216,9 @@ watch(() => props.initialText, (newText, oldText) => {
   // 因为流式数据本身就是逐步到达的
   if (props.typingSpeed === 0) {
     displayText.value = newText;
+
+    // 不在这里触发complete事件，因为这是流式内容更新
+    // complete事件应该由父组件在确认分析真正完成时触发
   } else {
     // 如果设置了打字速度，则使用逐字显示
     if (newText.length > displayText.value.length) {
@@ -198,6 +226,17 @@ watch(() => props.initialText, (newText, oldText) => {
       addTextChunk(newChunk);
     } else if (newText !== displayText.value) {
       displayText.value = newText;
+
+      // 触发complete事件 - 同样检查是否是完整内容
+      const isCompleteContent = newText.length > 300 &&
+                               (newText.includes('分析') || newText.includes('建议') || newText.includes('总结') ||
+                                newText.includes('##') || newText.includes('**') || newText.includes('•'));
+
+      if (isCompleteContent) {
+        setTimeout(() => {
+          emit('complete', newText);
+        }, 1000);
+      }
     }
   }
 }, { immediate: true });
@@ -225,6 +264,15 @@ defineExpose({
 </script>
 
 <style scoped>
+/* 自定义字体定义 */
+@font-face {
+  font-family: 'YouSheYuFeiTeJianKangTi';
+  src: url('/YouSheYuFeiTeJianKangTi-2.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
 .streaming-markdown {
   width: 100%;
 }
@@ -234,42 +282,92 @@ defineExpose({
   background: #fff;
   border-radius: 8px;
   border: 1px solid #e9ecef;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'YouSheYuFeiTeJianKangTi', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   line-height: 1.6;
   word-wrap: break-word;
 }
 
-/* Markdown样式 - 医疗报告风格 */
-.markdown-content :deep(h1) {
-  color: #2c3e50;
+/* Markdown样式 - 彩色可爱风格 */
+.markdown-content :deep(h1),
+.markdown-content :deep(h1) * {
+  color: #e74c3c !important;
   font-size: 24px;
   font-weight: 600;
   margin: 24px 0 16px 0;
   padding-bottom: 8px;
-  border-bottom: 2px solid #3498db;
+  border-bottom: 3px solid #e74c3c;
+  text-shadow: 0 1px 2px rgba(231, 76, 60, 0.3);
+  background: none !important;
+  -webkit-background-clip: unset !important;
+  -webkit-text-fill-color: #e74c3c !important;
+  background-clip: unset !important;
 }
 
-.markdown-content :deep(h2) {
-  color: #34495e;
+.markdown-content :deep(h2),
+.markdown-content :deep(h2) * {
+  color: #3498db !important;
   font-size: 20px;
   font-weight: 600;
   margin: 20px 0 12px 0;
   padding-left: 12px;
   border-left: 4px solid #3498db;
+  text-shadow: 0 1px 2px rgba(52, 152, 219, 0.3);
+  background: none !important;
+  -webkit-background-clip: unset !important;
+  -webkit-text-fill-color: #3498db !important;
+  background-clip: unset !important;
 }
 
-.markdown-content :deep(h3) {
-  color: #34495e;
+.markdown-content :deep(h3),
+.markdown-content :deep(h3) * {
+  color: #27ae60 !important;
   font-size: 18px;
   font-weight: 600;
   margin: 16px 0 8px 0;
+  text-shadow: 0 1px 2px rgba(39, 174, 96, 0.3);
+  background: none !important;
+  -webkit-background-clip: unset !important;
+  -webkit-text-fill-color: #27ae60 !important;
+  background-clip: unset !important;
 }
 
-.markdown-content :deep(h4) {
-  color: #34495e;
+.markdown-content :deep(h4),
+.markdown-content :deep(h4) * {
+  color: #9b59b6 !important;
   font-size: 16px;
   font-weight: 600;
   margin: 12px 0 6px 0;
+  text-shadow: 0 1px 2px rgba(155, 89, 182, 0.3);
+  background: none !important;
+  -webkit-background-clip: unset !important;
+  -webkit-text-fill-color: #9b59b6 !important;
+  background-clip: unset !important;
+}
+
+.markdown-content :deep(h5),
+.markdown-content :deep(h5) * {
+  color: #f39c12 !important;
+  font-size: 15px;
+  font-weight: 600;
+  margin: 10px 0 6px 0;
+  text-shadow: 0 1px 2px rgba(243, 156, 18, 0.3);
+  background: none !important;
+  -webkit-background-clip: unset !important;
+  -webkit-text-fill-color: #f39c12 !important;
+  background-clip: unset !important;
+}
+
+.markdown-content :deep(h6),
+.markdown-content :deep(h6) * {
+  color: #e67e22 !important;
+  font-size: 14px;
+  font-weight: 600;
+  margin: 8px 0 4px 0;
+  text-shadow: 0 1px 2px rgba(230, 126, 34, 0.3);
+  background: none !important;
+  -webkit-background-clip: unset !important;
+  -webkit-text-fill-color: #e67e22 !important;
+  background-clip: unset !important;
 }
 
 .markdown-content :deep(p) {
@@ -289,13 +387,48 @@ defineExpose({
 }
 
 .markdown-content :deep(strong) {
-  color: #e74c3c;
+  color: #e74c3c !important;
   font-weight: 600;
+  text-shadow: 0 1px 1px rgba(231, 76, 60, 0.2);
+  background: none !important;
+  -webkit-background-clip: unset !important;
+  -webkit-text-fill-color: #e74c3c !important;
+  background-clip: unset !important;
 }
 
 .markdown-content :deep(em) {
-  color: #8e44ad;
+  color: #8e44ad !important;
   font-style: italic;
+  text-shadow: 0 1px 1px rgba(142, 68, 173, 0.2);
+  background: none !important;
+  -webkit-background-clip: unset !important;
+  -webkit-text-fill-color: #8e44ad !important;
+  background-clip: unset !important;
+}
+
+/* 新增格式支持 */
+.markdown-content :deep(u) {
+  color: #16a085;
+  text-decoration: underline;
+  text-decoration-color: #16a085;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 2px;
+}
+
+.markdown-content :deep(del),
+.markdown-content :deep(s) {
+  color: #95a5a6;
+  text-decoration: line-through;
+  text-decoration-color: #e74c3c;
+  text-decoration-thickness: 2px;
+}
+
+.markdown-content :deep(mark) {
+  background: linear-gradient(135deg, #f1c40f, #f39c12);
+  color: #2c3e50;
+  padding: 2px 4px;
+  border-radius: 3px;
+  font-weight: 500;
 }
 
 .markdown-content :deep(code) {
