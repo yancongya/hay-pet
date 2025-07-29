@@ -121,6 +121,8 @@
 import { ref, inject, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, View, Delete, ArrowLeft, ArrowRight } from '@element-plus/icons-vue'
+import { uploadFile } from '@/utils/structuredStorageHelper.js'
+import { globalSettings } from '@/utils/settings.js'
 
 const props = defineProps({
   visible: {
@@ -230,49 +232,42 @@ const uploadPhotos = async () => {
     
     const uploadPromises = uploadFileList.value.map(async (fileItem) => {
       const file = fileItem.raw
-      const fileExt = file.name.split('.').pop()
-      const fileName = `${user.id}/${props.pet.id}/${Date.now()}_${Math.random().toString(36).substr(2, 9)}.${fileExt}`
-      
 
-      
-      // 上传到存储，明确指定Content-Type
-      const { data: uploadData, error: uploadError } = await supabase.storage
-        .from('pet-media')
-        .upload(fileName, file, {
-          contentType: file.type,
-          cacheControl: '3600',
-          upsert: false
-        })
-      
-      if (uploadError) {
-        throw new Error(`上传失败: ${uploadError.message}`)
-      }
-      
-      // 获取公开URL
-      const { data: { publicUrl } } = supabase.storage
-        .from('pet-media')
-        .getPublicUrl(fileName)
-      
-      // 保存照片记录到数据库
+      // 使用统一的上传接口
+      const uploadResult = await uploadFile(file, {
+        petID: props.pet.id,
+        petName: props.pet.name,
+        dataTable: 'photos', // 相册图片
+        userId: user.id,
+        onProgress: (progress) => {
+          console.log(`上传进度: ${progress}%`)
+        }
+      })
+
+      // 保存照片记录到数据库，包含新的存储相关字段
       const photoData = {
         pet_id: props.pet.id,
-        url: publicUrl,
+        url: uploadResult.url,
         name: file.name,
         size: file.size,
         type: file.type,
-        storage_path: fileName,
+        storage_path: uploadResult.path,
+        storage_type: uploadResult.storage_type || uploadResult.strategy,
+        file_id: uploadResult.fileId,
+        migration_status: 'completed',
+        migrated_at: new Date().toISOString(),
         created_at: new Date().toISOString()
       }
-      
+
       const { data, error } = await supabase
         .from('photos')
         .insert([photoData])
         .select()
-      
+
       if (error) {
         throw error
       }
-      
+
       return data[0]
     })
     
@@ -296,25 +291,28 @@ const deletePhoto = async (photo) => {
     await ElMessageBox.confirm('确定要删除这张照片吗？', '确认删除', {
       type: 'warning'
     })
-    
-    // 从存储中删除文件
-    await supabase.storage
-      .from('pet-media')
-      .remove([photo.storage_path])
-    
+
+    // 使用StorageManager删除文件
+    try {
+      const storageType = photo.storage_type || 'supabase'
+      await storageManager.delete(photo.storage_path, storageType)
+    } catch (storageError) {
+      console.warn('存储文件删除失败，继续删除数据库记录:', storageError)
+    }
+
     // 从数据库中删除记录
     const { error } = await supabase
       .from('photos')
       .delete()
       .eq('id', photo.id)
-    
+
     if (error) {
       throw error
     }
-    
+
     ElMessage.success('照片删除成功')
     await loadPhotos()
-    
+
   } catch (error) {
     if (error !== 'cancel') {
       console.error('删除照片失败:', error)

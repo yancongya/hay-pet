@@ -1383,6 +1383,7 @@ import 'vue-waterfall-plugin-next/dist/style.css';
 import { PhotoProvider, PhotoConsumer } from 'vue3-photo-preview';
 import 'vue3-photo-preview/dist/index.css';
 import EXIF from 'exif-js';
+import { compatibilityAdapter } from '@/services/storage/CompatibilityAdapter.js';
 
 // 错误处理
 const handlePhotoError = (error) => {

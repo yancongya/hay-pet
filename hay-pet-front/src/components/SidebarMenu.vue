@@ -90,6 +90,12 @@
         <span class="nav-text">花费记录</span>
       </router-link>
       
+      <!-- 迁移管理已整合到设置页面中 -->
+      <!-- <router-link to="/migration" class="nav-item" active-class="active">
+        <el-icon class="nav-icon"><IconUpload /></el-icon>
+        <span class="nav-text">迁移管理</span>
+      </router-link> -->
+
       <router-link to="/settings" class="nav-item" active-class="active">
         <el-icon class="nav-icon"><IconSetting /></el-icon>
         <span class="nav-text">设置</span>
@@ -151,6 +157,7 @@ import {
   Clock as IconAlarmClock,
   TrendCharts as IconScaleToOriginal,
   Money as IconMoney,
+  Upload as IconUpload,
   Setting as IconSetting
 } from '@element-plus/icons-vue'
 
@@ -187,6 +194,7 @@ export default {
     IconAlarmClock,
     IconScaleToOriginal,
     IconMoney,
+    IconUpload,
     IconSetting
   },
   setup(props, { emit }) {
@@ -384,6 +392,7 @@ export default {
       IconAlarmClock,
       IconScaleToOriginal,
       IconMoney,
+      IconUpload,
       IconSetting
     }
   }

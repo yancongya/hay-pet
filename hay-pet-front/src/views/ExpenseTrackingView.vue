@@ -1202,6 +1202,7 @@ import { globalSettings } from '@/utils/settings';
 import { useRouter } from 'vue-router';
 import { PhotoProvider, PhotoConsumer } from 'vue3-photo-preview';
 import 'vue3-photo-preview/dist/index.css';
+import { storageManager } from '@/services/storage/StorageManager.js';
 
 // 注册ECharts组件
 use([
@@ -2967,35 +2968,26 @@ const removeQuickImage = (index?: number) => {
   }
 };
 
-// 上传单张图片到Supabase存储
+// 上传单张图片使用StorageManager
 const uploadSingleImageToSupabase = async (file: File, userId: string) => {
   if (!file) return null;
 
   try {
-    const fileExt = file.name.split('.').pop();
-    const fileName = `${userId}/expense-images/${Date.now()}_${Math.random().toString(36).substr(2, 9)}.${fileExt}`;
+    // 使用StorageManager上传文件
+    const uploadOptions = {
+      userId: userId,
+      prefix: 'expense-images',
+      // 根据全局设置选择存储策略
+      strategy: globalSettings?.storage?.provider || 'supabase'
+    };
 
-    // 上传到存储
-    const { data: uploadData, error: uploadError } = await supabase.storage
-      .from('pet-media')
-      .upload(fileName, file, {
-        contentType: file.type,
-        cacheControl: '3600',
-        upsert: false
-      });
-
-    if (uploadError) {
-      throw new Error(`图片上传失败: ${uploadError.message}`);
-    }
-
-    // 获取公开URL
-    const { data: { publicUrl } } = supabase.storage
-      .from('pet-media')
-      .getPublicUrl(fileName);
+    const uploadResult = await storageManager.upload(file, uploadOptions);
 
     return {
-      url: publicUrl,
-      path: fileName
+      url: uploadResult.url,
+      path: uploadResult.path,
+      storage_type: uploadResult.storage_type || uploadResult.strategy,
+      file_id: uploadResult.fileId
     };
   } catch (error) {
     console.error('图片上传失败:', error);

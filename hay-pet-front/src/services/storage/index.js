@@ -1,10 +1,9 @@
 /**
  * 存储服务初始化
- * 统一导出存储相关的类和实例
+ * 统一使用123云盘作为存储后端
  */
 
 import { storageManager } from './StorageManager.js'
-import SupabaseStorage from './SupabaseStorage.js'
 import CloudPan123Storage from './CloudPan123Storage.js'
 import { globalSettings } from '@/utils/settings.js'
 
@@ -12,39 +11,28 @@ import { globalSettings } from '@/utils/settings.js'
 export { storageManager }
 
 // 存储策略类
-export { SupabaseStorage, CloudPan123Storage }
+export { CloudPan123Storage }
 
 /**
  * 初始化存储管理器
- * @param {Object} supabaseClient Supabase客户端实例
+ * 统一使用123云盘作为存储后端
  */
-export const initializeStorageManager = (supabaseClient) => {
+export const initializeStorageManager = () => {
   try {
-    // 注册Supabase存储策略
-    const supabaseStorage = new SupabaseStorage(supabaseClient, {
-      bucket: globalSettings.storage?.supabase?.bucket || 'pet-media',
-      maxFileSize: globalSettings.storage?.supabase?.maxFileSize || 50 * 1024 * 1024
-    })
-    storageManager.registerStrategy('supabase', supabaseStorage)
-
-    // 如果123云盘已配置，注册123云盘存储策略
+    // 注册123云盘存储策略
     const cloudPan123Config = globalSettings.storage?.cloudPan123
-    if (cloudPan123Config?.enabled && cloudPan123Config?.clientId && cloudPan123Config?.clientSecret) {
+    if (cloudPan123Config?.clientId && cloudPan123Config?.clientSecret) {
       const cloudPan123Storage = new CloudPan123Storage(cloudPan123Config)
       storageManager.registerStrategy('123pan', cloudPan123Storage)
+      storageManager.setDefaultStrategy('123pan')
+
+      console.log('123云盘存储管理器初始化成功')
+      console.log('存储配置:', cloudPan123Config)
+      return true
+    } else {
+      console.warn('123云盘配置不完整，请先配置API凭证')
+      return false
     }
-
-    // 设置默认存储策略
-    const defaultProvider = globalSettings.storage?.provider || 'supabase'
-    if (storageManager.getAvailableStrategies().includes(defaultProvider)) {
-      storageManager.setDefaultStrategy(defaultProvider)
-    }
-
-    console.log('存储管理器初始化成功')
-    console.log('可用存储策略:', storageManager.getAvailableStrategies())
-    console.log('默认存储策略:', storageManager.getDefaultStrategy())
-
-    return true
   } catch (error) {
     console.error('存储管理器初始化失败:', error)
     return false
@@ -53,7 +41,7 @@ export const initializeStorageManager = (supabaseClient) => {
 
 /**
  * 重新配置存储管理器
- * 当设置发生变化时调用
+ * 当123云盘设置发生变化时调用
  */
 export const reconfigureStorageManager = () => {
   try {
@@ -62,19 +50,17 @@ export const reconfigureStorageManager = () => {
 
     // 重新注册123云盘策略
     const cloudPan123Config = globalSettings.storage?.cloudPan123
-    if (cloudPan123Config?.enabled && cloudPan123Config?.apiKey && cloudPan123Config?.secretKey) {
+    if (cloudPan123Config?.clientId && cloudPan123Config?.clientSecret) {
       const cloudPan123Storage = new CloudPan123Storage(cloudPan123Config)
       storageManager.registerStrategy('123pan', cloudPan123Storage)
-    }
+      storageManager.setDefaultStrategy('123pan')
 
-    // 更新默认策略
-    const defaultProvider = globalSettings.storage?.provider || 'supabase'
-    if (storageManager.getAvailableStrategies().includes(defaultProvider)) {
-      storageManager.setDefaultStrategy(defaultProvider)
+      console.log('123云盘存储管理器重新配置成功')
+      return true
+    } else {
+      console.warn('123云盘配置不完整，无法重新配置')
+      return false
     }
-
-    console.log('存储管理器重新配置成功')
-    return true
   } catch (error) {
     console.error('存储管理器重新配置失败:', error)
     return false
@@ -91,16 +77,16 @@ export const getCurrentStorageInfo = () => {
     const strategyStats = storageManager.getStrategyStats()
 
     return {
-      current: defaultStrategy,
+      current: defaultStrategy || '123pan',
       available: availableStrategies,
       stats: strategyStats,
-      isConfigured: availableStrategies.length > 0
+      isConfigured: availableStrategies.includes('123pan')
     }
   } catch (error) {
     console.error('获取存储策略信息失败:', error)
     return {
-      current: 'supabase',
-      available: ['supabase'],
+      current: '123pan',
+      available: [],
       stats: {},
       isConfigured: false
     }
@@ -168,18 +154,12 @@ export const getFileUrl = async (path, storageType = null) => {
 /**
  * 存储策略常量
  */
-export const STORAGE_TYPES = {
-  SUPABASE: 'supabase',
-  CLOUDPAN_123: '123pan'
-}
+export const STORAGE_TYPE = '123pan'
 
 /**
  * 存储策略标签
  */
-export const STORAGE_LABELS = {
-  [STORAGE_TYPES.SUPABASE]: 'Supabase Storage',
-  [STORAGE_TYPES.CLOUDPAN_123]: '123云盘'
-}
+export const STORAGE_LABEL = '123云盘'
 
 /**
  * 默认配置

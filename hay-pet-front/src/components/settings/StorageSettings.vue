@@ -12,29 +12,10 @@
       </template>
 
       <div class="card-content">
-        <!-- 存储提供商选择 -->
-        <div class="setting-item">
-          <div class="setting-left">
-            <el-icon class="setting-icon"><Upload /></el-icon>
-            <div class="setting-title">存储提供商</div>
-            <div class="setting-description">选择文件存储服务提供商</div>
-          </div>
-          <div class="setting-right">
-            <el-radio-group v-model="currentProvider" @change="handleProviderChange" size="small">
-              <el-radio-button value="supabase">
-                <el-icon><Upload /></el-icon>
-                Supabase
-              </el-radio-button>
-              <el-radio-button value="123pan">
-                <el-icon><FolderOpened /></el-icon>
-                123云盘
-              </el-radio-button>
-            </el-radio-group>
-          </div>
-        </div>
+
 
         <!-- 123云盘配置 -->
-        <div v-if="currentProvider === '123pan'" class="setting-group">
+        <div class="setting-group">
           <div class="group-title">123云盘配置</div>
         
           <!-- Client ID -->
@@ -109,52 +90,68 @@
           <div class="setting-item">
             <div class="setting-left">
               <el-icon class="setting-icon"><Folder /></el-icon>
-              <div class="setting-title">文件夹ID</div>
-              <div class="setting-description">存储文件的目标文件夹ID（可选）</div>
+              <div class="setting-title">
+                文件夹ID
+                <span class="required-mark">*</span>
+              </div>
+              <div class="setting-description">存储文件的目标文件夹ID（必填，不能使用根目录）</div>
             </div>
             <div class="setting-right">
-              <el-input
-                v-model="basePath"
-                placeholder="留空使用根目录"
+              <div class="input-with-validation">
+                <el-input
+                  v-model="basePath"
+                  placeholder="请输入文件夹ID，例如：1234567"
+                  size="small"
+                  style="width: 200px"
+                  :class="{ 'error-input': basePathError }"
+                  @blur="validateBasePath"
+                  @input="clearBasePathError"
+                />
+                <el-button @click="openFolderIdHelp" size="small" type="info" link>
+                  <el-icon><InfoFilled /></el-icon>
+                  获取帮助
+                </el-button>
+                <div v-if="basePathError" class="error-message">{{ basePathError }}</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 图床功能开关 -->
+          <div class="setting-item">
+            <div class="setting-left">
+              <el-icon class="setting-icon"><Picture /></el-icon>
+              <div class="setting-title">图床功能</div>
+              <div class="setting-description">启用后图片将获得直链URL，提升加载速度50-80%</div>
+            </div>
+            <div class="setting-right">
+              <el-switch
+                v-model="useImageBed"
+                active-text="启用"
+                inactive-text="禁用"
                 size="small"
-                style="width: 200px"
+                @change="handleImageBedToggle"
               />
             </div>
           </div>
 
+          <!-- 图床状态显示 -->
+          <div v-if="useImageBed" class="setting-item">
+            <div class="setting-left">
+              <el-icon class="setting-icon"><InfoFilled /></el-icon>
+              <div class="setting-title">图床状态</div>
+              <div class="setting-description">当前图床功能配置状态</div>
+            </div>
+            <div class="setting-right">
+              <el-tag :type="imageBedStatusType" size="small">
+                <el-icon><{{ imageBedStatusIcon }} /></el-icon>
+                {{ imageBedStatusText }}
+              </el-tag>
+            </div>
+          </div>
 
         </div>
 
-      <!-- Supabase配置信息 -->
-      <div v-else class="provider-config">
-        <el-divider content-position="left">Supabase配置</el-divider>
-        
-        <div class="setting-item">
-          <label class="setting-label">存储桶</label>
-          <el-input
-            v-model="supabaseBucket"
-            placeholder="Supabase存储桶名称"
-            readonly
-          />
-        </div>
 
-        <div class="setting-item">
-          <label class="setting-label">最大文件大小</label>
-          <el-select v-model="maxFileSizeSupabase">
-            <el-option label="10MB" :value="10 * 1024 * 1024" />
-            <el-option label="20MB" :value="20 * 1024 * 1024" />
-            <el-option label="50MB" :value="50 * 1024 * 1024" />
-          </el-select>
-        </div>
-
-        <el-alert
-          type="info"
-          title="Supabase存储已配置"
-          description="当前使用项目内置的Supabase配置，无需额外设置"
-          :closable="false"
-          show-icon
-        />
-      </div>
 
         <!-- 操作按钮 -->
         <div class="setting-item">
@@ -167,7 +164,6 @@
             <div class="button-group">
               <!-- 123云盘测试按钮 -->
               <el-button
-                v-if="currentProvider === '123pan'"
                 size="small"
                 :type="getTestButtonType()"
                 @click="testConnection"
@@ -190,13 +186,52 @@
           </div>
         </div>
 
+        <!-- 存储目录管理 -->
+        <div class="setting-group">
+          <StorageDirectoryManager />
+        </div>
+
+        <!-- 数据一致性检查 -->
+        <div class="setting-group">
+          <DataConsistencyPanel />
+        </div>
+
+        <!-- 文件夹创建测试 -->
+        <div class="setting-group">
+          <FolderCreationTestPanel />
+        </div>
+
+        <!-- 结构化存储管理 -->
+        <div class="setting-group">
+          <StructuredStoragePanel />
+        </div>
+
+        <!-- 重复文件清理 -->
+        <div class="setting-group">
+          <DuplicateCleanupPanel />
+        </div>
+
+        <!-- API测试工具 -->
+        <div class="setting-group">
+          <ApiTestPage />
+        </div>
+
+        <!-- 文件名处理测试 -->
+        <div class="setting-group">
+          <FileNameTestPanel />
+        </div>
+
+        <!-- 存储功能测试 -->
+        <div class="setting-group">
+          <StorageTestPanel />
+        </div>
       </div>
     </el-card>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, nextTick, inject } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   Upload,
@@ -207,23 +242,36 @@ import {
   Link,
   Folder,
   InfoFilled,
-  Setting
+  Setting,
+  Picture
 } from '@element-plus/icons-vue'
 import { globalSettings, saveSettings as saveGlobalSettings, loadSettings } from '@/utils/settings.js'
 import { storageManager } from '@/services/storage/StorageManager.js'
 import CloudPan123Storage from '@/services/storage/CloudPan123Storage.js'
 import { apiKeyStorage } from '@/utils/apiKeyStorage.js'
 
+import StorageDirectoryManager from './StorageDirectoryManager.vue'
+import DataConsistencyPanel from './DataConsistencyPanel.vue'
+import DuplicateCleanupPanel from './DuplicateCleanupPanel.vue'
+import StorageTestPanel from './StorageTestPanel.vue'
+import ApiTestPage from './ApiTestPage.vue'
+import StructuredStoragePanel from './StructuredStoragePanel.vue'
+import FolderCreationTestPanel from './FolderCreationTestPanel.vue'
+import FileNameTestPanel from './FileNameTestPanel.vue'
+
+const supabase = inject('supabase')
+
 // 响应式数据
 const localSettings = ref({
   storage: {
-    provider: 'supabase',
+    provider: '123pan',
     cloudPan123: {
       clientId: '',
       clientSecret: '',
       baseUrl: 'https://open-api.123pan.com',
       basePath: '',
       enabled: false,
+      useImageBed: true, // 默认启用图床功能
       maxFileSize: 50 * 1024 * 1024,
       allowedTypes: ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
     },
@@ -237,25 +285,12 @@ const localSettings = ref({
 const testing = ref(false)
 const saving = ref(false)
 const testResult = ref(null)
+const basePathError = ref('')
+
+
 
 // 计算属性
-const currentProvider = computed({
-  get: () => localSettings.value.storage?.provider || 'supabase',
-  set: (value) => {
-    if (!localSettings.value.storage) {
-      localSettings.value.storage = {}
-    }
-    localSettings.value.storage.provider = value
-  }
-})
-
-const providerLabels = {
-  'supabase': 'Supabase Storage',
-  '123pan': '123云盘'
-}
-
 const canTest = computed(() => {
-  if (currentProvider.value !== '123pan') return false
   return clientId.value && clientSecret.value
 })
 
@@ -285,6 +320,7 @@ const cloudPan123Config = computed({
       baseUrl: 'https://open-api.123pan.com',
       basePath: '', // 文件夹ID，默认为空
       enabled: false,
+      useImageBed: true, // 默认启用图床功能
       maxFileSize: 50 * 1024 * 1024,
       allowedTypes: ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
     }
@@ -341,12 +377,60 @@ const baseUrl = computed({
 })
 
 const basePath = computed({
-  get: () => cloudPan123Config.value.basePath || '',
+  get: () => {
+    const value = cloudPan123Config.value.basePath || ''
+    console.log('获取basePath配置:', value)
+    return value
+  },
+  set: (value) => {
+    console.log('设置basePath配置:', value)
+    const trimmedValue = value?.trim() || ''
+
+    // 更新配置对象
+    const config = { ...cloudPan123Config.value }
+    config.basePath = trimmedValue
+    cloudPan123Config.value = config
+
+    // 立即保存到本地存储
+    try {
+      if (localSettings.value.storage?.cloudPan123) {
+        localSettings.value.storage.cloudPan123.basePath = trimmedValue
+        console.log('basePath已更新到localSettings:', trimmedValue)
+      }
+    } catch (error) {
+      console.error('更新basePath到localSettings失败:', error)
+    }
+
+    // 清除验证错误
+    if (basePathError.value) {
+      basePathError.value = ''
+    }
+  }
+})
+
+// 图床功能相关计算属性
+const useImageBed = computed({
+  get: () => cloudPan123Config.value.useImageBed !== false, // 默认启用
   set: (value) => {
     const config = { ...cloudPan123Config.value }
-    config.basePath = value
+    config.useImageBed = value
     cloudPan123Config.value = config
   }
+})
+
+const imageBedStatusType = computed(() => {
+  if (!useImageBed.value) return 'info'
+  return 'success'
+})
+
+const imageBedStatusIcon = computed(() => {
+  if (!useImageBed.value) return 'InfoFilled'
+  return 'Picture'
+})
+
+const imageBedStatusText = computed(() => {
+  if (!useImageBed.value) return '未启用'
+  return '已启用'
 })
 
 const maxFileSize123 = computed({
@@ -376,15 +460,53 @@ const maxFileSizeSupabase = computed({
   }
 })
 
+
+
 // 监听配置变化
 watch(() => localSettings.value, () => {
   testResult.value = null
 }, { deep: true })
 
+
+
+// 监听basePath变化，确保数据同步
+watch(basePath, (newValue, oldValue) => {
+  console.log('basePath变化:', oldValue, '->', newValue)
+  if (newValue && newValue !== oldValue) {
+    // 确保变化被保存到全局设置
+    if (globalSettings?.storage?.cloudPan123) {
+      globalSettings.storage.cloudPan123.basePath = newValue
+      console.log('basePath变化已同步到全局设置')
+    }
+  }
+}, { immediate: true })
+
+// 监听全局设置变化，确保basePath同步
+watch(() => globalSettings?.storage?.cloudPan123?.basePath, (newValue) => {
+  console.log('全局设置中的basePath变化:', newValue)
+  if (newValue && newValue !== basePath.value) {
+    console.log('从全局设置同步basePath:', newValue)
+    basePath.value = newValue
+  }
+}, { immediate: true })
+
 // 生命周期
-onMounted(() => {
+onMounted(async () => {
   loadLocalSettings()
   loadStorageCredentials()
+
+  // 延迟加载basePath，确保全局设置已完全初始化
+  setTimeout(async () => {
+    await ensureBasePathLoaded()
+
+    // 如果还是没有加载到，再尝试一次
+    if (!basePath.value) {
+      console.log('第一次加载失败，500ms后重试...')
+      setTimeout(async () => {
+        await ensureBasePathLoaded()
+      }, 500)
+    }
+  }, 100)
 })
 
 // 方法
@@ -396,13 +518,14 @@ const loadLocalSettings = () => {
     // 确保存储配置结构存在
     if (!settings.storage) {
       settings.storage = {
-        provider: 'supabase',
+        provider: '123pan',
         cloudPan123: {
           clientId: '',
           clientSecret: '',
           baseUrl: 'https://open-api.123pan.com',
           basePath: '', // 使用文件夹ID，默认为空
           enabled: false,
+          useImageBed: true, // 默认启用图床功能
           maxFileSize: 50 * 1024 * 1024,
           allowedTypes: ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
         },
@@ -414,10 +537,8 @@ const loadLocalSettings = () => {
       }
     }
 
-    // 确保provider字段存在，但不覆盖已有的值
-    if (!settings.storage.provider) {
-      settings.storage.provider = 'supabase'
-    }
+    // 确保provider字段存在，统一设置为123pan
+    settings.storage.provider = '123pan'
 
     // 确保子配置存在
     if (!settings.storage.cloudPan123) {
@@ -427,6 +548,7 @@ const loadLocalSettings = () => {
         baseUrl: 'https://open-api.123pan.com',
         basePath: '', // 使用文件夹ID，默认为空
         enabled: false,
+        useImageBed: true, // 默认启用图床功能
         maxFileSize: 50 * 1024 * 1024,
         allowedTypes: ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
       }
@@ -441,18 +563,27 @@ const loadLocalSettings = () => {
     }
 
     localSettings.value = settings
+
+    // 确保basePath正确同步到计算属性
+    const loadedBasePath = settings?.storage?.cloudPan123?.basePath
+    if (loadedBasePath && loadedBasePath !== basePath.value) {
+      console.log('同步basePath到计算属性:', loadedBasePath)
+      // 这里不直接设置basePath.value，而是确保cloudPan123Config正确
+      // basePath计算属性会自动从cloudPan123Config中获取值
+    }
   } catch (error) {
     console.error('加载本地设置失败:', error)
     // 使用默认设置
     localSettings.value = {
       storage: {
-        provider: 'supabase',
+        provider: '123pan',
         cloudPan123: {
           clientId: '',
           clientSecret: '',
           baseUrl: 'https://open-api.123pan.com',
           basePath: '', // 使用文件夹ID，默认为空
           enabled: false,
+          useImageBed: true, // 默认启用图床功能
           maxFileSize: 50 * 1024 * 1024,
           allowedTypes: ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
         },
@@ -466,58 +597,20 @@ const loadLocalSettings = () => {
   }
 }
 
-const handleProviderChange = async (provider) => {
-  testResult.value = null
-  ElMessage.info(`已切换到 ${providerLabels[provider]}`)
 
-  // 立即保存provider选择
-  await saveProviderChoice(provider)
-}
-
-// 保存存储提供商选择
-const saveProviderChoice = async (provider) => {
-  try {
-    // 确保全局设置对象存在
-    if (!globalSettings) {
-      window.globalSettings = {}
-    }
-
-    // 确保存储配置结构存在
-    if (!globalSettings.storage) {
-      globalSettings.storage = {}
-    }
-
-    // 确保localSettings结构存在
-    if (!localSettings.value.storage) {
-      localSettings.value.storage = {}
-    }
-
-    // 更新provider选择
-    localSettings.value.storage.provider = provider
-    globalSettings.storage.provider = provider
-
-    // 保存到全局设置
-    Object.assign(globalSettings, localSettings.value)
-
-    // 尝试保存到数据库
-    try {
-      await saveGlobalSettings()
-      ElMessage.success('存储提供商已保存')
-    } catch (saveError) {
-      console.error('保存存储提供商选择失败:', saveError)
-      ElMessage.warning('存储提供商已切换，但保存到数据库失败')
-    }
-  } catch (error) {
-    console.error('保存存储提供商选择时出错:', error)
-    ElMessage.error('保存存储提供商失败')
-  }
-}
 
 const testConnection = async () => {
   testing.value = true
   testResult.value = null
 
   try {
+    // 验证文件夹ID
+    if (!validateBasePath()) {
+      ElMessage.error('请先填写正确的文件夹ID')
+      testing.value = false
+      return
+    }
+
     // 确保配置存在
     if (!localSettings.value.storage || !localSettings.value.storage.cloudPan123) {
       throw new Error('123云盘配置不完整')
@@ -549,6 +642,27 @@ const saveStorageSettings = async () => {
   saving.value = true
 
   try {
+    // 如果选择123云盘，验证文件夹ID
+    if (localSettings.value.storage.provider === '123pan') {
+      if (!validateBasePath()) {
+        ElMessage.error('请填写正确的文件夹ID')
+        saving.value = false
+        return
+      }
+
+      // 验证API凭证
+      if (!clientId.value?.trim()) {
+        ElMessage.error('请填写Client ID')
+        saving.value = false
+        return
+      }
+
+      if (!clientSecret.value?.trim()) {
+        ElMessage.error('请填写Client Secret')
+        saving.value = false
+        return
+      }
+    }
 
     // 确保全局设置对象存在
     if (!globalSettings) {
@@ -561,19 +675,39 @@ const saveStorageSettings = async () => {
       localSettings.value.storage = {}
     }
 
-    // 确保子配置存在
+    // 确保子配置存在并同步当前配置
     if (!localSettings.value.storage.cloudPan123) {
       console.warn('localSettings.storage.cloudPan123 不存在，创建新对象')
-      localSettings.value.storage.cloudPan123 = { ...cloudPan123Config.value }
+      localSettings.value.storage.cloudPan123 = {}
     }
+
+    // 同步当前的123云盘配置到localSettings
+    localSettings.value.storage.cloudPan123 = {
+      ...localSettings.value.storage.cloudPan123,
+      ...cloudPan123Config.value
+    }
+
+    // 特别确保basePath被正确保存
+    if (basePath.value) {
+      localSettings.value.storage.cloudPan123.basePath = basePath.value
+      console.log('特别保存basePath:', basePath.value)
+    }
+
+    console.log('同步123云盘配置到localSettings:', localSettings.value.storage.cloudPan123)
 
     if (!localSettings.value.storage.supabase) {
       console.warn('localSettings.storage.supabase 不存在，创建新对象')
-      localSettings.value.storage.supabase = { ...supabaseConfig.value }
+      localSettings.value.storage.supabase = {}
     }
 
-    // 确保provider设置正确
-    localSettings.value.storage.provider = currentProvider.value
+    // 同步当前的Supabase配置到localSettings
+    localSettings.value.storage.supabase = {
+      ...localSettings.value.storage.supabase,
+      ...supabaseConfig.value
+    }
+
+    // 设置为123云盘作为唯一存储提供商
+    localSettings.value.storage.provider = '123pan'
 
     // 深拷贝以避免引用问题
     const settingsCopy = JSON.parse(JSON.stringify(localSettings.value))
@@ -581,23 +715,26 @@ const saveStorageSettings = async () => {
     // 更新全局设置
     Object.assign(globalSettings, settingsCopy)
 
+    // 特别确保basePath在全局设置中正确保存
+    if (basePath.value && globalSettings.storage?.cloudPan123) {
+      globalSettings.storage.cloudPan123.basePath = basePath.value
+      console.log('确保basePath在全局设置中保存:', basePath.value)
+    }
+
     // 保存到本地存储和数据库
     try {
       await saveGlobalSettings()
+      console.log('全局设置保存成功，包含basePath:', globalSettings.storage?.cloudPan123?.basePath)
     } catch (saveError) {
       console.error('保存全局设置失败:', saveError)
       ElMessage.warning('设置已应用，但保存到数据库失败')
     }
 
-    // 如果切换到123云盘，注册存储策略
-    if (currentProvider.value === '123pan') {
-      const config = { ...cloudPan123Config.value }
-      const storage = new CloudPan123Storage(config)
-      storageManager.registerStrategy('123pan', storage)
-      storageManager.setDefaultStrategy('123pan')
-    } else {
-      storageManager.setDefaultStrategy('supabase')
-    }
+    // 注册123云盘存储策略
+    const config = { ...cloudPan123Config.value }
+    const storage = new CloudPan123Storage(config)
+    storageManager.registerStrategy('123pan', storage)
+    storageManager.setDefaultStrategy('123pan')
 
     ElMessage.success('设置保存成功！')
   } catch (error) {
@@ -683,7 +820,7 @@ const openApiKeyHelp = () => {
 
 const openFolderIdHelp = () => {
   ElMessageBox.alert(
-    '文件夹ID获取方法：\n\n1. 登录123云盘网页版\n2. 进入要作为存储目录的文件夹\n3. 查看浏览器地址栏，文件夹ID是URL中的数字部分\n4. 例如：https://www.123pan.com/s/1234567 中的 1234567 就是文件夹ID\n\n如果不填写，将使用根目录作为存储位置。',
+    '文件夹ID获取方法：\n\n1. 登录123云盘网页版\n2. 进入要作为存储目录的文件夹\n3. 查看浏览器地址栏，文件夹ID是URL中的数字部分\n4. 例如：https://www.123pan.com/s/1234567 中的 1234567 就是文件夹ID\n\n⚠️ 注意：文件夹ID是必填项，不能使用根目录存储。',
     '文件夹ID获取帮助',
     {
       confirmButtonText: '我知道了',
@@ -691,6 +828,134 @@ const openFolderIdHelp = () => {
     }
   )
 }
+
+// 图床功能相关方法
+const handleImageBedToggle = async (enabled) => {
+  try {
+    console.log('图床功能开关切换:', enabled)
+
+    if (enabled) {
+      // 启用图床功能前的检查
+      if (!clientId.value || !clientSecret.value) {
+        ElMessage.warning('请先配置123云盘API凭证')
+        useImageBed.value = false
+        return
+      }
+
+      if (!basePath.value) {
+        ElMessage.warning('请先配置文件夹ID')
+        useImageBed.value = false
+        return
+      }
+
+      ElMessage.success('图床功能已启用，图片将获得直链URL')
+    } else {
+      ElMessage.info('图床功能已禁用')
+    }
+
+    // 更新配置
+    const config = { ...cloudPan123Config.value }
+    config.useImageBed = enabled
+    cloudPan123Config.value = config
+
+  } catch (error) {
+    console.error('切换图床功能失败:', error)
+    ElMessage.error(`切换失败: ${error.message}`)
+    // 回滚状态
+    useImageBed.value = !enabled
+  }
+}
+
+// 验证文件夹ID
+const validateBasePath = () => {
+  const value = basePath.value?.trim()
+  if (!value) {
+    basePathError.value = '文件夹ID不能为空'
+    return false
+  }
+
+  // 检查是否为纯数字
+  if (!/^\d+$/.test(value)) {
+    basePathError.value = '文件夹ID必须是纯数字'
+    return false
+  }
+
+  // 检查长度
+  if (value.length < 6) {
+    basePathError.value = '文件夹ID长度不能少于6位'
+    return false
+  }
+
+  basePathError.value = ''
+  return true
+}
+
+// 清除错误信息
+const clearBasePathError = () => {
+  if (basePathError.value) {
+    basePathError.value = ''
+  }
+}
+
+// 确保basePath从全局设置中正确加载
+const ensureBasePathLoaded = async () => {
+  try {
+    console.log('确保basePath正确加载...')
+
+    // 等待下一个tick，确保所有响应式数据都已更新
+    await nextTick()
+
+    console.log('当前globalSettings:', globalSettings)
+    console.log('当前localSettings:', localSettings.value)
+
+    // 从全局设置中获取basePath
+    const globalBasePath = globalSettings?.storage?.cloudPan123?.basePath
+    const localBasePath = localSettings.value?.storage?.cloudPan123?.basePath
+
+    console.log('globalBasePath:', globalBasePath)
+    console.log('localBasePath:', localBasePath)
+
+    // 优先使用全局设置中的basePath
+    if (globalBasePath) {
+      console.log('从全局设置加载basePath:', globalBasePath)
+      // 直接设置到计算属性，这会触发setter
+      basePath.value = globalBasePath
+    } else if (localBasePath) {
+      console.log('从本地设置加载basePath:', localBasePath)
+      basePath.value = localBasePath
+    } else {
+      // 如果都没有，尝试从localStorage直接读取
+      console.log('尝试从localStorage直接读取...')
+      const savedSettings = localStorage.getItem('hay-pet-settings')
+      if (savedSettings) {
+        try {
+          const parsed = JSON.parse(savedSettings)
+          const storageBasePath = parsed?.storage?.cloudPan123?.basePath
+          if (storageBasePath) {
+            console.log('从localStorage读取到basePath:', storageBasePath)
+            basePath.value = storageBasePath
+          }
+        } catch (parseError) {
+          console.error('解析localStorage设置失败:', parseError)
+        }
+      }
+    }
+
+    console.log('最终basePath值:', basePath.value)
+  } catch (error) {
+    console.error('加载basePath失败:', error)
+  }
+}
+
+
+
+
+
+
+
+
+
+
 </script>
 
 <style scoped>
@@ -827,6 +1092,81 @@ const openFolderIdHelp = () => {
   text-decoration: underline;
 }
 
+/* 必填标识和验证样式 */
+.required-mark {
+  color: var(--el-color-danger);
+  margin-left: 4px;
+  font-weight: bold;
+}
+
+.input-with-validation {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.error-input {
+  border-color: var(--el-color-danger) !important;
+}
+
+.error-message {
+  font-size: 12px;
+  color: var(--el-color-danger);
+  margin-top: 4px;
+}
+
+
+
+.status-label {
+  color: var(--el-text-color-secondary);
+}
+
+.status-value {
+  font-weight: 500;
+}
+
+.status-success {
+  color: var(--el-color-success);
+}
+
+.status-warning {
+  color: var(--el-color-warning);
+}
+
+.status-error {
+  color: var(--el-color-danger);
+}
+
+
+
+.progress-stats {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: 14px;
+  color: var(--el-text-color-regular);
+}
+
+.error-list {
+  margin-top: 12px;
+}
+
+.error-item {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+
+.error-photo {
+  font-weight: 500;
+}
+
+.error-message {
+  color: var(--el-color-danger);
+  font-size: 12px;
+}
+
 /* 平板端 (768px - 1199px) */
 @media (min-width: 769px) and (max-width: 1199px) {
   .setting-item {
@@ -864,5 +1204,7 @@ const openFolderIdHelp = () => {
   .api-key-input-group .el-input {
     width: 100% !important;
   }
+
+
 }
 </style>

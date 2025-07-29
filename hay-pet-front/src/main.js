@@ -15,12 +15,22 @@ import { initializeStorageManager } from './services/storage' // 导入存储管
 // 初始化全局设置和存储管理器（异步）
 initSettings().then(() => {
   // 设置初始化完成后，初始化存储管理器
-  initializeStorageManager(supabase);
+  initializeStorageManager();
 
   // 开发环境下暴露测试函数
   if (import.meta.env.DEV) {
     import('./utils/storageTest.js').then(({ exposeTestFunctions }) => {
       exposeTestFunctions();
+    });
+    import('./utils/fixMigration.js').then(({ exposeMigrationFix }) => {
+      exposeMigrationFix();
+    });
+    import('./utils/debugBasePath.js').then(() => {
+      console.log('basePath调试工具已加载');
+    });
+    // 加载API测试工具
+    import('./utils/api-test-helper.js').then(({ setupConsoleTest }) => {
+      setupConsoleTest();
     });
   }
 }).catch(error => {

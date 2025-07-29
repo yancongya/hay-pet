@@ -5,6 +5,7 @@
 
 import { storageManager, getCurrentStorageInfo, testAllStorageConnections } from '@/services/storage'
 import { ElMessage } from 'element-plus'
+import { globalSettings } from '@/utils/settings'
 
 /**
  * 测试存储管理器基本功能
@@ -218,6 +219,46 @@ export const runFullStorageTest = async () => {
 }
 
 /**
+ * 调试存储策略配置
+ */
+export const debugStorageConfig = () => {
+  console.log('=== 存储策略调试 ===')
+
+  // 1. 检查全局设置
+  console.log('\n1. 全局设置检查:')
+  console.log('globalSettings.storage:', JSON.stringify(globalSettings.storage, null, 2))
+
+  // 2. 检查123pan配置
+  console.log('\n2. 123pan配置检查:')
+  const cloudPan123Config = globalSettings.storage?.cloudPan123
+  console.log('cloudPan123Config:', JSON.stringify(cloudPan123Config, null, 2))
+  console.log('enabled:', cloudPan123Config?.enabled)
+  console.log('clientId:', cloudPan123Config?.clientId ? '已配置' : '未配置')
+  console.log('clientSecret:', cloudPan123Config?.clientSecret ? '已配置' : '未配置')
+
+  // 3. 检查注册条件
+  console.log('\n3. 注册条件检查:')
+  const shouldRegister = cloudPan123Config?.enabled && cloudPan123Config?.clientId && cloudPan123Config?.clientSecret
+  console.log('应该注册123pan策略:', shouldRegister)
+
+  // 4. 检查已注册的策略
+  console.log('\n4. 已注册的策略:')
+  console.log('可用策略:', storageManager.getAvailableStrategies())
+  console.log('默认策略:', storageManager.getDefaultStrategy())
+
+  // 5. 尝试获取123pan策略
+  console.log('\n5. 尝试获取123pan策略:')
+  try {
+    const strategy = storageManager.getStrategy('123pan')
+    console.log('123pan策略获取成功:', strategy.getName())
+  } catch (error) {
+    console.log('123pan策略获取失败:', error.message)
+  }
+
+  console.log('\n=== 调试完成 ===')
+}
+
+/**
  * 在浏览器控制台中暴露测试函数
  */
 export const exposeTestFunctions = () => {
@@ -227,9 +268,10 @@ export const exposeTestFunctions = () => {
       testConnections: testStorageConnections,
       testUpload: testFileUpload,
       testSwitch: testStorageSwitch,
-      runFull: runFullStorageTest
+      runFull: runFullStorageTest,
+      debug: debugStorageConfig
     }
-    
+
     console.log('存储测试函数已暴露到 window.storageTest')
     console.log('可用方法:')
     console.log('- window.storageTest.testManager() - 测试存储管理器')
@@ -237,6 +279,7 @@ export const exposeTestFunctions = () => {
     console.log('- window.storageTest.testUpload() - 测试上传逻辑')
     console.log('- window.storageTest.testSwitch() - 测试策略切换')
     console.log('- window.storageTest.runFull() - 运行完整测试')
+    console.log('- window.storageTest.debug() - 调试存储配置')
   }
 }
 

@@ -7,6 +7,7 @@ import RemindersView from '../views/RemindersView.vue';
 import WeightTrackingView from '../views/WeightTrackingView.vue'; // 新增
 // import ExpenseTrackingView from '../views/ExpenseTrackingView.vue'; // 暂时移除
 import SettingsView from '../views/SettingsView.vue';
+// import MigrationManagementView from '../views/MigrationManagementView.vue'; // 迁移管理页面 - 已整合到设置页面
 import ImageExportTest from '../views/ImageExportTest.vue'; // 测试页面
 
 // Style Demo 相关页面
@@ -76,6 +77,25 @@ const routes = [
     path: '/settings',
     name: 'Settings',
     component: SettingsView,
+  },
+  // 迁移管理路由已移除 - 功能已整合到设置页面
+  // {
+  //   path: '/migration',
+  //   name: 'MigrationManagement',
+  //   component: MigrationManagementView,
+  //   meta: { requiresAuth: true }
+  // },
+  {
+    path: '/storage-test',
+    name: 'StorageTest',
+    component: () => import('../views/StorageTestView.vue'),
+    meta: { requiresAuth: true }
+  },
+  {
+    path: '/pan',
+    name: 'CloudPan123Test',
+    component: () => import('../views/CloudPan123TestView.vue'),
+    meta: { requiresAuth: false }
   },
   {
     path: '/test-image-export',

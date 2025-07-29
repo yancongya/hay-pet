@@ -12,26 +12,46 @@ const PORT = 3001
 
 // 启用CORS
 app.use(cors({
-  origin: ['http://localhost:5173', 'http://127.0.0.1:5173'],
+  origin: [
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+    'http://localhost:5195',
+    'http://127.0.0.1:5195',
+    'http://localhost:5196',
+    'http://127.0.0.1:5196',
+    'http://localhost:5197',
+    'http://127.0.0.1:5197'
+  ],
   credentials: true
 }))
 
 // 代理123云盘API
 app.use('/api/123pan', createProxyMiddleware({
-  target: 'https://api.123pan.com',
+  target: 'https://open-api.123pan.com',
   changeOrigin: true,
   pathRewrite: {
     '^/api/123pan': ''
   },
+  logLevel: 'debug',
   onProxyReq: (proxyReq, req, res) => {
-    console.log('代理请求:', req.method, req.url)
+    console.log('=== 代理请求 ===')
+    console.log('原始请求:', req.method, req.url)
     console.log('目标URL:', proxyReq.path)
+    console.log('请求头:', req.headers)
+    console.log('================')
   },
   onProxyRes: (proxyRes, req, res) => {
-    console.log('代理响应:', proxyRes.statusCode, req.url)
+    console.log('=== 代理响应 ===')
+    console.log('状态码:', proxyRes.statusCode)
+    console.log('原始请求:', req.url)
+    console.log('响应头:', proxyRes.headers)
+    console.log('================')
   },
   onError: (err, req, res) => {
-    console.error('代理错误:', err.message)
+    console.error('=== 代理错误 ===')
+    console.error('错误信息:', err.message)
+    console.error('请求URL:', req.url)
+    console.error('================')
     res.status(500).json({ error: '代理服务器错误', message: err.message })
   }
 }))

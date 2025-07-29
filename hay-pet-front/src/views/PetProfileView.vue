@@ -351,6 +351,8 @@ import PetTagsManager from '@/components/pet/PetTagsManager.vue';
 import PetNotesEditor from '@/components/pet/PetNotesEditor.vue';
 import NewImageCropperDialog from '@/components/NewImageCropperDialog.vue';
 import PageHeaderBar from '@/components/common/PageHeaderBar.vue';
+import { storageManager } from '@/services/storage/StorageManager.js';
+import { globalSettings } from '@/utils/settings.js';
 
 // 字符编码处理函数
 // const imageCropperDialog = ref(null); // Moved to setup
@@ -542,50 +544,46 @@ export default {
       }
 
       try {
-        const fileName = `${pet.value.id}_avatar_${Date.now()}.${file.name.split('.').pop()}`;
-        const filePath = `${pet.value.id}/${fileName}`;
-
         // 如果已有头像，先删除旧的
         if (pet.value.avatar_path) {
           try {
-            await supabase.storage
-              .from(AVATAR_BUCKET_NAME)
-              .remove([pet.value.avatar_path]);
+            // 根据存储类型删除旧头像
+            const storageType = pet.value.storage_type || 'supabase';
+            await storageManager.delete(pet.value.avatar_path, storageType);
           } catch (removeError) {
             console.warn('删除旧头像失败:', removeError);
           }
         }
 
-        // 上传新头像到 Supabase Storage
-        const { data: uploadData, error: uploadError } = await supabase.storage
-          .from(AVATAR_BUCKET_NAME)
-          .upload(filePath, file, {
-            contentType: file.type,
-            cacheControl: '3600',
-            upsert: false
-          });
+        // 使用StorageManager上传新头像
+        const uploadOptions = {
+          petId: pet.value.id,
+          prefix: 'avatars',
+          customPath: `${pet.value.id}/avatar_${Date.now()}.${file.name.split('.').pop()}`,
+          // 根据全局设置选择存储策略
+          strategy: globalSettings?.storage?.provider || 'supabase'
+        };
 
-        if (uploadError) throw uploadError;
+        const uploadResult = await storageManager.upload(file, uploadOptions);
 
-        // 获取公共URL
-        const { data: urlData } = supabase.storage
-          .from(AVATAR_BUCKET_NAME)
-          .getPublicUrl(uploadData.path);
-
-        // 更新数据库中的头像URL
+        // 更新数据库中的头像URL和存储信息
         const { error: updateError } = await supabase
           .from('pets')
-          .update({ 
-            avatar_url: urlData.publicUrl, 
-            avatar_path: uploadData.path 
+          .update({
+            avatar_url: uploadResult.url,
+            avatar_path: uploadResult.path,
+            storage_type: uploadResult.storage_type || uploadResult.strategy,
+            file_id: uploadResult.fileId
           })
           .eq('id', pet.value.id);
 
         if (updateError) throw updateError;
 
         // 更新本地数据
-        pet.value.avatar_url = urlData.publicUrl;
-        pet.value.avatar_path = uploadData.path;
+        pet.value.avatar_url = uploadResult.url;
+        pet.value.avatar_path = uploadResult.path;
+        pet.value.storage_type = uploadResult.storage_type || uploadResult.strategy;
+        pet.value.file_id = uploadResult.fileId;
         
         // 关闭上传面板
         showUploadPanel.value = false;

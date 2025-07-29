@@ -11,7 +11,7 @@ const defaultSettings = {
 
   // 存储配置
   storage: {
-    provider: 'supabase', // 'supabase' | '123pan'
+    provider: '123pan', // 统一使用123云盘
 
     // 123云盘配置
     cloudPan123: {
@@ -20,6 +20,7 @@ const defaultSettings = {
       baseUrl: 'https://open-api.123pan.com',
       basePath: '',
       enabled: false,
+      useImageBed: true, // 默认启用图床功能
       maxFileSize: 50 * 1024 * 1024, // 50MB
       allowedTypes: ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
     },
