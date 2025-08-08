@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>存储数据检查</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .section { margin: 20px 0; padding: 15px; border: 1px solid #ddd; }
+        .data { background: #f5f5f5; padding: 10px; margin: 10px 0; }
+        .error { color: red; }
+        .success { color: green; }
+    </style>
+</head>
+<body>
+    <h1>存储数据检查</h1>
+    <div id="output"></div>
+    
+    <script>
+        const output = document.getElementById('output');
+        
+        function addSection(title, content, className = '') {
+            const section = document.createElement('div');
+            section.className = 'section ' + className;
+            section.innerHTML = `<h3>${title}</h3><div class="data">${content}</div>`;
+            output.appendChild(section);
+        }
+        
+        // 检查localStorage中的数据
+        console.log('=== localStorage 数据检查 ===');
+        
+        // 检查设置数据
+        const settings = localStorage.getItem('hay-pet-settings');
+        if (settings) {
+            try {
+                const parsed = JSON.parse(settings);
+                let settingsInfo = '<strong>设置数据找到:</strong><br>';
+                settingsInfo += `存储配置: ${JSON.stringify(parsed.storage, null, 2)}<br>`;
+                if (parsed.storage?.cloudPan123) {
+                    settingsInfo += `Client ID: ${parsed.storage.cloudPan123.clientId ? '已设置' : '未设置'}<br>`;
+                    settingsInfo += `Client Secret: ${parsed.storage.cloudPan123.clientSecret ? '已设置' : '未设置'}<br>`;
+                    settingsInfo += `Base Path: ${parsed.storage.cloudPan123.basePath || '未设置'}<br>`;
+                }
+                addSection('设置数据', settingsInfo, 'success');
+            } catch (e) {
+                addSection('设置数据', `解析失败: ${e.message}`, 'error');
+            }
+        } else {
+            addSection('设置数据', '未找到设置数据', 'error');
+        }
+        
+        // 检查凭证数据
+        const credential123 = localStorage.getItem('credential_123pan');
+        if (credential123) {
+            try {
+                const parsed = JSON.parse(credential123);
+                let credInfo = '<strong>123云盘凭证数据找到:</strong><br>';
+                credInfo += `Client ID: ${parsed.clientId ? '已设置' : '未设置'}<br>`;
+                credInfo += `Client Secret: ${parsed.clientSecret ? '已设置' : '未设置'}<br>`;
+                credInfo += `原始数据: ${JSON.stringify(parsed, null, 2)}`;
+                addSection('凭证数据', credInfo, 'success');
+            } catch (e) {
+                addSection('凭证数据', `解析失败: ${e.message}<br>原始数据: ${credential123}`, 'error');
+            }
+        } else {
+            addSection('凭证数据', '未找到123云盘凭证数据', 'error');
+        }
+        
+        // 检查所有localStorage键
+        let allKeys = '<strong>所有localStorage键:</strong><br>';
+        for (let i = 0; i < localStorage.length; i++) {
+            const key = localStorage.key(i);
+            const value = localStorage.getItem(key);
+            allKeys += `${key}: ${value.length > 100 ? value.substring(0, 100) + '...' : value}<br>`;
+        }
+        addSection('所有存储键', allKeys);
+        
+        // 模拟credentialManager的getCredentials方法
+        addSection('模拟凭证管理器', '正在模拟credentialManager.getCredentials(\'123pan\')...');
+        
+        // 模拟fallbackToLocalStorage方法
+        function simulateGetCredentials() {
+            const storageKey = 'credential_123pan';
+            const stored = localStorage.getItem(storageKey);
+            
+            if (stored) {
+                try {
+                    const parsed = JSON.parse(stored);
+                    let result = '<strong>模拟结果:</strong><br>';
+                    result += `找到数据: ${JSON.stringify(parsed, null, 2)}<br>`;
+                    result += `类型: ${typeof parsed}<br>`;
+                    result += `是否有clientId: ${!!parsed.clientId}<br>`;
+                    result += `是否有clientSecret: ${!!parsed.clientSecret}`;
+                    addSection('模拟凭证获取', result, 'success');
+                } catch (e) {
+                    addSection('模拟凭证获取', `JSON解析失败: ${e.message}`, 'error');
+                }
+            } else {
+                addSection('模拟凭证获取', '未找到凭证数据', 'error');
+            }
+        }
+        
+        simulateGetCredentials();
+    </script>
+</body>
+</html>

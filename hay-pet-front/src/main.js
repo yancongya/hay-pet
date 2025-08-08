@@ -12,75 +12,96 @@ import { initSettings, globalSettings } from './utils/settings' // 导入设置�
 import { supabase } from './utils/supabase' // 导入统一的supabase实例
 import { initializeStorageManager } from './services/storage' // 导入存储管理器初始化函数
 
-// 初始化全局设置和存储管理器（异步）
-initSettings().then(() => {
-  // 设置初始化完成后，初始化存储管理器
-  initializeStorageManager();
+// 异步初始化应用
+async function initializeApp() {
+  try {
+    // 首先初始化全局设置（包括123云盘凭证）
+    console.log('开始初始化全局设置...');
+    await initSettings();
+    console.log('全局设置初始化完成');
+    
+    // 设置初始化完成后，初始化存储管理器
+    initializeStorageManager();
 
-  // 开发环境下暴露测试函数
-  if (import.meta.env.DEV) {
-    import('./utils/storageTest.js').then(({ exposeTestFunctions }) => {
-      exposeTestFunctions();
-    });
-    import('./utils/fixMigration.js').then(({ exposeMigrationFix }) => {
-      exposeMigrationFix();
-    });
-    import('./utils/debugBasePath.js').then(() => {
-      console.log('basePath调试工具已加载');
-    });
-    // 加载API测试工具
-    import('./utils/api-test-helper.js').then(({ setupConsoleTest }) => {
-      setupConsoleTest();
-    });
-  }
-}).catch(error => {
-  console.error('初始化设置失败:', error);
-});
-
-// 全局设置事件监听器为 passive，解决滚轮事件警告
-if (typeof window !== 'undefined') {
-  // 重写 addEventListener 以默认添加 passive 选项到滚轮事件
-  const originalAddEventListener = EventTarget.prototype.addEventListener;
-  EventTarget.prototype.addEventListener = function(type, listener, options) {
-    if (type === 'wheel' || type === 'mousewheel' || type === 'touchmove') {
-      if (typeof options === 'boolean') {
-        options = { capture: options, passive: true };
-      } else if (typeof options === 'object' && options !== null) {
-        options = { ...options, passive: true };
-      } else {
-        options = { passive: true };
-      }
+    // 开发环境下暴露测试函数
+    if (import.meta.env.DEV) {
+      import('./utils/storageTest.js').then(({ exposeTestFunctions }) => {
+        exposeTestFunctions();
+      });
+      import('./utils/fixMigration.js').then(({ exposeMigrationFix }) => {
+        exposeMigrationFix();
+      });
+      import('./utils/debugBasePath.js').then(() => {
+        console.log('basePath调试工具已加载');
+      });
+      // 加载API测试工具
+      import('./utils/api-test-helper.js').then(({ setupConsoleTest }) => {
+        setupConsoleTest();
+      });
     }
-    return originalAddEventListener.call(this, type, listener, options);
-  };
+    
+    // 创建Vue应用
+    createVueApp();
+  } catch (error) {
+    console.error('初始化设置失败:', error);
+    // 即使设置初始化失败，也要创建应用
+    createVueApp();
+  }
 }
 
-const app = createApp(App)
+// 创建Vue应用的函数
+function createVueApp() {
+  console.log('开始创建Vue应用...');
 
-// 创建并使用Pinia
-const pinia = createPinia()
-app.use(pinia)
+  // 全局设置事件监听器为 passive，解决滚轮事件警告
+  if (typeof window !== 'undefined') {
+    // 重写 addEventListener 以默认添加 passive 选项到滚轮事件
+    const originalAddEventListener = EventTarget.prototype.addEventListener;
+    EventTarget.prototype.addEventListener = function(type, listener, options) {
+      if (type === 'wheel' || type === 'mousewheel' || type === 'touchmove') {
+        if (typeof options === 'boolean') {
+          options = { capture: options, passive: true };
+        } else if (typeof options === 'object' && options !== null) {
+          options = { ...options, passive: true };
+        } else {
+          options = { passive: true };
+        }
+      }
+      return originalAddEventListener.call(this, type, listener, options);
+    };
+  }
 
-// 注册Element Plus
-app.use(ElementPlus, {
-  locale: zhCn,
-  zIndex: 3000,
-})
+  const app = createApp(App)
 
-// 注册Motion插件
-app.use(MotionPlugin)
+  // 创建并使用Pinia
+  const pinia = createPinia()
+  app.use(pinia)
 
-// 全局注册所有图标
-for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
-  app.component(key, component)
+  // 注册Element Plus
+  app.use(ElementPlus, {
+    locale: zhCn,
+    zIndex: 3000,
+  })
+
+  // 注册Motion插件
+  app.use(MotionPlugin)
+
+  // 全局注册所有图标
+  for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
+    app.component(key, component)
+  }
+
+  // 提供Supabase实例给所有组件
+  app.provide('supabase', supabase)
+
+  // 提供全局设置给所有组件
+  app.provide('globalSettings', globalSettings)
+
+  app.use(router) // 使用路由
+
+  app.mount('#app')
+  console.log('Vue应用创建完成');
 }
 
-// 提供Supabase实例给所有组件
-app.provide('supabase', supabase)
-
-// 提供全局设置给所有组件
-app.provide('globalSettings', globalSettings)
-
-app.use(router) // 使用路由
-
-app.mount('#app')
+// 启动应用初始化
+initializeApp();

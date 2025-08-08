@@ -110,31 +110,45 @@ export class PetFileManager {
 
       // 检查主文件夹是否存在
       const existingFolder = await this.client.checkFolderExists(pet.name)
+      let mainFolderId = null
+      let mainFolderExisted = false
+
       if (existingFolder) {
-        console.log(`宠物 "${pet.name}" 的文件夹已存在`)
-        return {
-          success: true,
-          existed: true,
-          data: await this.getPetFolderStructure(pet.name)
+        console.log(`宠物 "${pet.name}" 的主文件夹已存在`)
+        mainFolderId = existingFolder.fileID
+        mainFolderExisted = true
+      } else {
+        // 创建主文件夹
+        const mainFolderResult = await this.client.createFolder(pet.name)
+        if (!mainFolderResult.success) {
+          throw new Error(`创建主文件夹失败: ${mainFolderResult.message}`)
         }
-      }
 
-      // 创建主文件夹
-      const mainFolderResult = await this.client.createFolder(pet.name)
-      if (!mainFolderResult.success) {
-        throw new Error(`创建主文件夹失败: ${mainFolderResult.message}`)
+        mainFolderId = mainFolderResult.data.dirID
+        console.log(`宠物 "${pet.name}" 主文件夹创建成功，ID: ${mainFolderId}`)
       }
-
-      const mainFolderId = mainFolderResult.data.dirID
-      console.log(`宠物 "${pet.name}" 主文件夹创建成功，ID: ${mainFolderId}`)
 
       // 延迟避免频率限制
       await this.delay(1000)
 
-      // 创建子文件夹
-      const subFolders = {}
+      // 获取现有的子文件夹结构
+      const existingStructure = await this.getPetFolderStructure(pet.name)
+      const existingSubFolders = existingStructure?.subFolders || {}
+
+      // 创建缺失的子文件夹
+      const subFolders = { ...existingSubFolders }
+      let createdSubFolders = 0
+      let existingSubFoldersCount = 0
+
       for (const [displayName, key] of Object.entries(this.folderStructure)) {
         try {
+          // 检查子文件夹是否已存在
+          if (existingSubFolders[key]) {
+            console.log(`子文件夹 "${displayName}" 已存在，跳过创建`)
+            existingSubFoldersCount++
+            continue
+          }
+
           console.log(`创建子文件夹: ${displayName}`)
           
           const subFolderResult = await this.client.createFolder(displayName, mainFolderId)
@@ -144,6 +158,7 @@ export class PetFileManager {
               name: displayName,
               displayName: displayName
             }
+            createdSubFolders++
             console.log(`子文件夹 "${displayName}" 创建成功`)
           } else {
             console.warn(`子文件夹 "${displayName}" 创建失败: ${subFolderResult.message}`)
@@ -156,9 +171,14 @@ export class PetFileManager {
         }
       }
 
+      const allExisted = mainFolderExisted && existingSubFoldersCount === Object.keys(this.folderStructure).length
+
       return {
         success: true,
-        existed: false,
+        existed: allExisted,
+        mainFolderExisted: mainFolderExisted,
+        subFoldersCreated: createdSubFolders,
+        subFoldersExisted: existingSubFoldersCount,
         data: {
           mainFolder: {
             id: mainFolderId,
@@ -294,6 +314,42 @@ export class PetFileManager {
       }
     } catch (error) {
       console.error('删除宠物文件失败:', error)
+      throw error
+    }
+  }
+
+  /**
+   * 更新宠物文件夹中的文件
+   * @param {string} petName 宠物名称
+   * @param {string} folderType 文件夹类型
+   * @param {number} fileId 文件ID
+   * @param {File} newFile 新文件
+   * @returns {Promise<Object>} 更新结果
+   */
+  async updatePetFile(petName, folderType, fileId, newFile) {
+    try {
+      console.log(`更新宠物 "${petName}" 的 "${folderType}" 文件夹中的文件 (ID: ${fileId})`)
+      
+      // 使用新的更新策略：先上传新文件，再删除旧文件
+      const result = await this.client.updateFile(fileId, newFile)
+      
+      if (result.success) {
+        console.log(`文件更新成功: ${fileId}`)
+        return {
+          success: true,
+          data: {
+            oldFile: result.data.oldFile,
+            newFile: result.data.newFile,
+            petName: petName,
+            folderType: folderType,
+            strategy: result.data.strategy
+          }
+        }
+      } else {
+        throw new Error(result.message)
+      }
+    } catch (error) {
+      console.error('更新宠物文件失败:', error)
       throw error
     }
   }

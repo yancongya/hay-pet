@@ -57,7 +57,7 @@
                 style="width: 200px;"
               />
               <el-button 
-                type="text" 
+                link 
                 @click="useCurrentFolderId"
                 style="margin-left: 8px;"
               >

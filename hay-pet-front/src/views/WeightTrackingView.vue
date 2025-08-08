@@ -646,6 +646,7 @@
           <Transition name="panel-scale" appear>
             <div v-if="showAnalysisHistoryManager" class="history-container">
               <AnalysisHistoryManager
+                initial-filter="weight"
                 @close="showAnalysisHistoryManager = false"
               />
             </div>
@@ -2955,6 +2956,7 @@ const saveAnalysisReport = async () => {
         recordCount: weightRecords.value.length,
         petSpecies: currentPetInfo.value?.species || '未知',
         petBirthDate: currentPetInfo.value?.birth_date || null,
+        analysisType: 'weight',
         analysisDate: new Date().toISOString()
       }
     };

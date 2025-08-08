@@ -36,6 +36,22 @@ export function safeIsImageFile(fileName) {
 }
 
 /**
+ * 安全的视频文件检查函数
+ */
+export function safeIsVideoFile(fileName) {
+  const videoExts = ['.mp4', '.avi', '.mov', '.wmv', '.flv', '.webm', '.mkv', '.m4v']
+  const ext = safeGetFileExtension(fileName)
+  return videoExts.includes(ext)
+}
+
+/**
+ * 检查文件是否可预览（图片或视频）
+ */
+export function isPreviewableFile(fileName) {
+  return safeIsImageFile(fileName) || safeIsVideoFile(fileName)
+}
+
+/**
  * 从文件对象中安全提取文件名
  */
 export function extractFileName(fileObj) {

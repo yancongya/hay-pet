@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>初始化顺序测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .success {
+            background-color: #d4edda;
+            border-color: #c3e6cb;
+            color: #155724;
+        }
+        .error {
+            background-color: #f8d7da;
+            border-color: #f5c6cb;
+            color: #721c24;
+        }
+        .info {
+            background-color: #d1ecf1;
+            border-color: #bee5eb;
+            color: #0c5460;
+        }
+        .warning {
+            background-color: #fff3cd;
+            border-color: #ffeaa7;
+            color: #856404;
+        }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        pre {
+            background: #f8f9fa;
+            padding: 10px;
+            border-radius: 3px;
+            overflow-x: auto;
+            white-space: pre-wrap;
+        }
+        .log-entry {
+            margin: 5px 0;
+            padding: 5px;
+            border-left: 3px solid #007bff;
+            background: #f8f9fa;
+        }
+        .timestamp {
+            color: #666;
+            font-size: 0.9em;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>初始化顺序测试</h1>
+        <p>此页面用于测试应用初始化顺序，确保123云盘凭证在组件初始化之前加载。</p>
+        
+        <div class="test-section info">
+            <h3>测试说明</h3>
+            <p>1. 检查localStorage中是否有123云盘凭证</p>
+            <p>2. 监听初始化过程中的关键事件</p>
+            <p>3. 验证globalSettings中的凭证加载时机</p>
+            <p>4. 检查StorageSettings组件初始化时的状态</p>
+        </div>
+        
+        <div class="test-section">
+            <h3>操作按钮</h3>
+            <button onclick="checkLocalStorage()">检查localStorage凭证</button>
+            <button onclick="checkGlobalSettings()">检查globalSettings</button>
+            <button onclick="simulateLogin()">模拟登录流程</button>
+            <button onclick="clearLogs()">清空日志</button>
+        </div>
+        
+        <div class="test-section">
+            <h3>localStorage状态</h3>
+            <div id="localStorage-status">点击"检查localStorage凭证"查看状态</div>
+        </div>
+        
+        <div class="test-section">
+            <h3>globalSettings状态</h3>
+            <div id="globalSettings-status">点击"检查globalSettings"查看状态</div>
+        </div>
+        
+        <div class="test-section">
+            <h3>初始化日志</h3>
+            <div id="initialization-logs"></div>
+        </div>
+        
+        <div class="test-section">
+            <h3>事件监听日志</h3>
+            <div id="event-logs"></div>
+        </div>
+    </div>
+
+    <script type="module">
+        // 日志记录函数
+        function addLog(message, type = 'info') {
+            const timestamp = new Date().toLocaleTimeString();
+            const logEntry = document.createElement('div');
+            logEntry.className = `log-entry ${type}`;
+            logEntry.innerHTML = `
+                <span class="timestamp">[${timestamp}]</span> ${message}
+            `;
+            document.getElementById('initialization-logs').appendChild(logEntry);
+            console.log(`[${timestamp}] ${message}`);
+        }
+        
+        function addEventLog(message, type = 'info') {
+            const timestamp = new Date().toLocaleTimeString();
+            const logEntry = document.createElement('div');
+            logEntry.className = `log-entry ${type}`;
+            logEntry.innerHTML = `
+                <span class="timestamp">[${timestamp}]</span> ${message}
+            `;
+            document.getElementById('event-logs').appendChild(logEntry);
+            console.log(`[EVENT ${timestamp}] ${message}`);
+        }
+        
+        // 暴露到全局作用域
+        window.addLog = addLog;
+        window.addEventLog = addEventLog;
+        
+        // 检查localStorage凭证
+        window.checkLocalStorage = function() {
+            const statusDiv = document.getElementById('localStorage-status');
+            try {
+                const credential123 = localStorage.getItem('credential_123pan');
+                if (credential123) {
+                    const credentials = JSON.parse(credential123);
+                    statusDiv.innerHTML = `
+                        <div class="success">
+                            <h4>✅ 找到123云盘凭证</h4>
+                            <pre>${JSON.stringify(credentials, null, 2)}</pre>
+                        </div>
+                    `;
+                    addLog('localStorage中找到123云盘凭证', 'success');
+                } else {
+                    statusDiv.innerHTML = `
+                        <div class="warning">
+                            <h4>⚠️ 未找到123云盘凭证</h4>
+                            <p>localStorage中没有credential_123pan项</p>
+                        </div>
+                    `;
+                    addLog('localStorage中未找到123云盘凭证', 'warning');
+                }
+            } catch (error) {
+                statusDiv.innerHTML = `
+                    <div class="error">
+                        <h4>❌ 检查localStorage失败</h4>
+                        <pre>${error.message}</pre>
+                    </div>
+                `;
+                addLog(`检查localStorage失败: ${error.message}`, 'error');
+            }
+        };
+        
+        // 检查globalSettings
+        window.checkGlobalSettings = async function() {
+            const statusDiv = document.getElementById('globalSettings-status');
+            try {
+                // 动态导入settings模块
+                const { globalSettings } = await import('./src/utils/settings.js');
+                
+                const cloudPan123Config = globalSettings.storage?.cloudPan123;
+                if (cloudPan123Config) {
+                    const hasCredentials = cloudPan123Config.clientId && 
+                                         cloudPan123Config.clientSecret && 
+                                         cloudPan123Config.clientId !== '未设置' && 
+                                         cloudPan123Config.clientSecret !== '未设置';
+                    
+                    statusDiv.innerHTML = `
+                        <div class="${hasCredentials ? 'success' : 'warning'}">
+                            <h4>${hasCredentials ? '✅' : '⚠️'} globalSettings.storage.cloudPan123</h4>
+                            <pre>${JSON.stringify(cloudPan123Config, null, 2)}</pre>
+                        </div>
+                    `;
+                    addLog(`globalSettings检查完成，有凭证: ${hasCredentials}`, hasCredentials ? 'success' : 'warning');
+                } else {
+                    statusDiv.innerHTML = `
+                        <div class="error">
+                            <h4>❌ globalSettings.storage.cloudPan123 不存在</h4>
+                        </div>
+                    `;
+                    addLog('globalSettings.storage.cloudPan123 不存在', 'error');
+                }
+            } catch (error) {
+                statusDiv.innerHTML = `
+                    <div class="error">
+                        <h4>❌ 检查globalSettings失败</h4>
+                        <pre>${error.message}</pre>
+                    </div>
+                `;
+                addLog(`检查globalSettings失败: ${error.message}`, 'error');
+            }
+        };
+        
+        // 模拟登录流程
+        window.simulateLogin = function() {
+            addLog('开始模拟登录流程...', 'info');
+            
+            // 模拟触发credentialsLoaded事件
+            const mockCredentials = {
+                clientId: 'mock_client_id',
+                clientSecret: 'mock_client_secret'
+            };
+            
+            window.dispatchEvent(new CustomEvent('credentialsLoaded', {
+                detail: {
+                    type: '123pan',
+                    credentials: mockCredentials
+                }
+            }));
+            
+            addLog('已触发credentialsLoaded事件', 'success');
+        };
+        
+        // 清空日志
+        window.clearLogs = function() {
+            document.getElementById('initialization-logs').innerHTML = '';
+            document.getElementById('event-logs').innerHTML = '';
+        };
+        
+        // 监听关键事件
+        window.addEventListener('credentialsLoaded', (event) => {
+            addEventLog(`收到credentialsLoaded事件: ${JSON.stringify(event.detail)}`, 'success');
+        });
+        
+        window.addEventListener('petsUpdated', () => {
+            addEventLog('收到petsUpdated事件', 'info');
+        });
+        
+        window.addEventListener('petChanged', (event) => {
+            addEventLog(`收到petChanged事件: ${event.detail}`, 'info');
+        });
+        
+        // 页面加载完成后的初始检查
+        document.addEventListener('DOMContentLoaded', () => {
+            addLog('页面DOM加载完成', 'info');
+            
+            // 延迟检查，等待可能的异步初始化
+            setTimeout(() => {
+                addLog('开始自动检查...', 'info');
+                checkLocalStorage();
+                setTimeout(() => {
+                    checkGlobalSettings();
+                }, 1000);
+            }, 2000);
+        });
+        
+        // 监听控制台日志（如果可能）
+        const originalConsoleLog = console.log;
+        console.log = function(...args) {
+            const message = args.join(' ');
+            if (message.includes('开始初始化全局设置') || 
+                message.includes('全局设置初始化完成') || 
+                message.includes('123云盘凭证已从本地存储加载') ||
+                message.includes('开始创建Vue应用') ||
+                message.includes('Vue应用创建完成')) {
+                addLog(`控制台: ${message}`, 'info');
+            }
+            originalConsoleLog.apply(console, args);
+        };
+        
+        addLog('初始化顺序测试页面已加载', 'success');
+    </script>
+</body>
+</html>

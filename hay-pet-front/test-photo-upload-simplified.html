@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>简化相册上传功能测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            line-height: 1.6;
+        }
+        .test-section {
+            background: #f5f5f5;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+        }
+        .success {
+            color: #67c23a;
+            font-weight: bold;
+        }
+        .error {
+            color: #f56c6c;
+            font-weight: bold;
+        }
+        .info {
+            color: #409eff;
+            font-weight: bold;
+        }
+        pre {
+            background: #2d3748;
+            color: #e2e8f0;
+            padding: 15px;
+            border-radius: 5px;
+            overflow-x: auto;
+        }
+        .highlight {
+            background: #fff3cd;
+            padding: 10px;
+            border-left: 4px solid #ffc107;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <h1>🎉 相册上传功能简化完成</h1>
+    
+    <div class="test-section">
+        <h2>✅ 修改完成项目</h2>
+        <ul>
+            <li class="success">✓ 移除了复杂的存储策略选择逻辑</li>
+            <li class="success">✓ 直接使用缤纷云S3进行文件上传</li>
+            <li class="success">✓ 简化了上传函数实现</li>
+            <li class="success">✓ 优化了删除功能，支持缤纷云文件删除</li>
+            <li class="success">✓ 固定storage_type为'binfen'</li>
+        </ul>
+    </div>
+
+    <div class="test-section">
+        <h2>🔧 主要修改内容</h2>
+        
+        <h3>1. 导入模块简化</h3>
+        <pre>// 修改前
+import { uploadFile } from '@/utils/structuredStorageHelper.js'
+
+// 修改后
+import { BinfenS3Client } from '@/services/storage/BinfenS3Client.js'</pre>
+        
+        <h3>2. 客户端初始化</h3>
+        <pre>// 新增缤纷云S3客户端初始化
+let binfenClient = null
+const initBinfenClient = () => {
+  const binfenConfig = globalSettings?.storage?.binfen
+  if (binfenConfig?.accessKeyId && binfenConfig?.secretAccessKey && 
+      binfenConfig?.endpoint && binfenConfig?.bucket) {
+    binfenClient = new BinfenS3Client({
+      accessKeyId: binfenConfig.accessKeyId,
+      secretAccessKey: binfenConfig.secretAccessKey,
+      endpoint: binfenConfig.endpoint,
+      region: binfenConfig.region || 'us-east-1'
+    })
+  }
+}</pre>
+        
+        <h3>3. 上传逻辑简化</h3>
+        <pre>// 文件路径格式：pets/{petId}/photos/{timestamp}_{filename}
+const filePath = `pets/${props.pet.id}/photos/${fileName}`
+
+// 直接上传到缤纷云S3
+const uploadResult = await binfenClient.uploadFile(
+  binfenConfig.bucket,
+  filePath,
+  file
+)
+
+// 构建公共访问URL
+const publicUrl = `${binfenConfig.endpoint.replace(/\/$/, '')}/${binfenConfig.bucket}/${filePath}`</pre>
+        
+        <h3>4. 删除功能优化</h3>
+        <pre>// 如果是缤纷云存储的照片，尝试删除存储文件
+if (photo.storage_type === 'binfen' && binfenClient) {
+  const deleteResult = await binfenClient.deleteObject(
+    binfenConfig.bucket,
+    photo.storage_path
+  )
+}</pre>
+    </div>
+
+    <div class="test-section">
+        <h2>📋 使用说明</h2>
+        <div class="highlight">
+            <strong>注意：</strong>使用前需要在设置页面配置缤纷云S3存储服务
+        </div>
+        <ol>
+            <li>进入设置页面 → 存储设置</li>
+            <li>配置缤纷云S3参数：
+                <ul>
+                    <li>Access Key ID</li>
+                    <li>Secret Access Key</li>
+                    <li>Endpoint</li>
+                    <li>Bucket</li>
+                </ul>
+            </li>
+            <li>保存配置后即可使用简化的相册上传功能</li>
+        </ol>
+    </div>
+
+    <div class="test-section">
+        <h2>🎯 优化效果</h2>
+        <ul>
+            <li class="info">📦 代码简化：移除了复杂的存储策略判断逻辑</li>
+            <li class="info">⚡ 性能提升：直接调用缤纷云S3 API，减少中间层</li>
+            <li class="info">🛠️ 维护性：代码结构更清晰，易于维护</li>
+            <li class="info">🔒 稳定性：固定使用缤纷云存储，避免策略切换问题</li>
+            <li class="info">🚀 开发效率：简化的逻辑便于后续功能扩展</li>
+        </ul>
+    </div>
+
+    <div class="test-section">
+        <h2>🔍 文件路径规范</h2>
+        <p>新的文件路径格式更加规范和易于管理：</p>
+        <pre>pets/{petId}/photos/{timestamp}_{originalFilename}
+
+示例：
+pets/123/photos/1703123456789_cute_cat.jpg
+pets/456/photos/1703123456790_dog_playing.png</pre>
+        <p>这种格式的优势：</p>
+        <ul>
+            <li>按宠物ID分组，便于管理</li>
+            <li>时间戳前缀确保文件名唯一</li>
+            <li>保留原始文件名，便于识别</li>
+            <li>层级结构清晰，便于浏览</li>
+        </ul>
+    </div>
+
+    <script>
+        console.log('✅ 相册上传功能简化完成！');
+        console.log('📝 主要改进：');
+        console.log('  - 移除复杂存储策略选择');
+        console.log('  - 直接使用缤纷云S3上传');
+        console.log('  - 简化代码结构');
+        console.log('  - 优化文件路径格式');
+        console.log('🚀 现在可以测试相册上传功能了！');
+    </script>
+</body>
+</html>

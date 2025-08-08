@@ -18,13 +18,24 @@ export class CompatibilityAdapter {
    * @returns {Promise<string>} 图片URL
    */
   async getPhotoUrl(photo) {
-    if (!photo) return null
+    if (!photo) {
+      console.log('[CompatibilityAdapter] getPhotoUrl: photo为空')
+      return null
+    }
+
+    console.log('[CompatibilityAdapter] getPhotoUrl 开始处理照片:', {
+      id: photo.id,
+      storage_type: photo.storage_type,
+      storage_path: photo.storage_path,
+      url: photo.url
+    })
 
     const cacheKey = `photo_${photo.id}_${photo.storage_type || 'supabase'}`
     
     // 检查缓存
     const cached = this.getCachedUrl(cacheKey)
     if (cached) {
+      console.log('[CompatibilityAdapter] 使用缓存URL:', cached)
       return cached
     }
 
@@ -32,24 +43,37 @@ export class CompatibilityAdapter {
 
     try {
       // 根据storage_type返回正确的URL
+      console.log('[CompatibilityAdapter] 根据storage_type处理:', photo.storage_type)
       switch (photo.storage_type) {
         case '123pan':
+          console.log('[CompatibilityAdapter] 使用123pan策略获取URL, path:', photo.storage_path)
           // 使用StorageManager获取123云盘URL
           url = await storageManager.getUrl(photo.storage_path, '123pan')
+          console.log('[CompatibilityAdapter] 123pan URL获取结果:', url)
+          break
+        case 'binfen':
+        case 'binfencloud':
+          console.log('[CompatibilityAdapter] 使用缤纷云策略获取URL, path:', photo.storage_path)
+          // 使用StorageManager获取缤纷云URL
+          url = await storageManager.getUrl(photo.storage_path, 'binfen')
+          console.log('[CompatibilityAdapter] 缤纷云URL获取结果:', url)
           break
         case 'supabase':
         default:
+          console.log('[CompatibilityAdapter] 使用Supabase存储，直接返回原URL:', photo.url)
           // 对于Supabase存储，直接使用已有的URL
           url = photo.url
           break
       }
 
+      console.log('[CompatibilityAdapter] 最终获取的URL:', url)
       // 缓存URL
       this.cacheUrl(cacheKey, url)
       return url
 
     } catch (error) {
-      console.error('获取图片URL失败:', error)
+      console.error('[CompatibilityAdapter] 获取图片URL失败:', error)
+      console.log('[CompatibilityAdapter] 降级处理，返回原始URL:', photo.url)
       // 降级处理：返回原始URL
       return photo.url
     }
@@ -79,6 +103,11 @@ export class CompatibilityAdapter {
         case '123pan':
           // 使用StorageManager获取123云盘URL
           url = await storageManager.getUrl(pet.avatar_path, '123pan')
+          break
+        case 'binfen':
+        case 'binfencloud':
+          // 使用StorageManager获取缤纷云URL
+          url = await storageManager.getUrl(pet.avatar_path, 'binfen')
           break
         case 'supabase':
         default:
@@ -145,14 +174,32 @@ export class CompatibilityAdapter {
    * @returns {Promise<Array>} 包含URL的照片数组
    */
   async batchGetPhotoUrls(photos) {
-    if (!photos || photos.length === 0) return []
+    console.log('[CompatibilityAdapter] batchGetPhotoUrls 开始处理照片数组:', photos?.length || 0, '张照片')
+    if (!photos || photos.length === 0) {
+      console.log('[CompatibilityAdapter] 照片数组为空，返回空数组')
+      return []
+    }
 
-    const promises = photos.map(async (photo) => {
+    console.log('[CompatibilityAdapter] 照片详情:', photos.map(p => ({
+      id: p.id,
+      storage_type: p.storage_type,
+      storage_path: p.storage_path,
+      url: p.url
+    })))
+
+    const promises = photos.map(async (photo, index) => {
+      console.log(`[CompatibilityAdapter] 处理第${index + 1}张照片:`, photo.id)
       const url = await this.getPhotoUrl(photo)
+      console.log(`[CompatibilityAdapter] 第${index + 1}张照片URL获取完成:`, url)
       return { ...photo, displayUrl: url }
     })
 
-    return await Promise.all(promises)
+    const results = await Promise.all(promises)
+    console.log('[CompatibilityAdapter] batchGetPhotoUrls 完成，结果:', results.map(r => ({
+      id: r.id,
+      displayUrl: r.displayUrl
+    })))
+    return results
   }
 
   /**

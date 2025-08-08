@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>修复照片存储类型测试页面</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .section {
+            margin-bottom: 25px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border-left: 4px solid #007bff;
+        }
+        .section h3 {
+            margin-top: 0;
+            color: #007bff;
+        }
+        .button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 5px;
+            transition: background-color 0.3s;
+        }
+        .button:hover {
+            background: #0056b3;
+        }
+        .button.secondary {
+            background: #6c757d;
+        }
+        .button.secondary:hover {
+            background: #545b62;
+        }
+        .console-output {
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 15px;
+            border-radius: 6px;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 14px;
+            max-height: 400px;
+            overflow-y: auto;
+            margin-top: 15px;
+            white-space: pre-wrap;
+        }
+        .warning {
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            color: #856404;
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+        }
+        .success {
+            background: #d1edff;
+            border: 1px solid #74c0fc;
+            color: #0c5460;
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+        }
+        .code {
+            background: #f8f9fa;
+            border: 1px solid #e9ecef;
+            padding: 10px;
+            border-radius: 4px;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 14px;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📸 照片存储类型修复工具</h1>
+        
+        <div class="warning">
+            <strong>⚠️ 注意：</strong>此工具用于修复照片数据库中的 storage_type 字段。请确保在执行修复前已经备份了重要数据。
+        </div>
+        
+        <div class="section">
+            <h3>🔍 问题描述</h3>
+            <p>当前相册页面无法正确显示已迁移到缤纷云的照片，原因是数据库中照片记录的 <code>storage_type</code> 字段仍为 <code>'supabase'</code>，但实际照片已存储在缤纷云（URL包含 s3.bitiful.net）。</p>
+        </div>
+        
+        <div class="section">
+            <h3>🛠️ 修复步骤</h3>
+            <p>1. 首先查看当前照片存储状态</p>
+            <button class="button secondary" onclick="viewStorageStatus()">查看存储状态</button>
+            
+            <p>2. 执行修复操作（将缤纷云照片的 storage_type 更新为 'binfen'）</p>
+            <button class="button" onclick="fixStorageType()">执行修复</button>
+            
+            <p>3. 修复完成后刷新相册页面查看效果</p>
+            <button class="button secondary" onclick="refreshAlbum()">刷新相册页面</button>
+        </div>
+        
+        <div class="section">
+            <h3>📋 控制台输出</h3>
+            <div id="console-output" class="console-output">等待操作...</div>
+            <button class="button secondary" onclick="clearConsole()">清空输出</button>
+        </div>
+        
+        <div class="section">
+            <h3>🔧 手动操作</h3>
+            <p>如果按钮操作失败，您也可以在浏览器控制台中手动执行以下命令：</p>
+            <div class="code">testViewStorageStatus()</div>
+            <div class="code">testFixStorageType()</div>
+        </div>
+    </div>
+
+    <script type="module">
+        // 重定向控制台输出到页面
+        const originalLog = console.log;
+        const originalError = console.error;
+        const outputDiv = document.getElementById('console-output');
+        
+        function addToOutput(message, type = 'log') {
+            const timestamp = new Date().toLocaleTimeString();
+            const prefix = type === 'error' ? '❌' : type === 'warn' ? '⚠️' : 'ℹ️';
+            outputDiv.textContent += `[${timestamp}] ${prefix} ${message}\n`;
+            outputDiv.scrollTop = outputDiv.scrollHeight;
+        }
+        
+        console.log = function(...args) {
+            originalLog.apply(console, args);
+            addToOutput(args.join(' '), 'log');
+        };
+        
+        console.error = function(...args) {
+            originalError.apply(console, args);
+            addToOutput(args.join(' '), 'error');
+        };
+        
+        // 加载测试脚本
+        async function loadTestScript() {
+            try {
+                const response = await fetch('./test-fix-storage-type.js');
+                const scriptContent = await response.text();
+                eval(scriptContent);
+                console.log('✅ 测试脚本加载成功');
+            } catch (error) {
+                console.error('❌ 加载测试脚本失败:', error);
+            }
+        }
+        
+        // 页面操作函数
+        window.viewStorageStatus = async function() {
+            console.log('=== 开始查看存储状态 ===');
+            if (typeof testViewStorageStatus === 'function') {
+                await testViewStorageStatus();
+            } else {
+                console.error('❌ testViewStorageStatus 函数未找到，请先加载测试脚本');
+            }
+        };
+        
+        window.fixStorageType = async function() {
+            console.log('=== 开始执行修复操作 ===');
+            if (typeof testFixStorageType === 'function') {
+                await testFixStorageType();
+            } else {
+                console.error('❌ testFixStorageType 函数未找到，请先加载测试脚本');
+            }
+        };
+        
+        window.refreshAlbum = function() {
+            console.log('🔄 正在刷新相册页面...');
+            window.open('http://localhost:5196/#/album', '_blank');
+        };
+        
+        window.clearConsole = function() {
+            outputDiv.textContent = '控制台已清空...\n';
+        };
+        
+        // 页面加载时自动加载测试脚本
+        loadTestScript();
+    </script>
+</body>
+</html>

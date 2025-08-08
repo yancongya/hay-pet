@@ -3,7 +3,7 @@
     <template #header>
       <div class="card-header">
         <span class="card-title">花费记录概览</span>
-        <el-button type="primary" link @click="router.push('/expenses')">
+        <el-button type="primary" link @click="router.push('/expense-tracking')">
           <el-icon><Money /></el-icon>
           查看详细
         </el-button>
@@ -83,7 +83,7 @@
         </div>
       </div>
       <el-empty v-else description="暂无花费记录">
-        <el-button type="primary" @click="router.push('/expenses')">
+        <el-button type="primary" @click="router.push('/expense-tracking')">
           <el-icon><Plus /></el-icon>
           添加花费记录
         </el-button>

@@ -203,7 +203,7 @@
                       <template #default="scope">
                         <el-button 
                           size="small" 
-                          type="text" 
+                          link 
                           @click="selectFileForRead(scope.row)"
                         >
                           选择

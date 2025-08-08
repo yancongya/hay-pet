@@ -121,7 +121,7 @@
 import { ref, inject, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, View, Delete, ArrowLeft, ArrowRight } from '@element-plus/icons-vue'
-import { uploadFile } from '@/utils/structuredStorageHelper.js'
+import { BinfenS3Client } from '@/services/storage/BinfenS3Client.js'
 import { globalSettings } from '@/utils/settings.js'
 
 const props = defineProps({
@@ -149,10 +149,25 @@ const currentPhotoIndex = ref(0)
 // 当前预览照片
 const currentPhoto = ref(null)
 
+// 初始化缤纷云S3客户端
+let binfenClient = null
+const initBinfenClient = () => {
+  const binfenConfig = globalSettings?.storage?.binfen
+  if (binfenConfig?.accessKeyId && binfenConfig?.secretAccessKey && binfenConfig?.endpoint && binfenConfig?.bucket) {
+    binfenClient = new BinfenS3Client({
+      accessKeyId: binfenConfig.accessKeyId,
+      secretAccessKey: binfenConfig.secretAccessKey,
+      endpoint: binfenConfig.endpoint,
+      region: binfenConfig.region || 'us-east-1'
+    })
+  }
+}
+
 // 监听visible属性变化
 watch(() => props.visible, (newVal) => {
   dialogVisible.value = newVal
   if (newVal && props.pet?.id) {
+    initBinfenClient()
     loadPhotos()
   }
 })
@@ -221,6 +236,11 @@ const uploadPhotos = async () => {
     return
   }
   
+  if (!binfenClient) {
+    ElMessage.error('缤纷云S3配置未完成，请先在设置中配置存储服务')
+    return
+  }
+  
   uploading.value = true
   
   try {
@@ -230,39 +250,59 @@ const uploadPhotos = async () => {
       return
     }
     
+    const binfenConfig = globalSettings?.storage?.binfen
     const uploadPromises = uploadFileList.value.map(async (fileItem) => {
       const file = fileItem.raw
-
-      // 使用统一的上传接口
-      const uploadResult = await uploadFile(file, {
-        petID: props.pet.id,
-        petName: props.pet.name,
-        dataTable: 'photos', // 相册图片
-        userId: user.id,
-        onProgress: (progress) => {
-          console.log(`上传进度: ${progress}%`)
-        }
-      })
-
-      // 保存照片记录到数据库，包含新的存储相关字段
+      const timestamp = Date.now()
+      const fileExtension = file.name.split('.').pop()
+      const fileName = `${timestamp}_${file.name}`
+      
+      // 构建文件路径：pets/{petId}/photos/{timestamp}_{filename}
+      const filePath = `pets/${props.pet.id}/photos/${fileName}`
+      
+      // 上传到缤纷云S3
+      const uploadResult = await binfenClient.uploadFile(
+        binfenConfig.bucket,
+        filePath,
+        file
+      )
+      
+      if (!uploadResult.success) {
+        throw new Error(`上传文件 ${file.name} 失败: ${uploadResult.error}`)
+      }
+      
+      // 构建公共访问URL
+      const publicUrl = `${binfenConfig.endpoint.replace(/\/$/, '')}/${binfenConfig.bucket}/${filePath}`
+      
+      // 保存照片记录到数据库
       const photoData = {
         pet_id: props.pet.id,
-        url: uploadResult.url,
+        url: publicUrl,
         name: file.name,
         size: file.size,
         type: file.type,
-        storage_path: uploadResult.path,
-        storage_type: uploadResult.storage_type || uploadResult.strategy,
-        file_id: uploadResult.fileId,
+        storage_path: filePath,
+        storage_type: 'binfen',
+        file_id: uploadResult.etag || null,
         migration_status: 'completed',
         migrated_at: new Date().toISOString(),
         created_at: new Date().toISOString()
       }
 
+      // 调试日志：检查即将插入的数据
+      console.log('[PetPhotoGallery] 准备插入数据库的photoData:', photoData)
+      console.log('[PetPhotoGallery] storage_type值:', photoData.storage_type)
+
       const { data, error } = await supabase
         .from('photos')
         .insert([photoData])
         .select()
+
+      // 调试日志：检查插入后返回的数据
+      if (data && data[0]) {
+        console.log('[PetPhotoGallery] 数据库返回的记录:', data[0])
+        console.log('[PetPhotoGallery] 返回记录的storage_type:', data[0].storage_type)
+      }
 
       if (error) {
         throw error
@@ -292,12 +332,22 @@ const deletePhoto = async (photo) => {
       type: 'warning'
     })
 
-    // 使用StorageManager删除文件
-    try {
-      const storageType = photo.storage_type || 'supabase'
-      await storageManager.delete(photo.storage_path, storageType)
-    } catch (storageError) {
-      console.warn('存储文件删除失败，继续删除数据库记录:', storageError)
+    // 如果是缤纷云存储的照片，尝试删除存储文件
+    if (photo.storage_type === 'binfen' && binfenClient) {
+      try {
+        const binfenConfig = globalSettings?.storage?.binfen
+        if (binfenConfig?.bucket && photo.storage_path) {
+          const deleteResult = await binfenClient.deleteObject(
+            binfenConfig.bucket,
+            photo.storage_path
+          )
+          if (!deleteResult.success) {
+            console.warn('缤纷云文件删除失败:', deleteResult.error)
+          }
+        }
+      } catch (storageError) {
+        console.warn('存储文件删除失败，继续删除数据库记录:', storageError)
+      }
     }
 
     // 从数据库中删除记录

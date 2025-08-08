@@ -52,7 +52,7 @@
         </el-button>
 
         <el-dropdown @command="handleModeSwitch" class="mode-switch">
-          <el-button size="default" type="text">
+          <el-button size="default" link>
             <el-icon><Setting /></el-icon>
             切换模式
           </el-button>
@@ -89,7 +89,7 @@
               健康评分: {{ analysisResult.health_score }}/100
             </el-tag>
             <el-button 
-              type="text" 
+              link 
               size="small" 
               @click="exportAnalysis"
               class="export-btn"

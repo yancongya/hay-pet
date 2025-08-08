@@ -63,6 +63,11 @@ const routes = [
     name: 'ExpenseTracking',
     component: () => import('../views/ExpenseTrackingView.vue')
   },
+  // 重定向旧的路径到新路径
+  {
+    path: '/expenses',
+    redirect: '/expense-tracking'
+  },
   {
     path: '/ai-summary',
     name: 'AiSummary',

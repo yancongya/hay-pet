@@ -276,7 +276,7 @@
                         @click.stop
                       />
                       <el-dropdown trigger="click" @click.stop>
-                        <el-button type="text" class="action-btn">
+                        <el-button link class="action-btn">
                           <el-icon><MoreFilled /></el-icon>
                         </el-button>
                         <template #dropdown>

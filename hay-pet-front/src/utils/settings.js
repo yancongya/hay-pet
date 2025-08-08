@@ -25,6 +25,18 @@ const defaultSettings = {
       allowedTypes: ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
     },
 
+    // 缤纷云S3配置
+    binfenS3: {
+      accessKeyId: '',
+      secretAccessKey: '',
+      endpoint: '',
+      region: 'us-east-1',
+      bucket: '',
+      enabled: false,
+      maxFileSize: 50 * 1024 * 1024, // 50MB
+      allowedTypes: ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
+    },
+
     // 保留Supabase配置用于兼容
     supabase: {
       enabled: true,
@@ -143,9 +155,14 @@ const defaultSettings = {
 // 全局设置状态
 export const globalSettings = reactive({ ...defaultSettings });
 
+// 获取设置的函数
+export const getSettings = () => {
+  return globalSettings;
+};
+
 // Supabase 实例（延迟导入避免循环依赖）
 let supabaseInstance = null;
-const getSupabase = async () => {
+export const getSupabase = async () => {
   if (!supabaseInstance) {
     try {
       // 延迟导入 supabase
@@ -442,8 +459,39 @@ export const loadApiKeysFromStorage = async () => {
     });
 
     console.log('API Keys已从本地缓存加载');
+    
+    // 加载123云盘凭证
+    await load123PanCredentials();
   } catch (error) {
     console.error('加载API Keys失败:', error);
+  }
+};
+
+// 加载123云盘凭证
+export const load123PanCredentials = async () => {
+  try {
+    // 尝试从localStorage直接读取
+    const credential123 = localStorage.getItem('credential_123pan');
+    if (credential123) {
+      const credentials = JSON.parse(credential123);
+      if (credentials.clientId && credentials.clientSecret) {
+        // 更新到globalSettings
+        if (globalSettings.storage?.cloudPan123) {
+          globalSettings.storage.cloudPan123.clientId = credentials.clientId;
+          globalSettings.storage.cloudPan123.clientSecret = credentials.clientSecret;
+          console.log('123云盘凭证已从本地存储加载到全局设置');
+          
+          // 触发全局事件，通知其他组件凭证已加载
+          if (typeof window !== 'undefined' && window.dispatchEvent) {
+            window.dispatchEvent(new CustomEvent('credentialsLoaded', {
+              detail: { type: '123pan', credentials }
+            }));
+          }
+        }
+      }
+    }
+  } catch (error) {
+    console.error('加载123云盘凭证失败:', error);
   }
 };
 

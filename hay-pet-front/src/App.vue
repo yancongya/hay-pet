@@ -290,10 +290,33 @@ export default {
     }
 
     // 处理登录成功
-    const handleLoginSuccess = (loggedInUser) => {
+    const handleLoginSuccess = async (loggedInUser) => {
       user.value = loggedInUser
       showLogin.value = false
-      fetchPets()
+      await fetchPets()
+      
+      // 登录成功后加载用户的存储配置
+      try {
+        const CredentialManager = (await import('./utils/credentialManager.js')).default
+        const credentialManager = new CredentialManager()
+        
+        // 尝试加载123云盘配置
+        const credentials = await credentialManager.getCredentials('123pan')
+        if (credentials) {
+          console.log('登录后成功加载用户配置:', credentials)
+          
+          // 触发全局事件，通知其他组件配置已加载
+          window.dispatchEvent(new CustomEvent('credentialsLoaded', {
+            detail: {
+              provider: '123pan',
+              credentials: credentials
+            }
+          }))
+        }
+      } catch (error) {
+        console.log('登录后加载配置失败:', error.message)
+        // 这里不显示错误消息，因为用户可能还没有配置过
+      }
     }
 
     // 退出登录

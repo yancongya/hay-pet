@@ -12,6 +12,8 @@
     "dev:with-proxy": "concurrently \"npm run proxy\" \"npm run dev\""
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.858.0",
+    "@aws-sdk/s3-request-presigner": "^3.858.0",
     "@mlc-ai/web-llm": "^0.2.79",
     "@supabase/supabase-js": "^2.38.4",
     "@types/markdown-it": "^14.1.2",

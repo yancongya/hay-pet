@@ -323,10 +323,10 @@
                   <div class="photo-container">
                     <PhotoConsumer
                       :intro="getPhotoIntro(photo)"
-                      :src="photo.url"
+                      :src="photo.displayUrl || photo.url"
                     >
                       <img
-                        :src="photo.url"
+                        :src="photo.displayUrl || photo.url"
                         :alt="photo.name || '无标题'"
                         class="photo-image"
                         loading="lazy"
@@ -443,11 +443,11 @@
                   <!-- 图片容器 -->
                   <div class="photo-container">
                     <PhotoConsumer
-                      :src="photo.url"
+                      :src="photo.displayUrl || photo.url"
                       :intro="getPhotoIntro(photo)"
                     >
                       <el-image
-                        :src="photo.url"
+                        :src="photo.displayUrl || photo.url"
                         class="photo-image"
                         fit="cover"
                       >
@@ -604,10 +604,10 @@
                       <div class="photo-container">
                         <PhotoConsumer
                           :intro="getPhotoIntro(photo)"
-                          :src="photo.url"
+                          :src="photo.displayUrl || photo.url"
                         >
                           <el-image
-                            :src="photo.url"
+                            :src="photo.displayUrl || photo.url"
                             :alt="photo.name || '无标题'"
                             class="photo-image"
                             fit="cover"
@@ -1384,6 +1384,9 @@ import { PhotoProvider, PhotoConsumer } from 'vue3-photo-preview';
 import 'vue3-photo-preview/dist/index.css';
 import EXIF from 'exif-js';
 import { compatibilityAdapter } from '@/services/storage/CompatibilityAdapter.js';
+import { BinfenS3Client } from '@/services/storage/BinfenS3Client.js'
+import { globalSettings, loadSettings } from '@/utils/settings.js'
+import userFolderManager from '@/utils/userFolderManager.js';
 
 // 错误处理
 const handlePhotoError = (error) => {
@@ -1619,7 +1622,7 @@ const latestPhotoDate = computed(() => {
 });
 
 const previewList = computed(() => {
-  return filteredPhotos.value.map(photo => photo.url);
+  return filteredPhotos.value.map(photo => photo.displayUrl || photo.url);
 });
 
 const isBatchFavorited = computed(() => {
@@ -1712,7 +1715,7 @@ const timelineGroups = computed(() => {
 const waterfallPhotos = computed(() => {
   return filteredPhotos.value.map(photo => ({
     id: photo.id,
-    url: photo.url, // 这是 img-selector 指定的字段
+    url: photo.displayUrl || photo.url, // 这是 img-selector 指定的字段
     name: photo.name || '无标题',
     caption: photo.caption || '',
     created_at: photo.created_at,
@@ -1741,7 +1744,7 @@ const formatDate = (dateStr) => {
   return new Date(dateStr).toLocaleDateString();
 };
 
-// 清理文件名，移除特殊字符和中文字符
+// 清理文件名，保留中文字符，只移除不安全的特殊字符
 const sanitizeFileName = (fileName) => {
   if (!fileName) return 'untitled.jpg';
 
@@ -1750,14 +1753,15 @@ const sanitizeFileName = (fileName) => {
   const name = lastDotIndex > 0 ? fileName.substring(0, lastDotIndex) : fileName;
   const extension = lastDotIndex > 0 ? fileName.substring(lastDotIndex).toLowerCase() : '.jpg';
 
-  // 清理文件名：只保留ASCII字母、数字、连字符和下划线
+  // 清理文件名：移除文件系统不支持的字符，但保留中文字符
   let cleanName = name
-    .replace(/[^a-zA-Z0-9\-_]/g, '_') // 只保留ASCII字母数字和安全字符
+    .replace(/[<>:"/\\|?*]/g, '_') // 移除Windows文件系统不支持的字符
+    .replace(/\s+/g, '_') // 将空格替换为下划线
     .replace(/_{2,}/g, '_') // 多个连续下划线替换为单个
     .replace(/^_+|_+$/g, ''); // 移除开头和结尾的下划线
 
   // 限制长度并确保不为空
-  cleanName = cleanName.substring(0, 30) || 'photo';
+  cleanName = cleanName.substring(0, 50) || 'photo';
 
   // 确保扩展名是安全的，只保留常见的图片扩展名
   const allowedExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp', '.tiff'];
@@ -1894,7 +1898,7 @@ const getPhotoIntro = (photo) => {
 // 图片预览功能
 const previewPhoto = (photo) => {
   // 简单的图片预览，可以后续集成更复杂的预览组件
-  window.open(photo.url, '_blank');
+  window.open(photo.displayUrl || photo.url, '_blank');
 };
 
 // 事件处理函数
@@ -2343,7 +2347,7 @@ const editPhoto = (photo) => {
     real_taken_at: realTakenTime, // 真实的拍摄时间（用于重置）
     category_id: photo.category_id || '',
     tags: photo.tags ? photo.tags.map(tag => tag.id) : [],
-    url: photo.url, // 添加照片URL用于预览
+    url: photo.displayUrl || photo.url, // 使用处理后的URL用于预览
     storage_path: photo.storage_path, // 添加存储路径用于时间提取
     size: photo.size || 0, // 文件大小
     type: photo.type || 'image/jpeg' // 文件类型
@@ -2840,10 +2844,13 @@ const fetchPhotos = async () => {
     if (error) throw error;
 
     // 处理分类数据结构
-    photos.value = (data || []).map(photo => ({
+    const processedPhotos = (data || []).map(photo => ({
       ...photo,
       tags: photo.photo_category_relations?.map(relation => relation.photo_categories) || []
     }));
+
+    // 使用CompatibilityAdapter处理照片URL
+    photos.value = await compatibilityAdapter.batchGetPhotoUrls(processedPhotos);
   } catch (error) {
     console.error('获取照片列表失败:', error);
     ElMessage.error('获取照片列表失败: ' + error.message);
@@ -3262,20 +3269,39 @@ const uploadSingleFile = async (fileItem, fileInfo, index) => {
   // 使用真实拍摄时间
   const realPhotoTime = fileInfo.realPhotoTime;
 
-  // 清理文件名
+  // 清理文件名，保持原始文件名
   const cleanFileName = sanitizeFileName(file.name);
-  // 使用真实拍摄时间作为文件名时间戳，添加随机数和索引避免重复
-  const photoTimestamp = realPhotoTime.getTime();
-  const randomSuffix = Math.random().toString(36).substr(2, 6);
-  const fileName = `${currentPetId.value}/${photoTimestamp}_${index}_${randomSuffix}_${cleanFileName}`;
+  // 直接使用清理后的原始文件名，如果需要避免重复可以添加随机后缀
+  const fileName = cleanFileName;
+  
+  // 如果文件名已存在，添加随机后缀避免冲突
+  // 这里可以根据需要实现重复检查逻辑
+  
+  // 获取当前宠物信息
+  if (!currentPetId.value) {
+    throw new Error('未选择宠物');
+  }
+  
+  const { data: currentPet, error: petError } = await supabase
+    .from('pets')
+    .select('id, name')
+    .eq('id', currentPetId.value)
+    .single();
+    
+  if (petError || !currentPet) {
+    throw new Error('未找到当前宠物信息');
+  }
+  
+  // 使用UserFolderManager生成正确的文件路径
+  const filePath = await userFolderManager.generateFilePath(currentPet.name, 'photos', fileName);
 
   console.log('原始文件名:', file.name);
   console.log('清理后文件名:', cleanFileName);
-  console.log('最终存储路径:', fileName);
+  console.log('最终存储路径:', filePath);
 
   // 验证文件路径长度和字符
-  if (fileName.length > 200) {
-    throw new Error(`文件路径过长 (${fileName.length}/200 字符): ${file.name}`);
+  if (filePath.length > 200) {
+    throw new Error(`文件路径过长 (${filePath.length}/200 字符): ${file.name}`);
   }
 
   // 验证文件类型
@@ -3289,40 +3315,57 @@ const uploadSingleFile = async (fileItem, fileInfo, index) => {
     throw new Error(`文件过大: ${(file.size / 1024 / 1024).toFixed(1)}MB。最大支持 10MB。`);
   }
 
-  // 上传到 Supabase Storage
-  const { data: uploadData, error: uploadError } = await supabase.storage
-    .from(BUCKET_NAME)
-    .upload(fileName, file, {
-      contentType: file.type,
-      cacheControl: '3600',
-      upsert: false
+  // 检查缤纷云配置
+  const binfenConfig = globalSettings?.storage?.binfenS3;
+  console.log('[PhotoAlbumView] 缤纷云配置检查:', binfenConfig);
+  if (!binfenConfig?.accessKeyId || !binfenConfig?.secretAccessKey || !binfenConfig?.endpoint || !binfenConfig?.bucket) {
+    console.error('[PhotoAlbumView] 缤纷云配置缺失:', {
+      accessKeyId: !!binfenConfig?.accessKeyId,
+      secretAccessKey: !!binfenConfig?.secretAccessKey,
+      endpoint: !!binfenConfig?.endpoint,
+      bucket: !!binfenConfig?.bucket
     });
+    throw new Error('缤纷云S3配置未完成，请先在设置中配置存储服务');
+  }
 
-  if (uploadError) {
-    console.error('上传错误详情:', uploadError);
+  // 初始化缤纷云客户端
+  const binfenClient = new BinfenS3Client({
+    accessKeyId: binfenConfig.accessKeyId,
+    secretAccessKey: binfenConfig.secretAccessKey,
+    endpoint: binfenConfig.endpoint,
+    region: binfenConfig.region || 'auto'
+  });
+
+  // 上传到缤纷云S3
+  const uploadResult = await binfenClient.uploadFile(
+    binfenConfig.bucket,
+    filePath,
+    file
+  );
+
+  if (!uploadResult.success) {
+    console.error('上传错误详情:', uploadResult.error);
     let errorMessage = '文件上传失败';
 
-    if (uploadError.message) {
-      if (uploadError.message.includes('duplicate')) {
+    if (uploadResult.error) {
+      if (uploadResult.error.includes('duplicate')) {
         errorMessage = '文件名重复，请重命名后重试';
-      } else if (uploadError.message.includes('size')) {
+      } else if (uploadResult.error.includes('size')) {
         errorMessage = '文件大小超出限制';
-      } else if (uploadError.message.includes('type')) {
+      } else if (uploadResult.error.includes('type')) {
         errorMessage = '文件类型不支持';
-      } else if (uploadError.message.includes('network')) {
+      } else if (uploadResult.error.includes('network')) {
         errorMessage = '网络连接失败，请检查网络后重试';
       } else {
-        errorMessage = `上传失败: ${uploadError.message}`;
+        errorMessage = `上传失败: ${uploadResult.error}`;
       }
     }
 
     throw new Error(errorMessage);
   }
 
-  // 获取公开URL
-  const { data: { publicUrl } } = supabase.storage
-    .from(BUCKET_NAME)
-    .getPublicUrl(uploadData.path);
+  // 构建公共访问URL
+  const publicUrl = `${binfenConfig.endpoint.replace(/\/$/, '')}/${binfenConfig.bucket}/${filePath}`;
 
   // 保存照片记录到数据库
   const photoData = {
@@ -3332,9 +3375,17 @@ const uploadSingleFile = async (fileItem, fileInfo, index) => {
     caption: fileInfo.caption,
     size: file.size,
     type: file.type,
-    storage_path: uploadData.path,
+    storage_path: filePath,
+    storage_type: 'binfen', // 设置存储类型为缤纷云
+    file_id: uploadResult.etag || null,
+    migration_status: 'completed',
+    migrated_at: new Date().toISOString(),
     is_favorite: false
   };
+
+  // 调试日志：检查即将插入的数据
+  console.log('[PhotoAlbumView] 准备插入数据库的photoData:', photoData);
+  console.log('[PhotoAlbumView] storage_type值:', photoData.storage_type);
 
   // 如果有真实拍摄时间，添加到数据中
   if (realPhotoTime && realPhotoTime.getTime() !== fileInfo.lastModified.getTime()) {
@@ -3442,8 +3493,17 @@ watch(() => currentPetId.value, (newPetId) => {
 });
 
 // 生命周期
-onMounted(() => {
+onMounted(async () => {
   console.log('PhotoAlbumView mounted');
+
+  // 加载全局设置
+  try {
+    await loadSettings();
+    console.log('[PhotoAlbumView] 全局设置加载完成:', globalSettings);
+    console.log('[PhotoAlbumView] 缤纷云S3配置:', globalSettings.storage?.binfenS3);
+  } catch (error) {
+    console.error('[PhotoAlbumView] 加载设置失败:', error);
+  }
 
   // 如果没有宠物ID，尝试从localStorage重新获取
   if (!currentPetId.value) {

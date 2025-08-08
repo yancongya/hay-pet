@@ -79,7 +79,7 @@
           <div class="section-header">
             <h4>最近上传的文件</h4>
             <el-button
-              type="text"
+              link
               size="small"
               @click="showAllFiles"
             >
@@ -94,6 +94,7 @@
             >
               <div class="file-icon">
                 <el-icon v-if="isImageFile(file.fileName)"><Picture /></el-icon>
+                <el-icon v-else-if="isVideoFile(file.fileName)"><VideoPlay /></el-icon>
                 <el-icon v-else><Document /></el-icon>
               </div>
               <div class="file-info">
@@ -104,15 +105,15 @@
               </div>
               <div class="file-actions">
                 <el-button
-                  type="text"
+                  link
                   size="small"
                   @click="previewFile(file)"
-                  v-if="isImageFile(file.fileName)"
+                  v-if="isPreviewable(file.fileName)"
                 >
                   预览
                 </el-button>
                 <el-button
-                  type="text"
+                  link
                   size="small"
                   @click="copyFileUrl(file)"
                 >
@@ -157,15 +158,29 @@
       </div>
     </el-card>
 
-    <!-- 图片预览对话框 -->
+    <!-- 文件预览对话框 -->
     <el-dialog
       v-model="showPreview"
-      title="图片预览"
-      width="60%"
+      :title="previewFileType === 'image' ? '图片预览' : '视频预览'"
+      width="70%"
       center
     >
-      <div class="image-preview">
-        <img :src="previewUrl" alt="预览图片" style="max-width: 100%; height: auto;" />
+      <div class="file-preview">
+        <!-- 图片预览 -->
+        <div v-if="previewFileType === 'image'" class="image-preview">
+          <img :src="previewUrl" alt="预览图片" style="max-width: 100%; height: auto;" />
+        </div>
+        <!-- 视频预览 -->
+        <div v-else-if="previewFileType === 'video'" class="video-preview">
+          <video 
+            :src="previewUrl" 
+            controls 
+            style="max-width: 100%; height: auto;"
+            preload="metadata"
+          >
+            您的浏览器不支持视频播放。
+          </video>
+        </div>
       </div>
     </el-dialog>
 
@@ -182,6 +197,7 @@
             <template #default="{ row }">
               <div class="file-name-cell">
                 <el-icon v-if="isImageFile(row.fileName)"><Picture /></el-icon>
+                <el-icon v-else-if="isVideoFile(row.fileName)"><VideoPlay /></el-icon>
                 <el-icon v-else><Document /></el-icon>
                 <span>{{ row.fileName }}</span>
               </div>
@@ -200,15 +216,15 @@
           <el-table-column label="操作" width="150">
             <template #default="{ row }">
               <el-button
-                type="text"
+                link
                 size="small"
                 @click="previewFile(row)"
-                v-if="isImageFile(row.fileName)"
+                v-if="isPreviewable(row.fileName)"
               >
                 预览
               </el-button>
               <el-button
-                type="text"
+                link
                 size="small"
                 @click="copyFileUrl(row)"
               >
@@ -225,10 +241,10 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Picture, Document } from '@element-plus/icons-vue'
+import { Picture, Document, VideoPlay } from '@element-plus/icons-vue'
 import { CloudPan123Client } from '@/services/storage/CloudPan123Client.js'
 import { globalSettings } from '@/utils/settings.js'
-import { extractFileName, safeGetFileExtension, safeIsImageFile, debugFileList } from '@/utils/file-name-debug.js'
+import { extractFileName, safeGetFileExtension, safeIsImageFile, safeIsVideoFile, isPreviewableFile, debugFileList } from '@/utils/file-name-debug.js'
 import dayjs from 'dayjs'
 
 // 响应式数据
@@ -236,6 +252,7 @@ const loading = ref(false)
 const directoryInfo = ref(null)
 const showPreview = ref(false)
 const previewUrl = ref('')
+const previewFileType = ref('') // 'image' 或 'video'
 const showAllFilesDialog = ref(false)
 const allFiles = ref([])
 const loadingAllFiles = ref(false)
@@ -307,6 +324,17 @@ const previewFile = async (file) => {
   try {
     const config = globalSettings.storage?.cloudPan123
     const client = new CloudPan123Client(config)
+    const fileName = extractFileName(file)
+
+    // 检查文件类型
+    if (safeIsImageFile(fileName)) {
+      previewFileType.value = 'image'
+    } else if (safeIsVideoFile(fileName)) {
+      previewFileType.value = 'video'
+    } else {
+      ElMessage.warning('该文件类型不支持预览')
+      return
+    }
 
     // 获取文件的下载链接
     const downloadUrl = file.downloadUrl || await client.getFileDownloadUrl(file.fileID)
@@ -381,7 +409,18 @@ const getStorageUsagePercentage = () => {
   return Math.min(Math.round((usedSpace / totalSpace) * 100), 100)
 }
 
-// 注意：文件名处理函数已移至 @/utils/file-name-debug.js
+// 文件类型检查函数
+const isImageFile = (fileName) => {
+  return safeIsImageFile(fileName)
+}
+
+const isVideoFile = (fileName) => {
+  return safeIsVideoFile(fileName)
+}
+
+const isPreviewable = (fileName) => {
+  return isPreviewableFile(fileName)
+}
 
 const formatFileSize = (bytes) => {
   if (!bytes) return '0 B'
@@ -552,8 +591,21 @@ onMounted(() => {
   margin-left: 12px;
 }
 
+.file-preview {
+  text-align: center;
+}
+
 .image-preview {
   text-align: center;
+}
+
+.video-preview {
+  text-align: center;
+}
+
+.video-preview video {
+  border-radius: 8px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
 }
 
 .storage-usage {

@@ -1139,7 +1139,7 @@
           <div v-if="showAnalysisHistoryManager" class="analysis-history-container">
             <AnalysisHistoryManager
               :visible="showAnalysisHistoryManager"
-              analysis-type="expense"
+              initial-filter="expense"
               @close="showAnalysisHistoryManager = false"
             />
           </div>

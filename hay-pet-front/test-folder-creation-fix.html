@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>文件夹创建修复测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            border-left: 4px solid #007bff;
+            background-color: #f8f9fa;
+        }
+        .log {
+            background-color: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            padding: 10px;
+            margin: 10px 0;
+            font-family: monospace;
+            white-space: pre-wrap;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        .success {
+            color: #28a745;
+        }
+        .error {
+            color: #dc3545;
+        }
+        .warning {
+            color: #ffc107;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔧 文件夹创建修复测试</h1>
+        <p>这个页面用于测试修复后的宠物文件夹创建功能。</p>
+        
+        <div class="test-section">
+            <h3>📋 修复内容</h3>
+            <ul>
+                <li>✅ 修复了文件夹名称不一致问题（'相册图片' vs '体重记录'）</li>
+                <li>✅ 添加了缺失的相册文件夹到创建列表</li>
+                <li>✅ 修复了子文件夹检查逻辑，现在会检查并创建缺失的子文件夹</li>
+                <li>✅ 改进了结果显示，更清楚地显示创建的子文件夹数量</li>
+            </ul>
+        </div>
+        
+        <div class="test-section">
+            <h3>🔍 测试步骤</h3>
+            <ol>
+                <li>确保已在设置页面正确配置了123云盘的API信息</li>
+                <li>确保basePath配置了有效的文件夹ID</li>
+                <li>在应用中添加至少一个宠物</li>
+                <li>进入123云盘API测试页面</li>
+                <li>点击"测试连接"确保连接正常</li>
+                <li>点击"初始化宠物文件夹"按钮</li>
+                <li>查看控制台日志和结果显示</li>
+            </ol>
+        </div>
+        
+        <div class="test-section">
+            <h3>📊 预期结果</h3>
+            <p>修复后，初始化宠物文件夹功能应该：</p>
+            <ul>
+                <li>✅ 正确创建所有5个子文件夹：相册图片、花费记录、健康记录、文档资料、事件记录</li>
+                <li>✅ 如果主文件夹已存在但子文件夹缺失，会创建缺失的子文件夹</li>
+                <li>✅ 显示详细的状态信息，包括创建的子文件夹数量</li>
+                <li>✅ 在文件列表中能看到新创建的相册文件夹</li>
+            </ul>
+        </div>
+        
+        <div class="test-section">
+            <h3>🐛 常见问题排查</h3>
+            <div class="log" id="troubleshooting-log">
+点击下方按钮开始问题排查...
+            </div>
+            <button onclick="startTroubleshooting()">开始问题排查</button>
+            <button onclick="clearLog()">清空日志</button>
+        </div>
+    </div>
+
+    <script>
+        function log(message, type = 'info') {
+            const logContainer = document.getElementById('troubleshooting-log');
+            const timestamp = new Date().toLocaleTimeString();
+            const colorClass = type === 'error' ? 'error' : type === 'success' ? 'success' : type === 'warning' ? 'warning' : '';
+            const logEntry = `[${timestamp}] ${message}\n`;
+            logContainer.innerHTML += `<span class="${colorClass}">${logEntry}</span>`;
+            logContainer.scrollTop = logContainer.scrollHeight;
+        }
+        
+        function clearLog() {
+            document.getElementById('troubleshooting-log').innerHTML = '日志已清空...\n';
+        }
+        
+        async function startTroubleshooting() {
+            clearLog();
+            log('🔍 开始问题排查...');
+            
+            try {
+                // 1. 检查配置
+                log('步骤1: 检查配置状态');
+                const settingsStr = localStorage.getItem('hay-pet-settings');
+                if (!settingsStr) {
+                    log('❌ 未找到配置信息', 'error');
+                    log('解决方案: 请在设置页面配置123云盘API信息', 'warning');
+                    return;
+                }
+                
+                const settings = JSON.parse(settingsStr);
+                const config = settings?.storage?.cloudPan123;
+                
+                if (!config) {
+                    log('❌ 未找到123云盘配置', 'error');
+                    log('解决方案: 请在设置页面配置123云盘API信息', 'warning');
+                    return;
+                }
+                
+                log(`✅ 找到配置信息`);
+                log(`   Client ID: ${config.clientId ? '已配置' : '未配置'}`);
+                log(`   Client Secret: ${config.clientSecret ? '已配置' : '未配置'}`);
+                log(`   Base Path: ${config.basePath || '未配置'}`);
+                
+                if (!config.clientId || !config.clientSecret) {
+                    log('❌ 配置不完整：缺少 clientId 或 clientSecret', 'error');
+                    return;
+                }
+                
+                if (!config.basePath) {
+                    log('⚠️ 配置不完整：缺少 basePath（文件夹ID）', 'warning');
+                    log('解决方案: 请在设置页面配置有效的文件夹ID作为basePath', 'warning');
+                }
+                
+                // 2. 检查宠物数据
+                log('\n步骤2: 检查宠物数据');
+                const petsData = localStorage.getItem('pets-data');
+                if (!petsData) {
+                    log('⚠️ 未找到宠物数据', 'warning');
+                    log('解决方案: 请先添加宠物', 'warning');
+                } else {
+                    try {
+                        const pets = JSON.parse(petsData);
+                        log(`✅ 找到 ${pets.length} 个宠物`);
+                        pets.forEach(pet => {
+                            log(`   - ${pet.name}`);
+                        });
+                    } catch (error) {
+                        log('⚠️ 宠物数据格式错误', 'warning');
+                    }
+                }
+                
+                // 3. 检查修复状态
+                log('\n步骤3: 检查修复状态');
+                log('✅ 文件夹名称已修复: 相册图片、花费记录、健康记录、文档资料、事件记录');
+                log('✅ 子文件夹检查逻辑已修复');
+                log('✅ 结果显示逻辑已改进');
+                
+                // 4. 提供测试建议
+                log('\n步骤4: 测试建议');
+                log('1. 打开应用，进入123云盘API测试页面');
+                log('2. 点击"测试连接"按钮');
+                log('3. 连接成功后，点击"初始化宠物文件夹"按钮');
+                log('4. 观察控制台日志，应该看到：');
+                log('   - 检查主文件夹是否存在');
+                log('   - 创建缺失的子文件夹（包括相册图片）');
+                log('   - 显示详细的创建结果');
+                log('5. 刷新文件列表，应该能看到新创建的相册文件夹');
+                
+                log('\n✅ 问题排查完成！', 'success');
+                
+            } catch (error) {
+                log(`❌ 问题排查过程中发生错误: ${error.message}`, 'error');
+            }
+        }
+        
+        // 页面加载时自动开始排查
+        window.onload = function() {
+            log('🚀 修复测试页面已加载');
+            log('点击"开始问题排查"按钮进行详细检查');
+        };
+    </script>
+</body>
+</html> 

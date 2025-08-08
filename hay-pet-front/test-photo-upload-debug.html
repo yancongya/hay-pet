@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>相册上传调试测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            line-height: 1.6;
+        }
+        .test-section {
+            background: #f5f5f5;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 5px;
+        }
+        .error { color: #e74c3c; }
+        .success { color: #27ae60; }
+        .warning { color: #f39c12; }
+        .info { color: #3498db; }
+        pre {
+            background: #2c3e50;
+            color: #ecf0f1;
+            padding: 10px;
+            border-radius: 5px;
+            overflow-x: auto;
+        }
+        button {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #2980b9;
+        }
+        .log-entry {
+            margin: 5px 0;
+            padding: 5px;
+            border-left: 3px solid #3498db;
+            background: #ecf0f1;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔍 相册上传功能调试测试</h1>
+    
+    <div class="test-section">
+        <h2>📋 问题描述</h2>
+        <p class="warning">当前问题：新上传的照片storage_type仍然显示为'supabase'而不是'binfen'</p>
+        <p>从控制台日志可以看到：</p>
+        <pre>storage_type: 'supabase', storage_path: 'a400db4f-c812-47b7-8687-86767c39400c/1753927741361_0_sd2v0y_17539273524761.png'</pre>
+    </div>
+
+    <div class="test-section">
+        <h2>🔧 可能的原因分析</h2>
+        <ul>
+            <li><strong>数据库默认值约束：</strong> storage_migration.sql中设置了DEFAULT 'supabase'</li>
+            <li><strong>数据库触发器：</strong> 可能有触发器在INSERT时强制设置storage_type</li>
+            <li><strong>代码逻辑问题：</strong> 上传代码中可能有其他地方覆盖了storage_type</li>
+            <li><strong>缓存问题：</strong> 前端可能显示的是缓存数据</li>
+        </ul>
+    </div>
+
+    <div class="test-section">
+        <h2>🧪 调试步骤</h2>
+        <button onclick="testDatabaseDefault()">1. 检查数据库默认值</button>
+        <button onclick="testInsertData()">2. 测试直接插入数据</button>
+        <button onclick="testUploadFlow()">3. 测试完整上传流程</button>
+        <button onclick="clearLogs()">清空日志</button>
+        
+        <div id="debug-logs"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>🛠️ 修复方案</h2>
+        <ol>
+            <li><strong>执行SQL修复脚本：</strong>
+                <pre>-- 移除storage_type字段的默认值约束
+ALTER TABLE public.photos ALTER COLUMN storage_type DROP DEFAULT;</pre>
+            </li>
+            <li><strong>或者设置新的默认值：</strong>
+                <pre>-- 将默认值改为binfen
+ALTER TABLE public.photos ALTER COLUMN storage_type SET DEFAULT 'binfen';</pre>
+            </li>
+            <li><strong>验证修复结果：</strong>
+                <pre>-- 查看字段信息
+SELECT column_name, column_default, is_nullable, data_type 
+FROM information_schema.columns 
+WHERE table_name = 'photos' AND column_name = 'storage_type';</pre>
+            </li>
+        </ol>
+    </div>
+
+    <div class="test-section">
+        <h2>📝 代码检查清单</h2>
+        <ul>
+            <li>✅ PetPhotoGallery.vue中uploadPhotos函数正确设置storage_type为'binfen'</li>
+            <li>✅ 没有发现其他代码强制设置storage_type为'supabase'</li>
+            <li>❓ 数据库默认值约束需要检查</li>
+            <li>❓ 可能存在的数据库触发器需要排查</li>
+        </ul>
+    </div>
+
+    <script>
+        function log(message, type = 'info') {
+            const logsDiv = document.getElementById('debug-logs');
+            const logEntry = document.createElement('div');
+            logEntry.className = `log-entry ${type}`;
+            logEntry.innerHTML = `<strong>[${new Date().toLocaleTimeString()}]</strong> ${message}`;
+            logsDiv.appendChild(logEntry);
+            logsDiv.scrollTop = logsDiv.scrollHeight;
+        }
+
+        function clearLogs() {
+            document.getElementById('debug-logs').innerHTML = '';
+        }
+
+        async function testDatabaseDefault() {
+            log('🔍 开始检查数据库默认值...', 'info');
+            
+            // 这里需要实际的数据库查询，暂时模拟
+            log('⚠️ 需要在Supabase SQL编辑器中执行以下查询：', 'warning');
+            log('SELECT column_name, column_default FROM information_schema.columns WHERE table_name = \'photos\' AND column_name = \'storage_type\';', 'info');
+        }
+
+        async function testInsertData() {
+            log('🧪 开始测试直接插入数据...', 'info');
+            
+            const testData = {
+                pet_id: 'test-pet-id',
+                url: 'https://test.com/test.jpg',
+                name: 'test.jpg',
+                size: 12345,
+                type: 'image/jpeg',
+                storage_path: 'test/path/test.jpg',
+                storage_type: 'binfen',
+                file_id: 'test-file-id',
+                migration_status: 'completed',
+                migrated_at: new Date().toISOString(),
+                created_at: new Date().toISOString()
+            };
+            
+            log('📤 准备插入的数据：', 'info');
+            log(JSON.stringify(testData, null, 2), 'info');
+            log('⚠️ 需要在实际环境中执行插入操作来验证storage_type是否被正确保存', 'warning');
+        }
+
+        async function testUploadFlow() {
+            log('🔄 开始测试完整上传流程...', 'info');
+            log('⚠️ 请在实际应用中上传一张照片，然后检查控制台日志和数据库记录', 'warning');
+            log('🔍 重点关注：', 'info');
+            log('1. uploadPhotos函数中photoData对象的storage_type值', 'info');
+            log('2. Supabase insert操作的参数', 'info');
+            log('3. 数据库中实际保存的storage_type值', 'info');
+            log('4. 前端显示的照片信息', 'info');
+        }
+
+        // 页面加载时显示初始信息
+        window.onload = function() {
+            log('🚀 相册上传调试测试页面已加载', 'success');
+            log('📋 当前问题：新上传照片的storage_type显示为supabase而不是binfen', 'warning');
+            log('🎯 目标：确保新上传的照片storage_type正确设置为binfen', 'info');
+        };
+    </script>
+</body>
+</html>

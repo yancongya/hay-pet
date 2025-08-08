@@ -54,8 +54,11 @@ try {
     ]
     
     supabase = {
+      supabaseUrl: supabaseUrl,
+      supabaseKey: supabaseAnonKey,
       auth: {
         getUser: () => Promise.resolve({ data: { user: mockUser }, error: null }),
+        getSession: () => Promise.resolve({ data: { session: { access_token: 'mock-token' } }, error: null }),
         signInWithPassword: () => Promise.resolve({ data: { user: mockUser }, error: null }),
         signUp: () => Promise.resolve({ data: { user: mockUser }, error: null }),
         signOut: () => Promise.resolve({ error: null }),
@@ -133,8 +136,11 @@ try {
   ]
   
   supabase = {
+    supabaseUrl: supabaseUrl,
+    supabaseKey: supabaseAnonKey,
     auth: {
       getUser: () => Promise.resolve({ data: { user: mockUser }, error: null }),
+      getSession: () => Promise.resolve({ data: { session: { access_token: 'mock-token' } }, error: null }),
       signInWithPassword: () => Promise.resolve({ data: { user: mockUser }, error: null }),
       signUp: () => Promise.resolve({ data: { user: mockUser }, error: null }),
       signOut: () => Promise.resolve({ error: null }),
