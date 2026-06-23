@@ -2,7 +2,7 @@
 
 ## 当前阶段
 
-**Phase 2: 前端骨架** - ✅ 已完成
+**Phase 2.5: 宠物档案功能** - 进行中
 
 ## 路线图
 
@@ -10,6 +10,7 @@
 |---|---|---|---|
 | Phase 1 | Skills & Plugins | ✅ 已完成 | .claude-plugin + skills/haypet-dev |
 | Phase 2 | 前端骨架 | ✅ 已完成 | Vue 3 + Ant Design Vue + 演示模式 |
+| Phase 2.5 | 宠物档案功能 | 🔄 进行中 | 新增 Tab: 宠物档案 |
 | Phase 3 | 后端骨架 | ⏳ 待执行 | FastAPI + SQLite + Auth |
 | Phase 4 | 后端核心 API | ⏳ 待执行 | Pets + Weight + Events CRUD |
 | Phase 5 | 后端扩展 API | ⏳ 待执行 | Expenses + Reminders + Photos |
@@ -54,39 +55,84 @@
 - [x] Mock 数据文件 (mock/data.ts)
 - [x] 所有功能页面 UI + Mock 数据
 
-## 演示模式说明
+### Phase 2.5: 宠物档案功能 (进行中)
+- [ ] PetProfileView - 宠物档案页面
+- [ ] 宠物基本信息编辑 (头像/昵称/类型/品种/性别/生日)
+- [ ] 健康信息 (绝育状态/过敏信息/病史)
+- [ ] 性格标签管理
+- [ ] 成长数据统计 (年龄/体重趋势/照片数量)
+- [ ] 自动保存功能
 
-### 三种运行模式
+## 宠物档案功能设计
 
-| 模式 | 触发条件 | 数据来源 | 用途 |
+### 功能清单
+
+| 模块 | 功能 | 优先级 | 说明 |
 |---|---|---|---|
-| **演示模式** | 未登录 | Mock 数据 | 分享给他人看效果 |
-| **开发模式** | 本地开发 | Mock 数据 | 开发测试 |
-| **生产模式** | 已登录 | 真实 API | 正式使用 |
+| **基本信息** | 头像上传/裁剪 | 必要 | 参照旧版 PetProfileView |
+| **基本信息** | 昵称/类型/品种 | 必要 | 下拉选择 + 自定义输入 |
+| **基本信息** | 性别/出生日期 | 必要 | 日期选择器 |
+| **基本信息** | 饲养开始日期 | 重要 | 计算契约时长 |
+| **健康信息** | 绝育状态 | 重要 | 是/否/未知 |
+| **健康信息** | 过敏信息 | 重要 | 文本输入 |
+| **健康信息** | 病史记录 | 可选 | 文本域 |
+| **标签系统** | 性格标签 | 有趣 | 多选标签 (活泼/粘人/独立等) |
+| **标签系统** | 习惯标签 | 有趣 | 多选标签 (爱叫/怕生等) |
+| **成长数据** | 年龄计算 | 参考 | 根据生日自动计算 |
+| **成长数据** | 体重趋势 | 参考 | 迷你图表 |
+| **成长数据** | 照片数量 | 参考 | 统计数字 |
+| **编辑体验** | 自动保存 | 体验 | 1秒防抖自动保存 |
+| **编辑体验** | 骨架屏 | 体验 | 加载状态 |
 
-### Mock 数据清单
+### Mock 数据扩展
 
-| 模块 | 文件 | 数据量 |
-|---|---|---|
-| Pets | mock/data.ts | 3 只宠物 |
-| Weight | mock/data.ts | 每只 4-8 条记录 |
-| Events | mock/data.ts | 每只 2-5 条事件 |
-| Expenses | mock/data.ts | 每只 3-6 条花费 |
-| Reminders | mock/data.ts | 每只 2-4 条提醒 |
-| Photos | mock/data.ts | 每只 2-4 张照片 |
+需要在 `mock/data.ts` 中添加：
 
-### 页面功能
+```typescript
+// 宠物档案详细信息
+export const MOCK_PET_PROFILES: Record<string, {
+  neutered: boolean | null
+  allergies: string
+  medical_history: string
+  personality_tags: string[]
+  habit_tags: string[]
+  contract_date: string
+}> = {
+  'pet-001': {
+    neutered: true,
+    allergies: '无',
+    medical_history: '2023年做过绝育手术',
+    personality_tags: ['粘人', '安静', '爱睡觉'],
+    habit_tags: ['怕生', '喜欢晒太阳'],
+    contract_date: '2022-03-20',
+  },
+  // ...
+}
+```
 
-| 页面 | 功能 | Mock 数据 |
-|---|---|---|
-| HomeView | 概览仪表盘 | 统计卡片 + 快速操作 + 最近事件 |
-| WeightView | 体重追踪 | 统计卡片 + 体重记录表格 |
-| EventsView | 健康事件 | 类型标签 + 事件表格 |
-| ExpensesView | 花费记录 | 分类统计 + 花费表格 |
-| RemindersView | 提醒事项 | 待办/已完成列表 |
-| PhotosView | 照片相册 | 照片网格 |
-| SettingsView | 设置 | 体重单位/日期格式/退出登录 |
-| LoginView | 登录 | 登录/注册表单 |
+### 页面结构
+
+```
+PetProfileView.vue
+├── 头像区域 (可点击上传)
+├── 统计卡片 (年龄/契约时长/生日)
+├── 基本信息卡片 (表单编辑)
+├── 健康信息卡片 (表单编辑)
+├── 标签管理卡片 (多选标签)
+└── 备注卡片 (文本域)
+```
+
+### 导航更新
+
+**当前导航：**
+```
+概览 | 体重 | 事件 | 花费 | 提醒 | 相册
+```
+
+**新增后：**
+```
+概览 | 档案 | 体重 | 事件 | 花费 | 提醒 | 相册
+```
 
 ## 架构设计
 
@@ -109,6 +155,7 @@ function setActivePet(id: string) {
 /login     → LoginView (独立页面)
 /          → AppShell (持久化布局)
   /home    → HomeView (概览仪表盘)
+  /profile → PetProfileView (宠物档案) ← 新增
   /weight  → WeightView (体重追踪)
   /events  → EventsView (健康事件)
   /expenses → ExpensesView (花费记录)
@@ -141,16 +188,20 @@ function setActivePet(id: string) {
    - 登录后切换到真实数据
    - URL 带 `?demo` 可强制演示模式
 
-6. **跨平台策略**: 先 Web，后续 Flutter
+6. **宠物档案**: 新增独立 Tab，包含基本信息 + 健康信息 + 标签 + 成长数据
+   - 参照旧版 PetProfileView + 市面宠物 App
+   - 支持自动保存、骨架屏加载
+
+7. **跨平台策略**: 先 Web，后续 Flutter
    - 阶段 1: Vue 3 Web 端 + Docker 部署
    - 阶段 2: Flutter 移动端 (共享 API)
 
 ## 下一步
 
-1. 实现后端骨架 (FastAPI + SQLite)
-2. 实现后端 API (Pets + Weight + Events + Expenses + Reminders + Photos)
-3. 前后端联调
-4. Docker 部署
+1. 实现宠物档案页面 (PetProfileView)
+2. 更新导航和路由
+3. 扩展 Mock 数据
+4. 实现后端骨架
 
 ## 参考资源
 
@@ -158,6 +209,6 @@ function setActivePet(id: string) {
 |---|---|
 | reference/BeeCount-Cloud/ | 后端架构 + Web 前端参考 |
 | reference/BeeCount/ | Flutter 移动端参考 |
-| reference/hay-pet-v1/ | 旧版代码参考 |
+| reference/hay-pet-v1/ | 旧版代码参考 (PetProfileView.vue) |
 | reference/honeycomb/ | Skills/Plugins 参考 |
 | reference/ui-design/ | UI 设计素材 |
