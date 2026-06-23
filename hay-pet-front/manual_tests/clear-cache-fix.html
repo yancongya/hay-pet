@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>缓存清理修复工具</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .tool-section {
+            background: white;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .tool-title {
+            color: #333;
+            border-bottom: 2px solid #409EFF;
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+        }
+        .status {
+            padding: 10px;
+            border-radius: 4px;
+            margin: 10px 0;
+        }
+        .status.success {
+            background-color: #f0f9ff;
+            border: 1px solid #67c23a;
+            color: #67c23a;
+        }
+        .status.error {
+            background-color: #fef0f0;
+            border: 1px solid #f56c6c;
+            color: #f56c6c;
+        }
+        .status.warning {
+            background-color: #fdf6ec;
+            border: 1px solid #e6a23c;
+            color: #e6a23c;
+        }
+        button {
+            background-color: #409EFF;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background-color: #337ecc;
+        }
+        button.danger {
+            background-color: #f56c6c;
+        }
+        button.danger:hover {
+            background-color: #f45454;
+        }
+        .cache-list {
+            background-color: #f8f8f8;
+            padding: 10px;
+            border-radius: 4px;
+            font-family: monospace;
+            white-space: pre-wrap;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .progress {
+            width: 100%;
+            height: 20px;
+            background-color: #f0f0f0;
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 10px 0;
+        }
+        .progress-bar {
+            height: 100%;
+            background-color: #409EFF;
+            transition: width 0.3s ease;
+        }
+    </style>
+</head>
+<body>
+    <h1>🧹 缓存清理修复工具</h1>
+    
+    <div class="tool-section">
+        <h2 class="tool-title">🔍 检查过期缓存</h2>
+        <button onclick="checkExpiredCache()">检查过期缓存</button>
+        <div id="check-results">
+            <div class="status">点击按钮开始检查</div>
+        </div>
+    </div>
+
+    <div class="tool-section">
+        <h2 class="tool-title">🗑️ 清理特定记录缓存</h2>
+        <p>清理已删除记录的缓存数据：</p>
+        <ul>
+            <li>11aac34a-04d1-4f00-9deb-547d5ce253bb</li>
+            <li>aefea119-5489-4470-88b2-7a1b5754b583</li>
+        </ul>
+        <button onclick="clearSpecificCache()">清理已删除记录缓存</button>
+        <div id="specific-clear-results">
+            <div class="status">点击按钮开始清理</div>
+        </div>
+    </div>
+
+    <div class="tool-section">
+        <h2 class="tool-title">🔄 强制刷新所有缓存</h2>
+        <button onclick="clearAllCache()" class="danger">清空所有缓存</button>
+        <button onclick="refreshPhotoCache()">刷新相册缓存</button>
+        <div id="refresh-results">
+            <div class="status">选择操作开始</div>
+        </div>
+        <div class="progress" id="progress-container" style="display: none;">
+            <div class="progress-bar" id="progress-bar"></div>
+        </div>
+    </div>
+
+    <div class="tool-section">
+        <h2 class="tool-title">📊 缓存状态监控</h2>
+        <button onclick="monitorCacheStatus()">监控缓存状态</button>
+        <div id="monitor-results">
+            <div class="status">点击按钮开始监控</div>
+        </div>
+    </div>
+
+    <script>
+        // 已删除的记录ID
+        const deletedRecordIds = [
+            '11aac34a-04d1-4f00-9deb-547d5ce253bb',
+            'aefea119-5489-4470-88b2-7a1b5754b583'
+        ];
+
+        // 缓存前缀
+        const cachePrefix = 'hay_pet_photo_cache_';
+        const metadataPrefix = 'hay_pet_metadata_';
+
+        function checkExpiredCache() {
+            const resultsDiv = document.getElementById('check-results');
+            resultsDiv.innerHTML = '<div class="status">正在检查过期缓存...</div>';
+
+            setTimeout(() => {
+                const expiredKeys = [];
+                const validKeys = [];
+                
+                // 检查localStorage中的缓存
+                for (let i = 0; i < localStorage.length; i++) {
+                    const key = localStorage.key(i);
+                    if (key && (key.startsWith(cachePrefix) || key.startsWith(metadataPrefix))) {
+                        try {
+                            const data = JSON.parse(localStorage.getItem(key));
+                            const isExpired = Date.now() - data.timestamp > (7 * 24 * 60 * 60 * 1000); // 7天
+                            
+                            // 检查是否是已删除记录的缓存
+                            const isDeletedRecord = deletedRecordIds.some(id => key.includes(id));
+                            
+                            if (isExpired || isDeletedRecord) {
+                                expiredKeys.push({
+                                    key: key,
+                                    reason: isDeletedRecord ? '已删除记录' : '过期',
+                                    age: Math.floor((Date.now() - data.timestamp) / (24 * 60 * 60 * 1000))
+                                });
+                            } else {
+                                validKeys.push(key);
+                            }
+                        } catch (error) {
+                            expiredKeys.push({
+                                key: key,
+                                reason: '损坏数据',
+                                age: 'N/A'
+                            });
+                        }
+                    }
+                }
+
+                let html = `<div class="status ${expiredKeys.length > 0 ? 'warning' : 'success'}">
+                    检查完成：发现 ${expiredKeys.length} 个过期/无效缓存，${validKeys.length} 个有效缓存
+                </div>`;
+
+                if (expiredKeys.length > 0) {
+                    html += '<h3>过期/无效缓存列表：</h3>';
+                    html += '<div class="cache-list">';
+                    expiredKeys.forEach(item => {
+                        html += `${item.key} (${item.reason}, ${item.age}天)\n`;
+                    });
+                    html += '</div>';
+                }
+
+                resultsDiv.innerHTML = html;
+            }, 1000);
+        }
+
+        function clearSpecificCache() {
+            const resultsDiv = document.getElementById('specific-clear-results');
+            resultsDiv.innerHTML = '<div class="status">正在清理特定记录缓存...</div>';
+
+            setTimeout(() => {
+                let clearedCount = 0;
+                const clearedKeys = [];
+
+                // 清理已删除记录的所有相关缓存
+                for (let i = localStorage.length - 1; i >= 0; i--) {
+                    const key = localStorage.key(i);
+                    if (key) {
+                        const shouldRemove = deletedRecordIds.some(id => key.includes(id));
+                        if (shouldRemove) {
+                            localStorage.removeItem(key);
+                            clearedKeys.push(key);
+                            clearedCount++;
+                        }
+                    }
+                }
+
+                let html = `<div class="status success">
+                    ✅ 清理完成：删除了 ${clearedCount} 个已删除记录的缓存条目
+                </div>`;
+
+                if (clearedKeys.length > 0) {
+                    html += '<h3>已清理的缓存键：</h3>';
+                    html += '<div class="cache-list">';
+                    clearedKeys.forEach(key => {
+                        html += `${key}\n`;
+                    });
+                    html += '</div>';
+                }
+
+                resultsDiv.innerHTML = html;
+            }, 1000);
+        }
+
+        function clearAllCache() {
+            if (!confirm('确定要清空所有缓存吗？这将删除所有已缓存的图片URL和元数据。')) {
+                return;
+            }
+
+            const resultsDiv = document.getElementById('refresh-results');
+            const progressContainer = document.getElementById('progress-container');
+            const progressBar = document.getElementById('progress-bar');
+            
+            resultsDiv.innerHTML = '<div class="status">正在清空所有缓存...</div>';
+            progressContainer.style.display = 'block';
+            progressBar.style.width = '0%';
+
+            let progress = 0;
+            const progressInterval = setInterval(() => {
+                progress += 10;
+                progressBar.style.width = progress + '%';
+                if (progress >= 100) {
+                    clearInterval(progressInterval);
+                }
+            }, 100);
+
+            setTimeout(() => {
+                let clearedCount = 0;
+                const prefixes = [cachePrefix, metadataPrefix];
+
+                // 清理localStorage
+                for (let i = localStorage.length - 1; i >= 0; i--) {
+                    const key = localStorage.key(i);
+                    if (key && prefixes.some(prefix => key.startsWith(prefix))) {
+                        localStorage.removeItem(key);
+                        clearedCount++;
+                    }
+                }
+
+                progressContainer.style.display = 'none';
+                resultsDiv.innerHTML = `<div class="status success">
+                    ✅ 清空完成：删除了 ${clearedCount} 个缓存条目
+                    <br>建议刷新页面以重新加载数据
+                </div>`;
+            }, 1500);
+        }
+
+        function refreshPhotoCache() {
+            const resultsDiv = document.getElementById('refresh-results');
+            resultsDiv.innerHTML = '<div class="status">正在刷新相册缓存...</div>';
+
+            setTimeout(() => {
+                let refreshedCount = 0;
+                
+                // 只清理相册相关的缓存
+                for (let i = localStorage.length - 1; i >= 0; i--) {
+                    const key = localStorage.key(i);
+                    if (key && key.startsWith(cachePrefix)) {
+                        localStorage.removeItem(key);
+                        refreshedCount++;
+                    }
+                }
+
+                resultsDiv.innerHTML = `<div class="status success">
+                    ✅ 刷新完成：清理了 ${refreshedCount} 个相册缓存条目
+                    <br>相册将重新加载最新数据
+                </div>`;
+            }, 1000);
+        }
+
+        function monitorCacheStatus() {
+            const resultsDiv = document.getElementById('monitor-results');
+            resultsDiv.innerHTML = '<div class="status">正在监控缓存状态...</div>';
+
+            setTimeout(() => {
+                const cacheStats = {
+                    photo: 0,
+                    metadata: 0,
+                    total: 0,
+                    size: 0
+                };
+
+                for (let i = 0; i < localStorage.length; i++) {
+                    const key = localStorage.key(i);
+                    if (key) {
+                        const value = localStorage.getItem(key);
+                        cacheStats.size += key.length + (value ? value.length : 0);
+                        cacheStats.total++;
+
+                        if (key.startsWith(cachePrefix)) {
+                            cacheStats.photo++;
+                        } else if (key.startsWith(metadataPrefix)) {
+                            cacheStats.metadata++;
+                        }
+                    }
+                }
+
+                const sizeKB = (cacheStats.size / 1024).toFixed(2);
+
+                let html = `<div class="status success">缓存状态监控完成</div>`;
+                html += `<h3>缓存统计：</h3>`;
+                html += `<ul>`;
+                html += `<li>相册缓存条目：${cacheStats.photo}</li>`;
+                html += `<li>元数据缓存条目：${cacheStats.metadata}</li>`;
+                html += `<li>总缓存条目：${cacheStats.total}</li>`;
+                html += `<li>缓存大小：${sizeKB} KB</li>`;
+                html += `</ul>`;
+
+                resultsDiv.innerHTML = html;
+            }, 1000);
+        }
+
+        // 页面加载时自动检查
+        window.onload = function() {
+            checkExpiredCache();
+        };
+    </script>
+</body>
+</html>

@@ -11,6 +11,7 @@ import router from './router' // 导入路由
 import { initSettings, globalSettings } from './utils/settings' // 导入设置初始化函数和全局设置
 import { supabase } from './utils/supabase' // 导入统一的supabase实例
 import { initializeStorageManager } from './services/storage' // 导入存储管理器初始化函数
+import './utils/echarts' // 导入统一的ECharts配置
 
 // 异步初始化应用
 async function initializeApp() {
@@ -23,22 +24,19 @@ async function initializeApp() {
     // 设置初始化完成后，初始化存储管理器
     initializeStorageManager();
 
-    // 开发环境下暴露测试函数
-    if (import.meta.env.DEV) {
-      import('./utils/storageTest.js').then(({ exposeTestFunctions }) => {
-        exposeTestFunctions();
-      });
-      import('./utils/fixMigration.js').then(({ exposeMigrationFix }) => {
-        exposeMigrationFix();
-      });
-      import('./utils/debugBasePath.js').then(() => {
-        console.log('basePath调试工具已加载');
-      });
-      // 加载API测试工具
-      import('./utils/api-test-helper.js').then(({ setupConsoleTest }) => {
-        setupConsoleTest();
-      });
-    }
+    // 调试工具已禁用，如需启用请取消注释
+    // if (import.meta.env.DEV) {
+    //   import('./utils/storageTest.js').then(({ exposeTestFunctions }) => {
+    //     exposeTestFunctions();
+    //   });
+    //   import('./utils/fixMigration.js').then(({ exposeMigrationFix }) => {
+    //     exposeMigrationFix();
+    //   });
+    //   import('./utils/debugBasePath.js');
+    //   import('./utils/api-test-helper.js').then(({ setupConsoleTest }) => {
+    //     setupConsoleTest();
+    //   });
+    // }
     
     // 创建Vue应用
     createVueApp();
@@ -51,18 +49,21 @@ async function initializeApp() {
 
 // 创建Vue应用的函数
 function createVueApp() {
-  console.log('开始创建Vue应用...');
 
   // 全局设置事件监听器为 passive，解决滚轮事件警告
   if (typeof window !== 'undefined') {
     // 重写 addEventListener 以默认添加 passive 选项到滚轮事件
     const originalAddEventListener = EventTarget.prototype.addEventListener;
     EventTarget.prototype.addEventListener = function(type, listener, options) {
-      if (type === 'wheel' || type === 'mousewheel' || type === 'touchmove') {
+      // 为滚动相关事件添加passive选项，提升页面响应性
+      if (type === 'wheel' || type === 'mousewheel' || type === 'touchmove' || type === 'touchstart') {
         if (typeof options === 'boolean') {
           options = { capture: options, passive: true };
         } else if (typeof options === 'object' && options !== null) {
-          options = { ...options, passive: true };
+          // 如果已经明确设置了passive为false，则保持原设置
+          if (options.passive !== false) {
+            options = { ...options, passive: true };
+          }
         } else {
           options = { passive: true };
         }
@@ -100,7 +101,6 @@ function createVueApp() {
   app.use(router) // 使用路由
 
   app.mount('#app')
-  console.log('Vue应用创建完成');
 }
 
 // 启动应用初始化

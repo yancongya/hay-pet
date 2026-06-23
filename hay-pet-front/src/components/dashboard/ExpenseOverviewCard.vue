@@ -96,27 +96,12 @@
 import { ref, computed, onMounted, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { Money, TrendCharts, Plus } from '@element-plus/icons-vue';
-import { use } from 'echarts/core';
-import { CanvasRenderer } from 'echarts/renderers';
-import { PieChart } from 'echarts/charts';
-import {
-  TitleComponent,
-  TooltipComponent,
-  LegendComponent
-} from 'echarts/components';
 import VChart from 'vue-echarts';
 import { usePetStore } from '@/stores/pet';
 import { supabase } from '@/utils/supabase';
 import type { DashboardBlock } from '@/types/dashboard';
 
-// 注册ECharts组件
-use([
-  CanvasRenderer,
-  PieChart,
-  TitleComponent,
-  TooltipComponent,
-  LegendComponent
-]);
+
 
 interface Props {
   blockConfig: DashboardBlock;

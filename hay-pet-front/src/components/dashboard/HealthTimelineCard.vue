@@ -48,31 +48,12 @@
 import { ref, computed, onMounted, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { Calendar, Plus } from '@element-plus/icons-vue';
-import { use } from 'echarts/core';
-import { CanvasRenderer } from 'echarts/renderers';
-import { ScatterChart } from 'echarts/charts';
-import {
-  TitleComponent,
-  TooltipComponent,
-  LegendComponent,
-  GridComponent,
-  DataZoomComponent
-} from 'echarts/components';
 import VChart from 'vue-echarts';
 import { usePetStore } from '@/stores/pet';
 import { supabase } from '@/utils/supabase';
 import type { DashboardBlock } from '@/types/dashboard';
 
-// 注册ECharts组件
-use([
-  CanvasRenderer,
-  ScatterChart,
-  TitleComponent,
-  TooltipComponent,
-  LegendComponent,
-  GridComponent,
-  DataZoomComponent
-]);
+
 
 interface Props {
   blockConfig: DashboardBlock;

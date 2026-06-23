@@ -1,5 +1,5 @@
 <template>
-  <div class="migration-panel">
+  <div class="migration-panel migration-standard">
     <el-card>
       <template #header>
         <div class="card-header">
@@ -7,17 +7,17 @@
           <el-tag :type="migrationStatusType">{{ migrationStatusText }}</el-tag>
         </div>
       </template>
-      
+
       <!-- 迁移状态 -->
       <div class="migration-status">
-        <el-progress 
-          :percentage="migrationProgress" 
+        <el-progress
+          :percentage="migrationProgress"
           :status="migrationStatus"
           :stroke-width="8"
         />
         <p class="progress-text">{{ migrationMessage }}</p>
       </div>
-      
+
       <!-- 迁移阶段控制 -->
       <div class="migration-phases">
         <h4>迁移阶段</h4>
@@ -28,7 +28,7 @@
           <el-step title="完整性验证" description="验证迁移结果" />
         </el-steps>
       </div>
-      
+
       <!-- 阶段控制按钮 -->
       <div class="migration-controls">
         <el-button
@@ -66,15 +66,15 @@
         >
           阶段4: 数据库更新
         </el-button>
-        
-        <el-button 
+
+        <el-button
           @click="pauseMigration"
           :disabled="!isMigrating"
         >
           暂停当前阶段
         </el-button>
-        
-        <el-button 
+
+        <el-button
           @click="resetMigration"
           :disabled="isMigrating"
           type="warning"
@@ -91,7 +91,7 @@
           一键迁移
         </el-button>
       </div>
-      
+
       <!-- 数据库状态检查 -->
       <div class="database-status" v-if="migrationStats">
         <el-alert
@@ -156,6 +156,10 @@
   </div>
 </template>
 
+
+/* 引入统一皮肤 */
+import '@/styles/migration-standard.css'
+
 <script setup>
 import { ref, computed, onMounted, inject } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -207,7 +211,7 @@ const isDatabaseReady = computed(() => {
 // 初始化
 onMounted(async () => {
   migrationService.value = new ExpenseImageMigrationService(supabase)
-  
+
   // 设置回调函数
   migrationService.value.onProgress = (progress) => {
     migrationProgress.value = progress.percentage
@@ -243,7 +247,7 @@ const addLog = (message, level = 'info') => {
     level
   }
   migrationLogs.value.unshift(log)
-  
+
   // 限制日志数量
   if (migrationLogs.value.length > 100) {
     migrationLogs.value = migrationLogs.value.slice(0, 100)
@@ -267,14 +271,14 @@ const startPhase1 = async () => {
         cancelButtonText: '取消'
       }
     )
-    
+
     isMigrating.value = true
     migrationStatus.value = ''
     migrationMessage.value = '正在扫描花费记录...'
     addLog('开始阶段1: 数据扫描', 'info')
-    
+
     const result = await migrationService.value.startPhase1()
-    
+
     if (result.success) {
       phaseData.value.phase1 = result.data
       currentPhase.value = 1

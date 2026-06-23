@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>URL修复测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .test-section {
+            background: white;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .status {
+            padding: 10px;
+            border-radius: 4px;
+            margin: 10px 0;
+        }
+        .success { background-color: #d4edda; color: #155724; }
+        .error { background-color: #f8d7da; color: #721c24; }
+        .warning { background-color: #fff3cd; color: #856404; }
+        .info { background-color: #d1ecf1; color: #0c5460; }
+        pre {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 4px;
+            overflow-x: auto;
+            border-left: 4px solid #007bff;
+        }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        .fix-item {
+            background: #f8f9fa;
+            padding: 12px;
+            margin: 8px 0;
+            border-radius: 4px;
+            border-left: 4px solid #28a745;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔧 URL对象问题修复测试</h1>
+    
+    <div class="test-section">
+        <h2>🐛 问题描述</h2>
+        <p>相册页面出现以下错误：</p>
+        <div class="status error">
+            <strong>错误信息：</strong><br>
+            <code>Invalid prop: type check failed for prop "src". Expected String with value "[object Object]", got Object</code>
+        </div>
+        
+        <p><strong>问题原因：</strong>图片URL被包装成了对象格式，包含 <code>url</code> 和 <code>timestamp</code> 字段，而不是纯字符串。</p>
+    </div>
+
+    <div class="test-section">
+        <h2>✅ 修复方案</h2>
+        <p>已实施以下修复措施：</p>
+        
+        <div class="fix-item">
+            <strong>1. CompatibilityAdapter 修复</strong><br>
+            在缓存获取时检查返回值类型，如果是对象则提取 <code>url</code> 字段
+        </div>
+        
+        <div class="fix-item">
+            <strong>2. StorageManager 修复</strong><br>
+            在缓存获取时添加类型检查，确保返回字符串格式的URL
+        </div>
+        
+        <div class="fix-item">
+            <strong>3. PhotoAlbumView 修复</strong><br>
+            在最终使用前清理所有URL，确保 <code>displayUrl</code> 和 <code>url</code> 都是字符串
+        </div>
+    </div>
+
+    <div class="test-section">
+        <h2>🔍 修复代码示例</h2>
+        
+        <h3>CompatibilityAdapter.js 修复：</h3>
+        <pre>// 检查增强缓存
+const cached = await this.cache.get(cacheKey)
+if (cached) {
+  this.stats.cacheHits++
+  // 确保返回的是字符串而不是对象
+  if (typeof cached === 'object' && cached.url) {
+    return cached.url
+  }
+  return cached
+}</pre>
+
+        <h3>PhotoAlbumView.vue 修复：</h3>
+        <pre>// 确保所有URL都是字符串格式
+const cleanedPhotos = photosWithUrls.map(photo => {
+  if (photo.displayUrl && typeof photo.displayUrl === 'object') {
+    // 如果displayUrl是对象，尝试提取url字段
+    photo.displayUrl = photo.displayUrl.url || photo.url
+  }
+  if (photo.url && typeof photo.url === 'object') {
+    // 如果url是对象，尝试提取url字段
+    photo.url = photo.url.url || null
+  }
+  return photo
+});</pre>
+    </div>
+
+    <div class="test-section">
+        <h2>🧪 测试步骤</h2>
+        <ol>
+            <li><strong>清理缓存</strong>：清除所有相关的localStorage缓存</li>
+            <li><strong>刷新页面</strong>：重新加载相册页面</li>
+            <li><strong>检查控制台</strong>：确认没有URL对象错误</li>
+            <li><strong>验证图片加载</strong>：确认图片能正常显示</li>
+            <li><strong>测试性能</strong>：验证缓存和懒加载是否正常工作</li>
+        </ol>
+        
+        <button onclick="clearCache()">清理缓存</button>
+        <button onclick="testUrlFormats()">测试URL格式</button>
+        <button onclick="window.location.reload()">刷新页面</button>
+    </div>
+
+    <div class="test-section">
+        <h2>📊 预期结果</h2>
+        
+        <div class="status success">
+            <strong>✅ 修复后应该看到：</strong>
+            <ul>
+                <li>控制台没有URL对象类型错误</li>
+                <li>图片能正常加载和显示</li>
+                <li>缓存功能正常工作</li>
+                <li>懒加载性能优化生效</li>
+                <li>性能监控面板显示正常统计</li>
+            </ul>
+        </div>
+        
+        <div class="status warning">
+            <strong>⚠️ 如果仍有问题：</strong>
+            <ul>
+                <li>检查网络请求，确认API返回的数据格式</li>
+                <li>查看浏览器开发者工具的Network面板</li>
+                <li>运行 <code>debugCache.runAllChecks()</code> 进行详细诊断</li>
+                <li>检查是否有其他地方缓存了错误格式的数据</li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="test-section">
+        <h2>🔧 调试工具</h2>
+        <p>可以在浏览器控制台中使用以下调试命令：</p>
+        
+        <pre>// 检查缓存状态
+debugCache.runAllChecks()
+
+// 清理所有缓存
+debugCache.clearAllCache()
+
+// 检查特定照片的URL格式
+console.log('照片数据:', photos.value.slice(0, 3))
+
+// 检查CompatibilityAdapter统计
+console.log('适配器统计:', compatibilityAdapter.getStats())</pre>
+    </div>
+
+    <div class="test-section">
+        <h2>📝 修复总结</h2>
+        
+        <div class="status info">
+            <strong>🎯 修复重点：</strong>
+            <ul>
+                <li><strong>类型安全</strong>：确保所有URL都是字符串类型</li>
+                <li><strong>向后兼容</strong>：处理可能存在的对象格式URL</li>
+                <li><strong>错误恢复</strong>：提供降级处理机制</li>
+                <li><strong>性能保持</strong>：不影响缓存和懒加载优化</li>
+            </ul>
+        </div>
+        
+        <p>这些修复确保了相册页面的稳定性，同时保持了所有性能优化特性的正常工作。</p>
+    </div>
+
+    <script>
+        function clearCache() {
+            console.log('🧹 清理缓存...');
+            
+            const cacheKeys = [];
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                if (key && key.startsWith('hay_pet_')) {
+                    cacheKeys.push(key);
+                }
+            }
+            
+            cacheKeys.forEach(key => {
+                localStorage.removeItem(key);
+            });
+            
+            console.log(`✅ 清理了 ${cacheKeys.length} 个缓存条目`);
+            alert(`缓存已清理 (${cacheKeys.length} 个条目)`);
+        }
+        
+        function testUrlFormats() {
+            console.log('🔍 测试URL格式...');
+            
+            // 检查localStorage中的URL格式
+            const cacheKeys = [];
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                if (key && key.startsWith('hay_pet_photo_cache_')) {
+                    cacheKeys.push(key);
+                }
+            }
+            
+            console.log(`找到 ${cacheKeys.length} 个照片缓存条目`);
+            
+            cacheKeys.slice(0, 3).forEach(key => {
+                try {
+                    const value = localStorage.getItem(key);
+                    const parsed = JSON.parse(value);
+                    console.log(`${key}:`, {
+                        valueType: typeof parsed.value,
+                        value: parsed.value,
+                        isString: typeof parsed.value === 'string',
+                        hasUrlProperty: parsed.value && typeof parsed.value === 'object' && 'url' in parsed.value
+                    });
+                } catch (error) {
+                    console.log(`${key}: 解析失败`, error);
+                }
+            });
+        }
+        
+        // 页面加载时的初始检查
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('📋 URL修复测试页面已加载');
+            console.log('🔧 修复措施已实施');
+            console.log('💡 建议：清理缓存后刷新相册页面进行测试');
+        });
+    </script>
+</body>
+</html>

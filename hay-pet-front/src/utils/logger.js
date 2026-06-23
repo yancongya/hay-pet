@@ -78,6 +78,9 @@ export const aiLogger = new Logger('AI');
 export const webllmLogger = new Logger('WebLLM');
 export const settingsLogger = new Logger('Settings');
 export const uiLogger = new Logger('UI');
+export const storageLogger = new Logger('Storage');
+export const cacheLogger = new Logger('Cache');
+export const photoLogger = new Logger('Photo');
 
 /**
  * 获取当前日志级别

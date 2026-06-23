@@ -137,28 +137,22 @@ export class StorageManager {
    * @param {string} strategyName 存储策略名称
    */
   async getUrl(path, strategyName = null) {
-    console.log('[StorageManager] getUrl 开始:', {
-      path,
-      strategyName,
-      defaultStrategy: this.defaultStrategy
-    })
-    
     const cacheKey = `url_${strategyName || 'default'}_${path}`
-    
+
     // 检查缓存
     const cached = this.getCachedResult(cacheKey)
     if (cached) {
-      console.log('[StorageManager] 使用缓存URL:', cached)
+      // 确保返回的是字符串而不是对象
+      if (typeof cached === 'object' && cached.url) {
+        return cached.url
+      }
       return cached
     }
-    
+
     const strategy = this.getStrategy(strategyName)
-    console.log('[StorageManager] 使用存储策略:', strategy.getName())
-    
+
     try {
-      console.log('[StorageManager] 调用策略getUrl方法, path:', path)
       const url = await strategy.getUrl(path)
-      console.log('[StorageManager] 策略返回URL:', url)
       
       // 缓存URL
       this.cacheResult(cacheKey, url)

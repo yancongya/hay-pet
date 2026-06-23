@@ -22,17 +22,17 @@ const USER_FOLDER_CONFIG = {
     EXPENSE_RECORDS: 'expense_records',  // 花费记录
     HEALTH_RECORDS: 'health_records',    // 健康记录
     EVENT_RECORDS: 'event_records',      // 事件记录
-    PETS: 'pets',                       // 宠物头像
+    AVATARS: 'avatars',                 // 宠物头像
     DOCUMENTS: 'documents'              // 文档资料
   },
-  
+
   // 功能文件夹描述
   FOLDER_DESCRIPTIONS: {
     photos: '相册图片',
     expense_records: '花费记录',
     health_records: '健康记录',
     event_records: '事件记录',
-    pets: '宠物头像',
+    avatars: '宠物头像',
     documents: '文档资料'
   }
 }
@@ -43,6 +43,19 @@ const USER_FOLDER_CONFIG = {
 class UserFolderManager {
   constructor() {
     this.config = this.loadConfig()
+    // 确保用户文件夹功能已启用
+    this.ensureEnabled()
+  }
+
+  /**
+   * 确保用户文件夹功能已启用
+   */
+  ensureEnabled() {
+    if (!this.config.enabled) {
+      this.config.enabled = true
+      this.saveConfig(this.config)
+      console.log('[UserFolderManager] 已启用用户文件夹功能')
+    }
   }
 
   /**
@@ -53,7 +66,7 @@ class UserFolderManager {
       const saved = localStorage.getItem('userFolderConfig')
       if (saved) {
         return {
-          enabled: false,
+          enabled: true,
           autoCreateFolders: true,
           namingRule: USER_FOLDER_CONFIG.NAMING_RULES.EMAIL,
           ...JSON.parse(saved)
@@ -64,7 +77,7 @@ class UserFolderManager {
     }
     
     return {
-      enabled: false,
+      enabled: true,
       autoCreateFolders: true,
       namingRule: USER_FOLDER_CONFIG.NAMING_RULES.EMAIL
     }
@@ -127,17 +140,24 @@ class UserFolderManager {
    */
   generateUserFolderName(email, namingRule = null) {
     if (!email) return null
-    
+
+    // 确保email是字符串类型
+    const emailStr = String(email)
+
     const rule = namingRule || this.config.namingRule
-    
+
     switch (rule) {
       case USER_FOLDER_CONFIG.NAMING_RULES.USERNAME:
-        return email.split('@')[0]
+        // 检查是否包含@符号，如果不包含则直接返回
+        if (!emailStr.includes('@')) {
+          return emailStr
+        }
+        return emailStr.split('@')[0]
       case USER_FOLDER_CONFIG.NAMING_RULES.HASH:
-        return this.generateEmailHash(email)
+        return this.generateEmailHash(emailStr)
       case USER_FOLDER_CONFIG.NAMING_RULES.EMAIL:
       default:
-        return email
+        return emailStr
     }
   }
 

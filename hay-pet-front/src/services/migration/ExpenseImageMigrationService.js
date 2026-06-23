@@ -7,11 +7,14 @@
 import { BinfenCloudS3Storage } from '@/services/storage/BinfenCloudS3Storage.js'
 import { globalSettings } from '@/utils/settings.js'
 import userFolderManager from '@/utils/userFolderManager.js'
+import { MigrationStorageFacade, tryWithRetry, shouldRetryError } from './MigrationStorageFacade.js'
+import { isBinfenConfigured, testBinfenConnection } from './ConfigReader.js'
 
 export class ExpenseImageMigrationService {
   constructor(supabase) {
     this.supabase = supabase
     this.binfenStorage = null
+    this.migrationFacade = null  // 新增：统一存储门面
     this.userFolderManager = userFolderManager
     this.isPaused = false
     this.currentBatch = null
@@ -22,7 +25,7 @@ export class ExpenseImageMigrationService {
       failed: 0,
       skipped: 0
     }
-    
+
     // 回调函数
     this.onProgress = null
     this.onLog = null
@@ -33,16 +36,23 @@ export class ExpenseImageMigrationService {
 
   /**
    * 初始化缤纷云S3存储
+   * 新版本：使用统一存储门面，同时保持向后兼容
    */
   initBinfenStorage() {
     try {
-      const config = globalSettings.storage?.binfenS3
-      if (!config?.accessKeyId || !config?.secretAccessKey || !config?.endpoint || !config?.bucket) {
+      // 检查配置完整性（使用统一配置读取器）
+      if (!isBinfenConfigured()) {
         throw new Error('缤纷云S3配置不完整')
       }
 
+      // 创建统一存储门面
+      this.migrationFacade = new MigrationStorageFacade()
+
+      // 保持向后兼容：仍然创建原有的 binfenStorage
+      const config = globalSettings.storage?.binfenS3
       this.binfenStorage = new BinfenCloudS3Storage(config)
-      this.log('缤纷云S3存储服务初始化成功', 'success')
+
+      this.log('存储服务初始化成功（使用统一接口）', 'success')
       return true
     } catch (error) {
       this.log(`存储服务初始化失败: ${error.message}`, 'error')
@@ -317,18 +327,27 @@ export class ExpenseImageMigrationService {
    * @param {Object} expenseRecord 花费记录
    * @param {string} imageType 图片类型 ('main' 或 'additional')
    * @param {number} imageIndex 图片索引（额外图片使用）
-   * @returns {string} S3路径
+   * @returns {Promise<string>} S3路径
    */
-  generateS3Path(expenseRecord, imageType, imageIndex = 0) {
-    const userEmail = expenseRecord.pets?.user_id || 'unknown'
+  async generateS3Path(expenseRecord, imageType, imageIndex = 0) {
+    // 获取当前登录用户的邮箱
+    let userEmail = 'unknown'
+    try {
+      const { data: { user } } = await this.supabase.auth.getUser()
+      userEmail = user?.email || 'unknown'
+    } catch (error) {
+      this.log(`获取当前用户邮箱失败: ${error.message}`, 'warning')
+      userEmail = 'unknown'
+    }
+
     const petName = expenseRecord.pets?.name || 'unknown'
     const recordDate = new Date(expenseRecord.date || expenseRecord.created_at)
     const timestamp = recordDate.getTime()
-    
+
     const suffix = imageType === 'main' ? 'main' : `additional_${imageIndex}`
     const fileName = `expense_${expenseRecord.id}_${suffix}_${timestamp}.jpg`
-    
-    return this.userFolderManager.generateFilePath(petName, 'expense_records', fileName, userEmail)
+
+    return await this.userFolderManager.generateFilePath(petName, 'expense_records', fileName, userEmail)
   }
 
   /**
@@ -568,9 +587,17 @@ export class ExpenseImageMigrationService {
 
     try {
       for (const image of recordData.images) {
-        const s3Path = this.generateS3Path(recordData.record, image.type, image.index)
+        const s3Path = await this.generateS3Path(recordData.record, image.type, image.index)
 
-        const uploadResult = await this.binfenStorage.uploadFile(s3Path, image.data)
+        // 使用统一存储门面进行上传（带重试机制）
+        const uploadResult = await tryWithRetry(
+          () => this.migrationFacade.upload(image.data, s3Path),
+          {
+            retries: this.retryLimit - 1, // 减1因为第一次不算重试
+            baseDelay: 1000,
+            retryOn: shouldRetryError
+          }
+        )
 
         if (uploadResult.success) {
           uploadedImages.push({
@@ -578,13 +605,13 @@ export class ExpenseImageMigrationService {
             index: image.index,
             originalUrl: image.originalUrl,
             originalPath: image.originalPath,
-            s3Path: uploadResult.path,
-            s3Key: uploadResult.key,
+            s3Path: uploadResult.data.key, // 使用统一返回结构
+            s3Key: uploadResult.data.key,
             size: image.size
           })
-          this.log(`图片上传成功: ${s3Path}`, 'success')
+          this.log(`图片上传成功: ${s3Path} (策略: ${uploadResult.meta?.strategy || 'unknown'})`, 'success')
         } else {
-          throw new Error(`图片上传失败: ${uploadResult.message}`)
+          throw new Error(`[${uploadResult.errorCode}] ${uploadResult.message}`)
         }
       }
 

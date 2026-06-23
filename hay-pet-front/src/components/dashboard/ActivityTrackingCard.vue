@@ -78,7 +78,7 @@
 import { ref, onMounted, onUnmounted } from 'vue';
 import { ElIcon, ElButton } from 'element-plus';
 import { Timer, Plus, User, ArrowRight } from '@element-plus/icons-vue';
-import * as echarts from 'echarts';
+import * as echarts from 'echarts/core';
 
 // 响应式数据
 const chartRef = ref<HTMLElement>();

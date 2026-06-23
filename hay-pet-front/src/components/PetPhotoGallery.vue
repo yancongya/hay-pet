@@ -8,27 +8,18 @@
     <div class="photo-gallery">
       <!-- 上传区域 -->
       <div class="upload-section">
-        <el-upload
-          ref="uploadRef"
-          :auto-upload="false"
-          :on-change="handlePhotoChange"
-          :on-remove="handlePhotoRemove"
-          :file-list="uploadFileList"
-          accept="image/*"
-          multiple
+        <!-- 使用新的媒体上传组件 -->
+        <MediaUpload
+          ref="mediaUploadRef"
+          :multiple="true"
           :limit="10"
-          list-type="picture-card"
-          :on-exceed="handleExceed"
-        >
-          <el-icon><Plus /></el-icon>
-        </el-upload>
-        
-        <div class="upload-actions" v-if="uploadFileList.length > 0">
-          <el-button type="primary" @click="uploadPhotos" :loading="uploading">
-            上传照片 ({{ uploadFileList.length }})
-          </el-button>
-          <el-button @click="clearUploadList">清空</el-button>
-        </div>
+          :media-types="['image', 'video']"
+          :auto-process="true"
+          :generate-thumbnails="true"
+          @files-selected="handleFilesSelected"
+          @upload-start="handleUploadStart"
+        />
+
       </div>
       
       <!-- 照片展示区域 -->
@@ -123,6 +114,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, View, Delete, ArrowLeft, ArrowRight } from '@element-plus/icons-vue'
 import { BinfenS3Client } from '@/services/storage/BinfenS3Client.js'
 import { globalSettings } from '@/utils/settings.js'
+import MediaUpload from '@/components/media/MediaUpload.vue'
 
 const props = defineProps({
   visible: {
@@ -138,11 +130,11 @@ const props = defineProps({
 const emit = defineEmits(['update:visible'])
 
 const supabase = inject('supabase')
-const uploadRef = ref()
+const mediaUploadRef = ref()
 const uploading = ref(false)
 const dialogVisible = ref(false)
 const previewVisible = ref(false)
-const uploadFileList = ref([])
+const selectedFiles = ref([])
 const photos = ref([])
 const currentPhotoIndex = ref(0)
 
@@ -209,120 +201,133 @@ const loadPhotos = async () => {
   }
 }
 
-// 处理照片选择
-const handlePhotoChange = (file, fileList) => {
-  uploadFileList.value = fileList
+// 处理文件选择
+const handleFilesSelected = (files) => {
+  selectedFiles.value = files
+  console.log('选择的文件:', files)
 }
 
-// 处理照片移除
-const handlePhotoRemove = (file, fileList) => {
-  uploadFileList.value = fileList
-}
-
-// 处理超出限制
-const handleExceed = (files, fileList) => {
-  ElMessage.warning(`最多只能上传10张照片，当前已选择${fileList.length}张，新增${files.length}张`)
-}
-
-// 清空上传列表
-const clearUploadList = () => {
-  uploadFileList.value = []
-}
-
-// 上传照片
-const uploadPhotos = async () => {
-  if (uploadFileList.value.length === 0) {
-    ElMessage.warning('请先选择要上传的照片')
-    return
-  }
-  
-  if (!binfenClient) {
-    ElMessage.error('缤纷云S3配置未完成，请先在设置中配置存储服务')
-    return
-  }
-  
+// 处理上传开始
+const handleUploadStart = async (files) => {
+  console.log('开始上传文件:', files)
   uploading.value = true
-  
+
   try {
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) {
-      ElMessage.error('请先登录')
-      return
-    }
-    
-    const binfenConfig = globalSettings?.storage?.binfen
-    const uploadPromises = uploadFileList.value.map(async (fileItem) => {
-      const file = fileItem.raw
-      const timestamp = Date.now()
-      const fileExtension = file.name.split('.').pop()
-      const fileName = `${timestamp}_${file.name}`
-      
-      // 构建文件路径：pets/{petId}/photos/{timestamp}_{filename}
-      const filePath = `pets/${props.pet.id}/photos/${fileName}`
-      
-      // 上传到缤纷云S3
-      const uploadResult = await binfenClient.uploadFile(
-        binfenConfig.bucket,
-        filePath,
-        file
-      )
-      
-      if (!uploadResult.success) {
-        throw new Error(`上传文件 ${file.name} 失败: ${uploadResult.error}`)
-      }
-      
-      // 构建公共访问URL
-      const publicUrl = `${binfenConfig.endpoint.replace(/\/$/, '')}/${binfenConfig.bucket}/${filePath}`
-      
-      // 保存照片记录到数据库
-      const photoData = {
-        pet_id: props.pet.id,
-        url: publicUrl,
-        name: file.name,
-        size: file.size,
-        type: file.type,
-        storage_path: filePath,
-        storage_type: 'binfen',
-        file_id: uploadResult.etag || null,
-        migration_status: 'completed',
-        migrated_at: new Date().toISOString(),
-        created_at: new Date().toISOString()
-      }
-
-      // 调试日志：检查即将插入的数据
-      console.log('[PetPhotoGallery] 准备插入数据库的photoData:', photoData)
-      console.log('[PetPhotoGallery] storage_type值:', photoData.storage_type)
-
-      const { data, error } = await supabase
-        .from('photos')
-        .insert([photoData])
-        .select()
-
-      // 调试日志：检查插入后返回的数据
-      if (data && data[0]) {
-        console.log('[PetPhotoGallery] 数据库返回的记录:', data[0])
-        console.log('[PetPhotoGallery] 返回记录的storage_type:', data[0].storage_type)
-      }
-
-      if (error) {
-        throw error
-      }
-
-      return data[0]
-    })
-    
-    await Promise.all(uploadPromises)
-    
-    ElMessage.success(`成功上传${uploadFileList.value.length}张照片！`)
-    uploadFileList.value = []
+    await uploadMediaFiles(files)
+    ElMessage.success(`成功上传 ${files.length} 个文件！`)
+    selectedFiles.value = []
+    mediaUploadRef.value?.clearAll()
     await loadPhotos()
-    
   } catch (error) {
-    console.error('上传照片失败:', error)
+    console.error('上传失败:', error)
     ElMessage.error(`上传失败: ${error.message}`)
   } finally {
     uploading.value = false
   }
+}
+
+// 上传媒体文件
+const uploadMediaFiles = async (files) => {
+  if (!files || files.length === 0) {
+    throw new Error('没有要上传的文件')
+  }
+
+  if (!binfenClient) {
+    throw new Error('缤纷云S3配置未完成，请先在设置中配置存储服务')
+  }
+
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) {
+    throw new Error('请先登录')
+  }
+
+  const binfenConfig = globalSettings?.storage?.binfen
+  const uploadPromises = files.map(async (fileData) => {
+    const file = fileData.raw
+    const timestamp = Date.now()
+    const fileName = `${timestamp}_${file.name}`
+
+    // 构建文件路径：pets/{petId}/media/{timestamp}_{filename}
+    const filePath = `pets/${props.pet.id}/media/${fileName}`
+
+    // 上传到缤纷云S3
+    const uploadResult = await binfenClient.uploadFile(
+      binfenConfig.bucket,
+      filePath,
+      file
+    )
+
+    if (!uploadResult.success) {
+      throw new Error(`上传文件 ${file.name} 失败: ${uploadResult.error}`)
+    }
+
+    // 构建公共访问URL
+    const publicUrl = `${binfenConfig.endpoint.replace(/\/$/, '')}/${binfenConfig.bucket}/${filePath}`
+
+    // 准备数据库记录
+    const mediaData = {
+      pet_id: props.pet.id,
+      url: publicUrl,
+      name: file.name,
+      size: file.size,
+      type: file.type,
+      storage_path: filePath,
+      storage_type: 'binfen',
+      file_id: uploadResult.etag || null,
+      migration_status: 'completed',
+      migrated_at: new Date().toISOString(),
+      created_at: new Date().toISOString(),
+
+      // 新增的视频相关字段
+      media_type: fileData.mediaType,
+      duration: fileData.metadata?.duration || null,
+      resolution: fileData.metadata?.resolution || null,
+      codec: fileData.metadata?.codec || null,
+      has_audio: fileData.metadata?.hasAudio || false,
+      thumbnail_url: null, // 缩略图URL稍后处理
+      thumbnail_path: null
+    }
+
+    // 如果有缩略图，上传缩略图
+    if (fileData.thumbnailUrl && fileData.mediaType === 'video') {
+      try {
+        // 将dataURL转换为Blob
+        const response = await fetch(fileData.thumbnailUrl)
+        const thumbnailBlob = await response.blob()
+
+        const thumbnailFileName = `${timestamp}_${file.name}_thumb.jpg`
+        const thumbnailPath = `pets/${props.pet.id}/thumbnails/${thumbnailFileName}`
+
+        const thumbnailUploadResult = await binfenClient.uploadFile(
+          binfenConfig.bucket,
+          thumbnailPath,
+          thumbnailBlob
+        )
+
+        if (thumbnailUploadResult.success) {
+          mediaData.thumbnail_url = `${binfenConfig.endpoint.replace(/\/$/, '')}/${binfenConfig.bucket}/${thumbnailPath}`
+          mediaData.thumbnail_path = thumbnailPath
+        }
+      } catch (error) {
+        console.warn('缩略图上传失败:', error)
+      }
+    }
+
+    console.log('[PetPhotoGallery] 准备插入数据库的mediaData:', mediaData)
+
+    const { data, error } = await supabase
+      .from('photos')
+      .insert([mediaData])
+      .select()
+
+    if (error) {
+      throw error
+    }
+
+    return data[0]
+  })
+
+  await Promise.all(uploadPromises)
 }
 
 // 删除照片

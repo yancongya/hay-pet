@@ -12,8 +12,6 @@ export class CloudPan123Storage extends StorageStrategy {
     super(config)
     this.name = '123pan'
 
-    console.log('创建CloudPan123Storage实例，配置:', config)
-
     // 确保配置对象存在
     const safeConfig = config || {}
     this.client = new CloudPan123Client(safeConfig)
@@ -31,8 +29,6 @@ export class CloudPan123Storage extends StorageStrategy {
       useImageBed: true, // 默认启用图床功能
       ...safeConfig
     }
-
-    console.log('最终配置:', this.defaultConfig)
   }
 
   /**

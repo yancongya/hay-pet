@@ -98,8 +98,8 @@ const routes = [
   },
   {
     path: '/pan',
-    name: 'CloudPan123Test',
-    component: () => import('../views/CloudPan123TestView.vue'),
+    name: 'BinfenS3Test',
+    component: () => import('../views/BinfenS3TestView.vue'),
     meta: { requiresAuth: false }
   },
   {

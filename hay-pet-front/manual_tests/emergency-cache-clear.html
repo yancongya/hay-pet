@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>紧急缓存清理</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 600px;
+            margin: 50px auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        .container {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 30px;
+            border-radius: 15px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2em;
+        }
+        .emergency-btn {
+            width: 100%;
+            padding: 15px;
+            font-size: 18px;
+            background: #ff4757;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            margin: 10px 0;
+            transition: all 0.3s ease;
+        }
+        .emergency-btn:hover {
+            background: #ff3742;
+            transform: translateY(-2px);
+        }
+        .status {
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.2);
+        }
+        .success {
+            background: rgba(46, 204, 113, 0.3);
+        }
+        .error {
+            background: rgba(231, 76, 60, 0.3);
+        }
+        .log {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 15px;
+            border-radius: 8px;
+            font-family: monospace;
+            font-size: 12px;
+            max-height: 300px;
+            overflow-y: auto;
+            margin: 15px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚨 紧急缓存清理</h1>
+        
+        <button class="emergency-btn" onclick="emergencyClean()">
+            🧹 立即清理问题缓存
+        </button>
+        
+        <button class="emergency-btn" onclick="fullReset()" style="background: #2f3542;">
+            🔄 完全重置所有缓存
+        </button>
+        
+        <div id="status" class="status">
+            点击按钮开始清理缓存
+        </div>
+        
+        <div id="log" class="log" style="display: none;"></div>
+    </div>
+
+    <script>
+        function log(message) {
+            const logDiv = document.getElementById('log');
+            logDiv.style.display = 'block';
+            logDiv.innerHTML += new Date().toLocaleTimeString() + ': ' + message + '\n';
+            logDiv.scrollTop = logDiv.scrollHeight;
+            console.log(message);
+        }
+
+        function updateStatus(message, type = 'info') {
+            const statusDiv = document.getElementById('status');
+            statusDiv.textContent = message;
+            statusDiv.className = 'status ' + type;
+        }
+
+        function emergencyClean() {
+            updateStatus('🚨 开始紧急清理...', 'error');
+            log('开始紧急缓存清理');
+
+            const deletedRecordIds = [
+                '11aac34a-04d1-4f00-9deb-547d5ce253bb',
+                'aefea119-5489-4470-88b2-7a1b5754b583'
+            ];
+
+            const cachePrefix = 'hay_pet_photo_cache_';
+            let clearedCount = 0;
+
+            // 1. 清理localStorage
+            log('清理localStorage中的问题缓存...');
+            for (let i = localStorage.length - 1; i >= 0; i--) {
+                const key = localStorage.key(i);
+                if (key && key.startsWith(cachePrefix)) {
+                    const shouldRemove = deletedRecordIds.some(id => key.includes(id));
+                    if (shouldRemove) {
+                        localStorage.removeItem(key);
+                        log(`删除: ${key}`);
+                        clearedCount++;
+                    }
+                }
+            }
+
+            // 2. 清理内存缓存（如果可访问）
+            log('清理内存缓存...');
+            if (window.enhancedCacheManager && window.enhancedCacheManager.memoryCache) {
+                const memoryCache = window.enhancedCacheManager.memoryCache;
+                for (const [key, value] of memoryCache.entries()) {
+                    if (deletedRecordIds.some(id => key.includes(id))) {
+                        memoryCache.delete(key);
+                        log(`删除内存缓存: ${key}`);
+                        clearedCount++;
+                    }
+                }
+            }
+
+            // 3. 强制清理特定模式的缓存
+            log('强制清理特定模式的缓存...');
+            const patterns = ['photo_', 'image_', 'video_', 'thumbnail_'];
+            const storageTypes = ['binfen', 'supabase'];
+            
+            deletedRecordIds.forEach(id => {
+                patterns.forEach(pattern => {
+                    storageTypes.forEach(storageType => {
+                        const fullKey = `${cachePrefix}${pattern}${id}_${storageType}`;
+                        if (localStorage.getItem(fullKey)) {
+                            localStorage.removeItem(fullKey);
+                            log(`强制删除: ${fullKey}`);
+                            clearedCount++;
+                        }
+                    });
+                });
+            });
+
+            log(`清理完成，共删除 ${clearedCount} 个缓存条目`);
+            updateStatus(`✅ 清理完成！删除了 ${clearedCount} 个问题缓存`, 'success');
+
+            setTimeout(() => {
+                if (confirm('缓存清理完成！是否刷新页面以查看效果？')) {
+                    window.location.href = window.location.origin;
+                }
+            }, 1000);
+        }
+
+        function fullReset() {
+            if (!confirm('确定要完全重置所有缓存吗？这将删除所有缓存数据。')) {
+                return;
+            }
+
+            updateStatus('🔄 完全重置中...', 'error');
+            log('开始完全重置所有缓存');
+
+            const prefixes = [
+                'hay_pet_photo_cache_',
+                'hay_pet_metadata_',
+                'hay_pet_'
+            ];
+
+            let clearedCount = 0;
+
+            // 清理localStorage
+            for (let i = localStorage.length - 1; i >= 0; i--) {
+                const key = localStorage.key(i);
+                if (key && prefixes.some(prefix => key.startsWith(prefix))) {
+                    localStorage.removeItem(key);
+                    log(`删除: ${key}`);
+                    clearedCount++;
+                }
+            }
+
+            // 清理内存缓存
+            if (window.enhancedCacheManager) {
+                try {
+                    window.enhancedCacheManager.memoryCache.clear();
+                    log('清理内存缓存完成');
+                } catch (error) {
+                    log('清理内存缓存失败: ' + error.message);
+                }
+            }
+
+            log(`完全重置完成，共删除 ${clearedCount} 个缓存条目`);
+            updateStatus(`✅ 完全重置完成！删除了 ${clearedCount} 个缓存条目`, 'success');
+
+            setTimeout(() => {
+                if (confirm('完全重置完成！是否刷新页面？')) {
+                    window.location.href = window.location.origin;
+                }
+            }, 1000);
+        }
+
+        // 页面加载时显示当前缓存状态
+        window.onload = function() {
+            const cachePrefix = 'hay_pet_photo_cache_';
+            let totalCache = 0;
+            let problemCache = 0;
+
+            const deletedRecordIds = [
+                '11aac34a-04d1-4f00-9deb-547d5ce253bb',
+                'aefea119-5489-4470-88b2-7a1b5754b583'
+            ];
+
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                if (key && key.startsWith(cachePrefix)) {
+                    totalCache++;
+                    if (deletedRecordIds.some(id => key.includes(id))) {
+                        problemCache++;
+                    }
+                }
+            }
+
+            updateStatus(`检测到 ${totalCache} 个缓存条目，其中 ${problemCache} 个问题缓存`, 
+                        problemCache > 0 ? 'error' : 'success');
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,58 @@
+/* 迁移面板标准皮肤（适用于添加了 .migration-standard 的容器） */
+.migration-standard .card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* 统一状态标签色彩语义（Element Plus 自带色彩，保持轻度覆盖） */
+.migration-standard .el-tag--success { background: #f0fdf4; color: #16a34a; border-color: #bbf7d0; }
+.migration-standard .el-tag--danger  { background: #fef2f2; color: #dc2626; border-color: #fecaca; }
+.migration-standard .el-tag--warning { background: #fffbeb; color: #d97706; border-color: #fde68a; }
+.migration-standard .el-tag--info    { background: #f0f9ff; color: #0369a1; border-color: #bae6fd; }
+
+/* 统一进度条高度与间距 */
+.migration-standard .migration-status { margin-bottom: 12px; }
+.migration-standard .migration-status .el-progress-bar__outer { height: 10px !important; border-radius: 6px; }
+.migration-standard .migration-status .el-progress__text { font-size: 12px; color: #606266; }
+.migration-standard .progress-text { color: #606266; font-size: 12px; margin-top: 6px; }
+
+/* 统一按钮区（开始/暂停/恢复/停止等） */
+.migration-standard .migration-controls { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.migration-standard .migration-controls .el-button { height: 32px; padding: 0 14px; }
+.migration-standard .migration-controls .el-button[type="primary"] { --el-button-font-weight: 600; }
+
+/* 统一步骤条标题 & 间距 */
+.migration-standard .migration-phases { margin: 12px 0; }
+.migration-standard .migration-phases h4 { margin: 0 0 10px 0; color: #409EFF; font-weight: 600; }
+
+/* 统一统计卡片间距 */
+.migration-standard .migration-stats { margin-top: 8px; }
+
+/* 统一日志区样式（两种实现都兼容：.migration-log 和 .migration-logs） */
+/* A. 结构：标题 + 滚动容器（Photo/Expense 两种实现都覆盖） */
+.migration-standard .migration-log h4,
+.migration-standard .migration-logs .el-collapse-item__header { color: #409EFF !important; font-weight: 600; }
+.migration-standard .migration-log .el-scrollbar,
+.migration-standard .migration-logs .log-container { max-height: 300px; border-radius: 6px; background: #f8fafc; }
+
+/* B. 日志行通用外观 */
+.migration-standard .log-item { display: flex; gap: 8px; padding: 6px 10px; margin: 4px 0; border-radius: 4px; font-size: 12px; line-height: 1.5; }
+.migration-standard .log-item .timestamp, .migration-standard .log-time { color: #64748b; min-width: 84px; }
+.migration-standard .log-item .message, .migration-standard .log-message { color: #334155; }
+
+/* 语义颜色（双实现兼容：class-level 与带前缀） */
+.migration-standard .log-item.info,     .migration-standard .log-info    { background: #eff6ff; color: #1d4ed8; }
+.migration-standard .log-item.success,  .migration-standard .log-success { background: #f0fdf4; color: #16a34a; }
+.migration-standard .log-item.warning,  .migration-standard .log-warning { background: #fffbeb; color: #d97706; }
+.migration-standard .log-item.error,    .migration-standard .log-error   { background: #fef2f2; color: #dc2626; }
+
+/* 统一卡片内容内边距（不同面板差异较大，做轻度对齐） */
+.migration-standard .el-card__body { padding: 16px; }
+
+/* 移动端优化 */
+@media (max-width: 768px) {
+  .migration-standard .migration-controls { gap: 6px; }
+  .migration-standard .el-button { font-size: 12px; }
+}
+

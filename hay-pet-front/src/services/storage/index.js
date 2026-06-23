@@ -20,62 +20,21 @@ export { CloudPan123Storage, BinfenCloudS3Storage }
  */
 export const initializeStorageManager = () => {
   try {
-    console.log('[StorageInit] 开始初始化存储管理器')
-    console.log('[StorageInit] 全局设置:', globalSettings.storage)
-    
     let hasValidStrategy = false
-    
-    // 注册123云盘存储策略
-    const cloudPan123Config = globalSettings.storage?.cloudPan123
-    console.log('[StorageInit] 123云盘配置:', cloudPan123Config)
-    if (cloudPan123Config?.clientId && cloudPan123Config?.clientSecret) {
-      const cloudPan123Storage = new CloudPan123Storage(cloudPan123Config)
-      storageManager.registerStrategy('123pan', cloudPan123Storage)
-      console.log('[StorageInit] 123云盘存储策略注册成功')
-      hasValidStrategy = true
-    } else {
-      console.warn('[StorageInit] 123云盘配置不完整，跳过注册')
-    }
-    
-    // 注册缤纷云存储策略
+
+    // 只注册缤纷云存储策略
     const binfenS3Config = globalSettings.storage?.binfenS3
-    console.log('[StorageInit] 缤纷云配置:', binfenS3Config)
     if (binfenS3Config?.accessKeyId && binfenS3Config?.secretAccessKey && binfenS3Config?.endpoint && binfenS3Config?.bucket) {
       const binfenStorage = new BinfenCloudS3Storage(binfenS3Config)
       storageManager.registerStrategy('binfen', binfenStorage)
       storageManager.registerStrategy('binfencloud', binfenStorage) // 兼容性别名
-      console.log('[StorageInit] 缤纷云存储策略注册成功')
       hasValidStrategy = true
-    } else {
-      console.warn('[StorageInit] 缤纷云配置不完整，跳过注册')
+
+      // 直接设置缤纷云为默认策略
+      storageManager.setDefaultStrategy('binfen')
     }
-    
-    // 设置默认策略
-    const configuredProvider = globalSettings.storage?.provider
-    console.log('[StorageInit] 配置的默认提供商:', configuredProvider)
-    if (configuredProvider && storageManager.getAvailableStrategies().includes(configuredProvider)) {
-      storageManager.setDefaultStrategy(configuredProvider)
-      console.log(`[StorageInit] 设置默认存储策略: ${configuredProvider}`)
-    } else if (hasValidStrategy) {
-      // 如果没有配置默认策略，优先使用缤纷云，其次123云盘
-      const strategies = storageManager.getAvailableStrategies()
-      console.log('[StorageInit] 自动选择默认策略，可用策略:', strategies)
-      if (strategies.includes('binfen')) {
-        storageManager.setDefaultStrategy('binfen')
-        console.log('[StorageInit] 自动设置默认存储策略: binfen')
-      } else if (strategies.includes('123pan')) {
-        storageManager.setDefaultStrategy('123pan')
-        console.log('[StorageInit] 自动设置默认存储策略: 123pan')
-      }
-    }
-    
-    console.log('[StorageInit] 最终默认策略:', storageManager.getDefaultStrategy())
-    console.log('[StorageInit] 所有注册的策略:', storageManager.getAvailableStrategies())
-    
+
     if (hasValidStrategy) {
-      console.log('[StorageInit] 存储管理器初始化成功')
-      console.log('[StorageInit] 可用策略:', storageManager.getAvailableStrategies())
-      console.log('[StorageInit] 默认策略:', storageManager.getDefaultStrategy())
       return true
     } else {
       console.warn('[StorageInit] 没有可用的存储策略，请先配置存储凭证')

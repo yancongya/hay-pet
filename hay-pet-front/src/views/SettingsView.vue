@@ -49,7 +49,7 @@
                 <div class="setting-title">体重单位</div>
               </div>
               <div class="setting-right">
-                <el-radio-group v-model="settings.weightUnit" size="small">
+                <el-radio-group v-model="settings.weightUnit" size="small" @change="handleWeightUnitChange">
                   <el-radio-button
                     v-for="unit in weightUnits"
                     :key="unit.value"

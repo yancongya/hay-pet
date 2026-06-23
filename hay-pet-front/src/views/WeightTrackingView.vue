@@ -442,6 +442,45 @@
                 <span class="notes-text">{{ row.notes || '-' }}</span>
               </template>
             </el-table-column>
+            <el-table-column label="图片" width="120" align="center" header-align="center">
+              <template #default="{ row }">
+                <div class="table-images-container">
+                  <div v-if="getWeightRecordImages(row).length > 0" class="table-images-grid">
+                    <PhotoProvider>
+                      <div
+                        v-for="(imageUrl, index) in getWeightRecordImages(row)"
+                        :key="index"
+                        class="table-image-item"
+                      >
+                        <el-tooltip
+                          effect="dark"
+                          content="点击查看大图"
+                          placement="top"
+                          :show-after="500"
+                          popper-class="image-preview-tooltip"
+                        >
+                          <div class="table-thumbnail">
+                            <PhotoConsumer
+                              :src="imageUrl"
+                              :intro="`体重记录图片 ${index + 1}`"
+                            >
+                              <img
+                                :src="imageUrl"
+                                alt="体重记录图片"
+                                class="table-thumbnail"
+                                @error="handleImageError"
+                                @load="handleImageLoad"
+                              />
+                            </PhotoConsumer>
+                          </div>
+                        </el-tooltip>
+                      </div>
+                    </PhotoProvider>
+                  </div>
+                  <span v-else class="no-image">-</span>
+                </div>
+              </template>
+            </el-table-column>
             <el-table-column label="操作" width="150">
               <template #default="{ row }">
                 <div class="action-buttons">
@@ -502,6 +541,85 @@
           </el-form-item>
           <el-form-item label="备注" prop="notes">
             <el-input v-model="weightForm.notes" type="textarea" :rows="3" placeholder="输入备注信息（可选）" />
+          </el-form-item>
+          <el-form-item label="图片" prop="image">
+            <div class="unified-image-upload">
+              <!-- 统一的图片容器网格 -->
+              <div class="unified-images-grid">
+                <!-- 已上传的图片 -->
+                <PhotoProvider>
+                  <div
+                    v-for="(image, index) in weightForm.images"
+                    :key="index"
+                    class="unified-image-slot"
+                  >
+                    <PhotoConsumer
+                      :src="image.preview || image.url"
+                      :intro="`体重记录图片 ${index + 1} - ${image.file?.name || '已上传图片'}`"
+                    >
+                      <div class="unified-image-container">
+                        <img
+                          :src="image.preview || image.url"
+                          alt="预览图"
+                          class="unified-preview-image"
+                          @error="handleImageError"
+                          @load="handleImageLoad"
+                        />
+                        <!-- 加载状态 -->
+                        <div v-if="image.uploading" class="unified-loading-overlay">
+                          <el-icon class="is-loading"><Loading /></el-icon>
+                        </div>
+                      </div>
+                    </PhotoConsumer>
+                    <!-- 图片信息和操作区域 -->
+                    <div class="unified-image-info">
+                      <div class="unified-image-name" :title="image.file?.name || '已上传图片'">
+                        {{ (image.file?.name || '已上传图片').length > 12 ?
+                           (image.file?.name || '已上传图片').substring(0, 12) + '...' :
+                           (image.file?.name || '已上传图片') }}
+                      </div>
+                      <el-button
+                        type="danger"
+                        size="small"
+                        circle
+                        class="unified-delete-btn"
+                        @click="removeWeightImage(index)"
+                        :disabled="image.uploading"
+                      >
+                        <el-icon><Close /></el-icon>
+                      </el-button>
+                    </div>
+                  </div>
+                </PhotoProvider>
+
+                <!-- 空白上传槽位 -->
+                <div
+                  v-for="emptyIndex in Math.max(0, 3 - weightForm.images.length)"
+                  :key="`empty-${emptyIndex}`"
+                  class="unified-image-slot empty-slot"
+                >
+                  <div class="unified-upload-container" @click="triggerWeightImageUpload">
+                    <el-icon class="unified-upload-icon"><Plus /></el-icon>
+                    <div class="unified-upload-text">上传图片</div>
+                  </div>
+                  <div class="unified-upload-info">
+                    <div class="unified-upload-hint">
+                      JPG、PNG、WebP
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 隐藏的文件输入 -->
+              <input
+                ref="weightImageUploadRef"
+                type="file"
+                accept="image/jpeg,image/jpg,image/png,image/webp"
+                multiple
+                style="display: none"
+                @change="handleWeightImageUpload"
+              />
+            </div>
           </el-form-item>
         </el-form>
         <template #footer>
@@ -661,7 +779,7 @@
 import { ref, computed, onMounted, watch, nextTick } from 'vue';
 import { useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { Plus, Delete, Edit, ScaleToOriginal, TrendCharts, DataAnalysis, Calendar, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, RefreshRight, User, Timer, Download, Upload, DocumentAdd, Document, Loading } from '@element-plus/icons-vue';
+import { Plus, Delete, Edit, ScaleToOriginal, TrendCharts, DataAnalysis, Calendar, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, RefreshRight, User, Timer, Download, Upload, DocumentAdd, Document, Loading, Close, UploadFilled } from '@element-plus/icons-vue';
 import PageHeaderBar from '@/components/common/PageHeaderBar.vue';
 import ExportDialog from '@/components/export/ExportDialog.vue';
 import ImportDialog from '@/components/export/ImportDialog.vue';
@@ -670,29 +788,15 @@ import AnalysisHistoryManager from '@/components/ai/AnalysisHistoryManager.vue';
 import StreamingText from '@/components/common/StreamingText.vue';
 import ProfessionalAnalysisReport from '@/components/ai/ProfessionalAnalysisReport.vue';
 import AnalysisReportService from '@/services/analysisReportService.js';
-import { use } from 'echarts/core';
-import { CanvasRenderer } from 'echarts/renderers';
-import { LineChart } from 'echarts/charts';
-import {
-  TitleComponent,
-  TooltipComponent,
-  LegendComponent,
-  GridComponent
-} from 'echarts/components';
 import VChart from 'vue-echarts';
+import { PhotoProvider, PhotoConsumer } from 'vue3-photo-preview';
 import { usePetStore } from '@/stores/pet';
 import { supabase } from '@/utils/supabase';
 import { formatWeight as utilFormatWeight, globalSettings, convertWeight, loadSettings } from '@/utils/settings';
+import { storageManager } from '@/services/storage';
+import { RecordImageAdapter } from '@/services/weightImageAdapter';
 
-// 注册ECharts组件
-use([
-  CanvasRenderer,
-  LineChart,
-  TitleComponent,
-  TooltipComponent,
-  LegendComponent,
-  GridComponent
-]);
+
 
 const petStore = usePetStore();
 const router = useRouter();
@@ -704,6 +808,7 @@ const isEditing = ref(false);
 const loading = ref(true); // 初始状态为加载中
 const submitting = ref(false);
 const formRef = ref();
+const weightImageUploadRef = ref();
 
 // 导出导入对话框状态
 const showExportDialog = ref(false);
@@ -742,7 +847,8 @@ const sortConfig = ref({
 const weightForm = ref({
   weight: null as number | null,
   date: '',
-  notes: ''
+  notes: '',
+  images: [] as any[]
 });
 
 const editingRecord = ref<any>(null);
@@ -886,7 +992,10 @@ const displayedWeightRecords = computed(() => {
 
   return filtered;
 });
-const weightUnitDisplay = computed(() => globalSettings.weightUnit);
+const weightUnitDisplay = computed(() => {
+  console.log('当前体重单位设置:', globalSettings.weightUnit);
+  return globalSettings.weightUnit || 'kg';
+});
 
 // 所有排序后的体重记录（基于显示的记录，不分页）
 const allSortedWeightRecords = computed(() => {
@@ -1572,7 +1681,18 @@ const chartOption = computed(() => {
 const rules = {
   weight: [
     { required: true, message: '请输入体重', trigger: 'blur' },
-    { type: 'number', min: 0.1, message: '体重必须大于0', trigger: 'blur' }
+    {
+      validator: (rule: any, value: any, callback: any) => {
+        if (value === null || value === undefined || value === '') {
+          callback(new Error('请输入体重'));
+        } else if (typeof value !== 'number' || value <= 0) {
+          callback(new Error('体重必须大于0'));
+        } else {
+          callback();
+        }
+      },
+      trigger: 'blur'
+    }
   ],
   date: [
     { required: true, message: '请选择日期', trigger: 'change' }
@@ -1614,8 +1734,6 @@ async function fetchWeightRecords() {
   const startTime = Date.now();
 
   try {
-    console.log('开始获取体重记录，宠物ID:', currentPetId.value);
-
     const { data, error } = await supabase
       .from('weight_records')
       .select('*')
@@ -1625,7 +1743,6 @@ async function fetchWeightRecords() {
     if (error) throw error;
 
     const newRecords = data || [];
-    console.log(`获取到 ${newRecords.length} 条体重记录`);
 
     // 只有在成功获取数据时才更新记录
     weightRecords.value = newRecords;
@@ -1652,7 +1769,8 @@ function openAddDialog() {
   weightForm.value = {
     weight: null,
     date: new Date().toISOString().slice(0, 19),
-    notes: ''
+    notes: '',
+    images: []
   };
   showDialog.value = true;
 }
@@ -1660,10 +1778,87 @@ function openAddDialog() {
 function openEditDialog(record: any) {
   isEditing.value = true;
   editingRecord.value = record;
+
+  // 使用RecordImageAdapter处理图片数据
+  let images = [];
+  try {
+    const adapterImages = RecordImageAdapter.getImages(record, 'weight');
+    images = adapterImages.map(img => ({
+      preview: img.url,
+      url: img.url,
+      path: img.path,
+      storage: img.storage,
+      migrated: img.migrated,
+      needsUrlGeneration: img.needsUrlGeneration,
+      uploading: false,
+      progress: 100
+    }));
+
+    // 异步处理S3图片URL
+    processEditDialogS3Images(images);
+  } catch (error) {
+    console.error('使用适配器获取图片失败，降级到原有逻辑:', error);
+
+    // 降级到原有逻辑
+    // 处理主图片
+    if (record.s3_image_path) {
+      images.push({
+        preview: record.s3_image_path,
+        url: record.s3_image_path,
+        uploading: false,
+        progress: 100,
+        isS3: true,
+        path: record.s3_image_path
+      });
+    } else if (record.image_url) {
+      images.push({
+        preview: record.image_url,
+        url: record.image_url,
+        uploading: false,
+        progress: 100
+      });
+    }
+
+    // 处理额外图片
+    const additionalImages = record.s3_additional_images || record.additional_images;
+    if (additionalImages) {
+      try {
+        const additionalUrls = JSON.parse(additionalImages);
+        if (Array.isArray(additionalUrls)) {
+          additionalUrls.forEach(path => {
+            if (record.s3_additional_images) {
+              images.push({
+                preview: path,
+                url: path,
+                uploading: false,
+                progress: 100,
+                isS3: true,
+                path: path
+              });
+            } else {
+              images.push({
+                preview: path,
+                url: path,
+                uploading: false,
+                progress: 100
+              });
+            }
+          });
+        }
+      } catch (error) {
+        console.error('解析额外图片数据失败:', error);
+      }
+    }
+
+    // 异步处理S3图片URL
+    processEditDialogS3Images(images);
+  }
+
   weightForm.value = {
     weight: convertWeight(record.weight, 'g', globalSettings.weightUnit),
     date: record.date || record.created_at,
-    notes: record.notes || ''
+    notes: record.notes || '',
+    images: images
   };
   showDialog.value = true;
 }
@@ -1675,31 +1870,270 @@ function resetForm() {
   weightForm.value = {
     weight: null,
     date: '',
-    notes: ''
+    notes: '',
+    images: []
   };
   isEditing.value = false;
   editingRecord.value = null;
 }
 
+// 图片上传相关方法
+function triggerWeightImageUpload() {
+  if (weightForm.value.images.length >= 3) {
+    ElMessage.warning('最多只能上传3张图片');
+    return;
+  }
+  weightImageUploadRef.value?.click();
+}
+
+function removeWeightImage(index: number) {
+  weightForm.value.images.splice(index, 1);
+}
+
+// 生成文件唯一ID
+function generateFileId(file: File): string {
+  return `${file.name}_${file.size}_${file.lastModified}`;
+}
+
+async function handleWeightImageUpload(event: Event) {
+  const target = event.target as HTMLInputElement;
+  const files = target.files;
+  if (!files || files.length === 0) return;
+
+  // 检查总数量限制
+  const remainingSlots = 3 - weightForm.value.images.length;
+  if (remainingSlots <= 0) {
+    ElMessage.warning('最多只能上传3张图片');
+    target.value = '';
+    return;
+  }
+
+  // 处理文件
+  const filesToProcess = Array.from(files).slice(0, remainingSlots).map(file => ({
+    raw: file,
+    uid: Date.now() + Math.random()
+  }));
+
+  // 验证文件
+  const validFiles = [];
+  for (const fileItem of filesToProcess) {
+    const file = fileItem.raw;
+
+    // 检查文件类型
+    if (!['image/jpeg', 'image/jpg', 'image/png', 'image/webp'].includes(file.type)) {
+      ElMessage.error(`文件 ${file.name} 格式不支持，请选择 JPG、PNG 或 WebP 格式的图片`);
+      continue;
+    }
+
+    // 检查文件大小 (10MB)
+    if (file.size > 10 * 1024 * 1024) {
+      ElMessage.error(`文件 ${file.name} 大小超过10MB限制`);
+      continue;
+    }
+
+    // 检查重复文件
+    const fileId = generateFileId(file);
+    const isDuplicate = weightForm.value.images.some(img =>
+      img.fileId === fileId || (img.file && generateFileId(img.file) === fileId)
+    );
+
+    if (isDuplicate) {
+      ElMessage.warning(`文件 ${file.name} 已存在，跳过重复上传`);
+      continue;
+    }
+
+    validFiles.push(fileItem);
+  }
+
+  // 处理有效文件
+  validFiles.forEach(fileItem => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      if (!e.target?.result) return;
+
+      const fileId = generateFileId(fileItem.raw);
+      const imageData = {
+        file: fileItem.raw,
+        preview: e.target.result as string,
+        uploading: false,
+        progress: 0,
+        fileId: fileId
+      };
+
+      weightForm.value.images.push(imageData);
+    };
+    reader.readAsDataURL(fileItem.raw);
+  });
+
+  // 清空input
+  target.value = '';
+}
+
+// 上传单张图片到存储
+async function uploadWeightImageToStorage(file: File, userId: string) {
+  if (!file) return null;
+
+  try {
+    // 使用StorageManager上传文件
+    let preferredStrategy = 'supabase'; // 默认策略
+
+    // 检查可用的存储策略
+    const availableStrategies = storageManager.getAvailableStrategies();
+    console.log('体重记录图片上传 - 可用的存储策略:', availableStrategies);
+
+    if (availableStrategies.includes('binfen')) {
+      preferredStrategy = 'binfen';
+      console.log('选择缤纷云S3存储策略');
+    } else if (availableStrategies.includes('123pan')) {
+      preferredStrategy = '123pan';
+      console.log('选择123云盘存储策略');
+    } else {
+      console.log('使用默认Supabase存储策略');
+    }
+
+    const uploadOptions = {
+      userId: userId,
+      prefix: 'weight-records',
+      strategy: preferredStrategy
+    };
+
+    const uploadResult = await storageManager.upload(file, uploadOptions);
+    console.log('体重记录图片上传结果:', uploadResult);
+    console.log('上传结果URL类型:', typeof uploadResult.url, '值:', uploadResult.url);
+    console.log('上传结果策略:', uploadResult.strategy, '存储类型:', uploadResult.storage_type);
+
+    // 确保URL是完整的URL
+    let finalUrl = uploadResult.url;
+    console.log('原始上传结果URL:', finalUrl);
+
+    if (finalUrl && !finalUrl.startsWith('http')) {
+      console.log('检测到相对路径，尝试构建完整URL');
+      // 如果是相对路径，需要根据存储类型构建完整URL
+      if (uploadResult.storage_type === 'supabase' || uploadResult.strategy === 'supabase') {
+        // Supabase存储的URL处理
+        console.log('使用Supabase存储，构建公共URL');
+        const { data } = supabase.storage.from('images').getPublicUrl(finalUrl);
+        finalUrl = data.publicUrl;
+        console.log('构建的Supabase公共URL:', finalUrl);
+      } else if (uploadResult.storage_type === 'binfen_s3' || uploadResult.strategy === 'binfen') {
+        // 缤纷云S3存储的URL处理
+        const config = globalSettings?.storage?.binfenS3;
+        if (config && config.endpoint && config.bucket) {
+          const cleanEndpoint = config.endpoint.replace(/\/$/, '');
+          const cleanPath = finalUrl.replace(/^\//, '');
+          finalUrl = `${cleanEndpoint}/${config.bucket}/${cleanPath}`;
+        } else {
+          console.warn('缺少S3配置信息，无法构建URL');
+        }
+      } else {
+        console.warn('收到相对路径URL，但存储类型未知:', uploadResult.storage_type, uploadResult.strategy);
+      }
+    }
+
+    console.log('最终URL:', finalUrl);
+    return {
+      url: finalUrl,
+      path: uploadResult.path,
+      storage_type: uploadResult.storage_type || uploadResult.strategy,
+      file_id: uploadResult.fileId
+    };
+  } catch (error) {
+    console.error('体重记录图片上传失败:', error);
+    throw error;
+  }
+}
+
 async function submitForm() {
   if (!formRef.value) return;
-  
+
   try {
     await formRef.value.validate();
     submitting.value = true;
-    
+
+    console.log('提交表单数据:', weightForm.value);
+    console.log('体重字段类型:', typeof weightForm.value.weight, '值:', weightForm.value.weight);
+    console.log('当前体重单位设置:', globalSettings.weightUnit);
+
     const weightInGrams = convertWeight(weightForm.value.weight!, globalSettings.weightUnit, 'g');
-    
+    console.log('转换后的体重(克):', weightInGrams);
+
+    // 准备图片数据
+    let imageData = {
+      storage_type: 'supabase',
+      image_url: null as string | null,
+      additional_images: null as string | null,
+      s3_image_path: null as string | null,
+      s3_additional_images: null as string | null
+    };
+
+    // 如果有图片需要上传
+    if (weightForm.value.images.length > 0) {
+      // 获取用户ID，优先从petStore获取，如果没有则从supabase获取
+      let userId = petStore.currentUser?.id;
+
+      if (!userId) {
+        // 尝试从supabase获取当前用户
+        const { data: { user } } = await supabase.auth.getUser();
+        userId = user?.id;
+      }
+
+      if (!userId) {
+        throw new Error('用户未登录，无法上传图片');
+      }
+
+      const uploadResults = [];
+
+      // 上传所有图片
+      for (let i = 0; i < weightForm.value.images.length; i++) {
+        const image = weightForm.value.images[i];
+        if (image.file) {
+          try {
+            image.uploading = true;
+            const result = await uploadWeightImageToStorage(image.file, userId);
+            if (result) {
+              uploadResults.push(result);
+            }
+            image.uploading = false;
+          } catch (error) {
+            console.error(`第${i + 1}张图片上传失败:`, error);
+            image.uploading = false;
+            // 继续上传其他图片
+          }
+        }
+      }
+
+      // 处理上传结果
+      if (uploadResults.length > 0) {
+        console.log('所有图片上传结果:', uploadResults);
+        const firstResult = uploadResults[0];
+        imageData.storage_type = firstResult.storage_type;
+
+        if (firstResult.storage_type === 'binfen_s3') {
+          imageData.s3_image_path = firstResult.path;
+          if (uploadResults.length > 1) {
+            imageData.s3_additional_images = JSON.stringify(uploadResults.slice(1).map(r => r.path));
+          }
+        } else {
+          imageData.image_url = firstResult.url;
+          if (uploadResults.length > 1) {
+            imageData.additional_images = JSON.stringify(uploadResults.slice(1).map(r => r.url));
+          }
+        }
+        console.log('最终图片数据:', imageData);
+      }
+    }
+
     if (isEditing.value && editingRecord.value) {
       const { error } = await supabase
         .from('weight_records')
         .update({
           weight: weightInGrams,
           date: weightForm.value.date,
-          notes: weightForm.value.notes
+          notes: weightForm.value.notes,
+          ...imageData
         })
         .eq('id', editingRecord.value.id);
-      
+
       if (error) throw error;
       ElMessage.success('体重记录更新成功');
     } else {
@@ -1709,13 +2143,14 @@ async function submitForm() {
           pet_id: currentPetId.value,
           weight: weightInGrams,
           date: weightForm.value.date,
-          notes: weightForm.value.notes
+          notes: weightForm.value.notes,
+          ...imageData
         });
-      
+
       if (error) throw error;
       ElMessage.success('体重记录添加成功');
     }
-    
+
     showDialog.value = false;
     await fetchWeightRecords();
   } catch (error) {
@@ -1747,6 +2182,169 @@ async function deleteRecord(record: any) {
       ElMessage.error('删除失败');
     }
   }
+}
+
+// 图片URL缓存
+const imageUrlCache = ref(new Map());
+
+// 将S3路径转换为预签名URL
+async function convertS3PathToUrl(path: string): Promise<string> {
+  if (!path) return '';
+
+  // 如果已经是完整URL，直接返回
+  if (path.startsWith('http')) {
+    return path;
+  }
+
+  try {
+    // 尝试使用StorageManager获取预签名URL
+    const realUrl = await storageManager.getUrl(path, 'binfen');
+    return realUrl;
+  } catch (storageError) {
+    console.warn('StorageManager获取URL失败，尝试手动构建:', storageError);
+
+    // 降级使用手动构建的公共URL
+    const config = globalSettings?.storage?.binfenS3;
+    if (config && config.endpoint && config.bucket) {
+      let cleanEndpoint = config.endpoint.replace(/\/$/, '');
+
+      // 确保endpoint包含协议
+      if (!cleanEndpoint.startsWith('http://') && !cleanEndpoint.startsWith('https://')) {
+        cleanEndpoint = `https://${cleanEndpoint}`;
+      }
+
+      const cleanPath = path.replace(/^\//, '');
+      const fallbackUrl = `${cleanEndpoint}/${config.bucket}/${cleanPath}`;
+      console.log('使用降级URL:', fallbackUrl);
+      return fallbackUrl;
+    }
+
+    console.warn('缺少S3配置，无法转换路径为URL:', path);
+    return path;
+  }
+}
+
+// 获取记录的所有图片URL（同步版本，用于模板）
+function getWeightRecordImages(record: any): string[] {
+  const cacheKey = record.id;
+
+  // 如果缓存中有，直接返回
+  if (imageUrlCache.value.has(cacheKey)) {
+    return imageUrlCache.value.get(cacheKey);
+  }
+
+  const images: string[] = [];
+
+  // 处理主图片 - 先返回占位符，异步获取真实URL
+  if (record.s3_image_path) {
+    images.push(record.s3_image_path); // 先用路径作为占位符
+    // 异步获取真实URL
+    processS3ImageUrl(record, record.s3_image_path, 0);
+  } else if (record.image_url) {
+    images.push(record.image_url);
+  }
+
+  // 处理额外图片
+  const additionalImages = record.s3_additional_images || record.additional_images;
+  if (additionalImages) {
+    try {
+      const additionalUrls = JSON.parse(additionalImages);
+      if (Array.isArray(additionalUrls)) {
+        additionalUrls.forEach((path, index) => {
+          if (record.s3_additional_images) {
+            // S3路径，先用路径作为占位符，异步获取真实URL
+            images.push(path);
+            processS3ImageUrl(record, path, index + 1);
+          } else {
+            // Supabase URL，直接使用
+            images.push(path);
+          }
+        });
+      }
+    } catch (error) {
+      console.error('解析额外图片数据失败:', error);
+    }
+  }
+
+  // 缓存结果
+  imageUrlCache.value.set(cacheKey, images);
+  return images;
+}
+
+// 异步处理S3图片URL
+async function processS3ImageUrl(record: any, path: string, index: number) {
+  try {
+    const realUrl = await convertS3PathToUrl(path);
+    const cacheKey = record.id;
+
+    // 更新缓存中的URL
+    if (imageUrlCache.value.has(cacheKey)) {
+      const urls = imageUrlCache.value.get(cacheKey);
+      if (urls && urls[index] === path) {
+        urls[index] = realUrl;
+        imageUrlCache.value.set(cacheKey, [...urls]); // 触发响应式更新
+      }
+    }
+  } catch (error) {
+    console.error('处理S3图片URL失败:', error);
+  }
+}
+
+// 异步处理编辑对话框中的S3图片URL
+async function processEditDialogS3Images(images: any[]) {
+  for (let i = 0; i < images.length; i++) {
+    const image = images[i];
+
+    // 检查是否需要处理S3图片URL
+    if ((image.storage === 'binfen_s3' || image.isS3) && image.path && image.needsUrlGeneration !== false) {
+      try {
+        const realUrl = await convertS3PathToUrl(image.path);
+
+        // 更新图片URL - 使用响应式更新
+        Object.assign(image, {
+          preview: realUrl,
+          url: realUrl
+        });
+
+        // 强制触发响应式更新
+        weightForm.value.images = [...weightForm.value.images];
+      } catch (error) {
+        console.error('编辑对话框处理S3图片URL失败:', error);
+
+        // 降级使用手动构建的URL
+        try {
+          const fallbackUrl = RecordImageAdapter.generateS3Url(image.path);
+
+          // 使用响应式更新
+          Object.assign(image, {
+            preview: fallbackUrl,
+            url: fallbackUrl
+          });
+
+          // 强制触发响应式更新
+          weightForm.value.images = [...weightForm.value.images];
+        } catch (fallbackError) {
+          console.error('编辑对话框降级URL生成失败:', fallbackError);
+        }
+      }
+    }
+  }
+}
+
+
+
+// 图片加载错误处理
+function handleImageError(event: Event) {
+  const img = event.target as HTMLImageElement;
+  console.warn('图片加载失败:', img.src);
+  // 可以设置默认图片或隐藏图片
+  img.style.display = 'none';
+}
+
+// 图片加载成功处理
+function handleImageLoad(event: Event) {
+  const img = event.target as HTMLImageElement;
+  img.style.display = 'block';
 }
 
 function handleSelectionChange(selection: any[]) {
@@ -4497,5 +5095,251 @@ watch(currentPetId, (newPetId) => {
 
 :deep([class*="PhotoSlider"]) {
   z-index: 5000 !important;
+}
+
+/* 统一图片上传样式 */
+.unified-image-upload {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  overflow: hidden;
+  padding: 0;
+  margin: 0;
+}
+
+.unified-images-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 8px;
+  width: 100%;
+  max-width: 450px;
+  box-sizing: border-box;
+  grid-auto-rows: minmax(140px, auto);
+}
+
+.unified-image-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  max-width: 140px;
+  box-sizing: border-box;
+}
+
+.unified-image-container {
+  position: relative !important;
+  width: 100% !important;
+  height: 120px !important;
+  min-height: 120px !important;
+  max-height: 120px !important;
+  aspect-ratio: 1 !important;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 2px solid #e4e7ed;
+  transition: all 0.3s ease;
+  background: #fafbfc;
+  flex-shrink: 0 !important;
+  box-sizing: border-box !important;
+}
+
+.unified-image-container:hover {
+  border-color: #409EFF;
+  box-shadow: 0 6px 16px rgba(64, 158, 255, 0.2);
+}
+
+.unified-image-container:hover .unified-preview-image {
+  transform: scale(1.05);
+}
+
+.unified-preview-image {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  cursor: pointer;
+  background: #f8f9fa;
+  display: block;
+  transition: transform 0.3s ease;
+}
+
+.unified-loading-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-size: 16px;
+}
+
+.unified-image-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 24px;
+  width: 100%;
+  flex-shrink: 0;
+}
+
+.unified-image-name {
+  flex: 1;
+  font-size: 12px;
+  color: #606266;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.unified-delete-btn {
+  width: 24px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+  background: #f56c6c;
+  border: none;
+  flex-shrink: 0;
+}
+
+.unified-delete-btn:hover {
+  background: #f78989;
+  transform: scale(1.1);
+}
+
+/* 空白上传槽位样式 */
+.empty-slot .unified-upload-container {
+  width: 100% !important;
+  height: 120px !important;
+  min-height: 120px !important;
+  max-height: 120px !important;
+  aspect-ratio: 1 !important;
+  border: 2px dashed #dcdfe6;
+  border-radius: 8px;
+  background: #fafbfc;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  flex-shrink: 0 !important;
+  box-sizing: border-box !important;
+}
+
+.empty-slot .unified-upload-container:hover {
+  border-color: #409EFF;
+  background: #f0f9ff;
+  box-shadow: 0 6px 16px rgba(64, 158, 255, 0.15);
+}
+
+.unified-upload-icon {
+  font-size: 24px;
+  color: #8c939d;
+  margin-bottom: 4px;
+  transition: all 0.3s ease;
+}
+
+.empty-slot .unified-upload-container:hover .unified-upload-icon {
+  color: #409EFF;
+  transform: scale(1.1);
+}
+
+.unified-upload-text {
+  font-size: 12px;
+  color: #606266;
+  font-weight: 500;
+}
+
+.unified-upload-info {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 24px;
+  width: 100%;
+  flex-shrink: 0;
+}
+
+.unified-upload-hint {
+  font-size: 10px;
+  color: #909399;
+  text-align: center;
+  line-height: 1.2;
+}
+
+/* 响应式优化 */
+@media (max-width: 480px) {
+  .unified-images-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 10px !important;
+    max-width: 300px !important;
+  }
+
+  .unified-image-container,
+  .empty-slot .unified-upload-container {
+    height: 100px !important;
+    min-height: 100px !important;
+    max-height: 100px !important;
+  }
+
+  .unified-upload-icon {
+    font-size: 20px;
+  }
+
+  .unified-upload-text {
+    font-size: 11px;
+  }
+}
+
+/* 表格图片预览样式 */
+.table-images-container {
+  position: relative;
+  width: 100%;
+}
+
+.table-images-grid {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+}
+
+.table-image-item {
+  flex-shrink: 0;
+}
+
+.table-thumbnail {
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  border: 1px solid #e4e7ed;
+}
+
+.table-thumbnail:hover {
+  transform: scale(1.1);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  border-color: #409EFF;
+}
+
+.no-image {
+  color: #c0c4cc;
+  font-size: 14px;
+}
+
+/* Element Plus Tooltip 自定义样式 */
+:deep(.image-preview-tooltip) {
+  max-width: 300px !important;
+  padding: 12px !important;
 }
 </style>

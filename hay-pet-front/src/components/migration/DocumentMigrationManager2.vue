@@ -1,5 +1,5 @@
 <template>
-  <div class="document-migration-panel">
+  <div class="document-migration-panel migration-standard">
     <el-card>
       <template #header>
         <div class="card-header">
@@ -7,17 +7,17 @@
           <el-tag :type="migrationStatusType">{{ migrationStatusText }}</el-tag>
         </div>
       </template>
-      
+
       <!-- 迁移状态 -->
       <div class="migration-status">
-        <el-progress 
-          :percentage="migrationProgress" 
+        <el-progress
+          :percentage="migrationProgress"
           :status="migrationStatus"
           :stroke-width="8"
         />
         <p class="progress-text">{{ migrationMessage }}</p>
       </div>
-      
+
       <!-- 迁移阶段控制 -->
       <div class="migration-phases">
         <h4>迁移阶段</h4>
@@ -28,52 +28,52 @@
           <el-step title="数据库更新" description="更新数据库存储路径" />
         </el-steps>
       </div>
-      
+
       <!-- 阶段控制按钮 -->
       <div class="migration-controls">
-        <el-button 
-          type="primary" 
+        <el-button
+          type="primary"
           @click="startPhase1"
           :disabled="isMigrating || currentPhase > 0"
           :loading="isMigrating && currentPhase === 0"
         >
           阶段1: 扫描文档
         </el-button>
-        
-        <el-button 
-          type="primary" 
+
+        <el-button
+          type="primary"
           @click="startPhase2"
           :disabled="isMigrating || currentPhase !== 1"
           :loading="isMigrating && currentPhase === 1"
         >
           阶段2: 下载数据
         </el-button>
-        
-        <el-button 
-          type="primary" 
+
+        <el-button
+          type="primary"
           @click="startPhase3"
           :disabled="isMigrating || currentPhase !== 2"
           :loading="isMigrating && currentPhase === 2"
         >
           阶段3: 缤纷云上传
         </el-button>
-        
-        <el-button 
-          type="primary" 
+
+        <el-button
+          type="primary"
           @click="startPhase4"
           :disabled="isMigrating || currentPhase !== 3"
           :loading="isMigrating && currentPhase === 3"
         >
           阶段4: 数据库更新
         </el-button>
-        
-        <el-button 
+
+        <el-button
           @click="pauseMigration"
           :disabled="!isMigrating"
         >
           暂停当前阶段
         </el-button>
-        
+
         <el-button
           @click="resetMigration"
           :disabled="isMigrating"
@@ -91,7 +91,7 @@
           强制迁移所有
         </el-button>
       </div>
-      
+
       <!-- 迁移统计 -->
       <div class="migration-stats" v-if="migrationStats">
         <el-row :gutter="20">
@@ -109,7 +109,7 @@
           </el-col>
         </el-row>
       </div>
-      
+
       <!-- 文档存储状态查看 -->
       <div class="storage-status-section">
         <el-card class="storage-status-card" shadow="hover">
@@ -121,7 +121,7 @@
               </el-button>
             </div>
           </template>
-          
+
           <div class="storage-info">
             <el-row :gutter="16">
               <el-col :span="24">
@@ -132,7 +132,7 @@
               </el-col>
             </el-row>
           </div>
-          
+
           <div class="document-records" v-if="documentRecords.length > 0">
             <el-table :data="documentRecords" style="width: 100%;" max-height="400" size="small">
               <el-table-column prop="pet_name" label="宠物名称" width="120" />
@@ -148,8 +148,8 @@
               </el-table-column>
               <el-table-column label="存储状态" width="100">
                 <template #default="scope">
-                  <el-tag 
-                    :type="getStorageStatusType(scope.row)" 
+                  <el-tag
+                    :type="getStorageStatusType(scope.row)"
                     size="small"
                   >
                     {{ getStorageStatusText(scope.row) }}
@@ -166,17 +166,17 @@
               </el-table-column>
               <el-table-column label="操作" width="180">
                 <template #default="scope">
-                  <el-button 
-                    type="primary" 
-                    size="small" 
+                  <el-button
+                    type="primary"
+                    size="small"
                     @click="previewDocument(scope.row)"
                   >
                     预览
                   </el-button>
-                  <el-button 
+                  <el-button
                     v-if="scope.row.storage_path && scope.row.storage_path.includes('/')"
-                    type="success" 
-                    size="small" 
+                    type="success"
+                    size="small"
                     @click="openDocumentLink(scope.row)"
                     :loading="loadingDocumentLink === scope.row.id"
                   >
@@ -186,13 +186,13 @@
               </el-table-column>
             </el-table>
           </div>
-          
+
           <div v-else-if="!loadingRecords" class="no-records">
             <el-empty description="暂无AI分析报告" />
           </div>
         </el-card>
       </div>
-      
+
       <!-- 迁移日志 -->
       <div class="migration-logs">
         <el-card shadow="hover">
@@ -203,9 +203,9 @@
             </div>
           </template>
           <div class="logs-container">
-            <div 
-              v-for="(log, index) in migrationLogs" 
-              :key="index" 
+            <div
+              v-for="(log, index) in migrationLogs"
+              :key="index"
               :class="['log-item', `log-${log.type}`]"
             >
               <span class="log-time">{{ log.time }}</span>
@@ -219,10 +219,17 @@
 </template>
 
 <script setup>
+
+/* 引入统一皮肤 */
+import '@/styles/migration-standard.css'
+
 import { ref, computed, inject, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { BinfenCloudS3Storage } from '@/services/storage/BinfenCloudS3Storage.js'
 import { getSettings } from '@/utils/settings.js'
+import { MigrationStorageFacade, tryWithRetry, shouldRetryError } from '@/services/migration/MigrationStorageFacade.js'
+import { isBinfenConfigured, testBinfenConnection } from '@/services/migration/ConfigReader.js'
+import { formatElMessage, formatLogMessage, createErrorReport } from '@/services/migration/ErrorMessageFormatter.js'
 import userFolderManager from '@/utils/userFolderManager.js'
 
 const props = defineProps({
@@ -256,6 +263,7 @@ const loadingDocumentLink = ref(null)
 
 // 存储服务
 const binfenStorage = ref(null)
+const migrationFacade = ref(null) // 新增：统一存储门面
 
 // 计算属性
 const migrationStatusType = computed(() => {
@@ -285,7 +293,7 @@ const addLog = (message, type = 'info') => {
     type
   }
   migrationLogs.value.unshift(log)
-  
+
   // 限制日志数量
   if (migrationLogs.value.length > 100) {
     migrationLogs.value = migrationLogs.value.slice(0, 100)
@@ -297,18 +305,23 @@ const clearLogs = () => {
   migrationLogs.value = []
 }
 
-// 初始化存储服务
+// 初始化存储服务（使用统一接口）
 const initStorageService = () => {
   try {
-    const settings = getSettings()
-    const binfenS3Config = settings.storage?.binfenS3
-
-    if (!binfenS3Config || !binfenS3Config.accessKeyId || !binfenS3Config.secretAccessKey || !binfenS3Config.endpoint || !binfenS3Config.bucket) {
+    // 检查配置完整性（使用统一配置读取器）
+    if (!isBinfenConfigured()) {
       throw new Error('缤纷云S3配置不完整')
     }
 
+    // 创建统一存储门面
+    migrationFacade.value = new MigrationStorageFacade()
+
+    // 保持向后兼容：仍然创建原有的存储实例
+    const settings = getSettings()
+    const binfenS3Config = settings.storage?.binfenS3
     binfenStorage.value = new BinfenCloudS3Storage(binfenS3Config)
-    addLog('缤纷云S3存储服务初始化成功', 'success')
+
+    addLog('存储服务初始化成功（使用统一接口）', 'success')
     return true
   } catch (error) {
     addLog(`存储服务初始化失败: ${error.message}`, 'error')
@@ -685,25 +698,31 @@ const startPhase3 = async () => {
         // 创建文件内容
         const fileContent = new Blob([document.fileContent], { type: 'text/markdown' })
 
-        // 执行S3上传
-        const uploadResult = await binfenStorage.value.uploadFile(s3Key, fileContent)
+        // 使用统一存储门面进行上传（带重试机制）
+        const uploadResult = await tryWithRetry(
+          () => migrationFacade.value.upload(fileContent, s3Key),
+          {
+            retries: 2, // 最多重试2次
+            baseDelay: 1000,
+            retryOn: shouldRetryError
+          }
+        )
 
         if (!uploadResult.success) {
-          throw new Error(uploadResult.message || '上传失败')
+          throw new Error(`[${uploadResult.errorCode}] ${uploadResult.message}`)
         }
 
-        // 构建新的访问URL
-        const settings = getSettings()
-        const endpoint = settings.storage.binfenS3.endpoint
-        const bucket = settings.storage.binfenS3.bucket
-        const newUrl = `${endpoint}/${bucket}/${s3Key}`
+        // 获取访问URL（使用统一接口）
+        const urlResult = await migrationFacade.value.getUrl(uploadResult.data.key)
+        const newUrl = urlResult.success ? urlResult.data.url : `${getSettings().storage.binfenS3.endpoint}/${getSettings().storage.binfenS3.bucket}/${s3Key}`
 
         uploadResults.push({
           ...document,
           uploaded: true,
           newUrl: newUrl,
-          newPath: s3Key,
-          etag: uploadResult.etag
+          newPath: uploadResult.data.key, // 使用统一返回结构
+          etag: uploadResult.meta?.etag || null,
+          strategy: uploadResult.meta?.strategy || 'unknown'
         })
 
         addLog(`上传成功: ${s3Key}`, 'success')
@@ -713,11 +732,12 @@ const startPhase3 = async () => {
         migrationMessage.value = `已上传 ${i + 1}/${downloadedDocuments.length} 个文档`
 
       } catch (error) {
-        addLog(`上传失败: ${document.pet_name} - ${error.message}`, 'error')
+        const errorReport = createErrorReport(error, `上传文档: ${document.pet_name}`)
+        addLog(errorReport.logMessage, 'error')
         uploadResults.push({
           ...document,
           uploaded: false,
-          error: error.message
+          error: errorReport.userMessage
         })
       }
     }
@@ -905,19 +925,20 @@ const openDocumentLink = async (document) => {
 
     if (isBinfenPath) {
       // 缤纷云S3存储路径
-      if (!binfenStorage.value) {
+      if (!migrationFacade.value) {
         if (!initStorageService()) {
-          throw new Error('缤纷云存储服务初始化失败')
+          throw new Error('存储服务初始化失败')
         }
       }
 
-      // 使用缤纷云存储服务获取下载URL
-      const urlResult = await binfenStorage.value.getDownloadUrl(document.storage_path)
+      // 使用统一存储门面获取下载URL
+      const urlResult = await migrationFacade.value.getUrl(document.storage_path)
       if (urlResult.success) {
-        documentUrl = urlResult.downloadUrl
+        documentUrl = urlResult.data.url
         addLog(`获取缤纷云文档链接成功`, 'success')
       } else {
-        throw new Error(`获取缤纷云链接失败: ${urlResult.message}`)
+        const errorReport = createErrorReport(`[${urlResult.errorCode}] ${urlResult.message}`, '获取文档链接')
+        throw new Error(errorReport.logMessage)
       }
     } else {
       // Supabase存储路径或虚拟路径

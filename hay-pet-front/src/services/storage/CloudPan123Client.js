@@ -22,13 +22,6 @@ export class CloudPan123Client {
     this.accessToken = null
     this.tokenExpiredAt = null
 
-    console.log('CloudPan123Client配置:', {
-      clientId: this.config.clientId ? '***已设置***' : '未设置',
-      clientSecret: this.config.clientSecret ? '***已设置***' : '未设置',
-      baseUrl: this.config.baseUrl,
-      timeout: this.config.timeout
-    })
-
     // 验证必需的配置
     this.validateConfig()
   }
@@ -37,7 +30,6 @@ export class CloudPan123Client {
    * 验证配置
    */
   validateConfig() {
-    console.log('验证配置...')
     if (!this.config.clientId) {
       console.error('Client ID未设置')
       throw new Error('Client ID is required')
@@ -46,7 +38,6 @@ export class CloudPan123Client {
       console.error('Client Secret未设置')
       throw new Error('Client Secret is required')
     }
-    console.log('配置验证通过')
   }
 
   /**

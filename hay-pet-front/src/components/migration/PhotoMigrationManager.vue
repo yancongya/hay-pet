@@ -1,5 +1,5 @@
 <template>
-  <div class="migration-panel">
+  <div class="migration-panel migration-standard">
     <el-card>
       <template #header>
         <div class="card-header">
@@ -7,17 +7,17 @@
           <el-tag :type="migrationStatusType">{{ migrationStatusText }}</el-tag>
         </div>
       </template>
-      
+
       <!-- 迁移状态 -->
       <div class="migration-status">
-        <el-progress 
-          :percentage="migrationProgress" 
+        <el-progress
+          :percentage="migrationProgress"
           :status="migrationStatus"
           :stroke-width="8"
         />
         <p class="progress-text">{{ migrationMessage }}</p>
       </div>
-      
+
       <!-- 迁移阶段控制 -->
       <div class="migration-phases">
         <h4>迁移阶段</h4>
@@ -28,53 +28,53 @@
           <el-step title="完整性验证" description="验证迁移结果" />
         </el-steps>
       </div>
-      
+
       <!-- 阶段控制按钮 -->
       <div class="migration-controls">
-        <el-button 
-          type="primary" 
+        <el-button
+          type="primary"
           @click="startPhase1"
           :disabled="isMigrating || currentPhase > 0"
           :loading="isMigrating && currentPhase === 0"
         >
           阶段1: 下载数据
         </el-button>
-        
-        <el-button 
-          type="primary" 
+
+        <el-button
+          type="primary"
           @click="startPhase2"
           :disabled="isMigrating || currentPhase !== 1"
           :loading="isMigrating && currentPhase === 1"
         >
           阶段2: 上传云端
         </el-button>
-        
-        <el-button 
-          type="primary" 
+
+        <el-button
+          type="primary"
           @click="startPhase3"
           :disabled="isMigrating || currentPhase !== 2"
           :loading="isMigrating && currentPhase === 2"
         >
           阶段3: 更新数据库
         </el-button>
-        
-        <el-button 
-          type="primary" 
+
+        <el-button
+          type="primary"
           @click="startPhase4"
           :disabled="isMigrating || currentPhase !== 3"
           :loading="isMigrating && currentPhase === 3"
         >
           阶段4: 验证完整性
         </el-button>
-        
-        <el-button 
+
+        <el-button
           @click="pauseMigration"
           :disabled="!isMigrating"
         >
           暂停当前阶段
         </el-button>
-        
-        <el-button 
+
+        <el-button
           @click="resetMigration"
           :disabled="isMigrating"
           type="warning"
@@ -82,7 +82,7 @@
           重置迁移
         </el-button>
       </div>
-      
+
       <!-- 迁移统计 -->
       <div class="migration-stats" v-if="migrationStats">
         <el-row :gutter="20">
@@ -100,7 +100,7 @@
           </el-col>
         </el-row>
       </div>
-      
+
       <!-- 相册上传功能总结 -->
       <div class="upload-summary-section">
         <h4>📸 相册上传功能总结</h4>
@@ -127,7 +127,7 @@
                 <li>标签关联保存</li>
               </ol>
             </div>
-            
+
             <div class="method-item">
               <h5>uploadPhotos()</h5>
               <p><strong>功能：</strong>批量照片上传的主控制方法</p>
@@ -141,7 +141,7 @@
               </ol>
             </div>
           </el-collapse-item>
-          
+
           <!-- 辅助工具函数 -->
           <el-collapse-item title="🛠️ 辅助工具函数" name="helper-functions">
             <div class="method-item">
@@ -156,20 +156,20 @@
                 <li>确保安全的图片扩展名</li>
               </ul>
             </div>
-            
+
             <div class="method-item">
               <h5>UserFolderManager.generateFilePath()</h5>
               <p><strong>功能：</strong>生成标准化的文件存储路径</p>
               <p><strong>路径格式：</strong>用户邮箱/宠物名称/photos/文件名</p>
             </div>
-            
+
             <div class="method-item">
               <h5>BinfenS3Client</h5>
               <p><strong>功能：</strong>缤纷云S3存储客户端</p>
               <p><strong>配置要求：</strong>accessKeyId, secretAccessKey, endpoint, bucket</p>
             </div>
           </el-collapse-item>
-          
+
           <!-- 数据流和存储 -->
           <el-collapse-item title="💾 数据流和存储" name="data-flow">
             <div class="method-item">
@@ -181,7 +181,7 @@
                 <li><strong>photo_category_relations表：</strong>存储照片与分类的关联关系</li>
               </ul>
             </div>
-            
+
             <div class="method-item">
               <h5>关键字段</h5>
               <ul>
@@ -193,7 +193,7 @@
               </ul>
             </div>
           </el-collapse-item>
-          
+
           <!-- 错误处理和验证 -->
           <el-collapse-item title="⚠️ 错误处理和验证" name="error-handling">
             <div class="method-item">
@@ -205,7 +205,7 @@
                 <li><strong>配置检查：</strong>缤纷云S3配置完整性</li>
               </ul>
             </div>
-            
+
             <div class="method-item">
               <h5>错误分类处理</h5>
               <ul>
@@ -216,7 +216,7 @@
               </ul>
             </div>
           </el-collapse-item>
-          
+
           <!-- 性能优化 -->
           <el-collapse-item title="🚀 性能优化特性" name="performance">
             <div class="method-item">
@@ -228,7 +228,7 @@
                 <li><strong>自动清理：</strong>完成后自动重置状态</li>
               </ul>
             </div>
-            
+
             <div class="method-item">
               <h5>用户体验</h5>
               <ul>
@@ -241,13 +241,13 @@
           </el-collapse-item>
         </el-collapse>
       </div>
-      
+
       <!-- 迁移日志 -->
       <div class="migration-log">
         <h4>迁移日志</h4>
         <el-scrollbar height="300px">
-          <div 
-            v-for="log in migrationLogs" 
+          <div
+            v-for="log in migrationLogs"
             :key="log.id"
             :class="['log-item', log.level]"
           >
@@ -262,11 +262,18 @@
 
 <script setup>
 import { ref, computed, inject, onMounted } from 'vue'
+
+/* 引入统一皮肤 */
+import '@/styles/migration-standard.css'
+
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { PhotoMigrationService } from '@/services/migration/PhotoMigrationService.js'
 import { BinfenS3Client } from '@/services/storage/BinfenS3Client.js'
 import { globalSettings } from '@/utils/settings.js'
 import { UserFolderManager } from '@/utils/userFolderManager.js'
+import { MigrationStorageFacade, tryWithRetry, shouldRetryError } from '@/services/migration/MigrationStorageFacade.js'
+import { isBinfenConfigured, testBinfenConnection } from '@/services/migration/ConfigReader.js'
+import { formatElMessage, formatLogMessage, createErrorReport } from '@/services/migration/ErrorMessageFormatter.js'
 
 const props = defineProps({
   petId: {
@@ -293,6 +300,7 @@ const migrationLogs = ref([])
 const migrationStats = ref(null)
 const migrationService = ref(null)
 const binfenS3Client = ref(null)
+const migrationFacade = ref(null) // 新增：统一存储门面
 const userFolderManager = ref(null)
 const currentPhase = ref(0) // 当前迁移阶段 0-4
 const phaseData = ref({}) // 存储各阶段的数据
@@ -321,15 +329,17 @@ const migrationStatusText = computed(() => {
 // 初始化
 onMounted(async () => {
   migrationService.value = new PhotoMigrationService(supabase)
-  
+
   // 初始化用户文件夹管理器
   userFolderManager.value = new UserFolderManager(globalSettings.userFolder || {})
-  
-  // 初始化缤纷云S3客户端
-  const binfenS3Config = globalSettings.storage?.binfenS3
-  
-  if (binfenS3Config && binfenS3Config.accessKeyId && binfenS3Config.secretAccessKey && binfenS3Config.endpoint && binfenS3Config.bucket) {
-    // 使用S3配置初始化客户端
+
+  // 初始化统一存储门面和缤纷云S3客户端
+  if (isBinfenConfigured()) {
+    // 创建统一存储门面
+    migrationFacade.value = new MigrationStorageFacade()
+
+    // 保持向后兼容：仍然创建原有的 S3 客户端
+    const binfenS3Config = globalSettings.storage?.binfenS3
     const s3Config = {
       accessKeyId: binfenS3Config.accessKeyId,
       secretAccessKey: binfenS3Config.secretAccessKey,
@@ -338,11 +348,11 @@ onMounted(async () => {
       bucket: binfenS3Config.bucket
     }
     binfenS3Client.value = new BinfenS3Client(s3Config)
-    addLog('缤纷云S3客户端初始化成功', 'success')
+    addLog('存储服务初始化成功（使用统一接口）', 'success')
   } else {
     addLog('缤纷云S3配置缺失，请在设置页面配置S3参数', 'warning')
   }
-  
+
   await loadMigrationStats()
 })
 
@@ -369,51 +379,51 @@ const startPhase1 = async () => {
         cancelButtonText: '取消'
       }
     )
-    
+
     isMigrating.value = true
     migrationStatus.value = ''
     migrationMessage.value = '正在下载照片数据...'
     addLog('开始阶段1: 数据下载和验证', 'info')
-    
+
     // 获取照片列表
      let query = supabase.from('photos').select('*')
      if (props.petId) {
        query = query.eq('pet_id', props.petId)
      }
      const { data: photos, error } = await query
-    
+
     if (error) throw error
-    
+
     addLog(`找到 ${photos.length} 张照片需要下载`, 'info')
-    
+
     // 下载照片数据
     const downloadedPhotos = []
     for (let i = 0; i < photos.length; i++) {
       const photo = photos[i]
       try {
         addLog(`正在下载: ${photo.name}`, 'info')
-        
+
         const { data: fileData, error: downloadError } = await supabase.storage
           .from('pet-media')
           .download(photo.storage_path)
-        
+
         if (downloadError) throw downloadError
-        
+
         // 验证文件大小
         if (fileData.size !== photo.size) {
           addLog(`文件大小不匹配: ${photo.name}`, 'warning')
         }
-        
+
         downloadedPhotos.push({
           ...photo,
           fileData: fileData,
           downloaded: true
         })
-        
+
         // 更新进度
         migrationProgress.value = Math.round(((i + 1) / photos.length) * 100)
         migrationMessage.value = `已下载 ${i + 1}/${photos.length} 张照片`
-        
+
       } catch (error) {
         addLog(`下载失败: ${photo.name} - ${error.message}`, 'error')
         downloadedPhotos.push({
@@ -423,7 +433,7 @@ const startPhase1 = async () => {
         })
       }
     }
-    
+
     // 保存阶段1数据
     phaseData.value.phase1 = {
       totalPhotos: photos.length,
@@ -431,12 +441,12 @@ const startPhase1 = async () => {
       successCount: downloadedPhotos.filter(p => p.downloaded).length,
       failedCount: downloadedPhotos.filter(p => !p.downloaded).length
     }
-    
+
     currentPhase.value = 1
     migrationStatus.value = 'success'
     migrationMessage.value = `阶段1完成: 成功下载 ${phaseData.value.phase1.successCount}/${photos.length} 张照片`
     addLog(`阶段1完成: 成功 ${phaseData.value.phase1.successCount}, 失败 ${phaseData.value.phase1.failedCount}`, 'success')
-    
+
   } catch (error) {
     if (error !== 'cancel') {
       migrationStatus.value = 'exception'
@@ -455,25 +465,30 @@ const startPhase2 = async () => {
       ElMessage.error('请先完成阶段1')
       return
     }
-    
-    // 检查缤纷云S3连接
-    if (!binfenS3Client.value) {
-      ElMessage.error('缤纷云S3配置缺失，请在设置页面配置S3参数')
+
+    // 检查缤纷云S3连接（使用统一接口）
+    if (!migrationFacade.value) {
+      const errorReport = createErrorReport('MIG.CONFIG.MISSING', '存储服务初始化')
+      ElMessage(errorReport.elMessage)
       return
     }
-    
+
     try {
-       const connectionResult = await binfenS3Client.value.testConnection()
+       const connectionResult = await testBinfenConnection()
        if (!connectionResult.success) {
-         ElMessage.error(`缤纷云S3连接失败: ${connectionResult.message}`)
+         const errorReport = createErrorReport(connectionResult.message, '连接测试')
+         ElMessage(errorReport.elMessage)
+         addLog(errorReport.logMessage, 'error')
          return
        }
        addLog(`缤纷云S3连接成功: ${connectionResult.message}`, 'success')
      } catch (error) {
-       ElMessage.error(`缤纷云S3连接检查失败: ${error.message}`)
+       const errorReport = createErrorReport(error, '连接检查')
+       ElMessage(errorReport.elMessage)
+       addLog(errorReport.logMessage, 'error')
        return
      }
-    
+
     await ElMessageBox.confirm(
       '阶段2将把下载的照片上传到缤纷云存储。确定要继续吗？',
       '确认开始阶段2',
@@ -483,32 +498,32 @@ const startPhase2 = async () => {
         cancelButtonText: '取消'
       }
     )
-    
+
     isMigrating.value = true
     migrationStatus.value = ''
     migrationMessage.value = '正在上传到缤纷云...'
     addLog('开始阶段2: 缤纷云上传', 'info')
-    
+
     const downloadedPhotos = phaseData.value.phase1.downloadedPhotos.filter(p => p.downloaded)
     const uploadResults = []
-    
+
     for (let i = 0; i < downloadedPhotos.length; i++) {
       const photo = downloadedPhotos[i]
       try {
         addLog(`正在上传: ${photo.name}`, 'info')
-        
+
         // 实现缤纷云S3上传逻辑
         const bucketName = globalSettings.storage?.binfenS3?.bucket
         if (!bucketName) {
           throw new Error('缤纷云S3存储桶配置缺失')
         }
-        
+
         // 构建S3对象键（路径）- 使用用户文件夹结构
         let s3Key
         if (userFolderManager.value && userFolderManager.value.isEnabled()) {
           // 使用用户文件夹管理器生成路径
           const fileName = photo.name || photo.storage_path.split('/').pop() // 优先使用原始文件名
-          
+
           // 从照片数据中获取宠物名称
           let petName = props.petName
           if (!petName && photo.pet_id) {
@@ -518,7 +533,7 @@ const startPhase2 = async () => {
                 .select('name')
                 .eq('id', photo.pet_id)
                 .single()
-              
+
               if (!petError && petData) {
                 petName = petData.name
               }
@@ -526,10 +541,10 @@ const startPhase2 = async () => {
               addLog(`获取宠物名称失败: ${error.message}`, 'warning')
             }
           }
-          
+
           // 如果仍然没有宠物名称，使用默认值
           petName = petName || 'default-pet'
-          
+
           // 生成路径并对中文字符进行URL编码处理
           const rawPath = await userFolderManager.value.generateFilePath(petName, 'photos', fileName)
           // 对路径中的目录部分进行编码，保留原始文件名
@@ -557,56 +572,61 @@ const startPhase2 = async () => {
           })
           s3Key = encodedParts.join('/')
         }
-        
-        // 执行S3上传
-        const uploadResult = await binfenS3Client.value.uploadFile(
-          bucketName,
-          s3Key,
-          photo.fileData
+
+        // 使用统一存储门面进行上传（带重试机制）
+        const uploadResult = await tryWithRetry(
+          () => migrationFacade.value.upload(photo.fileData, s3Key),
+          {
+            retries: 2, // 最多重试2次
+            baseDelay: 1000,
+            retryOn: shouldRetryError
+          }
         )
-        
+
         if (!uploadResult.success) {
-          throw new Error(uploadResult.error || '上传失败')
+          throw new Error(`[${uploadResult.errorCode}] ${uploadResult.message}`)
         }
-        
-        // 构建新的访问URL（根据S3配置）
-        const endpoint = globalSettings.storage.binfenS3.endpoint
-        const newUrl = `${endpoint}/${bucketName}/${s3Key}`
-        
+
+        // 获取访问URL（使用统一接口）
+        const urlResult = await migrationFacade.value.getUrl(uploadResult.data.key)
+        const newUrl = urlResult.success ? urlResult.data.url : `${globalSettings.storage.binfenS3.endpoint}/${bucketName}/${s3Key}`
+
         uploadResults.push({
           ...photo,
           uploaded: true,
           newUrl: newUrl,
-          newPath: s3Key,
-          etag: uploadResult.etag
+          newPath: uploadResult.data.key, // 使用统一返回结构
+          etag: uploadResult.meta?.etag || null,
+          strategy: uploadResult.meta?.strategy || 'unknown'
         })
-        
+
         // 更新进度
         migrationProgress.value = Math.round(((i + 1) / downloadedPhotos.length) * 100)
         migrationMessage.value = `已上传 ${i + 1}/${downloadedPhotos.length} 张照片`
-        
+
       } catch (error) {
-        addLog(`上传失败: ${photo.name} - ${error.message}`, 'error')
+        const errorReport = createErrorReport(error, `上传文件: ${photo.name}`)
+        addLog(errorReport.logMessage, 'error')
         uploadResults.push({
           ...photo,
           uploaded: false,
-          error: error.message
+          error: errorReport.userMessage
         })
       }
     }
-    
+
     // 保存阶段2数据
     phaseData.value.phase2 = {
       uploadResults: uploadResults,
       successCount: uploadResults.filter(p => p.uploaded).length,
       failedCount: uploadResults.filter(p => !p.uploaded).length
     }
-    
+
     currentPhase.value = 2
     migrationStatus.value = 'success'
     migrationMessage.value = `阶段2完成: 成功上传 ${phaseData.value.phase2.successCount}/${downloadedPhotos.length} 张照片`
     addLog(`阶段2完成: 成功 ${phaseData.value.phase2.successCount}, 失败 ${phaseData.value.phase2.failedCount}`, 'success')
-    
+
   } catch (error) {
     if (error !== 'cancel') {
       migrationStatus.value = 'exception'
@@ -625,7 +645,7 @@ const startPhase3 = async () => {
       ElMessage.error('请先完成阶段2')
       return
     }
-    
+
     await ElMessageBox.confirm(
       '阶段3将更新数据库中的照片URL映射。确定要继续吗？',
       '确认开始阶段3',
@@ -635,20 +655,20 @@ const startPhase3 = async () => {
         cancelButtonText: '取消'
       }
     )
-    
+
     isMigrating.value = true
     migrationStatus.value = ''
     migrationMessage.value = '正在更新数据库...'
     addLog('开始阶段3: 数据库更新', 'info')
-    
+
     const uploadedPhotos = phaseData.value.phase2.uploadResults.filter(p => p.uploaded)
     const updateResults = []
-    
+
     for (let i = 0; i < uploadedPhotos.length; i++) {
       const photo = uploadedPhotos[i]
       try {
         addLog(`正在更新数据库: ${photo.name}`, 'info')
-        
+
         const { error } = await supabase
           .from('photos')
           .update({
@@ -659,18 +679,18 @@ const startPhase3 = async () => {
             migrated_at: new Date().toISOString()
           })
           .eq('id', photo.id)
-        
+
         if (error) throw error
-        
+
         updateResults.push({
           ...photo,
           updated: true
         })
-        
+
         // 更新进度
         migrationProgress.value = Math.round(((i + 1) / uploadedPhotos.length) * 100)
         migrationMessage.value = `已更新 ${i + 1}/${uploadedPhotos.length} 条记录`
-        
+
       } catch (error) {
         addLog(`数据库更新失败: ${photo.name} - ${error.message}`, 'error')
         updateResults.push({
@@ -680,19 +700,19 @@ const startPhase3 = async () => {
         })
       }
     }
-    
+
     // 保存阶段3数据
     phaseData.value.phase3 = {
       updateResults: updateResults,
       successCount: updateResults.filter(p => p.updated).length,
       failedCount: updateResults.filter(p => !p.updated).length
     }
-    
+
     currentPhase.value = 3
     migrationStatus.value = 'success'
     migrationMessage.value = `阶段3完成: 成功更新 ${phaseData.value.phase3.successCount}/${uploadedPhotos.length} 条记录`
     addLog(`阶段3完成: 成功 ${phaseData.value.phase3.successCount}, 失败 ${phaseData.value.phase3.failedCount}`, 'success')
-    
+
   } catch (error) {
     if (error !== 'cancel') {
       migrationStatus.value = 'exception'
@@ -711,33 +731,33 @@ const startPhase4 = async () => {
       ElMessage.error('请先完成阶段3')
       return
     }
-    
+
     isMigrating.value = true
     migrationStatus.value = ''
     migrationMessage.value = '正在验证完整性...'
     addLog('开始阶段4: 完整性验证', 'info')
-    
+
     const updatedPhotos = phaseData.value.phase3.updateResults.filter(p => p.updated)
     const verificationResults = []
-    
+
     for (let i = 0; i < updatedPhotos.length; i++) {
       const photo = updatedPhotos[i]
       try {
         addLog(`正在验证: ${photo.name}`, 'info')
-        
+
         // 验证新URL可访问性
         const response = await fetch(photo.newUrl, { method: 'HEAD' })
-        
+
         verificationResults.push({
           ...photo,
           verified: response.ok,
           statusCode: response.status
         })
-        
+
         // 更新进度
         migrationProgress.value = Math.round(((i + 1) / updatedPhotos.length) * 100)
         migrationMessage.value = `已验证 ${i + 1}/${updatedPhotos.length} 张照片`
-        
+
       } catch (error) {
         addLog(`验证失败: ${photo.name} - ${error.message}`, 'error')
         verificationResults.push({
@@ -747,27 +767,27 @@ const startPhase4 = async () => {
         })
       }
     }
-    
+
     // 保存阶段4数据
     phaseData.value.phase4 = {
       verificationResults: verificationResults,
       successCount: verificationResults.filter(p => p.verified).length,
       failedCount: verificationResults.filter(p => !p.verified).length
     }
-    
+
     currentPhase.value = 4
     migrationStatus.value = 'success'
     migrationMessage.value = `验证完成: ${phaseData.value.phase4.successCount}/${updatedPhotos.length} 张照片验证通过`
     addLog(`阶段4完成: 验证通过 ${phaseData.value.phase4.successCount}, 验证失败 ${phaseData.value.phase4.failedCount}`, 'success')
     addLog('所有迁移阶段已完成！', 'success')
-    
+
     emit('migration-complete', {
       phase1: phaseData.value.phase1,
       phase2: phaseData.value.phase2,
       phase3: phaseData.value.phase3,
       phase4: phaseData.value.phase4
     })
-    
+
   } catch (error) {
     migrationStatus.value = 'exception'
     migrationMessage.value = '阶段4失败'
@@ -789,16 +809,16 @@ const resetMigration = async () => {
         cancelButtonText: '取消'
       }
     )
-    
+
     currentPhase.value = 0
     phaseData.value = {}
     migrationProgress.value = 0
     migrationStatus.value = 'normal'
     migrationMessage.value = '准备就绪'
     migrationLogs.value = []
-    
+
     addLog('迁移已重置', 'info')
-    
+
   } catch (error) {
     // 用户取消
   }
@@ -831,7 +851,7 @@ const addLog = (message, level = 'info') => {
     message,
     level
   })
-  
+
   // 限制日志数量
   if (migrationLogs.value.length > 100) {
     migrationLogs.value = migrationLogs.value.slice(-100)
@@ -1033,19 +1053,19 @@ const formatFileSize = (bytes) => {
     margin: 5px;
     width: calc(50% - 10px);
   }
-  
+
   .migration-stats .el-col {
     margin-bottom: 15px;
   }
-  
+
   .upload-summary-section {
     padding: 16px;
   }
-  
+
   .method-item {
     padding: 12px;
   }
-  
+
   .method-item h5 {
     font-size: 14px;
     padding: 6px 10px;

@@ -113,7 +113,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { ElIcon, ElButton, ElProgress } from 'element-plus';
 import { Food, Plus, ArrowRight, SuccessFilled, WarningFilled, InfoFilled } from '@element-plus/icons-vue';
-import * as echarts from 'echarts';
+import * as echarts from 'echarts/core';
 
 // 响应式数据
 const chartRef = ref<HTMLElement>();

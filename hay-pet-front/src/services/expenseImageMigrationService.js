@@ -6,10 +6,13 @@
 import { supabase } from '@/utils/supabase';
 import { globalSettings } from '@/utils/settings';
 import { BinfenS3Storage } from '@/services/storage/BinfenS3Storage';
+import { MigrationStorageFacade, tryWithRetry, shouldRetryError } from './migration/MigrationStorageFacade.js';
+import { isBinfenConfigured } from './migration/ConfigReader.js';
 
 export class ExpenseImageMigrationService {
   constructor() {
     this.binfenStorage = null;
+    this.migrationFacade = null;  // 新增：统一存储门面
     this.currentBatch = null;
     this.isPaused = false;
     this.migrationStats = {
@@ -29,17 +32,23 @@ export class ExpenseImageMigrationService {
    */
   initBinfenStorage() {
     try {
-      const config = globalSettings.storage?.binfenS3;
-      if (!config?.accessKeyId || !config?.secretAccessKey || !config?.endpoint) {
+      // 检查配置完整性（使用统一配置读取器）
+      if (!isBinfenConfigured()) {
         console.warn('缤纷云S3配置不完整，无法初始化存储服务');
         return false;
       }
 
+      // 创建统一存储门面
+      this.migrationFacade = new MigrationStorageFacade();
+
+      // 保持向后兼容：仍然创建原有的 binfenStorage
+      const config = globalSettings.storage?.binfenS3;
       this.binfenStorage = new BinfenS3Storage(config);
-      console.log('✅ 缤纷云S3存储初始化成功');
+
+      console.log('✅ 存储服务初始化成功（使用统一接口）');
       return true;
     } catch (error) {
-      console.error('❌ 初始化缤纷云S3存储失败:', error);
+      console.error('❌ 存储服务初始化失败:', error);
       return false;
     }
   }
@@ -119,10 +128,18 @@ export class ExpenseImageMigrationService {
       const s3Path = this.generateS3Path(expenseRecord, imageType, imageIndex);
       console.log(`📁 上传到S3路径: ${s3Path}`);
 
-      const uploadResult = await this.binfenStorage.uploadFile(s3Path, imageBlob);
+      // 使用统一存储门面进行上传（带重试机制）
+      const uploadResult = await tryWithRetry(
+        () => this.migrationFacade.upload(imageBlob, s3Path),
+        {
+          retries: 2, // 最多重试2次
+          baseDelay: 1000,
+          retryOn: shouldRetryError
+        }
+      );
 
       if (!uploadResult.success) {
-        throw new Error(uploadResult.message || 'S3上传失败');
+        throw new Error(`[${uploadResult.errorCode}] ${uploadResult.message}`);
       }
 
       // 更新迁移日志为成功
@@ -130,19 +147,19 @@ export class ExpenseImageMigrationService {
         .from('expense_image_migration_logs')
         .update({
           s3_path: s3Path,
-          s3_url: uploadResult.url || uploadResult.path,
+          s3_url: uploadResult.data.key, // 使用统一返回结构
           file_size: fileSize,
           migration_status: 'completed',
           completed_at: new Date().toISOString()
         })
         .eq('id', logRecord.id);
 
-      console.log(`✅ 图片迁移成功 [${imageType}]: ${s3Path}`);
+      console.log(`✅ 图片迁移成功 [${imageType}]: ${s3Path} (策略: ${uploadResult.meta?.strategy || 'unknown'})`);
 
       return {
         success: true,
         s3Path: s3Path,
-        s3Url: uploadResult.url || uploadResult.path,
+        s3Url: uploadResult.data.key,
         originalSize: fileSize
       };
 

@@ -27,8 +27,6 @@ export class CloudPan123ImageBed {
 
     // 定期清理过期缓存
     this.startCacheCleanup()
-
-    console.log('CloudPan123ImageBed初始化完成')
   }
 
   /**

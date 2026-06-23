@@ -7,7 +7,7 @@
       <!-- 页面标题和操作按钮 -->
       <div class="page-header">
         <div class="header-content">
-          <h2 class="page-title">相册管理</h2>
+          <h2 class="page-title">媒体相册</h2>
           <div class="header-actions">
             <el-button
               class="add-photo-btn"
@@ -16,7 +16,7 @@
               @click="openUploadDialog"
             >
               <el-icon class="add-icon"><Plus /></el-icon>
-              <span class="btn-text">上传照片</span>
+              <span class="btn-text">上传媒体</span>
             </el-button>
           </div>
         </div>
@@ -31,9 +31,9 @@
                 <el-icon><Picture /></el-icon>
               </div>
               <div class="stat-info">
-                <div class="stat-label">总照片数</div>
+                <div class="stat-label">总媒体数</div>
                 <div class="stat-value">{{ photos.length }}</div>
-                <div class="stat-date">全部照片</div>
+                <div class="stat-date">{{ imageCount }}张图片 {{ videoCount }}个视频</div>
               </div>
             </div>
           </el-card>
@@ -319,20 +319,35 @@
                   :data-photo-id="photo.id"
                   @touchstart.passive="handleTouchStart($event, photo)"
                 >
-                  <!-- 图片容器 -->
-                  <div class="photo-container">
+                  <!-- 媒体容器 -->
+                  <div class="media-container">
                     <PhotoConsumer
+                      v-if="photo.media_type === 'image' || !photo.media_type"
                       :intro="getPhotoIntro(photo)"
                       :src="photo.displayUrl || photo.url"
                     >
-                      <img
-                        :src="photo.displayUrl || photo.url"
-                        :alt="photo.name || '无标题'"
-                        class="photo-image"
-                        loading="lazy"
-                        @error="handleImageError"
+                      <MediaDisplay
+                        :media="photo"
+                        :show-overlay="false"
+                        :clickable="true"
+                        image-class="photo-image"
+                        @click="handleMediaClick(photo)"
+                        @preview="handleMediaPreview(photo)"
+                        @video-play="handleVideoPlay(photo)"
                       />
                     </PhotoConsumer>
+
+                    <!-- 视频直接使用MediaDisplay -->
+                    <MediaDisplay
+                      v-if="photo.media_type === 'video'"
+                      :media="photo"
+                      :show-overlay="false"
+                      :clickable="true"
+                      image-class="photo-image"
+                      @click="handleMediaClick(photo)"
+                      @preview="handleMediaPreview(photo)"
+                      @video-play="handleVideoPlay(photo)"
+                    />
 
                     <!-- 悬浮遮罩层 -->
                     <div class="photo-overlay">
@@ -1341,9 +1356,11 @@
               @click="savePhotoEdit"
               size="large"
               class="save-btn-enhanced"
+              :loading="savingPhotoEdit"
+              :disabled="savingPhotoEdit"
             >
-              <el-icon><CircleCheck /></el-icon>
-              保存修改
+              <el-icon v-if="!savingPhotoEdit"><CircleCheck /></el-icon>
+              {{ savingPhotoEdit ? '保存中...' : '保存修改' }}
             </el-button>
           </div>
         </template>
@@ -1370,6 +1387,28 @@
         </div>
       </div>
     </div>
+
+    <!-- 性能监控组件（开发环境） -->
+    <PerformanceMonitor
+      v-if="isDevelopment"
+      :visible="false"
+      :auto-refresh="true"
+      ref="performanceMonitorRef"
+    />
+
+    <!-- 视频预览模态框 -->
+    <VideoPreviewModal
+      :visible="showVideoPreview"
+      :videos="videoList"
+      :index="currentVideoIndex"
+      :show-navigation="videoList.length > 1"
+      :show-details="false"
+      @close="closeVideoPreview"
+      @change="changeVideo"
+      @play="handleVideoPlayEvent"
+      @pause="handleVideoPauseEvent"
+      @ended="handleVideoEndedEvent"
+    />
   </div>
 </template>
 
@@ -1387,6 +1426,12 @@ import { compatibilityAdapter } from '@/services/storage/CompatibilityAdapter.js
 import { BinfenS3Client } from '@/services/storage/BinfenS3Client.js'
 import { globalSettings, loadSettings } from '@/utils/settings.js'
 import userFolderManager from '@/utils/userFolderManager.js';
+import { photoMetadataManager } from '@/services/metadata/PhotoMetadataManager.js';
+import { enhancedCacheManager } from '@/services/cache/EnhancedCacheManager.js';
+import PerformanceMonitor from '@/components/PerformanceMonitor.vue';
+import MediaDisplay from '@/components/media/MediaDisplay.vue';
+import VideoPreviewModal from '@/components/media/VideoPreviewModal.vue';
+import { ThumbnailGenerator } from '@/services/media/ThumbnailGenerator.js';
 
 // 错误处理
 const handlePhotoError = (error) => {
@@ -1405,6 +1450,68 @@ const handleImageError = (event) => {
   event.target.style.display = 'none';
 };
 
+// 处理媒体点击
+const handleMediaClick = (media) => {
+  console.log('媒体点击:', media);
+  // 可以在这里添加点击处理逻辑
+};
+
+// 处理媒体预览
+const handleMediaPreview = (media) => {
+  console.log('媒体预览:', media);
+  if (media.media_type === 'image' || !media.media_type) {
+    // 图片预览逻辑已由PhotoConsumer处理
+  } else if (media.media_type === 'video') {
+    // 视频预览逻辑
+    handleVideoPlay(media);
+  }
+};
+
+// 处理视频播放
+const handleVideoPlay = (video) => {
+  console.log('视频播放:', video);
+
+  // 准备视频列表（只包含视频类型的媒体）
+  videoList.value = filteredPhotos.value.filter(item => item.media_type === 'video');
+
+  // 找到当前视频在列表中的索引
+  currentVideoIndex.value = videoList.value.findIndex(item => item.id === video.id);
+
+  // 如果没找到，默认为0
+  if (currentVideoIndex.value === -1) {
+    currentVideoIndex.value = 0;
+  }
+
+  // 显示视频预览模态框
+  showVideoPreview.value = true;
+};
+
+// 关闭视频预览
+const closeVideoPreview = () => {
+  showVideoPreview.value = false;
+};
+
+// 切换视频
+const changeVideo = (newIndex) => {
+  if (newIndex >= 0 && newIndex < videoList.value.length) {
+    currentVideoIndex.value = newIndex;
+  }
+};
+
+// 视频播放事件处理
+const handleVideoPlayEvent = (video) => {
+  console.log('视频开始播放:', video);
+  // 可以在这里添加播放统计等逻辑
+};
+
+const handleVideoPauseEvent = (video) => {
+  console.log('视频暂停:', video);
+};
+
+const handleVideoEndedEvent = (video) => {
+  console.log('视频播放结束:', video);
+};
+
 const supabase = inject('supabase');
 
 // 响应式数据
@@ -1416,6 +1523,16 @@ const viewMode = ref('grid'); // waterfall, grid, timeline
 const showUploadDialog = ref(false);
 const showAddCategoryDialog = ref(false);
 const showEditPhotoDialog = ref(false);
+const savingPhotoEdit = ref(false);
+
+// 视频预览相关
+const showVideoPreview = ref(false);
+const currentVideoIndex = ref(0);
+const videoList = ref([]);
+
+// 性能监控相关
+const performanceMonitorRef = ref(null);
+const isDevelopment = ref(process.env.NODE_ENV === 'development');
 
 const showContextMenu = ref(false);
 const contextMenuStyle = ref({});
@@ -1595,6 +1712,20 @@ const favoritePhotos = computed(() => {
   return photos.value.filter(photo => photo.is_favorite).length;
 });
 
+// 计算图片数量
+const imageCount = computed(() => {
+  return photos.value.filter(photo =>
+    photo.media_type === 'image' || !photo.media_type
+  ).length;
+});
+
+// 计算视频数量
+const videoCount = computed(() => {
+  return photos.value.filter(photo =>
+    photo.media_type === 'video'
+  ).length;
+});
+
 const currentMonthDisplay = computed(() => {
   return new Date().toLocaleDateString('zh-CN', { year: 'numeric', month: 'long' });
 });
@@ -1744,14 +1875,14 @@ const formatDate = (dateStr) => {
   return new Date(dateStr).toLocaleDateString();
 };
 
-// 清理文件名，保留中文字符，只移除不安全的特殊字符
-const sanitizeFileName = (fileName) => {
-  if (!fileName) return 'untitled.jpg';
+// 清理文件名，保留中文字符，只移除不安全的特殊字符，支持图片和视频
+const sanitizeFileName = (fileName, defaultExtension = '.jpg') => {
+  if (!fileName) return `untitled${defaultExtension}`;
 
   // 获取文件扩展名
   const lastDotIndex = fileName.lastIndexOf('.');
   const name = lastDotIndex > 0 ? fileName.substring(0, lastDotIndex) : fileName;
-  const extension = lastDotIndex > 0 ? fileName.substring(lastDotIndex).toLowerCase() : '.jpg';
+  const extension = lastDotIndex > 0 ? fileName.substring(lastDotIndex).toLowerCase() : defaultExtension;
 
   // 清理文件名：移除文件系统不支持的字符，但保留中文字符
   let cleanName = name
@@ -1761,11 +1892,17 @@ const sanitizeFileName = (fileName) => {
     .replace(/^_+|_+$/g, ''); // 移除开头和结尾的下划线
 
   // 限制长度并确保不为空
-  cleanName = cleanName.substring(0, 50) || 'photo';
+  cleanName = cleanName.substring(0, 50) || 'media';
 
-  // 确保扩展名是安全的，只保留常见的图片扩展名
-  const allowedExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp', '.tiff'];
-  const safeExtension = allowedExtensions.includes(extension) ? extension : '.jpg';
+  // 确保扩展名是安全的，支持图片和视频扩展名
+  const allowedExtensions = [
+    // 图片格式
+    '.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp', '.tiff', '.svg',
+    // 视频格式
+    '.mp4', '.avi', '.mov', '.wmv', '.flv', '.webm', '.mkv', '.m4v', '.3gp'
+  ];
+
+  const safeExtension = allowedExtensions.includes(extension) ? extension : defaultExtension;
 
   return cleanName + safeExtension;
 };
@@ -2417,12 +2554,25 @@ const formatRealTakenTime = () => {
 };
 
 const savePhotoEdit = async () => {
+  if (savingPhotoEdit.value) return; // 防止重复提交
+
   try {
     if (!editingPhoto.value.name.trim()) {
       ElMessage.warning('请输入照片名称');
       return;
     }
 
+    savingPhotoEdit.value = true;
+
+    console.log('开始保存照片编辑:', {
+      id: editingPhoto.value.id,
+      name: editingPhoto.value.name.trim(),
+      caption: editingPhoto.value.caption?.trim(),
+      taken_at: editingPhoto.value.taken_at,
+      tags: editingPhoto.value.tags
+    });
+
+    // 更新照片基本信息
     const { error } = await supabase
       .from('photos')
       .update({
@@ -2433,19 +2583,35 @@ const savePhotoEdit = async () => {
       })
       .eq('id', editingPhoto.value.id);
 
-    if (error) throw error;
+    if (error) {
+      console.error('更新照片基本信息失败:', error);
+      throw error;
+    }
+
+    console.log('照片基本信息更新成功');
 
     // 更新分类关联
     const currentPhoto = photos.value.find(p => p.id === editingPhoto.value.id);
     const currentCategoryIds = currentPhoto?.tags?.map(tag => tag.id) || [];
-    const newCategoryIds = editingPhoto.value.tags;
+    const newCategoryIds = editingPhoto.value.tags || [];
+
+    console.log('分类关联更新:', {
+      current: currentCategoryIds,
+      new: newCategoryIds
+    });
 
     // 找出需要添加和删除的分类
     const categoriesToAdd = newCategoryIds.filter(categoryId => !currentCategoryIds.includes(categoryId));
     const categoriesToRemove = currentCategoryIds.filter(categoryId => !newCategoryIds.includes(categoryId));
 
+    console.log('分类变更:', {
+      toAdd: categoriesToAdd,
+      toRemove: categoriesToRemove
+    });
+
     // 删除不需要的分类关联
     if (categoriesToRemove.length > 0) {
+      console.log('删除分类关联:', categoriesToRemove);
       const { error: removeError } = await supabase
         .from('photo_category_relations')
         .delete()
@@ -2454,27 +2620,58 @@ const savePhotoEdit = async () => {
 
       if (removeError) {
         console.error('删除分类关联失败:', removeError);
+        throw removeError;
+      } else {
+        console.log('分类关联删除成功');
       }
     }
 
     // 添加新的分类关联
+    let categoryUpdateSuccess = true;
+    let hasNewCategoryRelations = false;
+
     if (categoriesToAdd.length > 0) {
-      const categoryRelations = categoriesToAdd.map(categoryId => ({
-        photo_id: editingPhoto.value.id,
-        category_id: categoryId
-      }));
+      console.log('添加分类关联:', categoriesToAdd);
 
-      const { error: addError } = await supabase
+      // 先检查哪些关联已经存在
+      const { data: existingRelations } = await supabase
         .from('photo_category_relations')
-        .insert(categoryRelations);
+        .select('category_id')
+        .eq('photo_id', editingPhoto.value.id)
+        .in('category_id', categoriesToAdd);
 
-      if (addError) {
-        console.error('添加分类关联失败:', addError);
+      const existingCategoryIds = existingRelations?.map(r => r.category_id) || [];
+      const actualCategoriesToAdd = categoriesToAdd.filter(id => !existingCategoryIds.includes(id));
+
+      console.log('实际需要添加的分类:', actualCategoriesToAdd);
+      console.log('已存在的分类:', existingCategoryIds);
+
+      if (actualCategoriesToAdd.length > 0) {
+        const categoryRelations = actualCategoriesToAdd.map(categoryId => ({
+          photo_id: editingPhoto.value.id,
+          category_id: categoryId
+        }));
+
+        const { error: addError } = await supabase
+          .from('photo_category_relations')
+          .insert(categoryRelations);
+
+        if (addError) {
+          console.error('添加分类关联失败:', addError);
+          categoryUpdateSuccess = false;
+          throw addError;
+        } else {
+          console.log('分类关联添加成功');
+          hasNewCategoryRelations = true;
+        }
+      } else {
+        console.log('所有分类关联都已存在，无需添加');
       }
     }
 
     // 重新获取照片数据以更新标签显示
-    await fetchPhotos();
+    console.log('重新获取照片数据...');
+    await fetchPhotos({ forceRefresh: true });
 
     // 清理临时字段（如果照片仍在列表中）
     const photoIndex = photos.value.findIndex(photo => photo.id === editingPhoto.value.id);
@@ -2485,10 +2682,20 @@ const savePhotoEdit = async () => {
     }
 
     showEditPhotoDialog.value = false;
-    ElMessage.success('照片信息更新成功');
+
+    // 根据实际更新情况显示不同的消息
+    if (categoryUpdateSuccess && (hasNewCategoryRelations || categoriesToRemove.length > 0 || categoriesToAdd.length === 0)) {
+      ElMessage.success('照片信息更新成功');
+    } else if (categoryUpdateSuccess) {
+      ElMessage.success('照片基本信息已更新，分类标签无变化');
+    } else {
+      ElMessage.warning('照片基本信息已更新，但分类标签更新失败');
+    }
   } catch (error) {
     console.error('更新照片信息失败:', error);
     ElMessage.error('更新失败: ' + error.message);
+  } finally {
+    savingPhotoEdit.value = false;
   }
 };
 
@@ -2817,40 +3024,87 @@ const getUploadTimeSortTooltip = () => {
 
 
 
-// 数据获取函数
-const fetchPhotos = async () => {
+// 数据获取函数（优化版）
+const fetchPhotos = async (options = {}) => {
   if (!currentPetId.value) {
     photos.value = [];
     return;
   }
 
+  const { forceRefresh = false, enablePreload = true } = options;
+
+  console.log('[PhotoAlbumView] fetchPhotos 开始，forceRefresh:', forceRefresh);
+
+  // 如果是强制刷新，清理已删除记录的缓存
+  if (forceRefresh) {
+    const deletedRecordIds = [
+      '11aac34a-04d1-4f00-9deb-547d5ce253bb',
+      'aefea119-5489-4470-88b2-7a1b5754b583'
+    ];
+
+    // 清理CompatibilityAdapter缓存
+    await compatibilityAdapter.clearDeletedRecordsCache(deletedRecordIds);
+
+    // 强制清理EnhancedCacheManager缓存
+    if (enhancedCacheManager && enhancedCacheManager.forceCleanRecords) {
+      await enhancedCacheManager.forceCleanRecords(deletedRecordIds);
+    }
+
+    // 清理PhotoMetadataManager缓存
+    if (photoMetadataManager && photoMetadataManager.clearAllCache) {
+      await photoMetadataManager.clearAllCache();
+      console.log('[PhotoAlbumView] 已清理PhotoMetadataManager缓存');
+    }
+
+    console.log('[PhotoAlbumView] 已清理删除记录的所有缓存');
+  }
+
   try {
-    // 获取照片及其分类信息
-    const { data, error } = await supabase
-      .from('photos')
-      .select(`
-        *,
-        photo_category_relations (
-          photo_categories (
-            id,
-            name,
-            color
-          )
-        )
-      `)
-      .eq('pet_id', currentPetId.value)
-      .order('created_at', { ascending: false });
+    // 使用PhotoMetadataManager获取优化的照片元数据（不包含URL）
+    const photoData = await photoMetadataManager.getPhotoMetadata(currentPetId.value, {
+      forceRefresh,
+      includeUrls: false, // 不在这里获取URL
+      enablePreload
+    });
 
-    if (error) throw error;
+    console.log('[PhotoAlbumView] 从PhotoMetadataManager获取到的数据数量:', photoData.length);
+    console.log('[PhotoAlbumView] 数据中的媒体类型分布:', {
+      images: photoData.filter(p => p.media_type === 'image' || !p.media_type).length,
+      videos: photoData.filter(p => p.media_type === 'video').length
+    });
 
-    // 处理分类数据结构
-    const processedPhotos = (data || []).map(photo => ({
-      ...photo,
-      tags: photo.photo_category_relations?.map(relation => relation.photo_categories) || []
-    }));
+    // 使用CompatibilityAdapter批量获取URL
+    const photosWithUrls = await compatibilityAdapter.batchGetPhotoUrls(photoData, {
+      batchSize: 10,
+      enablePreload: true,
+      concurrent: true
+    });
 
-    // 使用CompatibilityAdapter处理照片URL
-    photos.value = await compatibilityAdapter.batchGetPhotoUrls(processedPhotos);
+    // 确保所有URL都是字符串格式
+    const cleanedPhotos = photosWithUrls.map(photo => {
+      if (photo.displayUrl && typeof photo.displayUrl === 'object') {
+        // 如果displayUrl是对象，尝试提取url字段
+        photo.displayUrl = photo.displayUrl.url || photo.url
+      }
+      if (photo.url && typeof photo.url === 'object') {
+        // 如果url是对象，尝试提取url字段
+        photo.url = photo.url.url || null
+      }
+      return photo
+    });
+
+    photos.value = cleanedPhotos;
+
+    // 显示性能统计（开发环境）
+    if (process.env.NODE_ENV === 'development') {
+      const metadataStats = photoMetadataManager.getStats();
+      const adapterStats = compatibilityAdapter.getStats();
+      console.log('照片加载性能统计:', {
+        metadata: metadataStats,
+        adapter: adapterStats
+      });
+    }
+
   } catch (error) {
     console.error('获取照片列表失败:', error);
     ElMessage.error('获取照片列表失败: ' + error.message);
@@ -3236,16 +3490,67 @@ const uploadPhotos = async () => {
     uploadState.value.overallProgress = 100;
     uploadState.value.estimatedTimeRemaining = 0;
 
-    ElMessage.success(`成功上传 ${newPhoto.value.fileList.length} 张照片！`);
+    // 统计上传的媒体类型
+    const imageCount = newPhoto.value.fileList.filter(file =>
+      file.type && file.type.startsWith('image/')
+    ).length;
+    const videoCount = newPhoto.value.fileList.filter(file =>
+      file.type && file.type.startsWith('video/')
+    ).length;
+
+    let successMessage = '成功上传 ';
+    if (imageCount > 0 && videoCount > 0) {
+      successMessage += `${imageCount} 张图片和 ${videoCount} 个视频！`;
+    } else if (imageCount > 0) {
+      successMessage += `${imageCount} 张图片！`;
+    } else if (videoCount > 0) {
+      successMessage += `${videoCount} 个视频！`;
+    } else {
+      successMessage += `${newPhoto.value.fileList.length} 个媒体文件！`;
+    }
+
+    ElMessage.success(successMessage);
 
     // 延迟一秒后自动关闭对话框
-    setTimeout(() => {
+    setTimeout(async () => {
       if (uploadState.value.hasUploaded) {
         showUploadDialog.value = false;
         resetUploadState();
         newPhoto.value.fileList = [];
         newPhoto.value.exifInfo = [];
-        fetchPhotos();
+        // 强制刷新数据以显示新上传的媒体
+        console.log('[PhotoAlbumView] 上传完成，开始刷新相册数据...');
+
+        // 先直接查询数据库验证数据是否插入成功
+        try {
+          const { data: dbData, error: dbError } = await supabase
+            .from('photos')
+            .select('id, name, media_type, storage_path, created_at')
+            .eq('pet_id', currentPetId.value)
+            .order('created_at', { ascending: false })
+            .limit(10);
+
+          if (dbError) {
+            console.error('[PhotoAlbumView] 数据库查询失败:', dbError);
+          } else {
+            console.log('[PhotoAlbumView] 数据库中最新的10条记录:', dbData);
+            console.log('[PhotoAlbumView] 路径格式分析:');
+            dbData.forEach((item, index) => {
+              console.log(`  ${index + 1}. ${item.name} - 路径: ${item.storage_path} - 类型: ${item.media_type}`);
+            });
+          }
+        } catch (dbQueryError) {
+          console.error('[PhotoAlbumView] 数据库查询异常:', dbQueryError);
+        }
+
+        try {
+          await fetchPhotos({ forceRefresh: true });
+          console.log('[PhotoAlbumView] 相册数据刷新完成，当前照片数量:', photos.value.length);
+          console.log('[PhotoAlbumView] 图片数量:', photos.value.filter(p => p.media_type === 'image' || !p.media_type).length);
+          console.log('[PhotoAlbumView] 视频数量:', photos.value.filter(p => p.media_type === 'video').length);
+        } catch (error) {
+          console.error('[PhotoAlbumView] 刷新相册数据失败:', error);
+        }
       }
     }, 1000);
 
@@ -3269,13 +3574,42 @@ const uploadSingleFile = async (fileItem, fileInfo, index) => {
   // 使用真实拍摄时间
   const realPhotoTime = fileInfo.realPhotoTime;
 
-  // 清理文件名，保持原始文件名
-  const cleanFileName = sanitizeFileName(file.name);
-  // 直接使用清理后的原始文件名，如果需要避免重复可以添加随机后缀
-  const fileName = cleanFileName;
-  
-  // 如果文件名已存在，添加随机后缀避免冲突
-  // 这里可以根据需要实现重复检查逻辑
+  // 验证文件类型 - 支持图片和视频（需要先定义，后面会用到）
+  const isImage = file.type.startsWith('image/')
+  const isVideo = file.type.startsWith('video/')
+
+  if (!isImage && !isVideo) {
+    throw new Error(`不支持的文件类型: ${file.type}。仅支持图片和视频文件。`)
+  }
+
+  // 确定媒体类型
+  const mediaType = isVideo ? 'video' : 'image'
+
+  // 清理文件名，保持原始文件名和扩展名
+  const defaultExt = isVideo ? '.mp4' : '.jpg'
+  const cleanFileName = sanitizeFileName(file.name, defaultExt);
+
+  // 检查是否已存在相同文件名的记录
+  const { data: existingFiles, error: checkError } = await supabase
+    .from('photos')
+    .select('id, name, storage_path')
+    .eq('pet_id', currentPetId.value)
+    .eq('name', cleanFileName);
+
+  if (checkError) {
+    console.warn('检查重复文件时出错:', checkError);
+  }
+
+  // 如果存在重复文件，添加时间戳后缀
+  let fileName = cleanFileName;
+  if (existingFiles && existingFiles.length > 0) {
+    const timestamp = Date.now();
+    const fileNameParts = cleanFileName.split('.');
+    const extension = fileNameParts.pop();
+    const baseName = fileNameParts.join('.');
+    fileName = `${baseName}_${timestamp}.${extension}`;
+    console.log(`检测到重复文件，重命名为: ${fileName}`);
+  }
   
   // 获取当前宠物信息
   if (!currentPetId.value) {
@@ -3304,15 +3638,14 @@ const uploadSingleFile = async (fileItem, fileInfo, index) => {
     throw new Error(`文件路径过长 (${filePath.length}/200 字符): ${file.name}`);
   }
 
-  // 验证文件类型
-  if (!file.type.startsWith('image/')) {
-    throw new Error(`不支持的文件类型: ${file.type}。仅支持图片文件。`);
-  }
 
-  // 验证文件大小 (限制为 10MB)
-  const maxSize = 10 * 1024 * 1024; // 10MB
+
+  // 验证文件大小 - 视频文件支持更大的限制
+  const maxSize = isVideo ? 100 * 1024 * 1024 : 10 * 1024 * 1024 // 视频100MB，图片10MB
+  const maxSizeText = isVideo ? '100MB' : '10MB'
+
   if (file.size > maxSize) {
-    throw new Error(`文件过大: ${(file.size / 1024 / 1024).toFixed(1)}MB。最大支持 10MB。`);
+    throw new Error(`文件过大: ${(file.size / 1024 / 1024).toFixed(1)}MB。${mediaType === 'video' ? '视频' : '图片'}最大支持 ${maxSizeText}。`)
   }
 
   // 检查缤纷云配置
@@ -3364,13 +3697,14 @@ const uploadSingleFile = async (fileItem, fileInfo, index) => {
     throw new Error(errorMessage);
   }
 
-  // 构建公共访问URL
-  const publicUrl = `${binfenConfig.endpoint.replace(/\/$/, '')}/${binfenConfig.bucket}/${filePath}`;
+  // 对于缤纷云，不直接构建公共URL，而是保存存储路径，让CompatibilityAdapter动态生成预签名URL
+  // 这样可以确保URL始终有效且安全
+  const publicUrl = null; // 缤纷云使用动态URL生成
 
-  // 保存照片记录到数据库
-  const photoData = {
+  // 保存媒体记录到数据库（支持图片和视频）
+  const mediaData = {
     pet_id: currentPetId.value,
-    url: publicUrl,
+    url: publicUrl || filePath, // 缤纷云使用存储路径，其他存储使用完整URL
     name: fileInfo.caption || file.name, // 使用单独的描述或原始文件名
     caption: fileInfo.caption,
     size: file.size,
@@ -3380,30 +3714,42 @@ const uploadSingleFile = async (fileItem, fileInfo, index) => {
     file_id: uploadResult.etag || null,
     migration_status: 'completed',
     migrated_at: new Date().toISOString(),
-    is_favorite: false
+    is_favorite: false,
+
+    // 新增的媒体类型字段
+    media_type: mediaType, // 'image' 或 'video'
+
+    // 视频相关字段（图片时为null）
+    duration: isVideo ? (fileInfo.duration || null) : null,
+    resolution: fileInfo.resolution || null,
+    codec: isVideo ? (fileInfo.codec || null) : null,
+    has_audio: isVideo ? (fileInfo.hasAudio || false) : false,
+    thumbnail_url: null, // 缩略图URL，稍后可能会生成
+    thumbnail_path: null
   };
 
   // 调试日志：检查即将插入的数据
-  console.log('[PhotoAlbumView] 准备插入数据库的photoData:', photoData);
-  console.log('[PhotoAlbumView] storage_type值:', photoData.storage_type);
+  console.log('[PhotoAlbumView] 准备插入数据库的mediaData:', mediaData);
+  console.log('[PhotoAlbumView] storage_type值:', mediaData.storage_type);
+  console.log('[PhotoAlbumView] media_type值:', mediaData.media_type);
 
   // 如果有真实拍摄时间，添加到数据中
   if (realPhotoTime && realPhotoTime.getTime() !== fileInfo.lastModified.getTime()) {
-    photoData.taken_at = realPhotoTime.toISOString();
+    mediaData.taken_at = realPhotoTime.toISOString();
   }
 
   const { data, error } = await supabase
     .from('photos')
-    .insert([photoData])
+    .insert([mediaData])
     .select();
 
   if (error) {
     console.error('数据库保存错误:', error);
-    let errorMessage = '保存照片记录失败';
+    let errorMessage = `保存${mediaType === 'video' ? '视频' : '照片'}记录失败`;
 
     if (error.message) {
       if (error.message.includes('duplicate')) {
-        errorMessage = '照片记录重复';
+        errorMessage = `${mediaType === 'video' ? '视频' : '照片'}记录重复`;
       } else if (error.message.includes('foreign key')) {
         errorMessage = '宠物信息不存在，请刷新页面后重试';
       } else if (error.message.includes('permission')) {
@@ -3415,6 +3761,9 @@ const uploadSingleFile = async (fileItem, fileInfo, index) => {
 
     throw new Error(errorMessage);
   }
+
+  console.log('[PhotoAlbumView] 数据库插入成功:', data[0]);
+  console.log('[PhotoAlbumView] 插入的媒体类型:', data[0].media_type);
 
   // 如果有标签，保存照片标签关联
   if (fileInfo.tags && fileInfo.tags.length > 0) {
@@ -3433,7 +3782,83 @@ const uploadSingleFile = async (fileItem, fileInfo, index) => {
     }
   }
 
+  // 如果是视频，尝试生成缩略图
+  if (isVideo) {
+    try {
+      await generateVideoThumbnail(data[0], file);
+    } catch (thumbnailError) {
+      console.warn('视频缩略图生成失败:', thumbnailError);
+      // 缩略图生成失败不影响视频上传
+    }
+  }
+
   return data[0];
+};
+
+// 生成视频缩略图
+const generateVideoThumbnail = async (videoRecord, videoFile) => {
+  try {
+    console.log('[PhotoAlbumView] 开始生成视频缩略图:', videoRecord.name);
+
+    // 创建缩略图生成器
+    const thumbnailGenerator = new ThumbnailGenerator({
+      sizes: [
+        { name: 'medium', width: 300, height: 200 }
+      ],
+      cropMode: 'cover'
+    });
+
+    // 生成缩略图
+    const thumbnails = await thumbnailGenerator.generateAllThumbnails(videoFile);
+
+    if (thumbnails.length > 0) {
+      const thumbnail = thumbnails[0]; // 使用第一个缩略图
+
+      // 将缩略图上传到存储服务
+      const binfenConfig = globalSettings?.storage?.binfen;
+      if (binfenConfig) {
+        const binfenClient = new BinfenS3Client({
+          accessKeyId: binfenConfig.accessKeyId,
+          secretAccessKey: binfenConfig.secretAccessKey,
+          endpoint: binfenConfig.endpoint,
+          region: binfenConfig.region || 'auto'
+        });
+
+        // 生成缩略图文件名
+        const thumbnailFileName = `${videoRecord.id}_thumbnail.jpg`;
+        const thumbnailPath = `${videoRecord.storage_path.replace(/\/[^/]+$/, '')}/${thumbnailFileName}`;
+
+        // 上传缩略图
+        const uploadResult = await binfenClient.uploadFile(
+          binfenConfig.bucket,
+          thumbnailPath,
+          thumbnail.blob
+        );
+
+        if (uploadResult.success) {
+          const thumbnailUrl = `${binfenConfig.endpoint.replace(/\/$/, '')}/${binfenConfig.bucket}/${thumbnailPath}`;
+
+          // 更新数据库记录
+          const { error: updateError } = await supabase
+            .from('photos')
+            .update({
+              thumbnail_url: thumbnailUrl,
+              thumbnail_path: thumbnailPath
+            })
+            .eq('id', videoRecord.id);
+
+          if (updateError) {
+            console.error('更新缩略图URL失败:', updateError);
+          } else {
+            console.log('[PhotoAlbumView] 视频缩略图生成并上传成功');
+          }
+        }
+      }
+    }
+  } catch (error) {
+    console.error('[PhotoAlbumView] 视频缩略图生成失败:', error);
+    throw error;
+  }
 };
 
 const saveCategory = async () => {

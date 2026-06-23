@@ -162,13 +162,11 @@ export class BinfenCloudS3Storage extends StorageStrategy {
         this.initClient()
       }
 
-      console.log(`[BinfenCloudS3Storage] 开始上传文件到路径: ${path}`)
       const result = await this.client.uploadFile(this.config.bucket, path, file)
 
       if (result.success) {
         // 使用S3客户端返回的key作为真实存储路径
         const realPath = result.key || path
-        console.log(`[BinfenCloudS3Storage] 文件上传成功，真实路径: ${realPath}`)
 
         return {
           success: true,
@@ -276,11 +274,9 @@ export class BinfenCloudS3Storage extends StorageStrategy {
         this.initClient()
       }
 
-      console.log(`[BinfenCloudS3Storage] 开始读取文件内容: ${path}`)
       const result = await this.client.readFileContent(this.config.bucket, path)
 
       if (result.success) {
-        console.log(`[BinfenCloudS3Storage] 文件内容读取成功: ${path}`)
         return {
           success: true,
           content: result.content,
@@ -314,7 +310,18 @@ export class BinfenCloudS3Storage extends StorageStrategy {
    */
   async upload(file, options = {}) {
     const path = options.path || this.generatePath(file, options)
-    return await this.uploadFile(path, file)
+    const result = await this.uploadFile(path, file)
+
+    // 确保返回正确的存储类型标识
+    if (result.success) {
+      return {
+        ...result,
+        storage_type: 'binfen_s3',
+        strategy: 'binfen'
+      }
+    }
+
+    return result
   }
 
   /**
@@ -330,19 +337,9 @@ export class BinfenCloudS3Storage extends StorageStrategy {
    * @param {string} path 文件路径
    */
   async getUrl(path) {
-    console.log('[BinfenCloudS3Storage] getUrl 开始获取URL, path:', path)
-    console.log('[BinfenCloudS3Storage] 当前配置:', {
-      bucket: this.config.bucket,
-      endpoint: this.config.endpoint,
-      hasAccessKey: !!this.config.accessKeyId,
-      hasSecretKey: !!this.config.secretAccessKey
-    })
-    
     const result = await this.getDownloadUrl(path)
-    console.log('[BinfenCloudS3Storage] getDownloadUrl 结果:', result)
-    
+
     if (result.success) {
-      console.log('[BinfenCloudS3Storage] 成功获取URL:', result.downloadUrl)
       return result.downloadUrl
     } else {
       console.error('[BinfenCloudS3Storage] 获取URL失败:', result.message)
@@ -374,11 +371,9 @@ export class BinfenCloudS3Storage extends StorageStrategy {
         this.initClient()
       }
 
-      console.log(`[BinfenCloudS3Storage] 开始删除文件: ${path}`)
       const result = await this.client.deleteObject(this.config.bucket, path)
 
       if (result.success) {
-        console.log(`[BinfenCloudS3Storage] 文件删除成功: ${path}`)
         return {
           success: true,
           message: `文件删除成功: ${path}`,

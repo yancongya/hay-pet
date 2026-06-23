@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>视频支持功能测试</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        
+        .test-container {
+            background: white;
+            border-radius: 8px;
+            padding: 24px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        
+        .test-title {
+            color: #2c3e50;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .upload-area {
+            border: 2px dashed #3498db;
+            border-radius: 8px;
+            padding: 40px;
+            text-align: center;
+            background: #f8f9fa;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .upload-area:hover {
+            border-color: #2980b9;
+            background: #e3f2fd;
+        }
+        
+        .upload-area.dragover {
+            border-color: #27ae60;
+            background: #e8f5e8;
+        }
+        
+        .file-input {
+            display: none;
+        }
+        
+        .upload-text {
+            font-size: 16px;
+            color: #7f8c8d;
+            margin-bottom: 10px;
+        }
+        
+        .supported-formats {
+            font-size: 14px;
+            color: #95a5a6;
+        }
+        
+        .result-container {
+            margin-top: 20px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border-left: 4px solid #3498db;
+        }
+        
+        .result-item {
+            margin-bottom: 15px;
+            padding: 15px;
+            background: white;
+            border-radius: 6px;
+            border: 1px solid #e0e0e0;
+        }
+        
+        .result-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .file-name {
+            font-weight: bold;
+            color: #2c3e50;
+        }
+        
+        .media-type {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+        
+        .media-type.image {
+            background: #e8f5e8;
+            color: #27ae60;
+        }
+        
+        .media-type.video {
+            background: #fff3cd;
+            color: #856404;
+        }
+        
+        .metadata-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 10px;
+            margin-top: 10px;
+        }
+        
+        .metadata-item {
+            background: #f8f9fa;
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        
+        .metadata-label {
+            font-weight: bold;
+            color: #495057;
+        }
+        
+        .metadata-value {
+            color: #6c757d;
+        }
+        
+        .thumbnails-container {
+            margin-top: 15px;
+        }
+        
+        .thumbnail-grid {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        
+        .thumbnail-item {
+            text-align: center;
+        }
+        
+        .thumbnail-image {
+            max-width: 150px;
+            max-height: 100px;
+            border-radius: 4px;
+            border: 1px solid #ddd;
+        }
+        
+        .thumbnail-label {
+            font-size: 12px;
+            color: #6c757d;
+            margin-top: 5px;
+        }
+        
+        .error-message {
+            color: #e74c3c;
+            background: #fdf2f2;
+            padding: 10px;
+            border-radius: 4px;
+            border-left: 4px solid #e74c3c;
+        }
+        
+        .warning-message {
+            color: #f39c12;
+            background: #fef9e7;
+            padding: 8px;
+            border-radius: 4px;
+            border-left: 3px solid #f39c12;
+            margin-top: 10px;
+        }
+        
+        .processing-indicator {
+            display: none;
+            text-align: center;
+            padding: 20px;
+            color: #3498db;
+        }
+        
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #3498db;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 10px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .stats-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+        
+        .stat-item {
+            background: white;
+            padding: 15px;
+            border-radius: 6px;
+            text-align: center;
+            border: 1px solid #e0e0e0;
+        }
+        
+        .stat-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #3498db;
+        }
+        
+        .stat-label {
+            font-size: 14px;
+            color: #7f8c8d;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="test-container">
+        <h1 class="test-title">🎬 视频支持功能测试</h1>
+        
+        <div class="upload-area" id="uploadArea">
+            <input type="file" id="fileInput" class="file-input" multiple accept="image/*,video/*">
+            <div class="upload-text">
+                <strong>点击选择文件或拖拽文件到此处</strong>
+            </div>
+            <div class="supported-formats">
+                支持格式：图片 (JPG, PNG, WebP, GIF) 和视频 (MP4, WebM, MOV, AVI)
+            </div>
+        </div>
+        
+        <div class="processing-indicator" id="processingIndicator">
+            <div class="spinner"></div>
+            正在处理文件...
+        </div>
+        
+        <div class="stats-container" id="statsContainer" style="display: none;">
+            <div class="stat-item">
+                <div class="stat-value" id="totalFiles">0</div>
+                <div class="stat-label">总文件数</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="successFiles">0</div>
+                <div class="stat-label">成功处理</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="imageFiles">0</div>
+                <div class="stat-label">图片文件</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="videoFiles">0</div>
+                <div class="stat-label">视频文件</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="processingTime">0ms</div>
+                <div class="stat-label">处理时间</div>
+            </div>
+        </div>
+        
+        <div class="result-container" id="resultContainer" style="display: none;">
+            <h3>处理结果</h3>
+            <div id="resultList"></div>
+        </div>
+    </div>
+
+    <script type="module">
+        // 模拟导入我们的媒体处理服务
+        // 在实际项目中，这些会从相应的模块导入
+        
+        // 简化的媒体验证器
+        class SimpleMediaValidator {
+            validateFile(file) {
+                const imageTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
+                const videoTypes = ['video/mp4', 'video/webm', 'video/ogg', 'video/avi', 'video/mov']
+                
+                const isImage = imageTypes.includes(file.type)
+                const isVideo = videoTypes.includes(file.type)
+                
+                const result = {
+                    valid: isImage || isVideo,
+                    mediaType: isImage ? 'image' : isVideo ? 'video' : 'unknown',
+                    errors: [],
+                    warnings: [],
+                    fileInfo: {
+                        name: file.name,
+                        size: file.size,
+                        type: file.type,
+                        lastModified: file.lastModified
+                    }
+                }
+                
+                if (!result.valid) {
+                    result.errors.push('不支持的文件类型')
+                }
+                
+                const maxSize = isImage ? 10 * 1024 * 1024 : 100 * 1024 * 1024
+                if (file.size > maxSize) {
+                    result.errors.push(`文件过大，最大支持 ${this.formatFileSize(maxSize)}`)
+                    result.valid = false
+                }
+                
+                return result
+            }
+            
+            formatFileSize(bytes) {
+                if (bytes === 0) return '0 B'
+                const k = 1024
+                const sizes = ['B', 'KB', 'MB', 'GB']
+                const i = Math.floor(Math.log(bytes) / Math.log(k))
+                return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i]
+            }
+        }
+        
+        // 简化的视频元数据提取器
+        class SimpleVideoExtractor {
+            async extractMetadata(file) {
+                return new Promise((resolve, reject) => {
+                    const video = document.createElement('video')
+                    const objectUrl = URL.createObjectURL(file)
+                    
+                    const cleanup = () => {
+                        URL.revokeObjectURL(objectUrl)
+                        video.remove()
+                    }
+                    
+                    video.addEventListener('loadedmetadata', () => {
+                        const metadata = {
+                            duration: Math.round(video.duration) || 0,
+                            width: video.videoWidth || 0,
+                            height: video.videoHeight || 0,
+                            resolution: video.videoWidth && video.videoHeight ? 
+                                `${video.videoWidth}x${video.videoHeight}` : 'unknown',
+                            hasAudio: true, // 简化处理
+                            codec: this.guessCodec(file.type),
+                            fileSize: file.size,
+                            fileName: file.name,
+                            mimeType: file.type
+                        }
+                        
+                        cleanup()
+                        resolve(metadata)
+                    })
+                    
+                    video.addEventListener('error', () => {
+                        cleanup()
+                        reject(new Error('视频加载失败'))
+                    })
+                    
+                    video.preload = 'metadata'
+                    video.muted = true
+                    video.src = objectUrl
+                })
+            }
+            
+            guessCodec(mimeType) {
+                if (mimeType.includes('mp4')) return 'H.264'
+                if (mimeType.includes('webm')) return 'VP8/VP9'
+                if (mimeType.includes('ogg')) return 'Theora'
+                return 'Unknown'
+            }
+            
+            async generateThumbnail(file) {
+                return new Promise((resolve, reject) => {
+                    const video = document.createElement('video')
+                    const canvas = document.createElement('canvas')
+                    const ctx = canvas.getContext('2d')
+                    const objectUrl = URL.createObjectURL(file)
+
+                    const cleanup = () => {
+                        URL.revokeObjectURL(objectUrl)
+                        video.remove()
+                        canvas.remove()
+                    }
+
+                    video.addEventListener('loadedmetadata', () => {
+                        canvas.width = 300
+                        canvas.height = 200
+                        video.currentTime = 1
+                    })
+
+                    video.addEventListener('seeked', () => {
+                        // 使用裁切而非拉伸
+                        this.drawImageWithCrop(ctx, video, 300, 200, 'cover')
+
+                        canvas.toBlob((blob) => {
+                            cleanup()
+                            resolve({
+                                blob,
+                                dataUrl: canvas.toDataURL('image/jpeg', 0.8),
+                                width: 300,
+                                height: 200
+                            })
+                        }, 'image/jpeg', 0.8)
+                    })
+
+                    video.addEventListener('error', () => {
+                        cleanup()
+                        reject(new Error('缩略图生成失败'))
+                    })
+
+                    video.preload = 'metadata'
+                    video.muted = true
+                    video.src = objectUrl
+                })
+            }
+
+            // 生成多个尺寸的缩略图
+            async generateMultipleThumbnails(file) {
+                const sizes = [
+                    { name: 'small', width: 150, height: 100 },
+                    { name: 'medium', width: 300, height: 200 },
+                    { name: 'large', width: 600, height: 400 }
+                ]
+
+                const thumbnails = []
+
+                for (const size of sizes) {
+                    try {
+                        const thumbnail = await this.generateSingleThumbnail(file, size)
+                        thumbnails.push({
+                            ...thumbnail,
+                            size: size.name
+                        })
+                    } catch (error) {
+                        console.warn(`${size.name} 缩略图生成失败:`, error)
+                    }
+                }
+
+                return thumbnails
+            }
+
+            async generateSingleThumbnail(file, size) {
+                return new Promise((resolve, reject) => {
+                    const video = document.createElement('video')
+                    const canvas = document.createElement('canvas')
+                    const ctx = canvas.getContext('2d')
+                    const objectUrl = URL.createObjectURL(file)
+
+                    const cleanup = () => {
+                        URL.revokeObjectURL(objectUrl)
+                        video.remove()
+                        canvas.remove()
+                    }
+
+                    video.addEventListener('loadedmetadata', () => {
+                        canvas.width = size.width
+                        canvas.height = size.height
+                        video.currentTime = 1
+                    })
+
+                    video.addEventListener('seeked', () => {
+                        this.drawImageWithCrop(ctx, video, size.width, size.height, 'cover')
+
+                        canvas.toBlob((blob) => {
+                            cleanup()
+                            resolve({
+                                blob,
+                                dataUrl: canvas.toDataURL('image/jpeg', 0.8),
+                                width: size.width,
+                                height: size.height
+                            })
+                        }, 'image/jpeg', 0.8)
+                    })
+
+                    video.addEventListener('error', () => {
+                        cleanup()
+                        reject(new Error('缩略图生成失败'))
+                    })
+
+                    video.preload = 'metadata'
+                    video.muted = true
+                    video.src = objectUrl
+                })
+            }
+
+            drawImageWithCrop(ctx, source, canvasWidth, canvasHeight, cropMode) {
+                const sourceWidth = source.videoWidth || source.naturalWidth || source.width
+                const sourceHeight = source.videoHeight || source.naturalHeight || source.height
+
+                const sourceAspect = sourceWidth / sourceHeight
+                const canvasAspect = canvasWidth / canvasHeight
+
+                let sx = 0, sy = 0, sw = sourceWidth, sh = sourceHeight
+                let dx = 0, dy = 0, dw = canvasWidth, dh = canvasHeight
+
+                if (cropMode === 'cover') {
+                    // 裁切模式：填满画布，可能裁切部分内容
+                    if (sourceAspect > canvasAspect) {
+                        // 源图像更宽，裁切左右
+                        sw = sourceHeight * canvasAspect
+                        sx = (sourceWidth - sw) / 2
+                    } else {
+                        // 源图像更高，裁切上下
+                        sh = sourceWidth / canvasAspect
+                        sy = (sourceHeight - sh) / 2
+                    }
+                }
+
+                // 绘制图像
+                ctx.drawImage(source, sx, sy, sw, sh, dx, dy, dw, dh)
+            }
+        }
+        
+        // 简化的媒体处理服务
+        class SimpleMediaProcessor {
+            constructor() {
+                this.validator = new SimpleMediaValidator()
+                this.videoExtractor = new SimpleVideoExtractor()
+            }
+            
+            async processMediaFile(file) {
+                const startTime = Date.now()
+                
+                // 验证文件
+                const validation = this.validator.validateFile(file)
+                if (!validation.valid) {
+                    throw new Error(validation.errors.join(', '))
+                }
+                
+                const result = {
+                    valid: true,
+                    mediaType: validation.mediaType,
+                    fileInfo: validation.fileInfo,
+                    metadata: null,
+                    thumbnails: [],
+                    processingTime: 0,
+                    warnings: validation.warnings
+                }
+                
+                if (validation.mediaType === 'video') {
+                    try {
+                        result.metadata = await this.videoExtractor.extractMetadata(file)
+                        const thumbnails = await this.videoExtractor.generateMultipleThumbnails(file)
+                        result.thumbnails.push(...thumbnails)
+                    } catch (error) {
+                        result.warnings.push(`视频处理失败: ${error.message}`)
+                    }
+                } else if (validation.mediaType === 'image') {
+                    result.metadata = await this.extractImageMetadata(file)
+                }
+                
+                result.processingTime = Date.now() - startTime
+                return result
+            }
+            
+            async extractImageMetadata(file) {
+                return new Promise((resolve) => {
+                    const img = new Image()
+                    const objectUrl = URL.createObjectURL(file)
+                    
+                    img.onload = () => {
+                        URL.revokeObjectURL(objectUrl)
+                        resolve({
+                            width: img.naturalWidth,
+                            height: img.naturalHeight,
+                            resolution: `${img.naturalWidth}x${img.naturalHeight}`,
+                            fileSize: file.size,
+                            fileName: file.name,
+                            mimeType: file.type
+                        })
+                    }
+                    
+                    img.onerror = () => {
+                        URL.revokeObjectURL(objectUrl)
+                        resolve({
+                            width: 0,
+                            height: 0,
+                            resolution: 'unknown',
+                            fileSize: file.size,
+                            fileName: file.name,
+                            mimeType: file.type
+                        })
+                    }
+                    
+                    img.src = objectUrl
+                })
+            }
+        }
+        
+        // 初始化
+        const processor = new SimpleMediaProcessor()
+        const uploadArea = document.getElementById('uploadArea')
+        const fileInput = document.getElementById('fileInput')
+        const processingIndicator = document.getElementById('processingIndicator')
+        const resultContainer = document.getElementById('resultContainer')
+        const resultList = document.getElementById('resultList')
+        const statsContainer = document.getElementById('statsContainer')
+        
+        // 事件监听
+        uploadArea.addEventListener('click', () => fileInput.click())
+        uploadArea.addEventListener('dragover', handleDragOver)
+        uploadArea.addEventListener('drop', handleDrop)
+        uploadArea.addEventListener('dragleave', handleDragLeave)
+        fileInput.addEventListener('change', handleFileSelect)
+        
+        function handleDragOver(e) {
+            e.preventDefault()
+            uploadArea.classList.add('dragover')
+        }
+        
+        function handleDragLeave(e) {
+            e.preventDefault()
+            uploadArea.classList.remove('dragover')
+        }
+        
+        function handleDrop(e) {
+            e.preventDefault()
+            uploadArea.classList.remove('dragover')
+            const files = Array.from(e.dataTransfer.files)
+            processFiles(files)
+        }
+        
+        function handleFileSelect(e) {
+            const files = Array.from(e.target.files)
+            processFiles(files)
+        }
+        
+        async function processFiles(files) {
+            if (files.length === 0) return
+            
+            processingIndicator.style.display = 'block'
+            resultContainer.style.display = 'none'
+            statsContainer.style.display = 'none'
+            
+            const results = []
+            let imageCount = 0
+            let videoCount = 0
+            let successCount = 0
+            const totalStartTime = Date.now()
+            
+            for (const file of files) {
+                try {
+                    const result = await processor.processMediaFile(file)
+                    results.push({ success: true, file, result })
+                    successCount++
+                    
+                    if (result.mediaType === 'image') imageCount++
+                    if (result.mediaType === 'video') videoCount++
+                } catch (error) {
+                    results.push({ success: false, file, error: error.message })
+                }
+            }
+            
+            const totalTime = Date.now() - totalStartTime
+            
+            // 更新统计
+            document.getElementById('totalFiles').textContent = files.length
+            document.getElementById('successFiles').textContent = successCount
+            document.getElementById('imageFiles').textContent = imageCount
+            document.getElementById('videoFiles').textContent = videoCount
+            document.getElementById('processingTime').textContent = totalTime + 'ms'
+            
+            // 显示结果
+            displayResults(results)
+            
+            processingIndicator.style.display = 'none'
+            resultContainer.style.display = 'block'
+            statsContainer.style.display = 'grid'
+        }
+        
+        function displayResults(results) {
+            resultList.innerHTML = ''
+            
+            results.forEach(({ success, file, result, error }) => {
+                const item = document.createElement('div')
+                item.className = 'result-item'
+                
+                if (success) {
+                    item.innerHTML = `
+                        <div class="result-header">
+                            <span class="file-name">${file.name}</span>
+                            <span class="media-type ${result.mediaType}">${result.mediaType}</span>
+                        </div>
+                        ${result.metadata ? createMetadataDisplay(result.metadata, result.mediaType) : ''}
+                        ${result.thumbnails.length > 0 ? createThumbnailDisplay(result.thumbnails) : ''}
+                        ${result.warnings.length > 0 ? `<div class="warning-message">⚠️ ${result.warnings.join(', ')}</div>` : ''}
+                    `
+                } else {
+                    item.innerHTML = `
+                        <div class="result-header">
+                            <span class="file-name">${file.name}</span>
+                            <span class="media-type" style="background: #fdf2f2; color: #e74c3c;">ERROR</span>
+                        </div>
+                        <div class="error-message">❌ ${error}</div>
+                    `
+                }
+                
+                resultList.appendChild(item)
+            })
+        }
+        
+        function createMetadataDisplay(metadata, mediaType) {
+            const items = []
+            
+            if (mediaType === 'video') {
+                items.push(
+                    `<div class="metadata-item"><span class="metadata-label">时长:</span> <span class="metadata-value">${formatDuration(metadata.duration)}</span></div>`,
+                    `<div class="metadata-item"><span class="metadata-label">分辨率:</span> <span class="metadata-value">${metadata.resolution}</span></div>`,
+                    `<div class="metadata-item"><span class="metadata-label">编码:</span> <span class="metadata-value">${metadata.codec}</span></div>`,
+                    `<div class="metadata-item"><span class="metadata-label">音频:</span> <span class="metadata-value">${metadata.hasAudio ? '有' : '无'}</span></div>`
+                )
+            } else {
+                items.push(
+                    `<div class="metadata-item"><span class="metadata-label">分辨率:</span> <span class="metadata-value">${metadata.resolution}</span></div>`
+                )
+            }
+            
+            items.push(
+                `<div class="metadata-item"><span class="metadata-label">文件大小:</span> <span class="metadata-value">${formatFileSize(metadata.fileSize)}</span></div>`,
+                `<div class="metadata-item"><span class="metadata-label">文件类型:</span> <span class="metadata-value">${metadata.mimeType}</span></div>`
+            )
+            
+            return `<div class="metadata-grid">${items.join('')}</div>`
+        }
+        
+        function createThumbnailDisplay(thumbnails) {
+            const items = thumbnails.map(thumb => `
+                <div class="thumbnail-item">
+                    <img src="${thumb.dataUrl}" alt="缩略图" class="thumbnail-image">
+                    <div class="thumbnail-label">${thumb.size} (${thumb.width}×${thumb.height})</div>
+                </div>
+            `).join('')
+            
+            return `
+                <div class="thumbnails-container">
+                    <h4>缩略图</h4>
+                    <div class="thumbnail-grid">${items}</div>
+                </div>
+            `
+        }
+        
+        function formatDuration(seconds) {
+            if (!seconds) return '00:00'
+            const mins = Math.floor(seconds / 60)
+            const secs = Math.floor(seconds % 60)
+            return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
+        }
+        
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 B'
+            const k = 1024
+            const sizes = ['B', 'KB', 'MB', 'GB']
+            const i = Math.floor(Math.log(bytes) / Math.log(k))
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i]
+        }
+        
+        console.log('🎬 视频支持功能测试页面已加载')
+        console.log('📝 请选择或拖拽图片/视频文件进行测试')
+    </script>
+</body>
+</html>

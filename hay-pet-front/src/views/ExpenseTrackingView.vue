@@ -653,7 +653,7 @@
             </el-table-column>
             <el-table-column label="图片" width="180" align="center" header-align="center">
               <template #default="{ row }">
-                <div class="image-cell">
+                <div class="image-cell" :data-record-id="row.id">
                   <!-- 隐私模式下显示占位符 -->
                   <div v-if="!showAmounts && getAllImages(row).length > 0" class="privacy-image-placeholder">
                     <div class="privacy-placeholder-grid" :class="`images-count-${getAllImages(row).length}`">
@@ -690,6 +690,8 @@
                                   :src="imageUrl"
                                   alt="预览图"
                                   class="tooltip-preview-image"
+                                  @error="handleImageError"
+                                  @load="handleImageLoad"
                                 />
                               </div>
                             </template>
@@ -702,6 +704,8 @@
                                 :src="imageUrl"
                                 alt="花费图片"
                                 class="table-thumbnail"
+                                @error="handleImageError"
+                                @load="handleImageLoad"
                               />
                             </PhotoConsumer>
                           </el-tooltip>
@@ -722,6 +726,7 @@
                   <el-button type="danger" link @click="deleteRecord(row)">
                     <el-icon><Delete /></el-icon>
                   </el-button>
+
                 </div>
               </template>
             </el-table-column>
@@ -1185,16 +1190,6 @@ import StreamingText from '@/components/common/StreamingText.vue';
 import ProfessionalAnalysisReport from '@/components/ai/ProfessionalAnalysisReport.vue';
 import AnalysisReportService from '@/services/analysisReportService.js';
 import VueDraggable from 'vuedraggable';
-import { use } from 'echarts/core';
-import { CanvasRenderer } from 'echarts/renderers';
-import { LineChart, PieChart, BarChart } from 'echarts/charts';
-import {
-  TitleComponent,
-  TooltipComponent,
-  LegendComponent,
-  GridComponent,
-  DatasetComponent
-} from 'echarts/components';
 import VChart from 'vue-echarts';
 import { usePetStore } from '@/stores/pet';
 import { supabase } from '@/utils/supabase';
@@ -1203,22 +1198,14 @@ import { useRouter } from 'vue-router';
 import { PhotoProvider, PhotoConsumer } from 'vue3-photo-preview';
 import 'vue3-photo-preview/dist/index.css';
 import { storageManager } from '@/services/storage/StorageManager.js';
+import { ExpenseImageAdapter } from '@/services/expenseImageAdapter.js';
 
-// 注册ECharts组件
-use([
-  CanvasRenderer,
-  LineChart,
-  PieChart,
-  BarChart,
-  TitleComponent,
-  TooltipComponent,
-  LegendComponent,
-  GridComponent,
-  DatasetComponent
-]);
+
 
 const petStore = usePetStore();
 const router = useRouter();
+
+
 
 const expenseRecords = ref<any[]>([]);
 const selectedRecords = ref<any[]>([]);
@@ -2974,11 +2961,40 @@ const uploadSingleImageToSupabase = async (file: File, userId: string) => {
 
   try {
     // 使用StorageManager上传文件
+    // 优先选择存储策略：缤纷云S3 > 123云盘 > Supabase
+    let preferredStrategy = 'supabase'; // 默认策略
+
+    // 检查缤纷云S3是否可用
+    const availableStrategies = storageManager.getAvailableStrategies();
+    console.log('上传图片时可用的存储策略:', availableStrategies);
+    console.log('当前默认策略:', storageManager.getDefaultStrategy());
+
+    // 调试缤纷云S3配置
+    const binfenS3Config = globalSettings?.storage?.binfenS3;
+    console.log('缤纷云S3配置检查:', {
+      hasConfig: !!binfenS3Config,
+      hasAccessKeyId: !!binfenS3Config?.accessKeyId,
+      hasSecretAccessKey: !!binfenS3Config?.secretAccessKey,
+      hasEndpoint: !!binfenS3Config?.endpoint,
+      hasBucket: !!binfenS3Config?.bucket,
+      endpoint: binfenS3Config?.endpoint,
+      bucket: binfenS3Config?.bucket
+    });
+
+    if (availableStrategies.includes('binfen')) {
+      preferredStrategy = 'binfen';
+      console.log('选择缤纷云S3存储策略');
+    } else if (availableStrategies.includes('123pan')) {
+      preferredStrategy = '123pan';
+      console.log('选择123云盘存储策略');
+    } else {
+      console.log('使用默认Supabase存储策略');
+    }
+
     const uploadOptions = {
       userId: userId,
       prefix: 'expense-images',
-      // 根据全局设置选择存储策略
-      strategy: globalSettings?.storage?.provider || 'supabase'
+      strategy: preferredStrategy
     };
 
     const uploadResult = await storageManager.upload(file, uploadOptions);
@@ -3170,28 +3186,389 @@ const getAdditionalImagesCount = (record: any) => {
   }
 };
 
-// 获取记录的所有图片URL
-const getAllImages = (record: any) => {
-  const images = [];
+// 图片URL缓存
+const imageUrlCache = ref(new Map());
 
-  // 添加主图片
-  if (record.image_url) {
-    images.push(record.image_url);
+// 获取记录的所有图片URL（同步版本，用于模板）
+const getAllImages = (record: any) => {
+  const cacheKey = record.id;
+
+  // 如果缓存中有，直接返回
+  if (imageUrlCache.value.has(cacheKey)) {
+    return imageUrlCache.value.get(cacheKey);
   }
 
-  // 添加额外图片
-  if (record.additional_images) {
-    try {
-      const additionalImages = JSON.parse(record.additional_images);
-      if (Array.isArray(additionalImages)) {
-        images.push(...additionalImages);
+  try {
+    // 使用ExpenseImageAdapter获取统一的图片数据
+    const images = ExpenseImageAdapter.getImages(record);
+
+    // 对于S3图片，需要特殊处理URL
+    const urls = images.map(img => {
+      if (img.needsUrlGeneration && img.storage === 'binfen_s3') {
+        // 检查S3配置是否完整
+        const config = globalSettings?.storage?.binfenS3;
+        if (!config?.endpoint || !config?.bucket) {
+          // S3配置不完整，直接返回配置缺失的占位符
+          return ExpenseImageAdapter.generateS3Url(img.path); // 这会返回配置缺失的占位符
+        }
+
+        // 配置完整，先返回加载中占位符，真实URL会在processS3Images中异步更新
+        return `data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgZmlsbD0iI2Y1ZjVmNSIvPjx0ZXh0IHg9IjUwIiB5PSI1MCIgZm9udC1mYW1pbHk9IkFyaWFsIiBmb250LXNpemU9IjEyIiBmaWxsPSIjOTk5IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBkeT0iLjNlbSI+5Yqg6L295LitLi4uPC90ZXh0Pjwvc3ZnPg==`;
       }
-    } catch (error) {
-      console.error('解析额外图片失败:', error);
+      return img.url;
+    });
+
+    // 缓存结果
+    imageUrlCache.value.set(cacheKey, urls);
+
+    // 异步处理S3图片URL
+    processS3Images(record, images);
+
+    return urls;
+  } catch (error) {
+    console.error('获取图片失败:', error);
+    // 降级到原有逻辑
+    const images = [];
+
+    // 添加主图片
+    if (record.image_url) {
+      images.push(record.image_url);
+    }
+
+    // 添加额外图片
+    if (record.additional_images) {
+      try {
+        const additionalImages = JSON.parse(record.additional_images);
+        if (Array.isArray(additionalImages)) {
+          images.push(...additionalImages);
+        }
+      } catch (error) {
+        console.error('解析额外图片失败:', error);
+      }
+    }
+
+    // 缓存结果
+    imageUrlCache.value.set(cacheKey, images);
+    return images;
+  }
+};
+
+// 验证图片URL是否可访问
+const validateImageUrl = async (url: string): Promise<boolean> => {
+  try {
+    const response = await fetch(url, {
+      method: 'HEAD',
+      mode: 'cors',
+      cache: 'no-cache'
+    });
+    return response.ok;
+  } catch (error) {
+    console.warn('图片URL验证失败:', url, error);
+    return false;
+  }
+};
+
+// 异步处理S3图片URL
+const processS3Images = async (record: any, images: any[]) => {
+  const cacheKey = record.id;
+  let hasS3Images = false;
+
+  // 检查S3配置是否完整
+  const config = globalSettings?.storage?.binfenS3;
+  if (!config?.endpoint || !config?.bucket) {
+    return; // 直接返回，不处理S3图片
+  }
+
+  try {
+    const processedImages = await Promise.all(images.map(async (img, index) => {
+      if (img.needsUrlGeneration && img.storage === 'binfen_s3') {
+        hasS3Images = true;
+        try {
+          let finalUrl = null;
+
+          // 尝试使用StorageManager获取预签名URL
+          try {
+            const realUrl = await storageManager.getUrl(img.path, 'binfen');
+
+            // 验证URL是否可访问
+            const isValid = await validateImageUrl(realUrl);
+            if (isValid) {
+              finalUrl = realUrl;
+            }
+          } catch (storageError) {
+            // StorageManager获取失败，尝试手动构建
+          }
+
+          // 如果预签名URL失败，尝试手动构建的公共URL
+          if (!finalUrl) {
+            const manualUrl = ExpenseImageAdapter.generateS3Url(img.path);
+
+            // 验证手动构建的URL
+            const isManualValid = await validateImageUrl(manualUrl);
+            if (isManualValid) {
+              finalUrl = manualUrl;
+            }
+          }
+
+          // 如果获取到了有效的URL，立即更新缓存中对应位置的URL
+          if (finalUrl && finalUrl !== img.url) {
+            const currentUrls = imageUrlCache.value.get(cacheKey) || [];
+            if (currentUrls[index]) {
+              currentUrls[index] = finalUrl;
+              imageUrlCache.value.set(cacheKey, [...currentUrls]); // 触发响应式更新
+            }
+          }
+
+          return finalUrl || img.url; // 如果都失败，返回原始URL
+        } catch (error) {
+          console.error('获取S3图片URL失败:', error);
+          // 最终降级使用手动构建的URL
+          return ExpenseImageAdapter.generateS3Url(img.path);
+        }
+      }
+      return img.url;
+    }));
+
+    // 最终更新整个缓存
+    if (hasS3Images) {
+      imageUrlCache.value.set(cacheKey, processedImages);
+    }
+  } catch (error) {
+    console.error('处理S3图片失败:', error);
+  }
+};
+
+// 图片重试计数器
+const imageRetryCount = new Map();
+
+
+
+// 图片加载错误处理
+const handleImageError = async (event: Event) => {
+  const img = event.target as HTMLImageElement;
+  const originalSrc = img.src;
+
+  // 如果是配置缺失或错误的占位符图片，不进行重试
+  if (originalSrc.includes('data:image/svg+xml') &&
+      (originalSrc.includes('不完整图片') || originalSrc.includes('图片加载失败'))) {
+    return;
+  }
+
+
+
+  // 检查S3配置是否完整，如果不完整则不重试
+  const config = globalSettings?.storage?.binfenS3;
+  if (!config?.endpoint || !config?.bucket) {
+    showConfigMissingPlaceholder(img);
+    return;
+  }
+
+  // 获取重试次数
+  const retryKey = originalSrc;
+  const currentRetries = imageRetryCount.get(retryKey) || 0;
+
+  // 最大重试3次
+  if (currentRetries < 3) {
+    imageRetryCount.set(retryKey, currentRetries + 1);
+
+    // 尝试降级策略
+    let fallbackUrl = null;
+
+    if (originalSrc.includes('expense-images/')) {
+
+      // 提取路径
+      const pathMatch = originalSrc.match(/expense-images\/[^?]+/);
+      if (pathMatch) {
+        const s3Path = pathMatch[0];
+
+        // 获取所有可能的URL
+        const possibleUrls = ExpenseImageAdapter.getPossibleUrls(s3Path);
+
+        // 尝试下一个可能的URL
+        if (possibleUrls.length > currentRetries + 1) {
+          fallbackUrl = possibleUrls[currentRetries + 1];
+        } else {
+          // 如果没有更多URL，尝试手动构建
+          fallbackUrl = ExpenseImageAdapter.generateS3Url(s3Path);
+        }
+      }
+    } else {
+      // 对于其他类型的URL，尝试重新获取
+
+      // 从URL中提取路径信息
+      const urlParts = originalSrc.split('/');
+      const fileName = urlParts[urlParts.length - 1]?.split('?')[0];
+
+      if (fileName) {
+        // 尝试不同的路径格式
+        const possiblePaths = [
+          `expense-images/${fileName}`,
+          fileName
+        ];
+
+        for (const path of possiblePaths) {
+          const testUrl = ExpenseImageAdapter.generateS3Url(path);
+          if (testUrl !== originalSrc) {
+            fallbackUrl = testUrl;
+            break;
+          }
+        }
+      }
+    }
+
+    if (fallbackUrl && fallbackUrl !== originalSrc) {
+      img.src = fallbackUrl;
+      return;
     }
   }
 
-  return images;
+  // 清除重试计数
+  imageRetryCount.delete(retryKey);
+
+  // 最终降级：隐藏图片并显示占位符
+  img.style.display = 'none';
+
+  // 在图片容器中添加错误提示
+  const container = img.parentElement;
+  if (container && !container.querySelector('.image-error-placeholder')) {
+    const placeholder = document.createElement('div');
+    placeholder.className = 'image-error-placeholder';
+    placeholder.style.cssText = `
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 60px;
+      background-color: #f5f5f5;
+      border: 1px dashed #ddd;
+      border-radius: 4px;
+      color: #999;
+      font-size: 12px;
+    `;
+    placeholder.textContent = '图片加载失败';
+    container.appendChild(placeholder);
+  }
+};
+
+// 图片加载成功处理
+const handleImageLoad = (event: Event) => {
+  const img = event.target as HTMLImageElement;
+
+  // 清除重试计数
+  imageRetryCount.delete(img.src);
+
+  // 确保图片显示
+  img.style.display = 'block';
+
+  // 移除可能存在的错误占位符
+  const container = img.parentElement;
+  if (container) {
+    const placeholder = container.querySelector('.image-error-placeholder');
+    if (placeholder) {
+      placeholder.remove();
+    }
+  }
+};
+
+// 显示配置缺失占位符
+const showConfigMissingPlaceholder = (img: HTMLImageElement) => {
+  img.style.display = 'none';
+
+  const container = img.parentElement;
+  if (container && !container.querySelector('.config-missing-placeholder')) {
+    const placeholder = document.createElement('div');
+    placeholder.className = 'config-missing-placeholder';
+    placeholder.style.cssText = `
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 80px;
+      background-color: #fff2e8;
+      border: 1px solid #ffbf00;
+      border-radius: 4px;
+      color: #ff9900;
+      font-size: 12px;
+      text-align: center;
+      padding: 8px;
+    `;
+
+    const icon = document.createElement('div');
+    icon.style.cssText = 'font-size: 16px; margin-bottom: 4px;';
+    icon.textContent = '⚙️';
+
+    const text = document.createElement('div');
+    text.textContent = 'S3存储未配置';
+
+    const subtext = document.createElement('div');
+    subtext.style.cssText = 'font-size: 10px; color: #cc7a00; margin-top: 2px;';
+    subtext.textContent = '请在设置中配置S3存储';
+
+    placeholder.appendChild(icon);
+    placeholder.appendChild(text);
+    placeholder.appendChild(subtext);
+    container.appendChild(placeholder);
+  }
+};
+
+
+
+// 处理编辑对话框中的S3图片URL
+const processEditDialogS3Images = async (images: any[]) => {
+  try {
+    for (let i = 0; i < images.length; i++) {
+      const img = images[i];
+      if (img.needsUrlGeneration && img.storage === 'binfen_s3') {
+        try {
+          console.log('处理编辑对话框S3图片:', img.path);
+
+          // 调试StorageManager状态
+          console.log('编辑对话框StorageManager调试信息:', {
+            availableStrategies: storageManager.getAvailableStrategies(),
+            defaultStrategy: storageManager.getDefaultStrategy(),
+            requestedStrategy: 'binfen',
+            imagePath: img.path
+          });
+
+          // 尝试获取预签名URL
+          try {
+            const realUrl = await storageManager.getUrl(img.path, 'binfen');
+            console.log('编辑对话框获取S3预签名URL成功:', realUrl);
+
+            // 更新expenseForm中对应的图片URL
+            const formImage = expenseForm.value.images.find(formImg =>
+              formImg.path === img.path || formImg.url === img.url
+            );
+            if (formImage) {
+              formImage.preview = realUrl;
+              formImage.url = realUrl;
+              console.log('编辑对话框更新图片URL成功:', realUrl);
+            }
+          } catch (storageError) {
+            console.warn('编辑对话框StorageManager获取URL失败，使用手动构建:', storageError);
+            // 降级使用手动构建的URL
+            const manualUrl = ExpenseImageAdapter.generateS3Url(img.path);
+            console.log('编辑对话框使用手动构建的S3图片URL:', manualUrl);
+
+            // 更新expenseForm中对应的图片URL
+            const formImage = expenseForm.value.images.find(formImg =>
+              formImg.path === img.path || formImg.url === img.url
+            );
+            if (formImage) {
+              formImage.preview = manualUrl;
+              formImage.url = manualUrl;
+              console.log('编辑对话框更新手动构建URL成功:', manualUrl);
+            }
+          }
+        } catch (error) {
+          console.error('编辑对话框处理S3图片失败:', error);
+        }
+      }
+    }
+  } catch (error) {
+    console.error('编辑对话框处理S3图片异常:', error);
+  }
 };
 
 
@@ -3423,12 +3800,18 @@ const submitQuickExpense = async () => {
     // 上传图片（如果有）
     let imageUrls = [];
     let imagePaths = [];
+    let storageType = 'supabase'; // 默认存储类型
 
     if (quickForm.value.images.length > 0) {
       try {
         const uploadResults = await uploadMultipleImagesToSupabase(quickForm.value.images, user.id);
         imageUrls = uploadResults.map(result => result.url);
         imagePaths = uploadResults.map(result => result.path);
+
+        // 获取存储类型（假设所有图片使用相同的存储类型）
+        if (uploadResults.length > 0 && uploadResults[0].storage_type) {
+          storageType = uploadResults[0].storage_type;
+        }
       } catch (error) {
         showMessage('部分图片上传失败，但记录将继续保存', 'warning');
         console.error('图片上传失败:', error);
@@ -3445,8 +3828,17 @@ const submitQuickExpense = async () => {
       image_url: imageUrls.length > 0 ? imageUrls[0] : null, // 主图片
       image_path: imagePaths.length > 0 ? imagePaths[0] : null, // 主图片路径
       additional_images: imageUrls.length > 1 ? JSON.stringify(imageUrls.slice(1)) : null, // 额外图片
-      additional_image_paths: imagePaths.length > 1 ? JSON.stringify(imagePaths.slice(1)) : null // 额外图片路径
+      additional_image_paths: imagePaths.length > 1 ? JSON.stringify(imagePaths.slice(1)) : null, // 额外图片路径
+      // 新增存储相关字段
+      storage_type: storageType,
+      migration_status: 'completed' // 新上传的图片不需要迁移
     };
+
+    // 如果使用缤纷云S3存储，设置S3路径字段
+    if (storageType === 'binfen_s3') {
+      recordData.s3_image_path = imagePaths.length > 0 ? imagePaths[0] : null;
+      recordData.s3_additional_images = imagePaths.length > 1 ? JSON.stringify(imagePaths.slice(1)) : null;
+    }
 
     const { data, error } = await supabase
       .from('expense_records')
@@ -3500,6 +3892,8 @@ const fetchExpenseRecords = async () => {
 
   try {
     loading.value = true;
+    // 清空图片URL缓存
+    imageUrlCache.value.clear();
     const { data, error } = await supabase
       .from('expense_records')
       .select('*')
@@ -3658,11 +4052,17 @@ const submitForm = async () => {
     const existingImages = expenseForm.value.images.filter(img => !img.file && img.url);
 
     // 上传新图片
+    let storageType = 'supabase'; // 默认存储类型
     if (newImages.length > 0) {
       try {
         const uploadResults = await uploadMultipleImagesToSupabaseWithProgress(newImages, user.id);
         imageUrls.push(...uploadResults.map(result => result.url));
         imagePaths.push(...uploadResults.map(result => result.path));
+
+        // 获取存储类型（假设所有图片使用相同的存储类型）
+        if (uploadResults.length > 0 && uploadResults[0].storage_type) {
+          storageType = uploadResults[0].storage_type;
+        }
       } catch (error) {
         showMessage('部分图片上传失败，但记录将继续保存', 'warning');
         console.error('图片上传失败:', error);
@@ -3674,6 +4074,10 @@ const submitForm = async () => {
       if (img.url) {
         imageUrls.push(img.url);
         imagePaths.push(img.path || '');
+        // 如果有已存在的图片，保持原有的存储类型
+        if (img.storage && !newImages.length) {
+          storageType = img.storage;
+        }
       }
     });
 
@@ -3710,8 +4114,17 @@ const submitForm = async () => {
       image_url: imageUrls.length > 0 ? imageUrls[0] : null, // 主图片
       image_path: imagePaths.length > 0 ? imagePaths[0] : null, // 主图片路径
       additional_images: imageUrls.length > 1 ? JSON.stringify(imageUrls.slice(1)) : null, // 额外图片
-      additional_image_paths: imagePaths.length > 1 ? JSON.stringify(imagePaths.slice(1)) : null // 额外图片路径
+      additional_image_paths: imagePaths.length > 1 ? JSON.stringify(imagePaths.slice(1)) : null, // 额外图片路径
+      // 新增存储相关字段
+      storage_type: storageType,
+      migration_status: 'completed' // 新上传的图片不需要迁移
     };
+
+    // 如果使用缤纷云S3存储，设置S3路径字段
+    if (storageType === 'binfen_s3') {
+      recordData.s3_image_path = imagePaths.length > 0 ? imagePaths[0] : null;
+      recordData.s3_additional_images = imagePaths.length > 1 ? JSON.stringify(imagePaths.slice(1)) : null;
+    }
 
     let result;
     if (isEditing.value && editingRecord.value) {
@@ -3755,33 +4168,50 @@ const openEditDialog = (record: any) => {
   isEditing.value = true;
   editingRecord.value = record;
 
-  // 处理多图片数据
-  const images = [];
+  // 使用ExpenseImageAdapter处理图片数据
+  let images = [];
+  try {
+    const adapterImages = ExpenseImageAdapter.getImages(record);
+    images = adapterImages.map(img => ({
+      preview: img.url,
+      url: img.url,
+      path: img.path,
+      storage: img.storage,
+      migrated: img.migrated,
+      needsUrlGeneration: img.needsUrlGeneration
+    }));
 
-  // 添加主图片
-  if (record.image_url) {
-    images.push({
-      preview: record.image_url,
-      url: record.image_url,
-      path: record.image_path
-    });
-  }
+    // 异步处理S3图片URL
+    processEditDialogS3Images(images);
+  } catch (error) {
+    console.error('使用适配器获取图片失败，降级到原有逻辑:', error);
 
-  // 添加额外图片
-  if (record.additional_images) {
-    try {
-      const additionalUrls = JSON.parse(record.additional_images);
-      const additionalPaths = record.additional_image_paths ? JSON.parse(record.additional_image_paths) : [];
-
-      additionalUrls.forEach((url: string, index: number) => {
-        images.push({
-          preview: url,
-          url: url,
-          path: additionalPaths[index] || ''
-        });
+    // 降级到原有逻辑
+    // 添加主图片
+    if (record.image_url) {
+      images.push({
+        preview: record.image_url,
+        url: record.image_url,
+        path: record.image_path
       });
-    } catch (error) {
-      console.error('解析额外图片数据失败:', error);
+    }
+
+    // 添加额外图片
+    if (record.additional_images) {
+      try {
+        const additionalUrls = JSON.parse(record.additional_images);
+        const additionalPaths = record.additional_image_paths ? JSON.parse(record.additional_image_paths) : [];
+
+        additionalUrls.forEach((url: string, index: number) => {
+          images.push({
+            preview: url,
+            url: url,
+            path: additionalPaths[index] || ''
+          });
+        });
+      } catch (error) {
+        console.error('解析额外图片数据失败:', error);
+      }
     }
   }
 
