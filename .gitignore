@@ -1,0 +1,32 @@
+# Reference code (read-only, not tracked)
+reference/
+
+# 参考素材 (read-only, not tracked)
+参考/
+
+# Old frontend (locked directory, can be removed manually)
+hay-pet-front/
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# IDE
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.sw?
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Temp
+tmp/
+temp/
