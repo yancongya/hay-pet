@@ -71,6 +71,11 @@ function handleDeletePet(pet: Pet) {
 
 function handlePetSaved(pet: Pet) {
   petStore.refreshPets()
+  // 创建宠物后跳转到档案页
+  if (dialogMode.value === 'create' && pet) {
+    petStore.setActivePet(pet.id)
+    router.push('/profile')
+  }
 }
 
 function handleLogout() {

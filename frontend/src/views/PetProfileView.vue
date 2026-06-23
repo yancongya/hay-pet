@@ -1,21 +1,49 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { usePetStore } from '@/stores/pet'
-import { MOCK_PET_PROFILES, PERSONALITY_TAGS, HABIT_TAGS, type PetProfile } from '@/mock/data'
+import { MOCK_PET_PROFILES, type PetProfile } from '@/mock/data'
 import {
   EditOutlined,
+  CameraOutlined,
+  PlusOutlined,
+  CloseOutlined,
+  CheckOutlined,
   ManOutlined,
   WomanOutlined,
 } from '@ant-design/icons-vue'
 import { message } from 'ant-design-vue'
-import PetEditDialog from '@/components/pet/PetEditDialog.vue'
-import type { Pet } from '@/api/pets'
 
 const petStore = usePetStore()
 const currentPet = computed(() => petStore.currentPet)
 
-// 宠物编辑弹窗
-const showEditDialog = ref(false)
+// 编辑模式
+const isEditing = ref(false)
+
+// 编辑表单
+const editForm = ref({
+  name: '',
+  type: '',
+  species: '',
+  gender: 'unknown' as 'male' | 'female' | 'unknown',
+  birth_date: '',
+  notes: '',
+})
+
+// 标签数据
+const tags = ref<string[]>([])
+const showTagInput = ref(false)
+const newTagValue = ref('')
+
+// 宠物类型选项
+const petTypes = [
+  { value: 'cat', label: '猫', emoji: '🐱' },
+  { value: 'dog', label: '狗', emoji: '🐶' },
+  { value: 'bird', label: '鸟', emoji: '🐦' },
+  { value: 'fish', label: '鱼', emoji: '🐟' },
+  { value: 'rabbit', label: '兔', emoji: '🐰' },
+  { value: 'hamster', label: '仓鼠', emoji: '🐹' },
+  { value: 'other', label: '其他', emoji: '🐾' },
+]
 
 // 当前宠物的档案数据
 const profile = computed<PetProfile>(() => {
@@ -29,6 +57,12 @@ const profile = computed<PetProfile>(() => {
     contract_date: '',
   }
 })
+
+// 初始化标签（合并性格和习惯）
+watch(() => petStore.activePetId, () => {
+  const p = profile.value
+  tags.value = [...new Set([...p.personality_tags, ...p.habit_tags])]
+}, { immediate: true })
 
 // 计算年龄
 const age = computed(() => {
@@ -66,38 +100,86 @@ const zodiac = computed(() => {
   return signs[month - (day < dates[month - 1] ? 1 : 0)] || ''
 })
 
-// 宠物类型 emoji
 function getPetEmoji(type: string) {
-  const emojis: Record<string, string> = { cat: '🐱', dog: '🐶', bird: '🐦', fish: '🐟', rabbit: '🐰', hamster: '🐹', other: '🐾' }
-  return emojis[type] || '🐾'
+  return petTypes.find(t => t.value === type)?.emoji || '🐾'
 }
 
-// 打开编辑弹窗
-function handleEdit() {
-  showEditDialog.value = true
+// 进入编辑模式
+function startEdit() {
+  if (!currentPet.value) return
+  editForm.value = {
+    name: currentPet.value.name,
+    type: currentPet.value.type,
+    species: currentPet.value.species || '',
+    gender: currentPet.value.gender || 'unknown',
+    birth_date: currentPet.value.birth_date || '',
+    notes: currentPet.value.notes || '',
+  }
+  isEditing.value = true
 }
 
-// 保存成功后刷新
-function handleSaved(pet: Pet) {
-  petStore.refreshPets()
-  message.success('宠物信息已更新')
+// 取消编辑
+function cancelEdit() {
+  isEditing.value = false
 }
 
-// 标签管理
-const showTagModal = ref(false)
-const tagType = ref<'personality' | 'habit'>('personality')
-const selectedTags = ref<string[]>([])
-
-function openTagModal(type: 'personality' | 'habit') {
-  tagType.value = type
-  selectedTags.value = type === 'personality' ? [...profile.value.personality_tags] : [...profile.value.habit_tags]
-  showTagModal.value = true
+// 保存编辑
+async function saveEdit() {
+  if (!editForm.value.name.trim()) {
+    message.error('请输入宠物名称')
+    return
+  }
+  await petStore.updatePet(currentPet.value!.id, editForm.value)
+  isEditing.value = false
+  message.success('已保存')
 }
 
-function saveTags() {
-  // TODO: 保存到 store/API
-  message.success('标签已更新')
-  showTagModal.value = false
+// 标签操作
+function addTag() {
+  const tag = newTagValue.value.trim()
+  if (!tag) return
+  if (tags.value.includes(tag)) {
+    message.warning('标签已存在')
+    return
+  }
+  tags.value.push(tag)
+  newTagValue.value = ''
+  showTagInput.value = false
+  // TODO: 保存到后端
+}
+
+function removeTag(tag: string) {
+  tags.value = tags.value.filter(t => t !== tag)
+  // TODO: 保存到后端
+}
+
+// 头像上传
+function handleAvatarClick() {
+  // TODO: 打开文件选择器
+  message.info('头像上传功能开发中')
+}
+
+// 健康信息编辑
+const showHealthEdit = ref(false)
+const healthForm = ref({
+  neutered: null as boolean | null,
+  allergies: '',
+  medical_history: '',
+})
+
+function startHealthEdit() {
+  healthForm.value = {
+    neutered: profile.value.neutered,
+    allergies: profile.value.allergies,
+    medical_history: profile.value.medical_history,
+  }
+  showHealthEdit.value = true
+}
+
+function saveHealth() {
+  // TODO: 保存到后端
+  showHealthEdit.value = false
+  message.success('健康信息已更新')
 }
 </script>
 
@@ -105,16 +187,16 @@ function saveTags() {
   <div class="pet-profile" v-if="currentPet">
     <!-- 头像区域 -->
     <div class="avatar-section">
-      <div class="avatar-wrapper">
+      <div class="avatar-wrapper" @click="handleAvatarClick">
         <div class="avatar">
           <span class="emoji">{{ getPetEmoji(currentPet.type) }}</span>
+        </div>
+        <div class="avatar-overlay">
+          <CameraOutlined />
         </div>
       </div>
       <h1 class="pet-name">{{ currentPet.name }}</h1>
       <p class="pet-species">{{ currentPet.species || currentPet.type }}</p>
-      <a-button type="primary" size="small" @click="handleEdit">
-        <EditOutlined /> 编辑资料
-      </a-button>
     </div>
 
     <!-- 统计卡片 -->
@@ -143,20 +225,31 @@ function saveTags() {
     </div>
 
     <!-- 基本信息 -->
-    <a-card title="基本信息" class="section-card">
-      <template #extra>
-        <a-button type="link" size="small" @click="handleEdit">
-          <EditOutlined /> 编辑
-        </a-button>
+    <a-card class="section-card">
+      <template #title>
+        <div class="card-title">
+          <span>基本信息</span>
+          <a-button v-if="!isEditing" type="link" size="small" @click="startEdit">
+            <EditOutlined /> 编辑
+          </a-button>
+          <div v-else class="edit-actions">
+            <a-button size="small" @click="cancelEdit">取消</a-button>
+            <a-button type="primary" size="small" @click="saveEdit">
+              <CheckOutlined /> 保存
+            </a-button>
+          </div>
+        </div>
       </template>
-      <div class="info-grid">
+
+      <!-- 显示模式 -->
+      <div v-if="!isEditing" class="info-grid">
         <div class="info-item">
           <span class="info-label">昵称</span>
           <span class="info-value">{{ currentPet.name }}</span>
         </div>
         <div class="info-item">
           <span class="info-label">类型</span>
-          <span class="info-value">{{ currentPet.type === 'cat' ? '猫' : currentPet.type === 'dog' ? '狗' : currentPet.type }}</span>
+          <span class="info-value">{{ getPetEmoji(currentPet.type) }} {{ petTypes.find(t => t.value === currentPet.type)?.label || currentPet.type }}</span>
         </div>
         <div class="info-item">
           <span class="info-label">品种</span>
@@ -177,15 +270,91 @@ function saveTags() {
           <span class="info-value">{{ currentPet.birth_date || '未填写' }}</span>
         </div>
         <div class="info-item">
-          <span class="info-label">饲养开始日期</span>
-          <span class="info-value">{{ profile.contract_date || '未填写' }}</span>
+          <span class="info-label">备注</span>
+          <span class="info-value">{{ currentPet.notes || '无' }}</span>
+        </div>
+      </div>
+
+      <!-- 编辑模式 -->
+      <a-form v-else layout="vertical" class="edit-form">
+        <a-form-item label="昵称" required>
+          <a-input v-model:value="editForm.name" placeholder="请输入宠物名称" />
+        </a-form-item>
+        <a-form-item label="类型">
+          <a-select v-model:value="editForm.type">
+            <a-select-option v-for="t in petTypes" :key="t.value" :value="t.value">
+              {{ t.emoji }} {{ t.label }}
+            </a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item label="品种">
+          <a-input v-model:value="editForm.species" placeholder="如：英短蓝猫" />
+        </a-form-item>
+        <a-form-item label="性别">
+          <a-radio-group v-model:value="editForm.gender">
+            <a-radio-button value="male">公</a-radio-button>
+            <a-radio-button value="female">母</a-radio-button>
+            <a-radio-button value="unknown">未知</a-radio-button>
+          </a-radio-group>
+        </a-form-item>
+        <a-form-item label="出生日期">
+          <a-date-picker v-model:value="editForm.birth_date" style="width: 100%" format="YYYY-MM-DD" value-format="YYYY-MM-DD" />
+        </a-form-item>
+        <a-form-item label="备注">
+          <a-textarea v-model:value="editForm.notes" :auto-size="{ minRows: 2, maxRows: 4 }" />
+        </a-form-item>
+      </a-form>
+    </a-card>
+
+    <!-- 标签 -->
+    <a-card title="标签" class="section-card">
+      <div class="tags-section">
+        <div class="tags-list">
+          <a-tag
+            v-for="tag in tags"
+            :key="tag"
+            closable
+            color="blue"
+            @close="removeTag(tag)"
+          >
+            {{ tag }}
+          </a-tag>
+          <div v-if="showTagInput" class="tag-input-wrapper">
+            <a-input
+              v-model:value="newTagValue"
+              size="small"
+              placeholder="新标签"
+              @press-enter="addTag"
+              @blur="addTag"
+              style="width: 100px"
+            />
+          </div>
+          <a-tag v-else class="add-tag" @click="showTagInput = true">
+            <PlusOutlined /> 添加标签
+          </a-tag>
         </div>
       </div>
     </a-card>
 
     <!-- 健康信息 -->
-    <a-card title="健康信息" class="section-card">
-      <div class="info-grid">
+    <a-card class="section-card">
+      <template #title>
+        <div class="card-title">
+          <span>健康信息</span>
+          <a-button v-if="!showHealthEdit" type="link" size="small" @click="startHealthEdit">
+            <EditOutlined /> 编辑
+          </a-button>
+          <div v-else class="edit-actions">
+            <a-button size="small" @click="showHealthEdit = false">取消</a-button>
+            <a-button type="primary" size="small" @click="saveHealth">
+              <CheckOutlined /> 保存
+            </a-button>
+          </div>
+        </div>
+      </template>
+
+      <!-- 显示模式 -->
+      <div v-if="!showHealthEdit" class="info-grid">
         <div class="info-item">
           <span class="info-label">绝育状态</span>
           <div class="info-value">
@@ -203,64 +372,29 @@ function saveTags() {
           <span class="info-value">{{ profile.medical_history || '无' }}</span>
         </div>
       </div>
+
+      <!-- 编辑模式 -->
+      <a-form v-else layout="vertical" class="edit-form">
+        <a-form-item label="绝育状态">
+          <a-radio-group v-model:value="healthForm.neutered">
+            <a-radio-button :value="true">已绝育</a-radio-button>
+            <a-radio-button :value="false">未绝育</a-radio-button>
+            <a-radio-button :value="null">未知</a-radio-button>
+          </a-radio-group>
+        </a-form-item>
+        <a-form-item label="过敏信息">
+          <a-input v-model:value="healthForm.allergies" placeholder="如：对鸡肉过敏" />
+        </a-form-item>
+        <a-form-item label="病史">
+          <a-textarea v-model:value="healthForm.medical_history" :auto-size="{ minRows: 2, maxRows: 4 }" placeholder="记录重要病史" />
+        </a-form-item>
+      </a-form>
     </a-card>
-
-    <!-- 性格标签 -->
-    <a-card title="性格标签" class="section-card">
-      <div class="tags-section">
-        <div class="tags-list">
-          <a-tag v-for="tag in profile.personality_tags" :key="tag" color="blue">{{ tag }}</a-tag>
-          <a-tag class="add-tag" @click="openTagModal('personality')">
-            <EditOutlined /> 编辑
-          </a-tag>
-        </div>
-      </div>
-    </a-card>
-
-    <!-- 习惯标签 -->
-    <a-card title="习惯标签" class="section-card">
-      <div class="tags-section">
-        <div class="tags-list">
-          <a-tag v-for="tag in profile.habit_tags" :key="tag" color="green">{{ tag }}</a-tag>
-          <a-tag class="add-tag" @click="openTagModal('habit')">
-            <EditOutlined /> 编辑
-          </a-tag>
-        </div>
-      </div>
-    </a-card>
-
-    <!-- 备注 -->
-    <a-card title="备注" class="section-card">
-      <a-textarea
-        :value="currentPet.notes || ''"
-        placeholder="添加备注..."
-        :autoSize="{ minRows: 3, maxRows: 6 }"
-      />
-    </a-card>
-
-    <!-- 标签编辑弹窗 -->
-    <a-modal v-model:open="showTagModal" :title="tagType === 'personality' ? '编辑性格标签' : '编辑习惯标签'" @ok="saveTags">
-      <a-checkbox-group v-model:value="selectedTags" style="width: 100%">
-        <div style="display: flex; flex-wrap: wrap; gap: 8px;">
-          <a-checkbox v-for="tag in (tagType === 'personality' ? PERSONALITY_TAGS : HABIT_TAGS)" :key="tag" :value="tag">
-            {{ tag }}
-          </a-checkbox>
-        </div>
-      </a-checkbox-group>
-    </a-modal>
-
-    <!-- 宠物编辑弹窗 -->
-    <PetEditDialog
-      v-model:visible="showEditDialog"
-      mode="edit"
-      :pet="currentPet"
-      @saved="handleSaved"
-    />
   </div>
 
   <!-- 未选择宠物 -->
   <div v-else class="empty-state">
-    <a-empty description="请先选择一只宠物" />
+    <a-empty description="请先在设置中添加一只宠物" />
   </div>
 </template>
 
@@ -284,6 +418,8 @@ function saveTags() {
 }
 
 .avatar-wrapper {
+  position: relative;
+  cursor: pointer;
   margin-bottom: var(--space-md);
 }
 
@@ -302,6 +438,24 @@ function saveTags() {
   font-size: 56px;
 }
 
+.avatar-overlay {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-full);
+  background: rgba(0, 0, 0, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity var(--duration-normal);
+  color: #fff;
+  font-size: 24px;
+}
+
+.avatar-wrapper:hover .avatar-overlay {
+  opacity: 1;
+}
+
 .pet-name {
   font-size: var(--font-size-xl);
   font-weight: 700;
@@ -312,7 +466,7 @@ function saveTags() {
 .pet-species {
   font-size: var(--font-size-sm);
   color: var(--color-text-secondary);
-  margin: 0 0 var(--space-md) 0;
+  margin: 0;
 }
 
 /* 统计卡片 */
@@ -357,6 +511,18 @@ function saveTags() {
   border-radius: var(--radius-md);
 }
 
+.card-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.edit-actions {
+  display: flex;
+  gap: var(--space-sm);
+}
+
 .info-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -383,6 +549,11 @@ function saveTags() {
   color: var(--color-text);
 }
 
+/* 编辑表单 */
+.edit-form {
+  margin-top: var(--space-sm);
+}
+
 /* 标签区域 */
 .tags-section {
   display: flex;
@@ -394,6 +565,11 @@ function saveTags() {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-sm);
+  align-items: center;
+}
+
+.tag-input-wrapper {
+  display: inline-flex;
 }
 
 .add-tag {
