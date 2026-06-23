@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
 import { useSettingsStore } from '@/stores/settings'
 import { useAuthStore } from '@/stores/auth'
 import { usePetStore } from '@/stores/pet'
@@ -8,23 +7,16 @@ import { message, Modal } from 'ant-design-vue'
 import {
   LogoutOutlined,
   PlusOutlined,
-  EditOutlined,
   DeleteOutlined,
   ManOutlined,
   WomanOutlined,
+  RightOutlined,
 } from '@ant-design/icons-vue'
-import PetEditDialog from '@/components/pet/PetEditDialog.vue'
-import type { Pet } from '@/api/pets'
 
 const settingsStore = useSettingsStore()
 const authStore = useAuthStore()
 const petStore = usePetStore()
 const router = useRouter()
-
-// 宠物编辑弹窗
-const showPetDialog = ref(false)
-const dialogMode = ref<'create' | 'edit'>('create')
-const editingPet = ref<Pet | null>(null)
 
 function getPetEmoji(type: string) {
   const emojis: Record<string, string> = { cat: '🐱', dog: '🐶', bird: '🐦', fish: '🐟', rabbit: '🐰', hamster: '🐹', other: '🐾' }
@@ -43,19 +35,33 @@ function getAge(birthDate?: string) {
   return null
 }
 
-function handleAddPet() {
-  dialogMode.value = 'create'
-  editingPet.value = null
-  showPetDialog.value = true
+// 添加宠物 - 创建空宠物后跳转到档案页
+async function handleAddPet() {
+  const newPet = await petStore.addPet({
+    name: '新宠物',
+    type: 'cat',
+    species: '',
+    gender: 'unknown',
+    birth_date: '',
+    notes: '',
+    avatar_url: '',
+  })
+  if (newPet) {
+    petStore.setActivePet(newPet.id)
+    router.push('/profile')
+    message.success('请在档案页完善宠物信息')
+  }
 }
 
-function handleEditPet(pet: Pet) {
-  dialogMode.value = 'edit'
-  editingPet.value = pet
-  showPetDialog.value = true
+// 点击宠物 - 跳转到档案页
+function handlePetClick(petId: string) {
+  petStore.setActivePet(petId)
+  router.push('/profile')
 }
 
-function handleDeletePet(pet: Pet) {
+// 删除宠物
+function handleDeletePet(pet: any, event: Event) {
+  event.stopPropagation()
   Modal.confirm({
     title: '确认删除',
     content: `确定要删除 ${pet.name} 吗？删除后无法恢复。`,
@@ -67,15 +73,6 @@ function handleDeletePet(pet: Pet) {
       message.success('已删除')
     },
   })
-}
-
-function handlePetSaved(pet: Pet) {
-  petStore.refreshPets()
-  // 创建宠物后跳转到档案页
-  if (dialogMode.value === 'create' && pet) {
-    petStore.setActivePet(pet.id)
-    router.push('/profile')
-  }
 }
 
 function handleLogout() {
@@ -126,7 +123,7 @@ function handleLogout() {
           :key="pet.id"
           class="pet-item"
           :class="{ active: pet.id === petStore.activePetId }"
-          @click="petStore.setActivePet(pet.id)"
+          @click="handlePetClick(pet.id)"
         >
           <div class="pet-avatar">
             <span class="emoji">{{ getPetEmoji(pet.type) }}</span>
@@ -143,10 +140,8 @@ function handleLogout() {
             </p>
           </div>
           <div class="pet-actions">
-            <a-button type="text" size="small" @click.stop="handleEditPet(pet)">
-              <EditOutlined />
-            </a-button>
-            <a-button type="text" size="small" danger @click.stop="handleDeletePet(pet)">
+            <RightOutlined class="arrow-icon" />
+            <a-button type="text" size="small" danger @click="(e) => handleDeletePet(pet, e)">
               <DeleteOutlined />
             </a-button>
           </div>
@@ -166,14 +161,6 @@ function handleLogout() {
         <LogoutOutlined /> 退出登录
       </a-button>
     </a-card>
-
-    <!-- 宠物编辑弹窗 -->
-    <PetEditDialog
-      v-model:visible="showPetDialog"
-      :mode="dialogMode"
-      :pet="editingPet"
-      @saved="handlePetSaved"
-    />
   </div>
 </template>
 
@@ -271,6 +258,12 @@ function handleLogout() {
 
 .pet-actions {
   display: flex;
-  gap: var(--space-xs);
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.arrow-icon {
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-sm);
 }
 </style>
