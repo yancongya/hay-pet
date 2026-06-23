@@ -1,57 +1,154 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { usePetStore } from '@/stores/pet'
-import {
-  UserOutlined,
-  LineChartOutlined,
-  CalendarOutlined,
-  DollarOutlined,
-  BellOutlined,
-  PictureOutlined,
-} from '@ant-design/icons-vue'
+import { PlusOutlined } from '@ant-design/icons-vue'
+import { ref } from 'vue'
 
 const router = useRouter()
 const petStore = usePetStore()
+const showAddModal = ref(false)
 
-onMounted(() => {
-  petStore.fetchPets()
-})
+function getPetEmoji(type: string) {
+  const emojis: Record<string, string> = {
+    cat: '🐱', dog: '🐶', bird: '🐦', fish: '🐟',
+    rabbit: '🐰', hamster: '🐹', other: '🐾'
+  }
+  return emojis[type] || '🐾'
+}
 
-const quickLinks = [
-  { title: '宠物档案', icon: UserOutlined, path: '/pets', color: '#1677ff' },
-  { title: '体重追踪', icon: LineChartOutlined, path: '/weight', color: '#52c41a' },
-  { title: '健康事件', icon: CalendarOutlined, path: '/events', color: '#faad14' },
-  { title: '花费记录', icon: DollarOutlined, path: '/expenses', color: '#ff4d4f' },
-  { title: '提醒事项', icon: BellOutlined, path: '/reminders', color: '#722ed1' },
-  { title: '照片相册', icon: PictureOutlined, path: '/photos', color: '#13c2c2' },
-]
+function selectPet(id: string) {
+  petStore.setCurrentPet(id)
+  router.push(`/pet/${id}`)
+}
 </script>
 
 <template>
-  <div>
-    <a-page-header title="首页" sub-title="欢迎使用 Hay!Pet 宠物管理平台" />
+  <div class="home">
+    <div class="welcome">
+      <div class="welcome-content">
+        <span class="welcome-icon">🐾</span>
+        <h1>欢迎使用 Hay!Pet</h1>
+        <p>选择一只宠物开始，或添加一只新宠物</p>
+      </div>
+    </div>
 
-    <a-row :gutter="[16, 16]">
-      <a-col :span="24">
-        <a-card>
-          <a-statistic title="我的宠物" :value="petStore.pets.length" suffix="只" />
-          <template #extra>
-            <a-button type="primary" @click="router.push('/pets')">
-              管理宠物
-            </a-button>
-          </template>
-        </a-card>
-      </a-col>
-    </a-row>
+    <div class="pet-grid" v-if="petStore.hasPets">
+      <div
+        v-for="pet in petStore.pets"
+        :key="pet.id"
+        class="pet-card"
+        @click="selectPet(pet.id)"
+      >
+        <span class="pet-emoji">{{ getPetEmoji(pet.type) }}</span>
+        <h3>{{ pet.name }}</h3>
+        <p>{{ pet.species || pet.type }}</p>
+      </div>
 
-    <a-row :gutter="[16, 16]" style="margin-top: 16px">
-      <a-col v-for="link in quickLinks" :key="link.path" :xs="12" :sm="8" :md="4">
-        <a-card hoverable @click="router.push(link.path)" style="text-align: center">
-          <component :is="link.icon" :style="{ fontSize: '32px', color: link.color }" />
-          <p style="margin-top: 8px; margin-bottom: 0">{{ link.title }}</p>
-        </a-card>
-      </a-col>
-    </a-row>
+      <div class="pet-card add-card" @click="showAddModal = true">
+        <PlusOutlined style="font-size: 32px; color: #d6d3d1" />
+        <h3>添加宠物</h3>
+      </div>
+    </div>
+
+    <div v-else class="empty-state">
+      <a-button type="primary" size="large" @click="showAddModal = true">
+        <PlusOutlined /> 添加第一只宠物
+      </a-button>
+    </div>
   </div>
 </template>
+
+<style scoped>
+.home {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 24px;
+}
+
+.welcome {
+  text-align: center;
+  margin-bottom: 48px;
+}
+
+.welcome-icon {
+  font-size: 64px;
+  display: block;
+  margin-bottom: 24px;
+}
+
+.welcome h1 {
+  font-size: 32px;
+  font-weight: 700;
+  color: #1c1917;
+  margin: 0 0 8px 0;
+}
+
+.welcome p {
+  font-size: 16px;
+  color: #78716c;
+  margin: 0;
+}
+
+.pet-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 16px;
+  max-width: 800px;
+  width: 100%;
+}
+
+.pet-card {
+  background: #fff;
+  border-radius: 16px;
+  padding: 24px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border: 1px solid #f0f0f0;
+}
+
+.pet-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+}
+
+.pet-card .pet-emoji {
+  font-size: 48px;
+  display: block;
+  margin-bottom: 12px;
+}
+
+.pet-card h3 {
+  font-size: 18px;
+  font-weight: 600;
+  color: #1c1917;
+  margin: 0 0 4px 0;
+}
+
+.pet-card p {
+  font-size: 14px;
+  color: #78716c;
+  margin: 0;
+}
+
+.add-card {
+  border: 2px dashed #e7e5e4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 160px;
+}
+
+.add-card:hover {
+  border-color: #f59e0b;
+  background: #fffbeb;
+}
+
+.empty-state {
+  margin-top: 32px;
+}
+</style>
