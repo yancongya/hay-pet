@@ -1,13 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { usePetStore } from '@/stores/pet'
 import {
   PlusOutlined,
-  LineChartOutlined,
-  CalendarOutlined,
-  DollarOutlined,
-  BellOutlined,
   ArrowUpOutlined,
   ArrowDownOutlined,
 } from '@ant-design/icons-vue'
@@ -21,23 +17,55 @@ function getPetEmoji(type: string) {
   return emojis[type] || '🐾'
 }
 
-// Mock 数据
-const stats = [
-  { label: '体重', value: '4.2 kg', change: '+0.2', up: true, color: '#10b981' },
-  { label: '本月事件', value: '3 件', color: '#3b82f6' },
-  { label: '本月花费', value: '¥520', color: '#8b5cf6' },
-  { label: '待办提醒', value: '2 条', color: '#f59e0b' },
-]
+// 按宠物 ID 返回不同的 Mock 数据
+const petMockData: Record<string, any> = {
+  'pet-001': {
+    weight: '4.2 kg', weightChange: '+0.2', weightUp: true,
+    events: 3, expenses: 520, reminders: 2,
+    recentEvents: [
+      { id: '1', title: '狂犬疫苗', date: '2024-01-10' },
+      { id: '2', title: '年度体检', date: '2024-01-05' },
+    ],
+    upcomingReminders: [
+      { id: '1', title: '驱虫', date: '2024-01-20', priority: 'high' },
+      { id: '2', title: '洗澡', date: '2024-01-25', priority: 'medium' },
+    ],
+  },
+  'pet-002': {
+    weight: '28.5 kg', weightChange: '+1.0', weightUp: true,
+    events: 5, expenses: 880, reminders: 3,
+    recentEvents: [
+      { id: '1', title: '细小疫苗', date: '2024-01-12' },
+      { id: '2', title: '洗牙', date: '2024-01-08' },
+    ],
+    upcomingReminders: [
+      { id: '1', title: '打疫苗', date: '2024-01-22', priority: 'high' },
+      { id: '2', title: '修毛', date: '2024-01-28', priority: 'low' },
+    ],
+  },
+  'pet-003': {
+    weight: '3.8 kg', weightChange: '-0.1', weightUp: false,
+    events: 2, expenses: 350, reminders: 1,
+    recentEvents: [
+      { id: '1', title: '绝育手术', date: '2024-01-15' },
+    ],
+    upcomingReminders: [
+      { id: '1', title: '复查', date: '2024-01-30', priority: 'high' },
+    ],
+  },
+}
 
-const recentEvents = [
-  { id: '1', title: '狂犬疫苗', date: '2024-01-10', type: 'vaccination' },
-  { id: '2', title: '年度体检', date: '2024-01-05', type: 'checkup' },
-]
+// 当前宠物的 Mock 数据
+const mockData = computed(() => {
+  return petMockData[currentPet.value?.id || ''] || petMockData['pet-001']
+})
 
-const upcomingReminders = [
-  { id: '1', title: '驱虫', date: '2024-01-20', priority: 'high' },
-  { id: '2', title: '洗澡', date: '2024-01-25', priority: 'medium' },
-]
+const stats = computed(() => [
+  { label: '体重', value: mockData.value.weight, change: mockData.value.weightChange, up: mockData.value.weightUp, color: '#10b981' },
+  { label: '本月事件', value: `${mockData.value.events} 件`, color: '#3b82f6' },
+  { label: '本月花费', value: `¥${mockData.value.expenses}`, color: '#8b5cf6' },
+  { label: '待办提醒', value: `${mockData.value.reminders} 条`, color: '#f59e0b' },
+])
 </script>
 
 <template>
@@ -101,7 +129,7 @@ const upcomingReminders = [
       </div>
       <a-card>
         <div class="event-list">
-          <div v-for="event in recentEvents" :key="event.id" class="event-item">
+          <div v-for="event in mockData.recentEvents" :key="event.id" class="event-item">
             <span class="event-date">{{ event.date }}</span>
             <span class="event-title">{{ event.title }}</span>
           </div>
@@ -117,7 +145,7 @@ const upcomingReminders = [
       </div>
       <a-card>
         <div class="reminder-list">
-          <div v-for="reminder in upcomingReminders" :key="reminder.id" class="reminder-item">
+          <div v-for="reminder in mockData.upcomingReminders" :key="reminder.id" class="reminder-item">
             <div class="reminder-dot" :class="reminder.priority"></div>
             <span class="reminder-title">{{ reminder.title }}</span>
             <span class="reminder-date">{{ reminder.date }}</span>
@@ -298,6 +326,10 @@ const upcomingReminders = [
 
 .reminder-dot.medium {
   background: #f59e0b;
+}
+
+.reminder-dot.low {
+  background: #10b981;
 }
 
 .reminder-title {

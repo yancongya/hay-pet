@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import { petsApi, type Pet, type CreatePetRequest, type UpdatePetRequest } from '@/api/pets'
+import type { Pet } from '@/api/pets'
 
 // 开发模式：使用模拟数据
 const DEV_MODE = true
@@ -46,121 +46,94 @@ const MOCK_PETS: Pet[] = [
 
 export const usePetStore = defineStore('pet', () => {
   const pets = ref<Pet[]>(DEV_MODE ? MOCK_PETS : [])
-  const currentPetId = ref<string | null>(DEV_MODE ? MOCK_PETS[0]?.id : null)
+  const activePetId = ref<string | null>(
+    localStorage.getItem('activePetId') || (DEV_MODE ? MOCK_PETS[0]?.id : null)
+  )
   const loading = ref(false)
   const error = ref<string | null>(null)
 
+  // 当前宠物 (派生值，类似 BeeCount 的 currentLedger)
   const currentPet = computed(() =>
-    pets.value.find((p) => p.id === currentPetId.value)
+    pets.value.find((p) => p.id === activePetId.value) || null
   )
 
+  // 是否有宠物
   const hasPets = computed(() => pets.value.length > 0)
 
-  async function fetchPets() {
+  // 切换宠物 (类似 BeeCount 的 setActiveLedgerId)
+  function setActivePet(id: string) {
+    activePetId.value = id
+    localStorage.setItem('activePetId', id)
+  }
+
+  // 刷新宠物列表 (类似 BeeCount 的 refreshLedgers)
+  async function refreshPets() {
     if (DEV_MODE) return
     loading.value = true
     try {
-      const data = await petsApi.list()
-      pets.value = data
-      if (!currentPetId.value && data.length > 0) {
-        currentPetId.value = data[0].id
-      }
+      // TODO: 调用 API 获取宠物列表
+      // const data = await petsApi.list()
+      // pets.value = data
     } catch (err: any) {
-      error.value = err.response?.data?.detail || '获取宠物列表失败'
+      error.value = err.message || '获取宠物列表失败'
     } finally {
       loading.value = false
     }
   }
 
-  async function addPet(pet: CreatePetRequest) {
+  async function addPet(pet: Omit<Pet, 'id' | 'created_at' | 'updated_at'>) {
     if (DEV_MODE) {
       const newPet: Pet = {
         id: `pet-${Date.now()}`,
         ...pet,
-        gender: pet.gender || 'unknown',
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       }
       pets.value.push(newPet)
-      if (!currentPetId.value) {
-        currentPetId.value = newPet.id
+      if (!activePetId.value) {
+        setActivePet(newPet.id)
       }
       return newPet
     }
-    loading.value = true
-    try {
-      const data = await petsApi.create(pet)
-      pets.value.push(data)
-      if (!currentPetId.value) {
-        currentPetId.value = data.id
-      }
-      return data
-    } catch (err: any) {
-      error.value = err.response?.data?.detail || '创建宠物失败'
-      throw err
-    } finally {
-      loading.value = false
-    }
+    // TODO: 调用 API 创建宠物
+    return null
   }
 
-  async function updatePet(id: string, pet: UpdatePetRequest) {
+  async function updatePet(id: string, data: Partial<Pet>) {
     if (DEV_MODE) {
       const index = pets.value.findIndex((p) => p.id === id)
       if (index !== -1) {
-        pets.value[index] = { ...pets.value[index], ...pet, updated_at: new Date().toISOString() }
+        pets.value[index] = { ...pets.value[index], ...data, updated_at: new Date().toISOString() }
         return pets.value[index]
       }
       return null
     }
-    loading.value = true
-    try {
-      const data = await petsApi.update(id, pet)
-      const index = pets.value.findIndex((p) => p.id === id)
-      if (index !== -1) {
-        pets.value[index] = { ...pets.value[index], ...data }
-      }
-      return data
-    } catch (err: any) {
-      error.value = err.response?.data?.detail || '更新宠物失败'
-      throw err
-    } finally {
-      loading.value = false
-    }
+    // TODO: 调用 API 更新宠物
+    return null
   }
 
   async function deletePet(id: string) {
     if (DEV_MODE) {
       pets.value = pets.value.filter((p) => p.id !== id)
-      if (currentPetId.value === id) {
-        currentPetId.value = pets.value[0]?.id || null
+      if (activePetId.value === id) {
+        setActivePet(pets.value[0]?.id || '')
       }
       return
     }
-    loading.value = true
-    try {
-      await petsApi.delete(id)
-      pets.value = pets.value.filter((p) => p.id !== id)
-      if (currentPetId.value === id) {
-        currentPetId.value = pets.value[0]?.id || null
-      }
-    } catch (err: any) {
-      error.value = err.response?.data?.detail || '删除宠物失败'
-      throw err
-    } finally {
-      loading.value = false
-    }
-  }
-
-  function setCurrentPet(id: string) {
-    currentPetId.value = id
-  }
-
-  function clearError() {
-    error.value = null
+    // TODO: 调用 API 删除宠物
   }
 
   return {
-    pets, currentPetId, currentPet, hasPets, loading, error,
-    fetchPets, addPet, updatePet, deletePet, setCurrentPet, clearError,
+    pets,
+    activePetId,
+    currentPet,
+    hasPets,
+    loading,
+    error,
+    setActivePet,
+    refreshPets,
+    addPet,
+    updatePet,
+    deletePet,
   }
 })

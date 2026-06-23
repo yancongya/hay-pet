@@ -40,7 +40,7 @@ function getPetEmoji(type: string) {
 }
 
 function handlePetChange(petId: string) {
-  petStore.setCurrentPet(petId)
+  petStore.setActivePet(petId)
 }
 
 function navigateTo(path: string) {
