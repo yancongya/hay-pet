@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
+  "name": "haypet",
+  "description": "Hay!Pet 宠物管理应用开发技能集 — FastAPI + Vue 3 + Ant Design Vue 全栈开发规范",
+  "owner": {
+    "name": "haypet",
+    "url": "https://github.com/haypet"
+  },
+  "plugins": [
+    {
+      "name": "haypet-dev",
+      "source": "./skills/haypet-dev",
+      "displayName": "Hay!Pet Development",
+      "description": "Hay!Pet 2.0 全栈开发规范:FastAPI 后端 + Vue 3 前端 + Ant Design Vue + SQLite 数据库,参照 BeeCount-Cloud 架构。",
+      "version": "1.0.0",
+      "author": {
+        "name": "haypet"
+      },
+      "keywords": ["fastapi", "vue3", "ant-design", "sqlite", "pet-management", "fullstack"],
+      "category": "development"
+    }
+  ]
+}
