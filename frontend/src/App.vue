@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import HelloWorld from './components/HelloWorld.vue'
+import MainLayout from '@/components/layout/MainLayout.vue'
 </script>
 
 <template>
-  <HelloWorld />
+  <a-config-provider>
+    <MainLayout />
+  </a-config-provider>
 </template>
