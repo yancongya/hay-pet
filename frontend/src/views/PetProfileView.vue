@@ -4,16 +4,18 @@ import { usePetStore } from '@/stores/pet'
 import { MOCK_PET_PROFILES, PERSONALITY_TAGS, HABIT_TAGS, type PetProfile } from '@/mock/data'
 import {
   EditOutlined,
-  CameraOutlined,
-  CheckOutlined,
-  CloseOutlined,
   ManOutlined,
   WomanOutlined,
 } from '@ant-design/icons-vue'
 import { message } from 'ant-design-vue'
+import PetEditDialog from '@/components/pet/PetEditDialog.vue'
+import type { Pet } from '@/api/pets'
 
 const petStore = usePetStore()
 const currentPet = computed(() => petStore.currentPet)
+
+// 宠物编辑弹窗
+const showEditDialog = ref(false)
 
 // 当前宠物的档案数据
 const profile = computed<PetProfile>(() => {
@@ -70,23 +72,15 @@ function getPetEmoji(type: string) {
   return emojis[type] || '🐾'
 }
 
-// 编辑状态
-const editingField = ref<string | null>(null)
-const editValue = ref('')
-
-function startEdit(field: string, currentValue: string) {
-  editingField.value = field
-  editValue.value = currentValue || ''
+// 打开编辑弹窗
+function handleEdit() {
+  showEditDialog.value = true
 }
 
-function saveEdit() {
-  // TODO: 保存到 store/API
-  message.success('已保存')
-  editingField.value = null
-}
-
-function cancelEdit() {
-  editingField.value = null
+// 保存成功后刷新
+function handleSaved(pet: Pet) {
+  petStore.refreshPets()
+  message.success('宠物信息已更新')
 }
 
 // 标签管理
@@ -115,12 +109,12 @@ function saveTags() {
         <div class="avatar">
           <span class="emoji">{{ getPetEmoji(currentPet.type) }}</span>
         </div>
-        <a-button class="avatar-btn" shape="circle" size="small">
-          <CameraOutlined />
-        </a-button>
       </div>
       <h1 class="pet-name">{{ currentPet.name }}</h1>
       <p class="pet-species">{{ currentPet.species || currentPet.type }}</p>
+      <a-button type="primary" size="small" @click="handleEdit">
+        <EditOutlined /> 编辑资料
+      </a-button>
     </div>
 
     <!-- 统计卡片 -->
@@ -150,30 +144,23 @@ function saveTags() {
 
     <!-- 基本信息 -->
     <a-card title="基本信息" class="section-card">
+      <template #extra>
+        <a-button type="link" size="small" @click="handleEdit">
+          <EditOutlined /> 编辑
+        </a-button>
+      </template>
       <div class="info-grid">
         <div class="info-item">
           <span class="info-label">昵称</span>
-          <div class="info-value">
-            <span>{{ currentPet.name }}</span>
-            <a-button type="link" size="small" @click="startEdit('name', currentPet.name)">
-              <EditOutlined />
-            </a-button>
-          </div>
+          <span class="info-value">{{ currentPet.name }}</span>
         </div>
         <div class="info-item">
           <span class="info-label">类型</span>
-          <div class="info-value">
-            <span>{{ currentPet.type === 'cat' ? '猫' : currentPet.type === 'dog' ? '狗' : currentPet.type }}</span>
-          </div>
+          <span class="info-value">{{ currentPet.type === 'cat' ? '猫' : currentPet.type === 'dog' ? '狗' : currentPet.type }}</span>
         </div>
         <div class="info-item">
           <span class="info-label">品种</span>
-          <div class="info-value">
-            <span>{{ currentPet.species || '未填写' }}</span>
-            <a-button type="link" size="small" @click="startEdit('species', currentPet.species || '')">
-              <EditOutlined />
-            </a-button>
-          </div>
+          <span class="info-value">{{ currentPet.species || '未填写' }}</span>
         </div>
         <div class="info-item">
           <span class="info-label">性别</span>
@@ -187,21 +174,11 @@ function saveTags() {
         </div>
         <div class="info-item">
           <span class="info-label">出生日期</span>
-          <div class="info-value">
-            <span>{{ currentPet.birth_date || '未填写' }}</span>
-            <a-button type="link" size="small" @click="startEdit('birth_date', currentPet.birth_date || '')">
-              <EditOutlined />
-            </a-button>
-          </div>
+          <span class="info-value">{{ currentPet.birth_date || '未填写' }}</span>
         </div>
         <div class="info-item">
           <span class="info-label">饲养开始日期</span>
-          <div class="info-value">
-            <span>{{ profile.contract_date || '未填写' }}</span>
-            <a-button type="link" size="small" @click="startEdit('contract_date', profile.contract_date)">
-              <EditOutlined />
-            </a-button>
-          </div>
+          <span class="info-value">{{ profile.contract_date || '未填写' }}</span>
         </div>
       </div>
     </a-card>
@@ -219,21 +196,11 @@ function saveTags() {
         </div>
         <div class="info-item full-width">
           <span class="info-label">过敏信息</span>
-          <div class="info-value">
-            <span>{{ profile.allergies || '无' }}</span>
-            <a-button type="link" size="small" @click="startEdit('allergies', profile.allergies)">
-              <EditOutlined />
-            </a-button>
-          </div>
+          <span class="info-value">{{ profile.allergies || '无' }}</span>
         </div>
         <div class="info-item full-width">
           <span class="info-label">病史</span>
-          <div class="info-value">
-            <span>{{ profile.medical_history || '无' }}</span>
-            <a-button type="link" size="small" @click="startEdit('medical_history', profile.medical_history)">
-              <EditOutlined />
-            </a-button>
-          </div>
+          <span class="info-value">{{ profile.medical_history || '无' }}</span>
         </div>
       </div>
     </a-card>
@@ -281,6 +248,14 @@ function saveTags() {
         </div>
       </a-checkbox-group>
     </a-modal>
+
+    <!-- 宠物编辑弹窗 -->
+    <PetEditDialog
+      v-model:visible="showEditDialog"
+      mode="edit"
+      :pet="currentPet"
+      @saved="handleSaved"
+    />
   </div>
 
   <!-- 未选择宠物 -->
@@ -293,7 +268,7 @@ function saveTags() {
 .pet-profile {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: var(--space-lg);
   max-width: 800px;
   margin: 0 auto;
 }
@@ -303,65 +278,58 @@ function saveTags() {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 32px;
-  background: linear-gradient(135deg, #fff7ed 0%, #fef3c7 100%);
-  border-radius: 16px;
+  padding: var(--space-xl);
+  background: linear-gradient(135deg, var(--color-primary-bg) 0%, #fef3c7 100%);
+  border-radius: var(--radius-lg);
 }
 
 .avatar-wrapper {
-  position: relative;
-  margin-bottom: 16px;
+  margin-bottom: var(--space-md);
 }
 
 .avatar {
   width: 100px;
   height: 100px;
-  border-radius: 50%;
-  background: #fff;
+  border-radius: var(--radius-full);
+  background: var(--color-bg-elevated);
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  box-shadow: var(--shadow-md);
 }
 
 .avatar .emoji {
   font-size: 56px;
 }
 
-.avatar-btn {
-  position: absolute;
-  bottom: 0;
-  right: 0;
-}
-
 .pet-name {
-  font-size: 24px;
+  font-size: var(--font-size-xl);
   font-weight: 700;
-  color: #1c1917;
-  margin: 0 0 4px 0;
+  color: var(--color-text);
+  margin: 0 0 var(--space-xs) 0;
 }
 
 .pet-species {
-  font-size: 14px;
-  color: #78716c;
-  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+  margin: 0 0 var(--space-md) 0;
 }
 
 /* 统计卡片 */
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
+  gap: var(--space-md);
 }
 
 .stat-card {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 16px;
-  background: #fff;
-  border-radius: 12px;
-  border: 1px solid #f0f0f0;
+  gap: var(--space-md);
+  padding: var(--space-md);
+  background: var(--color-bg-elevated);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
 }
 
 .stat-icon {
@@ -374,31 +342,31 @@ function saveTags() {
 }
 
 .stat-value {
-  font-size: 16px;
+  font-size: var(--font-size-md);
   font-weight: 600;
-  color: #1c1917;
+  color: var(--color-text);
 }
 
 .stat-label {
-  font-size: 12px;
-  color: #a8a29e;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
 }
 
 /* 信息网格 */
 .section-card {
-  border-radius: 12px;
+  border-radius: var(--radius-md);
 }
 
 .info-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 16px;
+  gap: var(--space-md);
 }
 
 .info-item {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-xs);
 }
 
 .info-item.full-width {
@@ -406,29 +374,26 @@ function saveTags() {
 }
 
 .info-label {
-  font-size: 12px;
-  color: #a8a29e;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
 }
 
 .info-value {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  color: #1c1917;
+  font-size: var(--font-size-sm);
+  color: var(--color-text);
 }
 
 /* 标签区域 */
 .tags-section {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-sm);
 }
 
 .tags-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-sm);
 }
 
 .add-tag {
