@@ -8,7 +8,6 @@ import {
   ArrowUpOutlined,
   ArrowDownOutlined,
   RightOutlined,
-  UserOutlined,
 } from '@ant-design/icons-vue'
 
 const router = useRouter()
@@ -30,6 +29,18 @@ const age = computed(() => {
   if (years > 0) return `${years}岁${months > 0 ? months + '个月' : ''}`
   if (months > 0) return `${months}个月`
   return null
+})
+
+// 计算契约时长
+const contractDuration = computed(() => {
+  if (!profile.value?.contract_date) return null
+  const start = new Date(profile.value.contract_date)
+  const now = new Date()
+  const years = now.getFullYear() - start.getFullYear()
+  const months = now.getMonth() - start.getMonth()
+  if (years > 0) return `${years}年${months > 0 ? months + '个月' : ''}`
+  if (months > 0) return `${months}个月`
+  return '不到1个月'
 })
 
 function getPetEmoji(type: string) {
@@ -89,17 +100,6 @@ const stats = computed(() => [
 
 <template>
   <div class="home-page">
-    <!-- 欢迎区域 -->
-    <div class="welcome-section">
-      <div class="welcome-text">
-        <h1>{{ currentPet ? `${currentPet.name}的主页` : '欢迎使用 Hay!Pet' }}</h1>
-        <p>{{ currentPet ? `${currentPet.species || currentPet.type}` : '选择一只宠物开始' }}</p>
-      </div>
-      <div class="welcome-avatar" v-if="currentPet">
-        <span class="emoji">{{ getPetEmoji(currentPet.type) }}</span>
-      </div>
-    </div>
-
     <!-- 宠物档案摘要 -->
     <a-card v-if="currentPet && profile" class="profile-summary-card" hoverable @click="router.push('/profile')">
       <div class="profile-summary">
@@ -115,6 +115,7 @@ const stats = computed(() => [
           <p class="profile-meta">
             {{ currentPet.species || currentPet.type }}
             <span v-if="age"> · {{ age }}</span>
+            <span v-if="contractDuration"> · 陪伴 {{ contractDuration }}</span>
           </p>
           <div class="profile-tags" v-if="profile.personality_tags.length > 0">
             <a-tag v-for="tag in profile.personality_tags.slice(0, 3)" :key="tag" size="small" color="blue">
@@ -209,33 +210,6 @@ const stats = computed(() => [
   display: flex;
   flex-direction: column;
   gap: 24px;
-}
-
-/* 欢迎区域 */
-.welcome-section {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 24px;
-  background: linear-gradient(135deg, #fff7ed 0%, #fef3c7 100%);
-  border-radius: 16px;
-}
-
-.welcome-text h1 {
-  font-size: 24px;
-  font-weight: 700;
-  color: #1c1917;
-  margin: 0 0 4px 0;
-}
-
-.welcome-text p {
-  font-size: 14px;
-  color: #78716c;
-  margin: 0;
-}
-
-.welcome-avatar .emoji {
-  font-size: 56px;
 }
 
 /* 宠物档案摘要 */
@@ -474,10 +448,6 @@ const stats = computed(() => [
 
   .actions-grid {
     grid-template-columns: repeat(2, 1fr);
-  }
-
-  .welcome-avatar {
-    display: none;
   }
 }
 </style>
