@@ -2,15 +2,35 @@
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { usePetStore } from '@/stores/pet'
+import { MOCK_PET_PROFILES } from '@/mock/data'
 import {
   PlusOutlined,
   ArrowUpOutlined,
   ArrowDownOutlined,
+  RightOutlined,
+  UserOutlined,
 } from '@ant-design/icons-vue'
 
 const router = useRouter()
 const petStore = usePetStore()
 const currentPet = computed(() => petStore.currentPet)
+
+// 当前宠物的档案
+const profile = computed(() => {
+  return MOCK_PET_PROFILES[petStore.activePetId || ''] || null
+})
+
+// 计算年龄
+const age = computed(() => {
+  if (!currentPet.value?.birth_date) return null
+  const birth = new Date(currentPet.value.birth_date)
+  const now = new Date()
+  const years = now.getFullYear() - birth.getFullYear()
+  const months = now.getMonth() - birth.getMonth()
+  if (years > 0) return `${years}岁${months > 0 ? months + '个月' : ''}`
+  if (months > 0) return `${months}个月`
+  return null
+})
 
 function getPetEmoji(type: string) {
   const emojis: Record<string, string> = { cat: '🐱', dog: '🐶', bird: '🐦', fish: '🐟', rabbit: '🐰', hamster: '🐹', other: '🐾' }
@@ -55,7 +75,6 @@ const petMockData: Record<string, any> = {
   },
 }
 
-// 当前宠物的 Mock 数据
 const mockData = computed(() => {
   return petMockData[currentPet.value?.id || ''] || petMockData['pet-001']
 })
@@ -80,6 +99,35 @@ const stats = computed(() => [
         <span class="emoji">{{ getPetEmoji(currentPet.type) }}</span>
       </div>
     </div>
+
+    <!-- 宠物档案摘要 -->
+    <a-card v-if="currentPet && profile" class="profile-summary-card" hoverable @click="router.push('/profile')">
+      <div class="profile-summary">
+        <div class="profile-avatar">
+          <span class="emoji">{{ getPetEmoji(currentPet.type) }}</span>
+        </div>
+        <div class="profile-info">
+          <div class="profile-header">
+            <h3 class="profile-name">{{ currentPet.name }}</h3>
+            <a-tag v-if="currentPet.gender === 'male'" color="blue">公</a-tag>
+            <a-tag v-else-if="currentPet.gender === 'female'" color="pink">母</a-tag>
+          </div>
+          <p class="profile-meta">
+            {{ currentPet.species || currentPet.type }}
+            <span v-if="age"> · {{ age }}</span>
+          </p>
+          <div class="profile-tags" v-if="profile.personality_tags.length > 0">
+            <a-tag v-for="tag in profile.personality_tags.slice(0, 3)" :key="tag" size="small" color="blue">
+              {{ tag }}
+            </a-tag>
+            <span v-if="profile.personality_tags.length > 3" class="more-tags">
+              +{{ profile.personality_tags.length - 3 }}
+            </span>
+          </div>
+        </div>
+        <RightOutlined class="profile-arrow" />
+      </div>
+    </a-card>
 
     <!-- 统计卡片 -->
     <div class="stats-grid">
@@ -188,6 +236,81 @@ const stats = computed(() => [
 
 .welcome-avatar .emoji {
   font-size: 56px;
+}
+
+/* 宠物档案摘要 */
+.profile-summary-card {
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border-radius: 12px;
+}
+
+.profile-summary-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.profile-summary {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.profile-avatar {
+  width: 60px;
+  height: 60px;
+  border-radius: 12px;
+  background: #fff7ed;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.profile-avatar .emoji {
+  font-size: 36px;
+}
+
+.profile-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.profile-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.profile-name {
+  font-size: 18px;
+  font-weight: 600;
+  color: #1c1917;
+  margin: 0;
+}
+
+.profile-meta {
+  font-size: 14px;
+  color: #78716c;
+  margin: 0 0 8px 0;
+}
+
+.profile-tags {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.more-tags {
+  font-size: 12px;
+  color: #a8a29e;
+}
+
+.profile-arrow {
+  color: #a8a29e;
+  font-size: 16px;
 }
 
 /* 统计网格 */
