@@ -202,3 +202,52 @@ export const MOCK_PHOTOS: Record<string, Array<{
     { id: 'p2', name: '小花晒太阳', url: 'https://picsum.photos/seed/kitten2/400/300', type: 'image', created_at: '2024-01-10T13:00:00Z' },
   ],
 }
+
+// 宠物档案详细信息
+export interface PetProfile {
+  neutered: boolean | null
+  allergies: string
+  medical_history: string
+  personality_tags: string[]
+  habit_tags: string[]
+  contract_date: string
+}
+
+export const MOCK_PET_PROFILES: Record<string, PetProfile> = {
+  'pet-001': {
+    neutered: true,
+    allergies: '无已知过敏',
+    medical_history: '2023年12月做过绝育手术，恢复良好',
+    personality_tags: ['粘人', '安静', '爱睡觉', '胆小'],
+    habit_tags: ['喜欢晒太阳', '怕生', '会抓沙发'],
+    contract_date: '2022-03-20',
+  },
+  'pet-002': {
+    neutered: false,
+    allergies: '对鸡肉过敏',
+    medical_history: '2023年12月轻微拉肚子，已治愈',
+    personality_tags: ['活泼', '友好', '爱运动', '聪明'],
+    habit_tags: ['喜欢散步', '爱捡球', '会握手'],
+    contract_date: '2021-09-01',
+  },
+  'pet-003': {
+    neutered: true,
+    allergies: '无已知过敏',
+    medical_history: '2024年1月刚做绝育手术',
+    personality_tags: ['粘人', '温柔', '爱撒娇'],
+    habit_tags: ['喜欢蹭人', '怕冷', '爱钻被窝'],
+    contract_date: '2023-01-15',
+  },
+}
+
+// 可选的性格标签
+export const PERSONALITY_TAGS = [
+  '粘人', '独立', '活泼', '安静', '友好', '胆小', '勇敢', '聪明',
+  '调皮', '温柔', '高冷', '爱运动', '爱撒娇', '忠诚', '好奇',
+]
+
+// 可选的习惯标签
+export const HABIT_TAGS = [
+  '喜欢晒太阳', '喜欢散步', '爱捡球', '会握手', '怕生', '怕冷',
+  '爱钻被窝', '喜欢蹭人', '会抓沙发', '爱叫', '不叫', '定点上厕所',
+]

@@ -4,6 +4,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { usePetStore } from '@/stores/pet'
 import {
   HomeOutlined,
+  UserOutlined,
   LineChartOutlined,
   CalendarOutlined,
   DollarOutlined,
@@ -24,6 +25,7 @@ const currentPath = computed(() => route.path)
 
 const navItems = [
   { path: '/home', label: '概览', icon: HomeOutlined },
+  { path: '/profile', label: '档案', icon: UserOutlined },
   { path: '/weight', label: '体重', icon: LineChartOutlined },
   { path: '/events', label: '事件', icon: CalendarOutlined },
   { path: '/expenses', label: '花费', icon: DollarOutlined },

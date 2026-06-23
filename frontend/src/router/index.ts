@@ -13,6 +13,7 @@ const routes = [
     children: [
       { path: '', redirect: '/home' },
       { path: 'home', name: 'Home', component: () => import('@/views/HomeView.vue'), meta: { title: '概览' } },
+      { path: 'profile', name: 'Profile', component: () => import('@/views/PetProfileView.vue'), meta: { title: '档案' } },
       { path: 'weight', name: 'Weight', component: () => import('@/views/WeightView.vue'), meta: { title: '体重' } },
       { path: 'events', name: 'Events', component: () => import('@/views/EventsView.vue'), meta: { title: '事件' } },
       { path: 'expenses', name: 'Expenses', component: () => import('@/views/ExpensesView.vue'), meta: { title: '花费' } },
