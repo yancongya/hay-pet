@@ -55,19 +55,50 @@
 - [x] LoginView (登录页面)
 - [x] SettingsView (设置页面)
 - [x] 宠物切换改为 Context 模式 (参照 BeeCount LedgersContext)
-
-### 待完成
-- [ ] WeightView (体重追踪) - 需要完善 UI
-- [ ] EventsView (健康事件) - 需要完善 UI
-- [ ] ExpensesView (花费记录) - 需要完善 UI
-- [ ] RemindersView (提醒事项) - 需要完善 UI
-- [ ] PhotosView (照片相册) - 需要完善 UI
+- [ ] 演示模式 (Demo Mode) - 待实现
 
 ## 架构设计
 
-### 宠物切换机制 (参照 BeeCount LedgersContext)
+### 演示模式设计 (Demo Mode)
 
-**核心思路: 用 Context 状态管理，不用路由区分宠物**
+**三种运行模式：**
+
+| 模式 | 触发条件 | 数据来源 | 用途 |
+|---|---|---|---|
+| **演示模式** | 未登录 / URL 带 `?demo` | Mock 数据 | 分享给他人看效果 |
+| **开发模式** | `DEV_MODE=true` | Mock 数据 | 本地开发测试 |
+| **生产模式** | `DEV_MODE=false` + 已登录 | 真实 API | 正式使用 |
+
+**实现逻辑：**
+
+```typescript
+// stores/app.ts
+const isDemoMode = computed(() => {
+  return !authStore.isLoggedIn || route.query.demo === 'true'
+})
+
+// 各 Store 中
+const data = isDemoMode.value ? MOCK_DATA : await api.fetch()
+```
+
+**效果：**
+- 未登录自动进入演示模式，显示 Mock 数据
+- 登录后切换到真实数据
+- URL 带 `?demo` 可强制演示模式 (方便分享)
+
+### Mock 数据清单
+
+| 模块 | Mock 数据 | 状态 |
+|---|---|---|
+| Auth | MOCK_USER (自动登录) | ✅ 已实现 |
+| Pets | MOCK_PETS (3只宠物) | ✅ 已实现 |
+| Weight | 体重记录 + 图表数据 | ❌ 待实现 |
+| Events | 健康事件列表 | ❌ 待实现 |
+| Expenses | 花费记录列表 | ❌ 待实现 |
+| Reminders | 提醒事项列表 | ❌ 待实现 |
+| Photos | 照片列表 (占位图) | ❌ 待实现 |
+
+### 宠物切换机制 (参照 BeeCount LedgersContext)
 
 ```typescript
 // pet.ts (Pinia Store)
@@ -79,12 +110,6 @@ function setActivePet(id: string) {
   localStorage.setItem('activePetId', id)
 }
 ```
-
-**效果:**
-- 切换宠物时 URL 不变 (`/home`, `/weight` 等)
-- 页面不刷新，数据即时更新
-- 宠物选择持久化到 localStorage
-- 所有页面自动响应当前宠物变化
 
 ### 页面结构
 
@@ -98,16 +123,6 @@ function setActivePet(id: string) {
   /reminders → RemindersView (提醒事项)
   /photos  → PhotosView (照片相册)
   /settings → SettingsView (设置)
-```
-
-### 组件结构
-
-```
-components/
-├── layout/
-│   ├── AppShell.vue      # 持久化布局壳
-│   ├── AppHeader.vue     # 顶部导航 + 宠物选择器
-│   └── MobileBottomNav.vue # 底部 Tab 栏 (移动端)
 ```
 
 ## 决策记录
@@ -129,7 +144,12 @@ components/
    - 理由: 切换更流畅，无页面刷新，移动端体验更好
    - 实现: activePetId 存 Pinia + localStorage，currentPet 派生
 
-5. **跨平台策略**: 先 Web，后续 Flutter
+5. **演示模式**: 三种运行模式 (演示/开发/生产)
+   - 未登录自动进入演示模式，显示 Mock 数据
+   - 登录后切换到真实数据
+   - URL 带 `?demo` 可强制演示模式
+
+6. **跨平台策略**: 先 Web，后续 Flutter
    - 阶段 1: Vue 3 Web 端 + Docker 部署
    - 阶段 2: Flutter 移动端 (共享 API)
 
