@@ -212,16 +212,10 @@ const stats = computed(() => [
   gap: 24px;
 }
 
-/* 宠物档案摘要 */
+/* 宠物档案摘要 - 使用与其他卡片一致的样式 */
 .profile-summary-card {
   cursor: pointer;
-  transition: all 0.2s ease;
-  border-radius: 12px;
-}
-
-.profile-summary-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  border-radius: var(--radius-md);
 }
 
 .profile-summary {
@@ -278,36 +272,36 @@ const stats = computed(() => [
 }
 
 .more-tags {
-  font-size: 12px;
-  color: #a8a29e;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
 }
 
 .profile-arrow {
-  color: #a8a29e;
-  font-size: 16px;
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-md);
 }
 
 /* 统计网格 */
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 16px;
+  gap: var(--space-md);
 }
 
 .stat-card {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 16px;
-  background: #fff;
-  border-radius: 12px;
-  border: 1px solid #f0f0f0;
+  gap: var(--space-md);
+  padding: var(--space-md);
+  background: var(--color-bg-elevated);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
 }
 
 .stat-icon {
   width: 44px;
   height: 44px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -321,14 +315,14 @@ const stats = computed(() => [
 }
 
 .stat-value {
-  font-size: 18px;
+  font-size: var(--font-size-lg);
   font-weight: 600;
-  color: #1c1917;
+  color: var(--color-text);
 }
 
 .stat-label {
-  font-size: 12px;
-  color: #a8a29e;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
 }
 
 .stat-change {
