@@ -2,7 +2,7 @@
 
 ## 当前阶段
 
-**Phase 2.5: 宠物档案功能** - 进行中
+**Phase 2.5: 宠物档案功能** - ✅ 已完成
 
 ## 路线图
 
@@ -10,7 +10,7 @@
 |---|---|---|---|
 | Phase 1 | Skills & Plugins | ✅ 已完成 | .claude-plugin + skills/haypet-dev |
 | Phase 2 | 前端骨架 | ✅ 已完成 | Vue 3 + Ant Design Vue + 演示模式 |
-| Phase 2.5 | 宠物档案功能 | 🔄 进行中 | 新增 Tab: 宠物档案 |
+| Phase 2.5 | 宠物档案功能 | ✅ 已完成 | 档案 + 概览摘要 + 设置管理 |
 | Phase 3 | 后端骨架 | ⏳ 待执行 | FastAPI + SQLite + Auth |
 | Phase 4 | 后端核心 API | ⏳ 待执行 | Pets + Weight + Events CRUD |
 | Phase 5 | 后端扩展 API | ⏳ 待执行 | Expenses + Reminders + Photos |
@@ -55,153 +55,156 @@
 - [x] Mock 数据文件 (mock/data.ts)
 - [x] 所有功能页面 UI + Mock 数据
 
-### Phase 2.5: 宠物档案功能 (进行中)
-- [ ] PetProfileView - 宠物档案页面
-- [ ] 宠物基本信息编辑 (头像/昵称/类型/品种/性别/生日)
-- [ ] 健康信息 (绝育状态/过敏信息/病史)
-- [ ] 性格标签管理
-- [ ] 成长数据统计 (年龄/体重趋势/照片数量)
-- [ ] 自动保存功能
+### Phase 2.5: 宠物档案功能 ✅
+- [x] PetProfileView - 宠物档案页面
+- [x] 宠物基本信息 (头像/昵称/类型/品种/性别/生日)
+- [x] 健康信息 (绝育状态/过敏信息/病史)
+- [x] 性格标签 + 习惯标签
+- [x] 成长数据统计 (年龄/陪伴时长/星座)
+- [x] HomeView 宠物档案摘要卡片 (含契约时长)
+- [x] SettingsView 宠物管理 (添加/编辑/删除)
+- [x] PetEditDialog - 统一宠物创建/编辑弹窗组件
+  - 支持自定义宠物类型
+  - 支持自定义品种输入
+  - 按类型预设品种列表
+  - 创建/编辑模式复用
+- [x] PetProfileView 复用 PetEditDialog
+- [x] 统一使用设计 Tokens
 
-## 宠物档案功能设计
+## 设计规范
 
-### 功能清单
+### 卡片样式规范
 
-| 模块 | 功能 | 优先级 | 说明 |
+所有卡片使用统一的设计 Tokens：
+
+```css
+/* 卡片基础样式 */
+border-radius: var(--radius-md);     /* 12px */
+border: 1px solid var(--color-border);
+background: var(--color-bg-elevated);
+
+/* 间距 */
+padding: var(--space-md);            /* 16px */
+gap: var(--space-md);                /* 16px */
+
+/* 文字 */
+color: var(--color-text);            /* 主文字 */
+color: var(--color-text-secondary);  /* 次要文字 */
+color: var(--color-text-tertiary);   /* 辅助文字 */
+```
+
+### 组件规范
+
+| 组件 | 圆角 | 间距 | 说明 |
 |---|---|---|---|
-| **基本信息** | 头像上传/裁剪 | 必要 | 参照旧版 PetProfileView |
-| **基本信息** | 昵称/类型/品种 | 必要 | 下拉选择 + 自定义输入 |
-| **基本信息** | 性别/出生日期 | 必要 | 日期选择器 |
-| **基本信息** | 饲养开始日期 | 重要 | 计算契约时长 |
-| **健康信息** | 绝育状态 | 重要 | 是/否/未知 |
-| **健康信息** | 过敏信息 | 重要 | 文本输入 |
-| **健康信息** | 病史记录 | 可选 | 文本域 |
-| **标签系统** | 性格标签 | 有趣 | 多选标签 (活泼/粘人/独立等) |
-| **标签系统** | 习惯标签 | 有趣 | 多选标签 (爱叫/怕生等) |
-| **成长数据** | 年龄计算 | 参考 | 根据生日自动计算 |
-| **成长数据** | 体重趋势 | 参考 | 迷你图表 |
-| **成长数据** | 照片数量 | 参考 | 统计数字 |
-| **编辑体验** | 自动保存 | 体验 | 1秒防抖自动保存 |
-| **编辑体验** | 骨架屏 | 体验 | 加载状态 |
+| 卡片 | `var(--radius-md)` | `var(--space-md)` | 统一使用 |
+| 按钮 | `var(--radius-md)` | - | 统一使用 |
+| 标签 | `var(--radius-sm)` | - | 统一使用 |
+| 弹窗 | `var(--radius-lg)` | `var(--space-lg)` | 统一使用 |
 
-### Mock 数据扩展
+## 组件复用规范
 
-需要在 `mock/data.ts` 中添加：
+### PetEditDialog 统一组件
 
-```typescript
-// 宠物档案详细信息
-export const MOCK_PET_PROFILES: Record<string, {
-  neutered: boolean | null
-  allergies: string
-  medical_history: string
-  personality_tags: string[]
-  habit_tags: string[]
-  contract_date: string
-}> = {
-  'pet-001': {
-    neutered: true,
-    allergies: '无',
-    medical_history: '2023年做过绝育手术',
-    personality_tags: ['粘人', '安静', '爱睡觉'],
-    habit_tags: ['怕生', '喜欢晒太阳'],
-    contract_date: '2022-03-20',
-  },
-  // ...
-}
+**使用场景：**
+- 设置页 → 添加宠物
+- 设置页 → 编辑宠物
+- 宠物档案页 → 编辑资料
+
+**功能特性：**
+- 创建模式：空表单
+- 编辑模式：填充现有数据
+- 支持自定义宠物类型
+- 支持自定义品种输入
+- 按类型预设品种列表
+- 表单验证
+
+**调用方式：**
+```vue
+<PetEditDialog
+  v-model:visible="showDialog"
+  mode="create"  <!-- 或 "edit" -->
+  :pet="currentPet"  <!-- 编辑模式传入 -->
+  @saved="handleSaved"
+/>
 ```
 
-### 页面结构
+## 交互流程
+
+### 添加宠物
 
 ```
-PetProfileView.vue
-├── 头像区域 (可点击上传)
-├── 统计卡片 (年龄/契约时长/生日)
-├── 基本信息卡片 (表单编辑)
-├── 健康信息卡片 (表单编辑)
-├── 标签管理卡片 (多选标签)
-└── 备注卡片 (文本域)
+1. 设置页 → 点击"添加宠物"按钮
+2. 打开 PetEditDialog (创建模式)
+3. 填写表单 (名称/类型/品种/性别/生日/备注)
+4. 点击"添加" → 保存 → 关闭弹窗
+5. 刷新宠物列表 → 自动切换到新宠物
 ```
 
-### 导航更新
+### 编辑宠物
 
-**当前导航：**
 ```
-概览 | 体重 | 事件 | 花费 | 提醒 | 相册
-```
-
-**新增后：**
-```
-概览 | 档案 | 体重 | 事件 | 花费 | 提醒 | 相册
-```
-
-## 架构设计
-
-### 宠物切换机制 (参照 BeeCount LedgersContext)
-
-```typescript
-// pet.ts (Pinia Store)
-const activePetId = ref<string | null>(localStorage.getItem('activePetId'))
-const currentPet = computed(() => pets.value.find(p => p.id === activePetId.value))
-
-function setActivePet(id: string) {
-  activePetId.value = id
-  localStorage.setItem('activePetId', id)
-}
+1. 设置页 → 点击宠物列表项的"编辑"按钮
+   或：宠物档案页 → 点击"编辑资料"按钮
+2. 打开 PetEditDialog (编辑模式，填充现有数据)
+3. 修改表单 (支持自定义类型/品种)
+4. 点击"保存" → 保存 → 关闭弹窗
+5. 刷新数据
 ```
 
-### 页面结构
+### 删除宠物
+
+```
+1. 设置页 → 点击宠物列表项的"删除"按钮
+2. 显示确认弹窗
+3. 点击"删除" → 删除 → 关闭弹窗
+4. 刷新列表 → 自动切换到其他宠物
+```
+
+### 切换宠物
+
+```
+1. Header 宠物选择器 → 下拉选择宠物
+   或：设置页 → 点击宠物列表项
+2. 更新 activePetId → 存入 localStorage
+3. 所有页面自动响应变化
+```
+
+## 组件结构
+
+```
+components/
+├── layout/
+│   ├── AppShell.vue          # 持久化布局壳
+│   ├── AppHeader.vue         # 顶部导航 + 宠物选择器
+│   └── MobileBottomNav.vue   # 底部 Tab 栏 (移动端)
+├── pet/
+│   └── PetEditDialog.vue     # 宠物创建/编辑弹窗 (统一组件)
+└── common/
+    └── ...
+```
+
+## 页面结构
 
 ```
 /login     → LoginView (独立页面)
 /          → AppShell (持久化布局)
-  /home    → HomeView (概览仪表盘)
-  /profile → PetProfileView (宠物档案) ← 新增
+  /home    → HomeView (概览 + 宠物档案摘要)
+  /profile → PetProfileView (宠物档案详情)
   /weight  → WeightView (体重追踪)
   /events  → EventsView (健康事件)
   /expenses → ExpensesView (花费记录)
   /reminders → RemindersView (提醒事项)
   /photos  → PhotosView (照片相册)
-  /settings → SettingsView (设置)
+  /settings → SettingsView (设置 + 宠物管理)
 ```
-
-## 决策记录
-
-### 2026-06-23
-
-1. **技术栈选型**: FastAPI + SQLite + Vue 3 + Ant Design Vue
-   - 理由: 参照 BeeCount-Cloud 成熟架构，单容器部署，零外部依赖
-
-2. **UI 框架**: 从 Element Plus 切换到 Ant Design Vue
-   - 理由: 企业级组件库，完善的 TypeScript 支持，Design Token 系统
-
-3. **前端架构**: 参照 BeeCount 的 AppShell 模式
-   - AppHeader: 顶部导航 + 宠物选择器
-   - MobileBottomNav: 底部 Tab 栏 (移动端)
-   - 响应式设计: 桌面端顶部导航，移动端底部 Tab
-
-4. **宠物切换**: 从路由模式改为 Context 模式 (参照 BeeCount LedgersContext)
-   - 理由: 切换更流畅，无页面刷新，移动端体验更好
-   - 实现: activePetId 存 Pinia + localStorage，currentPet 派生
-
-5. **演示模式**: 三种运行模式 (演示/开发/生产)
-   - 未登录自动进入演示模式，显示 Mock 数据
-   - 登录后切换到真实数据
-   - URL 带 `?demo` 可强制演示模式
-
-6. **宠物档案**: 新增独立 Tab，包含基本信息 + 健康信息 + 标签 + 成长数据
-   - 参照旧版 PetProfileView + 市面宠物 App
-   - 支持自动保存、骨架屏加载
-
-7. **跨平台策略**: 先 Web，后续 Flutter
-   - 阶段 1: Vue 3 Web 端 + Docker 部署
-   - 阶段 2: Flutter 移动端 (共享 API)
 
 ## 下一步
 
-1. 实现宠物档案页面 (PetProfileView)
-2. 更新导航和路由
-3. 扩展 Mock 数据
-4. 实现后端骨架
+1. 实现后端骨架 (FastAPI + SQLite)
+2. 实现后端 API (Pets + Weight + Events + Expenses + Reminders + Photos)
+3. 前后端联调
+4. Docker 部署
 
 ## 参考资源
 
@@ -209,6 +212,6 @@ function setActivePet(id: string) {
 |---|---|
 | reference/BeeCount-Cloud/ | 后端架构 + Web 前端参考 |
 | reference/BeeCount/ | Flutter 移动端参考 |
-| reference/hay-pet-v1/ | 旧版代码参考 (PetProfileView.vue) |
+| reference/hay-pet-v1/ | 旧版代码参考 |
 | reference/honeycomb/ | Skills/Plugins 参考 |
 | reference/ui-design/ | UI 设计素材 |
