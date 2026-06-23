@@ -2,7 +2,24 @@
 
 ## 当前阶段
 
-**Phase 0: 项目初始化** - 已完成
+**Phase 1: Skills & Plugins** - 待执行
+
+## 路线图
+
+| 阶段 | 内容 | 状态 |
+|---|---|---|
+| Phase 1 | Skills & Plugins | 🔄 待执行 |
+| Phase 2 | 前端骨架 | ⏳ 待执行 |
+| Phase 3 | 前端核心页面 | ⏳ 待执行 |
+| Phase 4 | 前端扩展页面 | ⏳ 待执行 |
+| Phase 5 | 后端骨架 | ⏳ 待执行 |
+| Phase 6 | 后端核心 API | ⏳ 待执行 |
+| Phase 7 | 后端扩展 API | ⏳ 待执行 |
+| Phase 8 | 前后端联调 | ⏳ 待执行 |
+| Phase 9 | 同步系统 | ⏳ 待执行 |
+| Phase 10 | 备份系统 | ⏳ 待执行 |
+| Phase 11 | AI 集成 | ⏳ 待执行 |
+| Phase 12 | 测试与部署 | ⏳ 待执行 |
 
 ## 已完成
 
@@ -17,22 +34,17 @@
 - [x] 旧代码移至 reference/hay-pet-v1/
 - [x] UI 素材移至 reference/ui-design/
 
-## 进行中
+## 执行顺序说明
 
-- [ ] Phase 1: 后端骨架
+**前端优先策略:**
+1. 先实现前端框架和页面 (Phase 1-4)
+2. 用户确认 UI/UX 满意后
+3. 再实现后端 API (Phase 5-7)
+4. 最后前后端联调 (Phase 8)
 
-## 待办
-
-- [ ] Phase 2: 核心 API
-- [ ] Phase 3: 前端骨架
-- [ ] Phase 4: 核心页面
-- [ ] Phase 5: 扩展 API
-- [ ] Phase 6: 扩展页面
-- [ ] Phase 7: 同步系统
-- [ ] Phase 8: 备份系统
-- [ ] Phase 9: AI 集成
-- [ ] Phase 10: Skills & Plugins
-- [ ] Phase 11: 测试与部署
+**Skills 优先策略:**
+- Phase 1 创建 Skills & Plugins
+- 指导后续所有阶段的开发规范
 
 ## 决策记录
 
@@ -49,6 +61,9 @@
 
 4. **认证系统**: 从 Supabase Auth 切换到自建 JWT
    - 理由: 完全自主控制，支持设备管理，可扩展 2FA
+
+5. **执行顺序**: 前端优先 + Skills 优先
+   - 理由: 先确认 UI/UX，再实现后端；Skills 指导开发规范
 
 ## 参考资源
 
