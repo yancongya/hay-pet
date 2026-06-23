@@ -5,11 +5,10 @@ import { usePetStore } from '@/stores/pet'
 import {
   HomeOutlined,
   UserOutlined,
+  UnorderedListOutlined,
   LineChartOutlined,
-  CalendarOutlined,
-  DollarOutlined,
-  BellOutlined,
   PictureOutlined,
+  BellOutlined,
   SettingOutlined,
   DownOutlined,
   PlusOutlined,
@@ -26,11 +25,10 @@ const currentPath = computed(() => route.path)
 const navItems = [
   { path: '/home', label: '概览', icon: HomeOutlined },
   { path: '/profile', label: '档案', icon: UserOutlined },
-  { path: '/weight', label: '体重', icon: LineChartOutlined },
-  { path: '/events', label: '事件', icon: CalendarOutlined },
-  { path: '/expenses', label: '花费', icon: DollarOutlined },
-  { path: '/reminders', label: '提醒', icon: BellOutlined },
+  { path: '/details', label: '明细', icon: UnorderedListOutlined },
+  { path: '/insights', label: '洞察', icon: LineChartOutlined },
   { path: '/photos', label: '相册', icon: PictureOutlined },
+  { path: '/reminders', label: '提醒', icon: BellOutlined },
 ]
 
 function getPetEmoji(type: string) {
