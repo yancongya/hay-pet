@@ -2,7 +2,7 @@
 
 ## 当前阶段
 
-**Phase 2.5: 宠物档案功能** - ✅ 已完成
+**Phase 3: 前端重构** - ✅ 已完成
 
 ## 路线图
 
@@ -11,7 +11,7 @@
 | Phase 1 | Skills & Plugins | ✅ 已完成 | .claude-plugin + skills/haypet-dev |
 | Phase 2 | 前端骨架 | ✅ 已完成 | Vue 3 + Ant Design Vue + 演示模式 |
 | Phase 2.5 | 宠物档案功能 | ✅ 已完成 | 档案 + 概览摘要 + 设置管理 |
-| Phase 3 | 前端重构 (Tab + 共享组件) | ⏳ 待执行 | 新 Tab 结构 + 共享组件库 |
+| Phase 3 | 前端重构 (Tab + 共享组件) | ✅ 已完成 | 新 Tab 结构 + 共享组件库 + 图表 |
 | Phase 4 | 核心页面升级 | ⏳ 待执行 | 明细/洞察/提醒/相册 |
 | Phase 5 | 设置功能完善 | ⏳ 待执行 | 主题/AI/数据管理 |
 | Phase 6 | 后端骨架 | ⏳ 待执行 | FastAPI + SQLite + Auth |
@@ -53,6 +53,28 @@
 - [x] 成长数据统计 (年龄/陪伴时长/星座)
 - [x] HomeView 宠物档案摘要卡片
 - [x] SettingsView 宠物管理 (创建后跳转档案页)
+
+### Phase 3: 前端重构 ✅
+- [x] 共享组件库
+  - [x] StatsCard - 统计卡片
+  - [x] StatsGrid - 统计卡片网格
+  - [x] DateNavigator - 日期导航
+  - [x] RecordList - 通用记录列表
+  - [x] RecordRow - 通用记录行
+  - [x] ChartCard - 图表卡片容器
+  - [x] FilterTags - 筛选标签
+  - [x] ViewToggle - 视图切换
+  - [x] EmptyState - 空状态
+- [x] 图表组件
+  - [x] LineChart - 折线图 (ECharts)
+  - [x] PieChart - 饼图 (ECharts)
+  - [x] BarChart - 柱状图 (ECharts)
+- [x] 新 Tab 结构
+  - [x] 更新路由配置
+  - [x] 更新导航菜单
+- [x] 新页面
+  - [x] DetailsView - 明细页面 (统一记录列表)
+  - [x] InsightsView - 洞察页面 (数据分析图表)
 
 ---
 
