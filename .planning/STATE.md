@@ -10,7 +10,7 @@
 |---|---|---|---|
 | Phase 1 | Skills & Plugins | ✅ 已完成 | .claude-plugin + skills/haypet-dev |
 | Phase 2 | 前端骨架 | 🔄 进行中 | Vue 3 + Ant Design Vue + Mock 数据 |
-| Phase 3 | 前端核心页面 | ⏳ 待执行 | Home/Weight/Events/Expenses/Reminders/Photos |
+| Phase 3 | 前端核心页面 | ⏳ 待执行 | Weight/Events/Expenses/Reminders/Photos |
 | Phase 4 | 后端骨架 | ⏳ 待执行 | FastAPI + SQLite + Auth |
 | Phase 5 | 后端核心 API | ⏳ 待执行 | Pets + Weight + Events CRUD |
 | Phase 6 | 后端扩展 API | ⏳ 待执行 | Expenses + Reminders + Photos |
@@ -52,24 +52,63 @@
 - [x] API 客户端封装 (Axios)
 - [x] Mock 数据 (DEV_MODE)
 - [x] HomeView (概览仪表盘)
-- [ ] WeightView (体重追踪) - 占位
-- [ ] EventsView (健康事件) - 占位
-- [ ] ExpensesView (花费记录) - 占位
-- [ ] RemindersView (提醒事项) - 占位
-- [ ] PhotosView (照片相册) - 占位
-- [ ] SettingsView (设置) - 已创建
-- [ ] LoginView (登录) - 已创建
+- [x] LoginView (登录页面)
+- [x] SettingsView (设置页面)
+- [x] 宠物切换改为 Context 模式 (参照 BeeCount LedgersContext)
 
-## 当前问题
+### 待完成
+- [ ] WeightView (体重追踪) - 需要完善 UI
+- [ ] EventsView (健康事件) - 需要完善 UI
+- [ ] ExpensesView (花费记录) - 需要完善 UI
+- [ ] RemindersView (提醒事项) - 需要完善 UI
+- [ ] PhotosView (照片相册) - 需要完善 UI
 
-1. 切换宠物时数据已能动态变化 (Mock 数据按宠物 ID 返回不同数据)
-2. 各功能页面还是占位状态，需要完善 UI 和交互
-3. 后端未启动，所有数据都是 Mock
+## 架构设计
 
-## 下一步
+### 宠物切换机制 (参照 BeeCount LedgersContext)
 
-1. 完善各功能页面的 UI (至少有基本的 CRUD 界面)
-2. 确认前端设计满意后，开始实现后端
+**核心思路: 用 Context 状态管理，不用路由区分宠物**
+
+```typescript
+// pet.ts (Pinia Store)
+const activePetId = ref<string | null>(localStorage.getItem('activePetId'))
+const currentPet = computed(() => pets.value.find(p => p.id === activePetId.value))
+
+function setActivePet(id: string) {
+  activePetId.value = id
+  localStorage.setItem('activePetId', id)
+}
+```
+
+**效果:**
+- 切换宠物时 URL 不变 (`/home`, `/weight` 等)
+- 页面不刷新，数据即时更新
+- 宠物选择持久化到 localStorage
+- 所有页面自动响应当前宠物变化
+
+### 页面结构
+
+```
+/login     → LoginView (独立页面)
+/          → AppShell (持久化布局)
+  /home    → HomeView (概览仪表盘)
+  /weight  → WeightView (体重追踪)
+  /events  → EventsView (健康事件)
+  /expenses → ExpensesView (花费记录)
+  /reminders → RemindersView (提醒事项)
+  /photos  → PhotosView (照片相册)
+  /settings → SettingsView (设置)
+```
+
+### 组件结构
+
+```
+components/
+├── layout/
+│   ├── AppShell.vue      # 持久化布局壳
+│   ├── AppHeader.vue     # 顶部导航 + 宠物选择器
+│   └── MobileBottomNav.vue # 底部 Tab 栏 (移动端)
+```
 
 ## 决策记录
 
@@ -81,13 +120,14 @@
 2. **UI 框架**: 从 Element Plus 切换到 Ant Design Vue
    - 理由: 企业级组件库，完善的 TypeScript 支持，Design Token 系统
 
-3. **数据库**: 从 Supabase 切换到自建 SQLite
-   - 理由: 数据自主掌控，无第三方依赖，支持离线使用
-
-4. **前端架构**: 参照 BeeCount 的 AppShell 模式
+3. **前端架构**: 参照 BeeCount 的 AppShell 模式
    - AppHeader: 顶部导航 + 宠物选择器
    - MobileBottomNav: 底部 Tab 栏 (移动端)
    - 响应式设计: 桌面端顶部导航，移动端底部 Tab
+
+4. **宠物切换**: 从路由模式改为 Context 模式 (参照 BeeCount LedgersContext)
+   - 理由: 切换更流畅，无页面刷新，移动端体验更好
+   - 实现: activePetId 存 Pinia + localStorage，currentPet 派生
 
 5. **跨平台策略**: 先 Web，后续 Flutter
    - 阶段 1: Vue 3 Web 端 + Docker 部署
