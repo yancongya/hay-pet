@@ -1,14 +1,49 @@
 <script setup lang="ts">
-import { PlusOutlined } from '@ant-design/icons-vue'
+import { useEventsStore } from '@/stores/events'
+import { usePetStore } from '@/stores/pet'
+import { PlusOutlined, DeleteOutlined } from '@ant-design/icons-vue'
+
+const eventsStore = useEventsStore()
+const petStore = usePetStore()
 </script>
 
 <template>
   <div class="page">
     <div class="page-header">
-      <div><h1>健康事件</h1><p>管理宠物健康记录</p></div>
+      <div>
+        <h1>健康事件</h1>
+        <p>{{ petStore.currentPet?.name || '宠物' }}的健康记录</p>
+      </div>
       <a-button type="primary"><PlusOutlined /> 添加事件</a-button>
     </div>
-    <a-card><a-empty description="暂无健康事件" /></a-card>
+
+    <!-- 事件类型统计 -->
+    <div class="type-tags">
+      <a-tag v-for="type in eventsStore.recordTypes" :key="type.value" :color="type.color">
+        {{ type.label }}
+      </a-tag>
+    </div>
+
+    <!-- 事件列表 -->
+    <a-card title="健康事件">
+      <a-table :dataSource="eventsStore.currentRecords" :pagination="{ pageSize: 10 }">
+        <a-table-column title="日期" dataIndex="date" key="date" />
+        <a-table-column title="类型" dataIndex="record_type" key="type">
+          <template #default="{ record }">
+            <a-tag :color="eventsStore.getTypeColor(record.record_type)">
+              {{ eventsStore.getTypeLabel(record.record_type) }}
+            </a-tag>
+          </template>
+        </a-table-column>
+        <a-table-column title="描述" dataIndex="description" key="description" />
+        <a-table-column title="下次到期" dataIndex="next_due_date" key="next_due_date" />
+        <a-table-column title="操作" key="action">
+          <template #default="{ record }">
+            <a-button type="link" danger size="small"><DeleteOutlined /></a-button>
+          </template>
+        </a-table-column>
+      </a-table>
+    </a-card>
   </div>
 </template>
 
@@ -17,4 +52,5 @@ import { PlusOutlined } from '@ant-design/icons-vue'
 .page-header { display: flex; align-items: center; justify-content: space-between; }
 .page-header h1 { font-size: 24px; font-weight: 600; color: #1c1917; margin: 0 0 4px 0; }
 .page-header p { font-size: 14px; color: #78716c; margin: 0; }
+.type-tags { display: flex; flex-wrap: wrap; gap: 8px; }
 </style>

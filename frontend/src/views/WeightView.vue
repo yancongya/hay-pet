@@ -1,8 +1,22 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { PlusOutlined, LineChartOutlined } from '@ant-design/icons-vue'
+import { computed } from 'vue'
+import { useWeightStore } from '@/stores/weight'
+import { usePetStore } from '@/stores/pet'
+import { PlusOutlined, ArrowUpOutlined, ArrowDownOutlined, DeleteOutlined } from '@ant-design/icons-vue'
 
-const activeTab = ref('chart')
+const weightStore = useWeightStore()
+const petStore = usePetStore()
+
+const stats = computed(() => {
+  const latest = weightStore.latestWeight
+  const change = weightStore.weightChange
+  return {
+    latest: latest?.weight || 0,
+    change: change?.value || 0,
+    isUp: change?.isUp || false,
+    count: weightStore.currentRecords.length,
+  }
+})
 </script>
 
 <template>
@@ -10,15 +24,52 @@ const activeTab = ref('chart')
     <div class="page-header">
       <div>
         <h1>体重追踪</h1>
-        <p>记录宠物体重变化</p>
+        <p>{{ petStore.currentPet?.name || '宠物' }}的体重记录</p>
       </div>
       <a-button type="primary"><PlusOutlined /> 记录体重</a-button>
     </div>
 
-    <a-card>
-      <a-empty description="暂无体重记录">
-        <a-button type="primary">开始记录</a-button>
-      </a-empty>
+    <!-- 统计卡片 -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-icon" style="background: #10b98115; color: #10b981">⚖️</div>
+        <div class="stat-content">
+          <span class="stat-value">{{ stats.latest }} kg</span>
+          <span class="stat-label">最新体重</span>
+        </div>
+        <div v-if="stats.change !== 0" class="stat-change" :class="{ up: stats.isUp, down: !stats.isUp }">
+          <ArrowUpOutlined v-if="stats.isUp" />
+          <ArrowDownOutlined v-else />
+          {{ Math.abs(stats.change).toFixed(1) }} kg
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background: #3b82f615; color: #3b82f6">📊</div>
+        <div class="stat-content">
+          <span class="stat-value">{{ stats.count }}</span>
+          <span class="stat-label">记录次数</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 体重记录列表 -->
+    <a-card title="体重记录">
+      <a-table :dataSource="weightStore.currentRecords" :pagination="{ pageSize: 10 }">
+        <a-table-column title="日期" dataIndex="date" key="date" />
+        <a-table-column title="体重 (kg)" dataIndex="weight" key="weight">
+          <template #default="{ record }">
+            <span style="font-weight: 600">{{ record.weight }}</span>
+          </template>
+        </a-table-column>
+        <a-table-column title="备注" dataIndex="notes" key="notes" />
+        <a-table-column title="操作" key="action">
+          <template #default="{ record }">
+            <a-button type="link" danger size="small">
+              <DeleteOutlined />
+            </a-button>
+          </template>
+        </a-table-column>
+      </a-table>
     </a-card>
   </div>
 </template>
@@ -28,4 +79,16 @@ const activeTab = ref('chart')
 .page-header { display: flex; align-items: center; justify-content: space-between; }
 .page-header h1 { font-size: 24px; font-weight: 600; color: #1c1917; margin: 0 0 4px 0; }
 .page-header p { font-size: 14px; color: #78716c; margin: 0; }
+
+.stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+.stat-card { display: flex; align-items: center; gap: 12px; padding: 16px; background: #fff; border-radius: 12px; border: 1px solid #f0f0f0; }
+.stat-icon { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px; }
+.stat-content { flex: 1; display: flex; flex-direction: column; }
+.stat-value { font-size: 18px; font-weight: 600; color: #1c1917; }
+.stat-label { font-size: 12px; color: #a8a29e; }
+.stat-change { font-size: 12px; font-weight: 500; }
+.stat-change.up { color: #ef4444; }
+.stat-change.down { color: #10b981; }
+
+@media (max-width: 768px) { .stats-grid { grid-template-columns: 1fr; } }
 </style>
