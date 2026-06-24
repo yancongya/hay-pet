@@ -3,12 +3,10 @@ import dayjs, { type Dayjs } from 'dayjs'
 
 interface Props {
   modelValue: string | null
-  type?: 'date' | 'datetime'
   placeholder?: string
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  type: 'date',
   placeholder: '请选择日期',
 })
 
@@ -19,105 +17,98 @@ const emit = defineEmits<{
 function handleChange(_date: Dayjs | null, dateString: string) {
   emit('update:modelValue', dateString || null)
 }
-
-function formatForInput(): string {
-  if (!props.modelValue) return ''
-  const d = dayjs(props.modelValue)
-  return d.isValid() ? d.format('YYYY-MM-DD') : ''
-}
 </script>
 
 <template>
-  <div class="sketch-date-wrapper">
-    <a-date-picker
-      :value="modelValue ? dayjs(modelValue) : null"
-      :placeholder="placeholder"
-      format="YYYY-MM-DD"
-      value-format="YYYY-MM-DD"
-      :allow-clear="true"
-      class="sketch-date-picker"
-      @change="handleChange"
-    />
-  </div>
+  <a-date-picker
+    :value="modelValue ? dayjs(modelValue) : null"
+    :placeholder="placeholder"
+    format="YYYY-MM-DD"
+    value-format="YYYY-MM-DD"
+    :allow-clear="true"
+    class="sketch-date-picker"
+    @change="handleChange"
+  />
 </template>
 
-<style scoped>
-.sketch-date-wrapper {
-  width: 100%;
-}
-
-:deep(.sketch-date-picker) {
+<style>
+/* 共享日期组件样式（非 scoped，供两个组件共用） */
+.sketch-date-picker {
   width: 100% !important;
 }
 
-:deep(.sketch-date-picker .ant-picker-input) {
-  height: 40px;
-  border-radius: var(--sketch-radius-sm);
-  border: 1.5px solid var(--color-border);
-  background: var(--color-bg);
-  font-family: var(--font-handwrite);
-  font-size: 14px;
-  color: var(--color-text);
-  transition: border-color 0.15s, box-shadow 0.15s;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+.sketch-date-picker .ant-picker-input {
+  height: 40px !important;
+  border-radius: var(--sketch-radius-sm) !important;
+  border: 1.5px solid var(--color-border) !important;
+  background: var(--color-bg) !important;
+  font-family: var(--font-handwrite) !important;
+  font-size: 14px !important;
+  color: var(--color-text) !important;
+  transition: border-color 0.15s, box-shadow 0.15s !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04) !important;
 }
 
-:deep(.sketch-date-picker .ant-picker-input:hover) {
-  border-color: var(--color-primary-border);
+.sketch-date-picker .ant-picker-input:hover {
+  border-color: var(--color-primary-border) !important;
 }
 
-:deep(.sketch-date-picker.ant-picker-focused .ant-picker-input) {
+.sketch-date-picker.ant-picker-focused .ant-picker-input {
   border-color: var(--color-primary) !important;
   box-shadow: 0 0 0 3px var(--color-primary-bg) !important;
 }
 
-:deep(.sketch-date-picker .ant-picker-input input) {
-  font-family: var(--font-handwrite);
-  color: var(--color-text);
+.sketch-date-picker .ant-picker-input input {
+  font-family: var(--font-handwrite) !important;
+  color: var(--color-text) !important;
 }
 
-:deep(.sketch-date-picker .ant-picker-input input::placeholder) {
-  color: var(--color-text-tertiary);
+.sketch-date-picker .ant-picker-input input::placeholder {
+  color: var(--color-text-tertiary) !important;
 }
 
-:deep(.sketch-date-picker .ant-picker-suffix) {
-  color: var(--color-text-tertiary);
+.sketch-date-picker .ant-picker-suffix {
+  color: var(--color-text-tertiary) !important;
 }
 
-:deep(.sketch-date-picker .ant-picker-clear) {
-  color: var(--color-text-tertiary);
+.sketch-date-picker .ant-picker-clear {
+  color: var(--color-text-tertiary) !important;
 }
 
-:deep(.sketch-date-picker .ant-picker-clear:hover) {
-  color: var(--color-text);
+.sketch-date-picker .ant-picker-clear:hover {
+  color: var(--color-text) !important;
 }
 
 /* 日历弹出面板 */
-:deep(.ant-picker-dropdown .ant-picker-panel-container) {
-  border-radius: var(--sketch-radius-sm);
-  border: 1.5px solid var(--color-border);
-  box-shadow: var(--sketch-shadow-lg);
-  overflow: hidden;
+.ant-picker-dropdown .ant-picker-panel-container {
+  border-radius: var(--sketch-radius-sm) !important;
+  border: 1.5px solid var(--color-border) !important;
+  box-shadow: var(--sketch-shadow-lg) !important;
+  overflow: hidden !important;
 }
 
-:deep(.ant-picker-dropdown .ant-picker-header) {
-  border-bottom: 1px solid var(--color-border);
-  font-family: var(--font-handwrite);
+.ant-picker-dropdown .ant-picker-header {
+  border-bottom: 1px solid var(--color-border) !important;
+  font-family: var(--font-handwrite) !important;
 }
 
-:deep(.ant-picker-dropdown .ant-picker-header button) {
-  color: var(--color-text-secondary);
+.ant-picker-dropdown .ant-picker-header button {
+  color: var(--color-text-secondary) !important;
 }
 
-:deep(.ant-picker-dropdown .ant-picker-header button:hover) {
-  color: var(--color-primary);
+.ant-picker-dropdown .ant-picker-header button:hover {
+  color: var(--color-primary) !important;
 }
 
-:deep(.ant-picker-dropdown .ant-picker-cell-selected .ant-picker-cell-inner) {
-  background: var(--color-primary);
+.ant-picker-dropdown .ant-picker-cell-selected .ant-picker-cell-inner {
+  background: var(--color-primary) !important;
 }
 
-:deep(.ant-picker-dropdown .ant-picker-cell:hover:not(.ant-picker-cell-selected) .ant-picker-cell-inner) {
-  background: var(--color-primary-bg);
+.ant-picker-dropdown .ant-picker-cell:hover:not(.ant-picker-cell-selected) .ant-picker-cell-inner {
+  background: var(--color-primary-bg) !important;
+}
+
+.ant-picker-dropdown .ant-picker-time-panel {
+  font-family: var(--font-handwrite) !important;
 }
 </style>

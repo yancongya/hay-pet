@@ -326,26 +326,37 @@ a:hover {
     radial-gradient(circle at 80% 20%, rgba(255, 107, 157, 0.03) 0%, transparent 50%);
 }
 
-/* 滚动条 - 手绘风格 */
+/* 滚动条 - 滚动时才显示（BeeCount 风格） */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: var(--color-bg-warm);
-  border-radius: var(--sketch-radius-sm);
-  border: 1px solid var(--color-border);
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--color-primary-border);
-  border-radius: var(--sketch-radius-sm);
-  border: 1px solid var(--color-primary);
+  background: transparent;
+  border-radius: 3px;
+  transition: background 0.2s;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+*:hover::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+}
+
+*:hover {
+  scrollbar-color: var(--color-border) transparent;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--color-primary);
+  background: var(--color-primary-border) !important;
 }
 
 /* 选中文本 - 手绘风格 */
@@ -515,43 +526,5 @@ a,
   animation: sketchWiggle 0.4s ease-in-out;
 }
 
-/* === 统一日期/时间输入（BeeCount Input 风格） === */
-.tx-date-input,
-input[type="date"],
-input[type="datetime-local"] {
-  display: flex;
-  width: 100%;
-  height: 40px;
-  padding: 8px 12px;
-  border-radius: var(--sketch-radius-sm);
-  border: 1.5px solid var(--color-border);
-  background: var(--color-bg);
-  color: var(--color-text);
-  font-size: 14px;
-  font-family: var(--font-handwrite);
-  transition: border-color 0.15s, box-shadow 0.15s;
-  min-height: auto;
-  line-height: 1.5;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
-}
 
-.tx-date-input:hover,
-input[type="date"]:hover,
-input[type="datetime-local"]:hover {
-  border-color: var(--color-primary-border);
-}
-
-.tx-date-input:focus,
-input[type="date"]:focus,
-input[type="datetime-local"]:focus {
-  outline: none;
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px var(--color-primary-bg);
-}
-
-.tx-date-input::placeholder,
-input[type="date"]::placeholder,
-input[type="datetime-local"]::placeholder {
-  color: var(--color-text-tertiary);
-}
 

@@ -5,6 +5,7 @@ import { useWeightStore } from '@/stores/weight'
 import { useExpensesStore } from '@/stores/expenses'
 import { useEventsStore } from '@/stores/events'
 import { usePhotosStore } from '@/stores/photos'
+import { useSettingsStore } from '@/stores/settings'
 import ImageUpload from './ImageUpload.vue'
 import DateTimePickerInput from '@/components/common/DateTimePickerInput.vue'
 import {
@@ -32,12 +33,12 @@ const weightStore = useWeightStore()
 const expensesStore = useExpensesStore()
 const eventsStore = useEventsStore()
 const photosStore = usePhotosStore()
+const settingsStore = useSettingsStore()
 
 const activeType = ref<RecordType>(props.defaultType)
 
 const formData = ref({
   weight: null as number | null,
-  weightUnit: 'kg' as 'kg' | 'g',
   amount: null as number | null,
   category: '',
   eventType: '',
@@ -183,14 +184,14 @@ function initForm() {
     activeType.value = props.editType
     const r = props.editRecord
     formData.value = {
-      weight: r.weight ?? null, weightUnit: r.unit || 'kg',
+      weight: r.weight ?? null,
       amount: r.amount ?? null, category: r.category || '',
       eventType: r.record_type || '',
       date: r.date ? r.date.slice(0, 16) : nowLocal(),
       notes: r.notes || r.description || '', images: r.images || [],
     }
   } else {
-    formData.value = { weight: null, weightUnit: 'kg', amount: null, category: '', eventType: '', date: nowLocal(), notes: '', images: [] }
+    formData.value = { weight: null, amount: null, category: '', eventType: '', date: nowLocal(), notes: '', images: [] }
   }
 }
 
@@ -216,8 +217,8 @@ async function handleSave() {
   let success = false
   if (activeType.value === 'weight') {
     success = isEditing.value
-      ? !!(await weightStore.updateRecord(props.editRecord.id, { ...baseData, weight: formData.value.weight!, unit: formData.value.weightUnit }))
-      : !!(await weightStore.addRecord({ ...baseData, weight: formData.value.weight!, unit: formData.value.weightUnit } as any))
+      ? !!(await weightStore.updateRecord(props.editRecord.id, { ...baseData, weight: formData.value.weight!, unit: settingsStore.weightUnit }))
+      : !!(await weightStore.addRecord({ ...baseData, weight: formData.value.weight!, unit: settingsStore.weightUnit } as any))
   } else if (activeType.value === 'expense') {
     success = isEditing.value
       ? !!(await expensesStore.updateRecord(props.editRecord.id, { ...baseData, amount: formData.value.amount!, category: formData.value.category, description: formData.value.notes }))
@@ -266,12 +267,9 @@ function handleCancel() { emit('update:open', false) }
                 <template v-if="activeType === 'weight'">
                   <div class="tx-big-row">
                     <a-input-number v-model:value="formData.weight" :precision="1" :step="0.1" :min="0" placeholder="0.0" class="tx-big-num" />
-                    <div class="tx-unit-group">
-                      <button type="button" class="tx-unit-btn" :class="{ active: formData.weightUnit === 'kg' }" @click="formData.weightUnit = 'kg'">kg</button>
-                      <button type="button" class="tx-unit-btn" :class="{ active: formData.weightUnit === 'g' }" @click="formData.weightUnit = 'g'">g</button>
-                    </div>
+                    <span class="tx-unit-label">{{ settingsStore.weightUnit }}</span>
                   </div>
-                  <span class="tx-value-hint">公斤 / 克</span>
+                  <span class="tx-value-hint">单位：{{ settingsStore.weightUnit === 'kg' ? '千克' : '克' }}</span>
                 </template>
                 <template v-if="activeType === 'expense'">
                   <div class="tx-big-row">
@@ -393,9 +391,7 @@ function handleCancel() { emit('update:open', false) }
 :deep(.tx-big-num .ant-input-number-input) { font-size: 28px; font-weight: 800; text-align: center; height: 48px; line-height: 48px; font-family: var(--font-handwrite); }
 .tx-currency { font-size: 28px; font-weight: 800; color: var(--color-primary); }
 .tx-value-hint { font-size: 11px; color: var(--color-text-tertiary); font-weight: 600; }
-.tx-unit-group { display: flex; gap: 2px; padding: 3px; background: var(--color-bg); border-radius: 10px; border: 1.5px solid var(--color-border); }
-.tx-unit-btn { padding: 6px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--color-text-secondary); background: transparent; border: none; cursor: pointer; transition: all 0.15s; font-family: var(--font-handwrite); }
-.tx-unit-btn.active { background: var(--color-primary); color: white; }
+.tx-unit-label { font-size: 18px; font-weight: 700; color: var(--color-text-secondary); font-family: var(--font-handwrite); }
 .tx-section { display: flex; flex-direction: column; gap: 8px; }
 .tx-section-label { font-size: 12px; font-weight: 600; color: var(--color-text-secondary); text-transform: uppercase; letter-spacing: 0.05em; }
 .tx-info-chip { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 10px; background: var(--color-bg); border: 1px solid var(--color-border); font-size: 12px; color: var(--color-text-secondary); width: fit-content; }
