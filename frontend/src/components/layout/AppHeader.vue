@@ -86,9 +86,9 @@ function navigateTo(path: string) {
       <div class="pet-selector" v-if="petStore.hasPets">
         <a-dropdown>
           <button class="pet-btn">
-            <component :is="getPetIcon(petStore.currentPet?.type || '')" :size="18" />
+            <component :is="getPetIcon(petStore.currentPet?.type || '')" :size="18" class="pet-icon" />
             <span class="pet-name">{{ petStore.currentPet?.name || '选择宠物' }}</span>
-            <ChevronDown :size="14" />
+            <ChevronDown :size="14" class="pet-arrow" />
           </button>
           <template #overlay>
             <a-menu>
@@ -295,7 +295,7 @@ function navigateTo(path: string) {
   }
 
   .pet-name,
-  .pet-btn .anticon-chevron-down {
+  .pet-arrow {
     display: none;
   }
 }
