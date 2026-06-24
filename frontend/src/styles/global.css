@@ -515,3 +515,29 @@ a,
   animation: sketchWiggle 0.4s ease-in-out;
 }
 
+/* === 统一日期/时间输入（BeeCount 风格：原生 input） === */
+.tx-date-input,
+input[type="date"],
+input[type="datetime-local"] {
+  width: 100%;
+  height: 40px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1.5px solid var(--color-border);
+  background: var(--color-bg-elevated);
+  color: var(--color-text);
+  font-size: 14px;
+  font-family: var(--font-handwrite);
+  transition: border-color 0.15s;
+  min-height: auto;
+  line-height: 1.5;
+}
+
+.tx-date-input:focus,
+input[type="date"]:focus,
+input[type="datetime-local"]:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 2px var(--color-primary-bg);
+}
+

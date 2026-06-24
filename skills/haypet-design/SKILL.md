@@ -170,6 +170,40 @@ border: 2px dotted var(--color-border);  /* 禁止 */
 --color-border: #f0ebe3;         /* 边框 */
 ```
 
+### 5. 日期/时间组件规范（对齐 BeeCount）
+
+**规则：全部使用原生 HTML `<input>`，禁止引入日期选择库**
+
+```css
+/* ✅ 正确：原生 date/datetime-local input */
+<input type="date" class="tx-date-input" />
+<input type="datetime-local" class="tx-date-input" />
+
+/* ❌ 禁止：第三方日期组件 */
+<a-date-picker />           /* 禁止 */
+<el-date-picker />          /* 禁止 */
+<DatePicker />              /* 禁止 */
+```
+
+| 场景 | input type | 格式 |
+|------|-----------|------|
+| 记录日期时间 | `datetime-local` | `YYYY-MM-DDTHH:mm` |
+| 出生日期 | `date` | `YYYY-MM-DD` |
+| 开始饲养日期 | `date` | `YYYY-MM-DD` |
+| 下次提醒日期 | `date` | `YYYY-MM-DD` |
+
+**统一样式**（已在 global.css 定义）：
+```css
+input[type="date"],
+input[type="datetime-local"] {
+  width: 100%; height: 40px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1.5px solid var(--color-border);
+  font-family: var(--font-handwrite);
+}
+```
+
 ## 组件模板
 
 ### 卡片组件模板

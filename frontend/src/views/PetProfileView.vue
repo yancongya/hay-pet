@@ -354,10 +354,10 @@ function saveHealth() {
           </a-radio-group>
         </a-form-item>
         <a-form-item label="出生日期">
-          <a-date-picker v-model:value="editForm.birth_date" style="width: 100%" format="YYYY-MM-DD" value-format="YYYY-MM-DD" />
+          <input v-model="editForm.birth_date" type="date" class="tx-date-input" />
         </a-form-item>
         <a-form-item label="开始饲养日期">
-          <a-date-picker v-model:value="editForm.contract_date" style="width: 100%" format="YYYY-MM-DD" value-format="YYYY-MM-DD" />
+          <input v-model="editForm.contract_date" type="date" class="tx-date-input" />
         </a-form-item>
         <a-form-item label="备注">
           <a-textarea v-model:value="editForm.notes" :auto-size="{ minRows: 2, maxRows: 4 }" />

@@ -270,12 +270,11 @@ function getPetEmoji(type: string) {
 
       <!-- 出生日期 -->
       <a-form-item label="出生日期">
-        <a-date-picker
-          v-model:value="form.birth_date"
+        <input
+          v-model="form.birth_date"
+          type="date"
           placeholder="选择出生日期"
-          style="width: 100%"
-          format="YYYY-MM-DD"
-          value-format="YYYY-MM-DD"
+          class="tx-date-input"
         />
       </a-form-item>
 
