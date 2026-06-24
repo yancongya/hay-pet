@@ -54,8 +54,8 @@ function handleClick() {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 18px 20px;
+  gap: 12px;
+  padding: 14px 14px 14px 14px;
   background: linear-gradient(135deg, white 0%, var(--color-bg-warm, #fff8f0) 100%);
   border-radius: var(--sketch-radius, 14px 10px 16px 12px);
   border: 2px solid var(--color-border, #f0ebe3);
@@ -78,8 +78,8 @@ function handleClick() {
 }
 
 .stats-icon {
-  width: 52px;
-  height: 52px;
+  width: 44px;
+  height: 44px;
   border-radius: var(--sketch-radius-sm, 10px 8px 12px 10px);
   display: flex;
   align-items: center;
@@ -117,17 +117,15 @@ function handleClick() {
 }
 
 .stats-change {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
-  padding: 4px 10px;
-  border-radius: var(--sketch-radius-sm, 10px 8px 12px 10px);
-  display: flex;
+  padding: 2px 6px;
+  border-radius: 6px;
+  display: inline-flex;
   align-items: center;
-  gap: 4px;
-  border: 1px solid currentColor;
+  gap: 2px;
+  flex-shrink: 0;
+  margin-left: auto;
 }
 
 .stats-change.up {
@@ -142,10 +140,10 @@ function handleClick() {
 
 .card-decoration {
   position: absolute;
-  bottom: -8px;
-  right: -4px;
-  width: 72px;
-  height: 72px;
+  bottom: -6px;
+  right: -2px;
+  width: 60px;
+  height: 60px;
   pointer-events: none;
   color: var(--card-color);
   opacity: 0.08;

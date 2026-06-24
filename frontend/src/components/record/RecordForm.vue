@@ -489,4 +489,10 @@ function handleCancel() {
   padding-top: var(--space-md);
   border-top: 1px solid var(--color-border-secondary);
 }
+
+/* 覆盖全局 modal 虚线边框 */
+:deep(.ant-modal-content) {
+  border: 2px solid var(--color-border, #f0ebe3) !important;
+  border-radius: 16px !important;
+}
 </style>

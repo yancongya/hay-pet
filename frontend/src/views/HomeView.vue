@@ -114,9 +114,9 @@ const mockData = computed(() => {
 
 const stats = computed(() => [
   { icon: Scale, label: '体重', value: mockData.value.weight, color: '#10b981', change: mockData.value.weightChange, changeUp: mockData.value.weightUp, path: '/details' },
-  { icon: ClipboardList, label: '本月事件', value: `${mockData.value.events} 件`, color: '#3b82f6', path: '/details' },
-  { icon: DollarSign, label: '本月花费', value: `¥${mockData.value.expenses}`, color: '#8b5cf6', path: '/details' },
-  { icon: Bell, label: '待办提醒', value: `${mockData.value.reminders} 条`, color: '#f59e0b', path: '/reminders' },
+  { icon: ClipboardList, label: '事件', value: `${mockData.value.events} 件`, color: '#3b82f6', change: `本月`, changeUp: true, path: '/details' },
+  { icon: DollarSign, label: '花费', value: `¥${mockData.value.expenses}`, color: '#8b5cf6', change: `本月`, changeUp: true, path: '/details' },
+  { icon: Bell, label: '提醒', value: `${mockData.value.reminders} 条`, color: '#f59e0b', change: `${mockData.value.reminders}条待办`, changeUp: false, path: '/reminders' },
 ])
 </script>
 
