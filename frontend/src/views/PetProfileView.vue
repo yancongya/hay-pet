@@ -169,15 +169,42 @@ function removeTag(tag: string) {
   // TODO: 保存到后端
 }
 
-// 头像上传
+// 头像上传 - 默认生成宠物头像和封面
+function generateDefaultAvatar(type: string, name: string): string {
+  const emoji = getPetEmoji(type)
+  return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect fill="%23ff8c42" width="200" height="200" rx="100"/><text x="100" y="120" text-anchor="middle" font-size="80">${emoji}</text></svg>`)
+}
+
+function generateDefaultCover(type: string): string {
+  const colors: Record<string, [string, string]> = {
+    cat: ['#ff8c42', '#ffb380'],
+    dog: ['#3b82f6', '#93c5fd'],
+    bird: ['#10b981', '#6ee7b7'],
+    fish: ['#06b6d4', '#67e8f9'],
+    rabbit: ['#f59e0b', '#fcd34d'],
+    hamster: ['#ec4899', '#f9a8d4'],
+    other: ['#8b5cf6', '#c4b5fd'],
+  }
+  const [c1, c2] = colors[type] || colors.other
+  return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 240"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient></defs><rect fill="url(#g)" width="600" height="240" rx="16"/></svg>`)
+}
+
 const avatarUrl = ref('')
 const coverUrl = ref('')
-const activeCover = computed(() => coverUrl.value || avatarUrl.value || '')
+
+// 初始化默认头像和封面
+watch(() => currentPet.value, (pet) => {
+  if (pet && !avatarUrl.value) {
+    avatarUrl.value = generateDefaultAvatar(pet.type, pet.name)
+  }
+  if (pet && !coverUrl.value) {
+    coverUrl.value = generateDefaultCover(pet.type)
+  }
+}, { immediate: true })
 
 // 封面调节
 const coverBlur = ref(12)
 const coverOpacity = ref(0.75)
-const showCoverSettings = ref(false)
 
 // 健康信息编辑
 const showHealthEdit = ref(false)
@@ -209,26 +236,13 @@ function saveHealth() {
     <div
       class="avatar-section"
       :style="{
-        '--cover-bg': activeCover ? `url(${activeCover})` : 'none',
+        '--cover-bg': `url(${coverUrl || avatarUrl})`,
         '--cover-blur': coverBlur + 'px',
         '--cover-opacity': coverOpacity,
       }"
     >
-      <div class="cover-top">
-        <AvatarUpload
-          v-model="coverUrl"
-          mode="cover"
-          :size="60"
-          class="cover-thumb"
-        />
-        <div class="cover-right">
-          <span class="cover-btn" @click="showCoverSettings = !showCoverSettings">
-            {{ showCoverSettings ? '收起' : '调节背景' }}
-          </span>
-        </div>
-      </div>
-      <!-- 封面设置面板 -->
-      <div v-if="showCoverSettings" class="cover-settings">
+      <!-- 封面设置面板 - hover 显示 -->
+      <div class="cover-settings">
         <div class="cover-setting-row">
           <span class="cover-setting-label">模糊</span>
           <a-slider v-model:value="coverBlur" :min="0" :max="30" :step="1" class="cover-slider" />
@@ -482,55 +496,27 @@ function saveHealth() {
   z-index: 2;
 }
 
-.cover-top {
+.cover-settings {
   position: absolute;
   top: 10px;
-  left: 10px;
   right: 10px;
   z-index: 3;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.cover-thumb {
-  flex-shrink: 0;
-}
-
-.cover-right {
-  display: flex;
-  gap: 6px;
-}
-
-.cover-btn {
-  font-size: 12px;
-  padding: 4px 10px;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.8);
-  color: var(--color-text-secondary, #636e72);
-  cursor: pointer;
-  transition: all 0.2s ease;
-  border: 1px solid rgba(0, 0, 0, 0.08);
-  backdrop-filter: blur(8px);
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.cover-btn:hover {
-  background: white;
-  color: var(--color-primary, #ff8c42);
-  border-color: var(--color-primary, #ff8c42);
-}
-
-.cover-settings {
-  width: 100%;
-  max-width: 260px;
-  background: rgba(255, 255, 255, 0.85);
+  width: 200px;
+  background: rgba(255, 255, 255, 0.9);
   backdrop-filter: blur(12px);
   border-radius: 10px;
   padding: 10px 14px;
   border: 1px solid rgba(0, 0, 0, 0.06);
-  margin-bottom: 12px;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-4px);
+  transition: all 0.25s ease;
+}
+
+.avatar-section:hover .cover-settings {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
 }
 
 .cover-setting-row {
