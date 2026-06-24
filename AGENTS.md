@@ -181,7 +181,7 @@ Skills 是纯 Markdown + YAML frontmatter 格式，可被任何 LLM agent 消化
 
 | 组件/功能 | BeeCount 做法 | Hay!Pet 必须遵守 |
 |----------|-------------|------------------|
-| **日期选择** | 原生 `<input type="datetime-local">` 零依赖 | ❌ 禁止使用 `a-date-picker`、`el-date-picker` 等第三方组件 |
+| **日期选择** | 原生 `<input type="datetime-local">` 零依赖 | 在 Ant Design 基础上对齐，优先使用原生 input，样式用 CSS Token 统一 |
 | **分类图标** | Material Symbols 字体图标 + `icon` 字段存储图标名 | 使用 Lucide 图标 + `iconName` 字段存储图标组件名 |
 | **自定义分类** | `CategoryPickerDialog` 图标网格选择器 | 必须提供图标网格选择器，禁止纯文字输入 |
 | **分类弹窗** | Dialog 内嵌图标网格 (4-6列) + 名称输入 | 布局对齐 BeeCount CategoryPickerDialog |
@@ -211,8 +211,7 @@ Skills 是纯 Markdown + YAML frontmatter 格式，可被任何 LLM agent 消化
 
 #### 禁止行为
 
-- ❌ 引入第三方日期选择库（date-fns, dayjs picker, antd DatePicker）
-- ❌ 使用 Ant Design Modal（改用 Teleport + 自定义 Dialog）
+- ❌ 引入第三方日期选择库（date-fns, dayjs picker）
 - ❌ 使用 emoji 作为图标（改用 Lucide 组件）
 - ❌ 使用 dashed 虚线边框
 - ❌ 硬编码颜色值（使用 CSS Token）

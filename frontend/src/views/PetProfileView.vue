@@ -16,6 +16,7 @@ import { message } from 'ant-design-vue'
 import StatsCard from '@/components/common/StatsCard.vue'
 import StatsGrid from '@/components/common/StatsGrid.vue'
 import AvatarUpload from '@/components/common/AvatarUpload.vue'
+import DatePickerInput from '@/components/common/DatePickerInput.vue'
 
 const petStore = usePetStore()
 const currentPet = computed(() => petStore.currentPet)
@@ -354,10 +355,10 @@ function saveHealth() {
           </a-radio-group>
         </a-form-item>
         <a-form-item label="出生日期">
-          <input v-model="editForm.birth_date" type="date" class="tx-date-input" />
+          <DatePickerInput v-model="editForm.birth_date" placeholder="选择出生日期" />
         </a-form-item>
         <a-form-item label="开始饲养日期">
-          <input v-model="editForm.contract_date" type="date" class="tx-date-input" />
+          <DatePickerInput v-model="editForm.contract_date" placeholder="选择饲养日期" />
         </a-form-item>
         <a-form-item label="备注">
           <a-textarea v-model:value="editForm.notes" :auto-size="{ minRows: 2, maxRows: 4 }" />

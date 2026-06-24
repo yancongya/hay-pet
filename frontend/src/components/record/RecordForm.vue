@@ -6,6 +6,7 @@ import { useExpensesStore } from '@/stores/expenses'
 import { useEventsStore } from '@/stores/events'
 import { usePhotosStore } from '@/stores/photos'
 import ImageUpload from './ImageUpload.vue'
+import DateTimePickerInput from '@/components/common/DateTimePickerInput.vue'
 import {
   Scale, DollarSign, ClipboardList, X, Plus,
   UtensilsCrossed, Stethoscope, Scissors, Package, Box, PawPrint,
@@ -307,7 +308,7 @@ function handleCancel() { emit('update:open', false) }
               <!-- Date -->
               <div class="tx-section">
                 <label class="tx-label">日期时间</label>
-                <a-input v-model:value="formData.date" type="datetime-local" class="tx-input" />
+                <DateTimePickerInput v-model="formData.date" />
               </div>
 
               <!-- Notes -->

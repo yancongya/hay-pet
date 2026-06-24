@@ -3,6 +3,7 @@ import { ref, watch, computed } from 'vue'
 import { usePetStore } from '@/stores/pet'
 import { message } from 'ant-design-vue'
 import type { Pet } from '@/api/pets'
+import DatePickerInput from '@/components/common/DatePickerInput.vue'
 
 interface Props {
   visible: boolean
@@ -270,11 +271,9 @@ function getPetEmoji(type: string) {
 
       <!-- 出生日期 -->
       <a-form-item label="出生日期">
-        <input
+        <DatePickerInput
           v-model="form.birth_date"
-          type="date"
           placeholder="选择出生日期"
-          class="tx-date-input"
         />
       </a-form-item>
 
