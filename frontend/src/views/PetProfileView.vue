@@ -227,9 +227,9 @@ function saveHealth() {
       <template #title>
         <div class="card-title">
           <span>基本信息</span>
-          <a-button v-if="!isEditing" type="link" size="small" @click="startEdit">
+          <span v-if="!isEditing" class="edit-link" @click="startEdit">
             <Pencil :size="14" /> 编辑
-          </a-button>
+          </span>
           <div v-else class="edit-actions">
             <a-button size="small" @click="cancelEdit">取消</a-button>
             <a-button type="primary" size="small" @click="saveEdit">
@@ -339,9 +339,9 @@ function saveHealth() {
       <template #title>
         <div class="card-title">
           <span>健康信息</span>
-          <a-button v-if="!showHealthEdit" type="link" size="small" @click="startHealthEdit">
+          <span v-if="!showHealthEdit" class="edit-link" @click="startHealthEdit">
             <Pencil :size="14" /> 编辑
-          </a-button>
+          </span>
           <div v-else class="edit-actions">
             <a-button size="small" @click="showHealthEdit = false">取消</a-button>
             <a-button type="primary" size="small" @click="saveHealth">
@@ -490,6 +490,21 @@ function saveHealth() {
   display: flex;
   gap: 4px;
   flex-shrink: 0;
+}
+
+.edit-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--color-primary, #ff8c42);
+  cursor: pointer;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.edit-link:hover {
+  opacity: 0.8;
 }
 
 .info-grid {
