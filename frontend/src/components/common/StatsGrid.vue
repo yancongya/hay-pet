@@ -40,13 +40,9 @@ withDefaults(defineProps<Props>(), {
   .stats-grid.columns-3 {
     grid-template-columns: repeat(2, 1fr);
   }
-}
 
-@media (max-width: 480px) {
-  .stats-grid.columns-2,
-  .stats-grid.columns-3,
-  .stats-grid.columns-4 {
-    grid-template-columns: 1fr;
+  .stats-grid.columns-2 {
+    grid-template-columns: repeat(2, 1fr);
   }
 }
 </style>
