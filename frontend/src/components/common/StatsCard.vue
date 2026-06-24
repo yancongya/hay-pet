@@ -42,33 +42,37 @@ const props = withDefaults(defineProps<Props>(), {
   gap: 14px;
   padding: 18px 20px;
   background: linear-gradient(135deg, white 0%, var(--color-bg-warm, #fff8f0) 100%);
-  border-radius: var(--radius-lg, 20px);
+  border-radius: var(--sketch-radius, 14px 10px 16px 12px);
   border: 2px solid var(--color-border, #f0ebe3);
   overflow: hidden;
   transition: all var(--duration-normal, 0.3s) var(--ease-bounce, cubic-bezier(0.68, -0.55, 0.265, 1.55));
   cursor: pointer;
+  box-shadow: var(--sketch-shadow, 2px 2px 0 rgba(255, 140, 66, 0.12));
+  font-family: var(--font-handwrite, 'ZCOOL KuaiLe', cursive);
 }
 
 .stats-card:hover {
   border-color: var(--card-color);
-  transform: translateY(-4px) scale(1.02);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+  transform: translateY(-2px);
+  box-shadow: var(--sketch-shadow-lg, 2px 3px 0 rgba(255, 140, 66, 0.18));
 }
 
 .stats-card:active {
-  transform: translateY(-2px) scale(1);
+  transform: translateY(-1px);
+  box-shadow: var(--sketch-shadow, 2px 2px 0 rgba(255, 140, 66, 0.12));
 }
 
 .stats-icon {
   width: 52px;
   height: 52px;
-  border-radius: var(--radius-md, 14px);
+  border-radius: var(--sketch-radius-sm, 10px 8px 12px 10px);
   display: flex;
   align-items: center;
   justify-content: center;
   background: linear-gradient(135deg, var(--card-color) 0%, var(--card-color) 100%);
-  box-shadow: 0 4px 12px color-mix(in srgb, var(--card-color) 30%, transparent);
+  box-shadow: 1px 2px 0 rgba(0, 0, 0, 0.08);
   flex-shrink: 0;
+  border: 2px solid rgba(255, 255, 255, 0.5);
 }
 
 .icon-component {
@@ -104,10 +108,11 @@ const props = withDefaults(defineProps<Props>(), {
   font-size: 12px;
   font-weight: 700;
   padding: 4px 10px;
-  border-radius: var(--radius-full, 9999px);
+  border-radius: var(--sketch-radius-sm, 10px 8px 12px 10px);
   display: flex;
   align-items: center;
   gap: 4px;
+  border: 1px solid currentColor;
 }
 
 .stats-change.up {
@@ -127,8 +132,9 @@ const props = withDefaults(defineProps<Props>(), {
   width: 80px;
   height: 80px;
   background: var(--card-color);
-  opacity: 0.08;
+  opacity: 0.06;
   border-radius: 50%;
   pointer-events: none;
+  border: 2px solid var(--card-color);
 }
 </style>

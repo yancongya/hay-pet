@@ -30,26 +30,33 @@ withDefaults(defineProps<Props>(), {
   align-items: center;
   justify-content: center;
   padding: 48px 20px;
+  font-family: var(--font-handwrite, 'ZCOOL KuaiLe', cursive);
 }
 
 .empty-icon-wrapper {
   margin-bottom: 16px;
   animation: float 3s ease-in-out infinite;
+  padding: 20px;
+  border-radius: var(--sketch-radius, 14px 10px 16px 12px);
+  border: 2px solid var(--color-border, #f0ebe3);
+  background: var(--color-primary-bg, #fff5eb);
+  box-shadow: var(--sketch-shadow, 2px 2px 0 rgba(255, 140, 66, 0.12));
 }
 
 .empty-icon {
-  color: var(--color-text-tertiary, #b2bec3);
+  color: var(--color-primary, #ff8c42);
 }
 
 @keyframes float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-8px); }
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-6px) rotate(-2deg); }
 }
 
 .empty-text {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
-  color: var(--color-text-tertiary, #b2bec3);
+  color: var(--color-text-secondary, #636e72);
   margin: 0;
+  text-align: center;
 }
 </style>

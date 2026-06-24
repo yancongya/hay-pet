@@ -51,7 +51,8 @@ function navigateTo(path: string) {
   z-index: 100;
   background: rgba(255, 255, 255, 0.95);
   backdrop-filter: blur(10px);
-  border-top: 2px dashed var(--color-border, #f0ebe3);
+  border-top: 2px solid var(--color-border, #f0ebe3);
+  box-shadow: 0 -1px 0 rgba(255, 140, 66, 0.08);
   padding-bottom: env(safe-area-inset-bottom);
   padding: 6px 0 calc(6px + env(safe-area-inset-bottom));
 }
@@ -68,19 +69,24 @@ function navigateTo(path: string) {
   cursor: pointer;
   color: var(--color-text-tertiary, #b2bec3);
   transition: all 0.2s cubic-bezier(0.68, -0.55, 0.265, 1.55);
-  border-radius: 12px;
+  border-radius: var(--sketch-radius-sm, 10px 8px 12px 10px);
   margin: 0 4px;
+  font-family: var(--font-handwrite, 'ZCOOL KuaiLe', cursive);
+  border: 2px solid transparent;
 }
 
 .tab-item:hover {
   color: var(--color-primary, #ff8c42);
   background: var(--color-primary-bg, #fff5eb);
+  border-color: var(--color-border, #f0ebe3);
 }
 
 .tab-item.active {
   color: var(--color-primary, #ff8c42);
   background: var(--color-primary-bg, #fff5eb);
-  transform: translateY(-2px);
+  transform: translateY(-1px);
+  border-color: var(--color-primary, #ff8c42);
+  box-shadow: var(--sketch-shadow, 2px 2px 0 rgba(255, 140, 66, 0.12));
 }
 
 .tab-icon {
@@ -88,7 +94,7 @@ function navigateTo(path: string) {
 }
 
 .tab-item.active .tab-icon {
-  transform: scale(1.15);
+  transform: scale(1.1) rotate(-3deg);
 }
 
 .tab-label {

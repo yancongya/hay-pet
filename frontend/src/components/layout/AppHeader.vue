@@ -147,7 +147,8 @@ function navigateTo(path: string) {
   z-index: 100;
   background: rgba(255, 255, 255, 0.95);
   backdrop-filter: blur(10px);
-  border-bottom: 2px dashed var(--color-primary-border, #ffcba4);
+  border-bottom: 2px solid var(--color-border, #f0ebe3);
+  box-shadow: 0 1px 0 rgba(255, 140, 66, 0.08);
 }
 
 .header-content {
@@ -166,21 +167,24 @@ function navigateTo(path: string) {
   gap: 8px;
   cursor: pointer;
   flex-shrink: 0;
-  transition: opacity var(--duration-fast, 0.2s);
+  transition: all var(--duration-fast, 0.2s) var(--ease-bounce, cubic-bezier(0.68, -0.55, 0.265, 1.55));
 }
 
 .logo:hover {
-  opacity: 0.8;
+  transform: rotate(-2deg) scale(1.02);
 }
 
 .logo-icon {
   color: var(--color-primary, #ff8c42);
+  filter: drop-shadow(1px 1px 0 rgba(255, 140, 66, 0.2));
 }
 
 .logo-text {
-  font-size: 18px;
-  font-weight: 700;
+  font-size: 20px;
+  font-weight: 800;
   color: var(--color-text, #2d3436);
+  font-family: var(--font-handwrite, 'ZCOOL KuaiLe', cursive);
+  text-shadow: 1px 1px 0 rgba(255, 140, 66, 0.15);
 }
 
 /* 宠物选择器 */
@@ -194,15 +198,19 @@ function navigateTo(path: string) {
   gap: 8px;
   height: 40px;
   padding: 0 16px;
-  border-radius: var(--radius-full, 9999px);
+  border-radius: var(--sketch-radius-sm, 10px 8px 12px 10px);
   background: var(--color-bg-warm, #fff8f0);
   border: 2px solid var(--color-border, #f0ebe3);
   transition: all var(--duration-fast, 0.2s) var(--ease-out, cubic-bezier(0.34, 1.56, 0.64, 1));
+  box-shadow: var(--sketch-shadow, 2px 2px 0 rgba(255, 140, 66, 0.12));
+  font-family: var(--font-handwrite, 'ZCOOL KuaiLe', cursive);
 }
 
 .pet-dropdown-btn:hover {
   border-color: var(--color-primary, #ff8c42);
   background: var(--color-primary-bg, #fff5eb);
+  transform: translateY(-1px);
+  box-shadow: var(--sketch-shadow-lg, 2px 3px 0 rgba(255, 140, 66, 0.18));
 }
 
 .pet-name {
@@ -219,7 +227,9 @@ function navigateTo(path: string) {
   margin-right: auto;
   padding: 6px;
   background: var(--color-bg-warm, #fff8f0);
-  border-radius: var(--radius-full, 9999px);
+  border-radius: var(--sketch-radius, 14px 10px 16px 12px);
+  border: 2px solid var(--color-border, #f0ebe3);
+  box-shadow: var(--sketch-shadow, 2px 2px 0 rgba(255, 140, 66, 0.12));
 }
 
 .nav-item {
@@ -227,26 +237,31 @@ function navigateTo(path: string) {
   align-items: center;
   gap: 6px;
   padding: 8px 16px;
-  border-radius: var(--radius-full, 9999px);
+  border-radius: var(--sketch-radius-sm, 10px 8px 12px 10px);
   font-size: 14px;
   font-weight: 600;
   color: var(--color-text-secondary, #636e72);
   text-decoration: none;
   transition: all var(--duration-fast, 0.2s) var(--ease-bounce, cubic-bezier(0.68, -0.55, 0.265, 1.55));
   cursor: pointer;
+  font-family: var(--font-handwrite, 'ZCOOL KuaiLe', cursive);
+  border: 2px solid transparent;
 }
 
 .nav-item:hover {
   background: white;
   color: var(--color-primary, #ff8c42);
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-sm, 0 2px 8px rgba(255, 140, 66, 0.08));
+  transform: translateY(-1px);
+  box-shadow: var(--sketch-shadow, 2px 2px 0 rgba(255, 140, 66, 0.12));
+  border-color: var(--color-border, #f0ebe3);
 }
 
 .nav-item.active {
   background: var(--color-primary, #ff8c42);
   color: white;
-  box-shadow: 0 4px 12px rgba(255, 140, 66, 0.3);
+  box-shadow: var(--sketch-shadow-lg, 2px 3px 0 rgba(255, 140, 66, 0.18));
+  border: 2px solid var(--color-primary-hover, #ffa366);
+  transform: translateY(-1px);
 }
 
 .nav-label {
@@ -264,26 +279,29 @@ function navigateTo(path: string) {
 .settings-btn {
   width: 40px;
   height: 40px;
-  border-radius: var(--radius-full, 9999px);
+  border-radius: var(--sketch-radius-sm, 10px 8px 12px 10px);
   display: flex;
   align-items: center;
   justify-content: center;
   transition: all var(--duration-fast, 0.2s) var(--ease-bounce, cubic-bezier(0.68, -0.55, 0.265, 1.55));
+  border: 2px solid var(--color-border, #f0ebe3);
 }
 
 .settings-btn:hover {
   background: var(--color-primary-bg, #fff5eb);
-  transform: rotate(90deg);
+  transform: rotate(90deg) scale(1.05);
   color: var(--color-primary, #ff8c42);
+  border-color: var(--color-primary, #ff8c42);
 }
 
 .mobile-menu-btn {
   display: none;
   width: 40px;
   height: 40px;
-  border-radius: var(--radius-full, 9999px);
+  border-radius: var(--sketch-radius-sm, 10px 8px 12px 10px);
   align-items: center;
   justify-content: center;
+  border: 2px solid var(--color-border, #f0ebe3);
 }
 
 .mobile-menu-btn:hover {
@@ -295,7 +313,7 @@ function navigateTo(path: string) {
 .mobile-menu {
   padding: var(--space-sm, 10px);
   background: white;
-  border-top: 2px dashed var(--color-border, #f0ebe3);
+  border-top: 2px solid var(--color-border, #f0ebe3);
   display: none;
   flex-direction: column;
 }
@@ -309,23 +327,28 @@ function navigateTo(path: string) {
   align-items: center;
   gap: 12px;
   padding: 14px 20px;
-  border-radius: var(--radius-lg, 20px);
+  border-radius: var(--sketch-radius, 14px 10px 16px 12px);
   font-size: 15px;
   font-weight: 600;
   color: var(--color-text-secondary, #636e72);
   text-decoration: none;
   transition: all var(--duration-fast, 0.2s) var(--ease-out, cubic-bezier(0.34, 1.56, 0.64, 1));
+  font-family: var(--font-handwrite, 'ZCOOL KuaiLe', cursive);
+  border: 2px solid transparent;
 }
 
 .mobile-nav-item:hover,
 .mobile-nav-item.active {
   background: var(--color-primary-bg, #fff5eb);
   color: var(--color-primary, #ff8c42);
+  border-color: var(--color-border, #f0ebe3);
 }
 
 .mobile-nav-item.active {
   background: var(--color-primary, #ff8c42);
   color: white;
+  box-shadow: var(--sketch-shadow, 2px 2px 0 rgba(255, 140, 66, 0.12));
+  border-color: var(--color-primary-hover, #ffa366);
 }
 
 /* 响应式 */

@@ -294,16 +294,18 @@ const quickActions = [
   gap: 16px;
   padding: 20px;
   background: var(--color-bg-elevated, #ffffff);
-  border-radius: var(--radius-xl, 28px);
-  border: 2px dashed var(--color-primary-border, #ffcba4);
+  border-radius: var(--sketch-radius, 14px 10px 16px 12px);
+  border: 2px solid var(--color-border, #f0ebe3);
+  box-shadow: var(--sketch-shadow, 2px 2px 0 rgba(255, 140, 66, 0.12));
   cursor: pointer;
   transition: all var(--duration-normal, 0.3s) var(--ease-bounce, cubic-bezier(0.68, -0.55, 0.265, 1.55));
+  font-family: var(--font-handwrite, 'ZCOOL KuaiLe', cursive);
 }
 
 .profile-card:hover {
   border-color: var(--color-primary, #ff8c42);
-  transform: translateY(-3px);
-  box-shadow: var(--shadow-warm, 0 4px 20px rgba(255, 140, 66, 0.15));
+  transform: translateY(-2px);
+  box-shadow: var(--sketch-shadow-lg, 2px 3px 0 rgba(255, 140, 66, 0.18));
 }
 
 .profile-avatar {
@@ -416,20 +418,23 @@ const quickActions = [
   gap: 8px;
   padding: 20px 12px;
   background: var(--color-bg-elevated, #ffffff);
-  border-radius: var(--radius-lg, 20px);
+  border-radius: var(--sketch-radius-sm, 10px 8px 12px 10px);
   border: 2px solid var(--color-border, #f0ebe3);
+  box-shadow: var(--sketch-shadow, 2px 2px 0 rgba(255, 140, 66, 0.12));
   cursor: pointer;
   transition: all var(--duration-normal, 0.3s) var(--ease-bounce, cubic-bezier(0.68, -0.55, 0.265, 1.55));
+  font-family: var(--font-handwrite, 'ZCOOL KuaiLe', cursive);
 }
 
 .action-card:hover {
   border-color: var(--color-primary, #ff8c42);
-  transform: translateY(-4px) scale(1.02);
-  box-shadow: var(--shadow-warm, 0 4px 20px rgba(255, 140, 66, 0.15));
+  transform: translateY(-2px);
+  box-shadow: var(--sketch-shadow-lg, 2px 3px 0 rgba(255, 140, 66, 0.18));
 }
 
 .action-card:active {
-  transform: translateY(-2px) scale(0.98);
+  transform: translateY(-1px);
+  box-shadow: var(--sketch-shadow, 2px 2px 0 rgba(255, 140, 66, 0.12));
 }
 
 .action-icon {
@@ -448,9 +453,11 @@ const quickActions = [
   flex-direction: column;
   gap: 10px;
   background: var(--color-bg-elevated, #ffffff);
-  border-radius: var(--radius-lg, 20px);
+  border-radius: var(--sketch-radius, 14px 10px 16px 12px);
   border: 2px solid var(--color-border, #f0ebe3);
+  box-shadow: var(--sketch-shadow, 2px 2px 0 rgba(255, 140, 66, 0.12));
   padding: 14px;
+  font-family: var(--font-handwrite, 'ZCOOL KuaiLe', cursive);
 }
 
 .event-item {
@@ -493,9 +500,11 @@ const quickActions = [
   flex-direction: column;
   gap: 10px;
   background: var(--color-bg-elevated, #ffffff);
-  border-radius: var(--radius-lg, 20px);
+  border-radius: var(--sketch-radius, 14px 10px 16px 12px);
   border: 2px solid var(--color-border, #f0ebe3);
+  box-shadow: var(--sketch-shadow, 2px 2px 0 rgba(255, 140, 66, 0.12));
   padding: 14px;
+  font-family: var(--font-handwrite, 'ZCOOL KuaiLe', cursive);
 }
 
 .reminder-item {

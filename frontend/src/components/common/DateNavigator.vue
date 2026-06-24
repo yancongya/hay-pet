@@ -123,13 +123,15 @@ function onDimensionChange(value: string) {
   gap: var(--space-sm);
   padding: var(--space-sm) var(--space-md);
   background: var(--color-bg-elevated);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-border);
+  border-radius: var(--sketch-radius, 14px 10px 16px 12px);
+  border: 2px solid var(--color-border, #f0ebe3);
+  box-shadow: var(--sketch-shadow, 2px 2px 0 rgba(255, 140, 66, 0.12));
+  font-family: var(--font-handwrite, 'ZCOOL KuaiLe', cursive);
 }
 
 .current-period {
   font-size: var(--font-size-sm);
-  font-weight: 500;
+  font-weight: 600;
   color: var(--color-text);
   min-width: 120px;
   text-align: center;

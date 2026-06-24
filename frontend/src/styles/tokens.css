@@ -89,6 +89,17 @@
   --border-dashed: 2px dashed var(--color-primary-border);
   --border-dotted: 2px dotted var(--color-secondary);
   
+  /* 手绘风格 - 精致内敛 */
+  --font-handwrite: 'ZCOOL KuaiLe', 'Ma Shan Zheng', 'Comic Sans MS', cursive;
+  --border-sketch: 2px solid var(--color-border);
+  --border-sketch-thin: 1.5px solid var(--color-border);
+  --border-sketch-accent: 2px solid var(--color-primary);
+  --sketch-shadow: 2px 2px 0 rgba(255, 140, 66, 0.12);
+  --sketch-shadow-lg: 2px 3px 0 rgba(255, 140, 66, 0.18);
+  --sketch-radius: 14px 10px 16px 12px;
+  --sketch-radius-sm: 10px 8px 12px 10px;
+  --sketch-radius-lg: 18px 14px 20px 16px;
+  
   /* 移动端断点 */
   --breakpoint-xs: 576px;
   --breakpoint-sm: 768px;
