@@ -68,34 +68,6 @@ function navigateTo(path: string) {
         <span class="logo-text">Hay!Pet</span>
       </div>
 
-      <!-- 宠物选择器 -->
-      <div class="pet-selector" v-if="petStore.hasPets">
-        <a-dropdown>
-          <a-button class="pet-dropdown-btn">
-            <component :is="getPetIcon(petStore.currentPet?.type || '')" :size="18" />
-            <span class="pet-name">{{ petStore.currentPet?.name || '选择宠物' }}</span>
-            <ChevronDown :size="14" />
-          </a-button>
-          <template #overlay>
-            <a-menu>
-              <a-menu-item
-                v-for="pet in petStore.pets"
-                :key="pet.id"
-                @click="handlePetChange(pet.id)"
-              >
-                <component :is="getPetIcon(pet.type)" :size="16" />
-                <span style="margin-left: 8px">{{ pet.name }}</span>
-              </a-menu-item>
-              <a-menu-divider />
-              <a-menu-item @click="router.push('/home')">
-                <Plus :size="16" />
-                <span style="margin-left: 8px">添加宠物</span>
-              </a-menu-item>
-            </a-menu>
-          </template>
-        </a-dropdown>
-      </div>
-
       <!-- 桌面端导航 -->
       <nav class="desktop-nav">
         <a
@@ -113,11 +85,11 @@ function navigateTo(path: string) {
       <!-- 宠物选择器 -->
       <div class="pet-selector" v-if="petStore.hasPets">
         <a-dropdown>
-          <a-button class="pet-dropdown-btn">
+          <button class="pet-btn">
             <component :is="getPetIcon(petStore.currentPet?.type || '')" :size="18" />
             <span class="pet-name">{{ petStore.currentPet?.name || '选择宠物' }}</span>
             <ChevronDown :size="14" />
-          </a-button>
+          </button>
           <template #overlay>
             <a-menu>
               <a-menu-item
@@ -199,7 +171,7 @@ function navigateTo(path: string) {
   margin-left: auto;
 }
 
-.pet-dropdown-btn {
+.pet-btn {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -208,12 +180,13 @@ function navigateTo(path: string) {
   border-radius: 20px;
   background: var(--color-bg-warm, #fff8f0);
   border: 2px solid var(--color-border, #f0ebe3);
+  cursor: pointer;
   transition: all var(--duration-fast, 0.2s) var(--ease-out, cubic-bezier(0.34, 1.56, 0.64, 1));
   box-shadow: var(--sketch-shadow, 2px 2px 0 rgba(255, 140, 66, 0.12));
   font-family: var(--font-handwrite, 'ZCOOL KuaiLe', cursive);
 }
 
-.pet-dropdown-btn:hover {
+.pet-btn:hover {
   border-color: var(--color-primary, #ff8c42);
   background: var(--color-primary-bg, #fff5eb);
   transform: translateY(-1px);
@@ -313,15 +286,16 @@ function navigateTo(path: string) {
     display: none;
   }
 
-  .pet-dropdown-btn {
+  .pet-btn {
     width: 40px;
     height: 40px;
     padding: 0;
     justify-content: center;
+    border-radius: 50%;
   }
 
   .pet-name,
-  .pet-dropdown-btn :deep(.anticon-chevron-down) {
+  .pet-btn .anticon-chevron-down {
     display: none;
   }
 }
