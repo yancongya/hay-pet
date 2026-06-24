@@ -213,6 +213,11 @@ function removeCover() {
   coverUrl.value = ''
 }
 
+// 封面调节
+const coverBlur = ref(12)
+const coverOpacity = ref(0.75)
+const showCoverSettings = ref(false)
+
 // 健康信息编辑
 const showHealthEdit = ref(false)
 const healthForm = ref({
@@ -240,7 +245,14 @@ function saveHealth() {
 <template>
   <div class="pet-profile" v-if="currentPet">
     <!-- 头像区域 -->
-    <div class="avatar-section" :style="activeCover ? { '--cover-bg': `url(${activeCover})` } : {}">
+    <div
+      class="avatar-section"
+      :style="{
+        '--cover-bg': activeCover ? `url(${activeCover})` : 'none',
+        '--cover-blur': coverBlur + 'px',
+        '--cover-opacity': coverOpacity,
+      }"
+    >
       <input
         ref="coverFileInputRef"
         type="file"
@@ -250,7 +262,19 @@ function saveHealth() {
       />
       <div class="cover-actions">
         <span class="cover-btn" @click="triggerCoverUpload">更换封面</span>
+        <span v-if="activeCover" class="cover-btn" @click="showCoverSettings = !showCoverSettings">调节</span>
         <span v-if="coverUrl" class="cover-btn cover-btn-remove" @click="removeCover">移除封面</span>
+      </div>
+      <!-- 封面设置面板 -->
+      <div v-if="showCoverSettings && activeCover" class="cover-settings">
+        <div class="cover-setting-row">
+          <span class="cover-setting-label">模糊</span>
+          <a-slider v-model:value="coverBlur" :min="0" :max="30" :step="1" class="cover-slider" />
+        </div>
+        <div class="cover-setting-row">
+          <span class="cover-setting-label">透明度</span>
+          <a-slider v-model:value="coverOpacity" :min="0.3" :max="1" :step="0.05" class="cover-slider" />
+        </div>
       </div>
       <AvatarUpload
         v-model="avatarUrl"
@@ -458,7 +482,9 @@ function saveHealth() {
 
 /* 头像区域 */
 .avatar-section {
-  --cover-bg: '';
+  --cover-bg: none;
+  --cover-blur: 12px;
+  --cover-opacity: 0.75;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -477,8 +503,8 @@ function saveHealth() {
   background-image: var(--cover-bg);
   background-size: cover;
   background-position: center;
-  filter: blur(20px) brightness(1.1);
-  transform: scale(1.2);
+  filter: blur(var(--cover-blur)) brightness(1.05);
+  transform: scale(1.15);
   z-index: 0;
 }
 
@@ -486,7 +512,7 @@ function saveHealth() {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(135deg, rgba(255, 248, 240, 0.85) 0%, rgba(255, 237, 213, 0.75) 100%);
+  background: linear-gradient(135deg, rgba(255, 248, 240, calc(1 - var(--cover-opacity) * 0.6)) 0%, rgba(255, 237, 213, calc(1 - var(--cover-opacity) * 0.5)) 100%);
   z-index: 1;
 }
 
@@ -527,6 +553,35 @@ function saveHealth() {
 .cover-btn-remove:hover {
   color: #ff4d4f;
   border-color: #ff4d4f;
+}
+
+.cover-settings {
+  width: 100%;
+  max-width: 260px;
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(12px);
+  border-radius: 10px;
+  padding: 10px 14px;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  margin-bottom: 12px;
+}
+
+.cover-setting-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cover-setting-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-secondary, #636e72);
+  width: 40px;
+  flex-shrink: 0;
+}
+
+.cover-slider {
+  flex: 1;
 }
 
 .avatar-name {

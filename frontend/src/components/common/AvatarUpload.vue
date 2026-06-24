@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
-import { Camera, X, Move } from 'lucide-vue-next'
+import { ref, computed, watch } from 'vue'
+import { Camera, X, Move, ZoomIn } from 'lucide-vue-next'
 import { message } from 'ant-design-vue'
 
 interface Props {
@@ -29,6 +29,52 @@ const cropX = ref(50)
 const cropY = ref(50)
 const cropScale = ref(100)
 const cropImg = ref<HTMLImageElement | null>(null)
+const cropPreviewRef = ref<HTMLElement>()
+
+// 拖拽状态
+const isDragging = ref(false)
+const dragStartX = ref(0)
+const dragStartY = ref(0)
+const dragStartCropX = ref(50)
+const dragStartCropY = ref(50)
+
+const cropImgStyle = computed(() => ({
+  transform: `translate(${(cropX.value - 50) * 0.8}px, ${(cropY.value - 50) * 0.8}px) scale(${cropScale.value / 100})`,
+  cursor: isDragging.value ? 'grabbing' : 'grab',
+}))
+
+function startDrag(e: MouseEvent | TouchEvent) {
+  isDragging.value = true
+  const point = 'touches' in e ? e.touches[0] : e
+  dragStartX.value = point.clientX
+  dragStartY.value = point.clientY
+  dragStartCropX.value = cropX.value
+  dragStartCropY.value = cropY.value
+  document.addEventListener('mousemove', onDrag)
+  document.addEventListener('mouseup', stopDrag)
+  document.addEventListener('touchmove', onDrag, { passive: false })
+  document.addEventListener('touchend', stopDrag)
+}
+
+function onDrag(e: MouseEvent | TouchEvent) {
+  if (!isDragging.value) return
+  e.preventDefault()
+  const point = 'touches' in e ? e.touches[0] : e
+  const dx = point.clientX - dragStartX.value
+  const dy = point.clientY - dragStartY.value
+  const range = 50
+  const sensitivity = 100 / (cropPreviewRef.value?.offsetWidth || 200)
+  cropX.value = Math.max(0, Math.min(100, dragStartCropX.value + dx * sensitivity))
+  cropY.value = Math.max(0, Math.min(100, dragStartCropY.value + dy * sensitivity))
+}
+
+function stopDrag() {
+  isDragging.value = false
+  document.removeEventListener('mousemove', onDrag)
+  document.removeEventListener('mouseup', stopDrag)
+  document.removeEventListener('touchmove', onDrag)
+  document.removeEventListener('touchend', stopDrag)
+}
 
 watch(() => props.modelValue, (val) => {
   if (val !== previewUrl.value) {
@@ -153,20 +199,22 @@ function removeAvatar() {
     <a-modal v-model:open="showCropPanel" title="调整头像" :footer="null" :width="420" centered @after-close="cancelCrop">
       <div class="crop-panel">
         <div class="crop-preview-wrap">
-          <div class="crop-preview">
+          <div class="crop-preview" ref="cropPreviewRef">
             <img
               v-if="cropImgUrl"
               :src="cropImgUrl"
               class="crop-img"
-              :style="{
-                transform: `translate(${(cropX - 50) * 0.5}px, ${(cropY - 50) * 0.5}px) scale(${cropScale / 100})`,
-              }"
+              :style="cropImgStyle"
               @load="onCropImgLoad"
+              @mousedown="startDrag"
+              @touchstart.passive="startDrag"
               draggable="false"
             />
             <div class="crop-circle" />
           </div>
         </div>
+
+        <p class="crop-hint">拖动图片或用滑块调整位置</p>
 
         <div class="crop-controls">
           <div class="crop-row">
@@ -180,7 +228,7 @@ function removeAvatar() {
             <a-slider v-model:value="cropY" :min="0" :max="100" class="crop-slider" />
           </div>
           <div class="crop-row">
-            <span class="crop-icon-text">🔍</span>
+            <ZoomIn :size="16" class="crop-icon" />
             <span class="crop-label">缩放</span>
             <a-slider v-model:value="cropScale" :min="50" :max="200" class="crop-slider" />
           </div>
@@ -280,6 +328,10 @@ function removeAvatar() {
 }
 
 /* 裁剪面板 */
+:deep(.ant-modal-content) {
+  border: 2px solid var(--color-border, #f0ebe3) !important;
+}
+
 .crop-panel {
   display: flex;
   flex-direction: column;
@@ -297,7 +349,7 @@ function removeAvatar() {
   border-radius: 50%;
   overflow: hidden;
   position: relative;
-  background: #f0f0f0;
+  background: #f5f5f5;
   border: 2px solid var(--color-border, #f0ebe3);
 }
 
@@ -308,16 +360,23 @@ function removeAvatar() {
   height: 200%;
   object-fit: cover;
   transform-origin: center;
-  cursor: grab;
   user-select: none;
+  transition: cursor 0.1s;
 }
 
 .crop-circle {
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  border: 3px dashed rgba(255, 140, 66, 0.5);
+  border: 2px solid rgba(255, 140, 66, 0.4);
   pointer-events: none;
+}
+
+.crop-hint {
+  text-align: center;
+  font-size: 12px;
+  color: var(--color-text-tertiary, #b2bec3);
+  margin: -8px 0 0;
 }
 
 .crop-controls {
@@ -339,13 +398,6 @@ function removeAvatar() {
 
 .crop-icon.vertical {
   transform: rotate(90deg);
-}
-
-.crop-icon-text {
-  font-size: 16px;
-  width: 16px;
-  text-align: center;
-  flex-shrink: 0;
 }
 
 .crop-label {

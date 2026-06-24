@@ -255,7 +255,7 @@ a:hover {
 .ant-modal-content {
   border-radius: var(--sketch-radius-lg) !important;
   overflow: hidden !important;
-  border: 3px dashed var(--color-primary-border) !important;
+  border: 2px solid var(--color-border) !important;
   box-shadow: var(--sketch-shadow-lg) !important;
 }
 
