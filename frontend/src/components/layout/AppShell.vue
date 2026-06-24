@@ -19,21 +19,26 @@ import MobileBottomNav from './MobileBottomNav.vue'
 
 <style scoped>
 .app-shell {
-  min-height: 100vh;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
   background: #fafafa;
+  overflow: hidden;
 }
 
 .main-content {
+  flex: 1;
+  overflow-y: auto;
   max-width: 1400px;
+  width: 100%;
   margin: 0 auto;
   padding: 24px;
-  padding-bottom: 24px;
 }
 
 @media (max-width: 768px) {
   .main-content {
     padding: 16px;
-    padding-bottom: 80px; /* 为底部导航留空间 */
+    padding-bottom: 80px;
   }
 }
 
