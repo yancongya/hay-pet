@@ -169,38 +169,31 @@ function removeTag(tag: string) {
   // TODO: 保存到后端
 }
 
-// 头像上传 - 默认生成宠物头像和封面
-function generateDefaultAvatar(type: string, name: string): string {
-  const emoji = getPetEmoji(type)
-  return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect fill="%23ff8c42" width="200" height="200" rx="100"/><text x="100" y="120" text-anchor="middle" font-size="80">${emoji}</text></svg>`)
-}
-
-function generateDefaultCover(type: string): string {
-  const colors: Record<string, [string, string]> = {
-    cat: ['#ff8c42', '#ffb380'],
-    dog: ['#3b82f6', '#93c5fd'],
-    bird: ['#10b981', '#6ee7b7'],
-    fish: ['#06b6d4', '#67e8f9'],
-    rabbit: ['#f59e0b', '#fcd34d'],
-    hamster: ['#ec4899', '#f9a8d4'],
-    other: ['#8b5cf6', '#c4b5fd'],
-  }
-  const [c1, c2] = colors[type] || colors.other
-  return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 240"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient></defs><rect fill="url(#g)" width="600" height="240" rx="16"/></svg>`)
-}
-
+// 头像上传 - 从 pet store 读取默认值
 const avatarUrl = ref('')
 const coverUrl = ref('')
 
-// 初始化默认头像和封面
+// 初始化：从 pet store 读取 avatar_url / cover_url
 watch(() => currentPet.value, (pet) => {
-  if (pet && !avatarUrl.value) {
-    avatarUrl.value = generateDefaultAvatar(pet.type, pet.name)
-  }
-  if (pet && !coverUrl.value) {
-    coverUrl.value = generateDefaultCover(pet.type)
+  if (pet) {
+    avatarUrl.value = pet.avatar_url || ''
+    coverUrl.value = (pet as any).cover_url || ''
   }
 }, { immediate: true })
+
+// 头像变更 → 同步到 pet store
+watch(avatarUrl, async (val) => {
+  if (currentPet.value && val !== currentPet.value.avatar_url) {
+    await petStore.updatePet(currentPet.value.id, { avatar_url: val })
+  }
+})
+
+// 封面变更 → 同步到 pet store
+watch(coverUrl, async (val) => {
+  if (currentPet.value && val !== (currentPet.value as any).cover_url) {
+    await petStore.updatePet(currentPet.value.id, { cover_url: val } as any)
+  }
+})
 
 // 封面调节
 const coverBlur = ref(12)

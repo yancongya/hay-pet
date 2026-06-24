@@ -136,7 +136,8 @@ const stats = computed(() => [
     <!-- 宠物档案摘要 -->
     <div v-if="currentPet && profile" class="profile-card al-icon-wrapper" @click="router.push('/profile')">
       <div class="profile-avatar">
-        <component :is="getPetIcon(currentPet.type)" :size="40" :stroke-width="1.5" class="avatar-icon" />
+        <img v-if="currentPet.avatar_url" :src="currentPet.avatar_url" class="profile-avatar-img" />
+        <component v-else :is="getPetIcon(currentPet.type)" :size="40" :stroke-width="1.5" class="avatar-icon" />
       </div>
       <div class="profile-info">
         <div class="profile-header">
@@ -291,7 +292,14 @@ const stats = computed(() => [
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  overflow: hidden;
   transition: transform var(--duration-fast, 0.2s) var(--ease-bounce, cubic-bezier(0.68, -0.55, 0.265, 1.55));
+}
+
+.profile-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .profile-card:hover .profile-avatar {

@@ -61,12 +61,14 @@ function navigateTo(path: string) {
       <div class="m-left" v-if="petStore.hasPets">
         <a-dropdown>
           <span class="m-avatar">
-            <component :is="getPetIcon(petStore.currentPet?.type || '')" :size="20" />
+            <img v-if="petStore.currentPet?.avatar_url" :src="petStore.currentPet.avatar_url" class="m-avatar-img" />
+            <component v-else :is="getPetIcon(petStore.currentPet?.type || '')" :size="20" />
           </span>
           <template #overlay>
             <a-menu>
               <a-menu-item v-for="pet in petStore.pets" :key="pet.id" @click="handlePetChange(pet.id)">
-                <component :is="getPetIcon(pet.type)" :size="16" />
+                <img v-if="pet.avatar_url" :src="pet.avatar_url" class="menu-avatar-img" />
+                <component v-else :is="getPetIcon(pet.type)" :size="16" />
                 <span style="margin-left: 8px">{{ pet.name }}</span>
               </a-menu-item>
               <a-menu-divider />
@@ -110,14 +112,16 @@ function navigateTo(path: string) {
       <div class="d-pet" v-if="petStore.hasPets">
         <a-dropdown>
           <button class="d-pet-btn">
-            <component :is="getPetIcon(petStore.currentPet?.type || '')" :size="18" />
+            <img v-if="petStore.currentPet?.avatar_url" :src="petStore.currentPet.avatar_url" class="d-pet-avatar" />
+            <component v-else :is="getPetIcon(petStore.currentPet?.type || '')" :size="18" />
             <span class="pet-name">{{ petStore.currentPet?.name || '选择宠物' }}</span>
             <ChevronDown :size="14" />
           </button>
           <template #overlay>
             <a-menu>
               <a-menu-item v-for="pet in petStore.pets" :key="pet.id" @click="handlePetChange(pet.id)">
-                <component :is="getPetIcon(pet.type)" :size="16" />
+                <img v-if="pet.avatar_url" :src="pet.avatar_url" class="menu-avatar-img" />
+                <component v-else :is="getPetIcon(pet.type)" :size="16" />
                 <span style="margin-left: 8px">{{ pet.name }}</span>
               </a-menu-item>
               <a-menu-divider />
@@ -157,6 +161,26 @@ function navigateTo(path: string) {
   height: 56px;
   max-width: 1400px;
   margin: 0 auto;
+}
+
+.m-avatar-img,
+.d-pet-avatar,
+.menu-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.d-pet-avatar {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+}
+
+.menu-avatar-img {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
 }
 
 /* ====== 手机端 ====== */
