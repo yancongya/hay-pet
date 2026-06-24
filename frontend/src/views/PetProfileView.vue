@@ -243,6 +243,14 @@ function saveHealth() {
     >
       <!-- 封面设置面板 - hover 显示 -->
       <div class="cover-settings">
+        <div class="cover-settings-top">
+          <AvatarUpload
+            v-model="coverUrl"
+            mode="cover"
+            :size="48"
+          />
+          <span class="cover-settings-label">点击更换封面</span>
+        </div>
         <div class="cover-setting-row">
           <span class="cover-setting-label">模糊</span>
           <a-slider v-model:value="coverBlur" :min="0" :max="30" :step="1" class="cover-slider" />
@@ -501,12 +509,13 @@ function saveHealth() {
   top: 10px;
   right: 10px;
   z-index: 3;
-  width: 200px;
-  background: rgba(255, 255, 255, 0.9);
+  width: 220px;
+  background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(12px);
-  border-radius: 10px;
-  padding: 10px 14px;
+  border-radius: 12px;
+  padding: 12px;
   border: 1px solid rgba(0, 0, 0, 0.06);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
   opacity: 0;
   pointer-events: none;
   transform: translateY(-4px);
@@ -517,6 +526,21 @@ function saveHealth() {
   opacity: 1;
   pointer-events: auto;
   transform: translateY(0);
+}
+
+.cover-settings-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.cover-settings-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-secondary, #636e72);
 }
 
 .cover-setting-row {

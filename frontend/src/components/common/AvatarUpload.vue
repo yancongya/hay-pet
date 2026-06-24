@@ -40,9 +40,6 @@ const presetCovers = [
 const previewUrl = ref(props.modelValue)
 const fileInputRef = ref<HTMLInputElement>()
 
-// 操作面板
-const showActionPanel = ref(false)
-
 // 裁剪面板
 const showCropPanel = ref(false)
 const cropImgUrl = ref('')
@@ -75,12 +72,6 @@ function handleClick() {
 function selectUpload() {
   showActionPanel.value = false
   fileInputRef.value?.click()
-}
-
-function selectPreset(url: string) {
-  showActionPanel.value = false
-  previewUrl.value = url
-  emit('update:modelValue', url)
 }
 
 function handleFileChange(event: Event) {
@@ -221,29 +212,14 @@ onUnmounted(() => stopDrag())
     <input ref="fileInputRef" type="file" accept="image/*" style="display: none" @change="handleFileChange" />
 
     <!-- 操作选择面板 -->
-    <a-modal v-model:open="showActionPanel" :title="mode === 'cover' ? '更换封面' : '更换头像'" :footer="null" :width="380" centered>
+    <a-modal v-model:open="showActionPanel" :title="mode === 'cover' ? '更换封面' : '更换头像'" :footer="null" :width="360" centered>
       <div class="action-panel">
         <div class="action-option" @click="selectUpload">
           <div class="action-icon-wrap"><Camera :size="24" /></div>
           <div class="action-text">
-            <span class="action-title">上传图片</span>
-            <span class="action-desc">从相册选择照片</span>
+            <span class="action-title">上传自定义图片</span>
+            <span class="action-desc">从相册选择照片并裁剪</span>
           </div>
-        </div>
-        <div class="action-divider">预设</div>
-        <div class="preset-grid" :class="{ 'cover-grid': mode === 'cover' }">
-          <div
-            v-for="(url, i) in (mode === 'cover' ? presetCovers : presetAvatars)"
-            :key="i"
-            class="preset-item"
-            :class="{ active: previewUrl === url }"
-            @click="selectPreset(url)"
-          >
-            <img :src="url" class="preset-img" />
-          </div>
-        </div>
-        <div v-if="previewUrl && !presetAvatars.includes(previewUrl) && !presetCovers.includes(previewUrl)" class="action-remove" @click="removeImage">
-          <X :size="16" /> 移除当前图片
         </div>
       </div>
     </a-modal>
@@ -439,71 +415,6 @@ onUnmounted(() => stopDrag())
 .action-desc {
   font-size: 12px;
   color: var(--color-text-tertiary, #b2bec3);
-}
-
-.action-divider {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--color-text-tertiary, #b2bec3);
-  padding: 4px 0;
-}
-
-.preset-grid {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 8px;
-}
-
-.preset-grid.cover-grid {
-  grid-template-columns: repeat(4, 1fr);
-}
-
-.preset-item {
-  aspect-ratio: 1;
-  border-radius: 8px;
-  overflow: hidden;
-  cursor: pointer;
-  border: 2px solid transparent;
-  transition: all 0.2s ease;
-}
-
-.preset-grid.cover-grid .preset-item {
-  aspect-ratio: 2;
-  border-radius: 6px;
-}
-
-.preset-item:hover {
-  border-color: var(--color-primary, #ff8c42);
-  transform: scale(1.05);
-}
-
-.preset-item.active {
-  border-color: var(--color-primary, #ff8c42);
-  box-shadow: 0 0 0 2px var(--color-primary-bg, #fff5eb);
-}
-
-.preset-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.action-remove {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 10px;
-  border-radius: 8px;
-  color: #ff4d4f;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.action-remove:hover {
-  background: #fff0f0;
 }
 
 /* 裁剪面板 */
