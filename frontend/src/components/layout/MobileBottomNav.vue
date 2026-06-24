@@ -7,6 +7,7 @@ import {
   BarChart3,
   Lightbulb,
   Bell,
+  Settings,
 } from 'lucide-vue-next'
 
 const router = useRouter()
@@ -19,6 +20,7 @@ const tabs = [
   { path: '/details', label: '明细', icon: BarChart3 },
   { path: '/insights', label: '洞察', icon: Lightbulb },
   { path: '/reminders', label: '提醒', icon: Bell },
+  { path: '/settings', label: '设置', icon: Settings },
 ]
 
 function navigateTo(path: string) {

@@ -110,12 +110,38 @@ function navigateTo(path: string) {
         </a>
       </nav>
 
-      <!-- 右侧操作 -->
-      <div class="header-actions">
-        <a-button type="text" class="settings-btn" @click="router.push('/settings')">
-          <template #icon><Settings :size="22" /></template>
-        </a-button>
+      <!-- 宠物选择器 -->
+      <div class="pet-selector" v-if="petStore.hasPets">
+        <a-dropdown>
+          <a-button class="pet-dropdown-btn">
+            <component :is="getPetIcon(petStore.currentPet?.type || '')" :size="18" />
+            <span class="pet-name">{{ petStore.currentPet?.name || '选择宠物' }}</span>
+            <ChevronDown :size="14" />
+          </a-button>
+          <template #overlay>
+            <a-menu>
+              <a-menu-item
+                v-for="pet in petStore.pets"
+                :key="pet.id"
+                @click="handlePetChange(pet.id)"
+              >
+                <component :is="getPetIcon(pet.type)" :size="16" />
+                <span style="margin-left: 8px">{{ pet.name }}</span>
+              </a-menu-item>
+              <a-menu-divider />
+              <a-menu-item @click="router.push('/home')">
+                <Plus :size="16" />
+                <span style="margin-left: 8px">添加宠物</span>
+              </a-menu-item>
+            </a-menu>
+          </template>
+        </a-dropdown>
       </div>
+
+      <!-- 桌面端设置按钮 -->
+      <a-button type="text" class="settings-btn desktop-settings" @click="router.push('/settings')">
+        <template #icon><Settings :size="22" /></template>
+      </a-button>
     </div>
   </header>
 </template>
@@ -170,6 +196,7 @@ function navigateTo(path: string) {
 /* 宠物选择器 */
 .pet-selector {
   flex-shrink: 0;
+  margin-left: auto;
 }
 
 .pet-dropdown-btn {
@@ -178,7 +205,7 @@ function navigateTo(path: string) {
   gap: 8px;
   height: 40px;
   padding: 0 16px;
-  border-radius: var(--sketch-radius-sm, 10px 8px 12px 10px);
+  border-radius: 20px;
   background: var(--color-bg-warm, #fff8f0);
   border: 2px solid var(--color-border, #f0ebe3);
   transition: all var(--duration-fast, 0.2s) var(--ease-out, cubic-bezier(0.34, 1.56, 0.64, 1));
@@ -248,23 +275,17 @@ function navigateTo(path: string) {
   font-size: 13px;
 }
 
-/* 右侧操作 */
-.header-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
+/* 桌面端设置按钮 */
 .settings-btn {
   width: 40px;
   height: 40px;
-  border-radius: var(--sketch-radius-sm, 10px 8px 12px 10px);
+  border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
   transition: all var(--duration-fast, 0.2s) var(--ease-bounce, cubic-bezier(0.68, -0.55, 0.265, 1.55));
   border: 2px solid var(--color-border, #f0ebe3);
+  flex-shrink: 0;
 }
 
 .settings-btn:hover {
@@ -284,11 +305,23 @@ function navigateTo(path: string) {
     display: none;
   }
 
+  .desktop-settings {
+    display: none;
+  }
+
   .logo-text {
     display: none;
   }
 
-  .pet-name {
+  .pet-dropdown-btn {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .pet-name,
+  .pet-dropdown-btn :deep(.anticon-chevron-down) {
     display: none;
   }
 }
