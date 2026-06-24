@@ -94,64 +94,52 @@
 
 ---
 
-## Phase 3.6: 手绘风格 UI 改造 ⏳ 待执行
+## Phase 3.6: 手绘风格 UI 改造 + 导航重构 ✅ 已完成
 
-**目标:** 参考喵喵记账的手绘风格，将 UI 改造为可爱手绘风格，保持框架不变
+**目标:** 参考喵喵记账的手绘风格，改造 UI 并重构手机端导航
 
-### 计划 (2-3天)
+### 完成情况
 
-#### 3.6.1 设计系统更新 (tokens.css + global.css)
-- [ ] 新增手绘字体 (ZCOOL KuaiLe / Ma Shan Zheng)
-- [ ] 新增手绘边框变量 (虚线/点线)
-- [ ] 新增手绘阴影变量
-- [ ] 新增不规则圆角变量
+#### 3.6.1 设计系统更新 ✅
+- [x] 新增手绘字体 (ZCOOL KuaiLe / Ma Shan Zheng)
+- [x] 新增不规则圆角变量 (sketch-radius / sketch-radius-sm / sketch-radius-lg)
+- [x] 新增手绘阴影变量 (sketch-shadow / sketch-shadow-lg)
+- [x] 保持实线边框（虚线太夸张，用户要求去掉）
 
-#### 3.6.2 全局样式覆盖 (global.css)
-- [ ] 卡片样式改造 (虚线边框 + 不规则圆角)
-- [ ] 按钮样式改造 (手绘风格)
-- [ ] 输入框样式改造
-- [ ] 表格样式改造
-- [ ] 标签样式改造
+#### 3.6.2 全局样式覆盖 ✅
+- [x] 卡片样式改造 (不规则圆角 + 手绘阴影)
+- [x] 按钮样式改造 (手绘风格)
+- [x] 输入框样式改造
+- [x] 标签样式改造
+- [x] 菜单/下拉/模态框/表格改造
 
-#### 3.6.3 组件逐个改造
-- [ ] StatsCard.vue - 手绘边框、阴影、不规则圆角
-- [ ] RecordRow.vue - 手绘边框、动画效果
-- [ ] EmptyState.vue - 手绘图标风格
-- [ ] DateNavigator.vue - 手绘按钮风格
-- [ ] StatsGrid.vue - 手绘网格样式
-- [ ] FilterTags.vue - 手绘标签样式
-- [ ] ViewToggle.vue - 手绘切换按钮
+#### 3.6.3 组件逐个改造 ✅
+- [x] StatsCard.vue - 不规则圆角、手绘阴影
+- [x] RecordRow.vue - 不规则圆角、hover 动画
+- [x] EmptyState.vue - 手绘图标容器
+- [x] DateNavigator.vue - 手绘按钮风格
 
-#### 3.6.4 布局组件改造
-- [ ] AppHeader.vue - Logo 手绘描边效果
-- [ ] MobileBottomNav.vue - 底部导航手绘风格
-- [ ] AppShell.vue - 背景纹理
+#### 3.6.4 布局组件改造 ✅
+- [x] AppHeader.vue - 完全重写，手机端/桌面端分离布局
+- [x] MobileBottomNav.vue - 浮动胶囊横条样式 (iOS 风格)
+- [x] AppShell.vue - 移动端底部间距适配
 
-#### 3.6.5 页面组件改造
-- [ ] HomeView.vue - 欢迎横幅 + 快速操作手绘风格
-- [ ] DetailsView.vue - 列表项手绘边框
-- [ ] InsightsView.vue - 图表容器手绘风格
-- [ ] PetProfileView.vue - 表单手绘风格
-- [ ] SettingsView.vue - 设置项手绘风格
-- [ ] RemindersView.vue - 提醒列表手绘风格
-- [ ] PhotosView.vue - 照片网格手绘边框
+#### 3.6.5 页面组件改造 ✅
+- [x] HomeView.vue - 宠物档案卡片、快速操作、列表手绘风格
+- [x] DetailsView.vue - 去掉添加按钮，改用全局 RecordForm composable
 
-#### 3.6.6 手绘装饰元素
-- [ ] 创建 SketchDecoration.vue 装饰组件
-- [ ] 添加背景纸张纹理
-- [ ] 添加手绘分隔线组件
+#### 3.6.6 导航重构 ✅
+- [x] 底部导航顺序: 概览 档案 明细 **记录** 洞察 相册 提醒
+- [x] 中间「记录」按钮：凸起圆形，点击打开 RecordForm
+- [x] 手机端 Header：左侧宠物头像圆形 + 标题 + 右侧设置圆形
+- [x] 移除手机端冗余汉堡菜单按钮
+- [x] useRecordForm composable 全局共享 RecordForm 状态
 
-### 成功标准
-- [ ] 所有卡片使用虚线边框
-- [ ] 所有按钮使用不规则圆角
-- [ ] 字体使用手绘风格
-- [ ] hover 动画添加轻微旋转效果
-- [ ] 保持移动端响应式正常
-
-### 技术约束
-- **框架不变**: 保持 Vue 3 + Ant Design Vue
-- **渐进式改造**: 从全局样式开始，逐个组件微调
-- **保持可用性**: 手绘风格不影响功能和可访问性
+### 技术决策
+- **边框**: 实线（虚线太夸张，用户反馈后改回）
+- **浮动底栏**: iOS 风格胶囊横条，`border-radius: 24px`，底部居中悬浮
+- **Header**: 手机端/桌面端完全分离模板，避免互相干扰
+- **RecordForm**: 全局 composable 管理状态，底部「记录」按钮和明细页共享
 
 ---
 

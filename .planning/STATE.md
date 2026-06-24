@@ -2,7 +2,7 @@
 
 ## 当前阶段
 
-**Phase 3.6: 手绘风格 UI 改造** - ⏳ 待执行
+**Phase 3.6: 手绘风格 UI 改造** - ✅ 已完成
 
 ## 路线图
 
@@ -13,7 +13,7 @@
 | Phase 2.5 | 宠物档案功能 | ✅ 已完成 | 档案 + 概览摘要 + 设置管理 |
 | Phase 3 | 前端重构 (Tab + 共享组件) | ✅ 已完成 | 新 Tab 结构 + 共享组件库 + 图表 |
 | Phase 3.5 | UI/UX 可爱风格重构 | ✅ 已完成 | 可爱手绘宠物主题 + Lucide 图标 + 手机端适配 |
-| Phase 3.6 | 手绘风格 UI 改造 | ⏳ 待执行 | 参考喵喵记账，重度手绘风格改造 |
+| Phase 3.6 | 手绘风格 UI 改造 + 导航重构 | ✅ 已完成 | 手绘字体/不规则圆角/手机端浮动底栏/Header重写 |
 | Phase 4 | 核心页面升级 | ⏳ 待执行 | 明细/洞察/提醒/相册 |
 | Phase 5 | 设置功能完善 | ⏳ 待执行 | 主题/AI/数据管理 |
 | Phase 6 | 后端骨架 | ⏳ 待执行 | FastAPI + SQLite + Auth |
@@ -102,6 +102,21 @@
 - [x] 端口改为 5180 避免 WXWork (5173) 冲突
 - [x] DetailsView 明细页过滤功能重写
 - [x] 删除冲突副本文件
+
+### Phase 3.6: 手绘风格 UI 改造 + 导航重构 ✅
+- [x] tokens.css 手绘字体/不规则圆角/手绘阴影变量
+- [x] global.css 手绘风格 Ant Design 组件覆盖
+- [x] StatsCard/RecordRow/EmptyState/DateNavigator 手绘风格改造
+- [x] AppHeader 完全重写 - 手机端/桌面端分离模板
+  - [x] 手机端：左侧宠物头像圆形 + 标题 + 右侧设置圆形
+  - [x] 桌面端：Logo + 导航栏 + 宠物选择器 + 设置按钮
+- [x] MobileBottomNav 浮动胶囊横条 (iOS 风格)
+  - [x] 导航顺序: 概览 档案 明细 记录 洞察 相册 提醒
+  - [x] 中间「记录」凸起圆形按钮
+- [x] useRecordForm composable 全局共享表单状态
+- [x] DetailsView 去掉添加按钮，改用全局 RecordForm
+- [x] 移除手机端冗余汉堡菜单按钮
+- [x] 所有手机端图标 fixed 36px 圆形，无拉伸
 
 ### Phase 4: 核心页面升级 🔄 (大部分已完成，部分待实施)
 
