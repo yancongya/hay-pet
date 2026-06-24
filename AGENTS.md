@@ -166,6 +166,59 @@ Skills 是纯 Markdown + YAML frontmatter 格式，可被任何 LLM agent 消化
 - **UI**: Ant Design Vue components (`a-button`, `a-table`, etc.)
 - **Styling**: Design tokens in `styles/tokens.css`, scoped CSS in SFCs
 
+### ⚠️ BeeCount 前端对齐规范（强制）
+
+**所有前端开发必须以 BeeCount-Cloud (`reference/BeeCount-Cloud/frontend/`) 为基准进行对齐。修改任何前端组件前，必须先查阅 BeeCount 对应组件的实现。**
+
+参考路径：
+- Web 组件: `reference/BeeCount-Cloud/frontend/packages/web-features/src/components/`
+- 页面布局: `reference/BeeCount-Cloud/frontend/apps/web/src/pages/sections/`
+- UI 基础组件: `reference/BeeCount-Cloud/frontend/packages/ui/src/ui/`
+- 表单/对话框: `reference/BeeCount-Cloud/frontend/packages/web-features/src/features/`
+- 图标解析: `reference/BeeCount-Cloud/frontend/packages/web-features/src/lib/categoryIconMap.ts`
+
+#### 强制对齐项
+
+| 组件/功能 | BeeCount 做法 | Hay!Pet 必须遵守 |
+|----------|-------------|------------------|
+| **日期选择** | 原生 `<input type="datetime-local">` 零依赖 | ❌ 禁止使用 `a-date-picker`、`el-date-picker` 等第三方组件 |
+| **分类图标** | Material Symbols 字体图标 + `icon` 字段存储图标名 | 使用 Lucide 图标 + `iconName` 字段存储图标组件名 |
+| **自定义分类** | `CategoryPickerDialog` 图标网格选择器 | 必须提供图标网格选择器，禁止纯文字输入 |
+| **分类弹窗** | Dialog 内嵌图标网格 (4-6列) + 名称输入 | 布局对齐 BeeCount CategoryPickerDialog |
+| **表单弹窗** | Dialog + Header(标题+关闭) + Scrollable Body + Footer(取消/保存) | 对齐此三段式结构 |
+| **表单布局** | 桌面端 2列 grid (`md:grid-cols-2`)，手机端单列 | 日期+备注等字段并排 |
+| **金额输入** | 大号居中显示，突出金额 | 花费金额必须大号突出 |
+| **分类网格** | 圆形图标 (52-56px) + 标签，选中态 ring + tinted bg | 对齐圆形网格 + 颜色选中态 |
+| **按钮 min-height** | 无全局 min-height 限制 | 所有按钮必须设 `min-height: auto` 覆盖全局 44px |
+| **弹窗结构** | Teleport to body + overlay + dialog | 使用 Teleport，不使用 Ant Design Modal |
+| **Hero 卡片** | 渐变背景 + glow blob + 网格布局 | 对齐渐变 + 光晕 + stat tiles |
+| **图表布局** | `grid gap-4 lg:grid-cols-[1fr_1fr]` 并排 | 图表必须并排网格布局 |
+| **分区标题** | 水平线 + 大写小字 + 水平线 | 使用 divider 样式 |
+| **卡片样式** | `rounded-xl border bg-card` | 使用 sketch-radius + border + bg-elevated |
+| **数字字体** | `font-mono tabular-nums` | 使用 `var(--font-handwrite)` |
+| **Hover 效果** | 卡片 translateY(-0.5px) + shadow-md | 卡片 translateY(-2px) + sketch-shadow-lg |
+| **响应式断点** | sm(576) md(768) lg(1200) | 对齐相同断点 |
+
+#### 操作流程
+
+修改前端组件时：
+1. `reference/BeeCount-Cloud/frontend/` 中搜索同类组件
+2. 阅读组件的前 200 行理解结构
+3. 提取 Tailwind 类 → 转换为 Hay!Pet CSS Token
+4. 确保对齐 BeeCount 的交互模式和视觉层级
+5. 所有按钮加 `min-height: auto` 防止拉伸
+6. 运行 `npm run typecheck` 验证
+
+#### 禁止行为
+
+- ❌ 引入第三方日期选择库（date-fns, dayjs picker, antd DatePicker）
+- ❌ 使用 Ant Design Modal（改用 Teleport + 自定义 Dialog）
+- ❌ 使用 emoji 作为图标（改用 Lucide 组件）
+- ❌ 使用 dashed 虚线边框
+- ❌ 硬编码颜色值（使用 CSS Token）
+- ❌ 表单按钮不设 min-height 导致拉伸
+- ❌ 分类选择使用下拉框（改用圆形图标网格）
+
 ### Mobile Adaptation
 
 - **Breakpoints**: xs(<576px), sm(576-768px), md(768-992px), lg(992-1200px), xl(>1200px)
