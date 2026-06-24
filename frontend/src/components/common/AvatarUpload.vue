@@ -66,11 +66,22 @@ const cropImgStyle = computed(() => ({
 }))
 
 function handleClick() {
-  showActionPanel.value = true
+  // 有当前图片时，直接打开裁剪面板调整
+  if (previewUrl.value) {
+    cropImgUrl.value = previewUrl.value
+    cropFile.value = null
+    cropX.value = 50
+    cropY.value = 50
+    cropScale.value = 100
+    showCropPanel.value = true
+  } else {
+    // 无图片时，打开文件选择器
+    fileInputRef.value?.click()
+  }
 }
 
-function selectUpload() {
-  showActionPanel.value = false
+function reselectImage() {
+  showCropPanel.value = false
   fileInputRef.value?.click()
 }
 
@@ -99,6 +110,11 @@ function handleFileChange(event: Event) {
 
 function onCropImgLoad(e: Event) {
   cropImg.value = e.target as HTMLImageElement
+}
+
+function reselectImage() {
+  showCropPanel.value = false
+  fileInputRef.value?.click()
 }
 
 function onCropWheel(e: WheelEvent) {
@@ -168,8 +184,9 @@ function confirmCrop() {
     const url = URL.createObjectURL(blob)
     previewUrl.value = url
     emit('update:modelValue', url)
-    emit('change', cropFile.value!, url)
     showCropPanel.value = false
+    cropImgUrl.value = ''
+    cropFile.value = null
   }, 'image/jpeg', 0.9)
 }
 
@@ -210,19 +227,6 @@ onUnmounted(() => stopDrag())
     </button>
 
     <input ref="fileInputRef" type="file" accept="image/*" style="display: none" @change="handleFileChange" />
-
-    <!-- 操作选择面板 -->
-    <a-modal v-model:open="showActionPanel" :title="mode === 'cover' ? '更换封面' : '更换头像'" :footer="null" :width="360" centered>
-      <div class="action-panel">
-        <div class="action-option" @click="selectUpload">
-          <div class="action-icon-wrap"><Camera :size="24" /></div>
-          <div class="action-text">
-            <span class="action-title">上传自定义图片</span>
-            <span class="action-desc">从相册选择照片并裁剪</span>
-          </div>
-        </div>
-      </div>
-    </a-modal>
 
     <!-- 裁剪面板 -->
     <a-modal v-model:open="showCropPanel" title="调整图片" :footer="null" :width="420" centered @after-close="cancelCrop">
@@ -267,6 +271,9 @@ onUnmounted(() => stopDrag())
         </div>
         <div class="crop-actions">
           <a-button @click="cancelCrop">取消</a-button>
+          <a-button @click="reselectImage">
+            <Camera :size="14" /> 重新选择
+          </a-button>
           <a-button type="primary" @click="confirmCrop">确定</a-button>
         </div>
       </div>
@@ -364,57 +371,6 @@ onUnmounted(() => stopDrag())
 .remove-btn:hover {
   background: #ff1744;
   transform: scale(1.1);
-}
-
-/* 操作面板 */
-.action-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.action-option {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px;
-  border-radius: 10px;
-  border: 1.5px solid var(--color-border, #f0ebe3);
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.action-option:hover {
-  border-color: var(--color-primary, #ff8c42);
-  background: var(--color-primary-bg, #fff5eb);
-}
-
-.action-icon-wrap {
-  width: 44px;
-  height: 44px;
-  border-radius: 10px;
-  background: var(--color-primary-bg, #fff5eb);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--color-primary, #ff8c42);
-  flex-shrink: 0;
-}
-
-.action-text {
-  display: flex;
-  flex-direction: column;
-}
-
-.action-title {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--color-text, #2d3436);
-}
-
-.action-desc {
-  font-size: 12px;
-  color: var(--color-text-tertiary, #b2bec3);
 }
 
 /* 裁剪面板 */

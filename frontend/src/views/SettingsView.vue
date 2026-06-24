@@ -126,7 +126,8 @@ function handleLogout() {
           @click="handlePetClick(pet.id)"
         >
           <div class="pet-avatar">
-            <span class="emoji">{{ getPetEmoji(pet.type) }}</span>
+            <img v-if="pet.avatar_url" :src="pet.avatar_url" class="pet-avatar-img" />
+            <span v-else class="emoji">{{ getPetEmoji(pet.type) }}</span>
           </div>
           <div class="pet-info">
             <div class="pet-header">
@@ -224,12 +225,19 @@ function handleLogout() {
 .pet-avatar {
   width: 48px;
   height: 48px;
-  border-radius: var(--radius-md);
+  border-radius: 12px;
   background: var(--color-primary-bg);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  overflow: hidden;
+}
+
+.pet-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .pet-avatar .emoji {

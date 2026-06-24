@@ -30,6 +30,7 @@ const editForm = ref({
   species: '',
   gender: 'unknown' as 'male' | 'female' | 'unknown',
   birth_date: '',
+  contract_date: '',
   notes: '',
 })
 
@@ -129,6 +130,7 @@ function startEdit() {
     species: currentPet.value.species || '',
     gender: currentPet.value.gender || 'unknown',
     birth_date: currentPet.value.birth_date || '',
+    contract_date: (currentPet.value as any).contract_date || '',
     notes: currentPet.value.notes || '',
   }
   isEditing.value = true
@@ -320,6 +322,10 @@ function saveHealth() {
           <span class="info-value">{{ currentPet.birth_date || '未填写' }}</span>
         </div>
         <div class="info-item">
+          <span class="info-label">开始饲养</span>
+          <span class="info-value">{{ (currentPet as any).contract_date || '未填写' }}</span>
+        </div>
+        <div class="info-item">
           <span class="info-label">备注</span>
           <span class="info-value">{{ currentPet.notes || '无' }}</span>
         </div>
@@ -349,6 +355,9 @@ function saveHealth() {
         </a-form-item>
         <a-form-item label="出生日期">
           <a-date-picker v-model:value="editForm.birth_date" style="width: 100%" format="YYYY-MM-DD" value-format="YYYY-MM-DD" />
+        </a-form-item>
+        <a-form-item label="开始饲养日期">
+          <a-date-picker v-model:value="editForm.contract_date" style="width: 100%" format="YYYY-MM-DD" value-format="YYYY-MM-DD" />
         </a-form-item>
         <a-form-item label="备注">
           <a-textarea v-model:value="editForm.notes" :auto-size="{ minRows: 2, maxRows: 4 }" />

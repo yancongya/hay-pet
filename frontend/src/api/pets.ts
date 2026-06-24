@@ -6,6 +6,7 @@ export interface Pet {
   type: string
   species?: string
   birth_date?: string
+  contract_date?: string
   gender: 'male' | 'female' | 'unknown'
   avatar_url?: string
   cover_url?: string
@@ -19,6 +20,7 @@ export interface CreatePetRequest {
   type: string
   species?: string
   birth_date?: string
+  contract_date?: string
   gender?: 'male' | 'female' | 'unknown'
   avatar_url?: string
   cover_url?: string
@@ -30,6 +32,7 @@ export interface UpdatePetRequest {
   type?: string
   species?: string
   birth_date?: string
+  contract_date?: string
   gender?: 'male' | 'female' | 'unknown'
   avatar_url?: string
   cover_url?: string
