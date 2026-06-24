@@ -21,9 +21,12 @@ import {
   PawPrint,
 } from 'lucide-vue-next'
 
+import { useRecordForm } from '@/composables/useRecordForm'
+
 const router = useRouter()
 const route = useRoute()
 const petStore = usePetStore()
+const { openForm } = useRecordForm()
 
 const currentPath = computed(() => route.path)
 
@@ -84,8 +87,11 @@ function navigateTo(path: string) {
       <!-- 手机端标题 -->
       <span class="m-title" @click="router.push('/home')">Hay!Pet</span>
 
-      <!-- 手机端右侧：设置 -->
+      <!-- 手机端右侧 -->
       <span class="m-right">
+        <button class="m-icon-btn" @click="openForm('weight')">
+          <Plus :size="20" />
+        </button>
         <button class="m-icon-btn" @click="router.push('/settings')">
           <Settings :size="20" />
         </button>
@@ -104,7 +110,7 @@ function navigateTo(path: string) {
         <a v-for="item in navItems" :key="item.path" class="nav-item"
           :class="{ active: currentPath === item.path }" @click="navigateTo(item.path)">
           <component :is="item.icon" :size="16" />
-          <span class="nav-label">{{ item.label }}</span>
+          <span>{{ item.label }}</span>
         </a>
       </nav>
 
@@ -134,10 +140,15 @@ function navigateTo(path: string) {
         </a-dropdown>
       </div>
 
-      <!-- 桌面端设置 -->
-      <button class="d-settings" @click="router.push('/settings')">
-        <Settings :size="22" />
-      </button>
+      <!-- 桌面端操作按钮 -->
+      <div class="d-actions">
+        <button class="d-action-btn d-add-btn" @click="openForm('weight')" title="添加记录">
+          <Plus :size="20" />
+        </button>
+        <button class="d-action-btn d-settings-btn" @click="router.push('/settings')" title="设置">
+          <Settings :size="18" />
+        </button>
+      </div>
     </div>
   </header>
 </template>
@@ -209,36 +220,30 @@ function navigateTo(path: string) {
 .d-nav {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   margin: 0 auto;
-  padding: 4px;
-  background: var(--color-bg-warm, #fff8f0);
-  border-radius: 12px;
-  border: 1.5px solid var(--color-border, #f0ebe3);
 }
 .nav-item {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 14px;
+  padding: 6px 12px;
   border-radius: 8px;
   font-size: 14px;
   font-weight: 600;
   color: var(--color-text-secondary, #636e72);
   cursor: pointer;
   transition: all 0.2s ease;
-  border: 1.5px solid transparent;
   white-space: nowrap;
 }
 .nav-item:hover {
-  background: white;
   color: var(--color-primary, #ff8c42);
+  background: var(--color-primary-bg, #fff5eb);
 }
 .nav-item.active {
-  background: var(--color-primary, #ff8c42);
-  color: white;
+  color: var(--color-primary, #ff8c42);
+  background: var(--color-primary-bg, #fff5eb);
 }
-.nav-label { font-size: 13px; }
 
 .d-pet { flex-shrink: 0; margin-left: auto; }
 .d-pet-btn {
@@ -246,6 +251,7 @@ function navigateTo(path: string) {
   align-items: center;
   gap: 8px;
   height: 36px;
+  min-height: 36px;
   padding: 0 14px;
   border-radius: 18px;
   background: var(--color-bg-warm, #fff8f0);
@@ -260,9 +266,17 @@ function navigateTo(path: string) {
 }
 .pet-name { font-weight: 600; color: var(--color-text, #2d3436); }
 
-.d-settings {
-  width: 36px;
-  height: 36px;
+.d-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.d-action-btn {
+  width: 34px;
+  height: 34px;
+  min-height: 34px;
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -273,8 +287,22 @@ function navigateTo(path: string) {
   cursor: pointer;
   color: var(--color-text-secondary, #636e72);
   transition: all 0.2s ease;
+  padding: 0;
+  line-height: 1;
 }
-.d-settings:hover {
+
+.d-add-btn {
+  background: var(--color-primary, #ff8c42);
+  color: white;
+  border-color: var(--color-primary, #ff8c42);
+}
+
+.d-add-btn:hover {
+  background: var(--color-primary-hover, #ffa366);
+  transform: scale(1.08);
+}
+
+.d-settings-btn:hover {
   background: var(--color-primary-bg, #fff5eb);
   color: var(--color-primary, #ff8c42);
   transform: rotate(90deg);
@@ -288,7 +316,7 @@ function navigateTo(path: string) {
   }
 
   /* 隐藏桌面端 */
-  .d-logo, .d-nav, .d-pet, .d-settings { display: none; }
+  .d-logo, .d-nav, .d-pet, .d-actions { display: none !important; }
 
   /* 显示手机端 */
   .m-left, .m-title, .m-right {
@@ -311,6 +339,7 @@ function navigateTo(path: string) {
     justify-content: center;
     width: 36px;
     height: 36px;
+    min-height: 36px;
     border-radius: 50%;
     background: var(--color-bg-warm, #fff8f0);
     border: 1.5px solid var(--color-border, #f0ebe3);
@@ -319,12 +348,20 @@ function navigateTo(path: string) {
     flex-shrink: 0;
   }
 
+  .m-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
   .m-icon-btn {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 36px;
-    height: 36px;
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    min-height: 34px;
     border-radius: 50%;
     border: 1.5px solid var(--color-border, #f0ebe3);
     background: none;
@@ -332,6 +369,7 @@ function navigateTo(path: string) {
     color: var(--color-text-secondary, #636e72);
     padding: 0;
     flex-shrink: 0;
+    line-height: 1;
   }
 }
 </style>
