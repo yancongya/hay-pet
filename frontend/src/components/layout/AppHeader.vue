@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { usePetStore } from '@/stores/pet'
 import {
@@ -10,7 +10,6 @@ import {
   Image,
   Bell,
   Settings,
-  Menu,
   Plus,
   ChevronDown,
   Cat,
@@ -25,7 +24,6 @@ import {
 const router = useRouter()
 const route = useRoute()
 const petStore = usePetStore()
-const showMobileMenu = ref(false)
 
 const currentPath = computed(() => route.path)
 
@@ -58,7 +56,6 @@ function handlePetChange(petId: string) {
 
 function navigateTo(path: string) {
   router.push(path)
-  showMobileMenu.value = false
 }
 </script>
 
@@ -118,24 +115,7 @@ function navigateTo(path: string) {
         <a-button type="text" class="settings-btn" @click="router.push('/settings')">
           <template #icon><Settings :size="22" /></template>
         </a-button>
-        <a-button type="text" class="mobile-menu-btn" @click="showMobileMenu = !showMobileMenu">
-          <template #icon><Menu :size="22" /></template>
-        </a-button>
       </div>
-    </div>
-
-    <!-- 移动端菜单 -->
-    <div class="mobile-menu" :class="{ 'is-open': showMobileMenu }">
-      <a
-        v-for="item in navItems"
-        :key="item.path"
-        class="mobile-nav-item"
-        :class="{ active: currentPath === item.path }"
-        @click="navigateTo(item.path)"
-      >
-        <component :is="item.icon" :size="18" />
-        <span class="nav-label">{{ item.label }}</span>
-      </a>
     </div>
   </header>
 </template>
@@ -294,63 +274,6 @@ function navigateTo(path: string) {
   border-color: var(--color-primary, #ff8c42);
 }
 
-.mobile-menu-btn {
-  display: none;
-  width: 40px;
-  height: 40px;
-  border-radius: var(--sketch-radius-sm, 10px 8px 12px 10px);
-  align-items: center;
-  justify-content: center;
-  border: 2px solid var(--color-border, #f0ebe3);
-}
-
-.mobile-menu-btn:hover {
-  background: var(--color-primary-bg, #fff5eb);
-  color: var(--color-primary, #ff8c42);
-}
-
-/* 移动端菜单 */
-.mobile-menu {
-  padding: var(--space-sm, 10px);
-  background: white;
-  border-top: 2px solid var(--color-border, #f0ebe3);
-  display: none;
-  flex-direction: column;
-}
-
-.mobile-menu.is-open {
-  display: flex;
-}
-
-.mobile-nav-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 20px;
-  border-radius: var(--sketch-radius, 14px 10px 16px 12px);
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--color-text-secondary, #636e72);
-  text-decoration: none;
-  transition: all var(--duration-fast, 0.2s) var(--ease-out, cubic-bezier(0.34, 1.56, 0.64, 1));
-  font-family: var(--font-handwrite, 'ZCOOL KuaiLe', cursive);
-  border: 2px solid transparent;
-}
-
-.mobile-nav-item:hover,
-.mobile-nav-item.active {
-  background: var(--color-primary-bg, #fff5eb);
-  color: var(--color-primary, #ff8c42);
-  border-color: var(--color-border, #f0ebe3);
-}
-
-.mobile-nav-item.active {
-  background: var(--color-primary, #ff8c42);
-  color: white;
-  box-shadow: var(--sketch-shadow, 2px 2px 0 rgba(255, 140, 66, 0.12));
-  border-color: var(--color-primary-hover, #ffa366);
-}
-
 /* 响应式 */
 @media (max-width: 768px) {
   .header-content {
@@ -359,10 +282,6 @@ function navigateTo(path: string) {
 
   .desktop-nav {
     display: none;
-  }
-
-  .mobile-menu-btn {
-    display: flex;
   }
 
   .logo-text {
