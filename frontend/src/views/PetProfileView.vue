@@ -4,7 +4,6 @@ import { usePetStore } from '@/stores/pet'
 import { MOCK_PET_PROFILES, type PetProfile } from '@/mock/data'
 import {
   Pencil,
-  Camera,
   Plus,
   Check,
   Mars,
@@ -16,6 +15,7 @@ import {
 import { message } from 'ant-design-vue'
 import StatsCard from '@/components/common/StatsCard.vue'
 import StatsGrid from '@/components/common/StatsGrid.vue'
+import AvatarUpload from '@/components/common/AvatarUpload.vue'
 
 const petStore = usePetStore()
 const currentPet = computed(() => petStore.currentPet)
@@ -170,9 +170,12 @@ function removeTag(tag: string) {
 }
 
 // 头像上传
-function handleAvatarClick() {
-  // TODO: 打开文件选择器
-  message.info('头像上传功能开发中')
+const avatarUrl = ref('')
+const coverUrl = computed(() => avatarUrl.value || '')
+
+function handleAvatarChange(file: File, url: string) {
+  avatarUrl.value = url
+  message.success('头像已更新')
 }
 
 // 健康信息编辑
@@ -202,15 +205,13 @@ function saveHealth() {
 <template>
   <div class="pet-profile" v-if="currentPet">
     <!-- 头像区域 -->
-    <div class="avatar-section">
-      <div class="avatar-wrapper al-icon-wrapper" @click="handleAvatarClick">
-        <div class="avatar">
-          <span class="emoji">{{ getPetEmoji(currentPet.type) }}</span>
-        </div>
-        <div class="avatar-overlay">
-          <Camera :size="24" />
-        </div>
-      </div>
+    <div class="avatar-section" :style="coverUrl ? { '--cover-bg': `url(${coverUrl})` } : {}">
+      <AvatarUpload
+        v-model="avatarUrl"
+        :size="100"
+        @change="handleAvatarChange"
+        style="margin-bottom: 12px;"
+      />
       <h1 class="pet-name">{{ currentPet.name }}</h1>
       <p class="pet-species">{{ currentPet.species || currentPet.type }}</p>
     </div>
@@ -411,65 +412,54 @@ function saveHealth() {
 
 /* 头像区域 */
 .avatar-section {
+  --cover-bg: '';
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: var(--space-xl);
-  background: linear-gradient(135deg, var(--color-primary-bg) 0%, #fef3c7 100%);
-  border-radius: var(--radius-lg);
-  border: 2px dashed var(--color-primary-border);
+  padding: 40px 20px 24px;
+  border-radius: 16px;
+  border: 2px solid var(--color-border, #f0ebe3);
+  overflow: hidden;
+  transition: all 0.3s ease;
 }
 
-.avatar-wrapper {
-  position: relative;
-  cursor: pointer;
-  margin-bottom: var(--space-md);
-}
-
-.avatar {
-  width: 100px;
-  height: 100px;
-  border-radius: var(--radius-full);
-  background: var(--color-bg-elevated);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: var(--shadow-md);
-  border: 3px solid var(--color-primary);
-}
-
-.avatar .emoji {
-  font-size: 56px;
-}
-
-.avatar-overlay {
+.avatar-section::before {
+  content: '';
   position: absolute;
   inset: 0;
-  border-radius: var(--radius-full);
-  background: rgba(0, 0, 0, 0.4);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
-  transition: opacity var(--duration-normal);
-  color: #fff;
+  background-image: var(--cover-bg);
+  background-size: cover;
+  background-position: center;
+  filter: blur(20px) brightness(1.1);
+  transform: scale(1.2);
+  z-index: 0;
 }
 
-.avatar-wrapper:hover .avatar-overlay {
-  opacity: 1;
+.avatar-section::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(255, 248, 240, 0.85) 0%, rgba(255, 237, 213, 0.75) 100%);
+  z-index: 1;
 }
 
-.pet-name {
+.avatar-section > * {
+  position: relative;
+  z-index: 2;
+}
+
+.avatar-name {
   font-size: var(--font-size-xl);
   font-weight: 700;
   color: var(--color-text);
-  margin: 0 0 var(--space-xs) 0;
+  margin: 0;
 }
 
 .pet-species {
   font-size: var(--font-size-sm);
   color: var(--color-text-secondary);
-  margin: 0;
+  margin: 4px 0 0 0;
 }
 
 /* 信息网格 */
