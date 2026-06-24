@@ -19,6 +19,7 @@ Monorepo with `server/` (FastAPI backend) and `frontend/` (Vue 3 frontend).
 ### Frontend (`frontend/`)
 - **Framework**: Vue 3 + Vite + TypeScript
 - **UI Library**: Ant Design Vue 4.x
+- **Icons**: lucide-vue-next (lightweight, tree-shaken)
 - **State Management**: Pinia (Composition API style)
 - **Routing**: Vue Router 4
 - **Charts**: ECharts + Chart.js
@@ -42,7 +43,7 @@ make typecheck          # Run mypy
 
 ```bash
 npm install             # Install dependencies
-npm run dev             # Start Vite dev server (port 5173)
+npm run dev             # Start Vite dev server (port 5180)
 npm run build           # Production build → dist/
 npm run preview         # Preview production build
 npm run test            # Run Vitest
@@ -108,6 +109,37 @@ hay!pet/
 └── .env.example                  # Environment template
 ```
 
+## Skills / Plugins
+
+Hay!Pet 使用 honeycomb 风格的 skills 系统，skills 位于 `skills/` 目录。
+
+### Available Skills
+
+| Skill | Description | Trigger Keywords |
+|-------|-------------|------------------|
+| `haypet-dev` | 全栈开发规范 | "开发 Hay!Pet", "添加功能", "修改 API" |
+| `haypet-mobile` | 手机端适配规范 | "手机端适配", "响应式布局", "移动端优化" |
+
+### Skill Structure
+
+```
+skills/
+├── haypet-dev/
+│   ├── .claude-plugin/
+│   │   └── plugin.json
+│   └── SKILL.md
+└── haypet-mobile/
+    ├── .claude-plugin/
+    │   └── plugin.json
+    └── SKILL.md
+```
+
+### Using Skills
+
+Skills 是纯 Markdown + YAML frontmatter 格式，可被任何 LLM agent 消化：
+- **Claude Code**: `/plugin marketplace add` 一键安装
+- **其他工具**: 直接读取 SKILL.md 内容作为 system prompt
+
 ## Code Conventions
 
 ### Backend (Python)
@@ -133,6 +165,14 @@ hay!pet/
 - **Imports**: Use `@/` alias for src-relative imports
 - **UI**: Ant Design Vue components (`a-button`, `a-table`, etc.)
 - **Styling**: Design tokens in `styles/tokens.css`, scoped CSS in SFCs
+
+### Mobile Adaptation
+
+- **Breakpoints**: xs(<576px), sm(576-768px), md(768-992px), lg(992-1200px), xl(>1200px)
+- **Layout**: Mobile-first, bottom navigation on mobile, sidebar on desktop
+- **Touch targets**: Minimum 44px × 44px (Apple HIG)
+- **Safe areas**: Use `env(safe-area-inset-*)` for iPhone notches
+- **See**: `skills/haypet-mobile/SKILL.md` for full guidelines
 
 ### API Design
 
@@ -215,3 +255,6 @@ const handleSubmit = async () => {
 | `reference/honeycomb/` | Skills/Plugins structure reference |
 | `reference/ui-design/` | UI design assets and inspiration |
 | `.planning/` | GSD project planning documents |
+
+Skills provide specialized instructions and workflows for specific tasks.
+Use the skill tool to load a skill when a task matches its description.

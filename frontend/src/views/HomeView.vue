@@ -4,11 +4,30 @@ import { useRouter } from 'vue-router'
 import { usePetStore } from '@/stores/pet'
 import { MOCK_PET_PROFILES } from '@/mock/data'
 import {
-  PlusOutlined,
-  ArrowUpOutlined,
-  ArrowDownOutlined,
-  RightOutlined,
-} from '@ant-design/icons-vue'
+  Scale,
+  ClipboardList,
+  DollarSign,
+  Bell,
+  Ruler,
+  FilePlus,
+  Wallet,
+  Clock,
+  Syringe,
+  Stethoscope,
+  Pill,
+  ShowerHead,
+  Scissors,
+  Hospital,
+  ArrowRight,
+  PawPrint,
+  Cat,
+  Dog,
+  Bird,
+  Fish,
+  Rabbit,
+  Mouse,
+} from 'lucide-vue-next'
+import { type Component } from 'vue'
 import StatsCard from '@/components/common/StatsCard.vue'
 import StatsGrid from '@/components/common/StatsGrid.vue'
 
@@ -16,12 +35,10 @@ const router = useRouter()
 const petStore = usePetStore()
 const currentPet = computed(() => petStore.currentPet)
 
-// 当前宠物的档案
 const profile = computed(() => {
   return MOCK_PET_PROFILES[petStore.activePetId || ''] || null
 })
 
-// 计算年龄
 const age = computed(() => {
   if (!currentPet.value?.birth_date) return null
   const birth = new Date(currentPet.value.birth_date)
@@ -33,7 +50,6 @@ const age = computed(() => {
   return null
 })
 
-// 计算契约时长
 const contractDuration = computed(() => {
   if (!profile.value?.contract_date) return null
   const start = new Date(profile.value.contract_date)
@@ -45,45 +61,53 @@ const contractDuration = computed(() => {
   return '不到1个月'
 })
 
-function getPetEmoji(type: string) {
-  const emojis: Record<string, string> = { cat: '🐱', dog: '🐶', bird: '🐦', fish: '🐟', rabbit: '🐰', hamster: '🐹', other: '🐾' }
-  return emojis[type] || '🐾'
+const petIcons: Record<string, Component> = {
+  cat: Cat,
+  dog: Dog,
+  bird: Bird,
+  fish: Fish,
+  rabbit: Rabbit,
+  hamster: Mouse,
+  other: PawPrint,
 }
 
-// 按宠物 ID 返回不同的 Mock 数据
+function getPetIcon(type: string): Component {
+  return petIcons[type] || PawPrint
+}
+
 const petMockData: Record<string, any> = {
   'pet-001': {
     weight: '4.2 kg', weightChange: '+0.2', weightUp: true,
     events: 3, expenses: 520, reminders: 2,
     recentEvents: [
-      { id: '1', title: '狂犬疫苗', date: '2024-01-10' },
-      { id: '2', title: '年度体检', date: '2024-01-05' },
+      { id: '1', title: '狂犬疫苗', date: '01-10', icon: Syringe },
+      { id: '2', title: '年度体检', date: '01-05', icon: Stethoscope },
     ],
     upcomingReminders: [
-      { id: '1', title: '驱虫', date: '2024-01-20', priority: 'high' },
-      { id: '2', title: '洗澡', date: '2024-01-25', priority: 'medium' },
+      { id: '1', title: '驱虫', date: '01-20', priority: 'high', icon: Pill },
+      { id: '2', title: '洗澡', date: '01-25', priority: 'medium', icon: ShowerHead },
     ],
   },
   'pet-002': {
     weight: '28.5 kg', weightChange: '+1.0', weightUp: true,
     events: 5, expenses: 880, reminders: 3,
     recentEvents: [
-      { id: '1', title: '细小疫苗', date: '2024-01-12' },
-      { id: '2', title: '洗牙', date: '2024-01-08' },
+      { id: '1', title: '细小疫苗', date: '01-12', icon: Syringe },
+      { id: '2', title: '洗牙', date: '01-08', icon: Stethoscope },
     ],
     upcomingReminders: [
-      { id: '1', title: '打疫苗', date: '2024-01-22', priority: 'high' },
-      { id: '2', title: '修毛', date: '2024-01-28', priority: 'low' },
+      { id: '1', title: '打疫苗', date: '01-22', priority: 'high', icon: Syringe },
+      { id: '2', title: '修毛', date: '01-28', priority: 'low', icon: Scissors },
     ],
   },
   'pet-003': {
     weight: '3.8 kg', weightChange: '-0.1', weightUp: false,
     events: 2, expenses: 350, reminders: 1,
     recentEvents: [
-      { id: '1', title: '绝育手术', date: '2024-01-15' },
+      { id: '1', title: '绝育手术', date: '01-15', icon: Hospital },
     ],
     upcomingReminders: [
-      { id: '1', title: '复查', date: '2024-01-30', priority: 'high' },
+      { id: '1', title: '复查', date: '01-30', priority: 'high', icon: Stethoscope },
     ],
   },
 }
@@ -93,44 +117,60 @@ const mockData = computed(() => {
 })
 
 const stats = computed(() => [
-  { icon: '⚖️', label: '体重', value: mockData.value.weight, color: '#10b981', change: mockData.value.weightChange, changeUp: mockData.value.weightUp },
-  { icon: '📋', label: '本月事件', value: `${mockData.value.events} 件`, color: '#3b82f6' },
-  { icon: '💰', label: '本月花费', value: `¥${mockData.value.expenses}`, color: '#8b5cf6' },
-  { icon: '🔔', label: '待办提醒', value: `${mockData.value.reminders} 条`, color: '#f59e0b' },
+  { icon: Scale, label: '体重', value: mockData.value.weight, color: '#10b981', change: mockData.value.weightChange, changeUp: mockData.value.weightUp },
+  { icon: ClipboardList, label: '本月事件', value: `${mockData.value.events} 件`, color: '#3b82f6' },
+  { icon: DollarSign, label: '本月花费', value: `¥${mockData.value.expenses}`, color: '#8b5cf6' },
+  { icon: Bell, label: '待办提醒', value: `${mockData.value.reminders} 条`, color: '#f59e0b' },
 ])
+
+const quickActions = [
+  { icon: Ruler, label: '记录体重', path: '/details' },
+  { icon: FilePlus, label: '添加事件', path: '/details' },
+  { icon: Wallet, label: '记花费', path: '/details' },
+  { icon: Clock, label: '设提醒', path: '/reminders' },
+]
 </script>
 
 <template>
   <div class="home-page">
-    <!-- 宠物档案摘要 -->
-    <a-card v-if="currentPet && profile" class="profile-summary-card" hoverable @click="router.push('/profile')">
-      <div class="profile-summary">
-        <div class="profile-avatar">
-          <span class="emoji">{{ getPetEmoji(currentPet.type) }}</span>
-        </div>
-        <div class="profile-info">
-          <div class="profile-header">
-            <h3 class="profile-name">{{ currentPet.name }}</h3>
-            <a-tag v-if="currentPet.gender === 'male'" color="blue">公</a-tag>
-            <a-tag v-else-if="currentPet.gender === 'female'" color="pink">母</a-tag>
-          </div>
-          <p class="profile-meta">
-            {{ currentPet.species || currentPet.type }}
-            <span v-if="age"> · {{ age }}</span>
-            <span v-if="contractDuration"> · 陪伴 {{ contractDuration }}</span>
-          </p>
-          <div class="profile-tags" v-if="profile.personality_tags.length > 0">
-            <a-tag v-for="tag in profile.personality_tags.slice(0, 3)" :key="tag" size="small" color="blue">
-              {{ tag }}
-            </a-tag>
-            <span v-if="profile.personality_tags.length > 3" class="more-tags">
-              +{{ profile.personality_tags.length - 3 }}
-            </span>
-          </div>
-        </div>
-        <RightOutlined class="profile-arrow" />
+    <!-- 欢迎横幅 -->
+    <div class="welcome-banner">
+      <div class="welcome-content">
+        <h2 class="welcome-title">你好，铲屎官！</h2>
+        <p class="welcome-subtitle">今天 {{ currentPet?.name || '你的宝贝' }} 一切安好~</p>
       </div>
-    </a-card>
+      <div class="welcome-decoration">
+        <PawPrint :size="80" :stroke-width="1" />
+      </div>
+    </div>
+
+    <!-- 宠物档案摘要 -->
+    <div v-if="currentPet && profile" class="profile-card al-icon-wrapper" @click="router.push('/profile')">
+      <div class="profile-avatar">
+        <component :is="getPetIcon(currentPet.type)" :size="40" :stroke-width="1.5" class="avatar-icon" />
+      </div>
+      <div class="profile-info">
+        <div class="profile-header">
+          <h3 class="profile-name">{{ currentPet.name }}</h3>
+          <a-tag v-if="currentPet.gender === 'male'" color="blue">公</a-tag>
+          <a-tag v-else-if="currentPet.gender === 'female'" color="pink">母</a-tag>
+        </div>
+        <p class="profile-meta">
+          {{ currentPet.species || currentPet.type }}
+          <span v-if="age"> · {{ age }}</span>
+          <span v-if="contractDuration"> · 陪伴 {{ contractDuration }}</span>
+        </p>
+        <div class="profile-tags" v-if="profile.personality_tags.length > 0">
+          <a-tag v-for="tag in profile.personality_tags.slice(0, 3)" :key="tag" size="small" color="orange">
+            {{ tag }}
+          </a-tag>
+          <span v-if="profile.personality_tags.length > 3" class="more-tags">
+            +{{ profile.personality_tags.length - 3 }}
+          </span>
+        </div>
+      </div>
+      <ArrowRight class="profile-arrow" :size="20" />
+    </div>
 
     <!-- 统计卡片 -->
     <StatsGrid :columns="4">
@@ -150,18 +190,15 @@ const stats = computed(() => [
     <div class="section">
       <h2 class="section-title">快速操作</h2>
       <div class="actions-grid">
-        <a-button size="large" @click="router.push('/details')">
-          <PlusOutlined /> 记录体重
-        </a-button>
-        <a-button size="large" @click="router.push('/details')">
-          <PlusOutlined /> 添加事件
-        </a-button>
-        <a-button size="large" @click="router.push('/details')">
-          <PlusOutlined /> 记花费
-        </a-button>
-        <a-button size="large" @click="router.push('/reminders')">
-          <PlusOutlined /> 设提醒
-        </a-button>
+        <div
+          v-for="action in quickActions"
+          :key="action.label"
+          class="action-card"
+          @click="router.push(action.path)"
+        >
+          <component :is="action.icon" :size="28" :stroke-width="1.5" class="action-icon icon-hover" />
+          <span class="action-label">{{ action.label }}</span>
+        </div>
       </div>
     </div>
 
@@ -169,33 +206,39 @@ const stats = computed(() => [
     <div class="section">
       <div class="section-header">
         <h2 class="section-title">最近事件</h2>
-        <a-button type="link" @click="router.push('/details')">查看全部</a-button>
+        <a-button type="link" class="view-all-btn" @click="router.push('/details')">
+          查看全部
+          <ArrowRight :size="14" />
+        </a-button>
       </div>
-      <a-card>
-        <div class="event-list">
-          <div v-for="event in mockData.recentEvents" :key="event.id" class="event-item">
-            <span class="event-date">{{ event.date }}</span>
-            <span class="event-title">{{ event.title }}</span>
-          </div>
+      <div class="event-list">
+        <div v-for="event in mockData.recentEvents" :key="event.id" class="event-item">
+          <component :is="event.icon" :size="18" :stroke-width="2" class="event-icon icon-hover" />
+          <span class="event-title">{{ event.title }}</span>
+          <span class="event-date">{{ event.date }}</span>
         </div>
-      </a-card>
+      </div>
     </div>
 
     <!-- 待办提醒 -->
     <div class="section">
       <div class="section-header">
         <h2 class="section-title">待办提醒</h2>
-        <a-button type="link" @click="router.push('/reminders')">查看全部</a-button>
+        <a-button type="link" class="view-all-btn" @click="router.push('/reminders')">
+          查看全部
+          <ArrowRight :size="14" />
+        </a-button>
       </div>
-      <a-card>
-        <div class="reminder-list">
-          <div v-for="reminder in mockData.upcomingReminders" :key="reminder.id" class="reminder-item">
-            <div class="reminder-dot" :class="reminder.priority"></div>
-            <span class="reminder-title">{{ reminder.title }}</span>
-            <span class="reminder-date">{{ reminder.date }}</span>
-          </div>
+      <div class="reminder-list">
+        <div v-for="reminder in mockData.upcomingReminders" :key="reminder.id" class="reminder-item">
+          <component :is="reminder.icon" :size="18" :stroke-width="2" class="reminder-icon icon-hover" />
+          <span class="reminder-title">{{ reminder.title }}</span>
+          <span class="reminder-date">{{ reminder.date }}</span>
+          <span class="reminder-priority" :class="reminder.priority">
+            {{ reminder.priority === 'high' ? '紧急' : reminder.priority === 'medium' ? '一般' : '低' }}
+          </span>
         </div>
-      </a-card>
+      </div>
     </div>
   </div>
 </template>
@@ -205,33 +248,82 @@ const stats = computed(() => [
   display: flex;
   flex-direction: column;
   gap: 24px;
+  padding-bottom: 24px;
 }
 
-/* 宠物档案摘要 */
-.profile-summary-card {
-  cursor: pointer;
-  border-radius: var(--radius-md);
+/* 欢迎横幅 */
+.welcome-banner {
+  background: linear-gradient(135deg, var(--color-primary, #ff8c42) 0%, var(--color-primary-hover, #ffa366) 100%);
+  border-radius: var(--radius-xl, 28px);
+  padding: 24px 28px;
+  color: white;
+  position: relative;
+  overflow: hidden;
 }
 
-.profile-summary {
+.welcome-content {
+  position: relative;
+  z-index: 1;
+}
+
+.welcome-title {
+  font-size: 24px;
+  font-weight: 800;
+  margin: 0 0 8px 0;
+}
+
+.welcome-subtitle {
+  font-size: 15px;
+  opacity: 0.9;
+  margin: 0;
+}
+
+.welcome-decoration {
+  position: absolute;
+  right: 24px;
+  top: 50%;
+  transform: translateY(-50%);
+  opacity: 0.3;
+  color: white;
+}
+
+/* 宠物档案卡片 */
+.profile-card {
   display: flex;
   align-items: center;
   gap: 16px;
+  padding: 20px;
+  background: var(--color-bg-elevated, #ffffff);
+  border-radius: var(--radius-xl, 28px);
+  border: 2px dashed var(--color-primary-border, #ffcba4);
+  cursor: pointer;
+  transition: all var(--duration-normal, 0.3s) var(--ease-bounce, cubic-bezier(0.68, -0.55, 0.265, 1.55));
+}
+
+.profile-card:hover {
+  border-color: var(--color-primary, #ff8c42);
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-warm, 0 4px 20px rgba(255, 140, 66, 0.15));
 }
 
 .profile-avatar {
-  width: 60px;
-  height: 60px;
-  border-radius: 12px;
-  background: #fff7ed;
+  width: 72px;
+  height: 72px;
+  border-radius: var(--radius-lg, 20px);
+  background: linear-gradient(135deg, var(--color-primary-bg, #fff5eb) 0%, #fff7ed 100%);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  transition: transform var(--duration-fast, 0.2s) var(--ease-bounce, cubic-bezier(0.68, -0.55, 0.265, 1.55));
 }
 
-.profile-avatar .emoji {
-  font-size: 36px;
+.profile-card:hover .profile-avatar {
+  transform: scale(1.1) rotate(-5deg);
+}
+
+.avatar-icon {
+  color: var(--color-primary, #ff8c42);
 }
 
 .profile-info {
@@ -247,40 +339,45 @@ const stats = computed(() => [
 }
 
 .profile-name {
-  font-size: 18px;
-  font-weight: 600;
-  color: #1c1917;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--color-text, #2d3436);
   margin: 0;
 }
 
 .profile-meta {
   font-size: 14px;
-  color: #78716c;
-  margin: 0 0 8px 0;
+  color: var(--color-text-secondary, #636e72);
+  margin: 0 0 10px 0;
 }
 
 .profile-tags {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   flex-wrap: wrap;
 }
 
 .more-tags {
-  font-size: var(--font-size-xs);
-  color: var(--color-text-tertiary);
+  font-size: 12px;
+  color: var(--color-text-tertiary, #b2bec3);
 }
 
 .profile-arrow {
-  color: var(--color-text-tertiary);
-  font-size: var(--font-size-md);
+  color: var(--color-text-tertiary, #b2bec3);
+  transition: all var(--duration-fast, 0.2s) var(--ease-out, cubic-bezier(0.34, 1.56, 0.64, 1));
+}
+
+.profile-card:hover .profile-arrow {
+  transform: translateX(4px);
+  color: var(--color-primary, #ff8c42);
 }
 
 /* 区块 */
 .section {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
 
 .section-header {
@@ -291,9 +388,18 @@ const stats = computed(() => [
 
 .section-title {
   font-size: 18px;
-  font-weight: 600;
-  color: #1c1917;
+  font-weight: 700;
+  color: var(--color-text, #2d3436);
   margin: 0;
+}
+
+.view-all-btn {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-primary, #ff8c42);
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
 /* 快速操作 */
@@ -303,79 +409,156 @@ const stats = computed(() => [
   gap: 12px;
 }
 
-.actions-grid .ant-btn {
-  height: 48px;
-  border-radius: 12px;
+.action-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 20px 12px;
+  background: var(--color-bg-elevated, #ffffff);
+  border-radius: var(--radius-lg, 20px);
+  border: 2px solid var(--color-border, #f0ebe3);
+  cursor: pointer;
+  transition: all var(--duration-normal, 0.3s) var(--ease-bounce, cubic-bezier(0.68, -0.55, 0.265, 1.55));
+}
+
+.action-card:hover {
+  border-color: var(--color-primary, #ff8c42);
+  transform: translateY(-4px) scale(1.02);
+  box-shadow: var(--shadow-warm, 0 4px 20px rgba(255, 140, 66, 0.15));
+}
+
+.action-card:active {
+  transform: translateY(-2px) scale(0.98);
+}
+
+.action-icon {
+  color: var(--color-primary, #ff8c42);
+}
+
+.action-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text, #2d3436);
 }
 
 /* 事件列表 */
 .event-list {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
+  background: var(--color-bg-elevated, #ffffff);
+  border-radius: var(--radius-lg, 20px);
+  border: 2px solid var(--color-border, #f0ebe3);
+  padding: 14px;
 }
 
 .event-item {
   display: flex;
+  align-items: center;
   gap: 12px;
-  font-size: 14px;
+  padding: 12px 14px;
+  background: white;
+  border-radius: var(--radius-md, 14px);
+  transition: background var(--duration-fast, 0.2s);
 }
 
-.event-date {
-  color: #a8a29e;
-  white-space: nowrap;
+.event-item:hover {
+  background: var(--color-primary-bg, #fff5eb);
+}
+
+.event-icon {
+  color: var(--color-primary, #ff8c42);
 }
 
 .event-title {
-  color: #1c1917;
+  flex: 1;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text, #2d3436);
+}
+
+.event-date {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-tertiary, #b2bec3);
+  padding: 4px 10px;
+  background: var(--color-bg-warm, #fff8f0);
+  border-radius: var(--radius-full, 9999px);
 }
 
 /* 提醒列表 */
 .reminder-list {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
+  background: var(--color-bg-elevated, #ffffff);
+  border-radius: var(--radius-lg, 20px);
+  border: 2px solid var(--color-border, #f0ebe3);
+  padding: 14px;
 }
 
 .reminder-item {
   display: flex;
   align-items: center;
   gap: 12px;
+  padding: 12px 14px;
+  background: white;
+  border-radius: var(--radius-md, 14px);
+  transition: background var(--duration-fast, 0.2s);
 }
 
-.reminder-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
+.reminder-item:hover {
+  background: var(--color-primary-bg, #fff5eb);
 }
 
-.reminder-dot.high {
-  background: #ef4444;
-}
-
-.reminder-dot.medium {
-  background: #f59e0b;
-}
-
-.reminder-dot.low {
-  background: #10b981;
+.reminder-icon {
+  color: var(--color-primary, #ff8c42);
 }
 
 .reminder-title {
   flex: 1;
   font-size: 14px;
-  color: #1c1917;
+  font-weight: 600;
+  color: var(--color-text, #2d3436);
 }
 
 .reminder-date {
   font-size: 12px;
-  color: #a8a29e;
+  font-weight: 600;
+  color: var(--color-text-tertiary, #b2bec3);
+}
+
+.reminder-priority {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: var(--radius-full, 9999px);
+}
+
+.reminder-priority.high {
+  background: var(--color-error-bg, #fff0f0);
+  color: var(--color-error, #ff6b6b);
+}
+
+.reminder-priority.medium {
+  background: var(--color-warning-bg, #fff9eb);
+  color: var(--color-warning, #ffb347);
+}
+
+.reminder-priority.low {
+  background: var(--color-success-bg, #f0faf4);
+  color: var(--color-success, #7ec8a0);
 }
 
 /* 响应式 */
 @media (max-width: 768px) {
   .actions-grid {
     grid-template-columns: repeat(2, 1fr);
+  }
+
+  .welcome-decoration {
+    opacity: 0.2;
   }
 }
 </style>

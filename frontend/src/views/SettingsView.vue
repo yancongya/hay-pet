@@ -5,13 +5,13 @@ import { usePetStore } from '@/stores/pet'
 import { useRouter } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'
 import {
-  LogoutOutlined,
-  PlusOutlined,
-  DeleteOutlined,
-  ManOutlined,
-  WomanOutlined,
-  RightOutlined,
-} from '@ant-design/icons-vue'
+  LogOut,
+  Plus,
+  Trash2,
+  Mars,
+  Venus,
+  ChevronRight,
+} from 'lucide-vue-next'
 
 const settingsStore = useSettingsStore()
 const authStore = useAuthStore()
@@ -113,7 +113,7 @@ function handleLogout() {
     <a-card title="宠物管理" class="section-card">
       <template #extra>
         <a-button type="primary" size="small" @click="handleAddPet">
-          <PlusOutlined /> 添加宠物
+          <Plus :size="14" /> 添加宠物
         </a-button>
       </template>
 
@@ -121,7 +121,7 @@ function handleLogout() {
         <div
           v-for="pet in petStore.pets"
           :key="pet.id"
-          class="pet-item"
+          class="pet-item al-icon-wrapper"
           :class="{ active: pet.id === petStore.activePetId }"
           @click="handlePetClick(pet.id)"
         >
@@ -131,8 +131,12 @@ function handleLogout() {
           <div class="pet-info">
             <div class="pet-header">
               <span class="pet-name">{{ pet.name }}</span>
-              <a-tag v-if="pet.gender === 'male'" color="blue" size="small">公</a-tag>
-              <a-tag v-else-if="pet.gender === 'female'" color="pink" size="small">母</a-tag>
+              <a-tag v-if="pet.gender === 'male'" color="blue" size="small">
+                <Mars :size="12" /> 公
+              </a-tag>
+              <a-tag v-else-if="pet.gender === 'female'" color="pink" size="small">
+                <Venus :size="12" /> 母
+              </a-tag>
             </div>
             <p class="pet-meta">
               {{ pet.species || pet.type }}
@@ -140,16 +144,16 @@ function handleLogout() {
             </p>
           </div>
           <div class="pet-actions">
-            <RightOutlined class="arrow-icon" />
+            <ChevronRight :size="16" class="arrow-icon" />
             <a-button type="text" size="small" danger @click="(e) => handleDeletePet(pet, e)">
-              <DeleteOutlined />
+              <Trash2 :size="16" />
             </a-button>
           </div>
         </div>
 
         <a-empty v-if="!petStore.hasPets" description="暂无宠物">
           <a-button type="primary" @click="handleAddPet">
-            <PlusOutlined /> 添加第一只宠物
+            <Plus :size="14" /> 添加第一只宠物
           </a-button>
         </a-empty>
       </div>
@@ -158,7 +162,7 @@ function handleLogout() {
     <!-- 账号管理 -->
     <a-card title="账号管理" class="section-card">
       <a-button type="primary" danger block @click="handleLogout">
-        <LogoutOutlined /> 退出登录
+        <LogOut :size="16" /> 退出登录
       </a-button>
     </a-card>
   </div>
@@ -264,6 +268,5 @@ function handleLogout() {
 
 .arrow-icon {
   color: var(--color-text-tertiary);
-  font-size: var(--font-size-sm);
 }
 </style>

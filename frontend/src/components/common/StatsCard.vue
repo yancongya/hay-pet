@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import { type Component } from 'vue'
+import { ArrowUp, ArrowDown } from 'lucide-vue-next'
+
 interface Props {
-  icon?: string
+  icon?: Component
   label: string
   value: string | number
   change?: string
@@ -9,47 +12,67 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  color: '#f59e0b',
+  color: '#ff8c42',
 })
 </script>
 
 <template>
-  <div class="stats-card">
-    <div class="stats-icon" :style="{ background: color + '15', color }">
-      <slot name="icon">
-        <span v-if="icon">{{ icon }}</span>
-      </slot>
+  <div class="stats-card al-icon-wrapper" :style="{ '--card-color': color }">
+    <div class="stats-icon">
+      <component v-if="icon" :is="icon" :size="24" :stroke-width="2" class="icon-component" />
     </div>
     <div class="stats-content">
       <span class="stats-value">{{ value }}</span>
       <span class="stats-label">{{ label }}</span>
     </div>
     <div v-if="change" class="stats-change" :class="{ up: changeUp, down: !changeUp }">
+      <ArrowUp v-if="changeUp" :size="14" />
+      <ArrowDown v-else :size="14" />
       {{ change }}
     </div>
+    <div class="card-decoration"></div>
   </div>
 </template>
 
 <style scoped>
 .stats-card {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: var(--space-md);
-  padding: var(--space-md);
-  background: var(--color-bg-elevated);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-border);
+  gap: 14px;
+  padding: 18px 20px;
+  background: linear-gradient(135deg, white 0%, var(--color-bg-warm, #fff8f0) 100%);
+  border-radius: var(--radius-lg, 20px);
+  border: 2px solid var(--color-border, #f0ebe3);
+  overflow: hidden;
+  transition: all var(--duration-normal, 0.3s) var(--ease-bounce, cubic-bezier(0.68, -0.55, 0.265, 1.55));
+  cursor: pointer;
+}
+
+.stats-card:hover {
+  border-color: var(--card-color);
+  transform: translateY(-4px) scale(1.02);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+}
+
+.stats-card:active {
+  transform: translateY(-2px) scale(1);
 }
 
 .stats-icon {
-  width: 44px;
-  height: 44px;
-  border-radius: var(--radius-md);
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius-md, 14px);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 20px;
+  background: linear-gradient(135deg, var(--card-color) 0%, var(--card-color) 100%);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--card-color) 30%, transparent);
   flex-shrink: 0;
+}
+
+.icon-component {
+  color: white;
 }
 
 .stats-content {
@@ -60,33 +83,52 @@ const props = withDefaults(defineProps<Props>(), {
 }
 
 .stats-value {
-  font-size: var(--font-size-lg);
-  font-weight: 600;
-  color: var(--color-text);
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--color-text, #2d3436);
   line-height: 1.2;
+  letter-spacing: -0.5px;
 }
 
 .stats-label {
-  font-size: var(--font-size-xs);
-  color: var(--color-text-tertiary);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-tertiary, #b2bec3);
   margin-top: 2px;
 }
 
 .stats-change {
-  font-size: var(--font-size-xs);
-  font-weight: 500;
-  padding: 2px 6px;
-  border-radius: var(--radius-sm);
-  flex-shrink: 0;
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: var(--radius-full, 9999px);
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .stats-change.up {
-  color: #ef4444;
-  background: #fef2f2;
+  color: var(--color-error, #ff6b6b);
+  background: var(--color-error-bg, #fff0f0);
 }
 
 .stats-change.down {
-  color: #10b981;
-  background: #ecfdf5;
+  color: var(--color-success, #7ec8a0);
+  background: var(--color-success-bg, #f0faf4);
+}
+
+.card-decoration {
+  position: absolute;
+  bottom: -20px;
+  right: -20px;
+  width: 80px;
+  height: 80px;
+  background: var(--card-color);
+  opacity: 0.08;
+  border-radius: 50%;
+  pointer-events: none;
 }
 </style>

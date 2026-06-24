@@ -28,13 +28,15 @@ withDefaults(defineProps<Props>(), {
 <style scoped>
 .record-list {
   background: var(--color-bg-elevated);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  border: 2px dashed var(--color-border);
+  padding: 6px;
   overflow: hidden;
 }
 
 .record-items {
   display: flex;
   flex-direction: column;
+  gap: 4px;
 }
 </style>

@@ -5,9 +5,15 @@ import { useWeightStore } from '@/stores/weight'
 import { useExpensesStore } from '@/stores/expenses'
 import { useEventsStore } from '@/stores/events'
 import { EXPENSE_CATEGORIES, EVENT_TYPES } from '@/mock/data'
+import { type Component } from 'vue'
 import {
-  PlusOutlined,
-} from '@ant-design/icons-vue'
+  Scale,
+  DollarSign,
+  ClipboardList,
+  Plus,
+  Calendar,
+  PawPrint,
+} from 'lucide-vue-next'
 import RecordList from '@/components/common/RecordList.vue'
 import RecordRow from '@/components/common/RecordRow.vue'
 import RecordForm from '@/components/record/RecordForm.vue'
@@ -78,7 +84,7 @@ interface UnifiedRecord {
   title: string
   subtitle: string
   value: string
-  icon: string
+  icon: Component
   iconColor: string
   raw: any
 }
@@ -104,7 +110,7 @@ const allRecords = computed<UnifiedRecord[]>(() => {
       title: `体重: ${w.weight} kg`,
       subtitle: w.notes || '',
       value: `${w.weight} kg`,
-      icon: '⚖️',
+      icon: Scale,
       iconColor: '#10b981',
       raw: w,
     })
@@ -119,7 +125,7 @@ const allRecords = computed<UnifiedRecord[]>(() => {
       title: e.description || getCategoryLabel(e.category),
       subtitle: getCategoryLabel(e.category),
       value: `¥${e.amount}`,
-      icon: '💰',
+      icon: DollarSign,
       iconColor: '#8b5cf6',
       raw: e,
     })
@@ -134,7 +140,7 @@ const allRecords = computed<UnifiedRecord[]>(() => {
       title: e.description,
       subtitle: getEventLabel(e.record_type),
       value: '',
-      icon: '📋',
+      icon: ClipboardList,
       iconColor: '#3b82f6',
       raw: e,
     })
@@ -168,21 +174,21 @@ const groupedRecords = computed(() => {
 const stats = computed(() => [
   {
     type: 'weight',
-    icon: '⚖️',
+    icon: Scale,
     label: '体重',
     value: weightStore.count.value,
     color: '#10b981',
   },
   {
     type: 'expense',
-    icon: '💰',
+    icon: DollarSign,
     label: '花费',
     value: expensesStore.count.value,
     color: '#8b5cf6',
   },
   {
     type: 'event',
-    icon: '📋',
+    icon: ClipboardList,
     label: '事件',
     value: eventsStore.count.value,
     color: '#3b82f6',
@@ -198,32 +204,33 @@ const stats = computed(() => [
         <div
           v-for="stat in stats"
           :key="stat.type"
-          class="stats-card"
+          class="filter-card al-icon-wrapper"
           :class="{ active: selectedType === stat.type }"
           @click="toggleType(stat.type)"
         >
-          <div class="stats-icon" :style="{ background: stat.color + '15', color: stat.color }">
-            {{ stat.icon }}
-          </div>
-          <div class="stats-content">
-            <span class="stats-value">{{ stat.value }}</span>
-            <span class="stats-label">{{ stat.label }}</span>
+          <component :is="stat.icon" :size="22" :stroke-width="2" class="filter-icon" />
+          <div class="filter-content">
+            <span class="filter-count">{{ stat.value }}</span>
+            <span class="filter-label">{{ stat.label }}</span>
           </div>
         </div>
         <a-dropdown>
           <a-button type="primary" class="add-btn">
-            <PlusOutlined />
+            <Plus :size="20" :stroke-width="2.5" />
           </a-button>
           <template #overlay>
             <a-menu @click="({ key }) => openAddForm(key as any)">
               <a-menu-item key="weight">
-                <span>⚖️ 记录体重</span>
+                <Scale :size="16" />
+                <span style="margin-left: 8px">记录体重</span>
               </a-menu-item>
               <a-menu-item key="expense">
-                <span>💰 记录花费</span>
+                <DollarSign :size="16" />
+                <span style="margin-left: 8px">记录花费</span>
               </a-menu-item>
               <a-menu-item key="event">
-                <span>📋 记录事件</span>
+                <ClipboardList :size="16" />
+                <span style="margin-left: 8px">记录事件</span>
               </a-menu-item>
             </a-menu>
           </template>
@@ -234,7 +241,10 @@ const stats = computed(() => [
     <!-- 滚动记录列表 -->
     <div class="scroll-container">
       <div v-for="group in groupedRecords" :key="group.date" class="record-group">
-        <div class="group-date">{{ group.date }}</div>
+        <div class="group-date">
+          <Calendar :size="14" />
+          {{ group.date }}
+        </div>
         <RecordList>
           <RecordRow
             v-for="record in group.records"
@@ -250,7 +260,13 @@ const stats = computed(() => [
         </RecordList>
       </div>
 
-      <a-empty v-if="filteredRecords.length === 0" description="暂无记录" />
+      <div v-if="filteredRecords.length === 0" class="empty-state">
+        <div class="empty-icon-wrapper">
+          <PawPrint :size="64" :stroke-width="1.5" class="empty-icon" />
+        </div>
+        <p class="empty-text">暂无记录</p>
+        <p class="empty-hint">点击上方 + 按钮添加第一条记录</p>
+      </div>
     </div>
 
     <!-- 记录表单 -->
@@ -268,111 +284,157 @@ const stats = computed(() => [
 .details-page {
   display: flex;
   flex-direction: column;
-  min-height: 100%;
+  height: 100%;
 }
 
 .fixed-toolbar {
   position: sticky;
   top: -24px;
   z-index: 10;
-  background: var(--color-bg);
-  margin: -24px -24px var(--space-md) -24px;
-  padding: var(--space-md) 24px;
-  border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg, #faf9f7);
+  margin: -24px -24px 16px -24px;
+  padding: 16px 24px;
+  border-bottom: 2px dashed var(--color-border, #f0ebe3);
 }
 
 @media (max-width: 768px) {
   .fixed-toolbar {
     top: -16px;
-    margin: -16px -16px var(--space-md) -16px;
-    padding: var(--space-md) 16px;
+    margin: -16px -16px 16px -16px;
+    padding: 12px 16px;
   }
 }
 
 .stats-row {
   display: flex;
-  gap: var(--space-sm);
+  gap: 10px;
   align-items: center;
 }
 
-.stats-card {
+.filter-card {
   flex: 1;
   display: flex;
   align-items: center;
-  gap: var(--space-sm);
-  padding: var(--space-sm) var(--space-md);
-  background: var(--color-bg-elevated);
-  border-radius: var(--radius-md);
-  border: 2px solid transparent;
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--color-bg-elevated, #ffffff);
+  border-radius: var(--radius-lg, 20px);
+  border: 2px solid var(--color-border, #f0ebe3);
   cursor: pointer;
-  transition: all var(--duration-fast);
+  transition: all var(--duration-normal, 0.3s) var(--ease-bounce, cubic-bezier(0.68, -0.55, 0.265, 1.55));
 }
 
-.stats-card:hover {
-  opacity: 0.9;
+.filter-card:hover {
+  border-color: var(--color-primary-border, #ffcba4);
+  transform: translateY(-2px);
 }
 
-.stats-card.active {
-  border-color: var(--color-primary);
-  background: var(--color-primary-bg);
+.filter-card.active {
+  border-color: var(--color-primary, #ff8c42);
+  background: var(--color-primary-bg, #fff5eb);
+  box-shadow: 0 4px 12px rgba(255, 140, 66, 0.2);
 }
 
-.stats-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-md);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 18px;
-  flex-shrink: 0;
+.filter-icon {
+  color: var(--color-text-tertiary, #b2bec3);
+  transition: transform var(--duration-fast, 0.2s) var(--ease-bounce, cubic-bezier(0.68, -0.55, 0.265, 1.55));
 }
 
-.stats-content {
-  flex: 1;
+.filter-card:hover .filter-icon {
+  transform: scale(1.15) rotate(-5deg);
+  color: var(--color-primary, #ff8c42);
+}
+
+.filter-card.active .filter-icon {
+  transform: scale(1.2);
+  color: var(--color-primary, #ff8c42);
+}
+
+.filter-content {
   display: flex;
   flex-direction: column;
   min-width: 0;
 }
 
-.stats-value {
-  font-size: var(--font-size-lg);
-  font-weight: 600;
-  color: var(--color-text);
+.filter-count {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--color-text, #2d3436);
   line-height: 1.2;
 }
 
-.stats-label {
-  font-size: var(--font-size-xs);
-  color: var(--color-text-tertiary);
+.filter-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-tertiary, #b2bec3);
 }
 
 .add-btn {
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-lg, 20px);
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-shrink: 0;
 }
 
 .scroll-container {
   flex: 1;
   overflow-y: auto;
-  padding: var(--space-md) 0;
+  padding: 0 0 24px 0;
 }
 
 .record-group {
   display: flex;
   flex-direction: column;
-  gap: var(--space-sm);
-  margin-bottom: var(--space-lg);
+  gap: 8px;
+  margin-bottom: 20px;
 }
 
 .group-date {
-  font-size: var(--font-size-sm);
-  font-weight: 500;
-  color: var(--color-text-secondary);
-  padding-left: var(--space-sm);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-text-secondary, #636e72);
+  padding: 0 4px;
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 60px 20px;
+  text-align: center;
+}
+
+.empty-icon-wrapper {
+  margin-bottom: 16px;
+  animation: float 3s ease-in-out infinite;
+}
+
+.empty-icon {
+  color: var(--color-text-tertiary, #b2bec3);
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+
+.empty-text {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--color-text, #2d3436);
+  margin: 0 0 8px 0;
+}
+
+.empty-hint {
+  font-size: 14px;
+  color: var(--color-text-tertiary, #b2bec3);
+  margin: 0;
 }
 </style>

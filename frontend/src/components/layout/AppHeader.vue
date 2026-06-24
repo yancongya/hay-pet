@@ -3,17 +3,24 @@ import { ref, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { usePetStore } from '@/stores/pet'
 import {
-  HomeOutlined,
-  UserOutlined,
-  UnorderedListOutlined,
-  LineChartOutlined,
-  PictureOutlined,
-  BellOutlined,
-  SettingOutlined,
-  DownOutlined,
-  PlusOutlined,
-  MenuOutlined,
-} from '@ant-design/icons-vue'
+  Home,
+  FileText,
+  BarChart3,
+  Lightbulb,
+  Image,
+  Bell,
+  Settings,
+  Menu,
+  Plus,
+  ChevronDown,
+  Cat,
+  Dog,
+  Bird,
+  Fish,
+  Rabbit,
+  Mouse,
+  PawPrint,
+} from 'lucide-vue-next'
 
 const router = useRouter()
 const route = useRoute()
@@ -23,20 +30,26 @@ const showMobileMenu = ref(false)
 const currentPath = computed(() => route.path)
 
 const navItems = [
-  { path: '/home', label: '概览', icon: HomeOutlined },
-  { path: '/profile', label: '档案', icon: UserOutlined },
-  { path: '/details', label: '明细', icon: UnorderedListOutlined },
-  { path: '/insights', label: '洞察', icon: LineChartOutlined },
-  { path: '/photos', label: '相册', icon: PictureOutlined },
-  { path: '/reminders', label: '提醒', icon: BellOutlined },
+  { path: '/home', label: '概览', icon: Home },
+  { path: '/profile', label: '档案', icon: FileText },
+  { path: '/details', label: '明细', icon: BarChart3 },
+  { path: '/insights', label: '洞察', icon: Lightbulb },
+  { path: '/photos', label: '相册', icon: Image },
+  { path: '/reminders', label: '提醒', icon: Bell },
 ]
 
-function getPetEmoji(type: string) {
-  const emojis: Record<string, string> = {
-    cat: '🐱', dog: '🐶', bird: '🐦', fish: '🐟',
-    rabbit: '🐰', hamster: '🐹', other: '🐾'
-  }
-  return emojis[type] || '🐾'
+const petIcons: Record<string, any> = {
+  cat: Cat,
+  dog: Dog,
+  bird: Bird,
+  fish: Fish,
+  rabbit: Rabbit,
+  hamster: Mouse,
+  other: PawPrint,
+}
+
+function getPetIcon(type: string) {
+  return petIcons[type] || PawPrint
 }
 
 function handlePetChange(petId: string) {
@@ -54,7 +67,7 @@ function navigateTo(path: string) {
     <div class="header-content">
       <!-- Logo -->
       <div class="logo" @click="router.push('/home')">
-        <span class="logo-icon">🐾</span>
+        <PawPrint class="logo-icon" :size="20" :stroke-width="2.5" />
         <span class="logo-text">Hay!Pet</span>
       </div>
 
@@ -62,9 +75,9 @@ function navigateTo(path: string) {
       <div class="pet-selector" v-if="petStore.hasPets">
         <a-dropdown>
           <a-button class="pet-dropdown-btn">
-            <span class="pet-emoji">{{ getPetEmoji(petStore.currentPet?.type || '') }}</span>
+            <component :is="getPetIcon(petStore.currentPet?.type || '')" :size="18" />
             <span class="pet-name">{{ petStore.currentPet?.name || '选择宠物' }}</span>
-            <DownOutlined />
+            <ChevronDown :size="14" />
           </a-button>
           <template #overlay>
             <a-menu>
@@ -73,11 +86,13 @@ function navigateTo(path: string) {
                 :key="pet.id"
                 @click="handlePetChange(pet.id)"
               >
-                <span>{{ getPetEmoji(pet.type) }} {{ pet.name }}</span>
+                <component :is="getPetIcon(pet.type)" :size="16" />
+                <span style="margin-left: 8px">{{ pet.name }}</span>
               </a-menu-item>
               <a-menu-divider />
               <a-menu-item @click="router.push('/home')">
-                <PlusOutlined /> 添加宠物
+                <Plus :size="16" />
+                <span style="margin-left: 8px">添加宠物</span>
               </a-menu-item>
             </a-menu>
           </template>
@@ -89,28 +104,28 @@ function navigateTo(path: string) {
         <a
           v-for="item in navItems"
           :key="item.path"
-          class="nav-item"
+          class="nav-item al-icon-wrapper"
           :class="{ active: currentPath === item.path }"
           @click="navigateTo(item.path)"
         >
-          <component :is="item.icon" />
-          <span>{{ item.label }}</span>
+          <component :is="item.icon" :size="16" />
+          <span class="nav-label">{{ item.label }}</span>
         </a>
       </nav>
 
       <!-- 右侧操作 -->
       <div class="header-actions">
-        <a-button type="text" @click="router.push('/settings')">
-          <SettingOutlined />
+        <a-button type="text" class="settings-btn" @click="router.push('/settings')">
+          <template #icon><Settings :size="22" /></template>
         </a-button>
         <a-button type="text" class="mobile-menu-btn" @click="showMobileMenu = !showMobileMenu">
-          <MenuOutlined />
+          <template #icon><Menu :size="22" /></template>
         </a-button>
       </div>
     </div>
 
     <!-- 移动端菜单 -->
-    <div class="mobile-menu" v-if="showMobileMenu">
+    <div class="mobile-menu" :class="{ 'is-open': showMobileMenu }">
       <a
         v-for="item in navItems"
         :key="item.path"
@@ -118,8 +133,8 @@ function navigateTo(path: string) {
         :class="{ active: currentPath === item.path }"
         @click="navigateTo(item.path)"
       >
-        <component :is="item.icon" />
-        <span>{{ item.label }}</span>
+        <component :is="item.icon" :size="18" />
+        <span class="nav-label">{{ item.label }}</span>
       </a>
     </div>
   </header>
@@ -130,8 +145,9 @@ function navigateTo(path: string) {
   position: sticky;
   top: 0;
   z-index: 100;
-  background: #fff;
-  border-bottom: 1px solid #f0f0f0;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  border-bottom: 2px dashed var(--color-primary-border, #ffcba4);
 }
 
 .header-content {
@@ -139,7 +155,7 @@ function navigateTo(path: string) {
   align-items: center;
   gap: 16px;
   padding: 0 24px;
-  height: 56px;
+  height: 64px;
   max-width: 1400px;
   margin: 0 auto;
 }
@@ -150,16 +166,21 @@ function navigateTo(path: string) {
   gap: 8px;
   cursor: pointer;
   flex-shrink: 0;
+  transition: opacity var(--duration-fast, 0.2s);
+}
+
+.logo:hover {
+  opacity: 0.8;
 }
 
 .logo-icon {
-  font-size: 24px;
+  color: var(--color-primary, #ff8c42);
 }
 
 .logo-text {
   font-size: 18px;
   font-weight: 700;
-  color: #1c1917;
+  color: var(--color-text, #2d3436);
 }
 
 /* 宠物选择器 */
@@ -171,87 +192,140 @@ function navigateTo(path: string) {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 36px;
-  padding: 0 12px;
-  border-radius: 8px;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: var(--radius-full, 9999px);
+  background: var(--color-bg-warm, #fff8f0);
+  border: 2px solid var(--color-border, #f0ebe3);
+  transition: all var(--duration-fast, 0.2s) var(--ease-out, cubic-bezier(0.34, 1.56, 0.64, 1));
 }
 
-.pet-emoji {
-  font-size: 20px;
+.pet-dropdown-btn:hover {
+  border-color: var(--color-primary, #ff8c42);
+  background: var(--color-primary-bg, #fff5eb);
 }
 
 .pet-name {
-  font-weight: 500;
+  font-weight: 600;
+  color: var(--color-text, #2d3436);
 }
 
 /* 桌面端导航 */
 .desktop-nav {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   margin-left: auto;
   margin-right: auto;
+  padding: 6px;
+  background: var(--color-bg-warm, #fff8f0);
+  border-radius: var(--radius-full, 9999px);
 }
 
 .nav-item {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 12px;
-  border-radius: 8px;
+  padding: 8px 16px;
+  border-radius: var(--radius-full, 9999px);
   font-size: 14px;
-  color: #78716c;
+  font-weight: 600;
+  color: var(--color-text-secondary, #636e72);
   text-decoration: none;
-  transition: all 0.2s ease;
+  transition: all var(--duration-fast, 0.2s) var(--ease-bounce, cubic-bezier(0.68, -0.55, 0.265, 1.55));
   cursor: pointer;
 }
 
 .nav-item:hover {
-  background: #fafafa;
-  color: #1c1917;
+  background: white;
+  color: var(--color-primary, #ff8c42);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-sm, 0 2px 8px rgba(255, 140, 66, 0.08));
 }
 
 .nav-item.active {
-  background: #fff7ed;
-  color: #f59e0b;
-  font-weight: 500;
+  background: var(--color-primary, #ff8c42);
+  color: white;
+  box-shadow: 0 4px 12px rgba(255, 140, 66, 0.3);
+}
+
+.nav-label {
+  font-size: 13px;
 }
 
 /* 右侧操作 */
 .header-actions {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
   flex-shrink: 0;
+}
+
+.settings-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-full, 9999px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all var(--duration-fast, 0.2s) var(--ease-bounce, cubic-bezier(0.68, -0.55, 0.265, 1.55));
+}
+
+.settings-btn:hover {
+  background: var(--color-primary-bg, #fff5eb);
+  transform: rotate(90deg);
+  color: var(--color-primary, #ff8c42);
 }
 
 .mobile-menu-btn {
   display: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-full, 9999px);
+  align-items: center;
+  justify-content: center;
+}
+
+.mobile-menu-btn:hover {
+  background: var(--color-primary-bg, #fff5eb);
+  color: var(--color-primary, #ff8c42);
 }
 
 /* 移动端菜单 */
 .mobile-menu {
+  padding: var(--space-sm, 10px);
+  background: white;
+  border-top: 2px dashed var(--color-border, #f0ebe3);
   display: none;
-  padding: 8px;
-  border-top: 1px solid #f0f0f0;
-  background: #fff;
+  flex-direction: column;
+}
+
+.mobile-menu.is-open {
+  display: flex;
 }
 
 .mobile-nav-item {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 16px;
-  border-radius: 8px;
-  font-size: 14px;
-  color: #78716c;
+  padding: 14px 20px;
+  border-radius: var(--radius-lg, 20px);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-text-secondary, #636e72);
   text-decoration: none;
+  transition: all var(--duration-fast, 0.2s) var(--ease-out, cubic-bezier(0.34, 1.56, 0.64, 1));
 }
 
 .mobile-nav-item:hover,
 .mobile-nav-item.active {
-  background: #fff7ed;
-  color: #f59e0b;
+  background: var(--color-primary-bg, #fff5eb);
+  color: var(--color-primary, #ff8c42);
+}
+
+.mobile-nav-item.active {
+  background: var(--color-primary, #ff8c42);
+  color: white;
 }
 
 /* 响应式 */
@@ -268,12 +342,11 @@ function navigateTo(path: string) {
     display: flex;
   }
 
-  .mobile-menu {
-    display: flex;
-    flex-direction: column;
+  .logo-text {
+    display: none;
   }
 
-  .logo-text {
+  .pet-name {
     display: none;
   }
 }

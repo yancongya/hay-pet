@@ -7,21 +7,21 @@ reference/
 # Old frontend (locked directory, can be removed manually)
 hay-pet-front/
 
-# Environment variables
-.env
-.env.local
-.env.*.local
+# Old view screenshots
+1.0_view/
 
 # IDE
 .vscode/*
 !.vscode/extensions.json
 .idea/
+.trae/
 *.sw?
 *.swo
 
 # OS
 .DS_Store
 Thumbs.db
+nul
 
 # Logs
 *.log
@@ -30,3 +30,14 @@ logs/
 # Temp
 tmp/
 temp/
+
+# Old planning files
+PROJECT_SCHEDULE.md
+REFACTOR_PLAN.md
+TECH_GUIDE.md
+todo.md
+
+# Environment variables
+.env
+.env.local
+.env.*.local

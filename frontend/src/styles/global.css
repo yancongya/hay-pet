@@ -1,5 +1,7 @@
 @import './tokens.css';
 
+/* === 可爱宠物主题全局样式 === */
+
 * {
   box-sizing: border-box;
   margin: 0;
@@ -30,16 +32,117 @@ a:hover {
   color: var(--color-primary-hover);
 }
 
-/* Ant Design Vue 主题覆盖 */
+/* === Ant Design Vue 主题覆盖 - 可爱风格 === */
+
+/* 按钮 - 圆润可爱 */
+.ant-btn {
+  border-radius: var(--radius-md) !important;
+  font-weight: 600 !important;
+  transition: all var(--duration-fast) var(--ease-bounce) !important;
+}
+
+.ant-btn:active {
+  transform: scale(0.96) !important;
+}
+
 .ant-btn-primary {
-  background: var(--color-primary) !important;
-  border-color: var(--color-primary) !important;
-  box-shadow: none !important;
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-hover) 100%) !important;
+  border-color: transparent !important;
+  box-shadow: 0 4px 12px rgba(255, 140, 66, 0.3) !important;
 }
 
 .ant-btn-primary:hover {
-  background: var(--color-primary-hover) !important;
-  border-color: var(--color-primary-hover) !important;
+  background: linear-gradient(135deg, var(--color-primary-hover) 0%, var(--color-primary) 100%) !important;
+  box-shadow: 0 6px 20px rgba(255, 140, 66, 0.4) !important;
+  transform: translateY(-1px) !important;
+}
+
+.ant-btn-primary:active {
+  transform: translateY(0) scale(0.98) !important;
+}
+
+/* 卡片 - 柔和阴影 */
+.ant-card {
+  border-radius: var(--radius-lg) !important;
+  border: none !important;
+  background: var(--color-bg-elevated) !important;
+  box-shadow: var(--shadow-card) !important;
+  transition: all var(--duration-normal) var(--ease-out) !important;
+}
+
+.ant-card:hover {
+  box-shadow: var(--shadow-md) !important;
+  transform: translateY(-2px) !important;
+}
+
+.ant-card-head {
+  border-bottom: 2px dashed var(--color-border) !important;
+  padding-bottom: var(--space-sm) !important;
+}
+
+.ant-card-head-title {
+  font-weight: 700 !important;
+  color: var(--color-text) !important;
+}
+
+/* 输入框 - 圆润友好 */
+.ant-input,
+.ant-input-affix-wrapper,
+.ant-select-selector,
+.ant-picker {
+  border-radius: var(--radius-md) !important;
+  border: 2px solid var(--color-border) !important;
+  transition: all var(--duration-fast) var(--ease-out) !important;
+}
+
+.ant-input:hover,
+.ant-input-affix-wrapper:hover,
+.ant-select-selector:hover,
+.ant-picker:hover {
+  border-color: var(--color-primary-border) !important;
+}
+
+.ant-input:focus,
+.ant-input-focused,
+.ant-input-affix-wrapper-focused,
+.ant-select-focused .ant-select-selector,
+.ant-picker-focused {
+  border-color: var(--color-primary) !important;
+  box-shadow: 0 0 0 3px var(--color-primary-bg) !important;
+}
+
+/* 标签 - 圆润可爱 */
+.ant-tag {
+  border-radius: var(--radius-full) !important;
+  padding: 4px 12px !important;
+  font-weight: 600 !important;
+  border: none !important;
+}
+
+.ant-tag-blue {
+  background: var(--color-info-bg) !important;
+  color: var(--color-info) !important;
+}
+
+.ant-tag-pink {
+  background: var(--color-secondary-bg) !important;
+  color: var(--color-secondary) !important;
+}
+
+.ant-tag-green {
+  background: var(--color-success-bg) !important;
+  color: var(--color-success) !important;
+}
+
+.ant-tag-orange {
+  background: var(--color-warning-bg) !important;
+  color: var(--color-warning) !important;
+}
+
+/* 菜单 - 圆润友好 */
+.ant-menu-item {
+  border-radius: var(--radius-md) !important;
+  margin: 4px 8px !important;
 }
 
 .ant-menu-item-selected {
@@ -47,30 +150,143 @@ a:hover {
   color: var(--color-primary) !important;
 }
 
-.ant-card {
+.ant-menu-item:hover {
+  background: var(--color-primary-bg) !important;
+}
+
+/* 下拉菜单 */
+.ant-dropdown-menu {
+  border-radius: var(--radius-lg) !important;
+  border: none !important;
+  box-shadow: var(--shadow-lg) !important;
+  padding: var(--space-xs) !important;
+}
+
+.ant-dropdown-menu-item {
   border-radius: var(--radius-md) !important;
-  border: 1px solid var(--color-border) !important;
-  box-shadow: var(--shadow-sm) !important;
-  transition: box-shadow var(--duration-normal) var(--ease-out) !important;
 }
 
-.ant-card:hover {
-  box-shadow: var(--shadow-md) !important;
+/* 模态框 */
+.ant-modal-content {
+  border-radius: var(--radius-xl) !important;
+  overflow: hidden !important;
 }
 
-.ant-input:focus,
-.ant-input-focused,
-.ant-input:hover,
-.ant-select:focus .ant-select-selector,
-.ant-picker:focus .ant-picker-input {
-  border-color: var(--color-primary) !important;
-  box-shadow: 0 0 0 2px var(--color-primary-bg) !important;
+.ant-modal-header {
+  border-bottom: 2px dashed var(--color-border) !important;
 }
 
-/* 滚动条 */
+/* 表格 */
+.ant-table {
+  border-radius: var(--radius-lg) !important;
+  overflow: hidden !important;
+}
+
+.ant-table-thead > tr > th {
+  background: var(--color-bg-warm) !important;
+  font-weight: 700 !important;
+}
+
+/* 消息提示 */
+.ant-message-notice-content {
+  border-radius: var(--radius-lg) !important;
+  box-shadow: var(--shadow-lg) !important;
+}
+
+/* === 自定义可爱组件 === */
+
+/* 爪印装饰 */
+.paw-decoration {
+  position: relative;
+}
+
+.paw-decoration::before {
+  content: '🐾';
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  font-size: 16px;
+  opacity: 0.6;
+}
+
+/* 圆角卡片容器 */
+.cute-card {
+  background: var(--color-bg-elevated);
+  border-radius: var(--radius-lg);
+  padding: var(--space-lg);
+  box-shadow: var(--shadow-card);
+  transition: all var(--duration-normal) var(--ease-out);
+}
+
+.cute-card:hover {
+  box-shadow: var(--shadow-md);
+  transform: translateY(-2px);
+}
+
+/* 可爱统计卡片 */
+.cute-stat-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-md) var(--space-lg);
+  background: linear-gradient(135deg, var(--color-bg-elevated) 0%, var(--color-bg-warm) 100%);
+  border-radius: var(--radius-lg);
+  border: 2px solid var(--color-border);
+  transition: all var(--duration-normal) var(--ease-bounce);
+}
+
+.cute-stat-card:hover {
+  border-color: var(--color-primary);
+  box-shadow: var(--shadow-warm);
+  transform: translateY(-3px) scale(1.02);
+}
+
+/* 可爱图标容器 */
+.cute-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  background: var(--color-primary-bg);
+}
+
+/* 手绘边框装饰 */
+.hand-drawn-border {
+  border: 3px dashed var(--color-primary-border);
+  border-radius: var(--radius-lg);
+  position: relative;
+}
+
+.hand-drawn-border::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border: 2px dotted var(--color-secondary);
+  border-radius: var(--radius-xl);
+  pointer-events: none;
+  opacity: 0.5;
+}
+
+/* 虚线分隔符 */
+.cute-divider {
+  height: 2px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--color-primary-border) 0px,
+    var(--color-primary-border) 8px,
+    transparent 8px,
+    transparent 16px
+  );
+  margin: var(--space-lg) 0;
+}
+
+/* 滚动条 - 圆润可爱 */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
 }
 
 ::-webkit-scrollbar-track {
@@ -83,28 +299,151 @@ a:hover {
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--color-text-tertiary);
+  background: var(--color-primary-border);
 }
 
-/* 选中文本 */
+/* 选中文本 - 可爱风格 */
 ::selection {
   background: var(--color-primary-bg);
   color: var(--color-primary-active);
 }
 
-/* 页面过渡 */
-.page-enter-active,
-.page-leave-active {
-  transition: opacity var(--duration-normal) var(--ease-out),
-              transform var(--duration-normal) var(--ease-out);
+/* === 动画 === */
+
+/* 弹性进入 */
+@keyframes bounceIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  50% {
+    transform: scale(1.05);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
-.page-enter-from {
-  opacity: 0;
-  transform: translateY(8px);
+/* 浮动效果 */
+@keyframes float {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
 }
 
-.page-leave-to {
-  opacity: 0;
-  transform: translateY(-8px);
+/* 脉动效果 */
+@keyframes pulse {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.05);
+  }
 }
+
+/* 摇摆效果 */
+@keyframes wiggle {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-3deg);
+  }
+  75% {
+    transform: rotate(3deg);
+  }
+}
+
+.animate-bounce-in {
+  animation: bounceIn 0.5s var(--ease-bounce);
+}
+
+.animate-float {
+  animation: float 3s ease-in-out infinite;
+}
+
+.animate-pulse {
+  animation: pulse 2s ease-in-out infinite;
+}
+
+.animate-wiggle {
+  animation: wiggle 0.5s ease-in-out;
+}
+
+/* 减少动画偏好 */
+@media (prefers-reduced-motion: reduce) {
+  .animate-bounce-in,
+  .animate-float,
+  .animate-pulse,
+  .animate-wiggle {
+    animation: none;
+  }
+}
+
+/* === 移动端适配 === */
+
+/* 触摸目标最小尺寸 */
+button,
+a,
+[role="button"] {
+  min-height: var(--touch-target-min);
+}
+
+/* 移动端全局调整 */
+@media (max-width: 768px) {
+  html {
+    font-size: 14px;
+  }
+  
+  body {
+    -webkit-tap-highlight-color: transparent; /* 移除点击高亮 */
+  }
+  
+  /* 移动端卡片 */
+  .ant-card {
+    border-radius: var(--radius-md) !important;
+  }
+  
+  /* 移动端按钮全宽 */
+  .ant-btn-block {
+    width: 100% !important;
+  }
+  
+  /* 移动端模态框 */
+  .ant-modal {
+    margin: 16px !important;
+    max-height: calc(100vh - 32px) !important;
+  }
+  
+  .ant-modal-content {
+    border-radius: var(--radius-lg) !important;
+  }
+  
+  /* 移动端抽屉 */
+  .ant-drawer-content-wrapper {
+    border-radius: var(--radius-lg) 0 0 var(--radius-lg) !important;
+  }
+}
+
+/* === Lucide 图标 hover 动画 === */
+/* hover 图标本身才动画 */
+.icon-hover {
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  cursor: pointer;
+}
+.icon-hover:hover {
+  transform: scale(1.2) rotate(-5deg);
+}
+
+/* hover 父容器时图标动画（如统计卡片、记录行） */
+.icon-hover-parent {
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.icon-hover-parent:hover .icon-hover {
+  transform: scale(1.2) rotate(-5deg);
+}
+

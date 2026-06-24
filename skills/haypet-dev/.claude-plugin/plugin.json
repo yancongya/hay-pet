@@ -1,0 +1,11 @@
+{
+  "name": "haypet-dev",
+  "description": "Hay!Pet 2.0 全栈开发规范:FastAPI 后端 + Vue 3 前端 + Ant Design Vue + SQLite 数据库,参照 BeeCount-Cloud 架构。",
+  "version": "1.0.0",
+  "author": {
+    "name": "haypet"
+  },
+  "homepage": "https://github.com/haypet/hay-pet",
+  "license": "MIT",
+  "keywords": ["fastapi", "vue3", "ant-design", "sqlite", "pet-management", "fullstack"]
+}

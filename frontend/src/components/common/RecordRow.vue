@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { EditOutlined, DeleteOutlined } from '@ant-design/icons-vue'
+import { type Component } from 'vue'
+import { Pencil, Trash2 } from 'lucide-vue-next'
 
 interface Props {
-  icon?: string
+  icon?: Component
   iconColor?: string
   title: string
   subtitle?: string
@@ -13,7 +14,7 @@ interface Props {
 }
 
 withDefaults(defineProps<Props>(), {
-  iconColor: '#f59e0b',
+  iconColor: '#ff8c42',
   editable: true,
   deletable: true,
 })
@@ -25,18 +26,16 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <div class="record-row">
-    <div class="record-icon" :style="{ background: iconColor + '15', color: iconColor }">
-      <slot name="icon">
-        <span v-if="icon">{{ icon }}</span>
-      </slot>
+  <div class="record-row al-icon-wrapper">
+    <div class="record-icon" :style="{ background: iconColor + '20' }">
+      <component v-if="icon" :is="icon" :size="22" :stroke-width="2" class="icon-component" :style="{ color: iconColor }" />
     </div>
 
     <div class="record-content">
       <div class="record-main">
         <span class="record-title">{{ title }}</span>
-        <span v-if="subtitle" class="record-subtitle">{{ subtitle }}</span>
       </div>
+      <span v-if="subtitle" class="record-subtitle">{{ subtitle }}</span>
       <slot name="extra" />
     </div>
 
@@ -45,11 +44,11 @@ const emit = defineEmits<{
     </div>
 
     <div class="record-actions">
-      <a-button v-if="editable" type="text" size="small" @click.stop="emit('edit')">
-        <EditOutlined />
+      <a-button v-if="editable" type="text" size="small" class="action-btn edit-btn" @click.stop="emit('edit')">
+        <Pencil :size="14" />
       </a-button>
-      <a-button v-if="deletable" type="text" size="small" danger @click.stop="emit('delete')">
-        <DeleteOutlined />
+      <a-button v-if="deletable" type="text" size="small" class="action-btn delete-btn" @click.stop="emit('delete')">
+        <Trash2 :size="14" />
       </a-button>
     </div>
   </div>
@@ -59,29 +58,38 @@ const emit = defineEmits<{
 .record-row {
   display: flex;
   align-items: center;
-  gap: var(--space-md);
-  padding: var(--space-md);
-  border-bottom: 1px solid var(--color-border-secondary);
-  transition: background var(--duration-fast);
-}
-
-.record-row:last-child {
-  border-bottom: none;
+  gap: 14px;
+  padding: 14px 16px;
+  background: white;
+  border-radius: var(--radius-lg, 20px);
+  border: 2px solid var(--color-border, #f0ebe3);
+  transition: all var(--duration-normal, 0.3s) var(--ease-bounce, cubic-bezier(0.68, -0.55, 0.265, 1.55));
+  cursor: pointer;
 }
 
 .record-row:hover {
-  background: var(--color-primary-bg);
+  border-color: var(--color-primary, #ff8c42);
+  transform: translateX(4px);
+  box-shadow: var(--shadow-sm, 0 2px 8px rgba(255, 140, 66, 0.08));
+}
+
+.record-row:active {
+  transform: translateX(2px) scale(0.99);
 }
 
 .record-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius-md);
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-md, 14px);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 18px;
   flex-shrink: 0;
+  transition: transform var(--duration-fast, 0.2s) var(--ease-bounce, cubic-bezier(0.68, -0.55, 0.265, 1.55));
+}
+
+.record-row:hover .record-icon {
+  transform: scale(1.1) rotate(-5deg);
 }
 
 .record-content {
@@ -89,41 +97,65 @@ const emit = defineEmits<{
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
 }
 
 .record-main {
   display: flex;
   align-items: center;
-  gap: var(--space-sm);
+  gap: var(--space-sm, 10px);
 }
 
 .record-title {
-  font-size: var(--font-size-sm);
-  font-weight: 500;
-  color: var(--color-text);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-text, #2d3436);
 }
 
 .record-subtitle {
-  font-size: var(--font-size-xs);
-  color: var(--color-text-tertiary);
+  font-size: 13px;
+  color: var(--color-text-tertiary, #b2bec3);
 }
 
 .record-value {
-  font-size: var(--font-size-md);
-  font-weight: 600;
-  color: var(--color-text);
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--color-text, #2d3436);
   flex-shrink: 0;
 }
 
 .record-actions {
   display: flex;
-  gap: var(--space-xs);
+  gap: 4px;
   opacity: 0;
-  transition: opacity var(--duration-fast);
+  transition: all var(--duration-fast, 0.2s);
+  transform: translateX(10px);
 }
 
 .record-row:hover .record-actions {
   opacity: 1;
+  transform: translateX(0);
+}
+
+.action-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-full, 9999px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all var(--duration-fast, 0.2s) var(--ease-bounce, cubic-bezier(0.68, -0.55, 0.265, 1.55));
+}
+
+.edit-btn:hover {
+  background: var(--color-info-bg, #f0f9ff);
+  color: var(--color-info, #74b9ff);
+  transform: scale(1.1);
+}
+
+.delete-btn:hover {
+  background: var(--color-error-bg, #fff0f0);
+  color: var(--color-error, #ff6b6b);
+  transform: scale(1.1);
 }
 </style>

@@ -3,14 +3,16 @@ import { computed, ref, watch } from 'vue'
 import { usePetStore } from '@/stores/pet'
 import { MOCK_PET_PROFILES, type PetProfile } from '@/mock/data'
 import {
-  EditOutlined,
-  CameraOutlined,
-  PlusOutlined,
-  CloseOutlined,
-  CheckOutlined,
-  ManOutlined,
-  WomanOutlined,
-} from '@ant-design/icons-vue'
+  Pencil,
+  Camera,
+  Plus,
+  Check,
+  Mars,
+  Venus,
+  Cake,
+  Heart,
+  Star,
+} from 'lucide-vue-next'
 import { message } from 'ant-design-vue'
 import StatsCard from '@/components/common/StatsCard.vue'
 import StatsGrid from '@/components/common/StatsGrid.vue'
@@ -108,9 +110,9 @@ function getPetEmoji(type: string) {
 
 // 统计卡片数据
 const stats = computed(() => [
-  { icon: '🎂', label: '年龄', value: age.value || '未知', color: '#f59e0b' },
-  { icon: '💝', label: '已陪伴', value: contractDuration.value || '未知', color: '#ec4899' },
-  { icon: '⭐', label: '星座', value: zodiac.value || '未知', color: '#8b5cf6' },
+  { icon: Cake, label: '年龄', value: age.value || '未知', color: '#f59e0b' },
+  { icon: Heart, label: '已陪伴', value: contractDuration.value || '未知', color: '#ec4899' },
+  { icon: Star, label: '星座', value: zodiac.value || '未知', color: '#8b5cf6' },
 ])
 
 // 进入编辑模式
@@ -196,12 +198,12 @@ function saveHealth() {
   <div class="pet-profile" v-if="currentPet">
     <!-- 头像区域 -->
     <div class="avatar-section">
-      <div class="avatar-wrapper" @click="handleAvatarClick">
+      <div class="avatar-wrapper al-icon-wrapper" @click="handleAvatarClick">
         <div class="avatar">
           <span class="emoji">{{ getPetEmoji(currentPet.type) }}</span>
         </div>
         <div class="avatar-overlay">
-          <CameraOutlined />
+          <Camera :size="24" />
         </div>
       </div>
       <h1 class="pet-name">{{ currentPet.name }}</h1>
@@ -226,12 +228,12 @@ function saveHealth() {
         <div class="card-title">
           <span>基本信息</span>
           <a-button v-if="!isEditing" type="link" size="small" @click="startEdit">
-            <EditOutlined /> 编辑
+            <Pencil :size="14" /> 编辑
           </a-button>
           <div v-else class="edit-actions">
             <a-button size="small" @click="cancelEdit">取消</a-button>
             <a-button type="primary" size="small" @click="saveEdit">
-              <CheckOutlined /> 保存
+              <Check :size="14" /> 保存
             </a-button>
           </div>
         </div>
@@ -255,8 +257,8 @@ function saveHealth() {
           <span class="info-label">性别</span>
           <div class="info-value">
             <a-tag :color="currentPet.gender === 'male' ? 'blue' : currentPet.gender === 'female' ? 'pink' : 'default'">
-              <ManOutlined v-if="currentPet.gender === 'male'" />
-              <WomanOutlined v-else-if="currentPet.gender === 'female'" />
+              <Mars v-if="currentPet.gender === 'male'" :size="14" />
+              <Venus v-else-if="currentPet.gender === 'female'" :size="14" />
               {{ currentPet.gender === 'male' ? '公' : currentPet.gender === 'female' ? '母' : '未知' }}
             </a-tag>
           </div>
@@ -326,7 +328,7 @@ function saveHealth() {
             />
           </div>
           <a-tag v-else class="add-tag" @click="showTagInput = true">
-            <PlusOutlined /> 添加标签
+            <Plus :size="14" /> 添加标签
           </a-tag>
         </div>
       </div>
@@ -338,12 +340,12 @@ function saveHealth() {
         <div class="card-title">
           <span>健康信息</span>
           <a-button v-if="!showHealthEdit" type="link" size="small" @click="startHealthEdit">
-            <EditOutlined /> 编辑
+            <Pencil :size="14" /> 编辑
           </a-button>
           <div v-else class="edit-actions">
             <a-button size="small" @click="showHealthEdit = false">取消</a-button>
             <a-button type="primary" size="small" @click="saveHealth">
-              <CheckOutlined /> 保存
+              <Check :size="14" /> 保存
             </a-button>
           </div>
         </div>
@@ -445,7 +447,6 @@ function saveHealth() {
   opacity: 0;
   transition: opacity var(--duration-normal);
   color: #fff;
-  font-size: 24px;
 }
 
 .avatar-wrapper:hover .avatar-overlay {

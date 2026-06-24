@@ -71,6 +71,29 @@
 
 ---
 
+## Phase 3.5: UI/UX 可爱风格重构 ✅ 已完成
+
+**目标:** 可爱手绘宠物主题 + Lucide 图标 + 手机端适配 + 性能优化
+
+### 完成情况
+- [x] tokens.css 可爱宠物主题设计系统
+- [x] global.css 手绘风格全局样式 + Ant Design 覆盖
+- [x] AppShell flex 布局重构
+- [x] 所有组件 emoji → Lucide 图标迁移 (lucide-vue-next)
+- [x] 图标 hover 动画 (自定义 CSS，轻量级)
+  - icon-hover: hover 图标本身 → 缩放+旋转
+  - icon-hover-parent: hover 父容器时图标动画
+- [x] 移除重型动画库 (@animated-color-icons/lucide-vue 14.7MB)
+- [x] 端口改为 5180 避免冲突
+- [x] DetailsView 明细页过滤功能重写
+
+### 技术决策
+- **图标库**: lucide-vue-next (轻量，tree-shaken)，不使用 @animated-color-icons/lucide-vue (14.7MB)
+- **动画方案**: 自定义 CSS transition，不用动画库 (首屏秒进)
+- **端口**: 5180 (5173 被 WXWork 占用)
+
+---
+
 ## Phase 4: 核心页面升级 🔄 大部分完成
 
 **目标:** 统一记录表单 + 图片同步相册 + 通用 Store 接口
@@ -290,8 +313,9 @@
 | Phase 1 | Skills & Plugins | 1-2天 | ✅ 已完成 |
 | Phase 2 | 前端骨架 | 3-5天 | ✅ 已完成 |
 | Phase 2.5 | 宠物档案功能 | 2-3天 | ✅ 已完成 |
-| Phase 3 | 前端重构 (Tab + 共享组件) | 3-4天 | ⏳ 待执行 |
-| Phase 4 | 核心页面升级 | 7-10天 | ⏳ 待执行 |
+| Phase 3 | 前端重构 (Tab + 共享组件) | 3-4天 | ✅ 已完成 |
+| Phase 3.5 | UI/UX 可爱风格重构 | 2-3天 | ✅ 已完成 |
+| Phase 4 | 核心页面升级 | 7-10天 | 🔄 进行中 |
 | Phase 5 | 设置功能完善 | 4-5天 | ⏳ 待执行 |
 | Phase 6 | 后端骨架 | 3-5天 | ⏳ 待执行 |
 | Phase 7 | 后端 API | 5-7天 | ⏳ 待执行 |

@@ -12,6 +12,7 @@
 | Phase 2 | 前端骨架 | ✅ 已完成 | Vue 3 + Ant Design Vue + 演示模式 |
 | Phase 2.5 | 宠物档案功能 | ✅ 已完成 | 档案 + 概览摘要 + 设置管理 |
 | Phase 3 | 前端重构 (Tab + 共享组件) | ✅ 已完成 | 新 Tab 结构 + 共享组件库 + 图表 |
+| Phase 3.5 | UI/UX 可爱风格重构 | ✅ 已完成 | 可爱手绘宠物主题 + Lucide 图标 + 手机端适配 |
 | Phase 4 | 核心页面升级 | ⏳ 待执行 | 明细/洞察/提醒/相册 |
 | Phase 5 | 设置功能完善 | ⏳ 待执行 | 主题/AI/数据管理 |
 | Phase 6 | 后端骨架 | ⏳ 待执行 | FastAPI + SQLite + Auth |
@@ -28,6 +29,8 @@
 - [x] 创建 .claude-plugin/marketplace.json
 - [x] 创建 skills/haypet-dev/SKILL.md
 - [x] 创建 CLAUDE.md
+- [x] 创建 skills/haypet-mobile/SKILL.md (手机端适配规范)
+- [x] 更新 marketplace.json 包含 haypet-mobile 插件
 
 ### Phase 2: 前端骨架 ✅
 - [x] Vue 3 + TypeScript 项目初始化
@@ -75,6 +78,29 @@
 - [x] 新页面
   - [x] DetailsView - 明细页面 (统一记录列表)
   - [x] InsightsView - 洞察页面 (数据分析图表)
+
+### Phase 3.5: 手机端适配 ✅
+- [x] 创建 haypet-mobile skill (响应式设计规范)
+- [x] 更新 tokens.css 添加移动端断点和安全区域变量
+- [x] 更新 global.css 添加移动端全局样式
+- [x] 更新 AppShell.vue 添加移动端检测和动态布局
+- [x] 更新 MobileBottomNav.vue 使用 emoji 图标 + 可爱主题
+- [x] 更新 AGENTS.md 添加 Skills/Plugins 说明
+
+### Phase 3.5: UI/UX 可爱风格重构 ✅
+- [x] tokens.css 可爱宠物主题设计系统 (圆角/阴影/渐变/手绘风格)
+- [x] global.css 手绘风格全局样式 + Ant Design 覆盖
+- [x] AppShell 重构为 flex 布局，main-content 独立滚动容器
+- [x] 所有组件 emoji → Lucide 图标迁移 (lucide-vue-next)
+  - [x] AppHeader, MobileBottomNav, HomeView, DetailsView
+  - [x] PetProfileView, SettingsView, StatsCard, RecordRow, EmptyState
+- [x] 图标 hover 动画 (自定义 CSS，轻量级)
+  - [x] icon-hover 类：hover 图标本身 → 缩放+旋转动画
+  - [x] icon-hover-parent 类：hover 父容器时图标动画
+  - [x] 快捷操作/最近事件/待办提醒：hover 图标才动画
+- [x] 端口改为 5180 避免 WXWork (5173) 冲突
+- [x] DetailsView 明细页过滤功能重写
+- [x] 删除冲突副本文件
 
 ### Phase 4: 核心页面升级 🔄 (大部分已完成，部分待实施)
 
