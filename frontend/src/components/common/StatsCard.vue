@@ -31,20 +31,19 @@ function handleClick() {
 <template>
   <div class="stats-card al-icon-wrapper" :style="{ '--card-color': color }" @click="handleClick">
     <div class="stats-icon">
-      <component v-if="icon" :is="icon" :size="24" :stroke-width="2" class="icon-component" />
+      <component v-if="icon" :is="icon" :size="22" :stroke-width="2" class="icon-component" />
     </div>
-    <div class="stats-content">
+    <div class="stats-info">
       <span class="stats-value">{{ value }}</span>
       <span class="stats-label">{{ label }}</span>
     </div>
     <div v-if="change" class="stats-change" :class="{ up: changeUp, down: !changeUp }">
-      <ArrowUp v-if="changeUp" :size="14" />
-      <ArrowDown v-else :size="14" />
+      <ArrowUp v-if="changeUp" :size="10" />
+      <ArrowDown v-else :size="10" />
       {{ change }}
     </div>
-    <!-- 图标纹理装饰 -->
     <div class="card-decoration">
-      <component v-if="icon" :is="icon" :size="64" :stroke-width="1" />
+      <component v-if="icon" :is="icon" :size="56" :stroke-width="1" />
     </div>
   </div>
 </template>
@@ -54,8 +53,8 @@ function handleClick() {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 14px 14px 14px 14px;
+  gap: 10px;
+  padding: 14px 12px;
   background: linear-gradient(135deg, white 0%, var(--color-bg-warm, #fff8f0) 100%);
   border-radius: var(--sketch-radius, 14px 10px 16px 12px);
   border: 2px solid var(--color-border, #f0ebe3);
@@ -64,6 +63,7 @@ function handleClick() {
   cursor: pointer;
   box-shadow: var(--sketch-shadow, 2px 2px 0 rgba(255, 140, 66, 0.12));
   font-family: var(--font-handwrite, 'ZCOOL KuaiLe', cursive);
+  min-width: 0;
 }
 
 .stats-card:hover {
@@ -78,54 +78,57 @@ function handleClick() {
 }
 
 .stats-icon {
-  width: 44px;
-  height: 44px;
-  border-radius: var(--sketch-radius-sm, 10px 8px 12px 10px);
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, var(--card-color) 0%, var(--card-color) 100%);
-  box-shadow: 1px 2px 0 rgba(0, 0, 0, 0.08);
+  background: var(--card-color);
   flex-shrink: 0;
-  border: 2px solid rgba(255, 255, 255, 0.5);
 }
 
 .icon-component {
   color: white;
 }
 
-.stats-content {
+.stats-info {
   flex: 1;
   display: flex;
   flex-direction: column;
   min-width: 0;
+  gap: 1px;
 }
 
 .stats-value {
-  font-size: 24px;
+  font-size: 20px;
   font-weight: 800;
   color: var(--color-text, #2d3436);
-  line-height: 1.2;
-  letter-spacing: -0.5px;
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .stats-label {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--color-text-tertiary, #b2bec3);
-  margin-top: 2px;
+  white-space: nowrap;
 }
 
 .stats-change {
-  font-size: 11px;
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  font-size: 10px;
   font-weight: 700;
   padding: 2px 6px;
   border-radius: 6px;
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  flex-shrink: 0;
-  margin-left: auto;
+  white-space: nowrap;
 }
 
 .stats-change.up {
@@ -141,12 +144,12 @@ function handleClick() {
 .card-decoration {
   position: absolute;
   bottom: -6px;
-  right: -2px;
-  width: 60px;
-  height: 60px;
+  right: 0;
+  width: 56px;
+  height: 56px;
   pointer-events: none;
   color: var(--card-color);
-  opacity: 0.08;
+  opacity: 0.06;
   display: flex;
   align-items: center;
   justify-content: center;
