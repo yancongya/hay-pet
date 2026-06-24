@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { Camera, X } from 'lucide-vue-next'
+import { Camera, X, Move } from 'lucide-vue-next'
 import { message } from 'ant-design-vue'
 
 interface Props {
@@ -21,6 +21,15 @@ const emit = defineEmits<{
 const fileInputRef = ref<HTMLInputElement>()
 const previewUrl = ref(props.modelValue)
 
+// 裁剪面板
+const showCropPanel = ref(false)
+const cropImgUrl = ref('')
+const cropFile = ref<File | null>(null)
+const cropX = ref(50)
+const cropY = ref(50)
+const cropScale = ref(100)
+const cropImg = ref<HTMLImageElement | null>(null)
+
 watch(() => props.modelValue, (val) => {
   if (val !== previewUrl.value) {
     previewUrl.value = val
@@ -32,30 +41,80 @@ function triggerUpload() {
 }
 
 function handleFileChange(event: Event) {
-  const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
+  const target = event.target as HTMLInputElement
+  const file = target.files?.[0]
   if (!file) return
 
   if (!file.type.startsWith('image/')) {
     message.warning('只能上传图片文件')
-    input.value = ''
+    target.value = ''
     return
   }
 
   if (file.size > 5 * 1024 * 1024) {
     message.warning('图片大小不能超过 5MB')
-    input.value = ''
+    target.value = ''
     return
   }
 
-  const url = URL.createObjectURL(file)
-  if (previewUrl.value && previewUrl.value.startsWith('blob:')) {
-    URL.revokeObjectURL(previewUrl.value)
+  cropFile.value = file
+  cropImgUrl.value = URL.createObjectURL(file)
+  cropX.value = 50
+  cropY.value = 50
+  cropScale.value = 100
+  showCropPanel.value = true
+  target.value = ''
+}
+
+function onCropImgLoad(e: Event) {
+  cropImg.value = e.target as HTMLImageElement
+}
+
+function confirmCrop() {
+  if (!cropImg.value) return
+  const canvas = document.createElement('canvas')
+  const size = 400
+  canvas.width = size
+  canvas.height = size
+  const ctx = canvas.getContext('2d')!
+  const img = cropImg.value
+
+  const imgAspect = img.naturalWidth / img.naturalHeight
+  let sx = 0, sy = 0, sw = img.naturalWidth, sh = img.naturalHeight
+
+  if (imgAspect > 1) {
+    sw = img.naturalHeight
+    sx = (img.naturalWidth - sw) / 2 + (cropX.value - 50) / 50 * (img.naturalWidth - sw) / 2
+  } else {
+    sh = img.naturalWidth
+    sy = (img.naturalHeight - sh) / 2 + (cropY.value - 50) / 50 * (img.naturalHeight - sh) / 2
   }
-  previewUrl.value = url
-  emit('update:modelValue', url)
-  emit('change', file, url)
-  input.value = ''
+
+  const scale = cropScale.value / 100
+  const dw = size / scale
+  const dh = size / scale
+  ctx.drawImage(img, sx, sy, sw, sh, (size - dw) / 2, (size - dh) / 2, dw, dh)
+
+  canvas.toBlob((blob) => {
+    if (!blob) return
+    if (previewUrl.value && previewUrl.value.startsWith('blob:')) {
+      URL.revokeObjectURL(previewUrl.value)
+    }
+    const url = URL.createObjectURL(blob)
+    previewUrl.value = url
+    emit('update:modelValue', url)
+    emit('change', cropFile.value!, url)
+    showCropPanel.value = false
+  }, 'image/jpeg', 0.9)
+}
+
+function cancelCrop() {
+  showCropPanel.value = false
+  if (cropImgUrl.value.startsWith('blob:')) {
+    URL.revokeObjectURL(cropImgUrl.value)
+  }
+  cropImgUrl.value = ''
+  cropFile.value = null
 }
 
 function removeAvatar() {
@@ -64,7 +123,6 @@ function removeAvatar() {
   }
   previewUrl.value = ''
   emit('update:modelValue', '')
-  input.value = ''
 }
 </script>
 
@@ -90,6 +148,50 @@ function removeAvatar() {
       style="display: none"
       @change="handleFileChange"
     />
+
+    <!-- 裁剪面板 -->
+    <a-modal v-model:open="showCropPanel" title="调整头像" :footer="null" :width="420" centered @after-close="cancelCrop">
+      <div class="crop-panel">
+        <div class="crop-preview-wrap">
+          <div class="crop-preview">
+            <img
+              v-if="cropImgUrl"
+              :src="cropImgUrl"
+              class="crop-img"
+              :style="{
+                transform: `translate(${(cropX - 50) * 0.5}px, ${(cropY - 50) * 0.5}px) scale(${cropScale / 100})`,
+              }"
+              @load="onCropImgLoad"
+              draggable="false"
+            />
+            <div class="crop-circle" />
+          </div>
+        </div>
+
+        <div class="crop-controls">
+          <div class="crop-row">
+            <Move :size="16" class="crop-icon" />
+            <span class="crop-label">水平</span>
+            <a-slider v-model:value="cropX" :min="0" :max="100" class="crop-slider" />
+          </div>
+          <div class="crop-row">
+            <Move :size="16" class="crop-icon vertical" />
+            <span class="crop-label">垂直</span>
+            <a-slider v-model:value="cropY" :min="0" :max="100" class="crop-slider" />
+          </div>
+          <div class="crop-row">
+            <span class="crop-icon-text">🔍</span>
+            <span class="crop-label">缩放</span>
+            <a-slider v-model:value="cropScale" :min="50" :max="200" class="crop-slider" />
+          </div>
+        </div>
+
+        <div class="crop-actions">
+          <a-button @click="cancelCrop">取消</a-button>
+          <a-button type="primary" @click="confirmCrop">确定</a-button>
+        </div>
+      </div>
+    </a-modal>
   </div>
 </template>
 
@@ -152,10 +254,12 @@ function removeAvatar() {
 
 .remove-btn {
   position: absolute;
-  top: -4px;
-  right: -4px;
-  width: 24px;
-  height: 24px;
+  top: -2px;
+  right: -2px;
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  min-height: 22px;
   border-radius: 50%;
   background: #ff4d4f;
   color: white;
@@ -173,5 +277,94 @@ function removeAvatar() {
 .remove-btn:hover {
   background: #ff1744;
   transform: scale(1.1);
+}
+
+/* 裁剪面板 */
+.crop-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.crop-preview-wrap {
+  display: flex;
+  justify-content: center;
+}
+
+.crop-preview {
+  width: 200px;
+  height: 200px;
+  border-radius: 50%;
+  overflow: hidden;
+  position: relative;
+  background: #f0f0f0;
+  border: 2px solid var(--color-border, #f0ebe3);
+}
+
+.crop-img {
+  position: absolute;
+  inset: -50%;
+  width: 200%;
+  height: 200%;
+  object-fit: cover;
+  transform-origin: center;
+  cursor: grab;
+  user-select: none;
+}
+
+.crop-circle {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 3px dashed rgba(255, 140, 66, 0.5);
+  pointer-events: none;
+}
+
+.crop-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.crop-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.crop-icon {
+  color: var(--color-text-tertiary);
+  flex-shrink: 0;
+}
+
+.crop-icon.vertical {
+  transform: rotate(90deg);
+}
+
+.crop-icon-text {
+  font-size: 16px;
+  width: 16px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.crop-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  width: 32px;
+  flex-shrink: 0;
+}
+
+.crop-slider {
+  flex: 1;
+}
+
+.crop-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border, #f0ebe3);
 }
 </style>

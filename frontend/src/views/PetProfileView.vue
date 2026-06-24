@@ -171,11 +171,46 @@ function removeTag(tag: string) {
 
 // 头像上传
 const avatarUrl = ref('')
-const coverUrl = computed(() => avatarUrl.value || '')
+const coverUrl = ref('')
+const coverFileInputRef = ref<HTMLInputElement>()
+const activeCover = computed(() => coverUrl.value || avatarUrl.value || '')
 
 function handleAvatarChange(file: File, url: string) {
   avatarUrl.value = url
   message.success('头像已更新')
+}
+
+function triggerCoverUpload() {
+  coverFileInputRef.value?.click()
+}
+
+function handleCoverChange(event: Event) {
+  const target = event.target as HTMLInputElement
+  const file = target.files?.[0]
+  if (!file) return
+  if (!file.type.startsWith('image/')) {
+    message.warning('只能上传图片文件')
+    target.value = ''
+    return
+  }
+  if (file.size > 10 * 1024 * 1024) {
+    message.warning('封面图片不能超过 10MB')
+    target.value = ''
+    return
+  }
+  if (coverUrl.value && coverUrl.value.startsWith('blob:')) {
+    URL.revokeObjectURL(coverUrl.value)
+  }
+  coverUrl.value = URL.createObjectURL(file)
+  message.success('封面已更新')
+  target.value = ''
+}
+
+function removeCover() {
+  if (coverUrl.value && coverUrl.value.startsWith('blob:')) {
+    URL.revokeObjectURL(coverUrl.value)
+  }
+  coverUrl.value = ''
 }
 
 // 健康信息编辑
@@ -205,7 +240,18 @@ function saveHealth() {
 <template>
   <div class="pet-profile" v-if="currentPet">
     <!-- 头像区域 -->
-    <div class="avatar-section" :style="coverUrl ? { '--cover-bg': `url(${coverUrl})` } : {}">
+    <div class="avatar-section" :style="activeCover ? { '--cover-bg': `url(${activeCover})` } : {}">
+      <input
+        ref="coverFileInputRef"
+        type="file"
+        accept="image/jpeg,image/jpg,image/png,image/webp"
+        style="display: none"
+        @change="handleCoverChange"
+      />
+      <div class="cover-actions">
+        <span class="cover-btn" @click="triggerCoverUpload">更换封面</span>
+        <span v-if="coverUrl" class="cover-btn cover-btn-remove" @click="removeCover">移除封面</span>
+      </div>
       <AvatarUpload
         v-model="avatarUrl"
         :size="100"
@@ -447,6 +493,40 @@ function saveHealth() {
 .avatar-section > * {
   position: relative;
   z-index: 2;
+}
+
+.cover-actions {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  display: flex;
+  gap: 6px;
+}
+
+.cover-btn {
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.8);
+  color: var(--color-text-secondary, #636e72);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  backdrop-filter: blur(8px);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.cover-btn:hover {
+  background: white;
+  color: var(--color-primary, #ff8c42);
+  border-color: var(--color-primary, #ff8c42);
+}
+
+.cover-btn-remove:hover {
+  color: #ff4d4f;
+  border-color: #ff4d4f;
 }
 
 .avatar-name {
