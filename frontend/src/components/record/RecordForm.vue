@@ -8,9 +8,9 @@ import { usePhotosStore } from '@/stores/photos'
 import ImageUpload from './ImageUpload.vue'
 import {
   Scale, DollarSign, ClipboardList, X,
-  UtensilsCrossed, Stethoscope, Scissors, Package, MoreHorizontal,
-  Syringe, HeartPulse, Bug, Thermometer, PawPrint,
-  Weight,
+  UtensilsCrossed, Stethoscope, Scissors, Package, Box, PawPrint,
+  Syringe, HeartPulse, Bug, Thermometer, Pill, Sparkles, Dumbbell,
+  Plus,
 } from 'lucide-vue-next'
 
 type RecordType = 'weight' | 'expense' | 'event'
@@ -38,7 +38,6 @@ const formData = ref({
   amount: null as number | null,
   category: '',
   eventType: '',
-  nextDueDate: '',
   date: '',
   notes: '',
   images: [] as string[],
@@ -57,38 +56,69 @@ const typeTabs = [
   { key: 'event', label: '事件', icon: ClipboardList },
 ]
 
-// Weight presets - same circular grid pattern as categories
-const weightPresets = [
-  { value: 'kg', label: '千克', icon: Weight, color: '#10b981' },
-  { value: 'g', label: '克', icon: Weight, color: '#3b82f6' },
-]
+// ========= 自定义分类存储（参考 BeeCount 自定义类别） =========
+const CUSTOM_EXPENSE_KEY = 'haypet_custom_expense_categories'
+const CUSTOM_EVENT_KEY = 'haypet_custom_event_types'
 
-const expenseCategories = [
+function loadCustomCategories(key: string): Array<{ value: string; label: string; icon: any; color: string }> {
+  try {
+    const raw = localStorage.getItem(key)
+    return raw ? JSON.parse(raw) : []
+  } catch { return [] }
+}
+
+function saveCustomCategories(key: string, cats: Array<{ value: string; label: string }>) {
+  localStorage.setItem(key, JSON.stringify(cats))
+}
+
+const defaultExpenseCategories = [
   { value: 'food', label: '食品', icon: UtensilsCrossed, color: '#f59e0b' },
   { value: 'medical', label: '医疗', icon: Stethoscope, color: '#ef4444' },
   { value: 'grooming', label: '洗护', icon: Scissors, color: '#8b5cf6' },
   { value: 'toys', label: '玩具', icon: PawPrint, color: '#10b981' },
   { value: 'supplies', label: '用品', icon: Package, color: '#3b82f6' },
-  { value: 'other', label: '其他', icon: MoreHorizontal, color: '#636e72' },
+  { value: 'other', label: '其他', icon: Box, color: '#6b7280' },
 ]
 
-const eventTypes = [
+const defaultEventTypes = [
   { value: 'vaccination', label: '疫苗', icon: Syringe, color: '#3b82f6' },
   { value: 'checkup', label: '体检', icon: Stethoscope, color: '#10b981' },
   { value: 'deworming', label: '驱虫', icon: Bug, color: '#f59e0b' },
-  { value: 'illness', label: '疾病', icon: HeartPulse, color: '#ef4444' },
-  { value: 'surgery', label: '手术', icon: Thermometer, color: '#8b5cf6' },
-  { value: 'other', label: '其他', icon: MoreHorizontal, color: '#636e72' },
+  { value: 'illness', label: '疾病', icon: Thermometer, color: '#ef4444' },
+  { value: 'surgery', label: '手术', icon: Scissors, color: '#8b5cf6' },
+  { value: 'other', label: '其他', icon: Box, color: '#6b7280' },
 ]
 
-// Get current category list based on active type
+// Icon map for custom categories loaded from localStorage
+const iconMap: Record<string, any> = {
+  food: UtensilsCrossed, medical: Stethoscope, grooming: Scissors, toys: PawPrint, supplies: Package, other: Box,
+  vaccination: Syringe, checkup: Stethoscope, deworming: Bug, illness: Thermometer, surgery: Scissors,
+  Pill, Sparkles, Dumbbell, Box,
+}
+
+const customExpenseCats = ref(loadCustomCategories(CUSTOM_EXPENSE_KEY))
+const customEventTypes = ref(loadCustomCategories(CUSTOM_EVENT_KEY))
+
+const expenseCategories = computed(() => {
+  return [
+    ...defaultExpenseCategories,
+    ...customExpenseCats.value.map(c => ({ ...c, icon: iconMap[c.value] || Box, color: c.color || '#6b7280' })),
+  ]
+})
+
+const eventTypes = computed(() => {
+  return [
+    ...defaultEventTypes,
+    ...customEventTypes.value.map(c => ({ ...c, icon: iconMap[c.value] || Box, color: c.color || '#6b7280' })),
+  ]
+})
+
 const currentCategories = computed(() => {
-  if (activeType.value === 'expense') return expenseCategories
-  if (activeType.value === 'event') return eventTypes
+  if (activeType.value === 'expense') return expenseCategories.value
+  if (activeType.value === 'event') return eventTypes.value
   return []
 })
 
-// Get current selected value
 const currentSelection = computed(() => {
   if (activeType.value === 'expense') return formData.value.category
   if (activeType.value === 'event') return formData.value.eventType
@@ -100,20 +130,49 @@ function setCurrentSelection(value: string) {
   else if (activeType.value === 'event') formData.value.eventType = value
 }
 
+// 自定义分类弹窗
+const showCustomCatModal = ref(false)
+const customCatName = ref('')
+const customCatColor = ref('#6b7280')
+
+const customCatColors = ['#f59e0b', '#ef4444', '#8b5cf6', '#10b981', '#3b82f6', '#ec4899', '#6b7280', '#f97316']
+
+function addCustomCategory() {
+  if (!customCatName.value.trim()) { message.warning('请输入分类名称'); return }
+  const value = 'custom_' + Date.now()
+  const newCat = { value, label: customCatName.value.trim(), color: customCatColor.value }
+  if (activeType.value === 'expense') {
+    customExpenseCats.value.push(newCat)
+    saveCustomCategories(CUSTOM_EXPENSE_KEY, customExpenseCats.value)
+  } else {
+    customEventTypes.value.push(newCat)
+    saveCustomCategories(CUSTOM_EVENT_KEY, customEventTypes.value)
+  }
+  customCatName.value = ''
+  showCustomCatModal.value = false
+}
+
+// ========= Form logic =========
+
+function nowLocal() {
+  const d = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
 function initForm() {
-  const dateStr = new Date().toISOString().slice(0, 16)
   if (props.editRecord && props.editType) {
     activeType.value = props.editType
     const r = props.editRecord
     formData.value = {
       weight: r.weight ?? null, weightUnit: r.unit || 'kg',
       amount: r.amount ?? null, category: r.category || '',
-      eventType: r.record_type || '', nextDueDate: r.next_due_date || '',
-      date: r.date ? r.date.slice(0, 16) : dateStr,
+      eventType: r.record_type || '',
+      date: r.date ? r.date.slice(0, 16) : nowLocal(),
       notes: r.notes || r.description || '', images: r.images || [],
     }
   } else {
-    formData.value = { weight: null, weightUnit: 'kg', amount: null, category: '', eventType: '', nextDueDate: '', date: dateStr, notes: '', images: [] }
+    formData.value = { weight: null, weightUnit: 'kg', amount: null, category: '', eventType: '', date: nowLocal(), notes: '', images: [] }
   }
 }
 
@@ -156,9 +215,9 @@ async function handleSave() {
     }
   } else if (activeType.value === 'event') {
     if (isEditing.value) {
-      success = !!(await eventsStore.updateRecord(props.editRecord.id, { ...baseData, record_type: formData.value.eventType, description: formData.value.notes, next_due_date: formData.value.nextDueDate || undefined }))
+      success = !!(await eventsStore.updateRecord(props.editRecord.id, { ...baseData, record_type: formData.value.eventType, description: formData.value.notes }))
     } else {
-      success = !!(await eventsStore.addRecord({ ...baseData, record_type: formData.value.eventType, description: formData.value.notes, next_due_date: formData.value.nextDueDate || undefined } as any))
+      success = !!(await eventsStore.addRecord({ ...baseData, record_type: formData.value.eventType, description: formData.value.notes } as any))
     }
   }
 
@@ -198,17 +257,17 @@ function handleCancel() { emit('update:open', false) }
               </button>
             </div>
 
-            <!-- Unified Form Structure: Value → Category → Meta → Notes → Images -->
             <div class="tx-form">
 
-              <!-- === SECTION 1: Value Input (same position for all types) === -->
-              <div class="tx-value-section">
+              <!-- === SECTION 1: Value Input (weight & expense only, hidden for event) === -->
+              <div v-if="activeType !== 'event'" class="tx-value-section">
                 <!-- Weight: big number + unit -->
                 <template v-if="activeType === 'weight'">
                   <div class="tx-big-row">
                     <a-input-number v-model:value="formData.weight" :precision="1" :step="0.1" :min="0" placeholder="0.0" class="tx-big-num" />
                     <div class="tx-unit-group">
-                      <button v-for="u in [{v:'kg',l:'kg'},{v:'g',l:'g'}]" :key="u.v" class="tx-unit-btn" :class="{ active: formData.weightUnit === u.v }" @click="formData.weightUnit = u.v as any">{{ u.l }}</button>
+                      <button type="button" class="tx-unit-btn" :class="{ active: formData.weightUnit === 'kg' }" @click="formData.weightUnit = 'kg'">kg</button>
+                      <button type="button" class="tx-unit-btn" :class="{ active: formData.weightUnit === 'g' }" @click="formData.weightUnit = 'g'">g</button>
                     </div>
                   </div>
                   <span class="tx-value-hint">公斤 / 克</span>
@@ -222,56 +281,54 @@ function handleCancel() { emit('update:open', false) }
                   </div>
                   <span class="tx-value-hint">输入金额</span>
                 </template>
-
-                <!-- Event: no big number, just a hint -->
-                <template v-if="activeType === 'event'">
-                  <div class="tx-big-row">
-                    <ClipboardList :size="36" :stroke-width="1.5" class="tx-event-icon" />
-                  </div>
-                  <span class="tx-value-hint">选择事件类型</span>
-                </template>
               </div>
 
-              <!-- === SECTION 2: Category Grid (expense + event only, consistent position) === -->
+              <!-- === SECTION 2: Category Grid === -->
               <div v-if="activeType !== 'weight'" class="tx-section">
                 <label class="tx-section-label">{{ activeType === 'expense' ? '分类' : '事件类型' }}</label>
                 <div class="tx-cat-grid">
-                  <button v-for="cat in currentCategories" :key="cat.value" class="tx-cat" :class="{ selected: currentSelection === cat.value }" type="button" @click="setCurrentSelection(cat.value)">
+                  <button
+                    v-for="cat in currentCategories"
+                    :key="activeType + '_' + cat.value"
+                    class="tx-cat"
+                    :class="{ selected: currentSelection === cat.value }"
+                    type="button"
+                    @click="setCurrentSelection(cat.value)"
+                  >
                     <div class="tx-cat-icon" :style="currentSelection === cat.value ? { background: cat.color + '18', color: cat.color, boxShadow: `0 0 0 2px ${cat.color}` } : {}">
                       <component :is="cat.icon" :size="22" />
                     </div>
                     <span class="tx-cat-text">{{ cat.label }}</span>
                   </button>
+                  <!-- Add custom category button -->
+                  <button type="button" class="tx-cat tx-cat-add" @click="showCustomCatModal = true">
+                    <div class="tx-cat-icon tx-cat-icon-add">
+                      <Plus :size="22" />
+                    </div>
+                    <span class="tx-cat-text">自定义</span>
+                  </button>
                 </div>
               </div>
 
-              <!-- === SECTION 2 alt: Weight info (consistent position for weight type) === -->
+              <!-- Weight info -->
               <div v-if="activeType === 'weight'" class="tx-section">
                 <label class="tx-section-label">记录信息</label>
-                <div class="tx-info-row">
-                  <div class="tx-info-chip"><Scale :size="14" /><span>记录当前宠物体重</span></div>
-                </div>
+                <div class="tx-info-chip"><Scale :size="14" /><span>记录当前宠物体重</span></div>
               </div>
 
-              <!-- === SECTION 3: Meta (same layout for all types) === -->
-              <div class="tx-section tx-meta-grid">
-                <div class="tx-field">
-                  <label class="tx-label">日期时间</label>
-                  <a-input v-model:value="formData.date" type="datetime-local" class="tx-input" />
-                </div>
-                <div class="tx-field" v-if="activeType === 'event'">
-                  <label class="tx-label">下次日期</label>
-                  <a-input v-model:value="formData.nextDueDate" type="date" class="tx-input" placeholder="可选" />
-                </div>
+              <!-- === SECTION 3: Meta === -->
+              <div class="tx-section">
+                <label class="tx-label">日期时间</label>
+                <a-input v-model:value="formData.date" type="datetime-local" class="tx-input" />
               </div>
 
-              <!-- === SECTION 4: Notes (same for all) === -->
+              <!-- === SECTION 4: Notes === -->
               <div class="tx-section">
                 <label class="tx-label">备注</label>
                 <a-textarea v-model:value="formData.notes" placeholder="可选" :rows="2" class="tx-input tx-textarea" />
               </div>
 
-              <!-- === SECTION 5: Images (same for all) === -->
+              <!-- === SECTION 5: Images === -->
               <div class="tx-section">
                 <label class="tx-label">图片</label>
                 <ImageUpload v-model="formData.images" :max-count="3" />
@@ -288,86 +345,96 @@ function handleCancel() { emit('update:open', false) }
       </div>
     </Transition>
   </Teleport>
+
+  <!-- 自定义分类弹窗 -->
+  <Teleport to="body">
+    <Transition name="modal">
+      <div v-if="showCustomCatModal" class="tx-overlay" @click.self="showCustomCatModal = false">
+        <div class="tx-dialog tx-dialog-sm">
+          <div class="tx-header">
+            <h3 class="tx-title">添加自定义分类</h3>
+            <button class="tx-close" @click="showCustomCatModal = false"><X :size="18" /></button>
+          </div>
+          <div class="tx-body">
+            <div class="tx-section">
+              <label class="tx-label">分类名称</label>
+              <a-input v-model:value="customCatName" placeholder="输入分类名称" class="tx-input" :maxlength="10" />
+            </div>
+            <div class="tx-section">
+              <label class="tx-label">颜色</label>
+              <div class="color-picker">
+                <button v-for="c in customCatColors" :key="c" type="button" class="color-dot" :class="{ active: customCatColor === c }" :style="{ background: c }" @click="customCatColor = c" />
+              </div>
+            </div>
+          </div>
+          <div class="tx-footer">
+            <button class="tx-btn cancel" @click="showCustomCatModal = false">取消</button>
+            <button class="tx-btn save" @click="addCustomCategory">添加</button>
+          </div>
+        </div>
+      </div>
+    </Transition>
+  </Teleport>
 </template>
 
 <style scoped>
-/* Overlay */
 .tx-overlay { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.4); backdrop-filter: blur(2px); padding: 16px; }
-
-/* Dialog */
 .tx-dialog { width: 100%; max-width: 520px; max-height: 85vh; display: flex; flex-direction: column; background: var(--color-bg-elevated); border-radius: 16px; border: 1.5px solid var(--color-border); box-shadow: 0 20px 60px rgba(0,0,0,0.15); overflow: hidden; font-family: var(--font-handwrite); }
-
-/* Header */
+.tx-dialog-sm { max-width: 380px; }
 .tx-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--color-border); flex-shrink: 0; }
 .tx-title { margin: 0; font-size: 16px; font-weight: 700; color: var(--color-text); }
 .tx-close { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 8px; border: none; background: transparent; color: var(--color-text-secondary); cursor: pointer; transition: all 0.15s; }
 .tx-close:hover { background: var(--color-bg); color: var(--color-text); }
-
-/* Body */
 .tx-body { flex: 1; overflow-y: auto; padding: 0 20px 20px; }
-
-/* Tabs */
 .tx-tabs { display: flex; gap: 4px; padding: 12px 0 14px; border-bottom: 1px solid var(--color-border); margin-bottom: 16px; }
 .tx-tab { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px; border-radius: 10px; font-size: 13px; font-weight: 600; color: var(--color-text-secondary); background: transparent; border: 1.5px solid transparent; cursor: pointer; transition: all 0.15s; font-family: var(--font-handwrite); }
 .tx-tab:hover:not(:disabled) { background: var(--color-bg); color: var(--color-text); }
 .tx-tab.active { background: var(--color-primary-bg); color: var(--color-primary); border-color: var(--color-primary-border); }
 .tx-tab:disabled { opacity: 0.4; cursor: not-allowed; }
-
-/* Form - unified structure */
 .tx-form { display: flex; flex-direction: column; gap: 16px; }
-
-/* Value Section - consistent for all types */
 .tx-value-section { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 0; }
 .tx-big-row { display: flex; align-items: center; justify-content: center; gap: 8px; }
 .tx-big-num { max-width: 200px; }
 :deep(.tx-big-num .ant-input-number-input) { font-size: 28px; font-weight: 800; text-align: center; height: 48px; line-height: 48px; font-family: var(--font-handwrite); }
 .tx-currency { font-size: 28px; font-weight: 800; color: var(--color-primary); }
 .tx-value-hint { font-size: 11px; color: var(--color-text-tertiary); font-weight: 600; }
-.tx-event-icon { color: var(--color-primary); opacity: 0.6; }
-
-/* Unit toggle for weight */
 .tx-unit-group { display: flex; gap: 2px; padding: 3px; background: var(--color-bg); border-radius: 10px; border: 1.5px solid var(--color-border); }
 .tx-unit-btn { padding: 6px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--color-text-secondary); background: transparent; border: none; cursor: pointer; transition: all 0.15s; font-family: var(--font-handwrite); }
 .tx-unit-btn.active { background: var(--color-primary); color: white; }
-
-/* Section - consistent spacing for all types */
 .tx-section { display: flex; flex-direction: column; gap: 8px; }
 .tx-section-label { font-size: 12px; font-weight: 600; color: var(--color-text-secondary); text-transform: uppercase; letter-spacing: 0.05em; }
+.tx-info-chip { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 10px; background: var(--color-bg); border: 1px solid var(--color-border); font-size: 12px; color: var(--color-text-secondary); width: fit-content; }
 
-.tx-info-row { display: flex; gap: 8px; }
-.tx-info-chip { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 10px; background: var(--color-bg); border: 1px solid var(--color-border); font-size: 12px; color: var(--color-text-secondary); }
-
-/* Category Grid - consistent for expense & event */
+/* Category Grid */
 .tx-cat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-@media (min-width: 480px) { .tx-cat-grid { grid-template-columns: repeat(6, 1fr); } }
+@media (min-width: 480px) { .tx-cat-grid { grid-template-columns: repeat(4, 1fr); } }
 
 .tx-cat { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 8px 2px; border-radius: 12px; border: none; background: transparent; cursor: pointer; transition: all 0.15s; }
 .tx-cat:hover { background: var(--color-bg); }
 .tx-cat-icon { width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--color-bg); color: var(--color-text-secondary); transition: all 0.2s; }
 .tx-cat-text { font-size: 11px; font-weight: 600; color: var(--color-text-secondary); transition: color 0.15s; }
 .tx-cat.selected .tx-cat-text { color: var(--color-text); }
+.tx-cat-add .tx-cat-icon-add { border: 2px dashed var(--color-border); background: transparent; color: var(--color-text-tertiary); }
+.tx-cat-add:hover .tx-cat-icon-add { border-color: var(--color-primary); color: var(--color-primary); }
 
-/* Meta Grid */
-.tx-meta-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
-@media (min-width: 480px) { .tx-meta-grid { grid-template-columns: 1fr 1fr; } }
-
-/* Fields */
-.tx-field { display: flex; flex-direction: column; gap: 5px; }
 .tx-label { font-size: 12px; font-weight: 600; color: var(--color-text-secondary); }
 .tx-input { width: 100%; height: 40px; border-radius: 10px; font-family: var(--font-handwrite); }
 .tx-textarea { height: auto; }
 :deep(.tx-input.ant-input), :deep(.tx-input textarea) { border-radius: 10px; border: 1.5px solid var(--color-border); font-family: var(--font-handwrite); }
 :deep(.tx-input:focus) { border-color: var(--color-primary); }
 
-/* Footer */
+/* Color picker */
+.color-picker { display: flex; gap: 8px; flex-wrap: wrap; }
+.color-dot { width: 28px; height: 28px; border-radius: 50%; border: 3px solid transparent; cursor: pointer; transition: all 0.15s; }
+.color-dot.active { border-color: var(--color-text); transform: scale(1.15); }
+.color-dot:hover { transform: scale(1.1); }
+
 .tx-footer { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 20px; border-top: 1px solid var(--color-border); flex-shrink: 0; }
 .tx-btn { padding: 8px 20px; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.15s; border: 1.5px solid var(--color-border); font-family: var(--font-handwrite); }
 .tx-btn.cancel { background: transparent; color: var(--color-text-secondary); }
 .tx-btn.cancel:hover { background: var(--color-bg); color: var(--color-text); }
 .tx-btn.save { background: var(--color-primary); color: white; border-color: var(--color-primary); }
 .tx-btn.save:hover { opacity: 0.9; transform: translateY(-1px); }
-
-/* Transition */
 .modal-enter-active, .modal-leave-active { transition: opacity 0.2s; }
 .modal-enter-active .tx-dialog, .modal-leave-active .tx-dialog { transition: transform 0.2s, opacity 0.2s; }
 .modal-enter-from, .modal-leave-to { opacity: 0; }
