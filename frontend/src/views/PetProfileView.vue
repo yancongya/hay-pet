@@ -501,6 +501,26 @@ function saveHealth() {
   cursor: pointer;
   flex-shrink: 0;
   white-space: nowrap;
+  padding: 2px 6px;
+  border-radius: 6px;
+  transition: all 0.2s ease;
+}
+
+.edit-link:hover {
+  background: var(--color-primary-bg, #fff5eb);
+  color: var(--color-primary-hover, #ffa366);
+}
+
+.edit-actions {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.edit-actions :deep(.ant-btn) {
+  padding: 0 8px;
+  height: 28px;
+  font-size: 12px;
 }
 
 .edit-link:hover {
