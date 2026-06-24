@@ -1,23 +1,20 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import { TrendingUp, TrendingDown, Scale, DollarSign, ClipboardList, Filter } from 'lucide-vue-next'
-import { usePetStore } from '@/stores/pet'
+import { Scale, DollarSign, ClipboardList, ChevronLeft, ChevronRight, Filter, TrendingUp, TrendingDown } from 'lucide-vue-next'
 import { useWeightStore } from '@/stores/weight'
 import { useExpensesStore } from '@/stores/expenses'
 import { useEventsStore } from '@/stores/events'
 import { EXPENSE_CATEGORIES, EVENT_TYPES } from '@/mock/data'
-import InsightsHero from '@/components/insights/InsightsHero.vue'
-import HabitStats from '@/components/insights/HabitStats.vue'
-import CategoryRanking from '@/components/insights/CategoryRanking.vue'
-import YearHeatmap from '@/components/insights/YearHeatmap.vue'
+import LineChart from '@/components/charts/LineChart.vue'
+import BarChart from '@/components/charts/BarChart.vue'
+import PieChart from '@/components/charts/PieChart.vue'
 import MonthlyTrend from '@/components/insights/MonthlyTrend.vue'
-import TopRankings from '@/components/insights/TopRankings.vue'
 
-const petStore = usePetStore()
 const weightStore = useWeightStore()
 const expensesStore = useExpensesStore()
 const eventsStore = useEventsStore()
 
+// === Filters ===
 const selectedType = ref<'all' | 'weight' | 'expense' | 'event'>('all')
 const timeScope = ref<'month' | 'year' | 'all'>('month')
 const currentYear = ref(new Date().getFullYear())
@@ -30,566 +27,385 @@ const typeTabs = [
 ]
 
 function prevPeriod() {
-  if (timeScope.value === 'month') {
-    const d = new Date(currentYear.value, new Date().getMonth() - 1, 1)
-    currentYear.value = d.getFullYear()
-  } else {
-    currentYear.value--
-  }
+  if (timeScope.value !== 'all') currentYear.value--
 }
-
 function nextPeriod() {
-  if (timeScope.value === 'month') {
-    const d = new Date(currentYear.value, new Date().getMonth() + 1, 1)
-    currentYear.value = d.getFullYear()
-  } else {
-    currentYear.value++
-  }
+  if (timeScope.value !== 'all') currentYear.value++
 }
-
-function goToCurrent() {
-  currentYear.value = new Date().getFullYear()
-}
+function goToCurrent() { currentYear.value = new Date().getFullYear() }
 
 const periodLabel = computed(() => {
   const now = new Date()
-  if (timeScope.value === 'month') {
-    return `${now.getFullYear()}年${now.getMonth() + 1}月`
-  }
-  if (timeScope.value === 'year') {
-    return `${currentYear.value} 年`
-  }
-  return '全部'
+  if (timeScope.value === 'month') return `${now.getFullYear()}年${now.getMonth() + 1}月`
+  if (timeScope.value === 'year') return `${currentYear.value} 年`
+  return '全部时间'
 })
 
+// === Date range ===
 const dateRange = computed(() => {
   const now = new Date()
-  if (timeScope.value === 'month') {
-    const start = new Date(now.getFullYear(), now.getMonth(), 1)
-    const end = new Date(now.getFullYear(), now.getMonth() + 1, 1)
-    return { start, end }
-  }
-  if (timeScope.value === 'year') {
-    const start = new Date(currentYear.value, 0, 1)
-    const end = new Date(currentYear.value + 1, 0, 1)
-    return { start, end }
-  }
+  if (timeScope.value === 'month') return { start: new Date(now.getFullYear(), now.getMonth(), 1), end: new Date(now.getFullYear(), now.getMonth() + 1, 1) }
+  if (timeScope.value === 'year') return { start: new Date(currentYear.value, 0, 1), end: new Date(currentYear.value + 1, 0, 1) }
   return { start: new Date(2020, 0, 1), end: now }
 })
 
 function filterByRange<T extends { date: string }>(records: T[]): T[] {
-  return records.filter(r => {
-    const d = new Date(r.date)
-    return d >= dateRange.value.start && d < dateRange.value.end
-  })
+  return records.filter(r => { const d = new Date(r.date); return d >= dateRange.value.start && d < dateRange.value.end })
 }
 
 const filteredWeights = computed(() => filterByRange(weightStore.sortedRecords.value))
 const filteredExpenses = computed(() => filterByRange(expensesStore.sortedRecords.value))
 const filteredEvents = computed(() => filterByRange(eventsStore.sortedRecords.value))
 
-// === InsightsHero data ===
-const heroWeight = computed(() => {
-  const records = weightStore.sortedRecords.value
-  const current = filteredWeights.value.length > 0 ? filteredWeights.value[0].weight : 0
-  const prev = records.length > 1 ? records[1].weight : current
-  const trend = filteredWeights.value
-    .slice()
-    .reverse()
-    .map(r => ({ date: r.date.slice(5, 10), value: r.weight }))
-  return { current, previous: prev, trend }
+// === Weight stats ===
+const weightCurrent = computed(() => filteredWeights.value.length > 0 ? filteredWeights.value[0].weight : 0)
+const weightTrend = computed(() => {
+  const records = filteredWeights.value.slice().reverse()
+  return records.map(r => ({ date: r.date.slice(5, 10), value: r.weight }))
 })
-
-const heroExpense = computed(() => {
-  const total = filteredExpenses.value.reduce((sum, e) => sum + e.amount, 0)
-  const prevTotal = expensesStore.sortedRecords.value
-    .filter(r => {
-      const d = new Date(r.date)
-      return d >= new Date(dateRange.value.start.getFullYear(), dateRange.value.start.getMonth() - 1, 1) &&
-             d < dateRange.value.start
-    })
-    .reduce((sum, e) => sum + e.amount, 0)
-  const days = Math.max(1, (dateRange.value.end.getTime() - dateRange.value.start.getTime()) / (1000 * 60 * 60 * 24))
-  const dailyAvg = total / days
-  const trend = computedExpenseTrend.value
-  return { current: total, previous: prevTotal, total, dailyAvg, trend }
-})
-
-const monthlyEventCount = computed(() => {
-  const now = new Date()
-  return eventsStore.sortedRecords.value.filter(r => {
-    const d = new Date(r.date)
-    return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth()
-  }).length
-})
-
-// === HabitStats data ===
-const habitWeightChange = computed(() => {
-  const records = filteredWeights.value
-  if (records.length < 2) return 0
-  return +(records[0].weight - records[records.length - 1].weight).toFixed(1)
-})
-
-const habitDailyExpense = computed(() => {
-  const total = filteredExpenses.value.reduce((sum, e) => sum + e.amount, 0)
-  const days = Math.max(dateRange.value.end.getTime() - dateRange.value.start.getTime()) / (1000 * 60 * 60 * 24)
-  return days > 0 ? total / days : 0
-})
-
-const habitRecordsPerDay = computed(() => {
-  const total = filteredWeights.value.length + filteredExpenses.value.length + filteredEvents.value.length
-  const days = Math.max(1, (dateRange.value.end.getTime() - dateRange.value.start.getTime()) / (1000 * 60 * 60 * 24))
-  return total / days
-})
-
-// === 体重统计 ===
 const weightStats = computed(() => {
   const records = filteredWeights.value
-  if (records.length === 0) return { latest: 0, max: 0, min: 0, avg: 0 }
+  if (records.length === 0) return { latest: 0, max: 0, min: 0, avg: '0.0', change: '0.0' }
   const weights = records.map(r => r.weight)
-  const latest = records[0].weight
-  const max = Math.max(...weights)
-  const min = Math.min(...weights)
-  const avg = +(weights.reduce((a, b) => a + b, 0) / weights.length).toFixed(1)
-  return { latest, max, min, avg }
+  return {
+    latest: weights[0],
+    max: Math.max(...weights),
+    min: Math.min(...weights),
+    avg: (weights.reduce((a, b) => a + b, 0) / weights.length).toFixed(1),
+    change: records.length >= 2 ? (records[0].weight - records[records.length - 1].weight).toFixed(1) : '0.0',
+  }
 })
 
-// === 月度趋势数据 ===
-const monthlyTrendData = computed(() => {
-  const monthMap: Record<string, { weight: number; expense: number; events: number; weightSum: number; weightCount: number }> = {}
-
-  weightStore.sortedRecords.value.forEach(r => {
-    const key = r.date.slice(0, 7)
-    if (!monthMap[key]) monthMap[key] = { weight: 0, expense: 0, events: 0, weightSum: 0, weightCount: 0 }
-    monthMap[key].weightSum += r.weight
-    monthMap[key].weightCount++
-  })
-
-  expensesStore.sortedRecords.value.forEach(r => {
-    const key = r.date.slice(0, 7)
-    if (!monthMap[key]) monthMap[key] = { weight: 0, expense: 0, events: 0, weightSum: 0, weightCount: 0 }
-    monthMap[key].expense += r.amount
-  })
-
-  eventsStore.sortedRecords.value.forEach(r => {
-    const key = r.date.slice(0, 7)
-    if (!monthMap[key]) monthMap[key] = { weight: 0, expense: 0, events: 0, weightSum: 0, weightCount: 0 }
-    monthMap[key].events++
-  })
-
-  return Object.entries(monthMap)
-    .sort(([a], [b]) => a.localeCompare(b))
-    .slice(-12)
-    .map(([month, data]) => ({
-      month: month.slice(5),
-      weight: data.weightCount > 0 ? +(data.weightSum / data.weightCount).toFixed(1) : 0,
-      expense: data.expense,
-      events: data.events,
-    }))
+// === Expense stats ===
+const expenseTotal = computed(() => filteredExpenses.value.reduce((sum, e) => sum + e.amount, 0))
+const expenseDailyAvg = computed(() => {
+  const days = Math.max(1, (dateRange.value.end.getTime() - dateRange.value.start.getTime()) / 86400000)
+  return Math.round(expenseTotal.value / days)
 })
-
-// === 花费趋势 ===
-const computedExpenseTrend = computed(() => {
-  const dateMap: Record<string, number> = {}
-  filteredExpenses.value.forEach(r => {
-    const key = r.date.slice(5, 10)
-    dateMap[key] = (dateMap[key] || 0) + r.amount
-  })
-  return Object.entries(dateMap)
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([date, value]) => ({ date, value }))
+const expenseTrend = computed(() => {
+  const map: Record<string, number> = {}
+  filteredExpenses.value.forEach(r => { const k = r.date.slice(5, 10); map[k] = (map[k] || 0) + r.amount })
+  return Object.entries(map).sort(([a], [b]) => a.localeCompare(b)).map(([date, value]) => ({ date, value }))
 })
-
-// === 分类排行 ===
 const categoryRanking = computed(() => {
   const map: Record<string, { amount: number; count: number }> = {}
   filteredExpenses.value.forEach(r => {
     const label = EXPENSE_CATEGORIES.find(c => c.value === r.category)?.label || r.category
     if (!map[label]) map[label] = { amount: 0, count: 0 }
-    map[label].amount += r.amount
-    map[label].count++
+    map[label].amount += r.amount; map[label].count++
   })
   const colors = ['#8b5cf6', '#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#ec4899']
-  return Object.entries(map)
-    .map(([name, data], i) => ({ name, ...data, color: colors[i % colors.length] }))
+  return Object.entries(map).map(([name, data], i) => ({ name, ...data, color: colors[i % colors.length] }))
 })
+const pieData = computed(() => categoryRanking.value.map(c => ({ name: c.name, value: c.amount })))
 
-// === 事件排行 ===
+// === Event stats ===
 const eventRanking = computed(() => {
   const map: Record<string, number> = {}
   filteredEvents.value.forEach(r => {
     const label = EVENT_TYPES.find(t => t.value === r.record_type)?.label || r.record_type
     map[label] = (map[label] || 0) + 1
   })
-  return Object.entries(map).map(([name, count]) => ({ name, count }))
+  return Object.entries(map).map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count)
+})
+const eventPieData = computed(() => eventRanking.value.map(e => ({ name: e.name, value: e.count })))
+
+// === Monthly trend ===
+const monthlyTrendData = computed(() => {
+  const monthMap: Record<string, { weight: number; expense: number; events: number; wSum: number; wCnt: number }> = {}
+  weightStore.sortedRecords.value.forEach(r => {
+    const k = r.date.slice(0, 7)
+    if (!monthMap[k]) monthMap[k] = { weight: 0, expense: 0, events: 0, wSum: 0, wCnt: 0 }
+    monthMap[k].wSum += r.weight; monthMap[k].wCnt++
+  })
+  expensesStore.sortedRecords.value.forEach(r => {
+    const k = r.date.slice(0, 7)
+    if (!monthMap[k]) monthMap[k] = { weight: 0, expense: 0, events: 0, wSum: 0, wCnt: 0 }
+    monthMap[k].expense += r.amount
+  })
+  eventsStore.sortedRecords.value.forEach(r => {
+    const k = r.date.slice(0, 7)
+    if (!monthMap[k]) monthMap[k] = { weight: 0, expense: 0, events: 0, wSum: 0, wCnt: 0 }
+    monthMap[k].events++
+  })
+  return Object.entries(monthMap).sort(([a], [b]) => a.localeCompare(b)).slice(-12).map(([month, d]) => ({
+    month: month.slice(5), weight: d.wCnt > 0 ? +(d.wSum / d.wCnt).toFixed(1) : 0, expense: d.expense, events: d.events,
+  }))
 })
 
-// === 年度热力图 ===
+// === Year heatmap ===
 const yearHeatmapData = computed(() => {
   const map: Record<string, number> = {}
-  const allRecords = [
-    ...weightStore.sortedRecords.value,
-    ...expensesStore.sortedRecords.value,
-    ...eventsStore.sortedRecords.value,
-  ]
-  allRecords.forEach(r => {
-    const key = r.date.slice(0, 7)
-    map[key] = (map[key] || 0) + 1
+  [...weightStore.sortedRecords.value, ...expensesStore.sortedRecords.value, ...eventsStore.sortedRecords.value].forEach(r => {
+    const k = r.date.slice(0, 7); map[k] = (map[k] || 0) + 1
   })
   return map
-})
-
-const showHabitStats = computed(() => {
-  if (selectedType.value === 'all') return true
-  if (selectedType.value === 'expense') return true
-  return false
-})
-
-const showAnalyticsPair1 = computed(() => {
-  if (selectedType.value === 'expense') return true
-  if (selectedType.value === 'all') return true
-  return false
-})
-
-const showAnalyticsPair2 = computed(() => {
-  if (selectedType.value === 'expense') return true
-  if (selectedType.value === 'all') return true
-  return false
-})
-
-const showHeatmap = computed(() => {
-  if (selectedType.value === 'all') return true
-  if (selectedType.value === 'expense') return true
-  return false
-})
-
-const showRankings = computed(() => {
-  if (selectedType.value === 'all') return true
-  if (selectedType.value === 'expense' || selectedType.value === 'event') return true
-  return false
-})
-
-const showMonthlyTrend = computed(() => {
-  if (selectedType.value === 'all') return true
-  if (selectedType.value === 'expense') return true
-  if (selectedType.value === 'event') return true
-  return false
 })
 </script>
 
 <template>
-  <div class="insights-page">
-    <!-- 类型筛选（BeeCount ScopeSwitcher 风格） -->
+  <div class="insights">
+    <!-- Type Filter -->
     <div class="type-filter">
-      <button
-        v-for="tab in typeTabs"
-        :key="tab.key"
-        type="button"
-        class="type-tab"
-        :class="{ active: selectedType === tab.key }"
-        @click="selectedType = tab.key"
-      >
+      <button v-for="tab in typeTabs" :key="tab.key" class="tf-tab" :class="{ active: selectedType === tab.key }" @click="selectedType = tab.key">
         <component :is="tab.icon" :size="14" :stroke-width="2" />
         <span>{{ tab.label }}</span>
       </button>
     </div>
 
-    <!-- 时间范围切换（BeeCount 胶囊风格） -->
-    <div class="scope-navigator">
-      <button type="button" class="scope-arrow" @click="prevPeriod">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 18l-6-6 6-6"/></svg>
-      </button>
+    <!-- Scope Navigator -->
+    <div class="scope-nav">
+      <button class="scope-arrow" @click="prevPeriod"><ChevronLeft :size="16" /></button>
       <span class="scope-label">{{ periodLabel }}</span>
-      <button type="button" class="scope-arrow" @click="nextPeriod">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 18l6-6-6-6"/></svg>
-      </button>
+      <button class="scope-arrow" @click="nextPeriod"><ChevronRight :size="16" /></button>
       <div class="scope-tabs">
-        <button
-          type="button"
-          class="scope-tab"
-          :class="{ active: timeScope === 'month' }"
-          @click="timeScope = 'month'"
-        >月</button>
-        <button
-          type="button"
-          class="scope-tab"
-          :class="{ active: timeScope === 'year' }"
-          @click="timeScope = 'year'"
-        >年</button>
-        <button
-          type="button"
-          class="scope-tab"
-          :class="{ active: timeScope === 'all' }"
-          @click="timeScope = 'all'; goToCurrent()"
-        >全部</button>
+        <button class="st" :class="{ active: timeScope === 'month' }" @click="timeScope = 'month'">月</button>
+        <button class="st" :class="{ active: timeScope === 'year' }" @click="timeScope = 'year'">年</button>
+        <button class="st" :class="{ active: timeScope === 'all' }" @click="timeScope = 'all'; goToCurrent()">全部</button>
       </div>
     </div>
 
-    <!-- ==================== 体重视图 ==================== -->
-    <template v-if="selectedType === 'weight'">
-      <InsightsHero
-        :weight="heroWeight"
-        :expense="{ current: 0, previous: 0, total: 0, dailyAvg: 0, trend: [] }"
-        :event-count="0"
-        view-mode="weight"
-      />
-
-      <div class="weight-stats-row">
-        <div class="weight-stat-card">
-          <span class="weight-stat-label">最新体重</span>
-          <span class="weight-stat-value">{{ weightStats.latest }} kg</span>
+    <!-- ======== WEIGHT VIEW ======== -->
+    <template v-if="selectedType === 'weight' || selectedType === 'all'">
+      <!-- Hero: Weight -->
+      <div class="hero-card">
+        <div class="hero-left">
+          <div class="hero-badge weight-badge"><Scale :size="14" /><span>体重趋势</span></div>
+          <div class="hero-big" v-if="selectedType === 'weight'">{{ weightCurrent }} <small>kg</small></div>
+          <div class="hero-big" v-else>{{ weightCurrent }} <small>kg</small></div>
+          <div class="hero-change" v-if="Number(weightStats.change) !== 0">
+            <component :is="Number(weightStats.change) > 0 ? TrendingUp : TrendingDown" :size="12" />
+            <span :class="Number(weightStats.change) > 0 ? 'up' : 'down'">
+              {{ Number(weightStats.change) > 0 ? '+' : '' }}{{ weightStats.change }} kg
+            </span>
+            <span class="hero-period">本月变化</span>
+          </div>
+          <!-- Weight stat tiles -->
+          <div class="hero-tiles">
+            <div class="tile"><span class="tile-label">最新</span><span class="tile-val">{{ weightStats.latest }} kg</span></div>
+            <div class="tile"><span class="tile-label">最高</span><span class="tile-val">{{ weightStats.max }} kg</span></div>
+            <div class="tile"><span class="tile-label">最低</span><span class="tile-val">{{ weightStats.min }} kg</span></div>
+            <div class="tile"><span class="tile-label">平均</span><span class="tile-val">{{ weightStats.avg }} kg</span></div>
+          </div>
         </div>
-        <div class="weight-stat-card">
-          <span class="weight-stat-label">最高体重</span>
-          <span class="weight-stat-value">{{ weightStats.max }} kg</span>
-        </div>
-        <div class="weight-stat-card">
-          <span class="weight-stat-label">最低体重</span>
-          <span class="weight-stat-value">{{ weightStats.min }} kg</span>
-        </div>
-        <div class="weight-stat-card">
-          <span class="weight-stat-label">平均体重</span>
-          <span class="weight-stat-value">{{ weightStats.avg }} kg</span>
+        <div class="hero-spark" v-if="weightTrend.length > 1">
+          <div class="spark-header"><span>趋势</span><span>{{ weightTrend.length }} 个数据点</span></div>
+          <LineChart :data="weightTrend" color="#10b981" :height="160" />
         </div>
       </div>
-
-      <div class="section-divider">
-        <span class="divider-line"></span>
-        <span class="divider-label">趋势</span>
-        <span class="divider-line"></span>
-      </div>
-
-      <MonthlyTrend :data="monthlyTrendData" />
     </template>
 
-    <!-- ==================== 花费视图（BeeCount 完整布局） ==================== -->
+    <!-- ======== EXPENSE VIEW ======== -->
     <template v-if="selectedType === 'expense'">
-      <InsightsHero
-        :weight="{ current: 0, previous: 0, trend: [] }"
-        :expense="heroExpense"
-        :event-count="0"
-        view-mode="expense"
-      />
-
-      <HabitStats
-        :weight-change-rate="0"
-        :daily-avg-expense="habitDailyExpense"
-        :records-per-day="filteredExpenses.length / Math.max(1, (dateRange.end.getTime() - dateRange.start.getTime()) / (1000 * 60 * 60 * 24))"
-        :total-days="Math.max(1, (dateRange.end.getTime() - dateRange.start.getTime()) / (1000 * 60 * 60 * 24))"
-      />
-
-      <div class="section-divider">
-        <span class="divider-line"></span>
-        <span class="divider-label">分析</span>
-        <span class="divider-line"></span>
-      </div>
-
-      <!-- Row 1: 分类饼图 + 年度热力图 -->
-      <div class="analytics-pair">
-        <CategoryRanking
-          :categories="categoryRanking"
-          title="花费分类"
-        />
-        <YearHeatmap :data="yearHeatmapData" :year="currentYear" />
-      </div>
-
-      <!-- Row 2: 月度趋势 + 分类排行 -->
-      <div class="analytics-pair-wide">
-        <MonthlyTrend :data="monthlyTrendData" />
-        <TopRankings :expense-ranks="categoryRanking" :event-ranks="[]" />
+      <!-- Hero: Expense -->
+      <div class="hero-card">
+        <div class="hero-left">
+          <div class="hero-badge expense-badge"><DollarSign :size="14" /><span>花费概览</span></div>
+          <div class="hero-big">¥{{ expenseTotal.toLocaleString() }}</div>
+          <div class="hero-tiles">
+            <div class="tile"><span class="tile-label">日均</span><span class="tile-val">¥{{ expenseDailyAvg }}</span></div>
+            <div class="tile"><span class="tile-label">笔均</span><span class="tile-val">¥{{ filteredExpenses.length > 0 ? Math.round(expenseTotal / filteredExpenses.length) : 0 }}</span></div>
+            <div class="tile"><span class="tile-label">笔数</span><span class="tile-val">{{ filteredExpenses.length }}</span></div>
+            <div class="tile"><span class="tile-label">分类</span><span class="tile-val">{{ categoryRanking.length }}</span></div>
+          </div>
+        </div>
+        <div class="hero-spark" v-if="expenseTrend.length > 1">
+          <div class="spark-header"><span>花费趋势</span><span>{{ expenseTrend.length }} 天</span></div>
+          <LineChart :data="expenseTrend" color="#8b5cf6" :height="160" />
+        </div>
       </div>
     </template>
 
-    <!-- ==================== 事件视图（比例分布） ==================== -->
+    <!-- ======== EVENT VIEW ======== -->
     <template v-if="selectedType === 'event'">
-      <InsightsHero
-        :weight="{ current: 0, previous: 0, trend: [] }"
-        :expense="{ current: 0, previous: 0, total: 0, dailyAvg: 0, trend: [] }"
-        :event-count="filteredEvents.length"
-        :monthly-event-count="monthlyEventCount"
-        view-mode="event"
-      />
-
-      <div class="section-divider">
-        <span class="divider-line"></span>
-        <span class="divider-label">分析</span>
-        <span class="divider-line"></span>
-      </div>
-
-      <!-- 事件类型分布饼图 -->
-      <div class="event-distribution">
-        <div class="distribution-header">
-          <span class="distribution-title">事件类型分布</span>
-          <span class="distribution-total">共 {{ filteredEvents.length }} 次</span>
-        </div>
-        <div v-if="eventRanking.length === 0" class="empty-hint">暂无事件数据</div>
-        <div v-else class="distribution-list">
-          <div
-            v-for="(item, index) in eventRanking"
-            :key="item.name"
-            class="distribution-item"
-          >
-            <div class="distribution-rank" :style="{ color: index < 3 ? '#3b82f6' : 'var(--color-text-tertiary)' }">
-              {{ index + 1 }}
-            </div>
-            <div class="distribution-info">
-              <div class="distribution-name-row">
-                <span class="distribution-name">{{ item.name }}</span>
-                <span class="distribution-count">{{ item.count }} 次</span>
-              </div>
-              <div class="distribution-bar">
-                <div
-                  class="distribution-bar-fill"
-                  :style="{
-                    width: (filteredEvents.length > 0 ? (item.count / filteredEvents.length * 100) : 0) + '%',
-                    background: EVENT_TYPES.find(t => t.label === item.name)?.color || '#3b82f6',
-                  }"
-                />
-              </div>
-              <div class="distribution-meta">
-                <span>{{ filteredEvents.length > 0 ? (item.count / filteredEvents.length * 100).toFixed(1) : 0 }}%</span>
-              </div>
+      <div class="hero-card">
+        <div class="hero-left">
+          <div class="hero-badge event-badge"><ClipboardList :size="14" /><span>事件概览</span></div>
+          <div class="hero-big">{{ filteredEvents.length }} <small>次</small></div>
+          <div class="hero-tiles">
+            <div class="tile" v-for="r in eventRanking.slice(0, 4)" :key="r.name">
+              <span class="tile-label">{{ r.name }}</span>
+              <span class="tile-val">{{ r.count }}次</span>
             </div>
           </div>
         </div>
       </div>
-
-      <!-- 月度事件数量柱状图 -->
-      <MonthlyTrend :data="monthlyTrendData" />
-
-      <!-- 事件类型排行 -->
-      <TopRankings :expense-ranks="[]" :event-ranks="eventRanking" />
     </template>
 
-    <!-- ==================== 全部视图 ==================== -->
+    <!-- ======== DIVIDER ======== -->
+    <template v-if="selectedType !== 'all' || filteredWeights.length + filteredExpenses.length + filteredEvents.length > 0">
+      <div class="divider"><span class="divider-line" /><span class="divider-text">分析</span><span class="divider-line" /></div>
+    </template>
+
+    <!-- ======== EXPENSE ANALYTICS ======== -->
+    <template v-if="selectedType === 'expense' && pieData.length > 0">
+      <div class="grid-pair">
+        <div class="card">
+          <div class="card-head"><span class="card-title">花费分类</span><span class="card-meta">共 ¥{{ expenseTotal.toLocaleString() }}</span></div>
+          <div class="card-body">
+            <PieChart :data="pieData" :height="220" />
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><span class="card-title">分类排行</span></div>
+          <div class="card-body rank-list">
+            <div v-for="(c, i) in categoryRanking" :key="c.name" class="rank-item">
+              <span class="rank-idx" :class="{ top: i < 3 }">{{ i + 1 }}</span>
+              <span class="rank-name">{{ c.name }}</span>
+              <div class="rank-bar-bg"><div class="rank-bar" :style="{ width: (expenseTotal > 0 ? c.amount / expenseTotal * 100 : 0) + '%', background: c.color }" /></div>
+              <span class="rank-val">¥{{ c.amount.toLocaleString() }}</span>
+              <span class="rank-pct">{{ expenseTotal > 0 ? (c.amount / expenseTotal * 100).toFixed(1) : 0 }}%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </template>
+
+    <!-- ======== EVENT ANALYTICS ======== -->
+    <template v-if="selectedType === 'event' && eventPieData.length > 0">
+      <div class="grid-pair">
+        <div class="card">
+          <div class="card-head"><span class="card-title">事件分布</span><span class="card-meta">共 {{ filteredEvents.length }} 次</span></div>
+          <div class="card-body">
+            <PieChart :data="eventPieData" :height="220" />
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><span class="card-title">事件排行</span></div>
+          <div class="card-body rank-list">
+            <div v-for="(r, i) in eventRanking" :key="r.name" class="rank-item">
+              <span class="rank-idx" :class="{ top: i < 3 }">{{ i + 1 }}</span>
+              <span class="rank-name">{{ r.name }}</span>
+              <div class="rank-bar-bg"><div class="rank-bar" :style="{ width: (filteredEvents.length > 0 ? r.count / filteredEvents.length * 100 : 0) + '%', background: '#3b82f6' }" /></div>
+              <span class="rank-val">{{ r.count }}次</span>
+              <span class="rank-pct">{{ filteredEvents.length > 0 ? (r.count / filteredEvents.length * 100).toFixed(1) : 0 }}%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </template>
+
+    <!-- ======== HEATMAP + MONTHLY TREND ======== -->
+    <template v-if="selectedType !== 'all'">
+      <div class="grid-pair">
+        <!-- Heatmap -->
+        <div class="card">
+          <div class="card-head"><span class="card-title">{{ currentYear }} 年记录</span></div>
+          <div class="card-body">
+            <div class="heatmap-grid">
+              <div v-for="m in 12" :key="m" class="hm-cell" :style="{ opacity: (yearHeatmapData[`${currentYear}-${String(m).padStart(2, '0')}`] || 0) > 0 ? 0.3 + Math.min((yearHeatmapData[`${currentYear}-${String(m).padStart(2, '0')}`] || 0) / 10, 0.7) : 0.15 }">
+                <span class="hm-label">{{ m }}月</span>
+                <span class="hm-count">{{ yearHeatmapData[`${currentYear}-${String(m).padStart(2, '0')}`] || 0 }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <!-- Monthly Trend -->
+        <div class="card">
+          <MonthlyTrend :data="monthlyTrendData" />
+        </div>
+      </div>
+    </template>
+
+    <!-- ======== ALL VIEW: Everything ======== -->
     <template v-if="selectedType === 'all'">
-      <InsightsHero
-        :weight="heroWeight"
-        :expense="heroExpense"
-        :event-count="filteredEvents.length"
-        view-mode="all"
-      />
-
-      <HabitStats
-        :weight-change-rate="habitWeightChange"
-        :daily-avg-expense="habitDailyExpense"
-        :records-per-day="habitRecordsPerDay"
-        :total-days="Math.max(1, (dateRange.end.getTime() - dateRange.start.getTime()) / (1000 * 60 * 60 * 24))"
-      />
-
-      <div class="section-divider">
-        <span class="divider-line"></span>
-        <span class="divider-label">分析</span>
-        <span class="divider-line"></span>
+      <div class="grid-pair" v-if="categoryRanking.length > 0">
+        <div class="card">
+          <div class="card-head"><span class="card-title">花费分类</span><span class="card-meta">共 ¥{{ expenseTotal.toLocaleString() }}</span></div>
+          <div class="card-body"><PieChart :data="pieData" :height="220" /></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><span class="card-title">事件分布</span><span class="card-meta">共 {{ filteredEvents.length }} 次</span></div>
+          <div class="card-body"><PieChart :data="eventPieData" :height="220" /></div>
+        </div>
       </div>
-
-      <div class="analytics-pair">
-        <CategoryRanking
-          :categories="categoryRanking"
-          title="花费分类"
-        />
-        <YearHeatmap :data="yearHeatmapData" :year="currentYear" />
-      </div>
-
-      <div class="analytics-pair-wide">
-        <MonthlyTrend :data="monthlyTrendData" />
-        <TopRankings :expense-ranks="categoryRanking" :event-ranks="eventRanking" />
-      </div>
+      <MonthlyTrend :data="monthlyTrendData" v-if="monthlyTrendData.length > 0" />
     </template>
+
+    <!-- Empty state -->
+    <div v-if="filteredWeights.length === 0 && filteredExpenses.length === 0 && filteredEvents.length === 0" class="empty">
+      <p>当前时间段暂无数据</p>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.insights-page {
+.insights {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-/* === 类型筛选（BeeCount ScopeSwitcher） === */
+/* Type Filter */
 .type-filter {
   display: flex;
-  gap: 4px;
+  gap: 2px;
   padding: 3px;
-  background: var(--color-bg-warm);
-  border-radius: var(--sketch-radius-sm);
+  background: var(--color-bg);
+  border-radius: 12px;
   border: 1.5px solid var(--color-border);
   width: fit-content;
   align-self: center;
 }
-
-.type-tab {
+.tf-tab {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 5px 14px;
-  border-radius: 8px;
+  padding: 6px 14px;
+  border-radius: 10px;
   font-size: 12px;
   font-weight: 600;
   color: var(--color-text-secondary);
   background: transparent;
   border: none;
   cursor: pointer;
-  transition: all var(--duration-fast) var(--ease-bounce);
+  transition: all 0.15s;
   font-family: var(--font-handwrite);
 }
-
-.type-tab.active {
+.tf-tab.active {
   background: var(--color-primary);
   color: white;
-  box-shadow: 0 1px 4px rgba(255, 140, 66, 0.3);
 }
+.tf-tab:hover:not(.active) { color: var(--color-primary); }
 
-.type-tab:hover:not(.active) {
-  color: var(--color-primary);
-}
-
-/* === 胶囊导航 === */
-.scope-navigator {
+/* Scope Nav */
+.scope-nav {
   display: flex;
   align-items: center;
   gap: 8px;
   justify-content: center;
 }
-
 .scope-arrow {
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: var(--sketch-radius-sm);
+  border-radius: 10px;
   border: 1.5px solid var(--color-border);
-  background: var(--color-bg-warm);
+  background: var(--color-bg);
   color: var(--color-text-secondary);
   cursor: pointer;
-  transition: all var(--duration-fast) var(--ease-bounce);
+  transition: all 0.15s;
 }
-
-.scope-arrow:hover {
-  border-color: var(--color-primary);
-  color: var(--color-primary);
-}
-
+.scope-arrow:hover { border-color: var(--color-primary); color: var(--color-primary); }
 .scope-label {
   font-size: 15px;
   font-weight: 700;
   color: var(--color-text);
-  min-width: 80px;
+  min-width: 90px;
   text-align: center;
   font-family: var(--font-handwrite);
 }
-
 .scope-tabs {
   display: flex;
   gap: 2px;
   padding: 3px;
-  background: var(--color-bg-warm);
-  border-radius: var(--sketch-radius-sm);
+  background: var(--color-bg);
+  border-radius: 10px;
   border: 1.5px solid var(--color-border);
 }
-
-.scope-tab {
+.st {
   padding: 4px 12px;
   border-radius: 8px;
   font-size: 12px;
@@ -598,209 +414,287 @@ const showMonthlyTrend = computed(() => {
   background: transparent;
   border: none;
   cursor: pointer;
-  transition: all var(--duration-fast) var(--ease-bounce);
+  transition: all 0.15s;
   font-family: var(--font-handwrite);
 }
-
-.scope-tab.active {
+.st.active {
   background: var(--color-primary);
   color: white;
-  box-shadow: 0 1px 4px rgba(255, 140, 66, 0.3);
 }
 
-.scope-tab:hover:not(.active) {
-  color: var(--color-primary);
+/* Hero Card (BeeCount HomeHero) */
+.hero-card {
+  display: flex;
+  gap: 16px;
+  padding: 20px;
+  border-radius: 16px;
+  border: 1.5px solid var(--color-primary-border);
+  background: linear-gradient(135deg, rgba(255,140,66,0.08) 0%, rgba(255,140,66,0.02) 55%, transparent 100%);
+  position: relative;
+  overflow: hidden;
 }
-
-/* === 体重视图统计行 === */
-.weight-stats-row {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 10px;
+.hero-card::before {
+  content: '';
+  position: absolute;
+  right: -60px;
+  top: -60px;
+  width: 200px;
+  height: 200px;
+  border-radius: 50%;
+  background: rgba(255,140,66,0.06);
+  filter: blur(40px);
+  pointer-events: none;
 }
-
 @media (max-width: 768px) {
-  .weight-stats-row {
-    grid-template-columns: repeat(2, 1fr);
-  }
+  .hero-card { flex-direction: column; padding: 16px; }
 }
 
-.weight-stat-card {
-  background: var(--color-bg-elevated);
-  border-radius: var(--sketch-radius-sm);
-  border: 1.5px solid var(--color-border);
-  padding: 12px;
+.hero-left {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  text-align: center;
-}
-
-.weight-stat-label {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--color-text-secondary);
-  font-family: var(--font-handwrite);
-}
-
-.weight-stat-value {
-  font-size: 18px;
-  font-weight: 800;
-  color: var(--color-text);
-  font-family: var(--font-handwrite);
-  line-height: 1.1;
-}
-
-@media (max-width: 768px) {
-  .weight-stat-value {
-    font-size: 16px;
-  }
-}
-
-/* === Section Divider（BeeCount 风格） === */
-.section-divider {
-  display: flex;
-  align-items: center;
   gap: 8px;
-  padding-top: 8px;
 }
 
-.divider-line {
-  flex: 1;
-  height: 1px;
-  background: var(--color-border);
-}
-
-.divider-label {
+.hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-size: 11px;
   font-weight: 600;
   color: var(--color-text-secondary);
   text-transform: uppercase;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.05em;
+}
+.weight-badge { color: #10b981; }
+.expense-badge { color: #8b5cf6; }
+.event-badge { color: #3b82f6; }
+
+.hero-big {
+  font-size: 32px;
+  font-weight: 800;
+  color: var(--color-text);
+  line-height: 1.1;
+  font-family: var(--font-handwrite);
+}
+.hero-big small {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+@media (max-width: 768px) {
+  .hero-big { font-size: 26px; }
 }
 
-/* === 分析网格（BeeCount grid patterns） === */
-.analytics-pair {
-  display: grid;
-  gap: 12px;
-}
-
-@media (min-width: 1200px) {
-  .analytics-pair {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-
-.analytics-pair-wide {
-  display: grid;
-  gap: 12px;
-}
-
-@media (min-width: 1200px) {
-  .analytics-pair-wide {
-    grid-template-columns: 1.1fr 1fr;
-  }
-}
-
-/* === 事件分布 === */
-.event-distribution {
-  background: var(--color-bg-elevated);
-  border-radius: var(--sketch-radius-sm);
-  border: 1.5px solid var(--color-border);
-  padding: 14px;
-}
-
-.distribution-header {
+.hero-change {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  margin-bottom: 12px;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.hero-change .up { color: #ef4444; }
+.hero-change .down { color: #10b981; }
+.hero-period { color: var(--color-text-tertiary); margin-left: 4px; }
+
+.hero-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-top: 4px;
+}
+@media (max-width: 768px) {
+  .hero-tiles { grid-template-columns: repeat(2, 1fr); }
 }
 
-.distribution-title {
+.tile {
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--color-border);
+  background: rgba(255,255,255,0.6);
+  backdrop-filter: blur(4px);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.tile-label {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--color-text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.tile-val {
   font-size: 14px;
   font-weight: 700;
   color: var(--color-text);
   font-family: var(--font-handwrite);
 }
 
-.distribution-total {
-  font-size: 12px;
-  color: var(--color-text-tertiary);
-  font-family: var(--font-handwrite);
-}
-
-.empty-hint {
-  font-size: 13px;
-  color: var(--color-text-tertiary);
-  text-align: center;
-  padding: 20px 0;
-}
-
-.distribution-list {
+.hero-spark {
+  flex: 0 0 40%;
+  min-width: 200px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--color-border);
+  background: rgba(255,255,255,0.4);
+  backdrop-filter: blur(4px);
+}
+@media (max-width: 768px) {
+  .hero-spark { flex: none; min-width: 0; }
 }
 
-.distribution-item {
+.spark-header {
   display: flex;
-  align-items: flex-start;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+  font-weight: 600;
+}
+
+/* Divider */
+.divider {
+  display: flex;
+  align-items: center;
   gap: 10px;
+  padding: 4px 0;
 }
-
-.distribution-rank {
-  width: 20px;
-  font-size: 13px;
-  font-weight: 800;
-  text-align: center;
-  flex-shrink: 0;
-  padding-top: 2px;
-  font-family: var(--font-handwrite);
-}
-
-.distribution-info {
+.divider-line {
   flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  height: 1px;
+  background: var(--color-border);
+}
+.divider-text {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
 }
 
-.distribution-name-row {
+/* Grid Pair (BeeCount analytics layout) */
+.grid-pair {
+  display: grid;
+  gap: 12px;
+}
+@media (min-width: 1200px) {
+  .grid-pair { grid-template-columns: 1fr 1fr; }
+}
+
+/* Card (BeeCount Card) */
+.card {
+  border-radius: 12px;
+  border: 1.5px solid var(--color-border);
+  background: var(--color-bg-elevated);
+  overflow: hidden;
+}
+.card-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  padding: 14px 16px 0;
 }
-
-.distribution-name {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--color-text);
-}
-
-.distribution-count {
-  font-size: 13px;
+.card-title {
+  font-size: 14px;
   font-weight: 700;
   color: var(--color-text);
   font-family: var(--font-handwrite);
 }
-
-.distribution-bar {
-  height: 4px;
-  background: var(--color-border);
-  border-radius: 2px;
-  overflow: hidden;
-}
-
-.distribution-bar-fill {
-  height: 100%;
-  border-radius: 2px;
-  transition: width 0.6s var(--ease-bounce);
-}
-
-.distribution-meta {
+.card-meta {
   font-size: 11px;
   color: var(--color-text-tertiary);
+}
+.card-body {
+  padding: 12px 16px 16px;
+}
+
+/* Rank List */
+.rank-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.rank-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rank-idx {
+  width: 18px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-text-tertiary);
+  text-align: center;
+  font-family: var(--font-handwrite);
+}
+.rank-idx.top { color: var(--color-primary); }
+.rank-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text);
+  min-width: 48px;
+}
+.rank-bar-bg {
+  flex: 1;
+  height: 6px;
+  background: var(--color-border);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.rank-bar {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 0.6s ease;
+}
+.rank-val {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-text);
+  min-width: 48px;
+  text-align: right;
+  font-family: var(--font-handwrite);
+}
+.rank-pct {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+  min-width: 36px;
+  text-align: right;
+}
+
+/* Heatmap */
+.heatmap-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+@media (min-width: 576px) {
+  .heatmap-grid { grid-template-columns: repeat(6, 1fr); }
+}
+.hm-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 10px 4px;
+  border-radius: 10px;
+  border: 1px solid var(--color-border);
+  background: var(--color-primary);
+  transition: all 0.15s;
+}
+.hm-cell:hover { transform: scale(1.05); }
+.hm-label { font-size: 10px; font-weight: 600; color: white; }
+.hm-count { font-size: 14px; font-weight: 800; color: white; font-family: var(--font-handwrite); }
+
+/* Empty */
+.empty {
+  text-align: center;
+  padding: 48px 20px;
+  color: var(--color-text-tertiary);
+  font-family: var(--font-handwrite);
 }
 </style>
