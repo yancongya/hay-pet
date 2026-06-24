@@ -476,11 +476,20 @@ function saveHealth() {
   align-items: center;
   justify-content: space-between;
   width: 100%;
+  min-width: 0;
+  gap: 8px;
+}
+
+.card-title > span {
+  flex-shrink: 0;
+  font-weight: 700;
+  color: var(--color-text);
 }
 
 .edit-actions {
   display: flex;
-  gap: var(--space-sm);
+  gap: 4px;
+  flex-shrink: 0;
 }
 
 .info-grid {

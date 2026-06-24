@@ -81,12 +81,15 @@ a:hover {
 .ant-card-head {
   border-bottom: 2px solid var(--color-border) !important;
   padding-bottom: var(--space-sm) !important;
+  overflow: visible !important;
 }
 
 .ant-card-head-title {
   font-weight: 700 !important;
   font-family: var(--font-handwrite) !important;
   color: var(--color-text) !important;
+  overflow: visible !important;
+  padding-right: 0 !important;
 }
 
 /* 输入框 - 手绘风格 */
