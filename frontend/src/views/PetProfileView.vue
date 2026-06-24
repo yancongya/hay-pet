@@ -12,6 +12,8 @@ import {
   WomanOutlined,
 } from '@ant-design/icons-vue'
 import { message } from 'ant-design-vue'
+import StatsCard from '@/components/common/StatsCard.vue'
+import StatsGrid from '@/components/common/StatsGrid.vue'
 
 const petStore = usePetStore()
 const currentPet = computed(() => petStore.currentPet)
@@ -103,6 +105,13 @@ const zodiac = computed(() => {
 function getPetEmoji(type: string) {
   return petTypes.find(t => t.value === type)?.emoji || '🐾'
 }
+
+// 统计卡片数据
+const stats = computed(() => [
+  { icon: '🎂', label: '年龄', value: age.value || '未知', color: '#f59e0b' },
+  { icon: '💝', label: '已陪伴', value: contractDuration.value || '未知', color: '#ec4899' },
+  { icon: '⭐', label: '星座', value: zodiac.value || '未知', color: '#8b5cf6' },
+])
 
 // 进入编辑模式
 function startEdit() {
@@ -200,29 +209,16 @@ function saveHealth() {
     </div>
 
     <!-- 统计卡片 -->
-    <div class="stats-grid">
-      <div class="stat-card">
-        <div class="stat-icon">🎂</div>
-        <div class="stat-content">
-          <span class="stat-value">{{ age || '未知' }}</span>
-          <span class="stat-label">年龄</span>
-        </div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-icon">📝</div>
-        <div class="stat-content">
-          <span class="stat-value">{{ contractDuration || '未知' }}</span>
-          <span class="stat-label">已陪伴</span>
-        </div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-icon">⭐</div>
-        <div class="stat-content">
-          <span class="stat-value">{{ zodiac || '未知' }}</span>
-          <span class="stat-label">星座</span>
-        </div>
-      </div>
-    </div>
+    <StatsGrid :columns="3">
+      <StatsCard
+        v-for="stat in stats"
+        :key="stat.label"
+        :icon="stat.icon"
+        :label="stat.label"
+        :value="stat.value"
+        :color="stat.color"
+      />
+    </StatsGrid>
 
     <!-- 基本信息 -->
     <a-card class="section-card">
@@ -403,8 +399,6 @@ function saveHealth() {
   display: flex;
   flex-direction: column;
   gap: var(--space-lg);
-  max-width: 800px;
-  margin: 0 auto;
 }
 
 /* 头像区域 */
@@ -415,6 +409,7 @@ function saveHealth() {
   padding: var(--space-xl);
   background: linear-gradient(135deg, var(--color-primary-bg) 0%, #fef3c7 100%);
   border-radius: var(--radius-lg);
+  border: 2px dashed var(--color-primary-border);
 }
 
 .avatar-wrapper {
@@ -432,6 +427,7 @@ function saveHealth() {
   align-items: center;
   justify-content: center;
   box-shadow: var(--shadow-md);
+  border: 3px solid var(--color-primary);
 }
 
 .avatar .emoji {
@@ -467,43 +463,6 @@ function saveHealth() {
   font-size: var(--font-size-sm);
   color: var(--color-text-secondary);
   margin: 0;
-}
-
-/* 统计卡片 */
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--space-md);
-}
-
-.stat-card {
-  display: flex;
-  align-items: center;
-  gap: var(--space-md);
-  padding: var(--space-md);
-  background: var(--color-bg-elevated);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-border);
-}
-
-.stat-icon {
-  font-size: 28px;
-}
-
-.stat-content {
-  display: flex;
-  flex-direction: column;
-}
-
-.stat-value {
-  font-size: var(--font-size-md);
-  font-weight: 600;
-  color: var(--color-text);
-}
-
-.stat-label {
-  font-size: var(--font-size-xs);
-  color: var(--color-text-tertiary);
 }
 
 /* 信息网格 */
@@ -587,10 +546,6 @@ function saveHealth() {
 
 /* 响应式 */
 @media (max-width: 768px) {
-  .stats-grid {
-    grid-template-columns: 1fr;
-  }
-
   .info-grid {
     grid-template-columns: 1fr;
   }

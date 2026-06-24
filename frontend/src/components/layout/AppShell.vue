@@ -22,7 +22,7 @@ import MobileBottomNav from './MobileBottomNav.vue'
   height: 100vh;
   display: flex;
   flex-direction: column;
-  background: #fafafa;
+  background: var(--color-bg);
   overflow: hidden;
 }
 

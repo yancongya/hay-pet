@@ -9,6 +9,8 @@ import {
   ArrowDownOutlined,
   RightOutlined,
 } from '@ant-design/icons-vue'
+import StatsCard from '@/components/common/StatsCard.vue'
+import StatsGrid from '@/components/common/StatsGrid.vue'
 
 const router = useRouter()
 const petStore = usePetStore()
@@ -91,10 +93,10 @@ const mockData = computed(() => {
 })
 
 const stats = computed(() => [
-  { label: '体重', value: mockData.value.weight, change: mockData.value.weightChange, up: mockData.value.weightUp, color: '#10b981' },
-  { label: '本月事件', value: `${mockData.value.events} 件`, color: '#3b82f6' },
-  { label: '本月花费', value: `¥${mockData.value.expenses}`, color: '#8b5cf6' },
-  { label: '待办提醒', value: `${mockData.value.reminders} 条`, color: '#f59e0b' },
+  { icon: '⚖️', label: '体重', value: mockData.value.weight, color: '#10b981', change: mockData.value.weightChange, changeUp: mockData.value.weightUp },
+  { icon: '📋', label: '本月事件', value: `${mockData.value.events} 件`, color: '#3b82f6' },
+  { icon: '💰', label: '本月花费', value: `¥${mockData.value.expenses}`, color: '#8b5cf6' },
+  { icon: '🔔', label: '待办提醒', value: `${mockData.value.reminders} 条`, color: '#f59e0b' },
 ])
 </script>
 
@@ -131,37 +133,30 @@ const stats = computed(() => [
     </a-card>
 
     <!-- 统计卡片 -->
-    <div class="stats-grid">
-      <div v-for="stat in stats" :key="stat.label" class="stat-card">
-        <div class="stat-icon" :style="{ background: stat.color + '15', color: stat.color }">
-          <span v-if="stat.label === '体重'">⚖️</span>
-          <span v-else-if="stat.label === '本月事件'">📋</span>
-          <span v-else-if="stat.label === '本月花费'">💰</span>
-          <span v-else>🔔</span>
-        </div>
-        <div class="stat-content">
-          <span class="stat-value">{{ stat.value }}</span>
-          <span class="stat-label">{{ stat.label }}</span>
-        </div>
-        <div v-if="stat.change" class="stat-change" :class="{ up: stat.up, down: !stat.up }">
-          <ArrowUpOutlined v-if="stat.up" />
-          <ArrowDownOutlined v-else />
-          {{ stat.change }}
-        </div>
-      </div>
-    </div>
+    <StatsGrid :columns="4">
+      <StatsCard
+        v-for="stat in stats"
+        :key="stat.label"
+        :icon="stat.icon"
+        :label="stat.label"
+        :value="stat.value"
+        :color="stat.color"
+        :change="stat.change"
+        :change-up="stat.changeUp"
+      />
+    </StatsGrid>
 
     <!-- 快速操作 -->
     <div class="section">
       <h2 class="section-title">快速操作</h2>
       <div class="actions-grid">
-        <a-button size="large" @click="router.push('/weight')">
+        <a-button size="large" @click="router.push('/details')">
           <PlusOutlined /> 记录体重
         </a-button>
-        <a-button size="large" @click="router.push('/events')">
+        <a-button size="large" @click="router.push('/details')">
           <PlusOutlined /> 添加事件
         </a-button>
-        <a-button size="large" @click="router.push('/expenses')">
+        <a-button size="large" @click="router.push('/details')">
           <PlusOutlined /> 记花费
         </a-button>
         <a-button size="large" @click="router.push('/reminders')">
@@ -174,7 +169,7 @@ const stats = computed(() => [
     <div class="section">
       <div class="section-header">
         <h2 class="section-title">最近事件</h2>
-        <a-button type="link" @click="router.push('/events')">查看全部</a-button>
+        <a-button type="link" @click="router.push('/details')">查看全部</a-button>
       </div>
       <a-card>
         <div class="event-list">
@@ -212,7 +207,7 @@ const stats = computed(() => [
   gap: 24px;
 }
 
-/* 宠物档案摘要 - 使用与其他卡片一致的样式 */
+/* 宠物档案摘要 */
 .profile-summary-card {
   cursor: pointer;
   border-radius: var(--radius-md);
@@ -279,63 +274,6 @@ const stats = computed(() => [
 .profile-arrow {
   color: var(--color-text-tertiary);
   font-size: var(--font-size-md);
-}
-
-/* 统计网格 */
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: var(--space-md);
-}
-
-.stat-card {
-  display: flex;
-  align-items: center;
-  gap: var(--space-md);
-  padding: var(--space-md);
-  background: var(--color-bg-elevated);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-border);
-}
-
-.stat-icon {
-  width: 44px;
-  height: 44px;
-  border-radius: var(--radius-md);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 20px;
-}
-
-.stat-content {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-}
-
-.stat-value {
-  font-size: var(--font-size-lg);
-  font-weight: 600;
-  color: var(--color-text);
-}
-
-.stat-label {
-  font-size: var(--font-size-xs);
-  color: var(--color-text-tertiary);
-}
-
-.stat-change {
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.stat-change.up {
-  color: #ef4444;
-}
-
-.stat-change.down {
-  color: #10b981;
 }
 
 /* 区块 */
@@ -436,10 +374,6 @@ const stats = computed(() => [
 
 /* 响应式 */
 @media (max-width: 768px) {
-  .stats-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
   .actions-grid {
     grid-template-columns: repeat(2, 1fr);
   }
