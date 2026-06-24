@@ -166,6 +166,18 @@
 
 ---
 
+### Phase 4.1: 洞察页全面升级 ✅
+
+- [x] InsightsHero.vue - 核心指标卡片（体重/花费/事件）+ sparkline 趋势图
+- [x] HabitStats.vue - 习惯统计3卡片（体重变化率/日均花费/记录频率）+ 进度条
+- [x] CategoryRanking.vue - 花费分类排行（排序+进度条+百分比）
+- [x] YearHeatmap.vue - 年度记录热力图（12月网格+颜色深浅）
+- [x] MonthlyTrend.vue - 月度趋势组合图（体重折线+花费柱状+事件柱状，双Y轴）
+- [x] TopRankings.vue - 花费/事件排行榜（Top 5 + 横向条形图）
+- [x] InsightsView.vue 完全重写
+  - [x] 月/年/全部 三档时间范围切换（BeeCount capsule switcher）
+  - [x] 手机端响应式适配（单列布局）
+
 ### Phase 4: 核心页面升级 🔄 (大部分已完成，部分待实施)
 
 **目标**: 统一记录表单 + 图片同步相册 + 通用 Store 接口
