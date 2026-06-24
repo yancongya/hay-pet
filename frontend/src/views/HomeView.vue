@@ -8,10 +8,6 @@ import {
   ClipboardList,
   DollarSign,
   Bell,
-  Ruler,
-  FilePlus,
-  Wallet,
-  Clock,
   Syringe,
   Stethoscope,
   Pill,
@@ -117,18 +113,11 @@ const mockData = computed(() => {
 })
 
 const stats = computed(() => [
-  { icon: Scale, label: '体重', value: mockData.value.weight, color: '#10b981', change: mockData.value.weightChange, changeUp: mockData.value.weightUp },
-  { icon: ClipboardList, label: '本月事件', value: `${mockData.value.events} 件`, color: '#3b82f6' },
-  { icon: DollarSign, label: '本月花费', value: `¥${mockData.value.expenses}`, color: '#8b5cf6' },
-  { icon: Bell, label: '待办提醒', value: `${mockData.value.reminders} 条`, color: '#f59e0b' },
+  { icon: Scale, label: '体重', value: mockData.value.weight, color: '#10b981', change: mockData.value.weightChange, changeUp: mockData.value.weightUp, path: '/details' },
+  { icon: ClipboardList, label: '本月事件', value: `${mockData.value.events} 件`, color: '#3b82f6', path: '/details' },
+  { icon: DollarSign, label: '本月花费', value: `¥${mockData.value.expenses}`, color: '#8b5cf6', path: '/details' },
+  { icon: Bell, label: '待办提醒', value: `${mockData.value.reminders} 条`, color: '#f59e0b', path: '/reminders' },
 ])
-
-const quickActions = [
-  { icon: Ruler, label: '记录体重', path: '/details' },
-  { icon: FilePlus, label: '添加事件', path: '/details' },
-  { icon: Wallet, label: '记花费', path: '/details' },
-  { icon: Clock, label: '设提醒', path: '/reminders' },
-]
 </script>
 
 <template>
@@ -183,24 +172,9 @@ const quickActions = [
         :color="stat.color"
         :change="stat.change"
         :change-up="stat.changeUp"
+        :path="stat.path"
       />
     </StatsGrid>
-
-    <!-- 快速操作 -->
-    <div class="section">
-      <h2 class="section-title">快速操作</h2>
-      <div class="actions-grid">
-        <div
-          v-for="action in quickActions"
-          :key="action.label"
-          class="action-card"
-          @click="router.push(action.path)"
-        >
-          <component :is="action.icon" :size="28" :stroke-width="1.5" class="action-icon icon-hover" />
-          <span class="action-label">{{ action.label }}</span>
-        </div>
-      </div>
-    </div>
 
     <!-- 最近事件 -->
     <div class="section">
@@ -404,49 +378,6 @@ const quickActions = [
   gap: 4px;
 }
 
-/* 快速操作 */
-.actions-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 12px;
-}
-
-.action-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 20px 12px;
-  background: var(--color-bg-elevated, #ffffff);
-  border-radius: var(--sketch-radius-sm, 10px 8px 12px 10px);
-  border: 2px solid var(--color-border, #f0ebe3);
-  box-shadow: var(--sketch-shadow, 2px 2px 0 rgba(255, 140, 66, 0.12));
-  cursor: pointer;
-  transition: all var(--duration-normal, 0.3s) var(--ease-bounce, cubic-bezier(0.68, -0.55, 0.265, 1.55));
-  font-family: var(--font-handwrite, 'ZCOOL KuaiLe', cursive);
-}
-
-.action-card:hover {
-  border-color: var(--color-primary, #ff8c42);
-  transform: translateY(-2px);
-  box-shadow: var(--sketch-shadow-lg, 2px 3px 0 rgba(255, 140, 66, 0.18));
-}
-
-.action-card:active {
-  transform: translateY(-1px);
-  box-shadow: var(--sketch-shadow, 2px 2px 0 rgba(255, 140, 66, 0.12));
-}
-
-.action-icon {
-  color: var(--color-primary, #ff8c42);
-}
-
-.action-label {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--color-text, #2d3436);
-}
-
 /* 事件列表 */
 .event-list {
   display: flex;
@@ -562,10 +493,6 @@ const quickActions = [
 
 /* 响应式 */
 @media (max-width: 768px) {
-  .actions-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
   .welcome-decoration {
     opacity: 0.2;
   }

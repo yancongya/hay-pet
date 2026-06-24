@@ -33,8 +33,11 @@ withDefaults(defineProps<Props>(), {
 }
 
 @media (max-width: 768px) {
-  .stats-grid.columns-3,
   .stats-grid.columns-4 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .stats-grid.columns-3 {
     grid-template-columns: repeat(2, 1fr);
   }
 }

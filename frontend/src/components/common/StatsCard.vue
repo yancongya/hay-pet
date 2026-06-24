@@ -9,15 +9,27 @@ interface Props {
   change?: string
   changeUp?: boolean
   color?: string
+  path?: string
 }
 
 const props = withDefaults(defineProps<Props>(), {
   color: '#ff8c42',
 })
+
+const emit = defineEmits<{
+  click: []
+}>()
+
+function handleClick() {
+  if (props.path) {
+    window.location.hash = props.path
+  }
+  emit('click')
+}
 </script>
 
 <template>
-  <div class="stats-card al-icon-wrapper" :style="{ '--card-color': color }">
+  <div class="stats-card al-icon-wrapper" :style="{ '--card-color': color }" @click="handleClick">
     <div class="stats-icon">
       <component v-if="icon" :is="icon" :size="24" :stroke-width="2" class="icon-component" />
     </div>
@@ -30,7 +42,10 @@ const props = withDefaults(defineProps<Props>(), {
       <ArrowDown v-else :size="14" />
       {{ change }}
     </div>
-    <div class="card-decoration"></div>
+    <!-- 图标纹理装饰 -->
+    <div class="card-decoration">
+      <component v-if="icon" :is="icon" :size="64" :stroke-width="1" />
+    </div>
   </div>
 </template>
 
@@ -127,14 +142,15 @@ const props = withDefaults(defineProps<Props>(), {
 
 .card-decoration {
   position: absolute;
-  bottom: -20px;
-  right: -20px;
-  width: 80px;
-  height: 80px;
-  background: var(--card-color);
-  opacity: 0.06;
-  border-radius: 50%;
+  bottom: -8px;
+  right: -4px;
+  width: 72px;
+  height: 72px;
   pointer-events: none;
-  border: 2px solid var(--card-color);
+  color: var(--card-color);
+  opacity: 0.08;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 </style>
