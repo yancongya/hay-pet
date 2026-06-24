@@ -2,7 +2,7 @@
 
 ## 当前阶段
 
-**Phase 3: 前端重构** - ✅ 已完成
+**Phase 4: 核心页面升级** - 🔄 进行中
 
 ## 路线图
 
@@ -75,6 +75,49 @@
 - [x] 新页面
   - [x] DetailsView - 明细页面 (统一记录列表)
   - [x] InsightsView - 洞察页面 (数据分析图表)
+
+### Phase 4: 核心页面升级 🔄
+
+**目标**: 统一记录表单 + 图片同步相册 + 通用 Store 接口
+
+#### 4.1 统一记录表单 (RecordForm)
+
+**参照 BeeCount TxForm + TabBar 模式**：
+
+- 顶部 TabBar 切换类型：[⚖️ 体重] [💰 花费] [📋 事件]
+- 统一表单结构，三种类型只是字段不同
+- 公共字段：日期时间、备注、图片（最多3张）
+- 体重专有：体重值 + 单位(kg/g)
+- 花费专有：金额 + 分类
+- 事件专有：事件类型 + 下次日期(可选)
+
+#### 4.2 图片同步到相册
+
+- 记录附件图片自动创建 Photo 记录
+- Photo 增加 source 字段：'manual'（手动上传）/ 'record'（记录附件）
+- Photo 增加 record_id + record_type 字段追踪来源
+- 相册合并展示两种来源的图片
+
+#### 4.3 通用 Store 接口 (useRecordStore)
+
+- 创建 composables/useRecordStore.ts 通用 CRUD composable
+- 体重/花费/事件 store 各自调用通用函数
+- 统一接口：addRecord / updateRecord / deleteRecord / currentRecords
+- 为后续数据库对接做准备
+
+#### 4.4 待实施文件
+
+| 文件 | 操作 | 说明 |
+|---|---|---|
+| mock/data.ts | 修改 | 各记录增加 images；Photo 增加 source/record_id |
+| composables/useRecordStore.ts | **新建** | 通用 CRUD store composable |
+| components/record/RecordForm.vue | **新建** | 统一记录表单 (TabBar + 动态字段 + 图片上传) |
+| components/record/ImageUpload.vue | **新建** | 图片选择/预览组件 (最多3张) |
+| stores/photos.ts | 修改 | 支持从记录同步图片 |
+| stores/weight.ts | 修改 | 使用通用 store 模式 |
+| stores/expenses.ts | 修改 | 使用通用 store 模式 |
+| stores/events.ts | 修改 | 使用通用 store 模式 |
+| views/DetailsView.vue | 修改 | 接入 RecordForm，支持添加/编辑 |
 
 ---
 

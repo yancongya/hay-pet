@@ -48,88 +48,85 @@
 
 ---
 
-## Phase 3: 前端重构 (Tab + 共享组件) ⏳ 待执行
+## Phase 3: 前端重构 (Tab + 共享组件) ✅ 已完成
 
 **目标:** 重构 Tab 结构，创建共享组件库
 
-### 新 Tab 结构
-```
-概览 | 档案 | 明细 | 洞察 | 相册 | 提醒
-```
-
-### 计划
-
-#### 3.1 共享组件库 (2-3天)
-- [ ] StatsCard - 统计卡片
-- [ ] StatsGrid - 统计卡片网格
-- [ ] DateNavigator - 日期导航
-- [ ] RecordList - 通用记录列表
-- [ ] RecordRow - 通用记录行
-- [ ] ChartCard - 图表卡片容器
-- [ ] LineChart - 折线图 (ECharts)
-- [ ] PieChart - 饼图 (ECharts)
-- [ ] BarChart - 柱状图 (ECharts)
-- [ ] DonutChart - 环形图 (纯 CSS)
-- [ ] FilterTags - 筛选标签
-- [ ] ViewToggle - 视图切换
-- [ ] EmptyState - 空状态
-
-#### 3.2 路由重构 (0.5天)
-- [ ] 更新路由配置
-- [ ] 更新导航菜单
-- [ ] 删除旧页面
-
-### 成功标准
-- [ ] 新 Tab 结构正常工作
-- [ ] 共享组件可复用
-- [ ] 路由切换正常
+### 完成情况
+- [x] StatsCard - 统计卡片
+- [x] StatsGrid - 统计卡片网格
+- [x] DateNavigator - 日期导航
+- [x] RecordList - 通用记录列表
+- [x] RecordRow - 通用记录行
+- [x] ChartCard - 图表卡片容器
+- [x] LineChart - 折线图 (ECharts)
+- [x] PieChart - 饼图 (ECharts)
+- [x] BarChart - 柱状图 (ECharts)
+- [x] FilterTags - 筛选标签
+- [x] ViewToggle - 视图切换
+- [x] EmptyState - 空状态
+- [x] 更新路由配置 + 导航菜单
+- [x] DetailsView - 明细页面基础版
+- [x] InsightsView - 洞察页面基础版
 
 ---
 
-## Phase 4: 核心页面升级 ⏳ 待执行
+## Phase 4: 核心页面升级 🔄 进行中
 
-**目标:** 使用共享组件升级核心页面
+**目标:** 统一记录表单 + 图片同步相册 + 通用 Store 接口
+
+### 参考设计
+- BeeCount Web: TxForm 统一对话框 + 2-column grid 布局
+- BeeCount Mobile: TabBar 类型切换 + CategorySelector
+- 旧版 Hay!Pet: 体重/花费/事件三个独立表单（需合并）
 
 ### 计划
 
-#### 4.1 明细页面 (2-3天)
-- [ ] DetailsView - 统一记录列表
-- [ ] 类型筛选 (全部/体重/花费/事件)
-- [ ] 日期分组显示
-- [ ] 统一记录行样式
-- [ ] 点击记录可编辑
-- [ ] 记录按钮 → 选择类型后打开表单
+#### 4.1 数据模型扩展 (0.5天)
+- [ ] WeightRecord 增加 images 字段
+- [ ] ExpenseRecord 增加 images 字段
+- [ ] EventRecord 增加 images 字段
+- [ ] Photo 增加 source ('manual' | 'record') + record_id + record_type 字段
+- [ ] 更新 MOCK 数据
 
-#### 4.2 洞察页面 (2-3天)
-- [ ] InsightsView - 数据分析
-- [ ] 类型切换 (体重/花费/事件)
-- [ ] 日期导航
-- [ ] 图表展示 (根据类型)
-- [ ] 统计卡片 (根据类型)
-- [ ] 数据表格 (可排序/分页)
+#### 4.2 通用 Store Composable (1天)
+- [ ] 创建 composables/useRecordStore.ts
+- [ ] 通用接口: addRecord / updateRecord / deleteRecord / currentRecords
+- [ ] 重构 stores/weight.ts 使用通用模式
+- [ ] 重构 stores/expenses.ts 使用通用模式
+- [ ] 重构 stores/events.ts 使用通用模式
 
-#### 4.3 提醒页面 (2-3天)
-- [ ] RemindersView - 提醒事项
-- [ ] 统计卡片 (总数/待办/完成率)
-- [ ] 分类筛选
-- [ ] 紧急/待办/已完成分组
-- [ ] 完成按钮
-- [ ] 循环提醒设置
-- [ ] 添加/编辑表单
+#### 4.3 RecordForm 组件 (2天)
+- [ ] components/record/RecordForm.vue - 统一记录表单
+  - TabBar 切换类型: [⚖️ 体重] [💰 花费] [📋 事件]
+  - 公共字段: 日期时间、备注、图片
+  - 体重专有: 体重值 + 单位
+  - 花费专有: 金额 + 分类
+  - 事件专有: 事件类型 + 下次日期
+  - 编辑模式: 填充已有数据
+- [ ] components/record/ImageUpload.vue - 图片选择/预览/删除
 
-#### 4.4 相册页面 (3-4天)
-- [ ] PhotosView - 照片管理
-- [ ] 统计卡片 (总数/本月/收藏)
-- [ ] 3种视图 (网格/时间线/瀑布流)
-- [ ] 分类标签管理
-- [ ] 批量操作 (收藏/删除)
-- [ ] 上传功能
+#### 4.4 图片同步相册 (0.5天)
+- [ ] stores/photos.ts 增加 addPhoto / syncFromRecord 方法
+- [ ] RecordForm 保存时自动同步图片到相册
+- [ ] 相册合并展示 manual + record 两种来源
+
+#### 4.5 DetailsView 升级 (1天)
+- [ ] 接入 RecordForm 组件
+- [ ] "+ 记录" 按钮打开 RecordForm
+- [ ] 点击记录行打开 RecordForm 编辑模式
+- [ ] 删除记录功能
+
+#### 4.6 其他页面升级 (2-3天)
+- [ ] RemindersView - 统计卡片 + 分组 + 添加表单
+- [ ] PhotosView - 统计卡片 + 3种视图 + 上传
+- [ ] InsightsView - 数据表格 + 优化图表
 
 ### 成功标准
-- [ ] 明细页面正常显示所有记录类型
-- [ ] 洞察页面图表正常显示
-- [ ] 提醒页面 CRUD 正常
-- [ ] 相册页面 3 种视图正常
+- [ ] RecordForm 三种类型切换正常
+- [ ] 添加/编辑/删除记录正常
+- [ ] 图片附件自动同步到相册
+- [ ] 通用 Store 接口可复用
 
 ---
 
