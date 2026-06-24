@@ -172,46 +172,7 @@ function removeTag(tag: string) {
 // 头像上传
 const avatarUrl = ref('')
 const coverUrl = ref('')
-const coverFileInputRef = ref<HTMLInputElement>()
 const activeCover = computed(() => coverUrl.value || avatarUrl.value || '')
-
-function handleAvatarChange(file: File, url: string) {
-  avatarUrl.value = url
-  message.success('头像已更新')
-}
-
-function triggerCoverUpload() {
-  coverFileInputRef.value?.click()
-}
-
-function handleCoverChange(event: Event) {
-  const target = event.target as HTMLInputElement
-  const file = target.files?.[0]
-  if (!file) return
-  if (!file.type.startsWith('image/')) {
-    message.warning('只能上传图片文件')
-    target.value = ''
-    return
-  }
-  if (file.size > 10 * 1024 * 1024) {
-    message.warning('封面图片不能超过 10MB')
-    target.value = ''
-    return
-  }
-  if (coverUrl.value && coverUrl.value.startsWith('blob:')) {
-    URL.revokeObjectURL(coverUrl.value)
-  }
-  coverUrl.value = URL.createObjectURL(file)
-  message.success('封面已更新')
-  target.value = ''
-}
-
-function removeCover() {
-  if (coverUrl.value && coverUrl.value.startsWith('blob:')) {
-    URL.revokeObjectURL(coverUrl.value)
-  }
-  coverUrl.value = ''
-}
 
 // 封面调节
 const coverBlur = ref(12)
@@ -253,20 +214,21 @@ function saveHealth() {
         '--cover-opacity': coverOpacity,
       }"
     >
-      <input
-        ref="coverFileInputRef"
-        type="file"
-        accept="image/jpeg,image/jpg,image/png,image/webp"
-        style="display: none"
-        @change="handleCoverChange"
-      />
-      <div class="cover-actions">
-        <span class="cover-btn" @click="triggerCoverUpload">更换封面</span>
-        <span v-if="activeCover" class="cover-btn" @click="showCoverSettings = !showCoverSettings">调节</span>
-        <span v-if="coverUrl" class="cover-btn cover-btn-remove" @click="removeCover">移除封面</span>
+      <div class="cover-top">
+        <AvatarUpload
+          v-model="coverUrl"
+          mode="cover"
+          :size="60"
+          class="cover-thumb"
+        />
+        <div class="cover-right">
+          <span class="cover-btn" @click="showCoverSettings = !showCoverSettings">
+            {{ showCoverSettings ? '收起' : '调节背景' }}
+          </span>
+        </div>
       </div>
       <!-- 封面设置面板 -->
-      <div v-if="showCoverSettings && activeCover" class="cover-settings">
+      <div v-if="showCoverSettings" class="cover-settings">
         <div class="cover-setting-row">
           <span class="cover-setting-label">模糊</span>
           <a-slider v-model:value="coverBlur" :min="0" :max="30" :step="1" class="cover-slider" />
@@ -279,7 +241,6 @@ function saveHealth() {
       <AvatarUpload
         v-model="avatarUrl"
         :size="100"
-        @change="handleAvatarChange"
         style="margin-bottom: 12px;"
       />
       <h1 class="pet-name">{{ currentPet.name }}</h1>
@@ -512,7 +473,7 @@ function saveHealth() {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(135deg, rgba(255, 248, 240, calc(1 - var(--cover-opacity) * 0.6)) 0%, rgba(255, 237, 213, calc(1 - var(--cover-opacity) * 0.5)) 100%);
+  background: rgba(0, 0, 0, calc(0.15 * (1 - var(--cover-opacity))));
   z-index: 1;
 }
 
@@ -521,11 +482,22 @@ function saveHealth() {
   z-index: 2;
 }
 
-.cover-actions {
+.cover-top {
   position: absolute;
   top: 10px;
+  left: 10px;
   right: 10px;
   z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.cover-thumb {
+  flex-shrink: 0;
+}
+
+.cover-right {
   display: flex;
   gap: 6px;
 }
@@ -548,11 +520,6 @@ function saveHealth() {
   background: white;
   color: var(--color-primary, #ff8c42);
   border-color: var(--color-primary, #ff8c42);
-}
-
-.cover-btn-remove:hover {
-  color: #ff4d4f;
-  border-color: #ff4d4f;
 }
 
 .cover-settings {
