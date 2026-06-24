@@ -143,6 +143,51 @@
 
 ---
 
+## Phase 3.7: 头像/封面系统 + 档案完善 ✅ 已完成
+
+**目标:** AvatarUpload 裁剪组件、封面模糊背景、真实头像同步、档案字段完善
+
+### 完成情况
+
+#### 3.7.1 AvatarUpload 组件 ✅
+- [x] 文件选择、预览、图片类型/大小验证 (5MB)
+- [x] 裁剪面板：拖动定位 + 滚轮缩放 + 滑块控制
+- [x] 点击已有头像 → 直接打开裁剪面板重新调整
+- [x] 「重新选择」按钮切换图片
+- [x] Canvas 输出 400x400 (头像) / 800x400 (封面)
+
+#### 3.7.2 封面背景 ✅
+- [x] 头像区域 blur 模糊作为封面背景
+- [x] Hover 显示调节面板（模糊 0-30px / 透明度 0.3-1.0）
+- [x] 面板内含封面缩略图 AvatarUpload，可点击更换
+
+#### 3.7.3 真实默认图片 ✅
+- [x] public/defaults/ 下载真实猫狗照片
+- [x] Mock 数据每只宠物设置 avatar_url + cover_url
+- [x] 删除 SVG data URI 生成逻辑
+
+#### 3.7.4 头像全局同步 ✅
+- [x] PetProfileView 修改头像 → petStore.updatePet({ avatar_url })
+- [x] PetProfileView 修改封面 → petStore.updatePet({ cover_url })
+- [x] AppHeader 手机端圆形头像 + 桌面端宠物选择器
+- [x] AppHeader 下拉菜单每只宠物显示真实照片
+- [x] HomeView 概览宠物档案卡片显示真实照片
+- [x] SettingsView 宠物管理列表显示真实照片
+
+#### 3.7.5 档案完善 ✅
+- [x] Pet 类型添加 contract_date 字段
+- [x] 档案编辑添加「开始饲养日期」
+- [x] 标签随机颜色 + hover 效果
+
+#### 3.7.6 其他优化 ✅
+- [x] StatsCard 手机端 2x2 布局 + 图标水印纹理
+- [x] HomeView 移除快捷操作面板，统计卡片点击跳转
+- [x] RecordForm 弹窗边框统一实线
+- [x] Pet Profile 编辑按钮改为文字链接（防溢出）
+- [x] 全局 Modal 边框统一为实线
+
+---
+
 ## Phase 4: 核心页面升级 🔄 大部分完成
 
 **目标:** 统一记录表单 + 图片同步相册 + 通用 Store 接口
