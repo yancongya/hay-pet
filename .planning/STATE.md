@@ -178,6 +178,29 @@
   - [x] 月/年/全部 三档时间范围切换（BeeCount capsule switcher）
   - [x] 手机端响应式适配（单列布局）
 
+### Phase 4.2: RecordForm 全局化 + BeeCount 风格重构 ✅
+
+- [x] AppShell.vue - RecordForm 全局挂载，所有页面 + 按钮可用
+- [x] DetailsView.vue - 移除 RecordForm（已移到 AppShell）
+- [x] RecordForm.vue 完全重构
+  - [x] 分类选择器：从下拉框改为圆形图标网格（BeeCount CategorySelector 风格）
+  - [x] 花费分类6个：食品/医疗/洗护/玩具/用品/其他（Lucide 图标）
+  - [x] 事件类型6个：疫苗/体检/驱虫/疾病/手术/其他（Lucide 图标）
+  - [x] 体重类型：无分类选择器
+  - [x] 表单布局：桌面端2列网格，手机端单列
+  - [x] 金额输入：大号突出显示 + ¥前缀
+  - [x] 对话框：自定义 header + 可滚动 body + footer
+
+### Phase 4.3: InsightsView BeeCount 布局重构 ✅
+
+- [x] InsightsView.vue 完全重写
+  - [x] 顶部类型筛选：[全部] [体重] [花费] [事件]
+  - [x] 体重视图：变化趋势 sparkline + 4统计卡片
+  - [x] 花费视图：完整 BeeCount 布局（Hero+HabitStats+饼图+热力图+趋势+排行）
+  - [x] 事件视图：比例分布 + 月度数量 + 类型排行
+  - [x] BeeCount 网格模式 + Section Divider
+- [x] InsightsHero.vue 更新 - viewMode 按类型显示不同指标
+
 ### Phase 4: 核心页面升级 🔄 (大部分已完成，部分待实施)
 
 **目标**: 统一记录表单 + 图片同步相册 + 通用 Store 接口

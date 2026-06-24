@@ -7,7 +7,11 @@ import { useEventsStore, EventRecord } from '@/stores/events'
 import { usePhotosStore } from '@/stores/photos'
 import { EXPENSE_CATEGORIES, EVENT_TYPES } from '@/mock/data'
 import ImageUpload from './ImageUpload.vue'
-import { Scale, DollarSign, ClipboardList } from 'lucide-vue-next'
+import {
+  Scale, DollarSign, ClipboardList, X,
+  UtensilsCrossed, Stethoscope, Scissors, Package, MoreHorizontal,
+  Syringe, HeartPulse, Bug, Thermometer
+} from 'lucide-vue-next'
 
 type RecordType = 'weight' | 'expense' | 'event'
 
@@ -76,17 +80,24 @@ const typeTabs = [
   { key: 'event', label: '事件', icon: ClipboardList },
 ]
 
-// 分类选项
-const categoryOptions = EXPENSE_CATEGORIES.map(c => ({
-  value: c.value,
-  label: `${c.icon} ${c.label}`,
-}))
+// 分类选项 - Lucide 图标映射
+const expenseCategories = [
+  { value: 'food', label: '食品', icon: UtensilsCrossed },
+  { value: 'medical', label: '医疗', icon: Stethoscope },
+  { value: 'grooming', label: '洗护', icon: Scissors },
+  { value: 'toys', label: '玩具', icon: MoreHorizontal },
+  { value: 'supplies', label: '用品', icon: Package },
+  { value: 'other', label: '其他', icon: MoreHorizontal },
+]
 
-// 事件类型选项
-const eventTypeOptions = EVENT_TYPES.map(t => ({
-  value: t.value,
-  label: `${t.icon} ${t.label}`,
-}))
+const eventTypes = [
+  { value: 'vaccination', label: '疫苗', icon: Syringe },
+  { value: 'checkup', label: '体检', icon: Stethoscope },
+  { value: 'deworming', label: '驱虫', icon: Bug },
+  { value: 'illness', label: '疾病', icon: HeartPulse },
+  { value: 'surgery', label: '手术', icon: Thermometer },
+  { value: 'other', label: '其他', icon: MoreHorizontal },
+]
 
 // 初始化表单
 function initForm() {
@@ -266,12 +277,22 @@ function handleCancel() {
   <a-modal
     :open="open"
     :title="dialogTitle"
-    :width="480"
+    :width="520"
     @cancel="handleCancel"
     :footer="null"
     centered
+    :closable="false"
+    class="record-modal"
   >
     <div class="record-form">
+      <!-- Header -->
+      <div class="modal-header">
+        <h3 class="modal-title">{{ dialogTitle }}</h3>
+        <button class="close-btn" @click="handleCancel">
+          <X :size="20" :stroke-width="2" />
+        </button>
+      </div>
+
       <!-- 类型 TabBar -->
       <div class="type-tabs">
         <div
@@ -290,16 +311,16 @@ function handleCancel() {
       <div class="form-content">
         <!-- 体重字段 -->
         <template v-if="activeType === 'weight'">
-          <div class="form-row">
+          <div class="weight-input-area">
             <label class="form-label">体重</label>
-            <div class="input-group">
+            <div class="weight-input-row">
               <a-input-number
                 v-model:value="formData.weight"
                 :precision="1"
                 :step="0.1"
                 :min="0"
-                placeholder="请输入体重"
-                class="input-full"
+                placeholder="0.0"
+                class="weight-input"
               />
               <a-select v-model:value="formData.weightUnit" class="unit-select">
                 <a-select-option value="kg">kg</a-select-option>
@@ -311,41 +332,56 @@ function handleCancel() {
 
         <!-- 花费字段 -->
         <template v-if="activeType === 'expense'">
-          <div class="form-row">
-            <label class="form-label">金额</label>
+          <div class="amount-display">
+            <span class="currency-symbol">¥</span>
             <a-input-number
               v-model:value="formData.amount"
               :precision="2"
               :step="0.1"
               :min="0"
-              placeholder="请输入金额"
-              class="input-full"
-              prefix="¥"
+              placeholder="0.00"
+              class="amount-input"
             />
           </div>
-          <div class="form-row">
+          <div class="form-row full-width">
             <label class="form-label">分类</label>
-            <a-select
-              v-model:value="formData.category"
-              placeholder="请选择分类"
-              class="input-full"
-              :options="categoryOptions"
-            />
+            <div class="category-grid">
+              <div
+                v-for="cat in expenseCategories"
+                :key="cat.value"
+                class="category-cell"
+                :class="{ selected: formData.category === cat.value }"
+                @click="formData.category = cat.value"
+              >
+                <div class="category-circle">
+                  <component :is="cat.icon" :size="22" :stroke-width="2" />
+                </div>
+                <span class="category-label">{{ cat.label }}</span>
+              </div>
+            </div>
           </div>
         </template>
 
         <!-- 事件字段 -->
         <template v-if="activeType === 'event'">
-          <div class="form-row">
+          <div class="form-row full-width">
             <label class="form-label">事件类型</label>
-            <a-select
-              v-model:value="formData.eventType"
-              placeholder="请选择事件类型"
-              class="input-full"
-              :options="eventTypeOptions"
-            />
+            <div class="category-grid">
+              <div
+                v-for="evt in eventTypes"
+                :key="evt.value"
+                class="category-cell"
+                :class="{ selected: formData.eventType === evt.value }"
+                @click="formData.eventType = evt.value"
+              >
+                <div class="category-circle">
+                  <component :is="evt.icon" :size="22" :stroke-width="2" />
+                </div>
+                <span class="category-label">{{ evt.label }}</span>
+              </div>
+            </div>
           </div>
-          <div class="form-row">
+          <div class="form-row full-width">
             <label class="form-label">下次日期</label>
             <a-input
               v-model:value="formData.nextDueDate"
@@ -356,8 +392,8 @@ function handleCancel() {
           </div>
         </template>
 
-        <!-- 公共字段: 日期时间 -->
-        <div class="form-row">
+        <!-- 公共字段: 日期时间 + 备注 (grid) -->
+        <div class="form-row full-width">
           <label class="form-label">日期时间</label>
           <a-input
             v-model:value="formData.date"
@@ -366,8 +402,7 @@ function handleCancel() {
           />
         </div>
 
-        <!-- 公共字段: 备注 -->
-        <div class="form-row">
+        <div class="form-row full-width">
           <label class="form-label">备注</label>
           <a-textarea
             v-model:value="formData.notes"
@@ -377,8 +412,7 @@ function handleCancel() {
           />
         </div>
 
-        <!-- 公共字段: 图片 -->
-        <div class="form-row">
+        <div class="form-row full-width">
           <label class="form-label">图片</label>
           <ImageUpload v-model="formData.images" :max-count="3" />
         </div>
@@ -386,8 +420,8 @@ function handleCancel() {
 
       <!-- 底部按钮 -->
       <div class="form-footer">
-        <a-button @click="handleCancel">取消</a-button>
-        <a-button type="primary" @click="handleSave">
+        <a-button class="btn-cancel" @click="handleCancel">取消</a-button>
+        <a-button type="primary" class="btn-save" @click="handleSave">
           {{ isEditing ? '更新' : '保存' }}
         </a-button>
       </div>
@@ -399,17 +433,52 @@ function handleCancel() {
 .record-form {
   display: flex;
   flex-direction: column;
-  gap: var(--space-lg);
+  gap: 0;
+}
+
+/* Modal header */
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1.5px solid var(--color-border);
+}
+
+.modal-title {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: 700;
+  color: var(--color-text);
+  font-family: var(--font-handwrite);
+}
+
+.close-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--sketch-radius-sm);
+  border: none;
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: all var(--duration-fast);
+}
+
+.close-btn:hover {
+  background: var(--color-bg);
+  color: var(--color-text);
 }
 
 /* 类型 TabBar */
 .type-tabs {
   display: flex;
   gap: 6px;
-  padding: 6px;
+  padding: 8px 20px;
   background: var(--color-bg);
-  border-radius: var(--sketch-radius);
-  border: 1.5px solid var(--color-border-secondary);
+  border-bottom: 1.5px solid var(--color-border);
 }
 
 .type-tab {
@@ -422,9 +491,10 @@ function handleCancel() {
   border-radius: var(--sketch-radius-sm);
   cursor: pointer;
   transition: all var(--duration-fast) var(--ease-bounce);
-  font-size: 14px;
+  font-size: var(--font-size-sm);
   color: var(--color-text-secondary);
   font-family: var(--font-handwrite);
+  border: 1.5px solid transparent;
 }
 
 .type-tab:hover:not(.disabled) {
@@ -463,6 +533,9 @@ function handleCancel() {
   display: flex;
   flex-direction: column;
   gap: var(--space-md);
+  padding: 20px;
+  max-height: 60vh;
+  overflow-y: auto;
 }
 
 .form-row {
@@ -473,25 +546,135 @@ function handleCancel() {
 
 .form-label {
   font-size: var(--font-size-sm);
-  font-weight: 500;
+  font-weight: 600;
   color: var(--color-text);
+  margin-bottom: 4px;
 }
 
 .input-full {
   width: 100%;
 }
 
-.input-group {
+/* 体重输入区域 - 大号显示 */
+.weight-input-area {
   display: flex;
-  gap: var(--space-sm);
+  flex-direction: column;
+  gap: var(--space-xs);
 }
 
-.input-group .input-full {
+.weight-input-row {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: center;
+}
+
+.weight-input {
   flex: 1;
+}
+
+.weight-input :deep(.ant-input-number-input) {
+  font-size: var(--font-size-2xl);
+  font-weight: 700;
+  font-family: var(--font-handwrite);
+  text-align: center;
+  height: 56px;
+  line-height: 56px;
 }
 
 .unit-select {
   width: 80px !important;
+}
+
+/* 花费金额显示 */
+.amount-display {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 0;
+}
+
+.currency-symbol {
+  font-size: var(--font-size-2xl);
+  font-weight: 700;
+  color: var(--color-primary);
+  font-family: var(--font-handwrite);
+}
+
+.amount-input {
+  flex: 0 1 200px;
+}
+
+.amount-input :deep(.ant-input-number-input) {
+  font-size: var(--font-size-2xl);
+  font-weight: 700;
+  font-family: var(--font-handwrite);
+  text-align: center;
+  height: 56px;
+  line-height: 56px;
+}
+
+/* 分类网格 */
+.category-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+
+@media (min-width: 768px) {
+  .category-grid {
+    grid-template-columns: repeat(6, 1fr);
+  }
+}
+
+.category-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  padding: 8px 4px;
+  border-radius: var(--sketch-radius-sm);
+  transition: all var(--duration-fast);
+}
+
+.category-cell:hover {
+  background: var(--color-bg);
+}
+
+.category-circle {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+}
+
+.category-cell.selected .category-circle {
+  background: var(--color-primary-bg);
+  color: var(--color-primary);
+  box-shadow: 0 0 0 2px var(--color-primary);
+}
+
+.category-cell:not(.selected) .category-circle {
+  background: var(--color-bg);
+  color: var(--color-text-secondary);
+}
+
+.category-label {
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.category-cell.selected .category-label {
+  color: var(--color-primary);
+}
+
+.full-width {
+  grid-column: 1 / -1;
 }
 
 /* 底部按钮 */
@@ -499,13 +682,30 @@ function handleCancel() {
   display: flex;
   justify-content: flex-end;
   gap: var(--space-sm);
-  padding-top: var(--space-md);
-  border-top: 1px solid var(--color-border-secondary);
+  padding: 16px 20px;
+  border-top: 1.5px solid var(--color-border);
 }
 
-/* 覆盖全局 modal 虚线边框 */
+.btn-cancel {
+  border-radius: var(--sketch-radius-sm);
+  font-family: var(--font-handwrite);
+}
+
+.btn-save {
+  border-radius: var(--sketch-radius-sm);
+  font-family: var(--font-handwrite);
+  font-weight: 600;
+}
+
+/* 覆盖全局 modal 样式 */
 :deep(.ant-modal-content) {
-  border: 2px solid var(--color-border, #f0ebe3) !important;
   border-radius: 16px !important;
+  padding: 0 !important;
+  border: 2px solid var(--color-border) !important;
+  overflow: hidden;
+}
+
+:deep(.ant-modal-body) {
+  padding: 0;
 }
 </style>

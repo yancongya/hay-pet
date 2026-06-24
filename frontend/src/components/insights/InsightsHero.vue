@@ -5,13 +5,18 @@ import LineChart from '@/components/charts/LineChart.vue'
 
 interface Props {
   weight: { current: number; previous: number; trend: Array<{ date: string; value: number }> }
-  expense: { current: number; previous: number; total: number; trend: Array<{ date: string; value: number }> }
+  expense: { current: number; previous: number; total: number; dailyAvg: number; trend: Array<{ date: string; value: number }> }
   eventCount: number
+  monthlyEventCount?: number
+  viewMode?: 'all' | 'weight' | 'expense' | 'event'
 }
 
-const props = defineProps<Props>()
+const props = withDefaults(defineProps<Props>(), {
+  viewMode: 'all',
+  monthlyEventCount: 0,
+})
 
-const metrics = computed(() => [
+const allMetrics = computed(() => [
   {
     icon: Scale,
     label: '体重',
@@ -20,6 +25,7 @@ const metrics = computed(() => [
     unit: 'kg',
     color: '#10b981',
     trend: props.weight.trend,
+    type: 'weight' as const,
   },
   {
     icon: DollarSign,
@@ -29,6 +35,7 @@ const metrics = computed(() => [
     unit: '元',
     color: '#8b5cf6',
     trend: props.expense.trend,
+    type: 'expense' as const,
   },
   {
     icon: ClipboardList,
@@ -38,14 +45,20 @@ const metrics = computed(() => [
     unit: '次',
     color: '#3b82f6',
     trend: [],
+    type: 'event' as const,
   },
 ])
+
+const visibleMetrics = computed(() => {
+  if (props.viewMode === 'all') return allMetrics.value
+  return allMetrics.value.filter(m => m.type === props.viewMode)
+})
 </script>
 
 <template>
-  <div class="insights-hero">
+  <div class="insights-hero" :class="`view-${viewMode}`">
     <div
-      v-for="m in metrics"
+      v-for="m in visibleMetrics"
       :key="m.label"
       class="hero-card"
       :style="{ '--accent': m.color }"
@@ -78,10 +91,21 @@ const metrics = computed(() => [
   gap: 10px;
 }
 
+.insights-hero.view-weight,
+.insights-hero.view-expense,
+.insights-hero.view-event {
+  grid-template-columns: 1fr;
+}
+
 @media (max-width: 768px) {
   .insights-hero {
     grid-template-columns: repeat(3, 1fr);
     gap: 8px;
+  }
+  .insights-hero.view-weight,
+  .insights-hero.view-expense,
+  .insights-hero.view-event {
+    grid-template-columns: 1fr;
   }
 }
 

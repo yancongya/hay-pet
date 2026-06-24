@@ -2,8 +2,11 @@
 import { ref, onMounted, onUnmounted } from 'vue'
 import AppHeader from './AppHeader.vue'
 import MobileBottomNav from './MobileBottomNav.vue'
+import RecordForm from '@/components/record/RecordForm.vue'
+import { useRecordForm } from '@/composables/useRecordForm'
 
 const isMobile = ref(false)
+const { isOpen: formOpen, editRecord, editType, defaultType: formDefaultType, closeForm } = useRecordForm()
 
 function checkMobile() {
   isMobile.value = window.innerWidth <= 768
@@ -30,6 +33,15 @@ onUnmounted(() => {
       </router-view>
     </main>
     <MobileBottomNav />
+
+    <!-- Global RecordForm - available on all pages -->
+    <RecordForm
+      v-model:open="formOpen"
+      :edit-record="editRecord"
+      :edit-type="editType"
+      :default-type="formDefaultType"
+      @saved="closeForm"
+    />
   </div>
 </template>
 

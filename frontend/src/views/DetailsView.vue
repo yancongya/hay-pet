@@ -17,7 +17,6 @@ import {
 } from 'lucide-vue-next'
 import RecordList from '@/components/common/RecordList.vue'
 import RecordRow from '@/components/common/RecordRow.vue'
-import RecordForm from '@/components/record/RecordForm.vue'
 import { useRecordForm } from '@/composables/useRecordForm'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { Modal, message } from 'ant-design-vue'
@@ -418,14 +417,6 @@ const stats = computed(() => {
       </div>
     </div>
 
-    <!-- 记录表单 -->
-    <RecordForm
-      v-model:open="formOpen"
-      :edit-record="editRecord"
-      :edit-type="editType"
-      :default-type="formDefaultType"
-      @saved="closeForm"
-    />
   </div>
 </template>
 
