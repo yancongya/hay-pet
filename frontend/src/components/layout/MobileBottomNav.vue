@@ -67,19 +67,21 @@ function handleTabClick(tab: typeof tabs[number]) {
 }
 
 .tab-item {
-  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 2px;
-  padding: 6px 4px;
+  width: 44px;
+  height: 48px;
   border: none;
   background: none;
   cursor: pointer;
   color: var(--color-text-tertiary, #b2bec3);
   transition: all 0.2s ease;
   border-radius: 14px;
-  margin: 0 2px;
+  padding: 0;
+  flex-shrink: 0;
 }
 
 .tab-item:active {
@@ -115,6 +117,7 @@ function handleTabClick(tab: typeof tabs[number]) {
 
 .tab-icon {
   transition: transform 0.2s ease;
+  flex-shrink: 0;
 }
 
 .tab-item.active .tab-icon {
@@ -122,15 +125,15 @@ function handleTabClick(tab: typeof tabs[number]) {
 }
 
 .tab-label {
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 600;
+  line-height: 1;
 }
 
 @media (max-width: 768px) {
   .bottom-nav {
     display: flex;
-    width: calc(100% - 32px);
-    max-width: 400px;
+    gap: 0;
   }
 }
 </style>

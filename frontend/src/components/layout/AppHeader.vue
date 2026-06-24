@@ -62,8 +62,8 @@ function navigateTo(path: string) {
 <template>
   <header class="app-header">
     <div class="header-content">
-      <!-- Logo -->
-      <div class="logo" @click="router.push('/home')">
+      <!-- Logo (桌面端) -->
+      <div class="logo desktop-logo" @click="router.push('/home')">
         <PawPrint class="logo-icon" :size="20" :stroke-width="2.5" />
         <span class="logo-text">Hay!Pet</span>
       </div>
@@ -82,11 +82,11 @@ function navigateTo(path: string) {
         </a>
       </nav>
 
-      <!-- 宠物选择器 -->
-      <div class="pet-selector" v-if="petStore.hasPets">
+      <!-- 桌面端宠物选择器 -->
+      <div class="pet-selector desktop-pet" v-if="petStore.hasPets">
         <a-dropdown>
-          <button class="pet-btn">
-            <component :is="getPetIcon(petStore.currentPet?.type || '')" :size="18" class="pet-icon" />
+          <button class="pet-btn pet-btn-full">
+            <component :is="getPetIcon(petStore.currentPet?.type || '')" :size="18" />
             <span class="pet-name">{{ petStore.currentPet?.name || '选择宠物' }}</span>
             <ChevronDown :size="14" class="pet-arrow" />
           </button>
@@ -110,15 +110,39 @@ function navigateTo(path: string) {
         </a-dropdown>
       </div>
 
-      <!-- 移动端设置按钮 -->
-      <button class="settings-btn mobile-settings" @click="router.push('/settings')">
-        <Settings :size="20" />
-      </button>
-
       <!-- 桌面端设置按钮 -->
       <a-button type="text" class="settings-btn desktop-settings" @click="router.push('/settings')">
         <template #icon><Settings :size="22" /></template>
       </a-button>
+
+      <!-- 手机端：宠物选择 + 设置 -->
+      <div class="mobile-actions" v-if="petStore.hasPets">
+        <a-dropdown>
+          <button class="icon-btn" @click.stop>
+            <component :is="getPetIcon(petStore.currentPet?.type || '')" :size="20" />
+          </button>
+          <template #overlay>
+            <a-menu>
+              <a-menu-item
+                v-for="pet in petStore.pets"
+                :key="pet.id"
+                @click="handlePetChange(pet.id)"
+              >
+                <component :is="getPetIcon(pet.type)" :size="16" />
+                <span style="margin-left: 8px">{{ pet.name }}</span>
+              </a-menu-item>
+              <a-menu-divider />
+              <a-menu-item @click="router.push('/home')">
+                <Plus :size="16" />
+                <span style="margin-left: 8px">添加宠物</span>
+              </a-menu-item>
+            </a-menu>
+          </template>
+        </a-dropdown>
+        <button class="icon-btn" @click="router.push('/settings')">
+          <Settings :size="20" />
+        </button>
+      </div>
     </div>
   </header>
 </template>
@@ -276,8 +300,34 @@ function navigateTo(path: string) {
   border-color: var(--color-primary, #ff8c42);
 }
 
-.mobile-settings {
+/* 手机端圆形图标按钮 */
+.mobile-actions {
   display: none;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.icon-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: 2px solid var(--color-border, #f0ebe3);
+  background: var(--color-bg-warm, #fff8f0);
+  cursor: pointer;
+  color: var(--color-text-secondary, #636e72);
+  transition: all var(--duration-fast, 0.2s) ease;
+  padding: 0;
+  line-height: 1;
+}
+
+.icon-btn:hover {
+  border-color: var(--color-primary, #ff8c42);
+  color: var(--color-primary, #ff8c42);
 }
 
 /* 响应式 */
@@ -286,34 +336,15 @@ function navigateTo(path: string) {
     padding: 0 16px;
   }
 
-  .desktop-nav {
-    display: none;
-  }
-
+  .desktop-nav,
+  .desktop-pet,
+  .desktop-logo,
   .desktop-settings {
-    display: none;
+    display: none !important;
   }
 
-  .mobile-settings {
+  .mobile-actions {
     display: flex;
-    margin-left: 8px;
-  }
-
-  .logo-text {
-    display: none;
-  }
-
-  .pet-btn {
-    width: 40px;
-    height: 40px;
-    padding: 0;
-    justify-content: center;
-    border-radius: 50%;
-  }
-
-  .pet-name,
-  .pet-arrow {
-    display: none;
   }
 }
 </style>
