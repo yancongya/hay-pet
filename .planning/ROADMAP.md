@@ -94,6 +94,67 @@
 
 ---
 
+## Phase 3.6: 手绘风格 UI 改造 ⏳ 待执行
+
+**目标:** 参考喵喵记账的手绘风格，将 UI 改造为可爱手绘风格，保持框架不变
+
+### 计划 (2-3天)
+
+#### 3.6.1 设计系统更新 (tokens.css + global.css)
+- [ ] 新增手绘字体 (ZCOOL KuaiLe / Ma Shan Zheng)
+- [ ] 新增手绘边框变量 (虚线/点线)
+- [ ] 新增手绘阴影变量
+- [ ] 新增不规则圆角变量
+
+#### 3.6.2 全局样式覆盖 (global.css)
+- [ ] 卡片样式改造 (虚线边框 + 不规则圆角)
+- [ ] 按钮样式改造 (手绘风格)
+- [ ] 输入框样式改造
+- [ ] 表格样式改造
+- [ ] 标签样式改造
+
+#### 3.6.3 组件逐个改造
+- [ ] StatsCard.vue - 手绘边框、阴影、不规则圆角
+- [ ] RecordRow.vue - 手绘边框、动画效果
+- [ ] EmptyState.vue - 手绘图标风格
+- [ ] DateNavigator.vue - 手绘按钮风格
+- [ ] StatsGrid.vue - 手绘网格样式
+- [ ] FilterTags.vue - 手绘标签样式
+- [ ] ViewToggle.vue - 手绘切换按钮
+
+#### 3.6.4 布局组件改造
+- [ ] AppHeader.vue - Logo 手绘描边效果
+- [ ] MobileBottomNav.vue - 底部导航手绘风格
+- [ ] AppShell.vue - 背景纹理
+
+#### 3.6.5 页面组件改造
+- [ ] HomeView.vue - 欢迎横幅 + 快速操作手绘风格
+- [ ] DetailsView.vue - 列表项手绘边框
+- [ ] InsightsView.vue - 图表容器手绘风格
+- [ ] PetProfileView.vue - 表单手绘风格
+- [ ] SettingsView.vue - 设置项手绘风格
+- [ ] RemindersView.vue - 提醒列表手绘风格
+- [ ] PhotosView.vue - 照片网格手绘边框
+
+#### 3.6.6 手绘装饰元素
+- [ ] 创建 SketchDecoration.vue 装饰组件
+- [ ] 添加背景纸张纹理
+- [ ] 添加手绘分隔线组件
+
+### 成功标准
+- [ ] 所有卡片使用虚线边框
+- [ ] 所有按钮使用不规则圆角
+- [ ] 字体使用手绘风格
+- [ ] hover 动画添加轻微旋转效果
+- [ ] 保持移动端响应式正常
+
+### 技术约束
+- **框架不变**: 保持 Vue 3 + Ant Design Vue
+- **渐进式改造**: 从全局样式开始，逐个组件微调
+- **保持可用性**: 手绘风格不影响功能和可访问性
+
+---
+
 ## Phase 4: 核心页面升级 🔄 大部分完成
 
 **目标:** 统一记录表单 + 图片同步相册 + 通用 Store 接口
