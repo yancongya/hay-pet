@@ -1,50 +1,47 @@
-import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
-import { usePetStore } from './pet'
+import { computed } from 'vue'
+import { useRecordStore } from '@/composables/useRecordStore'
+import type { BaseRecord } from '@/composables/useRecordStore'
 import { MOCK_EXPENSES } from '@/mock/data'
 
-export interface ExpenseRecord {
-  id: string
-  pet_id: string
+export interface ExpenseRecord extends BaseRecord {
   category: string
   amount: number
-  date: string
   description?: string
 }
 
-function isDemoMode(): boolean {
-  return !localStorage.getItem('access_token') || localStorage.getItem('access_token') === 'demo-token'
-}
-
-export const useExpensesStore = defineStore('expenses', () => {
-  const records = ref<ExpenseRecord[]>([])
-  const loading = ref(false)
-  const petStore = usePetStore()
-
-  const currentRecords = computed(() => {
-    const petId = petStore.activePetId
-    if (!petId) return []
-    return isDemoMode() ? (MOCK_EXPENSES[petId] || []) : records.value.filter(r => r.pet_id === petId)
+export const useExpensesStore = () => {
+  const store = useRecordStore<ExpenseRecord>({
+    type: 'expense',
+    mockData: MOCK_EXPENSES as any,
+    idPrefix: 'x',
   })
 
-  const totalAmount = computed(() => currentRecords.value.reduce((sum, r) => sum + r.amount, 0))
+  // 总花费
+  const totalAmount = computed(() => {
+    return store.currentRecords.value.reduce((sum, r) => sum + r.amount, 0)
+  })
 
+  // 按分类汇总
   const byCategory = computed(() => {
     const map: Record<string, number> = {}
-    currentRecords.value.forEach(r => {
+    store.currentRecords.value.forEach(r => {
       map[r.category] = (map[r.category] || 0) + r.amount
     })
-    return Object.entries(map).map(([category, amount]) => ({ category, amount }))
+    return Object.entries(map)
+      .map(([category, amount]) => ({ category, amount }))
+      .sort((a, b) => b.amount - a.amount)
   })
 
-  async function addRecord(record: Omit<ExpenseRecord, 'id'>) {
-    if (isDemoMode()) {
-      const newRecord = { id: `x-${Date.now()}`, ...record }
-      records.value.unshift(newRecord)
-      return newRecord
-    }
-    return null
-  }
+  // 平均花费
+  const averageAmount = computed(() => {
+    if (store.count.value === 0) return 0
+    return Math.round(totalAmount.value / store.count.value)
+  })
 
-  return { records, currentRecords, totalAmount, byCategory, loading, addRecord }
-})
+  return {
+    ...store,
+    totalAmount,
+    byCategory,
+    averageAmount,
+  }
+}

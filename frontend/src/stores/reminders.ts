@@ -1,44 +1,68 @@
 import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
+import { computed } from 'vue'
 import { usePetStore } from './pet'
+import { useRecordStore } from '@/composables/useRecordStore'
+import type { BaseRecord } from '@/composables/useRecordStore'
 import { MOCK_REMINDERS } from '@/mock/data'
 
-export interface Reminder {
-  id: string
-  pet_id: string
+export interface Reminder extends BaseRecord {
   title: string
-  notes?: string
-  due_date: string
   priority: 'low' | 'medium' | 'high'
   is_completed: boolean
-}
-
-function isDemoMode(): boolean {
-  return !localStorage.getItem('access_token') || localStorage.getItem('access_token') === 'demo-token'
+  category?: string
+  repeat_type?: 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly'
 }
 
 export const useRemindersStore = defineStore('reminders', () => {
-  const reminders = ref<Reminder[]>([])
-  const loading = ref(false)
-  const petStore = usePetStore()
-
-  const currentReminders = computed(() => {
-    const petId = petStore.activePetId
-    if (!petId) return []
-    const demoData = (MOCK_REMINDERS[petId] || []).map(r => ({ ...r, pet_id: petId }))
-    return isDemoMode() ? demoData : reminders.value.filter(r => r.pet_id === petId)
+  const store = useRecordStore<Reminder>({
+    type: 'reminder',
+    mockData: MOCK_REMINDERS as any,
+    idPrefix: 'r',
   })
 
-  const pendingReminders = computed(() => currentReminders.value.filter(r => !r.is_completed))
-  const completedReminders = computed(() => currentReminders.value.filter(r => r.is_completed))
+  // 待办提醒
+  const pendingReminders = computed(() =>
+    store.currentRecords.value.filter(r => !r.is_completed)
+  )
 
+  // 已完成提醒
+  const completedReminders = computed(() =>
+    store.currentRecords.value.filter(r => r.is_completed)
+  )
+
+  // 紧急提醒 (24小时内到期)
+  const urgentReminders = computed(() => {
+    const now = new Date()
+    const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000)
+    return pendingReminders.value.filter(r => {
+      const due = new Date(r.due_date)
+      return due <= tomorrow && due >= now
+    })
+  })
+
+  // 完成率
+  const completionRate = computed(() => {
+    const total = store.count.value
+    if (total === 0) return 0
+    return Math.round((completedReminders.value.length / total) * 100)
+  })
+
+  // 切换完成状态
   async function toggleComplete(id: string) {
-    if (isDemoMode()) {
-      const reminder = currentReminders.value.find(r => r.id === id)
-      if (reminder) reminder.is_completed = !reminder.is_completed
-      return
+    const reminder = store.getById(id)
+    if (reminder) {
+      await store.updateRecord(id, {
+        is_completed: !reminder.is_completed,
+      } as any)
     }
   }
 
-  return { reminders, currentReminders, pendingReminders, completedReminders, loading, toggleComplete }
+  return {
+    ...store,
+    pendingReminders,
+    completedReminders,
+    urgentReminders,
+    completionRate,
+    toggleComplete,
+  }
 })

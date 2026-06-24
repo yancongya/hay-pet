@@ -1,97 +1,47 @@
-import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
-import { usePetStore } from './pet'
+import { computed } from 'vue'
+import { useRecordStore } from '@/composables/useRecordStore'
+import type { BaseRecord } from '@/composables/useRecordStore'
 import { MOCK_WEIGHTS } from '@/mock/data'
 
-export interface WeightRecord {
-  id: string
-  pet_id: string
+export interface WeightRecord extends BaseRecord {
   weight: number
-  date: string
-  notes?: string
+  unit?: 'kg' | 'g'
 }
 
-function isDemoMode(): boolean {
-  return !localStorage.getItem('access_token') || 
-         localStorage.getItem('access_token') === 'demo-token'
-}
-
-export const useWeightStore = defineStore('weight', () => {
-  const records = ref<WeightRecord[]>([])
-  const loading = ref(false)
-  const error = ref<string | null>(null)
-
-  const petStore = usePetStore()
-
-  // 当前宠物的体重记录
-  const currentRecords = computed(() => {
-    const petId = petStore.activePetId
-    if (!petId) return []
-    if (isDemoMode()) {
-      return MOCK_WEIGHTS[petId] || []
-    }
-    return records.value.filter(r => r.pet_id === petId)
+export const useWeightStore = () => {
+  const store = useRecordStore<WeightRecord>({
+    type: 'weight',
+    mockData: MOCK_WEIGHTS as any,
+    idPrefix: 'w',
   })
 
   // 最新体重
-  const latestWeight = computed(() => {
-    if (currentRecords.value.length === 0) return null
-    return currentRecords.value[0]
-  })
+  const latestWeight = computed(() => store.latest.value?.weight ?? null)
 
-  // 体重变化
+  // 体重变化 (与上一次对比)
   const weightChange = computed(() => {
-    if (currentRecords.value.length < 2) return null
-    const latest = currentRecords.value[0].weight
-    const previous = currentRecords.value[1].weight
+    const records = store.sortedRecords.value
+    if (records.length < 2) return null
+    const latest = records[0].weight
+    const previous = records[1].weight
     return {
       value: latest - previous,
       isUp: latest > previous,
     }
   })
 
-  async function fetchRecords() {
-    if (isDemoMode()) return
-    loading.value = true
-    try {
-      // TODO: 调用 API
-    } catch (err: any) {
-      error.value = err.message
-    } finally {
-      loading.value = false
-    }
-  }
-
-  async function addRecord(record: Omit<WeightRecord, 'id'>) {
-    if (isDemoMode()) {
-      const newRecord: WeightRecord = {
-        id: `w-${Date.now()}`,
-        ...record,
-      }
-      records.value.unshift(newRecord)
-      return newRecord
-    }
-    // TODO: 调用 API
-    return null
-  }
-
-  async function deleteRecord(id: string) {
-    if (isDemoMode()) {
-      records.value = records.value.filter(r => r.id !== id)
-      return
-    }
-    // TODO: 调用 API
-  }
+  // 平均体重
+  const averageWeight = computed(() => {
+    const records = store.currentRecords.value
+    if (records.length === 0) return null
+    const sum = records.reduce((acc, r) => acc + r.weight, 0)
+    return Number((sum / records.length).toFixed(1))
+  })
 
   return {
-    records,
-    currentRecords,
+    ...store,
     latestWeight,
     weightChange,
-    loading,
-    error,
-    fetchRecords,
-    addRecord,
-    deleteRecord,
+    averageWeight,
   }
-})
+}

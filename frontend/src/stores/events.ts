@@ -1,98 +1,69 @@
-import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
-import { usePetStore } from './pet'
-import { MOCK_EVENTS, MOCK_RECORD_TYPES } from '@/mock/data'
+import { computed } from 'vue'
+import { useRecordStore } from '@/composables/useRecordStore'
+import type { BaseRecord } from '@/composables/useRecordStore'
+import { MOCK_EVENTS, EVENT_TYPES } from '@/mock/data'
 
-export interface EventRecord {
-  id: string
-  pet_id: string
-  date: string
+export interface EventRecord extends BaseRecord {
   record_type: string
-  description?: string
+  description: string
   next_due_date?: string
 }
 
-export interface RecordType {
-  id: string
+export interface EventType {
   value: string
   label: string
   color: string
+  icon: string
   is_system: boolean
 }
 
-function isDemoMode(): boolean {
-  return !localStorage.getItem('access_token') || 
-         localStorage.getItem('access_token') === 'demo-token'
-}
-
-export const useEventsStore = defineStore('events', () => {
-  const records = ref<EventRecord[]>([])
-  const recordTypes = ref<RecordType[]>(MOCK_RECORD_TYPES)
-  const loading = ref(false)
-  const error = ref<string | null>(null)
-
-  const petStore = usePetStore()
-
-  const currentRecords = computed(() => {
-    const petId = petStore.activePetId
-    if (!petId) return []
-    if (isDemoMode()) {
-      return MOCK_EVENTS[petId] || []
-    }
-    return records.value.filter(r => r.pet_id === petId)
+export const useEventsStore = () => {
+  const store = useRecordStore<EventRecord>({
+    type: 'event',
+    mockData: MOCK_EVENTS as any,
+    idPrefix: 'e',
   })
 
+  // 事件类型列表
+  const eventTypes = computed<EventType[]>(() => {
+    return EVENT_TYPES.map(t => ({
+      ...t,
+      is_system: true,
+    }))
+  })
+
+  // 获取类型标签
   function getTypeLabel(value: string): string {
-    return recordTypes.value.find(t => t.value === value)?.label || value
+    return EVENT_TYPES.find(t => t.value === value)?.label || value
   }
 
+  // 获取类型颜色
   function getTypeColor(value: string): string {
-    return recordTypes.value.find(t => t.value === value)?.color || '#909399'
+    return EVENT_TYPES.find(t => t.value === value)?.color || '#909399'
   }
 
-  async function fetchRecords() {
-    if (isDemoMode()) return
-    loading.value = true
-    try {
-      // TODO: 调用 API
-    } catch (err: any) {
-      error.value = err.message
-    } finally {
-      loading.value = false
-    }
+  // 获取类型图标
+  function getTypeIcon(value: string): string {
+    return EVENT_TYPES.find(t => t.value === value)?.icon || '📋'
   }
 
-  async function addRecord(record: Omit<EventRecord, 'id'>) {
-    if (isDemoMode()) {
-      const newRecord: EventRecord = {
-        id: `e-${Date.now()}`,
-        ...record,
-      }
-      records.value.unshift(newRecord)
-      return newRecord
-    }
-    // TODO: 调用 API
-    return null
-  }
-
-  async function deleteRecord(id: string) {
-    if (isDemoMode()) {
-      records.value = records.value.filter(r => r.id !== id)
-      return
-    }
-    // TODO: 调用 API
-  }
+  // 按类型统计
+  const byType = computed(() => {
+    const map: Record<string, number> = {}
+    store.currentRecords.value.forEach(r => {
+      map[r.record_type] = (map[r.record_type] || 0) + 1
+    })
+    return Object.entries(map)
+      .map(([type, count]) => ({ type, count, label: getTypeLabel(type) }))
+      .sort((a, b) => b.count - a.count)
+  })
 
   return {
-    records,
-    recordTypes,
-    currentRecords,
-    loading,
-    error,
+    ...store,
+    eventTypes,
+    byType,
     getTypeLabel,
     getTypeColor,
-    fetchRecords,
-    addRecord,
-    deleteRecord,
+    getTypeIcon,
   }
-})
+}

@@ -1,18 +1,31 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { usePetStore } from '@/stores/pet'
-import { MOCK_WEIGHTS, MOCK_EXPENSES, MOCK_EVENTS } from '@/mock/data'
+import { useWeightStore } from '@/stores/weight'
+import { useExpensesStore } from '@/stores/expenses'
+import { useEventsStore } from '@/stores/events'
+import { EXPENSE_CATEGORIES, EVENT_TYPES } from '@/mock/data'
 import {
   PlusOutlined,
-  SwapOutlined,
 } from '@ant-design/icons-vue'
 import StatsCard from '@/components/common/StatsCard.vue'
 import StatsGrid from '@/components/common/StatsGrid.vue'
 import RecordList from '@/components/common/RecordList.vue'
 import RecordRow from '@/components/common/RecordRow.vue'
 import FilterTags from '@/components/common/FilterTags.vue'
+import RecordForm from '@/components/record/RecordForm.vue'
+import { Modal, message } from 'ant-design-vue'
 
 const petStore = usePetStore()
+const weightStore = useWeightStore()
+const expensesStore = useExpensesStore()
+const eventsStore = useEventsStore()
+
+// RecordForm 状态
+const formOpen = ref(false)
+const formDefaultType = ref<'weight' | 'expense' | 'event'>('weight')
+const editRecord = ref<any>(null)
+const editType = ref<'weight' | 'expense' | 'event'>('weight')
 
 // 类型筛选
 const selectedType = ref('all')
@@ -23,18 +36,44 @@ const typeOptions = [
   { value: 'event', label: '事件' },
 ]
 
-// 获取当前宠物的记录
-const weightRecords = computed(() => {
-  return MOCK_WEIGHTS[petStore.activePetId || ''] || []
-})
+// 打开新增表单
+function openAddForm(type: 'weight' | 'expense' | 'event') {
+  editRecord.value = null
+  editType.value = type
+  formDefaultType.value = type
+  formOpen.value = true
+}
 
-const expenseRecords = computed(() => {
-  return MOCK_EXPENSES[petStore.activePetId || ''] || []
-})
+// 打开编辑表单
+function openEditForm(record: any, type: 'weight' | 'expense' | 'event') {
+  editRecord.value = record
+  editType.value = type
+  formOpen.value = true
+}
 
-const eventRecords = computed(() => {
-  return MOCK_EVENTS[petStore.activePetId || ''] || []
-})
+// 删除记录
+function handleDelete(record: any, type: 'weight' | 'expense' | 'event') {
+  Modal.confirm({
+    title: '确认删除',
+    content: '确定要删除这条记录吗？删除后无法恢复。',
+    okText: '删除',
+    okType: 'danger',
+    cancelText: '取消',
+    async onOk() {
+      let success = false
+      if (type === 'weight') {
+        success = await weightStore.deleteRecord(record.id)
+      } else if (type === 'expense') {
+        success = await expensesStore.deleteRecord(record.id)
+      } else if (type === 'event') {
+        success = await eventsStore.deleteRecord(record.id)
+      }
+      if (success) {
+        message.success('已删除')
+      }
+    },
+  })
+}
 
 // 统一记录列表
 interface UnifiedRecord {
@@ -46,13 +85,23 @@ interface UnifiedRecord {
   value: string
   icon: string
   iconColor: string
+  raw: any
+}
+
+// 获取分类/类型标签
+function getCategoryLabel(category: string): string {
+  return EXPENSE_CATEGORIES.find(c => c.value === category)?.label || category
+}
+
+function getEventLabel(type: string): string {
+  return EVENT_TYPES.find(t => t.value === type)?.label || type
 }
 
 const allRecords = computed<UnifiedRecord[]>(() => {
   const records: UnifiedRecord[] = []
 
   // 体重记录
-  weightRecords.value.forEach(w => {
+  weightStore.sortedRecords.value.forEach(w => {
     records.push({
       id: w.id,
       type: 'weight',
@@ -62,34 +111,37 @@ const allRecords = computed<UnifiedRecord[]>(() => {
       value: `${w.weight} kg`,
       icon: '⚖️',
       iconColor: '#10b981',
+      raw: w,
     })
   })
 
   // 花费记录
-  expenseRecords.value.forEach(e => {
+  expensesStore.sortedRecords.value.forEach(e => {
     records.push({
       id: e.id,
       type: 'expense',
       date: e.date,
-      title: e.description || e.category,
-      subtitle: e.category,
+      title: e.description || getCategoryLabel(e.category),
+      subtitle: getCategoryLabel(e.category),
       value: `¥${e.amount}`,
       icon: '💰',
       iconColor: '#8b5cf6',
+      raw: e,
     })
   })
 
   // 事件记录
-  eventRecords.value.forEach(e => {
+  eventsStore.sortedRecords.value.forEach(e => {
     records.push({
       id: e.id,
       type: 'event',
       date: e.date,
       title: e.description,
-      subtitle: e.record_type,
+      subtitle: getEventLabel(e.record_type),
       value: '',
       icon: '📋',
       iconColor: '#3b82f6',
+      raw: e,
     })
   })
 
@@ -108,19 +160,20 @@ const filteredRecords = computed(() => {
 const groupedRecords = computed(() => {
   const groups: Record<string, UnifiedRecord[]> = {}
   filteredRecords.value.forEach(record => {
-    if (!groups[record.date]) {
-      groups[record.date] = []
+    const dateKey = record.date.split('T')[0] // 取日期部分
+    if (!groups[dateKey]) {
+      groups[dateKey] = []
     }
-    groups[record.date].push(record)
+    groups[dateKey].push(record)
   })
   return Object.entries(groups).map(([date, records]) => ({ date, records }))
 })
 
 // 统计数据
 const stats = computed(() => [
-  { icon: '⚖️', label: '体重记录', value: weightRecords.value.length, color: '#10b981' },
-  { icon: '💰', label: '花费记录', value: expenseRecords.value.length, color: '#8b5cf6' },
-  { icon: '📋', label: '事件记录', value: eventRecords.value.length, color: '#3b82f6' },
+  { icon: '⚖️', label: '体重记录', value: weightStore.count.value, color: '#10b981' },
+  { icon: '💰', label: '花费记录', value: expensesStore.count.value, color: '#8b5cf6' },
+  { icon: '📋', label: '事件记录', value: eventsStore.count.value, color: '#3b82f6' },
 ])
 </script>
 
@@ -144,9 +197,24 @@ const stats = computed(() => [
         v-model="selectedType"
         :options="typeOptions"
       />
-      <a-button type="primary">
-        <PlusOutlined /> 记录
-      </a-button>
+      <a-dropdown>
+        <a-button type="primary">
+          <PlusOutlined /> 记录
+        </a-button>
+        <template #overlay>
+          <a-menu @click="({ key }) => openAddForm(key as any)">
+            <a-menu-item key="weight">
+              <span>⚖️ 记录体重</span>
+            </a-menu-item>
+            <a-menu-item key="expense">
+              <span>💰 记录花费</span>
+            </a-menu-item>
+            <a-menu-item key="event">
+              <span>📋 记录事件</span>
+            </a-menu-item>
+          </a-menu>
+        </template>
+      </a-dropdown>
     </div>
 
     <!-- 记录列表 -->
@@ -162,12 +230,23 @@ const stats = computed(() => [
             :title="record.title"
             :subtitle="record.subtitle"
             :value="record.value"
+            @edit="openEditForm(record.raw, record.type)"
+            @delete="handleDelete(record.raw, record.type)"
           />
         </RecordList>
       </div>
 
       <a-empty v-if="filteredRecords.length === 0" description="暂无记录" />
     </div>
+
+    <!-- 记录表单 -->
+    <RecordForm
+      v-model:open="formOpen"
+      :edit-record="editRecord"
+      :edit-type="editType"
+      :default-type="formDefaultType"
+      @saved="formOpen = false"
+    />
   </div>
 </template>
 

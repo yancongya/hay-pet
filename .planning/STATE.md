@@ -76,9 +76,22 @@
   - [x] DetailsView - 明细页面 (统一记录列表)
   - [x] InsightsView - 洞察页面 (数据分析图表)
 
-### Phase 4: 核心页面升级 🔄
+### Phase 4: 核心页面升级 🔄 (大部分已完成，部分待实施)
 
 **目标**: 统一记录表单 + 图片同步相册 + 通用 Store 接口
+
+#### ✅ 已完成:
+- [x] mock/data.ts - 扩展 images/source 字段
+- [x] composables/useRecordStore.ts - 通用 CRUD composable
+- [x] stores/weight.ts - 重构使用 useRecordStore
+- [x] stores/expenses.ts - 重构使用 useRecordStore
+- [x] stores/events.ts - 重构使用 useRecordStore
+- [x] stores/reminders.ts - 重构使用 useRecordStore
+- [x] stores/photos.ts - 添加 syncFromRecord
+- [x] components/record/ImageUpload.vue - 图片上传组件
+- [x] components/record/RecordForm.vue - 统一记录表单
+- [x] views/DetailsView.vue - 接入 RecordForm
+- [x] **Bug fix**: BaseRecord import 改为 `import type`
 
 #### 4.1 统一记录表单 (RecordForm)
 
