@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { PlusOutlined, DeleteOutlined, EyeOutlined } from '@ant-design/icons-vue'
+import { Plus, Trash2, Eye } from 'lucide-vue-next'
 import { message, Modal } from 'ant-design-vue'
 
 interface Props {
@@ -120,12 +120,12 @@ watch(() => fileList.value.length, (val) => {
       >
         <img :src="url" :alt="`图片 ${index + 1}`" class="image-preview" />
         <div class="image-actions">
-          <a-button type="text" size="small" class="action-btn preview-btn" @click="handlePreview(url)">
-            <EyeOutlined />
-          </a-button>
-          <a-button type="text" size="small" class="action-btn delete-btn" @click="handleDelete(index)" :disabled="disabled">
-            <DeleteOutlined />
-          </a-button>
+          <button type="button" class="action-btn preview-btn" @click.stop="handlePreview(url)">
+            <Eye :size="14" />
+          </button>
+          <button type="button" class="action-btn delete-btn" @click.stop="handleDelete(index)" :disabled="disabled">
+            <Trash2 :size="14" />
+          </button>
         </div>
       </div>
 
@@ -135,7 +135,7 @@ watch(() => fileList.value.length, (val) => {
         class="image-add"
         @click="triggerUpload"
       >
-        <PlusOutlined class="add-icon" />
+        <Plus class="add-icon" :size="20" />
         <span class="add-text">添加</span>
       </div>
     </div>
@@ -161,8 +161,12 @@ watch(() => fileList.value.length, (val) => {
       :footer="null"
       :width="600"
       centered
+      class="image-preview-modal"
     >
-      <img :src="previewUrl" style="width: 100%" alt="预览" />
+      <template #title>
+        <span style="font-family: var(--font-handwrite);">图片预览</span>
+      </template>
+      <img :src="previewUrl" style="width: 100%; border-radius: var(--sketch-radius-sm);" alt="预览" />
     </a-modal>
   </div>
 </template>
@@ -184,9 +188,17 @@ watch(() => fileList.value.length, (val) => {
   position: relative;
   width: 80px;
   height: 80px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--sketch-radius-sm);
   overflow: hidden;
-  border: 1px solid var(--color-border);
+  border: 2px solid var(--color-border);
+  box-shadow: var(--sketch-shadow);
+  transition: all var(--duration-fast) var(--ease-bounce);
+}
+
+.image-item:hover {
+  border-color: var(--color-primary);
+  transform: scale(1.02);
+  box-shadow: var(--sketch-shadow-lg);
 }
 
 .image-preview {
@@ -201,10 +213,11 @@ watch(() => fileList.value.length, (val) => {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-xs);
-  background: rgba(0, 0, 0, 0.4);
+  gap: 6px;
+  background: rgba(0, 0, 0, 0.5);
   opacity: 0;
-  transition: opacity var(--duration-fast);
+  transition: opacity var(--duration-fast) var(--ease-out);
+  border-radius: var(--sketch-radius-sm);
 }
 
 .image-item:hover .image-actions {
@@ -212,46 +225,82 @@ watch(() => fileList.value.length, (val) => {
 }
 
 .action-btn {
-  color: white !important;
-  background: rgba(255, 255, 255, 0.2) !important;
-  border-radius: var(--radius-sm) !important;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--sketch-radius-sm);
+  border: 1.5px solid rgba(255, 255, 255, 0.4);
+  background: rgba(255, 255, 255, 0.15);
+  color: white;
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-bounce);
 }
 
 .action-btn:hover {
-  background: rgba(255, 255, 255, 0.3) !important;
+  background: rgba(255, 255, 255, 0.3);
+  border-color: rgba(255, 255, 255, 0.6);
+  transform: scale(1.1);
+}
+
+.action-btn:active {
+  transform: scale(0.95);
 }
 
 .delete-btn:hover {
-  background: rgba(239, 68, 68, 0.6) !important;
+  background: rgba(239, 68, 68, 0.7);
+  border-color: rgba(239, 68, 68, 0.9);
+}
+
+.action-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  transform: none;
 }
 
 .image-add {
   width: 80px;
   height: 80px;
-  border-radius: var(--radius-sm);
-  border: 2px dashed var(--color-border);
+  border-radius: var(--sketch-radius-sm);
+  border: 2px solid var(--color-border);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 4px;
   cursor: pointer;
-  transition: all var(--duration-fast);
+  transition: all var(--duration-fast) var(--ease-bounce);
+  background: var(--color-bg-warm);
 }
 
 .image-add:hover {
   border-color: var(--color-primary);
   background: var(--color-primary-bg);
+  transform: scale(1.02);
+}
+
+.image-add:active {
+  transform: scale(0.98);
 }
 
 .add-icon {
-  font-size: 18px;
   color: var(--color-text-tertiary);
+  transition: color var(--duration-fast);
+}
+
+.image-add:hover .add-icon {
+  color: var(--color-primary);
 }
 
 .add-text {
-  font-size: 12px;
+  font-size: 11px;
   color: var(--color-text-tertiary);
+  font-weight: 500;
+}
+
+.image-add:hover .add-text {
+  color: var(--color-primary);
 }
 
 .image-hint {

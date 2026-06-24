@@ -85,10 +85,6 @@
   --duration-normal: 0.3s;
   --duration-slow: 0.5s;
   
-  /* 手绘风格装饰 */
-  --border-dashed: 2px dashed var(--color-primary-border);
-  --border-dotted: 2px dotted var(--color-secondary);
-  
   /* 手绘风格 - 精致内敛 */
   --font-handwrite: 'ZCOOL KuaiLe', 'Ma Shan Zheng', 'Comic Sans MS', cursive;
   --border-sketch: 2px solid var(--color-border);

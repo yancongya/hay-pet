@@ -100,6 +100,15 @@ npm run typecheck       # 运行 vue-tsc
 
 ## 代码规范
 
+## 设计系统
+
+设计规范详见 `skills/haypet-design/SKILL.md`。
+
+**关键规则：**
+- 边框始终使用实线，禁止虚线
+- 悬停效果按组件类型标准化
+- 所有样式使用设计Token，禁止硬编码
+
 ### 后端 (Python)
 
 - **风格**: PEP 8, 行长度 100

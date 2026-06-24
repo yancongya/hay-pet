@@ -28,9 +28,9 @@ withDefaults(defineProps<Props>(), {
 <style scoped>
 .record-list {
   background: var(--color-bg-elevated);
-  border-radius: var(--radius-lg);
-  border: 2px dashed var(--color-border);
-  padding: 6px;
+  border-radius: var(--sketch-radius);
+  border: 1.5px solid var(--color-border);
+  padding: 4px;
   overflow: hidden;
 }
 

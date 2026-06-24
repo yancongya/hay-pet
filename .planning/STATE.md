@@ -2,7 +2,7 @@
 
 ## 当前阶段
 
-**Phase 3.7: 头像/封面系统 + 档案完善** - ✅ 已完成
+**Phase 3.8: 设计系统 + 明细页优化** - ✅ 已完成
 
 ## 路线图
 
@@ -15,7 +15,8 @@
 | Phase 3.5 | UI/UX 可爱风格重构 | ✅ 已完成 | 可爱手绘宠物主题 + Lucide 图标 + 手机端适配 |
 | Phase 3.6 | 手绘风格 UI 改造 + 导航重构 | ✅ 已完成 | 手绘字体/不规则圆角/手机端浮动底栏/Header重写 |
 | Phase 3.7 | 头像/封面系统 + 档案完善 | ✅ 已完成 | AvatarUpload裁剪+封面模糊+宠物管理头像+饲养时间 |
-| Phase 4 | 核心页面升级 | ⏳ 待执行 | 明细/洞察/提醒/相册 |
+| Phase 3.8 | 设计系统 + 明细页优化 | ✅ 已完成 | haypet-design技能+rules.md+月份筛选+无限滚动+RecordRow瘦身 |
+| Phase 4 | 核心页面升级 | ⏳ 待执行 | 洞察/提醒/相册 |
 | Phase 5 | 设置功能完善 | ⏳ 待执行 | 主题/AI/数据管理 |
 | Phase 6 | 后端骨架 | ⏳ 待执行 | FastAPI + SQLite + Auth |
 | Phase 7 | 后端 API | ⏳ 待执行 | 完整 CRUD API |
@@ -134,6 +135,36 @@
 - [x] StatsCard 手机端 2x2 布局 + 图标水印纹理
 - [x] HomeView 移除快捷操作面板，统计卡片可点击跳转
 - [x] 全局 Modal 边框统一为实线
+
+### Phase 3.8: 设计系统 + 明细页优化 ✅
+
+- [x] 创建 skills/haypet-design/ 设计系统技能
+  - [x] SKILL.md - 完整设计规范（边框/悬停/动画/Token/组件模板）
+  - [x] .claude-plugin/plugin.json
+- [x] 创建 .agents/rules.md 设计一致性强制规则
+- [x] 更新 haypet-dev/SKILL.md 添加设计系统引用
+- [x] 更新 haypet-mobile/SKILL.md 添加设计一致性要求
+- [x] 清理 tokens.css - 删除虚线边框变量
+- [x] 清理 global.css - 删除重复虚线边框CSS块
+- [x] 全局扫描修复所有 dashed 边框为 solid（4处组件）
+- [x] ImageUpload.vue - 按钮样式优化（Lucide图标+sketch风格+悬停缩放）
+- [x] RecordForm.vue - Tab 图标从 emoji 改为 Lucide 图标（Scale/DollarSign/ClipboardList）
+- [x] RecordRow.vue - 紧凑设计升级
+  - [x] 固定高度 52px，图片不改变行高
+  - [x] 图片缩略图改为行内显示（右侧，最多2张）
+  - [x] 图标缩小到 36px / 18px
+  - [x] 操作按钮改为原生 button + sketch 风格
+- [x] DateNavigator.vue - Lucide 图标 + sketch 风格按钮
+- [x] DetailsView.vue - 明细页全面升级
+  - [x] 月份导航（参考 BeeCount selectedMonthProvider）
+  - [x] 统计卡片按当前月份计算（非全量总数）
+  - [x] 当月没数据自动跳到最近有数据的月份
+  - [x] 无限滚动加载（useInfiniteScroll composable）
+- [x] useInfiniteScroll composable - IntersectionObserver 无限滚动
+- [x] Mock 数据日期更新到 2026 年（4-6月分布）
+- [x] RecordList.vue - sketch 风格更新
+
+---
 
 ### Phase 4: 核心页面升级 🔄 (大部分已完成，部分待实施)
 

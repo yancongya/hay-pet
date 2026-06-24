@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { usePetStore } from '@/stores/pet'
 import { useWeightStore } from '@/stores/weight'
 import { useExpensesStore } from '@/stores/expenses'
@@ -12,11 +12,14 @@ import {
   ClipboardList,
   Calendar,
   PawPrint,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-vue-next'
 import RecordList from '@/components/common/RecordList.vue'
 import RecordRow from '@/components/common/RecordRow.vue'
 import RecordForm from '@/components/record/RecordForm.vue'
 import { useRecordForm } from '@/composables/useRecordForm'
+import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { Modal, message } from 'ant-design-vue'
 
 const petStore = usePetStore()
@@ -30,9 +33,84 @@ const { isOpen: formOpen, editRecord, editType, defaultType: formDefaultType, op
 // 类型筛选
 const selectedType = ref<string | null>(null)
 
+// 月份筛选（参考 BeeCount 的 selectedMonthProvider）
+const selectedMonth = ref(new Date()) // 初始值先设当前月，后面会被修正
+const monthInitialized = ref(false) // 是否已根据数据修正过月份
+
+// 搜集所有记录中的最早/最晚日期，找到最近有数据的月份
+function findLatestMonthWithData(): Date {
+  const allDates: string[] = []
+  weightStore.sortedRecords.value.forEach(r => allDates.push(r.date))
+  expensesStore.sortedRecords.value.forEach(r => allDates.push(r.date))
+  eventsStore.sortedRecords.value.forEach(r => allDates.push(r.date))
+
+  if (allDates.length === 0) return new Date() // 没有任何数据就返回当前月
+
+  // 找到最新日期
+  allDates.sort((a, b) => b.localeCompare(a))
+  const latest = new Date(allDates[0])
+  return new Date(latest.getFullYear(), latest.getMonth(), 1)
+}
+
+// 初次加载时，如果当月没数据就跳到最近有数据的月份
+function initMonthIfNeeded() {
+  if (monthInitialized.value) return
+  monthInitialized.value = true
+
+  const { start, end } = currentMonthRange.value
+  const hasDataInCurrentMonth = [
+    ...weightStore.sortedRecords.value,
+    ...expensesStore.sortedRecords.value,
+    ...eventsStore.sortedRecords.value,
+  ].some(r => {
+    const d = new Date(r.date)
+    return d >= start && d < end
+  })
+
+  if (!hasDataInCurrentMonth) {
+    selectedMonth.value = findLatestMonthWithData()
+  }
+}
+
 function toggleType(type: string) {
   selectedType.value = selectedType.value === type ? null : type
 }
+
+// 月份导航
+function prevMonth() {
+  const d = new Date(selectedMonth.value)
+  d.setMonth(d.getMonth() - 1)
+  selectedMonth.value = d
+}
+
+function nextMonth() {
+  const d = new Date(selectedMonth.value)
+  d.setMonth(d.getMonth() + 1)
+  selectedMonth.value = d
+}
+
+function goToCurrentMonth() {
+  selectedMonth.value = new Date()
+}
+
+// 计算当前月份显示文本
+const currentMonthLabel = computed(() => {
+  const d = selectedMonth.value
+  return d.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long' })
+})
+
+// 计算当前月份的日期范围
+const currentMonthRange = computed(() => {
+  const d = selectedMonth.value
+  const start = new Date(d.getFullYear(), d.getMonth(), 1)
+  const end = new Date(d.getFullYear(), d.getMonth() + 1, 1)
+  return { start, end }
+})
+
+// 初始化：当月没数据就跳到最近有数据的月份
+onMounted(() => {
+  initMonthIfNeeded()
+})
 
 // 删除记录
 function handleDelete(record: any, type: 'weight' | 'expense' | 'event') {
@@ -69,6 +147,7 @@ interface UnifiedRecord {
   icon: Component
   iconColor: string
   raw: any
+  images?: string[]
 }
 
 // 获取分类/类型标签
@@ -78,6 +157,39 @@ function getCategoryLabel(category: string): string {
 
 function getEventLabel(type: string): string {
   return EVENT_TYPES.find(t => t.value === type)?.label || type
+}
+
+// 计算日期范围
+function getDateRange(date: string, dimension: string): { start: Date; end: Date } {
+  const d = new Date(date)
+  let start: Date, end: Date
+
+  switch (dimension) {
+    case 'day':
+      start = new Date(d.getFullYear(), d.getMonth(), d.getDate())
+      end = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)
+      break
+    case 'week':
+      start = new Date(d)
+      start.setDate(d.getDate() - d.getDay())
+      start.setHours(0, 0, 0, 0)
+      end = new Date(start)
+      end.setDate(start.getDate() + 7)
+      break
+    case 'month':
+      start = new Date(d.getFullYear(), d.getMonth(), 1)
+      end = new Date(d.getFullYear(), d.getMonth() + 1, 1)
+      break
+    case 'year':
+      start = new Date(d.getFullYear(), 0, 1)
+      end = new Date(d.getFullYear() + 1, 0, 1)
+      break
+    default:
+      start = new Date(d.getFullYear(), d.getMonth(), 1)
+      end = new Date(d.getFullYear(), d.getMonth() + 1, 1)
+  }
+
+  return { start, end }
 }
 
 const allRecords = computed<UnifiedRecord[]>(() => {
@@ -95,6 +207,7 @@ const allRecords = computed<UnifiedRecord[]>(() => {
       icon: Scale,
       iconColor: '#10b981',
       raw: w,
+      images: w.images || [],
     })
   })
 
@@ -110,6 +223,7 @@ const allRecords = computed<UnifiedRecord[]>(() => {
       icon: DollarSign,
       iconColor: '#8b5cf6',
       raw: e,
+      images: e.images || [],
     })
   })
 
@@ -125,6 +239,7 @@ const allRecords = computed<UnifiedRecord[]>(() => {
       icon: ClipboardList,
       iconColor: '#3b82f6',
       raw: e,
+      images: e.images || [],
     })
   })
 
@@ -133,16 +248,42 @@ const allRecords = computed<UnifiedRecord[]>(() => {
   return records
 })
 
-// 筛选后的记录
+// 筛选后的记录（按月份筛选，参考 BeeCount 的 selectedMonthProvider）
 const filteredRecords = computed(() => {
-  if (!selectedType.value) return allRecords.value
-  return allRecords.value.filter(r => r.type === selectedType.value)
+  let records = allRecords.value
+
+  // 按类型筛选
+  if (selectedType.value) {
+    records = records.filter(r => r.type === selectedType.value)
+  }
+
+  // 按月份筛选（始终筛选，使用 selectedMonth）
+  const { start, end } = currentMonthRange.value
+  records = records.filter(r => {
+    const recordDate = new Date(r.date)
+    return recordDate >= start && recordDate < end
+  })
+
+  return records
+})
+
+// 无限滚动
+const {
+  displayedItems: displayedRecords,
+  hasMore,
+  loading: infiniteLoading,
+  sentinelRef,
+} = useInfiniteScroll(() => filteredRecords.value, { pageSize: 30 })
+
+// 重置分页（当筛选条件变化时）
+watch(selectedType, () => {
+  // 无限滚动会在筛选变化时自动重置
 })
 
 // 按日期分组
 const groupedRecords = computed(() => {
   const groups: Record<string, UnifiedRecord[]> = {}
-  filteredRecords.value.forEach(record => {
+  displayedRecords.value.forEach(record => {
     const dateKey = record.date.split('T')[0]
     if (!groups[dateKey]) {
       groups[dateKey] = []
@@ -152,36 +293,69 @@ const groupedRecords = computed(() => {
   return Object.entries(groups).map(([date, records]) => ({ date, records }))
 })
 
-// 统计卡片配置
-const stats = computed(() => [
-  {
-    type: 'weight',
-    icon: Scale,
-    label: '体重',
-    value: weightStore.count.value,
-    color: '#10b981',
-  },
-  {
-    type: 'expense',
-    icon: DollarSign,
-    label: '花费',
-    value: expensesStore.count.value,
-    color: '#8b5cf6',
-  },
-  {
-    type: 'event',
-    icon: ClipboardList,
-    label: '事件',
-    value: eventsStore.count.value,
-    color: '#3b82f6',
-  },
-])
+// 统计卡片（按当前月份筛选后计算）
+const stats = computed(() => {
+  const { start, end } = currentMonthRange.value
+
+  const weightCount = weightStore.sortedRecords.value.filter(r => {
+    const d = new Date(r.date)
+    return d >= start && d < end
+  }).length
+
+  const expenseCount = expensesStore.sortedRecords.value.filter(r => {
+    const d = new Date(r.date)
+    return d >= start && d < end
+  }).length
+
+  const eventCount = eventsStore.sortedRecords.value.filter(r => {
+    const d = new Date(r.date)
+    return d >= start && d < end
+  }).length
+
+  return [
+    {
+      type: 'weight',
+      icon: Scale,
+      label: '体重',
+      value: weightCount,
+      color: '#10b981',
+    },
+    {
+      type: 'expense',
+      icon: DollarSign,
+      label: '花费',
+      value: expenseCount,
+      color: '#8b5cf6',
+    },
+    {
+      type: 'event',
+      icon: ClipboardList,
+      label: '事件',
+      value: eventCount,
+      color: '#3b82f6',
+    },
+  ]
+})
 </script>
 
 <template>
   <div class="details-page">
     <!-- 固定顶部栏 -->
     <div class="fixed-toolbar">
+      <!-- 月份导航（参考 BeeCount 的月份切换） -->
+      <div class="month-navigator">
+        <button type="button" class="month-nav-btn" @click="prevMonth">
+          <ChevronLeft :size="18" />
+        </button>
+        <span class="month-label">{{ currentMonthLabel }}</span>
+        <button type="button" class="month-nav-btn" @click="nextMonth">
+          <ChevronRight :size="18" />
+        </button>
+        <button type="button" class="month-today-btn" @click="goToCurrentMonth">
+          本月
+        </button>
+      </div>
+
       <div class="stats-row">
         <div
           v-for="stat in stats"
@@ -190,7 +364,7 @@ const stats = computed(() => [
           :class="{ active: selectedType === stat.type }"
           @click="toggleType(stat.type)"
         >
-          <component :is="stat.icon" :size="22" :stroke-width="2" class="filter-icon" />
+          <component :is="stat.icon" :size="18" :stroke-width="2" class="filter-icon" />
           <div class="filter-content">
             <span class="filter-count">{{ stat.value }}</span>
             <span class="filter-label">{{ stat.label }}</span>
@@ -215,10 +389,24 @@ const stats = computed(() => [
             :title="record.title"
             :subtitle="record.subtitle"
             :value="record.value"
+            :images="record.images"
             @edit="openEdit(record.raw, record.type)"
             @delete="handleDelete(record.raw, record.type)"
           />
         </RecordList>
+      </div>
+
+      <!-- 无限滚动 sentinel -->
+      <div v-if="hasMore" ref="sentinelRef" class="infinite-sentinel">
+        <div v-if="infiniteLoading" class="loading-indicator">
+          <span class="loading-spinner"></span>
+          <span>加载中...</span>
+        </div>
+      </div>
+
+      <!-- 没有更多了 -->
+      <div v-if="!hasMore && displayedRecords.length > 0 && !infiniteLoading" class="no-more">
+        没有更多了
       </div>
 
       <div v-if="filteredRecords.length === 0" class="empty-state">
@@ -252,23 +440,91 @@ const stats = computed(() => [
   position: sticky;
   top: -24px;
   z-index: 10;
-  background: var(--color-bg, #faf9f7);
+  background: var(--color-bg);
   margin: -24px -24px 16px -24px;
-  padding: 16px 24px;
-  border-bottom: 2px dashed var(--color-border, #f0ebe3);
+  padding: 12px 16px;
+  border-bottom: 1.5px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 @media (max-width: 768px) {
   .fixed-toolbar {
     top: -16px;
     margin: -16px -16px 16px -16px;
-    padding: 12px 16px;
+    padding: 10px 12px;
   }
+}
+
+/* 月份导航（参考 BeeCount） */
+.month-navigator {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.month-nav-btn {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--sketch-radius-sm);
+  border: 1.5px solid var(--color-border);
+  background: var(--color-bg-warm);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-bounce);
+}
+
+.month-nav-btn:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  background: var(--color-primary-bg);
+  transform: scale(1.05);
+}
+
+.month-nav-btn:active {
+  transform: scale(0.95);
+}
+
+.month-label {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--color-text);
+  min-width: 100px;
+  text-align: center;
+  font-family: var(--font-handwrite);
+}
+
+.month-today-btn {
+  padding: 4px 12px;
+  border-radius: var(--sketch-radius-sm);
+  border: 1.5px solid var(--color-border);
+  background: var(--color-bg-warm);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  font-family: var(--font-handwrite);
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-bounce);
+}
+
+.month-today-btn:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  background: var(--color-primary-bg);
+}
+
+.month-today-btn:active {
+  transform: scale(0.95);
 }
 
 .stats-row {
   display: flex;
-  gap: 10px;
+  gap: 8px;
   align-items: center;
 }
 
@@ -276,39 +532,39 @@ const stats = computed(() => [
   flex: 1;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 12px 14px;
-  background: var(--color-bg-elevated, #ffffff);
-  border-radius: var(--radius-lg, 20px);
-  border: 2px solid var(--color-border, #f0ebe3);
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--color-bg-elevated);
+  border-radius: var(--sketch-radius-sm);
+  border: 1.5px solid var(--color-border);
   cursor: pointer;
-  transition: all var(--duration-normal, 0.3s) var(--ease-bounce, cubic-bezier(0.68, -0.55, 0.265, 1.55));
+  transition: all var(--duration-normal) var(--ease-bounce);
 }
 
 .filter-card:hover {
-  border-color: var(--color-primary-border, #ffcba4);
-  transform: translateY(-2px);
+  border-color: var(--color-primary-border);
+  transform: translateY(-1px);
 }
 
 .filter-card.active {
-  border-color: var(--color-primary, #ff8c42);
-  background: var(--color-primary-bg, #fff5eb);
-  box-shadow: 0 4px 12px rgba(255, 140, 66, 0.2);
+  border-color: var(--color-primary);
+  background: var(--color-primary-bg);
+  box-shadow: 0 2px 8px rgba(255, 140, 66, 0.2);
 }
 
 .filter-icon {
-  color: var(--color-text-tertiary, #b2bec3);
-  transition: transform var(--duration-fast, 0.2s) var(--ease-bounce, cubic-bezier(0.68, -0.55, 0.265, 1.55));
+  color: var(--color-text-tertiary);
+  transition: transform var(--duration-fast) var(--ease-bounce);
 }
 
 .filter-card:hover .filter-icon {
-  transform: scale(1.15) rotate(-5deg);
-  color: var(--color-primary, #ff8c42);
+  transform: scale(1.1) rotate(-5deg);
+  color: var(--color-primary);
 }
 
 .filter-card.active .filter-icon {
-  transform: scale(1.2);
-  color: var(--color-primary, #ff8c42);
+  transform: scale(1.1);
+  color: var(--color-primary);
 }
 
 .filter-content {
@@ -318,16 +574,16 @@ const stats = computed(() => [
 }
 
 .filter-count {
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 800;
-  color: var(--color-text, #2d3436);
-  line-height: 1.2;
+  color: var(--color-text);
+  line-height: 1.1;
 }
 
 .filter-label {
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
-  color: var(--color-text-tertiary, #b2bec3);
+  color: var(--color-text-tertiary);
 }
 
 .add-btn {
@@ -397,5 +653,42 @@ const stats = computed(() => [
   font-size: 14px;
   color: var(--color-text-tertiary, #b2bec3);
   margin: 0;
+}
+
+/* 无限滚动 */
+.infinite-sentinel {
+  display: flex;
+  justify-content: center;
+  padding: 16px 0;
+}
+
+.loading-indicator {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--color-text-tertiary);
+  font-family: var(--font-handwrite);
+}
+
+.loading-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--color-border);
+  border-top-color: var(--color-primary);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.no-more {
+  text-align: center;
+  padding: 16px 0;
+  font-size: 12px;
+  color: var(--color-text-tertiary);
+  font-family: var(--font-handwrite);
 }
 </style>

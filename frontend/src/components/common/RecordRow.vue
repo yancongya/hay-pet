@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { type Component } from 'vue'
-import { Pencil, Trash2 } from 'lucide-vue-next'
+import { ref, type Component } from 'vue'
+import { Pencil, Trash2, Image as ImageIcon } from 'lucide-vue-next'
 
 interface Props {
   icon?: Component
@@ -11,32 +11,53 @@ interface Props {
   valueColor?: string
   editable?: boolean
   deletable?: boolean
+  images?: string[]
 }
 
 withDefaults(defineProps<Props>(), {
   iconColor: '#ff8c42',
   editable: true,
   deletable: true,
+  images: () => [],
 })
 
 const emit = defineEmits<{
   edit: []
   delete: []
 }>()
+
+// 图片预览
+const previewVisible = ref(false)
+const previewUrl = ref('')
+
+function handlePreviewImage(url: string) {
+  previewUrl.value = url
+  previewVisible.value = true
+}
 </script>
 
 <template>
   <div class="record-row al-icon-wrapper">
-    <div class="record-icon" :style="{ background: iconColor + '20' }">
-      <component v-if="icon" :is="icon" :size="22" :stroke-width="2" class="icon-component" :style="{ color: iconColor }" />
+    <div class="record-icon" :style="{ background: iconColor + '15' }">
+      <component v-if="icon" :is="icon" :size="18" :stroke-width="2" class="icon-component" :style="{ color: iconColor }" />
     </div>
 
     <div class="record-content">
-      <div class="record-main">
-        <span class="record-title">{{ title }}</span>
-      </div>
+      <span class="record-title">{{ title }}</span>
       <span v-if="subtitle" class="record-subtitle">{{ subtitle }}</span>
-      <slot name="extra" />
+    </div>
+
+    <!-- 图片缩略图（行内） -->
+    <div v-if="images && images.length > 0" class="record-images">
+      <div
+        v-for="(url, index) in images.slice(0, 2)"
+        :key="index"
+        class="image-thumb"
+        @click.stop="handlePreviewImage(url)"
+      >
+        <img :src="url" :alt="`图片 ${index + 1}`" />
+      </div>
+      <span v-if="images.length > 2" class="image-more">+{{ images.length - 2 }}</span>
     </div>
 
     <div v-if="value !== undefined" class="record-value" :style="{ color: valueColor }">
@@ -44,13 +65,27 @@ const emit = defineEmits<{
     </div>
 
     <div class="record-actions">
-      <a-button v-if="editable" type="text" size="small" class="action-btn edit-btn" @click.stop="emit('edit')">
-        <Pencil :size="14" />
-      </a-button>
-      <a-button v-if="deletable" type="text" size="small" class="action-btn delete-btn" @click.stop="emit('delete')">
-        <Trash2 :size="14" />
-      </a-button>
+      <button v-if="editable" type="button" class="action-btn edit-btn" @click.stop="emit('edit')">
+        <Pencil :size="12" />
+      </button>
+      <button v-if="deletable" type="button" class="action-btn delete-btn" @click.stop="emit('delete')">
+        <Trash2 :size="12" />
+      </button>
     </div>
+
+    <!-- 图片预览弹窗 -->
+    <a-modal
+      v-model:open="previewVisible"
+      :footer="null"
+      :width="400"
+      centered
+      class="image-preview-modal"
+    >
+      <template #title>
+        <span style="font-family: var(--font-handwrite);">图片预览</span>
+      </template>
+      <img :src="previewUrl" style="width: 100%; border-radius: var(--sketch-radius-sm);" alt="预览" />
+    </a-modal>
   </div>
 </template>
 
@@ -58,38 +93,37 @@ const emit = defineEmits<{
 .record-row {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 14px 16px;
+  gap: 10px;
+  padding: 10px 12px;
   background: white;
-  border-radius: var(--sketch-radius, 14px 10px 16px 12px);
-  border: 2px solid var(--color-border, #f0ebe3);
-  transition: all var(--duration-normal, 0.3s) var(--ease-bounce, cubic-bezier(0.68, -0.55, 0.265, 1.55));
+  border-radius: var(--sketch-radius-sm);
+  border: 1.5px solid var(--color-border);
+  transition: all var(--duration-normal) var(--ease-bounce);
   cursor: pointer;
-  box-shadow: var(--sketch-shadow, 2px 2px 0 rgba(255, 140, 66, 0.12));
-  font-family: var(--font-handwrite, 'ZCOOL KuaiLe', cursive);
+  box-shadow: 1px 1px 0 rgba(255, 140, 66, 0.08);
+  font-family: var(--font-handwrite);
+  height: 52px;
 }
 
 .record-row:hover {
-  border-color: var(--color-primary, #ff8c42);
+  border-color: var(--color-primary);
   transform: translateX(2px);
-  box-shadow: var(--sketch-shadow-lg, 2px 3px 0 rgba(255, 140, 66, 0.18));
+  box-shadow: var(--sketch-shadow);
 }
 
 .record-row:active {
   transform: translateX(1px);
-  box-shadow: var(--sketch-shadow, 2px 2px 0 rgba(255, 140, 66, 0.12));
 }
 
 .record-icon {
-  width: 48px;
-  height: 48px;
-  border-radius: var(--sketch-radius-sm, 10px 8px 12px 10px);
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  transition: transform var(--duration-fast, 0.2s) var(--ease-bounce, cubic-bezier(0.68, -0.55, 0.265, 1.55));
-  border: 2px solid currentColor;
+  transition: transform var(--duration-fast) var(--ease-bounce);
 }
 
 .record-row:hover .record-icon {
@@ -101,39 +135,78 @@ const emit = defineEmits<{
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-}
-
-.record-main {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm, 10px);
+  gap: 1px;
+  overflow: hidden;
 }
 
 .record-title {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
-  color: var(--color-text, #2d3436);
+  color: var(--color-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .record-subtitle {
-  font-size: 13px;
-  color: var(--color-text-tertiary, #b2bec3);
+  font-size: 12px;
+  color: var(--color-text-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.record-images {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.image-thumb {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-bounce);
+}
+
+.image-thumb:hover {
+  border-color: var(--color-primary);
+  transform: scale(1.1);
+}
+
+.image-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.image-more {
+  font-size: 10px;
+  color: var(--color-text-tertiary);
+  font-weight: 600;
+  padding: 2px 4px;
+  background: var(--color-bg-warm);
+  border-radius: 4px;
 }
 
 .record-value {
-  font-size: 18px;
+  font-size: 14px;
   font-weight: 700;
-  color: var(--color-text, #2d3436);
+  color: var(--color-text);
   flex-shrink: 0;
 }
 
 .record-actions {
   display: flex;
-  gap: 4px;
+  gap: 2px;
   opacity: 0;
-  transition: all var(--duration-fast, 0.2s);
-  transform: translateX(10px);
+  transition: all var(--duration-fast);
+  transform: translateX(8px);
+  flex-shrink: 0;
 }
 
 .record-row:hover .record-actions {
@@ -142,25 +215,33 @@ const emit = defineEmits<{
 }
 
 .action-btn {
-  width: 32px;
-  height: 32px;
-  border-radius: var(--sketch-radius-sm, 10px 8px 12px 10px);
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all var(--duration-fast, 0.2s) var(--ease-bounce, cubic-bezier(0.68, -0.55, 0.265, 1.55));
-  border: 1.5px solid currentColor;
+  transition: all var(--duration-fast) var(--ease-bounce);
+  border: 1px solid currentColor;
+  background: transparent;
+  cursor: pointer;
+}
+
+.edit-btn {
+  color: var(--color-info);
 }
 
 .edit-btn:hover {
-  background: var(--color-info-bg, #f0f9ff);
-  color: var(--color-info, #74b9ff);
-  transform: scale(1.08) rotate(-3deg);
+  background: var(--color-info-bg);
+  transform: scale(1.1) rotate(-3deg);
+}
+
+.delete-btn {
+  color: var(--color-error);
 }
 
 .delete-btn:hover {
-  background: var(--color-error-bg, #fff0f0);
-  color: var(--color-error, #ff6b6b);
-  transform: scale(1.08) rotate(3deg);
+  background: var(--color-error-bg);
+  transform: scale(1.1) rotate(3deg);
 }
 </style>

@@ -722,7 +722,7 @@ function saveHealth() {
 .tag-add {
   color: var(--color-text-tertiary, #b2bec3);
   background: var(--color-bg-warm, #fff8f0);
-  border: 1.5px dashed var(--color-border, #f0ebe3);
+  border: 1.5px solid var(--color-border, #f0ebe3);
 }
 
 .tag-add:hover {

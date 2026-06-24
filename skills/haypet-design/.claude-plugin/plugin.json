@@ -1,0 +1,6 @@
+{
+  "name": "haypet-design",
+  "description": "Hay!Pet 2.0 设计系统技能。定义统一的设计Token、组件模式、悬停效果、动画标准。当用户要修改UI样式、添加动画效果、调整设计Token、统一组件风格时使用。触发关键词：\"设计规范\"、\"样式统一\"、\"动画效果\"、\"悬停效果\"、\"design system\"。",
+  "version": "1.0.0",
+  "keywords": ["design", "ui", "style", "animation", "tokens"]
+}

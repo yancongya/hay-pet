@@ -188,6 +188,59 @@
 
 ---
 
+## Phase 3.8: 设计系统 + 明细页优化 ✅ 已完成
+
+**目标:** 统一设计规范 + 明细页月份筛选 + 无限滚动 + 组件瘦身
+
+### 完成情况
+
+#### 3.8.1 设计系统技能 ✅
+- [x] 创建 skills/haypet-design/SKILL.md - 完整设计规范
+- [x] 创建 skills/haypet-design/.claude-plugin/plugin.json
+- [x] 创建 .agents/rules.md 设计一致性强制规则
+- [x] 更新 haypet-dev/SKILL.md 添加设计系统引用
+- [x] 更新 haypet-mobile/SKILL.md 添加设计一致性要求
+
+#### 3.8.2 样式清理 ✅
+- [x] tokens.css 删除虚线边框变量 (--border-dashed, --border-dotted)
+- [x] global.css 删除重复虚线边框CSS块（5处）
+- [x] 全局扫描修复所有 dashed 边框为 solid（4处组件）
+
+#### 3.8.3 ImageUpload.vue 按钮优化 ✅
+- [x] 图标从 @ant-design/icons-vue 改为 lucide-vue-next
+- [x] 预览/删除按钮 sketch 风格（原生button + 圆角 + 阴影）
+- [x] 悬停缩放 1.1 + 点击反馈 scale(0.95)
+- [x] 添加按钮样式优化（实线边框 + hover变色）
+
+#### 3.8.4 RecordForm.vue Tab 图标 ✅
+- [x] 体重/花费/事件 Tab 图标从 emoji 改为 Lucide（Scale/DollarSign/ClipboardList）
+- [x] Tab 栏 sketch 风格（圆角 + 阴影 + 悬停/激活效果）
+
+#### 3.8.5 RecordRow.vue 紧凑设计 ✅
+- [x] 固定高度 52px，图片不改变行高
+- [x] 图片缩略图改为行内显示（右侧，最多2张）
+- [x] 图标缩小到 36px 容器 / 18px 图标
+- [x] padding 缩减到 10px 12px
+- [x] 操作按钮改为原生 button + sketch 风格
+
+#### 3.8.6 DateNavigator.vue 升级 ✅
+- [x] 图标从 @ant-design/icons-vue 改为 lucide-vue-next
+- [x] 导航按钮 sketch 风格（原生button + 圆角 + hover变色）
+
+#### 3.8.7 DetailsView.vue 明细页升级 ✅
+- [x] 月份导航（参考 BeeCount selectedMonthProvider 模式）
+- [x] 左右箭头切换月份 + "本月"按钮回到当前月
+- [x] 统计卡片按当前月份计算（非全量总数）
+- [x] 当月没数据自动跳到最近有数据的月份
+- [x] 无限滚动加载（useInfiniteScroll composable）
+
+#### 3.8.8 其他 ✅
+- [x] useInfiniteScroll composable - IntersectionObserver 无限滚动
+- [x] Mock 数据日期更新到 2026 年（4-6月分布）
+- [x] RecordList.vue sketch 风格更新
+
+---
+
 ## Phase 4: 核心页面升级 🔄 大部分完成
 
 **目标:** 统一记录表单 + 图片同步相册 + 通用 Store 接口

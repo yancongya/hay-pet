@@ -7,6 +7,7 @@ import { useEventsStore, EventRecord } from '@/stores/events'
 import { usePhotosStore } from '@/stores/photos'
 import { EXPENSE_CATEGORIES, EVENT_TYPES } from '@/mock/data'
 import ImageUpload from './ImageUpload.vue'
+import { Scale, DollarSign, ClipboardList } from 'lucide-vue-next'
 
 type RecordType = 'weight' | 'expense' | 'event'
 
@@ -70,9 +71,9 @@ const dialogTitle = computed(() => {
 
 // 类型 Tab 选项
 const typeTabs = [
-  { key: 'weight', label: '体重', icon: '⚖️' },
-  { key: 'expense', label: '花费', icon: '💰' },
-  { key: 'event', label: '事件', icon: '📋' },
+  { key: 'weight', label: '体重', icon: Scale },
+  { key: 'expense', label: '花费', icon: DollarSign },
+  { key: 'event', label: '事件', icon: ClipboardList },
 ]
 
 // 分类选项
@@ -280,7 +281,7 @@ function handleCancel() {
           :class="{ active: activeType === tab.key, disabled: isEditing }"
           @click="handleTypeChange(tab.key as RecordType)"
         >
-          <span class="tab-icon">{{ tab.icon }}</span>
+          <component :is="tab.icon" :size="16" :stroke-width="2" class="tab-icon" />
           <span class="tab-label">{{ tab.label }}</span>
         </div>
       </div>
@@ -404,10 +405,11 @@ function handleCancel() {
 /* 类型 TabBar */
 .type-tabs {
   display: flex;
-  gap: var(--space-sm);
-  padding: var(--space-xs);
+  gap: 6px;
+  padding: 6px;
   background: var(--color-bg);
-  border-radius: var(--radius-md);
+  border-radius: var(--sketch-radius);
+  border: 1.5px solid var(--color-border-secondary);
 }
 
 .type-tab {
@@ -415,34 +417,45 @@ function handleCancel() {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-xs);
-  padding: var(--space-sm) var(--space-md);
-  border-radius: var(--radius-sm);
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: var(--sketch-radius-sm);
   cursor: pointer;
-  transition: all var(--duration-fast);
-  font-size: var(--font-size-sm);
+  transition: all var(--duration-fast) var(--ease-bounce);
+  font-size: 14px;
   color: var(--color-text-secondary);
+  font-family: var(--font-handwrite);
 }
 
 .type-tab:hover:not(.disabled) {
   background: var(--color-bg-elevated);
   color: var(--color-text);
+  transform: translateY(-1px);
 }
 
 .type-tab.active {
-  background: var(--color-bg-elevated);
+  background: var(--color-primary-bg);
   color: var(--color-primary);
-  font-weight: 500;
-  box-shadow: var(--shadow-sm);
+  font-weight: 600;
+  border: 1.5px solid var(--color-primary-border);
+  box-shadow: var(--sketch-shadow);
 }
 
 .type-tab.disabled {
-  opacity: 0.6;
+  opacity: 0.5;
   cursor: not-allowed;
 }
 
 .tab-icon {
-  font-size: 16px;
+  transition: transform var(--duration-fast) var(--ease-bounce);
+}
+
+.type-tab:hover:not(.disabled) .tab-icon {
+  transform: scale(1.1);
+}
+
+.type-tab.active .tab-icon {
+  color: var(--color-primary);
 }
 
 /* 表单内容 */

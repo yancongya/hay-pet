@@ -198,6 +198,15 @@ description: Hay!Pet 2.0 手机端适配技能。当用户要优化移动端 UI�
 }
 ```
 
+## 设计一致性
+
+移动端组件必须遵循 `skills/haypet-design/SKILL.md` 中的设计规则：
+
+- **边框**：实线 2px solid，禁止虚线
+- **悬停**：移动端使用 :active 反馈，使用 scale(0.97)
+- **字体**：使用 `--font-handwrite`
+- **颜色**：使用设计Token，禁止硬编码
+
 ## 触摸交互优化
 
 ### 1. 点击目标尺寸

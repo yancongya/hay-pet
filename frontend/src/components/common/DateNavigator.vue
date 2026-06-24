@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { LeftOutlined, RightOutlined } from '@ant-design/icons-vue'
+import { ChevronLeft, ChevronRight, Calendar } from 'lucide-vue-next'
 
 interface Props {
   modelValue: string
@@ -91,14 +91,14 @@ function onDimensionChange(value: string) {
 
 <template>
   <div class="date-navigator">
-    <a-button size="small" @click="prev">
-      <LeftOutlined />
-    </a-button>
+    <button type="button" class="nav-btn" @click="prev">
+      <ChevronLeft :size="16" />
+    </button>
 
     <a-select
       :value="dimension"
       size="small"
-      style="width: 70px"
+      class="dimension-select"
       @change="onDimensionChange"
     >
       <a-select-option v-for="opt in dimensionOptions" :key="opt.value" :value="opt.value">
@@ -108,11 +108,14 @@ function onDimensionChange(value: string) {
 
     <span class="current-period">{{ displayPeriod }}</span>
 
-    <a-button size="small" @click="next">
-      <RightOutlined />
-    </a-button>
+    <button type="button" class="nav-btn" @click="next">
+      <ChevronRight :size="16" />
+    </button>
 
-    <a-button size="small" @click="goToday">今天</a-button>
+    <button type="button" class="today-btn" @click="goToday">
+      <Calendar :size="14" />
+      <span>今天</span>
+    </button>
   </div>
 </template>
 
@@ -120,20 +123,75 @@ function onDimensionChange(value: string) {
 .date-navigator {
   display: flex;
   align-items: center;
-  gap: var(--space-sm);
-  padding: var(--space-sm) var(--space-md);
+  gap: 8px;
+  padding: 8px 12px;
   background: var(--color-bg-elevated);
-  border-radius: var(--sketch-radius, 14px 10px 16px 12px);
-  border: 2px solid var(--color-border, #f0ebe3);
-  box-shadow: var(--sketch-shadow, 2px 2px 0 rgba(255, 140, 66, 0.12));
-  font-family: var(--font-handwrite, 'ZCOOL KuaiLe', cursive);
+  border-radius: var(--sketch-radius);
+  border: 2px solid var(--color-border);
+  box-shadow: var(--sketch-shadow);
+  font-family: var(--font-handwrite);
+}
+
+.nav-btn {
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--sketch-radius-sm);
+  border: 1.5px solid var(--color-border);
+  background: var(--color-bg-warm);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-bounce);
+}
+
+.nav-btn:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  background: var(--color-primary-bg);
+  transform: scale(1.05);
+}
+
+.nav-btn:active {
+  transform: scale(0.95);
+}
+
+.dimension-select {
+  width: 64px !important;
 }
 
 .current-period {
-  font-size: var(--font-size-sm);
+  font-size: 14px;
   font-weight: 600;
   color: var(--color-text);
-  min-width: 120px;
+  min-width: 100px;
   text-align: center;
+}
+
+.today-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: var(--sketch-radius-sm);
+  border: 1.5px solid var(--color-border);
+  background: var(--color-bg-warm);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  font-family: var(--font-handwrite);
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-bounce);
+}
+
+.today-btn:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  background: var(--color-primary-bg);
+}
+
+.today-btn:active {
+  transform: scale(0.95);
 }
 </style>

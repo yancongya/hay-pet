@@ -95,27 +95,27 @@ export const MOCK_WEIGHTS: Record<string, Array<{
   images?: string[]
 }>> = {
   'pet-001': [
-    { id: 'w1', weight: 4.5, date: '2024-01-15T09:30:00', notes: '比上次重了', images: ['https://picsum.photos/seed/w1-1/400/300'] },
-    { id: 'w2', weight: 4.3, date: '2024-01-10T10:00:00' },
-    { id: 'w3', weight: 4.2, date: '2024-01-05T08:15:00' },
-    { id: 'w4', weight: 4.1, date: '2023-12-28T09:00:00' },
-    { id: 'w5', weight: 4.0, date: '2023-12-20T10:30:00' },
-    { id: 'w6', weight: 3.9, date: '2023-12-15T08:45:00' },
-    { id: 'w7', weight: 3.8, date: '2023-12-10T09:15:00' },
-    { id: 'w8', weight: 3.7, date: '2023-12-01T10:00:00' },
+    { id: 'w1', weight: 4.8, date: '2026-06-20T09:30:00', notes: '比上次重了', images: ['https://picsum.photos/seed/w1-1/400/300'] },
+    { id: 'w2', weight: 4.7, date: '2026-06-10T10:00:00' },
+    { id: 'w3', weight: 4.5, date: '2026-05-18T08:15:00' },
+    { id: 'w4', weight: 4.4, date: '2026-05-05T09:00:00' },
+    { id: 'w5', weight: 4.3, date: '2026-04-22T10:30:00' },
+    { id: 'w6', weight: 4.2, date: '2026-04-10T08:45:00' },
+    { id: 'w7', weight: 4.1, date: '2026-03-15T09:15:00' },
+    { id: 'w8', weight: 4.0, date: '2026-03-01T10:00:00' },
   ],
   'pet-002': [
-    { id: 'w1', weight: 28.5, date: '2024-01-15T08:00:00', notes: '需要减肥', images: ['https://picsum.photos/seed/w2-1/400/300'] },
-    { id: 'w2', weight: 28.2, date: '2024-01-10T08:30:00' },
-    { id: 'w3', weight: 27.8, date: '2024-01-05T09:00:00' },
-    { id: 'w4', weight: 27.5, date: '2023-12-28T08:15:00' },
-    { id: 'w5', weight: 27.2, date: '2023-12-20T09:00:00' },
+    { id: 'w1', weight: 29.0, date: '2026-06-18T08:00:00', notes: '需要减肥', images: ['https://picsum.photos/seed/w2-1/400/300'] },
+    { id: 'w2', weight: 28.8, date: '2026-06-05T08:30:00' },
+    { id: 'w3', weight: 28.5, date: '2026-05-20T09:00:00' },
+    { id: 'w4', weight: 28.2, date: '2026-05-08T08:15:00' },
+    { id: 'w5', weight: 27.8, date: '2026-04-25T09:00:00' },
   ],
   'pet-003': [
-    { id: 'w1', weight: 3.8, date: '2024-01-15T10:00:00' },
-    { id: 'w2', weight: 3.9, date: '2024-01-10T09:30:00', notes: '绝育后体重下降' },
-    { id: 'w3', weight: 4.1, date: '2024-01-05T08:00:00' },
-    { id: 'w4', weight: 4.0, date: '2023-12-28T09:00:00' },
+    { id: 'w1', weight: 3.9, date: '2026-06-22T10:00:00' },
+    { id: 'w2', weight: 4.0, date: '2026-06-08T09:30:00', notes: '绝育后体重回升' },
+    { id: 'w3', weight: 3.8, date: '2026-05-25T08:00:00' },
+    { id: 'w4', weight: 3.7, date: '2026-05-10T09:00:00' },
   ],
 }
 
@@ -131,21 +131,21 @@ export const MOCK_EVENTS: Record<string, Array<{
   images?: string[]
 }>> = {
   'pet-001': [
-    { id: 'e1', date: '2024-01-10T14:00:00', record_type: 'vaccination', description: '狂犬疫苗接种', next_due_date: '2025-01-10', notes: '在爱宠医院打的', images: ['https://picsum.photos/seed/e1-1/400/300'] },
-    { id: 'e2', date: '2024-01-05T10:00:00', record_type: 'checkup', description: '年度体检，一切正常' },
-    { id: 'e3', date: '2023-12-20T15:30:00', record_type: 'deworming', description: '体内驱虫', next_due_date: '2024-03-20' },
-    { id: 'e4', date: '2023-11-15T11:00:00', record_type: 'deworming', description: '体外驱虫', next_due_date: '2024-02-15' },
+    { id: 'e1', date: '2026-06-15T14:00:00', record_type: 'vaccination', description: '狂犬疫苗接种', next_due_date: '2027-06-15', notes: '在爱宠医院打的', images: ['https://picsum.photos/seed/e1-1/400/300'] },
+    { id: 'e2', date: '2026-06-05T10:00:00', record_type: 'checkup', description: '年度体检，一切正常' },
+    { id: 'e3', date: '2026-05-20T15:30:00', record_type: 'deworming', description: '体内驱虫', next_due_date: '2026-06-20' },
+    { id: 'e4', date: '2026-04-15T11:00:00', record_type: 'deworming', description: '体外驱虫', next_due_date: '2026-05-15' },
   ],
   'pet-002': [
-    { id: 'e1', date: '2024-01-12T09:00:00', record_type: 'vaccination', description: '细小病毒疫苗', images: ['https://picsum.photos/seed/e2-1/400/300'] },
-    { id: 'e2', date: '2024-01-08T14:30:00', record_type: 'checkup', description: '洗牙，发现轻微牙结石' },
-    { id: 'e3', date: '2023-12-25T10:00:00', record_type: 'illness', description: '轻微拉肚子，开了益生菌' },
-    { id: 'e4', date: '2023-12-10T11:00:00', record_type: 'deworming', description: '体内外驱虫' },
-    { id: 'e5', date: '2023-11-20T09:00:00', record_type: 'checkup', description: '常规体检' },
+    { id: 'e1', date: '2026-06-12T09:00:00', record_type: 'vaccination', description: '细小病毒疫苗', images: ['https://picsum.photos/seed/e2-1/400/300'] },
+    { id: 'e2', date: '2026-06-08T14:30:00', record_type: 'checkup', description: '洗牙，发现轻微牙结石' },
+    { id: 'e3', date: '2026-05-25T10:00:00', record_type: 'illness', description: '轻微拉肚子，开了益生菌' },
+    { id: 'e4', date: '2026-05-10T11:00:00', record_type: 'deworming', description: '体内外驱虫' },
+    { id: 'e5', date: '2026-04-20T09:00:00', record_type: 'checkup', description: '常规体检' },
   ],
   'pet-003': [
-    { id: 'e1', date: '2024-01-15T10:00:00', record_type: 'surgery', description: '绝育手术', next_due_date: '2024-01-30', notes: '手术很成功', images: ['https://picsum.photos/seed/e3-1/400/300', 'https://picsum.photos/seed/e3-2/400/300'] },
-    { id: 'e2', date: '2024-01-05T09:00:00', record_type: 'checkup', description: '术前检查' },
+    { id: 'e1', date: '2026-06-18T10:00:00', record_type: 'surgery', description: '绝育手术', next_due_date: '2026-07-02', notes: '手术很成功', images: ['https://picsum.photos/seed/e3-1/400/300', 'https://picsum.photos/seed/e3-2/400/300'] },
+    { id: 'e2', date: '2026-06-01T09:00:00', record_type: 'checkup', description: '术前检查' },
   ],
 }
 
@@ -161,24 +161,24 @@ export const MOCK_EXPENSES: Record<string, Array<{
   images?: string[]
 }>> = {
   'pet-001': [
-    { id: 'x1', category: 'medical', amount: 280, date: '2024-01-10T14:30:00', description: '疫苗接种', notes: '狂犬疫苗+猫三联', images: ['https://picsum.photos/seed/x1-1/400/300'] },
-    { id: 'x2', category: 'food', amount: 150, date: '2024-01-05T10:00:00', description: '猫粮' },
-    { id: 'x3', category: 'grooming', amount: 80, date: '2023-12-28T15:00:00', description: '洗澡' },
-    { id: 'x4', category: 'toys', amount: 45, date: '2023-12-20T11:00:00', description: '逗猫棒' },
-    { id: 'x5', category: 'medical', amount: 120, date: '2023-12-15T09:00:00', description: '驱虫药' },
+    { id: 'x1', category: 'medical', amount: 280, date: '2026-06-15T14:30:00', description: '疫苗接种', notes: '狂犬疫苗+猫三联', images: ['https://picsum.photos/seed/x1-1/400/300'] },
+    { id: 'x2', category: 'food', amount: 150, date: '2026-06-05T10:00:00', description: '猫粮' },
+    { id: 'x3', category: 'grooming', amount: 80, date: '2026-05-22T15:00:00', description: '洗澡' },
+    { id: 'x4', category: 'toys', amount: 45, date: '2026-05-10T11:00:00', description: '逗猫棒' },
+    { id: 'x5', category: 'medical', amount: 120, date: '2026-04-18T09:00:00', description: '驱虫药' },
   ],
   'pet-002': [
-    { id: 'x1', category: 'medical', amount: 500, date: '2024-01-12T10:00:00', description: '洗牙', notes: '全麻洗牙', images: ['https://picsum.photos/seed/x2-1/400/300'] },
-    { id: 'x2', category: 'food', amount: 280, date: '2024-01-08T09:00:00', description: '狗粮' },
-    { id: 'x3', category: 'grooming', amount: 120, date: '2024-01-05T14:00:00', description: '修毛' },
-    { id: 'x4', category: 'toys', amount: 65, date: '2023-12-25T11:00:00', description: '飞盘' },
-    { id: 'x5', category: 'medical', amount: 180, date: '2023-12-20T10:00:00', description: '益生菌' },
-    { id: 'x6', category: 'supplies', amount: 95, date: '2023-12-15T09:30:00', description: '牵引绳' },
+    { id: 'x1', category: 'medical', amount: 500, date: '2026-06-12T10:00:00', description: '洗牙', notes: '全麻洗牙', images: ['https://picsum.photos/seed/x2-1/400/300'] },
+    { id: 'x2', category: 'food', amount: 280, date: '2026-06-08T09:00:00', description: '狗粮' },
+    { id: 'x3', category: 'grooming', amount: 120, date: '2026-05-28T14:00:00', description: '修毛' },
+    { id: 'x4', category: 'toys', amount: 65, date: '2026-05-15T11:00:00', description: '飞盘' },
+    { id: 'x5', category: 'medical', amount: 180, date: '2026-04-25T10:00:00', description: '益生菌' },
+    { id: 'x6', category: 'supplies', amount: 95, date: '2026-04-12T09:30:00', description: '牵引绳' },
   ],
   'pet-003': [
-    { id: 'x1', category: 'medical', amount: 800, date: '2024-01-15T10:30:00', description: '绝育手术', notes: '含术前检查+术后药物', images: ['https://picsum.photos/seed/x3-1/400/300'] },
-    { id: 'x2', category: 'food', amount: 120, date: '2024-01-10T09:00:00', description: '猫粮' },
-    { id: 'x3', category: 'medical', amount: 200, date: '2024-01-05T08:30:00', description: '术前检查' },
+    { id: 'x1', category: 'medical', amount: 800, date: '2026-06-18T10:30:00', description: '绝育手术', notes: '含术前检查+术后药物', images: ['https://picsum.photos/seed/x3-1/400/300'] },
+    { id: 'x2', category: 'food', amount: 120, date: '2026-06-02T09:00:00', description: '猫粮' },
+    { id: 'x3', category: 'medical', amount: 200, date: '2026-05-20T08:30:00', description: '术前检查' },
   ],
 }
 
