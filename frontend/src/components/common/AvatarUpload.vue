@@ -112,11 +112,6 @@ function onCropImgLoad(e: Event) {
   cropImg.value = e.target as HTMLImageElement
 }
 
-function reselectImage() {
-  showCropPanel.value = false
-  fileInputRef.value?.click()
-}
-
 function onCropWheel(e: WheelEvent) {
   e.preventDefault()
   const delta = e.deltaY > 0 ? -5 : 5
