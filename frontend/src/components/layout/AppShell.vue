@@ -58,7 +58,7 @@ onUnmounted(() => {
 @media (max-width: 768px) {
   .main-content {
     padding: 16px;
-    padding-bottom: calc(80px + env(safe-area-inset-bottom));
+    padding-bottom: calc(90px + env(safe-area-inset-bottom));
   }
 }
 

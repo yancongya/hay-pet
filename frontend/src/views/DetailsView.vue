@@ -10,13 +10,13 @@ import {
   Scale,
   DollarSign,
   ClipboardList,
-  Plus,
   Calendar,
   PawPrint,
 } from 'lucide-vue-next'
 import RecordList from '@/components/common/RecordList.vue'
 import RecordRow from '@/components/common/RecordRow.vue'
 import RecordForm from '@/components/record/RecordForm.vue'
+import { useRecordForm } from '@/composables/useRecordForm'
 import { Modal, message } from 'ant-design-vue'
 
 const petStore = usePetStore()
@@ -24,32 +24,14 @@ const weightStore = useWeightStore()
 const expensesStore = useExpensesStore()
 const eventsStore = useEventsStore()
 
-// RecordForm 状态
-const formOpen = ref(false)
-const formDefaultType = ref<'weight' | 'expense' | 'event'>('weight')
-const editRecord = ref<any>(null)
-const editType = ref<'weight' | 'expense' | 'event'>('weight')
+// RecordForm 全局状态
+const { isOpen: formOpen, editRecord, editType, defaultType: formDefaultType, openEdit, closeForm } = useRecordForm()
 
 // 类型筛选
 const selectedType = ref<string | null>(null)
 
 function toggleType(type: string) {
   selectedType.value = selectedType.value === type ? null : type
-}
-
-// 打开新增表单
-function openAddForm(type: 'weight' | 'expense' | 'event') {
-  editRecord.value = null
-  editType.value = type
-  formDefaultType.value = type
-  formOpen.value = true
-}
-
-// 打开编辑表单
-function openEditForm(record: any, type: 'weight' | 'expense' | 'event') {
-  editRecord.value = record
-  editType.value = type
-  formOpen.value = true
 }
 
 // 删除记录
@@ -214,27 +196,6 @@ const stats = computed(() => [
             <span class="filter-label">{{ stat.label }}</span>
           </div>
         </div>
-        <a-dropdown>
-          <a-button type="primary" class="add-btn">
-            <Plus :size="20" :stroke-width="2.5" />
-          </a-button>
-          <template #overlay>
-            <a-menu @click="({ key }) => openAddForm(key as any)">
-              <a-menu-item key="weight">
-                <Scale :size="16" />
-                <span style="margin-left: 8px">记录体重</span>
-              </a-menu-item>
-              <a-menu-item key="expense">
-                <DollarSign :size="16" />
-                <span style="margin-left: 8px">记录花费</span>
-              </a-menu-item>
-              <a-menu-item key="event">
-                <ClipboardList :size="16" />
-                <span style="margin-left: 8px">记录事件</span>
-              </a-menu-item>
-            </a-menu>
-          </template>
-        </a-dropdown>
       </div>
     </div>
 
@@ -254,7 +215,7 @@ const stats = computed(() => [
             :title="record.title"
             :subtitle="record.subtitle"
             :value="record.value"
-            @edit="openEditForm(record.raw, record.type)"
+            @edit="openEdit(record.raw, record.type)"
             @delete="handleDelete(record.raw, record.type)"
           />
         </RecordList>
@@ -265,7 +226,7 @@ const stats = computed(() => [
           <PawPrint :size="64" :stroke-width="1.5" class="empty-icon" />
         </div>
         <p class="empty-text">暂无记录</p>
-        <p class="empty-hint">点击上方 + 按钮添加第一条记录</p>
+        <p class="empty-hint">点击底部「记录」按钮添加第一条记录</p>
       </div>
     </div>
 
@@ -275,7 +236,7 @@ const stats = computed(() => [
       :edit-record="editRecord"
       :edit-type="editType"
       :default-type="formDefaultType"
-      @saved="formOpen = false"
+      @saved="closeForm"
     />
   </div>
 </template>

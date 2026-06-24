@@ -110,6 +110,11 @@ function navigateTo(path: string) {
         </a-dropdown>
       </div>
 
+      <!-- 移动端设置按钮 -->
+      <button class="settings-btn mobile-settings" @click="router.push('/settings')">
+        <Settings :size="20" />
+      </button>
+
       <!-- 桌面端设置按钮 -->
       <a-button type="text" class="settings-btn desktop-settings" @click="router.push('/settings')">
         <template #icon><Settings :size="22" /></template>
@@ -259,6 +264,9 @@ function navigateTo(path: string) {
   transition: all var(--duration-fast, 0.2s) var(--ease-bounce, cubic-bezier(0.68, -0.55, 0.265, 1.55));
   border: 2px solid var(--color-border, #f0ebe3);
   flex-shrink: 0;
+  background: none;
+  cursor: pointer;
+  color: var(--color-text-secondary, #636e72);
 }
 
 .settings-btn:hover {
@@ -266,6 +274,10 @@ function navigateTo(path: string) {
   transform: rotate(90deg) scale(1.05);
   color: var(--color-primary, #ff8c42);
   border-color: var(--color-primary, #ff8c42);
+}
+
+.mobile-settings {
+  display: none;
 }
 
 /* 响应式 */
@@ -280,6 +292,11 @@ function navigateTo(path: string) {
 
   .desktop-settings {
     display: none;
+  }
+
+  .mobile-settings {
+    display: flex;
+    margin-left: 8px;
   }
 
   .logo-text {
