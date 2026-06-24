@@ -133,14 +133,14 @@ function setCurrentSelection(value: string) {
 // 自定义分类弹窗
 const showCustomCatModal = ref(false)
 const customCatName = ref('')
-const customCatColor = ref('#6b7280')
 
-const customCatColors = ['#f59e0b', '#ef4444', '#8b5cf6', '#10b981', '#3b82f6', '#ec4899', '#6b7280', '#f97316']
+const autoColors = ['#f59e0b', '#ef4444', '#8b5cf6', '#10b981', '#3b82f6', '#ec4899', '#f97316', '#06b6d4', '#84cc16', '#636e72']
 
 function addCustomCategory() {
   if (!customCatName.value.trim()) { message.warning('请输入分类名称'); return }
   const value = 'custom_' + Date.now()
-  const newCat = { value, label: customCatName.value.trim(), color: customCatColor.value }
+  const colorIndex = (customExpenseCats.value.length + customEventTypes.value.length) % autoColors.length
+  const newCat = { value, label: customCatName.value.trim(), color: autoColors[colorIndex] }
   if (activeType.value === 'expense') {
     customExpenseCats.value.push(newCat)
     saveCustomCategories(CUSTOM_EXPENSE_KEY, customExpenseCats.value)
@@ -358,13 +358,7 @@ function handleCancel() { emit('update:open', false) }
           <div class="tx-body">
             <div class="tx-section">
               <label class="tx-label">分类名称</label>
-              <a-input v-model:value="customCatName" placeholder="输入分类名称" class="tx-input" :maxlength="10" />
-            </div>
-            <div class="tx-section">
-              <label class="tx-label">颜色</label>
-              <div class="color-picker">
-                <button v-for="c in customCatColors" :key="c" type="button" class="color-dot" :class="{ active: customCatColor === c }" :style="{ background: c }" @click="customCatColor = c" />
-              </div>
+              <a-input v-model:value="customCatName" placeholder="输入分类名称" class="tx-input" :maxlength="10" @press-enter="addCustomCategory" />
             </div>
           </div>
           <div class="tx-footer">
@@ -405,13 +399,18 @@ function handleCancel() { emit('update:open', false) }
 .tx-section-label { font-size: 12px; font-weight: 600; color: var(--color-text-secondary); text-transform: uppercase; letter-spacing: 0.05em; }
 .tx-info-chip { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 10px; background: var(--color-bg); border: 1px solid var(--color-border); font-size: 12px; color: var(--color-text-secondary); width: fit-content; }
 
+/* Fix icon stretching from global button min-height */
+.tx-tab, .tx-cat, .tx-close, .tx-unit-btn, .tx-btn, .tx-cat-add {
+  min-height: auto !important;
+}
+
 /* Category Grid */
 .tx-cat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 @media (min-width: 480px) { .tx-cat-grid { grid-template-columns: repeat(4, 1fr); } }
 
 .tx-cat { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 8px 2px; border-radius: 12px; border: none; background: transparent; cursor: pointer; transition: all 0.15s; }
 .tx-cat:hover { background: var(--color-bg); }
-.tx-cat-icon { width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--color-bg); color: var(--color-text-secondary); transition: all 0.2s; }
+.tx-cat-icon { width: 52px; height: 52px; min-height: 52px !important; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--color-bg); color: var(--color-text-secondary); transition: all 0.2s; flex-shrink: 0; }
 .tx-cat-text { font-size: 11px; font-weight: 600; color: var(--color-text-secondary); transition: color 0.15s; }
 .tx-cat.selected .tx-cat-text { color: var(--color-text); }
 .tx-cat-add .tx-cat-icon-add { border: 2px dashed var(--color-border); background: transparent; color: var(--color-text-tertiary); }
@@ -422,12 +421,6 @@ function handleCancel() { emit('update:open', false) }
 .tx-textarea { height: auto; }
 :deep(.tx-input.ant-input), :deep(.tx-input textarea) { border-radius: 10px; border: 1.5px solid var(--color-border); font-family: var(--font-handwrite); }
 :deep(.tx-input:focus) { border-color: var(--color-primary); }
-
-/* Color picker */
-.color-picker { display: flex; gap: 8px; flex-wrap: wrap; }
-.color-dot { width: 28px; height: 28px; border-radius: 50%; border: 3px solid transparent; cursor: pointer; transition: all 0.15s; }
-.color-dot.active { border-color: var(--color-text); transform: scale(1.15); }
-.color-dot:hover { transform: scale(1.1); }
 
 .tx-footer { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 20px; border-top: 1px solid var(--color-border); flex-shrink: 0; }
 .tx-btn { padding: 8px 20px; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.15s; border: 1.5px solid var(--color-border); font-family: var(--font-handwrite); }
