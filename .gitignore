@@ -41,3 +41,6 @@ todo.md
 .env
 .env.local
 .env.*.local
+*.md.bak
+*冲刺副本*
+*BG-*
