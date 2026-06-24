@@ -71,7 +71,7 @@
 
 ---
 
-## Phase 4: 核心页面升级 🔄 进行中
+## Phase 4: 核心页面升级 🔄 大部分完成
 
 **目标:** 统一记录表单 + 图片同步相册 + 通用 Store 接口
 
@@ -80,53 +80,54 @@
 - BeeCount Mobile: TabBar 类型切换 + CategorySelector
 - 旧版 Hay!Pet: 体重/花费/事件三个独立表单（需合并）
 
-### 计划
+### 完成情况
 
-#### 4.1 数据模型扩展 (0.5天)
-- [ ] WeightRecord 增加 images 字段
-- [ ] ExpenseRecord 增加 images 字段
-- [ ] EventRecord 增加 images 字段
-- [ ] Photo 增加 source ('manual' | 'record') + record_id + record_type 字段
-- [ ] 更新 MOCK 数据
+#### 4.1 数据模型扩展 ✅
+- [x] WeightRecord 增加 images 字段
+- [x] ExpenseRecord 增加 images 字段
+- [x] EventRecord 增加 images 字段
+- [x] Photo 增加 source ('manual' | 'record') + record_id + record_type 字段
+- [x] 更新 MOCK 数据
 
-#### 4.2 通用 Store Composable (1天)
-- [ ] 创建 composables/useRecordStore.ts
-- [ ] 通用接口: addRecord / updateRecord / deleteRecord / currentRecords
-- [ ] 重构 stores/weight.ts 使用通用模式
-- [ ] 重构 stores/expenses.ts 使用通用模式
-- [ ] 重构 stores/events.ts 使用通用模式
+#### 4.2 通用 Store Composable ✅
+- [x] 创建 composables/useRecordStore.ts
+- [x] 通用接口: addRecord / updateRecord / deleteRecord / currentRecords
+- [x] 重构 stores/weight.ts 使用通用模式
+- [x] 重构 stores/expenses.ts 使用通用模式
+- [x] 重构 stores/events.ts 使用通用模式
+- [x] 重构 stores/reminders.ts 使用通用模式
 
-#### 4.3 RecordForm 组件 (2天)
-- [ ] components/record/RecordForm.vue - 统一记录表单
+#### 4.3 RecordForm 组件 ✅
+- [x] components/record/RecordForm.vue - 统一记录表单
   - TabBar 切换类型: [⚖️ 体重] [💰 花费] [📋 事件]
   - 公共字段: 日期时间、备注、图片
   - 体重专有: 体重值 + 单位
   - 花费专有: 金额 + 分类
   - 事件专有: 事件类型 + 下次日期
   - 编辑模式: 填充已有数据
-- [ ] components/record/ImageUpload.vue - 图片选择/预览/删除
+- [x] components/record/ImageUpload.vue - 图片选择/预览/删除
 
-#### 4.4 图片同步相册 (0.5天)
-- [ ] stores/photos.ts 增加 addPhoto / syncFromRecord 方法
-- [ ] RecordForm 保存时自动同步图片到相册
+#### 4.4 图片同步相册 ✅
+- [x] stores/photos.ts 增加 syncFromRecord 方法
+- [ ] RecordForm 保存时自动同步图片到相册 (待测试验证)
 - [ ] 相册合并展示 manual + record 两种来源
 
-#### 4.5 DetailsView 升级 (1天)
-- [ ] 接入 RecordForm 组件
-- [ ] "+ 记录" 按钮打开 RecordForm
-- [ ] 点击记录行打开 RecordForm 编辑模式
-- [ ] 删除记录功能
+#### 4.5 DetailsView 升级 ✅
+- [x] 接入 RecordForm 组件
+- [x] "+ 记录" 按钮打开 RecordForm
+- [x] 点击记录行打开 RecordForm 编辑模式
+- [x] 删除记录功能
 
-#### 4.6 其他页面升级 (2-3天)
+#### 4.6 其他页面升级 ⏳ 待执行
 - [ ] RemindersView - 统计卡片 + 分组 + 添加表单
 - [ ] PhotosView - 统计卡片 + 3种视图 + 上传
 - [ ] InsightsView - 数据表格 + 优化图表
 
 ### 成功标准
-- [ ] RecordForm 三种类型切换正常
-- [ ] 添加/编辑/删除记录正常
-- [ ] 图片附件自动同步到相册
-- [ ] 通用 Store 接口可复用
+- [x] RecordForm 三种类型切换正常
+- [x] 添加/编辑/删除记录正常
+- [ ] 图片附件自动同步到相册 (待测试)
+- [x] 通用 Store 接口可复用
 
 ---
 
