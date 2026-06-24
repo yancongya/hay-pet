@@ -38,6 +38,11 @@ const tags = ref<string[]>([])
 const showTagInput = ref(false)
 const newTagValue = ref('')
 
+const tagColors = [
+  '#ff8c42', '#10b981', '#3b82f6', '#8b5cf6', '#f59e0b',
+  '#ec4899', '#14b8a6', '#6366f1', '#ef4444', '#06b6d4',
+]
+
 // 宠物类型选项
 const petTypes = [
   { value: 'cat', label: '猫', emoji: '🐱' },
@@ -308,15 +313,16 @@ function saveHealth() {
     <a-card title="标签" class="section-card">
       <div class="tags-section">
         <div class="tags-list">
-          <a-tag
-            v-for="tag in tags"
+          <span
+            v-for="(tag, i) in tags"
             :key="tag"
-            closable
-            color="blue"
-            @close="removeTag(tag)"
+            class="tag-item"
+            :style="{ '--tag-color': tagColors[i % tagColors.length] }"
+            @click="removeTag(tag)"
           >
             {{ tag }}
-          </a-tag>
+            <span class="tag-close">&times;</span>
+          </span>
           <div v-if="showTagInput" class="tag-input-wrapper">
             <a-input
               v-model:value="newTagValue"
@@ -327,9 +333,9 @@ function saveHealth() {
               style="width: 100px"
             />
           </div>
-          <a-tag v-else class="add-tag" @click="showTagInput = true">
-            <Plus :size="14" /> 添加标签
-          </a-tag>
+          <span v-else class="tag-item tag-add" @click="showTagInput = true">
+            <Plus :size="12" /> 添加标签
+          </span>
         </div>
       </div>
     </a-card>
@@ -568,17 +574,62 @@ function saveHealth() {
 .tags-list {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-sm);
+  gap: 8px;
   align-items: center;
+}
+
+.tag-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--tag-color, #ff8c42);
+  background: color-mix(in srgb, var(--tag-color, #ff8c42) 10%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--tag-color, #ff8c42) 30%, transparent);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.tag-item:hover {
+  background: color-mix(in srgb, var(--tag-color, #ff8c42) 20%, transparent);
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--tag-color, #ff8c42) 20%, transparent);
+}
+
+.tag-item:active {
+  transform: scale(0.95);
+}
+
+.tag-close {
+  font-size: 14px;
+  line-height: 1;
+  opacity: 0.5;
+  transition: opacity 0.2s;
+}
+
+.tag-item:hover .tag-close {
+  opacity: 1;
+}
+
+.tag-add {
+  color: var(--color-text-tertiary, #b2bec3);
+  background: var(--color-bg-warm, #fff8f0);
+  border: 1.5px dashed var(--color-border, #f0ebe3);
+}
+
+.tag-add:hover {
+  color: var(--color-primary, #ff8c42);
+  border-color: var(--color-primary, #ff8c42);
+  background: var(--color-primary-bg, #fff5eb);
+  box-shadow: none;
 }
 
 .tag-input-wrapper {
   display: inline-flex;
-}
-
-.add-tag {
-  cursor: pointer;
-  border-style: dashed;
 }
 
 /* 空状态 */
