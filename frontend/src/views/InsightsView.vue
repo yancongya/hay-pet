@@ -136,7 +136,8 @@ const monthlyTrendData = computed(() => {
 // === Year heatmap ===
 const yearHeatmapData = computed(() => {
   const map: Record<string, number> = {}
-  [...weightStore.sortedRecords.value, ...expensesStore.sortedRecords.value, ...eventsStore.sortedRecords.value].forEach(r => {
+  const allRecords = weightStore.sortedRecords.value.concat(expensesStore.sortedRecords.value, eventsStore.sortedRecords.value)
+  allRecords.forEach(r => {
     const k = r.date.slice(0, 7); map[k] = (map[k] || 0) + 1
   })
   return map
