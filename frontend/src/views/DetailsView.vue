@@ -18,6 +18,10 @@ import {
   ChevronRight,
   Search,
   X,
+  CalendarCheck,
+  Clock,
+  Eye,
+  EyeOff,
 } from 'lucide-vue-next'
 import RecordList from '@/components/common/RecordList.vue'
 import RecordRow from '@/components/common/RecordRow.vue'
@@ -42,6 +46,9 @@ const selectedType = ref<string | null>((route.query.type as string) || null)
 const searchQuery = ref('')
 const showSearch = ref(false)
 let searchTimer: ReturnType<typeof setTimeout> | null = null
+
+// 系统日志开关
+const showSystemLogs = ref(false)
 
 function onSearchInput(value: string) {
   if (searchTimer) clearTimeout(searchTimer)
@@ -158,6 +165,29 @@ function handleDelete(record: any, type: 'weight' | 'expense' | 'event') {
   })
 }
 
+// 打卡确认
+function confirmCheckin(task: any) {
+  const countdown = eventsStore.getCountdown(task)
+  const countdownText = countdown < 0
+    ? t('record.task.overdue', { days: Math.abs(countdown) })
+    : countdown === 0
+      ? t('record.task.today')
+      : t('record.task.upcoming', { days: countdown })
+
+  Modal.confirm({
+    title: `${task.description}`,
+    content: `${countdownText} | ${t('record.task.intervalHint', { interval: task.recurrence_interval || 1, unit: task.recurrence_type === 'daily' ? '天' : task.recurrence_type === 'weekly' ? '周' : task.recurrence_type === 'monthly' ? '月' : '年' })}`,
+    okText: '打卡',
+    cancelText: t('common.action.cancel'),
+    async onOk() {
+      const success = await eventsStore.completeCheckin(task.id)
+      if (success) {
+        message.success('打卡成功')
+      }
+    },
+  })
+}
+
 // 统一记录列表
 interface UnifiedRecord {
   id: string
@@ -249,8 +279,10 @@ const allRecords = computed<UnifiedRecord[]>(() => {
     })
   })
 
-  // 事件记录
+  // 事件记录（排除打卡任务，根据开关决定是否显示系统日志）
   eventsStore.sortedRecords.value.forEach(e => {
+    if (e.event_category === 'checkin_task') return
+    if (e.event_category === 'system' && !showSystemLogs.value) return
     records.push({
       id: e.id,
       type: 'event',
@@ -259,7 +291,7 @@ const allRecords = computed<UnifiedRecord[]>(() => {
       subtitle: getEventLabel(e.record_type),
       value: '',
       icon: ClipboardList,
-      iconColor: '#3b82f6',
+      iconColor: e.event_category === 'system' ? '#636e72' : '#3b82f6',
       raw: e,
       images: e.images || [],
     })
@@ -423,6 +455,44 @@ const stats = computed(() => {
             <span class="filter-count">{{ stat.value }}</span>
             <span class="filter-label">{{ stat.label }}</span>
           </div>
+        </div>
+      </div>
+
+      <!-- 系统日志开关 (事件 tab 选中时显示) -->
+      <div v-if="selectedType === 'event'" class="log-toggle-row">
+        <button type="button" class="log-toggle-btn" @click="showSystemLogs = !showSystemLogs">
+          <component :is="showSystemLogs ? Eye : EyeOff" :size="14" />
+          <span>{{ showSystemLogs ? '隐藏日志' : '显示日志' }}</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 待办任务区域 (仅事件 tab 显示) -->
+    <div v-if="selectedType === 'event' && eventsStore.pendingTasks.value.length > 0" class="pending-tasks-section">
+      <div class="section-header">
+        <CalendarCheck :size="16" />
+        <span>待办任务</span>
+        <span class="task-count">{{ eventsStore.pendingTasks.value.length }}</span>
+      </div>
+      <div class="task-list">
+        <div
+          v-for="task in eventsStore.pendingTasks.value"
+          :key="task.id"
+          class="task-item"
+        >
+          <div class="task-info">
+            <span class="task-name">{{ task.description }}</span>
+            <span class="task-meta">
+              <Clock :size="12" />
+              <span :class="eventsStore.getCountdown(task) < 0 ? 'overdue' : eventsStore.getCountdown(task) === 0 ? 'today' : ''">
+                {{ eventsStore.getCountdown(task) < 0 ? `过期${Math.abs(eventsStore.getCountdown(task))}天` : eventsStore.getCountdown(task) === 0 ? '今天到期' : `${eventsStore.getCountdown(task)}天后` }}
+              </span>
+            </span>
+          </div>
+          <button type="button" class="checkin-btn" @click="confirmCheckin(task)">
+            <CalendarCheck :size="14" />
+            打卡
+          </button>
         </div>
       </div>
     </div>
@@ -830,5 +900,116 @@ const stats = computed(() => {
   font-size: 12px;
   color: var(--color-text-tertiary);
   font-family: var(--font-handwrite);
+}
+
+/* 系统日志开关 */
+.log-toggle-row {
+  display: flex;
+  justify-content: flex-end;
+}
+.log-toggle-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: var(--sketch-radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-elevated);
+  color: var(--color-text-tertiary);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+  font-family: var(--font-handwrite);
+}
+.log-toggle-btn:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+/* 待办任务区域 */
+.pending-tasks-section {
+  margin: 0 0 16px 0;
+  padding: 12px 16px;
+  background: var(--color-bg-elevated);
+  border-radius: var(--sketch-radius);
+  border: 1.5px solid var(--color-border);
+}
+.section-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-text);
+  margin-bottom: 10px;
+}
+.task-count {
+  background: var(--color-primary);
+  color: white;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 10px;
+  margin-left: auto;
+}
+.task-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.task-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--color-bg);
+  border-radius: var(--sketch-radius-sm);
+  border: 1px solid var(--color-border);
+}
+.task-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.task-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.task-meta {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--color-text-tertiary);
+}
+.task-meta .overdue { color: var(--color-error, #ef4444); font-weight: 600; }
+.task-meta .today { color: var(--color-primary); font-weight: 600; }
+.checkin-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 14px;
+  border-radius: var(--sketch-radius-sm);
+  border: 1.5px solid var(--color-primary);
+  background: var(--color-primary);
+  color: white;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s;
+  white-space: nowrap;
+  font-family: var(--font-handwrite);
+  min-height: auto !important;
+}
+.checkin-btn:hover {
+  opacity: 0.9;
+  transform: translateY(-1px);
 }
 </style>
