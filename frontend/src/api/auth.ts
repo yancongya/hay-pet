@@ -1,20 +1,27 @@
 import client from './client'
 
 export interface LoginRequest {
-  email: string
+  username: string
   password: string
 }
 
 export interface RegisterRequest {
+  username: string
   email: string
   password: string
-  display_name?: string
 }
 
 export interface TokenResponse {
   access_token: string
-  refresh_token: string
-  token_type: string
+  token_type?: string
+}
+
+export interface UserResponse {
+  id: string
+  username: string
+  email: string
+  is_active: boolean
+  created_at: string
 }
 
 export const authApi = {
@@ -26,11 +33,7 @@ export const authApi = {
     return client.post('/auth/register', data)
   },
 
-  refresh(refreshToken: string): Promise<TokenResponse> {
-    return client.post('/auth/refresh', { refresh_token: refreshToken })
-  },
-
-  logout() {
-    return client.post('/auth/logout')
+  getMe(): Promise<UserResponse> {
+    return client.get('/auth/me')
   },
 }

@@ -1,29 +1,50 @@
 import axios from 'axios'
 
+// Demo 模式检测
+export function isDemoMode(): boolean {
+  const token = localStorage.getItem('access_token')
+  return !token || token === 'demo-token' || token.startsWith('dev-mock-')
+}
+
+// API 基础 URL（可通过环境变量配置）
+const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api/v1'
+
 const client = axios.create({
-  baseURL: '/api/v1',
+  baseURL: API_BASE,
   timeout: 10000,
   headers: {
     'Content-Type': 'application/json',
   },
 })
 
-// 请求拦截器
+// 请求拦截器：自动附加 token
 client.interceptors.request.use(
   (config) => {
+    // Demo 模式下跳过 API 调用
+    if (isDemoMode()) {
+      return Promise.reject(new Error('DEMO_MODE_SKIP'))
+    }
+
     const token = localStorage.getItem('access_token')
     if (token) {
       config.headers.Authorization = `Bearer ${token}`
     }
     return config
   },
-  (error) => Promise.reject(error)
+  (error) => Promise.reject(error),
 )
 
-// 响应拦截器
+// 响应拦截器：处理 401 + token 刷新
+let refreshPromise: Promise<string> | null = null
+
 client.interceptors.response.use(
   (response) => response.data,
   async (error) => {
+    // Demo 模式跳过
+    if (error.message === 'DEMO_MODE_SKIP') {
+      return Promise.reject(error)
+    }
+
     const originalRequest = error.config
 
     if (error.response?.status === 401 && !originalRequest._retry) {
@@ -32,11 +53,20 @@ client.interceptors.response.use(
 
       if (refreshToken) {
         try {
-          const { data } = await axios.post('/api/v1/auth/refresh', {
-            refresh_token: refreshToken,
-          })
-          localStorage.setItem('access_token', data.access_token)
-          originalRequest.headers.Authorization = `Bearer ${data.access_token}`
+          // Single-flight pattern: 并发请求共享同一个刷新
+          if (!refreshPromise) {
+            refreshPromise = axios.post(`${API_BASE}/auth/refresh`, {
+              refresh_token: refreshToken,
+            }).then(({ data }) => {
+              localStorage.setItem('access_token', data.access_token)
+              return data.access_token
+            }).finally(() => {
+              refreshPromise = null
+            })
+          }
+
+          const freshToken = await refreshPromise
+          originalRequest.headers.Authorization = `Bearer ${freshToken}`
           return client.request(originalRequest)
         } catch {
           localStorage.removeItem('access_token')
@@ -48,7 +78,7 @@ client.interceptors.response.use(
       }
     }
     return Promise.reject(error)
-  }
+  },
 )
 
 export default client
