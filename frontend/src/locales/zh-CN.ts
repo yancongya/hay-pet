@@ -228,6 +228,7 @@ export default {
       testText: '测试文本',
       testVision: '测试视觉',
       noKey: '未配置',
+      deleteProviderConfirm: '确定要删除此服务商吗？',
     },
 
     // 数据管理

@@ -5,13 +5,13 @@ import { useSettingsStore } from '@/stores/settings'
 import { useAuthStore } from '@/stores/auth'
 import { usePetStore } from '@/stores/pet'
 import { useEventsStore } from '@/stores/events'
-import { useAISettingsStore, type AIProviderType } from '@/stores/aiSettings'
+import { useAISettingsStore } from '@/stores/aiSettings'
 import { useRouter } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'
 import {
   LogOut, Plus, Trash2, Mars, Venus, ChevronRight, Camera, Film,
-  Settings, Palette, Bot, Key, Zap, Download, Upload, Trash,
-  CheckCircle, XCircle, Loader2, Edit3, Server,
+  Settings, Palette, Bot, Zap, Download, Upload, Trash,
+  CheckCircle, XCircle, Edit3, Server,
 } from 'lucide-vue-next'
 
 const { t } = useI18n()
@@ -24,6 +24,20 @@ const router = useRouter()
 
 // AI 编辑状态
 const editingProvider = ref<string | null>(null)
+
+function handleDeleteProvider(id: string) {
+  Modal.confirm({
+    title: t('common.modal.confirmDelete'),
+    content: t('settings.ai.deleteProviderConfirm'),
+    okText: t('common.action.delete'),
+    okType: 'danger',
+    cancelText: t('common.action.cancel'),
+    onOk() {
+      aiStore.removeProvider(id)
+      message.success(t('common.success.deleted'))
+    },
+  })
+}
 
 // 记录设置变更事件
 async function logSettingChange(field: string, oldValue: any, newValue: any) {
