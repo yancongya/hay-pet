@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { type Component } from 'vue'
+import { useRouter } from 'vue-router'
 import { ArrowUp, ArrowDown } from 'lucide-vue-next'
 
 interface Props {
@@ -10,6 +11,7 @@ interface Props {
   changeUp?: boolean
   color?: string
   path?: string
+  query?: Record<string, string>
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -20,9 +22,11 @@ const emit = defineEmits<{
   click: []
 }>()
 
+const router = useRouter()
+
 function handleClick() {
   if (props.path) {
-    window.location.hash = props.path
+    router.push({ path: props.path, query: props.query })
   }
   emit('click')
 }

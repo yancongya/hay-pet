@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
 import { usePetStore } from '@/stores/pet'
 import { useWeightStore } from '@/stores/weight'
 import { useExpensesStore } from '@/stores/expenses'
@@ -25,6 +26,7 @@ import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { Modal, message } from 'ant-design-vue'
 
 const { t } = useI18n()
+const route = useRoute()
 const petStore = usePetStore()
 const weightStore = useWeightStore()
 const expensesStore = useExpensesStore()
@@ -33,8 +35,8 @@ const eventsStore = useEventsStore()
 // RecordForm 全局状态
 const { isOpen: formOpen, editRecord, editType, defaultType: formDefaultType, openEdit, closeForm } = useRecordForm()
 
-// 类型筛选
-const selectedType = ref<string | null>(null)
+// 类型筛选 - 从路由 query 初始化
+const selectedType = ref<string | null>((route.query.type as string) || null)
 
 // 搜索
 const searchQuery = ref('')

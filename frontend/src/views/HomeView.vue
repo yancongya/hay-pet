@@ -115,9 +115,9 @@ const mockData = computed(() => {
 })
 
 const stats = computed(() => [
-  { icon: Scale, label: t('home.stats.weight'), value: mockData.value.weight, color: '#10b981', change: mockData.value.weightChange, changeUp: mockData.value.weightUp, path: '/details' },
-  { icon: ClipboardList, label: t('home.stats.events'), value: `${mockData.value.events} ${t('home.stats.pieces')}`, color: '#3b82f6', change: t('home.stats.thisMonth'), changeUp: true, path: '/details' },
-  { icon: DollarSign, label: t('home.stats.expenses'), value: `¥${mockData.value.expenses}`, color: '#8b5cf6', change: t('home.stats.thisMonth'), changeUp: true, path: '/details' },
+  { icon: Scale, label: t('home.stats.weight'), value: mockData.value.weight, color: '#10b981', change: mockData.value.weightChange, changeUp: mockData.value.weightUp, path: '/details', query: { type: 'weight' } },
+  { icon: ClipboardList, label: t('home.stats.events'), value: `${mockData.value.events} ${t('home.stats.pieces')}`, color: '#3b82f6', change: t('home.stats.thisMonth'), changeUp: true, path: '/details', query: { type: 'event' } },
+  { icon: DollarSign, label: t('home.stats.expenses'), value: `¥${mockData.value.expenses}`, color: '#8b5cf6', change: t('home.stats.thisMonth'), changeUp: true, path: '/details', query: { type: 'expense' } },
   { icon: Bell, label: t('home.stats.reminders'), value: `${mockData.value.reminders} ${t('common.unit.items')}`, color: '#f59e0b', change: `${mockData.value.reminders}${t('home.stats.todoItems')}`, changeUp: false, path: '/reminders' },
 ])
 </script>
@@ -176,6 +176,7 @@ const stats = computed(() => [
         :change="stat.change"
         :change-up="stat.changeUp"
         :path="stat.path"
+        :query="stat.query"
       />
     </StatsGrid>
 

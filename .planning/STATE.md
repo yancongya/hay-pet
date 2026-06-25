@@ -312,6 +312,15 @@
 - [x] settingsStore: 首次访问自动检测系统主题（prefers-color-scheme）
 - [x] settingsStore: 首次访问自动检测浏览器语言（navigator.language）
 
+#### 6.5 概览页统计卡片跳转过滤 ✅
+- [x] StatsCard: 改用 Vue Router 替代 window.location.hash，支持 query 参数
+- [x] HomeView: 四张统计卡片携带 type 查询参数跳转
+  - 体重卡片 → /details?type=weight
+  - 事件卡片 → /details?type=event
+  - 花费卡片 → /details?type=expense
+  - 提醒卡片 → /reminders
+- [x] DetailsView: 从 route.query.type 读取初始筛选类型
+
 ### Phase 4: 核心页面升级 🔄 (大部分已完成，部分待实施)
 
 **目标**: 统一记录表单 + 图片同步相册 + 通用 Store 接口
