@@ -44,3 +44,20 @@ todo.md
 *.md.bak
 *冲刺副本*
 *BG-*
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+dist/
+build/
+*.egg
+.eggs/
+*.db
+*.sqlite3
+
+# Server
+server/alembic/versions/*.py
+server/.env
