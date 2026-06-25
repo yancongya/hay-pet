@@ -24,7 +24,7 @@
 | Phase 7 | 事件系统升级 + 打卡功能 | ✅ 已完成 | 事件分类扩展+待办任务+打卡统计+i18n审计+暗色模式 |
 | Phase 7.5 | 洞察页增强 | ✅ 已完成 | 体重评估+花费趋势+事件分析+BeeCount对齐 |
 | Phase 7.6 | 相册升级 | ✅ 已完成 | 标签体系+筛选搜索+多视图+Lightbox+记录同步增强 |
-| Phase 7.8 | 相册优化 | ✅ 已完成 | 虚拟滚动+日期筛选+分页加载+懒加载+内存管理 |
+| Phase 7.8 | 相册优化 | ✅ 已完成 | 懒加载+日期筛选+分页+统一TimeScopeSelector |
 | Phase 8 | 后端骨架 | ⏳ 待执行 | FastAPI + SQLite + Auth |
 | Phase 9 | 后端 API | ⏳ 待执行 | 完整 CRUD API |
 | Phase 10 | 前后端联调 | ⏳ 待执行 | 替换 Mock 数据 |
@@ -961,7 +961,8 @@ components/photo/
 - [x] 7.8.6 修复收藏不生效（shallowRef → ref） ✅
 - [x] 7.8.7 分页加载（displayedPhotos + loadMore） ✅
 - [x] 7.8.8 i18n 新增日期筛选翻译 ✅
-- [x] 7.8.9 类型检查 + 验证 ✅
+- [x] 7.8.9 统一 TimeScopeSelector 组件 ✅
+- [x] 7.8.10 类型检查 + 验证 ✅
 
 ---
 

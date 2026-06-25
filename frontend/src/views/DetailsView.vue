@@ -25,6 +25,7 @@ import {
 } from 'lucide-vue-next'
 import RecordList from '@/components/common/RecordList.vue'
 import RecordRow from '@/components/common/RecordRow.vue'
+import TimeScopeSelector from '@/components/common/TimeScopeSelector.vue'
 import { useRecordForm } from '@/composables/useRecordForm'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { Modal, message } from 'ant-design-vue'
@@ -49,6 +50,10 @@ let searchTimer: ReturnType<typeof setTimeout> | null = null
 
 // 系统日志开关
 const showSystemLogs = ref(false)
+
+// 时间范围选择器
+const timeScope = ref<'month' | 'year' | 'all'>('month')
+const currentYear = ref(new Date().getFullYear())
 
 function onSearchInput(value: string) {
   if (searchTimer) clearTimeout(searchTimer)
@@ -406,71 +411,62 @@ const stats = computed(() => {
 
 <template>
   <div class="details-page">
-    <!-- 固定顶部栏 -->
-    <div class="fixed-toolbar">
-      <!-- 月份导航 -->
-      <div class="month-navigator">
-        <button type="button" class="month-nav-btn" @click="prevMonth">
-          <ChevronLeft :size="18" />
-        </button>
-        <span class="month-label">{{ currentMonthLabel }}</span>
-        <button type="button" class="month-nav-btn" @click="nextMonth">
-          <ChevronRight :size="18" />
-        </button>
-        <button type="button" class="month-today-btn" @click="goToCurrentMonth">
-          {{ t('details.action.thisMonth') }}
-        </button>
-        <button type="button" class="month-search-btn" :class="{ active: showSearch }" @click="showSearch = !showSearch">
-          <Search :size="16" />
-        </button>
-      </div>
-
-      <!-- 搜索栏 -->
-      <Transition name="search">
-        <div v-if="showSearch" class="search-bar">
-          <Search :size="14" class="search-icon" />
-          <input
-            type="text"
-            class="search-input"
-            :placeholder="t('details.placeholder.search')"
-            :value="searchQuery"
-            @input="onSearchInput(($event.target as HTMLInputElement).value)"
-          />
-          <button v-if="searchQuery" type="button" class="search-clear" @click="clearSearch">
-            <X :size="14" />
-          </button>
-        </div>
-      </Transition>
-
-      <div class="stats-row">
-        <div
+    <!-- 顶部筛选栏（对齐洞察页） -->
+    <div class="filter-bar">
+      <div class="type-filter">
+        <button
           v-for="stat in stats"
           :key="stat.type"
-          class="filter-card al-icon-wrapper"
+          class="tf-tab"
           :class="{ active: selectedType === stat.type }"
           @click="toggleType(stat.type)"
         >
-          <component :is="stat.icon" :size="18" :stroke-width="2" class="filter-icon" />
-          <div class="filter-content">
-            <span class="filter-count">{{ stat.value }}</span>
-            <span class="filter-label">{{ stat.label }}</span>
-          </div>
-        </div>
+          <component :is="stat.icon" :size="14" :stroke-width="2" />
+          <span>{{ stat.label }}</span>
+        </button>
       </div>
-
-      <!-- 系统日志开关 (事件 tab 选中时显示) -->
-      <div v-if="selectedType === 'event'" class="log-toggle-row">
-        <button type="button" class="log-toggle-btn" @click="showSystemLogs = !showSystemLogs">
-          <component :is="showSystemLogs ? Eye : EyeOff" :size="14" />
-          <span>{{ showSystemLogs ? t('details.task.hideLogs') : t('details.task.showLogs') }}</span>
+      <div class="scope-nav">
+        <TimeScopeSelector
+          :scope="timeScope"
+          :year="currentYear"
+          @update:scope="timeScope = $event"
+          @update:year="currentYear = $event"
+        />
+        <button type="button" class="search-toggle" :class="{ active: showSearch }" @click="showSearch = !showSearch">
+          <Search :size="14" />
         </button>
       </div>
     </div>
 
+    <!-- 搜索栏 -->
+    <Transition name="search">
+      <div v-if="showSearch" class="search-bar">
+        <Search :size="14" class="search-icon" />
+        <input
+          type="text"
+          class="search-input"
+          :placeholder="t('details.placeholder.search')"
+          :value="searchQuery"
+          @input="onSearchInput(($event.target as HTMLInputElement).value)"
+        />
+        <button v-if="searchQuery" type="button" class="search-clear" @click="clearSearch">
+          <X :size="14" />
+        </button>
+      </div>
+    </Transition>
+
+    <!-- 系统日志开关 (事件 tab 选中时显示) -->
+    <div v-if="selectedType === 'event'" class="log-toggle-row">
+      <button type="button" class="log-toggle-btn" @click="showSystemLogs = !showSystemLogs">
+        <component :is="showSystemLogs ? Eye : EyeOff" :size="14" />
+        <span>{{ showSystemLogs ? t('details.task.hideLogs') : t('details.task.showLogs') }}</span>
+      </button>
+    </div>
+
     <!-- 滚动记录列表 -->
     <div class="scroll-container">
-      <!-- 待办任务区域 (始终显示，随滚动) -->
-      <div v-if="eventsStore.pendingTasks.value.length > 0" class="pending-tasks-section">
+      <!-- 待办任务区域（仅在未筛选类型或选中事件时显示） -->
+      <div v-if="(!selectedType || selectedType === 'event') && eventsStore.pendingTasks.value.length > 0" class="pending-tasks-section">
         <div class="section-header">
           <CalendarCheck :size="16" />
           <span>{{ t('details.task.pendingTasks') }}</span>
@@ -549,7 +545,78 @@ const stats = computed(() => {
 .details-page {
   display: flex;
   flex-direction: column;
-  height: 100%;
+  gap: 12px;
+}
+
+/* 筛选栏（对齐洞察页） */
+.filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.type-filter {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--color-bg);
+  border-radius: 12px;
+  border: 1.5px solid var(--color-border);
+}
+
+.tf-tab {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 14px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: all 0.15s;
+  min-height: auto !important;
+}
+
+.tf-tab.active {
+  background: var(--color-primary);
+  color: white;
+}
+
+.tf-tab:hover:not(.active) {
+  color: var(--color-primary);
+}
+
+.scope-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.search-toggle {
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  border: 1.5px solid var(--color-border);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-out);
+  min-height: auto;
+}
+
+.search-toggle:hover,
+.search-toggle.active {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  background: var(--color-primary-bg);
 }
 
 .fixed-toolbar {
@@ -571,94 +638,6 @@ const stats = computed(() => {
     margin: -16px -16px 16px -16px;
     padding: 10px 12px;
   }
-}
-
-/* 月份导航（参考 BeeCount） */
-.month-navigator {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-}
-
-.month-nav-btn {
-  width: 32px;
-  height: 32px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--sketch-radius-sm);
-  border: 1.5px solid var(--color-border);
-  background: var(--color-bg-warm);
-  color: var(--color-text-secondary);
-  cursor: pointer;
-  transition: all var(--duration-fast) var(--ease-bounce);
-}
-
-.month-nav-btn:hover {
-  border-color: var(--color-primary);
-  color: var(--color-primary);
-  background: var(--color-primary-bg);
-  transform: scale(1.05);
-}
-
-.month-nav-btn:active {
-  transform: scale(0.95);
-}
-
-.month-label {
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--color-text);
-  min-width: 100px;
-  text-align: center;
-  font-family: var(--font-handwrite);
-}
-
-.month-today-btn {
-  padding: 4px 12px;
-  border-radius: var(--sketch-radius-sm);
-  border: 1.5px solid var(--color-border);
-  background: var(--color-bg-warm);
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  font-weight: 600;
-  font-family: var(--font-handwrite);
-  cursor: pointer;
-  transition: all var(--duration-fast) var(--ease-bounce);
-}
-
-.month-today-btn:hover {
-  border-color: var(--color-primary);
-  color: var(--color-primary);
-  background: var(--color-primary-bg);
-}
-
-.month-today-btn:active {
-  transform: scale(0.95);
-}
-
-/* 搜索按钮 */
-.month-search-btn {
-  width: 32px;
-  height: 32px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--sketch-radius-sm);
-  border: 1.5px solid var(--color-border);
-  background: var(--color-bg-warm);
-  color: var(--color-text-secondary);
-  cursor: pointer;
-  transition: all var(--duration-fast) var(--ease-bounce);
-  margin-left: 4px;
-}
-
-.month-search-btn:hover,
-.month-search-btn.active {
-  border-color: var(--color-primary);
-  color: var(--color-primary);
-  background: var(--color-primary-bg);
 }
 
 /* 搜索栏 */
@@ -730,80 +709,6 @@ const stats = computed(() => {
 .search-leave-from {
   opacity: 1;
   max-height: 50px;
-}
-
-.stats-row {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
-.filter-card {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px;
-  background: var(--color-bg-elevated);
-  border-radius: var(--sketch-radius-sm);
-  border: 1.5px solid var(--color-border);
-  cursor: pointer;
-  transition: all var(--duration-normal) var(--ease-bounce);
-}
-
-.filter-card:hover {
-  border-color: var(--color-primary-border);
-  transform: translateY(-1px);
-}
-
-.filter-card.active {
-  border-color: var(--color-primary);
-  background: var(--color-primary-bg);
-  box-shadow: 0 2px 8px rgba(255, 140, 66, 0.2);
-}
-
-.filter-icon {
-  color: var(--color-text-tertiary);
-  transition: transform var(--duration-fast) var(--ease-bounce);
-}
-
-.filter-card:hover .filter-icon {
-  transform: scale(1.1) rotate(-5deg);
-  color: var(--color-primary);
-}
-
-.filter-card.active .filter-icon {
-  transform: scale(1.1);
-  color: var(--color-primary);
-}
-
-.filter-content {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.filter-count {
-  font-size: 16px;
-  font-weight: 800;
-  color: var(--color-text);
-  line-height: 1.1;
-}
-
-.filter-label {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--color-text-tertiary);
-}
-
-.add-btn {
-  width: 48px;
-  height: 48px;
-  border-radius: var(--radius-lg, 20px);
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 
 .scroll-container {
