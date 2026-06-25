@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { petsApi, type Pet, type CreatePetRequest, type UpdatePetRequest } from '@/api/pets'
-import { MOCK_PETS, MOCK_USER } from '@/mock/data'
+import { MOCK_PETS } from '@/mock/data'
 
 // 演示模式判断
 function isDemoMode(): boolean {

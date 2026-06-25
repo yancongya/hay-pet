@@ -43,7 +43,7 @@ function detectSystemTheme(): ThemeMode {
 function detectSystemLanguage(): Language {
   const stored = localStorage.getItem('language') as Language | null
   if (stored) return stored
-  const lang = navigator.language || navigator.userLanguage || 'zh-CN'
+  const lang = navigator.language || 'zh-CN'
   return lang.startsWith('en') ? 'en' : 'zh-CN'
 }
 

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { ref, onMounted, watch, watchEffect } from 'vue'
-import { useI18n } from 'vue-i18n'
 import * as echarts from 'echarts'
 
 interface Props {
@@ -11,8 +10,6 @@ interface Props {
 const props = withDefaults(defineProps<Props>(), {
   height: 220,
 })
-
-const { t } = useI18n()
 
 const chartRef = ref<HTMLElement>()
 let chart: echarts.ECharts | null = null

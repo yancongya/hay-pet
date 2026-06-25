@@ -9,7 +9,6 @@ import {
   Scale,
   ClipboardList,
   DollarSign,
-  Bell,
   Syringe,
   Stethoscope,
   Pill,

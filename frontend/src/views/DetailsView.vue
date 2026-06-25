@@ -2,7 +2,6 @@
 import { ref, computed, watch, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
-import { usePetStore } from '@/stores/pet'
 import { useWeightStore } from '@/stores/weight'
 import { useExpensesStore } from '@/stores/expenses'
 import { useEventsStore } from '@/stores/events'
@@ -14,8 +13,6 @@ import {
   ClipboardList,
   Calendar,
   PawPrint,
-  ChevronLeft,
-  ChevronRight,
   Search,
   X,
   CalendarCheck,
@@ -34,13 +31,12 @@ import { Modal, message } from 'ant-design-vue'
 const { t, locale } = useI18n()
 const settingsStore = useSettingsStore()
 const route = useRoute()
-const petStore = usePetStore()
 const weightStore = useWeightStore()
 const expensesStore = useExpensesStore()
 const eventsStore = useEventsStore()
 
 // RecordForm 全局状态
-const { isOpen: formOpen, editRecord, editType, defaultType: formDefaultType, openEdit, closeForm } = useRecordForm()
+const { openEdit } = useRecordForm()
 
 // 类型筛选 - 从路由 query 初始化
 const selectedType = ref<string | null>((route.query.type as string) || null)
@@ -123,29 +119,6 @@ function toggleType(type: string) {
   selectedType.value = selectedType.value === type ? null : type
 }
 
-// 月份导航
-function prevMonth() {
-  const d = new Date(selectedMonth.value)
-  d.setMonth(d.getMonth() - 1)
-  selectedMonth.value = d
-}
-
-function nextMonth() {
-  const d = new Date(selectedMonth.value)
-  d.setMonth(d.getMonth() + 1)
-  selectedMonth.value = d
-}
-
-function goToCurrentMonth() {
-  selectedMonth.value = new Date()
-}
-
-// 计算当前月份显示文本
-const currentMonthLabel = computed(() => {
-  const d = selectedMonth.value
-  return d.toLocaleDateString(locale.value === 'en' ? 'en-US' : 'zh-CN', { year: 'numeric', month: 'long' })
-})
-
 // 计算当前月份的日期范围
 const currentMonthRange = computed(() => {
   const d = selectedMonth.value
@@ -227,39 +200,6 @@ function getCategoryLabel(category: string): string {
 
 function getEventLabel(type: string): string {
   return EVENT_TYPES.find(t => t.value === type)?.label || type
-}
-
-// 计算日期范围
-function getDateRange(date: string, dimension: string): { start: Date; end: Date } {
-  const d = new Date(date)
-  let start: Date, end: Date
-
-  switch (dimension) {
-    case 'day':
-      start = new Date(d.getFullYear(), d.getMonth(), d.getDate())
-      end = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)
-      break
-    case 'week':
-      start = new Date(d)
-      start.setDate(d.getDate() - d.getDay())
-      start.setHours(0, 0, 0, 0)
-      end = new Date(start)
-      end.setDate(start.getDate() + 7)
-      break
-    case 'month':
-      start = new Date(d.getFullYear(), d.getMonth(), 1)
-      end = new Date(d.getFullYear(), d.getMonth() + 1, 1)
-      break
-    case 'year':
-      start = new Date(d.getFullYear(), 0, 1)
-      end = new Date(d.getFullYear() + 1, 0, 1)
-      break
-    default:
-      start = new Date(d.getFullYear(), d.getMonth(), 1)
-      end = new Date(d.getFullYear(), d.getMonth() + 1, 1)
-  }
-
-  return { start, end }
 }
 
 const allRecords = computed<UnifiedRecord[]>(() => {

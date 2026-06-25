@@ -3,7 +3,6 @@ import { ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { usePhotosStore } from '@/stores/photos'
 import type { Photo } from '@/stores/photos'
-import { usePetStore } from '@/stores/pet'
 import { Camera } from 'lucide-vue-next'
 import PhotoHero from '@/components/photo/PhotoHero.vue'
 import PhotoGrid from '@/components/photo/PhotoGrid.vue'
@@ -15,7 +14,6 @@ import TimeScopeSelector from '@/components/common/TimeScopeSelector.vue'
 
 const { t } = useI18n()
 const photosStore = usePhotosStore()
-const petStore = usePetStore()
 
 type ViewMode = 'grid' | 'timeline' | 'waterfall'
 
@@ -24,7 +22,7 @@ const lightboxVisible = ref(false)
 const lightboxIndex = ref(0)
 const tagManagerVisible = ref(false)
 const fileInputRef = ref<HTMLInputElement | null>(null)
-const timeScope = ref<'month' | 'year' | 'all'>('month')
+
 const currentYear = ref(new Date().getFullYear())
 
 const videoCount = computed(() => photosStore.currentPhotos.filter(p => p.type === 'video').length)
@@ -99,10 +97,10 @@ function handleToggleFavorite(photo: Photo) {
     />
 
     <TimeScopeSelector
-      :scope="timeScope"
+      :scope="photosStore.timeScope"
       :year="currentYear"
-      @update:scope="timeScope = $event"
-      @update:year="currentYear = $event"
+      @update:scope="photosStore.setTimeScope"
+      @update:year="(y) => { currentYear = y; photosStore.setFilterYear(y) }"
     />
 
     <input
@@ -159,7 +157,6 @@ function handleToggleFavorite(photo: Photo) {
       :current-index="lightboxIndex"
       :visible="lightboxVisible"
       :all-tags="photosStore.tagsWithInfo"
-      :photo-index-map="photosStore.photoIndexMap"
       @update:visible="lightboxVisible = $event"
       @update:current-index="lightboxIndex = $event"
       @toggle-favorite="handleToggleFavorite"

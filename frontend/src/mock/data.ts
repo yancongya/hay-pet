@@ -164,11 +164,11 @@ export const MOCK_EVENTS: Record<string, Array<{
     { id: 'e13', date: '2026-04-01T00:00:00', record_type: 'other', description: '每周剪指甲', event_category: 'checkin_task', recurrence_type: 'weekly', recurrence_interval: 1, reminder_time: '14:00', total_checkins: 10, missed_count: 1, streak: 4, last_checkin_date: '2026-06-18', next_due_date: '2026-06-22' },
     { id: 'e14', date: '2026-05-01T00:00:00', record_type: 'checkup', description: '每季度体检', event_category: 'checkin_task', recurrence_type: 'monthly', recurrence_interval: 3, reminder_time: '09:00', total_checkins: 1, missed_count: 0, streak: 1, last_checkin_date: '2026-03-15', next_due_date: '2026-06-15' },
     // 打卡记录
-    { id: 'cr1', date: '2026-06-01T09:00:00', record_type: 'deworming', description: '每月驱虫 - 第5次打卡', event_category: 'checkin_record', parent_task_id: 'e10', checkin_date: '2026-06-01', pet_id: 'pet-001' },
-    { id: 'cr2', date: '2026-06-10T10:00:00', record_type: 'grooming', description: '每月洗澡 - 第6次打卡', event_category: 'checkin_record', parent_task_id: 'e11', checkin_date: '2026-06-10', pet_id: 'pet-001' },
-    { id: 'cr3', date: '2026-06-15T18:00:00', record_type: 'training', description: '每天散步 - 第26次打卡', event_category: 'checkin_record', parent_task_id: 'e12', checkin_date: '2026-06-15', pet_id: 'pet-001' },
-    { id: 'cr4', date: '2026-06-20T18:00:00', record_type: 'training', description: '每天散步 - 第27次打卡', event_category: 'checkin_record', parent_task_id: 'e12', checkin_date: '2026-06-20', pet_id: 'pet-001' },
-    { id: 'cr5', date: '2026-06-24T18:00:00', record_type: 'training', description: '每天散步 - 第28次打卡', event_category: 'checkin_record', parent_task_id: 'e12', checkin_date: '2026-06-24', pet_id: 'pet-001' },
+    { id: 'cr1', date: '2026-06-01T09:00:00', record_type: 'deworming', description: '每月驱虫 - 第5次打卡', event_category: 'checkin_record', parent_task_id: 'e10', checkin_date: '2026-06-01' },
+    { id: 'cr2', date: '2026-06-10T10:00:00', record_type: 'grooming', description: '每月洗澡 - 第6次打卡', event_category: 'checkin_record', parent_task_id: 'e11', checkin_date: '2026-06-10' },
+    { id: 'cr3', date: '2026-06-15T18:00:00', record_type: 'training', description: '每天散步 - 第26次打卡', event_category: 'checkin_record', parent_task_id: 'e12', checkin_date: '2026-06-15' },
+    { id: 'cr4', date: '2026-06-20T18:00:00', record_type: 'training', description: '每天散步 - 第27次打卡', event_category: 'checkin_record', parent_task_id: 'e12', checkin_date: '2026-06-20' },
+    { id: 'cr5', date: '2026-06-24T18:00:00', record_type: 'training', description: '每天散步 - 第28次打卡', event_category: 'checkin_record', parent_task_id: 'e12', checkin_date: '2026-06-24' },
   ],
   'pet-002': [
     // 普通事件
@@ -187,8 +187,8 @@ export const MOCK_EVENTS: Record<string, Array<{
     { id: 'e11', date: '2026-02-01T00:00:00', record_type: 'grooming', description: '每周美容', event_category: 'checkin_task', recurrence_type: 'weekly', recurrence_interval: 1, reminder_time: '10:00', total_checkins: 8, missed_count: 2, streak: 5, last_checkin_date: '2026-06-20', next_due_date: '2026-06-27' },
     { id: 'e12', date: '2026-03-01T00:00:00', record_type: 'training', description: '每天跑步', event_category: 'checkin_task', recurrence_type: 'daily', recurrence_interval: 1, reminder_time: '07:00', total_checkins: 45, missed_count: 5, streak: 12, last_checkin_date: '2026-06-24', next_due_date: '2026-06-25' },
     // 打卡记录
-    { id: 'cr1', date: '2026-06-20T10:00:00', record_type: 'grooming', description: '每周美容 - 第8次打卡', event_category: 'checkin_record', parent_task_id: 'e11', checkin_date: '2026-06-20', pet_id: 'pet-002' },
-    { id: 'cr2', date: '2026-06-24T07:00:00', record_type: 'training', description: '每天跑步 - 第45次打卡', event_category: 'checkin_record', parent_task_id: 'e12', checkin_date: '2026-06-24', pet_id: 'pet-002' },
+    { id: 'cr1', date: '2026-06-20T10:00:00', record_type: 'grooming', description: '每周美容 - 第8次打卡', event_category: 'checkin_record', parent_task_id: 'e11', checkin_date: '2026-06-20' },
+    { id: 'cr2', date: '2026-06-24T07:00:00', record_type: 'training', description: '每天跑步 - 第45次打卡', event_category: 'checkin_record', parent_task_id: 'e12', checkin_date: '2026-06-24' },
   ],
   'pet-003': [
     // 普通事件

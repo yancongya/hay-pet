@@ -73,18 +73,6 @@ const currentSpeciesOptions = computed(() => {
   return presetSpecies[form.value.type] || []
 })
 
-// 当前显示的类型
-const displayType = computed(() => {
-  if (useCustomType.value) return form.value.customType
-  return presetTypes.find(t => t.value === form.value.type)?.label || t('pet.type.other')
-})
-
-// 当前显示的品种
-const displaySpecies = computed(() => {
-  if (useCustomSpecies.value) return form.value.customSpecies
-  return form.value.species
-})
-
 // 监听 visible 变化，初始化表单
 watch(() => props.visible, (newVal) => {
   if (newVal) {

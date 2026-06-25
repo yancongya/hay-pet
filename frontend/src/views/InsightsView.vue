@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Scale, DollarSign, ClipboardList, ChevronLeft, ChevronRight, TrendingUp, TrendingDown, CalendarCheck, Clock, CheckCircle, XCircle, Receipt, BarChart3, Tags } from 'lucide-vue-next'
+import { Scale, DollarSign, ClipboardList, ChevronLeft, ChevronRight, TrendingUp, TrendingDown, CalendarCheck, Clock, CheckCircle, XCircle, Receipt, Tags } from 'lucide-vue-next'
 import { useWeightStore } from '@/stores/weight'
 import { useExpensesStore } from '@/stores/expenses'
 import { useEventsStore } from '@/stores/events'
 import { EXPENSE_CATEGORIES, EVENT_TYPES } from '@/mock/data'
 import LineChart from '@/components/charts/LineChart.vue'
-import BarChart from '@/components/charts/BarChart.vue'
 import PieChart from '@/components/charts/PieChart.vue'
 import MonthlyTrend from '@/components/insights/MonthlyTrend.vue'
 import HabitStats from '@/components/insights/HabitStats.vue'
@@ -313,7 +312,7 @@ const monthlyTrendData = computed(() => {
 // === Year heatmap ===
 const yearHeatmapData = computed(() => {
   const map: Record<string, number> = {}
-  const allRecords = weightStore.sortedRecords.value.concat(expensesStore.sortedRecords.value, eventsStore.sortedRecords.value)
+  const allRecords = (weightStore.sortedRecords.value as { date: string }[]).concat(expensesStore.sortedRecords.value, eventsStore.sortedRecords.value)
   allRecords.forEach(r => {
     const k = r.date.slice(0, 7); map[k] = (map[k] || 0) + 1
   })

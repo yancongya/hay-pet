@@ -26,7 +26,7 @@ const petStore = usePetStore()
           <span class="stat-label">总花费</span>
         </div>
       </div>
-      <div class="stat-card" v-for="cat in expensesStore.byCategory.slice(0, 3)" :key="cat.category">
+      <div class="stat-card" v-for="cat in expensesStore.byCategory.value.slice(0, 3)" :key="cat.category">
         <div class="stat-content">
           <span class="stat-value">¥{{ cat.amount }}</span>
           <span class="stat-label">{{ cat.category }}</span>

@@ -38,11 +38,6 @@ function handleToggleFavorite(e: Event) {
   emit('toggleFavorite', props.photo)
 }
 
-function handleDelete(e: Event) {
-  e.stopPropagation()
-  emit('delete', props.photo)
-}
-
 function handleTagClick(e: Event, tag: string) {
   e.stopPropagation()
   emit('tagClick', tag)

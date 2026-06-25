@@ -23,22 +23,7 @@ const emit = defineEmits<{
   change: [file: File, url: string]
 }>()
 
-// 预设图片
-const presetAvatars = [
-  'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect fill="%23ff8c42" width="100" height="100" rx="50"/><text x="50" y="62" text-anchor="middle" font-size="40" fill="white">🐱</text></svg>'),
-  'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect fill="%233b82f6" width="100" height="100" rx="50"/><text x="50" y="62" text-anchor="middle" font-size="40" fill="white">🐶</text></svg>'),
-  'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect fill="%2310b981" width="100" height="100" rx="50"/><text x="50" y="62" text-anchor="middle" font-size="40" fill="white">🐰</text></svg>'),
-  'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect fill="%238b5cf6" width="100" height="100" rx="50"/><text x="50" y="62" text-anchor="middle" font-size="40" fill="white">🐦</text></svg>'),
-  'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect fill="%23f59e0b" width="100" height="100" rx="50"/><text x="50" y="62" text-anchor="middle" font-size="40" fill="white">🐟</text></svg>'),
-  'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect fill="%23ec4899" width="100" height="100" rx="50"/><text x="50" y="62" text-anchor="middle" font-size="40" fill="white">🐹</text></svg>'),
-]
 
-const presetCovers = [
-  'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200"><defs><linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="%23ff8c42"/><stop offset="100%" stop-color="%23ffa366"/></linearGradient></defs><rect fill="url(%23a)" width="400" height="200"/><text x="200" y="110" text-anchor="middle" font-size="48" fill="white" opacity="0.3">🐾</text></svg>'),
-  'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200"><rect fill="%23e0f2fe" width="400" height="200"/><text x="200" y="110" text-anchor="middle" font-size="48" opacity="0.4">🌅</text></svg>'),
-  'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200"><rect fill="%23dcfce7" width="400" height="200"/><text x="200" y="110" text-anchor="middle" font-size="48" opacity="0.4">🌿</text></svg>'),
-  'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200"><rect fill="%23fef3c7" width="400" height="200"/><text x="200" y="110" text-anchor="middle" font-size="48" opacity="0.4">☀️</text></svg>'),
-]
 
 const previewUrl = ref(props.modelValue)
 const fileInputRef = ref<HTMLInputElement>()

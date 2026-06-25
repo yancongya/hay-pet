@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
 
 interface ExpenseItem {
   category: string
@@ -14,8 +13,6 @@ interface Props {
 }
 
 const props = defineProps<Props>()
-
-const { t } = useI18n()
 
 const maxAmount = computed(() => {
   return props.records.length > 0 ? props.records[0].amount : 1

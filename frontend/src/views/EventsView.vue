@@ -19,7 +19,7 @@ const petStore = usePetStore()
 
     <!-- 事件类型统计 -->
     <div class="type-tags">
-      <a-tag v-for="type in eventsStore.recordTypes" :key="type.value" :color="type.color">
+      <a-tag v-for="type in eventsStore.eventTypes" :key="type.value" :color="type.color">
         {{ type.label }}
       </a-tag>
     </div>
@@ -38,7 +38,7 @@ const petStore = usePetStore()
         <a-table-column title="描述" dataIndex="description" key="description" />
         <a-table-column title="下次到期" dataIndex="next_due_date" key="next_due_date" />
         <a-table-column title="操作" key="action">
-          <template #default="{ record }">
+          <template #default>
             <a-button type="link" danger size="small"><DeleteOutlined /></a-button>
           </template>
         </a-table-column>

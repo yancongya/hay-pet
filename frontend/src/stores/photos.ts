@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref, computed, shallowRef, watch } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { usePetStore } from './pet'
 import { MOCK_PHOTOS } from '@/mock/data'
 import { getTagColor } from '@/utils/tagColors'
@@ -106,7 +106,11 @@ export const usePhotosStore = defineStore('photos', () => {
   const filterTags = ref<string[]>([])
   const customTags = ref<string[]>([])
   const filterMonth = ref<string | null>(null)
+  const filterYear = ref<number | null>(null)
   const dateRange = ref<[string, string] | null>(null)
+
+  // Time scope: 'month' | 'year' | 'all'
+  const timeScope = ref<'month' | 'year' | 'all'>('all')
 
   const tagColorOverrides = ref<Map<string, string>>(new Map())
 
@@ -157,7 +161,7 @@ export const usePhotosStore = defineStore('photos', () => {
   const manualPhotos = computed(() => currentPhotos.value.filter(p => p.source === 'manual'))
   const recordPhotos = computed(() => currentPhotos.value.filter(p => p.source === 'record'))
 
-  // --- Filtered photos (includes source, tags, search, month, dateRange) ---
+  // --- Filtered photos (includes source, tags, search, month, year, dateRange) ---
   const filteredPhotos = computed(() => {
     let result = currentPhotos.value
 
@@ -170,7 +174,20 @@ export const usePhotosStore = defineStore('photos', () => {
       result = result.filter(p => tags.some(tag => p.tags?.includes(tag)))
     }
 
-    if (filterMonth.value) {
+    // Time scope filtering
+    if (timeScope.value === 'month') {
+      // Current month
+      const now = new Date()
+      const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+      result = result.filter(p => p.created_at.startsWith(currentMonth))
+    } else if (timeScope.value === 'year' && filterYear.value) {
+      // Specific year
+      const yearStr = String(filterYear.value)
+      result = result.filter(p => p.created_at.startsWith(yearStr))
+    }
+
+    // Legacy month filter (if set directly)
+    if (filterMonth.value && timeScope.value === 'all') {
       const m = filterMonth.value
       result = result.filter(p => p.created_at.startsWith(m))
     }
@@ -219,6 +236,19 @@ export const usePhotosStore = defineStore('photos', () => {
   function setDateRange(start: string, end: string): void {
     dateRange.value = [start, end]
     filterMonth.value = null
+  }
+
+  function setTimeScope(scope: 'month' | 'year' | 'all'): void {
+    timeScope.value = scope
+    // Reset month filter when changing scope
+    if (scope !== 'all') {
+      filterMonth.value = null
+      dateRange.value = null
+    }
+  }
+
+  function setFilterYear(year: number | null): void {
+    filterYear.value = year
   }
 
   function getTagColorFromStore(tagName: string): string {
@@ -373,6 +403,8 @@ export const usePhotosStore = defineStore('photos', () => {
     photoIndexMap,
     months,
     filterMonth,
+    filterYear,
+    timeScope,
     dateRange,
     pageSize,
     displayCount,
@@ -394,5 +426,7 @@ export const usePhotosStore = defineStore('photos', () => {
     resetPagination,
     setMonth,
     setDateRange,
+    setTimeScope,
+    setFilterYear,
   }
 })
