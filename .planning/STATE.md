@@ -29,8 +29,8 @@
 | Phase 9 | 后端 API | ✅ 已完成 | Weight/Expense/Event/Photo CRUD |
 | Phase 10 | 前后端联调 | ✅ 已完成 | Demo/Guest/Real 混合模式+i18n/主题审计 |
 | Phase 11 | 同步与备份 | ⏳ 待执行 | WebSocket + rclone |
-| Phase 12 | AI 集成 | 🔄 执行中 | 宠物健康分析 |
-| Phase 12.5 | MCP Server | 🔄 执行中 | AI 工具协议(对齐 BeeCount) |
+| Phase 12 | AI 集成 | ✅ 已完成 | 宠物健康分析(LLM+规则兜底) |
+| Phase 12.5 | MCP Server | ✅ 已完成 | AI 工具协议(15工具+PAT认证+审计日志) |
 | Phase 13 | 测试与部署 | ⏳ 待执行 | Docker + 文档 |
 | Phase 14 | Flutter 移动端 | ⏳ 未来 | iOS/Android/Windows/Mac |
 
