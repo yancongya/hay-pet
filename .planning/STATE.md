@@ -25,7 +25,7 @@
 | Phase 7.5 | 洞察页增强 | ✅ 已完成 | 体重评估+花费趋势+事件分析+BeeCount对齐 |
 | Phase 7.6 | 相册升级 | ✅ 已完成 | 标签体系+筛选搜索+多视图+Lightbox+记录同步增强 |
 | Phase 7.8 | 相册优化 | ✅ 已完成 | 懒加载+日期筛选+分页+统一TimeScopeSelector+布局重构 |
-| Phase 8 | 后端骨架 | 🔄 执行中 | FastAPI + SQLite + Auth + User/Pet API |
+| Phase 8 | 后端骨架 | ✅ 已完成 | FastAPI + SQLite + Auth + User/Pet API |
 | Phase 9 | 后端 API | ⏳ 待执行 | 完整 CRUD API |
 | Phase 10 | 前后端联调 | ⏳ 待执行 | 替换 Mock 数据 |
 | Phase 11 | 同步与备份 | ⏳ 待执行 | WebSocket + rclone |
