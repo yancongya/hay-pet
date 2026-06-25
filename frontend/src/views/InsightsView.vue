@@ -11,6 +11,18 @@ import BarChart from '@/components/charts/BarChart.vue'
 import PieChart from '@/components/charts/PieChart.vue'
 import MonthlyTrend from '@/components/insights/MonthlyTrend.vue'
 import HabitStats from '@/components/insights/HabitStats.vue'
+import ExpenseTrend from '@/components/insights/ExpenseTrend.vue'
+import ExpenseHeatmap from '@/components/insights/ExpenseHeatmap.vue'
+import TopExpenses from '@/components/insights/TopExpenses.vue'
+import ExpenseComparison from '@/components/insights/ExpenseComparison.vue'
+import EventTypePie from '@/components/insights/EventTypePie.vue'
+import EventTypeRanking from '@/components/insights/EventTypeRanking.vue'
+import EventMonthlyTrend from '@/components/insights/EventMonthlyTrend.vue'
+import EventHeatmap from '@/components/insights/EventHeatmap.vue'
+import WeightTrendCard from '@/components/insights/WeightTrendCard.vue'
+import WeightComparison from '@/components/insights/WeightComparison.vue'
+import WeightSafetyRange from '@/components/insights/WeightSafetyRange.vue'
+import WeightYearCurve from '@/components/insights/WeightYearCurve.vue'
 
 const { t } = useI18n()
 const weightStore = useWeightStore()
@@ -78,6 +90,48 @@ const weightStats = computed(() => {
   }
 })
 
+// === Weight analysis computed ===
+const weightTrendRecords = computed(() => {
+  return filteredWeights.value.slice().sort((a, b) => a.date.localeCompare(b.date))
+})
+const weightCurrentMonthRecords = computed(() => {
+  const now = new Date()
+  const start = new Date(now.getFullYear(), now.getMonth(), 1)
+  const end = new Date(now.getFullYear(), now.getMonth() + 1, 1)
+  return weightStore.sortedRecords.value
+    .filter(r => { const d = new Date(r.date); return d >= start && d < end })
+    .map(r => ({ weight: r.weight }))
+})
+const weightPreviousMonthRecords = computed(() => {
+  const now = new Date()
+  const start = new Date(now.getFullYear(), now.getMonth() - 1, 1)
+  const end = new Date(now.getFullYear(), now.getMonth(), 1)
+  return weightStore.sortedRecords.value
+    .filter(r => { const d = new Date(r.date); return d >= start && d < end })
+    .map(r => ({ weight: r.weight }))
+})
+const weightLast30Days = computed(() => {
+  const now = new Date()
+  const start = new Date(now.getTime() - 30 * 86400000)
+  return weightStore.sortedRecords.value
+    .filter(r => { const d = new Date(r.date); return d >= start && d <= now })
+    .sort((a, b) => a.date.localeCompare(b.date))
+})
+const weightMonthlyAverage = computed(() => {
+  const allRecords = weightStore.sortedRecords.value
+  const monthMap: Record<string, { sum: number; cnt: number }> = {}
+  allRecords.forEach(r => {
+    const k = r.date.slice(0, 7)
+    if (!monthMap[k]) monthMap[k] = { sum: 0, cnt: 0 }
+    monthMap[k].sum += r.weight
+    monthMap[k].cnt++
+  })
+  return Object.entries(monthMap)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .slice(-12)
+    .map(([month, d]) => ({ month: month.slice(5), weight: +(d.sum / d.cnt).toFixed(1) }))
+})
+
 // === Expense stats ===
 const expenseTotal = computed(() => filteredExpenses.value.reduce((sum, e) => sum + e.amount, 0))
 const expenseDailyAvg = computed(() => {
@@ -111,6 +165,27 @@ const eventRanking = computed(() => {
   return Object.entries(map).map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count)
 })
 const eventPieData = computed(() => eventRanking.value.map(e => ({ name: e.name, value: e.count })))
+
+const eventMonthlyTrend = computed(() => {
+  const map: Record<string, number> = {}
+  eventsStore.sortedRecords.value.forEach(r => {
+    const k = r.date.slice(0, 7)
+    map[k] = (map[k] || 0) + 1
+  })
+  return Object.entries(map).sort(([a], [b]) => a.localeCompare(b)).slice(-12).map(([month, count]) => ({
+    month: month.slice(5),
+    count,
+  }))
+})
+
+const eventHeatmapData = computed(() => {
+  const map: Record<string, number> = {}
+  eventsStore.sortedRecords.value.forEach(r => {
+    const k = r.date.slice(0, 7)
+    map[k] = (map[k] || 0) + 1
+  })
+  return map
+})
 
 // === Expense habit stats ===
 const expenseHabitStats = computed(() => {
@@ -149,6 +224,57 @@ const expenseHabitStats = computed(() => {
       progress: Math.min(categoryCount / 8 * 100, 100),
     },
   ]
+})
+
+// === Expense advanced analytics ===
+const expenseMonthlyTrend = computed(() => {
+  const map: Record<string, number> = {}
+  expensesStore.sortedRecords.value.forEach(r => {
+    const k = r.date.slice(0, 7)
+    map[k] = (map[k] || 0) + r.amount
+  })
+  return Object.entries(map).sort(([a], [b]) => a.localeCompare(b)).slice(-12).map(([month, amount]) => ({
+    month: month.slice(5),
+    amount,
+  }))
+})
+
+const expenseHeatmapData = computed(() => {
+  const map: Record<string, number> = {}
+  expensesStore.sortedRecords.value.forEach(r => {
+    const k = r.date.slice(0, 7)
+    map[k] = (map[k] || 0) + r.amount
+  })
+  return map
+})
+
+const topExpenses = computed(() => {
+  const categoryLabel = (cat: string) => EXPENSE_CATEGORIES.find(c => c.value === cat)?.label || cat
+  return [...expensesStore.sortedRecords.value]
+    .sort((a, b) => b.amount - a.amount)
+    .slice(0, 5)
+    .map(r => ({
+      category: categoryLabel(r.category),
+      amount: r.amount,
+      date: r.date,
+      description: r.description,
+    }))
+})
+
+const expenseComparison = computed(() => {
+  const now = new Date()
+  const thisMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+  const prevDate = new Date(now.getFullYear(), now.getMonth() - 1, 1)
+  const prevMonth = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`
+
+  let current = 0
+  let previous = 0
+  expensesStore.sortedRecords.value.forEach(r => {
+    const k = r.date.slice(0, 7)
+    if (k === thisMonth) current += r.amount
+    if (k === prevMonth) previous += r.amount
+  })
+  return { current, previous }
 })
 
 // === Task stats ===
@@ -245,9 +371,16 @@ const yearHeatmapData = computed(() => {
           <LineChart :data="weightTrend" color="#10b981" :height="160" />
         </div>
       </div>
+      <!-- Weight Analysis Cards -->
+      <div class="grid-pair">
+        <WeightTrendCard :records="weightTrendRecords" />
+        <WeightComparison :current-records="weightCurrentMonthRecords" :previous-records="weightPreviousMonthRecords" />
+      </div>
+      <div class="grid-pair">
+        <WeightSafetyRange :records="weightLast30Days" />
+        <WeightYearCurve :data="weightMonthlyAverage" />
+      </div>
     </template>
-
-    <!-- ======== EXPENSE VIEW ======== -->
     <template v-if="selectedType === 'expense'">
       <!-- Hero: Expense -->
       <div class="hero-card">
@@ -283,6 +416,28 @@ const yearHeatmapData = computed(() => {
           </div>
         </div>
       </div>
+      <!-- Event Type Pie + Ranking -->
+      <template v-if="eventPieData.length > 0">
+        <div class="grid-pair">
+          <div class="card">
+            <EventTypePie :data="eventPieData" />
+          </div>
+          <div class="card">
+            <EventTypeRanking :data="eventRanking" />
+          </div>
+        </div>
+      </template>
+      <!-- Event Monthly Trend + Heatmap -->
+      <template v-if="eventMonthlyTrend.length > 0">
+        <div class="grid-pair">
+          <div class="card">
+            <EventMonthlyTrend :data="eventMonthlyTrend" />
+          </div>
+          <div class="card">
+            <EventHeatmap :data="eventHeatmapData" :year="currentYear" />
+          </div>
+        </div>
+      </template>
     </template>
 
     <!-- ======== DIVIDER ======== -->
@@ -309,6 +464,38 @@ const yearHeatmapData = computed(() => {
               <span class="rank-val">¥{{ c.amount.toLocaleString() }}</span>
               <span class="rank-pct">{{ expenseTotal > 0 ? (c.amount / expenseTotal * 100).toFixed(1) : 0 }}%</span>
             </div>
+          </div>
+        </div>
+      </div>
+    </template>
+
+    <!-- ======== EXPENSE ADVANCED ANALYTICS ======== -->
+    <template v-if="selectedType === 'expense'">
+      <div class="grid-pair">
+        <div class="card">
+          <div class="card-head"><span class="card-title">{{ t('insights.expense.monthlyTrend') }}</span></div>
+          <div class="card-body">
+            <ExpenseTrend :data="expenseMonthlyTrend" />
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><span class="card-title">{{ t('insights.expense.comparison') }}</span></div>
+          <div class="card-body">
+            <ExpenseComparison :current="expenseComparison.current" :previous="expenseComparison.previous" />
+          </div>
+        </div>
+      </div>
+      <div class="grid-pair">
+        <div class="card">
+          <div class="card-head"><span class="card-title">{{ t('insights.expense.heatmap') }}</span></div>
+          <div class="card-body">
+            <ExpenseHeatmap :data="expenseHeatmapData" :year="currentYear" />
+          </div>
+        </div>
+        <div class="card" v-if="topExpenses.length > 0">
+          <div class="card-head"><span class="card-title">{{ t('insights.expense.topExpenses') }}</span></div>
+          <div class="card-body">
+            <TopExpenses :records="topExpenses" />
           </div>
         </div>
       </div>

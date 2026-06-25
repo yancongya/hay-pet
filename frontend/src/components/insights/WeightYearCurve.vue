@@ -1,0 +1,151 @@
+<script setup lang="ts">
+import { ref, onMounted, watch, watchEffect } from 'vue'
+import { useI18n } from 'vue-i18n'
+import * as echarts from 'echarts'
+import { mean } from '@/utils/stats'
+
+interface MonthData {
+  month: string
+  weight: number
+}
+
+interface Props {
+  data: MonthData[]
+  height?: number
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  height: 260,
+})
+
+const { t } = useI18n()
+const chartRef = ref<HTMLElement>()
+let chart: echarts.ECharts | null = null
+
+const getCSSVar = (name: string): string => {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+}
+
+function initChart() {
+  if (!chartRef.value) return
+  chart = echarts.init(chartRef.value)
+  updateChart()
+}
+
+function buildChartOption() {
+  const text = getCSSVar('--color-text')
+  const textSecondary = getCSSVar('--color-text-secondary')
+  const textTertiary = getCSSVar('--color-text-tertiary')
+  const border = getCSSVar('--color-border')
+  const borderSecondary = getCSSVar('--color-border-secondary')
+  const bgWarm = getCSSVar('--color-bg-warm')
+  const success = getCSSVar('--color-success') || '#7ec8a0'
+  const error = getCSSVar('--color-error') || '#ff6b6b'
+  const primary = getCSSVar('--color-primary') || '#ff8c42'
+
+  const weights = props.data.map(d => d.weight).filter(w => w > 0)
+  const avgWeight = weights.length > 0 ? mean(weights) : 0
+  const minWeight = weights.length > 0 ? Math.min(...weights) : 0
+  const maxWeight = weights.length > 0 ? Math.max(...weights) : 0
+  const minIdx = props.data.findIndex(d => d.weight === minWeight)
+  const maxIdx = props.data.findIndex(d => d.weight === maxWeight)
+
+  return {
+    tooltip: {
+      trigger: 'axis',
+      backgroundColor: bgWarm,
+      borderColor: border,
+      textStyle: { color: text },
+    },
+    grid: {
+      top: 16,
+      right: 16,
+      bottom: 30,
+      left: 46,
+    },
+    xAxis: {
+      type: 'category',
+      data: props.data.map(d => d.month),
+      axisLine: { lineStyle: { color: border } },
+      axisLabel: { color: textSecondary, fontSize: 10 },
+    },
+    yAxis: {
+      type: 'value',
+      axisLine: { show: false },
+      splitLine: { lineStyle: { color: borderSecondary } },
+      axisLabel: { color: textSecondary, fontSize: 10 },
+    },
+    series: [
+      {
+        type: 'line',
+        data: props.data.map(d => d.weight || null),
+        smooth: true,
+        symbol: 'circle',
+        symbolSize: 6,
+        connectNulls: false,
+        lineStyle: { color: success, width: 2 },
+        itemStyle: { color: success },
+        areaStyle: {
+          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+            { offset: 0, color: success + '25' },
+            { offset: 1, color: success + '05' },
+          ]),
+        },
+        markPoint: {
+          data: [
+            ...(minIdx >= 0 ? [{ type: 'min', name: 'Min', coord: [minIdx, minWeight], itemStyle: { color: error } }] : []),
+            ...(maxIdx >= 0 ? [{ type: 'max', name: 'Max', coord: [maxIdx, maxWeight], itemStyle: { color: primary } }] : []),
+          ],
+          symbolSize: 36,
+          label: { fontSize: 10, fontWeight: 'bold' },
+        },
+        markLine: {
+          silent: true,
+          data: [
+            {
+              yAxis: avgWeight,
+              lineStyle: { color: textTertiary, type: 'dashed', width: 1 },
+              label: {
+                formatter: `{c} ${t('insights.weightAnalysis.mean30d')}`,
+                color: textTertiary,
+                fontSize: 10,
+              },
+            },
+          ],
+        },
+      },
+    ],
+  }
+}
+
+function updateChart() {
+  if (!chart) return
+  chart.setOption(buildChartOption())
+}
+
+watch(() => props.data, updateChart, { deep: true })
+
+watchEffect(() => {
+  getCSSVar('--color-text')
+  if (chart) updateChart()
+})
+
+onMounted(() => {
+  initChart()
+  window.addEventListener('resize', () => chart?.resize())
+})
+</script>
+
+<template>
+  <div class="card">
+    <div class="card-head">
+      <span class="card-title">{{ t('insights.weightAnalysis.yearCurve') }}</span>
+    </div>
+    <div class="card-body">
+      <div ref="chartRef" :style="{ height: height + 'px', width: '100%' }" />
+    </div>
+  </div>
+</template>
+
+<style scoped>
+</style>

@@ -1,0 +1,122 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { CheckCircle, AlertTriangle, XCircle } from 'lucide-vue-next'
+import { mean, standardDeviation } from '@/utils/stats'
+
+interface Props {
+  records: Array<{ date: string; weight: number }>
+}
+
+const props = defineProps<Props>()
+const { t } = useI18n()
+
+const safety = computed(() => {
+  if (props.records.length < 2) {
+    return {
+      mean: props.records[0]?.weight ?? 0,
+      std: 0,
+      margin: 0,
+      lower: props.records[0]?.weight ?? 0,
+      upper: props.records[0]?.weight ?? 0,
+      current: props.records[0]?.weight ?? 0,
+      status: 'normal' as const,
+      statusLabel: t('insights.weightAnalysis.normal'),
+      statusIcon: CheckCircle,
+      statusColor: 'var(--color-success)',
+    }
+  }
+
+  const weights = props.records.map(r => r.weight)
+  const avg = mean(weights)
+  const std = standardDeviation(weights)
+  const margin = 1.5 * std
+  const lower = avg - margin
+  const upper = avg + margin
+  const current = props.records[props.records.length - 1].weight
+
+  let status: 'normal' | 'warning' | 'outside' = 'normal'
+  let statusLabel = t('insights.weightAnalysis.normal')
+  let statusIcon = CheckCircle
+  let statusColor = 'var(--color-success)'
+
+  const warnThreshold = 0.8 * margin
+  const distFromMean = Math.abs(current - avg)
+
+  if (current < lower || current > upper) {
+    status = 'outside'
+    statusLabel = t('insights.weightAnalysis.outsideRange')
+    statusIcon = XCircle
+    statusColor = 'var(--color-error)'
+  } else if (distFromMean > warnThreshold) {
+    status = 'warning'
+    statusLabel = t('insights.weightAnalysis.warning')
+    statusIcon = AlertTriangle
+    statusColor = 'var(--color-warning)'
+  }
+
+  return { mean: avg, std, margin, lower, upper, current, status, statusLabel, statusIcon, statusColor }
+})
+</script>
+
+<template>
+  <div class="card">
+    <div class="card-head">
+      <span class="card-title">{{ t('insights.weightAnalysis.safetyRange') }}</span>
+    </div>
+    <div class="card-body">
+      <div class="sr-row">
+        <span class="sr-label">{{ t('insights.weightAnalysis.mean30d') }}</span>
+        <span class="sr-value">{{ safety.mean.toFixed(2) }} kg</span>
+      </div>
+      <div class="sr-row">
+        <span class="sr-label">{{ t('insights.weightAnalysis.range') }}</span>
+        <span class="sr-value">±{{ safety.margin.toFixed(2) }} kg</span>
+      </div>
+      <div class="sr-row">
+        <span class="sr-label">{{ t('insights.weightAnalysis.safeZone') }}</span>
+        <span class="sr-value">{{ safety.lower.toFixed(2) }} - {{ safety.upper.toFixed(2) }} kg</span>
+      </div>
+      <div class="sr-divider" />
+      <div class="sr-row">
+        <span class="sr-label">{{ t('insights.weightAnalysis.currentStatus') }}</span>
+        <span class="sr-status" :style="{ color: safety.statusColor }">
+          <component :is="safety.statusIcon" :size="14" />
+          {{ safety.statusLabel }}
+        </span>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.sr-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+}
+.sr-label {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+.sr-value {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-text);
+  font-family: var(--font-handwrite);
+}
+.sr-status {
+  font-size: 14px;
+  font-weight: 700;
+  font-family: var(--font-handwrite);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.sr-divider {
+  height: 1px;
+  background: var(--color-border);
+  margin: 4px 0;
+}
+</style>
