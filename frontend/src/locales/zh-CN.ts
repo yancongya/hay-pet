@@ -53,7 +53,7 @@ export default {
   home: {
     welcome: { greeting: '你好，铲屎官！', defaultPet: '你的宝贝', subtitle: '今天 {pet} 一切安好~' },
     stats: {
-      weight: '体重', events: '事件', expenses: '花费', checkin: '打卡',
+      weight: '体重秤', events: '小日记', expenses: '口粮钱', checkin: '打卡',
       thisMonth: '本月', todoItems: '条待办', pieces: '件', times: '次',
     },
     section: { recentEvents: '最近事件', pendingTasks: '待办事项' },
@@ -99,7 +99,7 @@ export default {
   },
 
   insights: {
-    tab: { weight: '体重', expense: '花费', event: '事件' },
+    tab: { weight: '体重秤', expense: '口粮钱', event: '小日记' },
     period: { yearMonth: '{year}年{month}月', year: '{year} 年', allTime: '全部时间' },
     scope: { month: '月', year: '年', all: '全部' },
     section: { analysis: '分析' },
@@ -251,7 +251,7 @@ export default {
     title: {
       edit: '编辑记录', addWeight: '记录体重', addExpense: '记录花费', addEvent: '记录事件',
     },
-    tab: { weight: '体重', expense: '花费', event: '事件' },
+    tab: { weight: '体重秤', expense: '口粮钱', event: '小日记' },
     category: {
       food: '食品', medical: '医疗', grooming: '洗护', toys: '玩具',
       supplies: '用品', other: '其他',

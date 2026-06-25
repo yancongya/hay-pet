@@ -10,7 +10,10 @@
     "test": "vitest",
     "test:run": "vitest run",
     "typecheck": "vue-tsc --noEmit",
-    "lint": "eslint src"
+    "lint": "eslint src",
+    "check": "npm run typecheck && node scripts/check-imports.cjs",
+    "check:imports": "node scripts/check-imports.cjs",
+    "check:full": "npm run typecheck && node scripts/check-imports.cjs"
   },
   "dependencies": {
     "@ant-design/icons-vue": "^7.0.1",

@@ -53,7 +53,7 @@ export default {
   home: {
     welcome: { greeting: 'Hello, Pet Parent!', defaultPet: 'Your Baby', subtitle: 'Today {pet} is doing great~' },
     stats: {
-      weight: 'Weight', events: 'Events', expenses: 'Expenses', checkin: 'Check-in',
+      weight: 'Weight', events: 'Diary', expenses: 'Expenses', checkin: 'Check-in',
       thisMonth: 'This Month', todoItems: 'to-dos', pieces: 'items', times: 'times',
     },
     section: { recentEvents: 'Recent Events', pendingTasks: 'Pending Tasks' },
@@ -99,7 +99,7 @@ export default {
   },
 
   insights: {
-    tab: { weight: 'Weight', expense: 'Expense', event: 'Event' },
+    tab: { weight: 'Weight', expense: 'Expenses', event: 'Diary' },
     period: { yearMonth: '{month}/{year}', year: '{year}', allTime: 'All Time' },
     scope: { month: 'Month', year: 'Year', all: 'All' },
     section: { analysis: 'Analysis' },
@@ -251,7 +251,7 @@ export default {
     title: {
       edit: 'Edit Record', addWeight: 'Record Weight', addExpense: 'Record Expense', addEvent: 'Record Event',
     },
-    tab: { weight: 'Weight', expense: 'Expense', event: 'Event' },
+    tab: { weight: 'Weight', expense: 'Expenses', event: 'Diary' },
     category: {
       food: 'Food', medical: 'Medical', grooming: 'Grooming', toys: 'Toys',
       supplies: 'Supplies', other: 'Other',
