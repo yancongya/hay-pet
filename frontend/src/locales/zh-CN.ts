@@ -345,9 +345,10 @@ export default {
     subtitle: '宠物成长记录与智能分析平台',
     tab: { login: '登录', register: '注册' },
     placeholder: { nickname: '昵称', email: '邮箱', password: '密码', confirmPassword: '确认密码' },
-    action: { login: '登录', register: '注册' },
+    action: { login: '登录', register: '注册', guestLogin: '游客体验' },
+    divider: { or: '或' },
     error: { passwordMismatch: '两次密码不一致' },
-    success: { login: '登录成功', register: '注册成功' },
+    success: { login: '登录成功', register: '注册成功', guestLogin: '已进入游客模式' },
   },
 
   zodiac: {

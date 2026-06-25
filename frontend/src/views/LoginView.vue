@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { message } from 'ant-design-vue'
-import { UserOutlined, LockOutlined, MailOutlined } from '@ant-design/icons-vue'
+import { UserOutlined, LockOutlined, MailOutlined, EyeOutlined } from '@ant-design/icons-vue'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -28,6 +28,13 @@ async function handleSubmit() {
   } catch (error: any) {
     message.error(error.message || t('common.error.operationFailed'))
   }
+}
+
+// 游客体验
+function handleGuestLogin() {
+  authStore.enterDemoMode()
+  message.success(t('auth.success.guestLogin'))
+  router.push('/')
 }
 </script>
 
@@ -68,6 +75,12 @@ async function handleSubmit() {
           <a-form-item>
             <a-button type="primary" html-type="submit" block size="large" :loading="authStore.loading">
               {{ isLogin ? t('auth.action.login') : t('auth.action.register') }}
+            </a-button>
+          </a-form-item>
+          <a-divider>{{ t('auth.divider.or') }}</a-divider>
+          <a-form-item>
+            <a-button block size="large" @click="handleGuestLogin">
+              <EyeOutlined /> {{ t('auth.action.guestLogin') }}
             </a-button>
           </a-form-item>
         </a-form>

@@ -345,9 +345,10 @@ export default {
     subtitle: 'Pet Growth Tracking & Smart Analysis Platform',
     tab: { login: 'Log In', register: 'Sign Up' },
     placeholder: { nickname: 'Nickname', email: 'Email', password: 'Password', confirmPassword: 'Confirm Password' },
-    action: { login: 'Log In', register: 'Sign Up' },
+    action: { login: 'Log In', register: 'Sign Up', guestLogin: 'Guest Experience' },
+    divider: { or: 'or' },
     error: { passwordMismatch: 'Passwords do not match' },
-    success: { login: 'Logged in', register: 'Account created' },
+    success: { login: 'Logged in', register: 'Account created', guestLogin: 'Entered guest mode' },
   },
 
   zodiac: {
