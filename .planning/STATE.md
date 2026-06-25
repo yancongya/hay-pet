@@ -23,6 +23,7 @@
 | Phase 6 | 暗色主题 + 国际化 | ✅ 已完成 | Dark mode + i18n (vue-i18n) |
 | Phase 7 | 事件系统升级 + 打卡功能 | ✅ 已完成 | 事件分类扩展+待办任务+打卡统计+i18n审计+暗色模式 |
 | Phase 7.5 | 洞察页增强 | ✅ 已完成 | 体重评估+花费趋势+事件分析+BeeCount对齐 |
+| Phase 7.6 | 相册升级 | ⏳ 待执行 | 标签体系+筛选搜索+多视图+Lightbox+记录同步增强 |
 | Phase 8 | 后端骨架 | ⏳ 待执行 | FastAPI + SQLite + Auth |
 | Phase 9 | 后端 API | ⏳ 待执行 | 完整 CRUD API |
 | Phase 10 | 前后端联调 | ⏳ 待执行 | 替换 Mock 数据 |
@@ -870,6 +871,69 @@ checkin_date?: string
 - [x] 7.5.10 体重 Tab: 安全区间卡片 (均值±标准差+预警) ✅
 - [x] 7.5.11 体重 Tab: 年度体重曲线 ✅
 - [x] 7.5.12 设计规范统一 (hover/动画/token) ✅
+
+### Phase 7.6: 相册升级 ⏳ 待执行
+
+**目标**: 升级相册 Tab，支持标签体系、筛选搜索、多视图、Lightbox 预览、记录同步增强
+
+#### 核心需求
+
+1. **记录→相册同步增强** — 记录保存时自动打标签（体重记录/花费记录/事件记录 + 分类标签）
+2. **标签体系** — 自动标签 + 系统预设标签 + 用户自定义标签
+3. **筛选搜索** — 按来源/标签筛选 + 名称/标签搜索
+4. **多视图** — 网格/时间线/瀑布流 3种视图
+5. **Lightbox** — 全屏预览 + 收藏 + 操作
+
+#### Photo 数据模型扩展
+
+```typescript
+interface Photo {
+  // 现有字段保留
+  tags: string[]             // 新增：标签数组
+  is_favorite: boolean       // 新增：收藏
+  taken_at?: string          // 新增：拍摄时间
+}
+```
+
+#### 自动标签规则
+
+| 记录类型 | 自动标签 |
+|---------|---------|
+| 体重记录 | "体重记录" |
+| 花费记录 | "花费记录" + 分类名 |
+| 事件记录 | "事件记录" + 分类名 |
+| 分类含"疫苗/体检" | 额外加 "医疗" |
+| 手动上传 | 默认 "日常" |
+
+#### 组件结构
+
+```
+components/photo/
+├── PhotoHero.vue              # 统计卡片（总数/本月/视频/收藏）
+├── PhotoFilterBar.vue         # 搜索 + 来源筛选 + 标签筛选 + 视图切换
+├── PhotoGrid.vue              # 网格视图
+├── PhotoTimeline.vue          # 时间线视图（按月分组）
+├── PhotoWaterfall.vue         # 瀑布流视图
+├── PhotoLightbox.vue          # 全屏预览（缩放+滑动）
+├── PhotoCard.vue              # 单张照片卡片（标签+收藏+来源标记）
+├── PhotoTagManager.vue        # 标签管理（增删自定义标签）
+└── PhotoBatchActions.vue      # 批量操作栏
+```
+
+#### 任务清单
+
+- [ ] 7.6.1 Photo 模型扩展 + Store 标签/筛选/搜索逻辑
+- [ ] 7.6.2 RecordForm syncFromRecord 自动标签增强
+- [ ] 7.6.3 Mock 数据更新（照片带标签 + is_favorite）
+- [ ] 7.6.4 PhotoHero 统计卡片
+- [ ] 7.6.5 PhotoFilterBar（搜索+来源+标签+视图切换）
+- [ ] 7.6.6 PhotoGrid 网格视图升级
+- [ ] 7.6.7 PhotoCard 单张卡片（标签+收藏+来源标记）
+- [ ] 7.6.8 PhotoLightbox 全屏预览
+- [ ] 7.6.9 PhotoTimeline 时间线视图
+- [ ] 7.6.10 PhotoWaterfall 瀑布流视图
+- [ ] 7.6.11 PhotoTagManager 标签管理
+- [ ] 7.6.12 批量操作 + PhotosView 集成
 
 ---
 
