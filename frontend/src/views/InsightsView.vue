@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Scale, DollarSign, ClipboardList, ChevronLeft, ChevronRight, TrendingUp, TrendingDown } from 'lucide-vue-next'
+import { Scale, DollarSign, ClipboardList, ChevronLeft, ChevronRight, TrendingUp, TrendingDown, CalendarCheck, Clock, CheckCircle, XCircle } from 'lucide-vue-next'
 import { useWeightStore } from '@/stores/weight'
 import { useExpensesStore } from '@/stores/expenses'
 import { useEventsStore } from '@/stores/events'
@@ -110,6 +110,16 @@ const eventRanking = computed(() => {
   return Object.entries(map).map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count)
 })
 const eventPieData = computed(() => eventRanking.value.map(e => ({ name: e.name, value: e.count })))
+
+// === Task stats ===
+const taskStats = computed(() => {
+  const tasks = eventsStore.checkinTasks.value
+  const totalCheckins = tasks.reduce((sum, t) => sum + (t.total_checkins || 0), 0)
+  const totalMissed = tasks.reduce((sum, t) => sum + (t.missed_count || 0), 0)
+  const avgStreak = tasks.length > 0 ? Math.round(tasks.reduce((sum, t) => sum + (t.streak || 0), 0) / tasks.length) : 0
+  const completionRate = totalCheckins + totalMissed > 0 ? Math.round(totalCheckins / (totalCheckins + totalMissed) * 100) : 0
+  return { total: tasks.length, totalCheckins, totalMissed, avgStreak, completionRate }
+})
 
 // === Monthly trend ===
 const monthlyTrendData = computed(() => {
@@ -281,6 +291,51 @@ const yearHeatmapData = computed(() => {
               <div class="rank-bar-bg"><div class="rank-bar" :style="{ width: (filteredEvents.length > 0 ? r.count / filteredEvents.length * 100 : 0) + '%', background: '#3b82f6' }" /></div>
               <span class="rank-val">{{ r.count }}{{ t('common.unit.times') }}</span>
               <span class="rank-pct">{{ filteredEvents.length > 0 ? (r.count / filteredEvents.length * 100).toFixed(1) : 0 }}%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </template>
+
+    <!-- ======== TASK STATS ======== -->
+    <template v-if="selectedType === 'event' && taskStats.total > 0">
+      <div class="grid-pair">
+        <div class="card">
+          <div class="card-head"><span class="card-title">打卡任务统计</span></div>
+          <div class="card-body">
+            <div class="hero-tiles">
+              <div class="tile">
+                <span class="tile-label">任务数</span>
+                <span class="tile-val">{{ taskStats.total }}</span>
+              </div>
+              <div class="tile">
+                <span class="tile-label">总打卡</span>
+                <span class="tile-val">{{ taskStats.totalCheckins }}{{ t('common.unit.times') }}</span>
+              </div>
+              <div class="tile">
+                <span class="tile-label">平均连续</span>
+                <span class="tile-val">{{ taskStats.avgStreak }}{{ t('common.unit.days') }}</span>
+              </div>
+              <div class="tile">
+                <span class="tile-label">完成率</span>
+                <span class="tile-val">{{ taskStats.completionRate }}%</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><span class="card-title">任务明细</span></div>
+          <div class="card-body rank-list">
+            <div v-for="task in eventsStore.checkinTasks.value" :key="task.id" class="rank-item task-rank-item">
+              <div class="task-rank-left">
+                <CalendarCheck :size="14" class="task-rank-icon" />
+                <span class="rank-name">{{ task.description }}</span>
+              </div>
+              <div class="task-rank-stats">
+                <span class="task-stat"><CheckCircle :size="12" />{{ task.total_checkins || 0 }}</span>
+                <span class="task-stat missed"><XCircle :size="12" />{{ task.missed_count || 0 }}</span>
+                <span class="task-stat streak"><Clock :size="12" />{{ task.streak || 0 }}</span>
+              </div>
             </div>
           </div>
         </div>
@@ -689,5 +744,39 @@ const yearHeatmapData = computed(() => {
   padding: 48px 20px;
   color: var(--color-text-tertiary);
   font-family: var(--font-handwrite);
+}
+
+/* Task Stats */
+.task-rank-item {
+  justify-content: space-between;
+}
+.task-rank-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.task-rank-icon {
+  color: var(--color-primary);
+  flex-shrink: 0;
+}
+.task-rank-stats {
+  display: flex;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.task-stat {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-success);
+  font-family: var(--font-handwrite);
+}
+.task-stat.missed {
+  color: var(--color-error);
+}
+.task-stat.streak {
+  color: var(--color-primary);
 }
 </style>
