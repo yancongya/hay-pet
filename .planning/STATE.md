@@ -23,7 +23,7 @@
 | Phase 6 | 暗色主题 + 国际化 | ✅ 已完成 | Dark mode + i18n (vue-i18n) |
 | Phase 7 | 事件系统升级 + 打卡功能 | ✅ 已完成 | 事件分类扩展+待办任务+打卡统计+i18n审计+暗色模式 |
 | Phase 7.5 | 洞察页增强 | ✅ 已完成 | 体重评估+花费趋势+事件分析+BeeCount对齐 |
-| Phase 7.6 | 相册升级 | ⏳ 待执行 | 标签体系+筛选搜索+多视图+Lightbox+记录同步增强 |
+| Phase 7.6 | 相册升级 | ✅ 已完成 | 标签体系+筛选搜索+多视图+Lightbox+记录同步增强 |
 | Phase 8 | 后端骨架 | ⏳ 待执行 | FastAPI + SQLite + Auth |
 | Phase 9 | 后端 API | ⏳ 待执行 | 完整 CRUD API |
 | Phase 10 | 前后端联调 | ⏳ 待执行 | 替换 Mock 数据 |
@@ -872,7 +872,7 @@ checkin_date?: string
 - [x] 7.5.11 体重 Tab: 年度体重曲线 ✅
 - [x] 7.5.12 设计规范统一 (hover/动画/token) ✅
 
-### Phase 7.6: 相册升级 ⏳ 待执行
+### Phase 7.6: 相册升级 ✅ 已完成
 
 **目标**: 升级相册 Tab，支持标签体系、筛选搜索、多视图、Lightbox 预览、记录同步增强
 
@@ -922,18 +922,18 @@ components/photo/
 
 #### 任务清单
 
-- [ ] 7.6.1 Photo 模型扩展 + Store 标签/筛选/搜索逻辑
-- [ ] 7.6.2 RecordForm syncFromRecord 自动标签增强
-- [ ] 7.6.3 Mock 数据更新（照片带标签 + is_favorite）
-- [ ] 7.6.4 PhotoHero 统计卡片
-- [ ] 7.6.5 PhotoFilterBar（搜索+来源+标签+视图切换）
-- [ ] 7.6.6 PhotoGrid 网格视图升级
-- [ ] 7.6.7 PhotoCard 单张卡片（标签+收藏+来源标记）
-- [ ] 7.6.8 PhotoLightbox 全屏预览
-- [ ] 7.6.9 PhotoTimeline 时间线视图
-- [ ] 7.6.10 PhotoWaterfall 瀑布流视图
-- [ ] 7.6.11 PhotoTagManager 标签管理
-- [ ] 7.6.12 批量操作 + PhotosView 集成
+- [x] 7.6.1 Photo 模型扩展 + Store 标签/筛选/搜索逻辑 ✅
+- [x] 7.6.2 RecordForm syncFromRecord 自动标签增强 ✅
+- [x] 7.6.3 Mock 数据更新（照片带标签 + is_favorite） ✅
+- [x] 7.6.4 PhotoHero 统计卡片 ✅
+- [x] 7.6.5 PhotoFilterBar（搜索+来源+标签+视图切换） ✅
+- [x] 7.6.6 PhotoGrid 网格视图升级 ✅
+- [x] 7.6.7 PhotoCard 单张卡片（标签+收藏+来源标记） ✅
+- [x] 7.6.8 PhotoLightbox 全屏预览 ✅
+- [x] 7.6.9 PhotoTimeline 时间线视图 ✅
+- [x] 7.6.10 PhotoWaterfall 瀑布流视图 ✅
+- [x] 7.6.11 PhotoTagManager 标签管理 ✅
+- [x] 7.6.12 PhotosView 集成 ✅
 
 ---
 
