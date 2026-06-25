@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { usePetStore } from '@/stores/pet'
+import { useSettingsStore } from '@/stores/settings'
 import {
   Home,
   FileText,
@@ -20,6 +21,9 @@ import {
   Rabbit,
   Mouse,
   PawPrint,
+  Sun,
+  Moon,
+  Monitor,
 } from 'lucide-vue-next'
 
 import { useRecordForm } from '@/composables/useRecordForm'
@@ -28,7 +32,20 @@ const { t } = useI18n()
 const router = useRouter()
 const route = useRoute()
 const petStore = usePetStore()
+const settingsStore = useSettingsStore()
 const { openForm } = useRecordForm()
+
+const themeIcons = { light: Sun, dark: Moon, system: Monitor }
+
+function cycleTheme() {
+  const order: Array<'light' | 'dark' | 'system'> = ['light', 'dark', 'system']
+  const idx = order.indexOf(settingsStore.theme)
+  settingsStore.setTheme(order[(idx + 1) % 3])
+}
+
+function toggleLanguage() {
+  settingsStore.setLanguage(settingsStore.language === 'zh-CN' ? 'en' : 'zh-CN')
+}
 
 const currentPath = computed(() => route.path)
 
@@ -91,9 +108,6 @@ function navigateTo(path: string) {
 
       <!-- 手机端右侧 -->
       <span class="m-right">
-        <button class="m-icon-btn" @click="openForm('weight')">
-          <Plus :size="20" />
-        </button>
         <button class="m-icon-btn" @click="router.push('/settings')">
           <Settings :size="20" />
         </button>
@@ -147,6 +161,12 @@ function navigateTo(path: string) {
         <button class="d-action-btn d-add-btn" @click="openForm('weight')" :title="t('nav.action.addRecord')">
           <Plus :size="20" />
         </button>
+        <button class="d-action-btn d-theme-btn" @click="cycleTheme" :title="t('settings.theme.' + settingsStore.theme)">
+          <component :is="themeIcons[settingsStore.theme]" :size="18" />
+        </button>
+        <button class="d-action-btn d-lang-btn" @click="toggleLanguage" :title="t('settings.section.language')">
+          {{ settingsStore.language === 'zh-CN' ? '中' : 'En' }}
+        </button>
         <button class="d-action-btn d-settings-btn" @click="router.push('/settings')" :title="t('nav.action.settings')">
           <Settings :size="18" />
         </button>
@@ -160,7 +180,7 @@ function navigateTo(path: string) {
   position: sticky;
   top: 0;
   z-index: 100;
-  background: rgba(255, 255, 255, 0.95);
+  background: var(--color-header-bg, rgba(255, 255, 255, 0.95));
   backdrop-filter: blur(10px);
   border-bottom: 2px solid var(--color-border, #f0ebe3);
   box-shadow: 0 1px 0 rgba(255, 140, 66, 0.08);
@@ -295,7 +315,7 @@ function navigateTo(path: string) {
 
 .d-add-btn {
   background: var(--color-primary, #ff8c42);
-  color: white;
+  color: var(--color-bg-elevated, #ffffff);
   border-color: var(--color-primary, #ff8c42);
 }
 
@@ -308,6 +328,28 @@ function navigateTo(path: string) {
   background: var(--color-primary-bg, #fff5eb);
   color: var(--color-primary, #ff8c42);
   transform: rotate(90deg);
+}
+
+.d-theme-btn {
+  font-size: 0;
+}
+.d-theme-btn:hover {
+  background: var(--color-primary-bg, #fff5eb);
+  color: var(--color-primary, #ff8c42);
+  transform: rotate(30deg);
+}
+
+.d-lang-btn {
+  font-size: 13px;
+  font-weight: 700;
+  font-family: var(--font-handwrite, 'ZCOOL KuaiLe', cursive);
+  letter-spacing: -0.5px;
+  min-width: 34px;
+}
+.d-lang-btn:hover {
+  background: var(--color-primary-bg, #fff5eb);
+  color: var(--color-primary, #ff8c42);
+  transform: scale(1.1);
 }
 
 /* ====== 响应式 ====== */

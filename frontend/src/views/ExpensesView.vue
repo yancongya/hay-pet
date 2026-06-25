@@ -20,7 +20,7 @@ const petStore = usePetStore()
     <!-- 统计 -->
     <div class="stats-grid">
       <div class="stat-card">
-        <div class="stat-icon" style="background: #8b5cf615; color: #8b5cf6">💰</div>
+        <div class="stat-icon" style="background: rgba(162, 155, 254, 0.08); color: var(--color-accent-purple)">💰</div>
         <div class="stat-content">
           <span class="stat-value">¥{{ expensesStore.totalAmount }}</span>
           <span class="stat-label">总花费</span>
@@ -45,7 +45,7 @@ const petStore = usePetStore()
         </a-table-column>
         <a-table-column title="金额" dataIndex="amount" key="amount">
           <template #default="{ record }">
-            <span style="font-weight: 600; color: #ef4444">¥{{ record.amount }}</span>
+            <span style="font-weight: 600; color: var(--color-error)">¥{{ record.amount }}</span>
           </template>
         </a-table-column>
         <a-table-column title="描述" dataIndex="description" key="description" />
@@ -62,13 +62,13 @@ const petStore = usePetStore()
 <style scoped>
 .page { display: flex; flex-direction: column; gap: 24px; }
 .page-header { display: flex; align-items: center; justify-content: space-between; }
-.page-header h1 { font-size: 24px; font-weight: 600; color: #1c1917; margin: 0 0 4px 0; }
-.page-header p { font-size: 14px; color: #78716c; margin: 0; }
+.page-header h1 { font-size: 24px; font-weight: 600; color: var(--color-text); margin: 0 0 4px 0; }
+.page-header p { font-size: 14px; color: var(--color-text-secondary); margin: 0; }
 .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
-.stat-card { display: flex; align-items: center; gap: 12px; padding: 16px; background: #fff; border-radius: 12px; border: 1px solid #f0f0f0; }
+.stat-card { display: flex; align-items: center; gap: 12px; padding: 16px; background: var(--color-bg-elevated); border-radius: 12px; border: 1px solid var(--color-border); }
 .stat-icon { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px; }
 .stat-content { flex: 1; display: flex; flex-direction: column; }
-.stat-value { font-size: 18px; font-weight: 600; color: #1c1917; }
-.stat-label { font-size: 12px; color: #a8a29e; }
+.stat-value { font-size: 18px; font-weight: 600; color: var(--color-text); }
+.stat-label { font-size: 12px; color: var(--color-text-secondary); }
 @media (max-width: 768px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } }
 </style>

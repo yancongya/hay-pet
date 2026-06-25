@@ -82,12 +82,12 @@ async function handleSubmit() {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #fff7ed 0%, #fef3c7 50%, #fde68a 100%);
+  background: linear-gradient(135deg, var(--color-primary-bg) 0%, var(--color-warning-bg) 50%, var(--color-primary-border) 100%);
 }
 .login-container { width: 100%; max-width: 400px; padding: 20px; }
 .login-header { text-align: center; margin-bottom: 32px; }
 .logo { font-size: 48px; display: block; margin-bottom: 16px; }
-.login-header h1 { font-size: 28px; font-weight: 700; color: #1c1917; margin: 0 0 8px 0; }
-.login-header p { font-size: 14px; color: #78716c; margin: 0; }
-.login-card { border-radius: 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
+.login-header h1 { font-size: 28px; font-weight: 700; color: var(--color-text); margin: 0 0 8px 0; }
+.login-header p { font-size: 14px; color: var(--color-text-secondary); margin: 0; }
+.login-card { border-radius: 16px; box-shadow: var(--shadow-card); }
 </style>

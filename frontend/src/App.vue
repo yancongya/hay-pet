@@ -28,8 +28,7 @@ watchEffect(() => {
 
 // Apply language
 watchEffect(() => {
-  const lang = localStorage.getItem('language') || 'zh-CN'
-  locale.value = lang
+  locale.value = settingsStore.language
 })
 </script>
 

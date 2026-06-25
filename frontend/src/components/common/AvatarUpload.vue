@@ -201,7 +201,7 @@ function removeImage() {
   }
   previewUrl.value = ''
   emit('update:modelValue', '')
-  showActionPanel.value = false
+  showCropPanel.value = false
 }
 
 onUnmounted(() => stopDrag())
@@ -353,9 +353,9 @@ onUnmounted(() => stopDrag())
   min-width: 22px;
   min-height: 22px;
   border-radius: 50%;
-  background: #ff4d4f;
-  color: white;
-  border: 2px solid white;
+  background: var(--color-error);
+  color: var(--color-bg-elevated);
+  border: 2px solid var(--color-bg-elevated);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -367,7 +367,7 @@ onUnmounted(() => stopDrag())
 }
 
 .remove-btn:hover {
-  background: #ff1744;
+  background: var(--color-error);
   transform: scale(1.1);
 }
 
@@ -393,7 +393,7 @@ onUnmounted(() => stopDrag())
   border-radius: 50%;
   overflow: hidden;
   position: relative;
-  background: #f5f5f5;
+  background: var(--color-bg);
   border: 2px solid var(--color-border, #f0ebe3);
 }
 

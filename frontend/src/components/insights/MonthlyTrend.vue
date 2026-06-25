@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, watch, computed } from 'vue'
+import { ref, onMounted, watch, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 import * as echarts from 'echarts'
 
@@ -30,20 +30,31 @@ function initChart() {
   updateChart()
 }
 
-function updateChart() {
-  if (!chart) return
+const getCSSVar = (name: string): string => {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+}
 
-  chart.setOption({
+function buildChartOption() {
+  const text = getCSSVar('--color-text')
+  const textSecondary = getCSSVar('--color-text-secondary')
+  const border = getCSSVar('--color-border')
+  const borderSecondary = getCSSVar('--color-border-secondary')
+  const bgWarm = getCSSVar('--color-bg-warm')
+  const primary = getCSSVar('--color-primary')
+  const success = getCSSVar('--color-success')
+  const info = getCSSVar('--color-info')
+
+  return {
     tooltip: {
       trigger: 'axis',
-      backgroundColor: 'rgba(255,255,255,0.95)',
-      borderColor: '#f0ebe3',
-      textStyle: { color: '#2d3436', fontFamily: 'ZCOOL KuaiLe' },
+      backgroundColor: bgWarm,
+      borderColor: border,
+      textStyle: { color: text, fontFamily: 'ZCOOL KuaiLe' },
       axisPointer: { type: 'shadow' },
     },
     legend: {
       bottom: 0,
-      textStyle: { color: '#636e72', fontSize: 11, fontFamily: 'ZCOOL KuaiLe' },
+      textStyle: { color: textSecondary, fontSize: 11, fontFamily: 'ZCOOL KuaiLe' },
       itemWidth: 12,
       itemHeight: 8,
     },
@@ -56,8 +67,8 @@ function updateChart() {
     xAxis: {
       type: 'category',
       data: props.data.map(d => d.month),
-      axisLine: { lineStyle: { color: '#f0ebe3' } },
-      axisLabel: { color: '#636e72', fontSize: 10, fontFamily: 'ZCOOL KuaiLe' },
+      axisLine: { lineStyle: { color: border } },
+      axisLabel: { color: textSecondary, fontSize: 10, fontFamily: 'ZCOOL KuaiLe' },
     },
     yAxis: [
       {
@@ -65,8 +76,8 @@ function updateChart() {
         name: t('insights.chart.weightKg'),
         position: 'left',
         axisLine: { show: false },
-        splitLine: { lineStyle: { color: '#f5f0ea' } },
-        axisLabel: { color: '#636e72', fontSize: 10 },
+        splitLine: { lineStyle: { color: borderSecondary } },
+        axisLabel: { color: textSecondary, fontSize: 10 },
       },
       {
         type: 'value',
@@ -74,7 +85,7 @@ function updateChart() {
         position: 'right',
         axisLine: { show: false },
         splitLine: { show: false },
-        axisLabel: { color: '#636e72', fontSize: 10 },
+        axisLabel: { color: textSecondary, fontSize: 10 },
       },
     ],
     series: [
@@ -85,12 +96,12 @@ function updateChart() {
         smooth: true,
         symbol: 'circle',
         symbolSize: 5,
-        lineStyle: { color: '#10b981', width: 2 },
-        itemStyle: { color: '#10b981' },
+        lineStyle: { color: success, width: 2 },
+        itemStyle: { color: success },
         areaStyle: {
           color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-            { offset: 0, color: '#10b98120' },
-            { offset: 1, color: '#10b98105' },
+            { offset: 0, color: success + '20' },
+            { offset: 1, color: success + '05' },
           ]),
         },
       },
@@ -102,8 +113,8 @@ function updateChart() {
         barWidth: '40%',
         itemStyle: {
           color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-            { offset: 0, color: '#8b5cf6' },
-            { offset: 1, color: '#8b5cf640' },
+            { offset: 0, color: primary },
+            { offset: 1, color: primary + '40' },
           ]),
           borderRadius: [4, 4, 0, 0],
         },
@@ -115,17 +126,29 @@ function updateChart() {
         barWidth: '40%',
         itemStyle: {
           color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-            { offset: 0, color: '#3b82f6' },
-            { offset: 1, color: '#3b82f640' },
+            { offset: 0, color: info },
+            { offset: 1, color: info + '40' },
           ]),
           borderRadius: [4, 4, 0, 0],
         },
       },
     ],
-  })
+  }
+}
+
+function updateChart() {
+  if (!chart) return
+  chart.setOption(buildChartOption())
 }
 
 watch(() => props.data, updateChart, { deep: true })
+
+watchEffect(() => {
+  getCSSVar('--color-text')
+  if (chart) {
+    chart.setOption(buildChartOption())
+  }
+})
 
 onMounted(() => {
   initChart()

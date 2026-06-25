@@ -141,7 +141,7 @@ export default {
     value: { updated: '已更新' },
     section: {
       general: '通用设置', media: '媒体设置', petManagement: '宠物管理',
-      account: '账号管理', theme: '主题外观', language: '语言设置',
+      account: '账号管理', appearance: '外观设置', theme: '主题外观', language: '语言设置',
     },
     weightUnit: { kg: '千克 (kg)', g: '克 (g)', lb: '磅 (lb)' },
     media: {

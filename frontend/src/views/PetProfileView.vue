@@ -567,12 +567,12 @@ async function saveHealthField(_field: string) {
   right: 10px;
   z-index: 3;
   width: 220px;
-  background: rgba(255, 255, 255, 0.92);
+  background: var(--color-bg-elevated);
   backdrop-filter: blur(12px);
   border-radius: 12px;
   padding: 12px;
-  border: 1px solid rgba(0, 0, 0, 0.06);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-md);
   opacity: 0;
   pointer-events: none;
   transform: translateY(-4px);
@@ -591,7 +591,7 @@ async function saveHealthField(_field: string) {
   gap: 10px;
   margin-bottom: 10px;
   padding-bottom: 10px;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .cover-settings-label {

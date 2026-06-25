@@ -141,7 +141,7 @@ export default {
     value: { updated: 'Updated' },
     section: {
       general: 'General', media: 'Media', petManagement: 'Pet Management',
-      account: 'Account', theme: 'Theme', language: 'Language',
+      account: 'Account', appearance: 'Appearance', theme: 'Theme', language: 'Language',
     },
     weightUnit: { kg: 'Kilograms (kg)', g: 'Grams (g)', lb: 'Pounds (lb)' },
     media: {

@@ -2,7 +2,7 @@
 
 ## 当前阶段
 
-**Phase 5.1: 数据架构升级 + 数据库管理** - ✅ 已完成
+**Phase 6: 暗色主题 + 国际化** - ✅ 已完成
 
 ## 路线图
 
@@ -19,8 +19,9 @@
 | Phase 4 | 核心页面升级 | ⏳ 待执行 | 洞察/提醒/相册 |
 | Phase 4.4 | UI 修复 + 功能增强 | ✅ 已完成 | 按钮拉伸修复+内联编辑+媒体设置+搜索 |
 | Phase 5.1 | 数据架构升级 | ✅ 已完成 | 数据库统计面板+设置事件审计+宠物级配置 |
-| Phase 5 | 设置功能完善 | ⏳ 待执行 | 主题/AI/数据管理 |
-| Phase 6 | 后端骨架 | ⏳ 待执行 | FastAPI + SQLite + Auth |
+| Phase 5 | 设置功能完善 | ⏳ 待执行 | AI/数据管理 |
+| Phase 6 | 暗色主题 + 国际化 | ✅ 已完成 | Dark mode + i18n (vue-i18n) |
+| Phase 7 | 后端骨架 | ⏳ 待执行 | FastAPI + SQLite + Auth |
 | Phase 7 | 后端 API | ⏳ 待执行 | 完整 CRUD API |
 | Phase 8 | 前后端联调 | ⏳ 待执行 | 替换 Mock 数据 |
 | Phase 9 | 同步与备份 | ⏳ 待执行 | WebSocket + rclone |
@@ -278,6 +279,38 @@
 - [x] stores/settings.ts: MediaSettings 接口 + localStorage 持久化
 - [x] SettingsView: 媒体设置卡片（头像/封面/照片/相册/视频大小阈值 + 视频开关）
 - [x] ImageUpload: 读取 settingsStore 阈值 + 支持视频上传
+
+### Phase 6: 暗色主题 + 国际化 ✅ 已完成
+
+#### 6.1 暗色模式 ✅
+- [x] tokens.css: `.dark` 类定义完整暗色变量集（主色/文字/背景/边框/阴影）
+- [x] global.css: Ant Design 暗色模式覆盖（Card/Modal/Input/Table 等）
+- [x] App.vue: watchEffect 监听 settingsStore.theme，切换 `<html>` 的 `.dark`/`.light` 类
+- [x] settingsStore: ThemeMode 支持 `light|dark|system`，新增 `language` ref + setter
+- [x] SettingsView: 主题选择器（segmented: 浅色/深色/跟随系统）+ 语言选择器
+
+#### 6.2 国际化 (i18n) ✅
+- [x] vue-i18n@10 安装 + `i18n.ts` 配置（legacy: false 模式）
+- [x] `zh-CN.ts` 中文语言包（380+ 字符串，16 命名空间）
+- [x] `en.ts` 英文语言包
+- [x] 32+ 组件硬编码中文替换为 `t()` 调用
+- [x] App.vue watchEffect 监听 settingsStore.language 切换 locale
+
+#### 6.3 暗色模式颜色修复 ✅
+- [x] 16 个文件 ~90+ 硬编码颜色替换为 CSS 变量
+- [x] WeightView/ExpensesView/RemindersView/InsightsView/PhotosView
+- [x] LoginView/EventsView/HomeView/PetProfileView
+- [x] AvatarUpload/RecordRow/StatsCard/AppHeader/MobileBottomNav/TopRankings
+- [x] MonthlyTrend.vue: ECharts 运行时 CSS 变量解析（getCSSVar + watchEffect）
+- [x] tokens.css: 新增 `--color-accent-purple`/`--color-header-bg`/`--color-nav-bg`
+
+#### 6.4 外观设置整合 + 导航栏快捷切换 ✅
+- [x] SettingsView: 主题 + 语言合并为「外观设置」卡片
+- [x] AppHeader: 桌面端新增主题切换按钮（Sun/Moon/Monitor 图标循环）
+- [x] AppHeader: 桌面端新增语言切换按钮（中/En 文字按钮）
+- [x] AppHeader: 移除手机端多余的 "+" 添加按钮（底部导航已有）
+- [x] settingsStore: 首次访问自动检测系统主题（prefers-color-scheme）
+- [x] settingsStore: 首次访问自动检测浏览器语言（navigator.language）
 
 ### Phase 4: 核心页面升级 🔄 (大部分已完成，部分待实施)
 

@@ -34,11 +34,24 @@ function loadMediaSettings(): MediaSettings {
   }
 }
 
+function detectSystemTheme(): ThemeMode {
+  const stored = localStorage.getItem('theme') as ThemeMode | null
+  if (stored) return stored
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+}
+
+function detectSystemLanguage(): Language {
+  const stored = localStorage.getItem('language') as Language | null
+  if (stored) return stored
+  const lang = navigator.language || navigator.userLanguage || 'zh-CN'
+  return lang.startsWith('en') ? 'en' : 'zh-CN'
+}
+
 export const useSettingsStore = defineStore('settings', () => {
   const weightUnit = ref<WeightUnit>((localStorage.getItem('weightUnit') as WeightUnit) || 'kg')
   const dateFormat = ref<string>(localStorage.getItem('dateFormat') || 'YYYY-MM-DD')
-  const theme = ref<ThemeMode>((localStorage.getItem('theme') as ThemeMode) || 'light')
-  const language = ref<Language>((localStorage.getItem('language') as Language) || 'zh-CN')
+  const theme = ref<ThemeMode>(detectSystemTheme())
+  const language = ref<Language>(detectSystemLanguage())
   const mediaSettings = ref<MediaSettings>(loadMediaSettings())
 
   function setWeightUnit(unit: WeightUnit) {

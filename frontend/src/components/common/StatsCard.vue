@@ -55,7 +55,7 @@ function handleClick() {
   align-items: center;
   gap: 10px;
   padding: 14px 12px;
-  background: linear-gradient(135deg, white 0%, var(--color-bg-warm, #fff8f0) 100%);
+  background: linear-gradient(135deg, var(--color-bg-elevated) 0%, var(--color-bg-warm) 100%);
   border-radius: var(--sketch-radius, 14px 10px 16px 12px);
   border: 2px solid var(--color-border, #f0ebe3);
   overflow: hidden;

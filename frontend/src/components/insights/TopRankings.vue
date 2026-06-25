@@ -168,7 +168,7 @@ const maxEventCount = computed(() => Math.max(...props.eventRanks.map(r => r.cou
 }
 
 .rank-bar.event-bar {
-  background: #3b82f6;
+  background: var(--color-info);
 }
 
 .rank-count {

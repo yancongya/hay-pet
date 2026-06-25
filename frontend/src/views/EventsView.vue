@@ -50,7 +50,7 @@ const petStore = usePetStore()
 <style scoped>
 .page { display: flex; flex-direction: column; gap: 24px; }
 .page-header { display: flex; align-items: center; justify-content: space-between; }
-.page-header h1 { font-size: 24px; font-weight: 600; color: #1c1917; margin: 0 0 4px 0; }
-.page-header p { font-size: 14px; color: #78716c; margin: 0; }
+.page-header h1 { font-size: 24px; font-weight: 600; color: var(--color-text); margin: 0 0 4px 0; }
+.page-header p { font-size: 14px; color: var(--color-text-secondary); margin: 0; }
 .type-tags { display: flex; flex-wrap: wrap; gap: 8px; }
 </style>

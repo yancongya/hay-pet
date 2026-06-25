@@ -17,6 +17,7 @@ import {
   Camera,
   Film,
   Settings,
+  Palette,
 } from 'lucide-vue-next'
 
 const { t } = useI18n()
@@ -152,29 +153,31 @@ function handleLogout() {
       </a-form>
     </a-card>
 
-    <!-- 主题外观 -->
-    <a-card :title="t('settings.section.theme')" class="section-card">
-      <a-form layout="vertical">
-        <a-form-item :label="t('settings.section.theme')">
+    <!-- 外观设置（主题 + 语言） -->
+    <a-card class="section-card">
+      <template #title>
+        <div class="card-title-row">
+          <Palette :size="18" />
+          <span>{{ t('settings.section.appearance') }}</span>
+        </div>
+      </template>
+      <div class="appearance-grid">
+        <div class="appearance-item">
+          <label class="appearance-label">{{ t('settings.section.theme') }}</label>
           <a-segmented v-model:value="settingsStore.theme" :options="[
             { value: 'light', label: t('settings.theme.light') },
             { value: 'dark', label: t('settings.theme.dark') },
             { value: 'system', label: t('settings.theme.system') },
           ]" />
-        </a-form-item>
-      </a-form>
-    </a-card>
-
-    <!-- 语言设置 -->
-    <a-card :title="t('settings.section.language')" class="section-card">
-      <a-form layout="vertical">
-        <a-form-item :label="t('settings.section.language')">
+        </div>
+        <div class="appearance-item">
+          <label class="appearance-label">{{ t('settings.section.language') }}</label>
           <a-segmented v-model:value="settingsStore.language" :options="[
             { value: 'zh-CN', label: t('settings.language.zhCN') },
             { value: 'en', label: t('settings.language.en') },
           ]" />
-        </a-form-item>
-      </a-form>
+        </div>
+      </div>
     </a-card>
 
     <!-- 媒体设置 -->
@@ -349,6 +352,26 @@ function handleLogout() {
   font-size: 13px;
   color: var(--color-text-secondary);
   margin: 0 0 16px 0;
+}
+
+.appearance-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.appearance-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.appearance-label {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-text);
+  white-space: nowrap;
 }
 
 .media-grid {

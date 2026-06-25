@@ -44,6 +44,11 @@
   --color-border: #f0ebe3;
   --color-border-secondary: #f5f0e8;
   
+  /* 扩展色 */
+  --color-accent-purple: #a29bfe;
+  --color-header-bg: rgba(250, 249, 247, 0.85);
+  --color-nav-bg: rgba(250, 249, 247, 0.95);
+  
   /* 间距 - 圆润友好 */
   --space-xs: 6px;
   --space-sm: 10px;
@@ -146,6 +151,10 @@
   --color-bg-warm: #1e1a15;
   --color-border: #3a3530;
   --color-border-secondary: #2e2a25;
+
+  --color-accent-purple: #a29bfe;
+  --color-header-bg: rgba(26, 23, 20, 0.85);
+  --color-nav-bg: rgba(26, 23, 20, 0.95);
 
   --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.3);
   --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.4);

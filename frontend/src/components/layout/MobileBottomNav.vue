@@ -61,11 +61,11 @@ function handleTabClick(tab: { path: string; label: string; icon: any; isAction?
   left: 50%;
   transform: translateX(-50%);
   z-index: 100;
-  background: rgba(255, 255, 255, 0.92);
+  background: var(--color-nav-bg);
   backdrop-filter: blur(16px);
   border-radius: 24px;
   padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--shadow-warm);
 }
 
 .tab-item {
@@ -105,7 +105,7 @@ function handleTabClick(tab: { path: string; label: string; icon: any; isAction?
   width: 40px;
   height: 40px;
   background: var(--color-primary, #ff8c42);
-  color: white;
+  color: var(--color-bg-elevated);
   border-radius: 50%;
   display: flex;
   align-items: center;

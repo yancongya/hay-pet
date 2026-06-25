@@ -25,7 +25,7 @@ const petStore = usePetStore()
       <div v-else class="reminder-list">
         <div v-for="reminder in remindersStore.pendingReminders" :key="reminder.id" class="reminder-item">
           <a-button type="text" size="small" @click="remindersStore.toggleComplete(reminder.id)">
-            <ClockCircleOutlined style="color: #f59e0b" />
+            <ClockCircleOutlined style="color: var(--color-warning)" />
           </a-button>
           <div class="reminder-content">
             <span class="reminder-title">{{ reminder.title }}</span>
@@ -43,7 +43,7 @@ const petStore = usePetStore()
       <a-empty v-if="remindersStore.completedReminders.length === 0" :description="t('reminders.empty.noCompleted')" />
       <div v-else class="reminder-list">
         <div v-for="reminder in remindersStore.completedReminders" :key="reminder.id" class="reminder-item completed">
-          <CheckOutlined style="color: #10b981" />
+          <CheckOutlined style="color: var(--color-success)" />
           <span class="reminder-title">{{ reminder.title }}</span>
           <span class="reminder-date">{{ reminder.due_date }}</span>
         </div>
@@ -55,12 +55,12 @@ const petStore = usePetStore()
 <style scoped>
 .page { display: flex; flex-direction: column; gap: 24px; }
 .page-header { display: flex; align-items: center; justify-content: space-between; }
-.page-header h1 { font-size: 24px; font-weight: 600; color: #1c1917; margin: 0 0 4px 0; }
-.page-header p { font-size: 14px; color: #78716c; margin: 0; }
+.page-header h1 { font-size: 24px; font-weight: 600; color: var(--color-text); margin: 0 0 4px 0; }
+.page-header p { font-size: 14px; color: var(--color-text-secondary); margin: 0; }
 .reminder-list { display: flex; flex-direction: column; gap: 12px; }
-.reminder-item { display: flex; align-items: center; gap: 12px; padding: 12px; background: #fafafa; border-radius: 8px; }
+.reminder-item { display: flex; align-items: center; gap: 12px; padding: 12px; background: var(--color-bg); border-radius: 8px; }
 .reminder-item.completed { opacity: 0.6; }
 .reminder-content { flex: 1; display: flex; flex-direction: column; }
-.reminder-title { font-size: 14px; font-weight: 500; color: #1c1917; }
-.reminder-date { font-size: 12px; color: #a8a29e; }
+.reminder-title { font-size: 14px; font-weight: 500; color: var(--color-text); }
+.reminder-date { font-size: 12px; color: var(--color-text-secondary); }
 </style>

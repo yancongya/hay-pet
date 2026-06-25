@@ -422,7 +422,7 @@ const yearHeatmapData = computed(() => {
   padding: 20px;
   border-radius: 16px;
   border: 1.5px solid var(--color-primary-border);
-  background: linear-gradient(135deg, rgba(255,140,66,0.08) 0%, rgba(255,140,66,0.02) 55%, transparent 100%);
+  background: var(--color-bg-warm);
   position: relative;
   overflow: hidden;
 }
@@ -434,7 +434,7 @@ const yearHeatmapData = computed(() => {
   width: 200px;
   height: 200px;
   border-radius: 50%;
-  background: rgba(255,140,66,0.06);
+  background: var(--color-primary-bg);
   filter: blur(40px);
   pointer-events: none;
 }
@@ -460,9 +460,9 @@ const yearHeatmapData = computed(() => {
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
-.weight-badge { color: #10b981; }
-.expense-badge { color: #8b5cf6; }
-.event-badge { color: #3b82f6; }
+.weight-badge { color: var(--color-success); }
+.expense-badge { color: var(--color-accent-purple); }
+.event-badge { color: var(--color-info); }
 
 .hero-big {
   font-size: 32px;
@@ -487,8 +487,8 @@ const yearHeatmapData = computed(() => {
   font-size: 12px;
   font-weight: 600;
 }
-.hero-change .up { color: #ef4444; }
-.hero-change .down { color: #10b981; }
+.hero-change .up { color: var(--color-error); }
+.hero-change .down { color: var(--color-success); }
 .hero-period { color: var(--color-text-tertiary); margin-left: 4px; }
 
 .hero-tiles {
@@ -505,7 +505,7 @@ const yearHeatmapData = computed(() => {
   padding: 8px 10px;
   border-radius: 10px;
   border: 1px solid var(--color-border);
-  background: rgba(255,255,255,0.6);
+  background: var(--color-bg-elevated);
   backdrop-filter: blur(4px);
   display: flex;
   flex-direction: column;
@@ -534,7 +534,7 @@ const yearHeatmapData = computed(() => {
   padding: 12px;
   border-radius: 12px;
   border: 1px solid var(--color-border);
-  background: rgba(255,255,255,0.4);
+  background: var(--color-bg-elevated);
   backdrop-filter: blur(4px);
 }
 @media (max-width: 768px) {

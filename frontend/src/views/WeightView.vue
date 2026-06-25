@@ -32,7 +32,7 @@ const stats = computed(() => {
     <!-- 统计卡片 -->
     <div class="stats-grid">
       <div class="stat-card">
-        <div class="stat-icon" style="background: #10b98115; color: #10b981">⚖️</div>
+        <div class="stat-icon" style="background: rgba(126, 200, 160, 0.08); color: var(--color-success)">⚖️</div>
         <div class="stat-content">
           <span class="stat-value">{{ stats.latest }} kg</span>
           <span class="stat-label">最新体重</span>
@@ -44,7 +44,7 @@ const stats = computed(() => {
         </div>
       </div>
       <div class="stat-card">
-        <div class="stat-icon" style="background: #3b82f615; color: #3b82f6">📊</div>
+        <div class="stat-icon" style="background: rgba(116, 185, 255, 0.08); color: var(--color-info)">📊</div>
         <div class="stat-content">
           <span class="stat-value">{{ stats.count }}</span>
           <span class="stat-label">记录次数</span>
@@ -77,18 +77,18 @@ const stats = computed(() => {
 <style scoped>
 .page { display: flex; flex-direction: column; gap: 24px; }
 .page-header { display: flex; align-items: center; justify-content: space-between; }
-.page-header h1 { font-size: 24px; font-weight: 600; color: #1c1917; margin: 0 0 4px 0; }
-.page-header p { font-size: 14px; color: #78716c; margin: 0; }
+.page-header h1 { font-size: 24px; font-weight: 600; color: var(--color-text); margin: 0 0 4px 0; }
+.page-header p { font-size: 14px; color: var(--color-text-secondary); margin: 0; }
 
 .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
-.stat-card { display: flex; align-items: center; gap: 12px; padding: 16px; background: #fff; border-radius: 12px; border: 1px solid #f0f0f0; }
+.stat-card { display: flex; align-items: center; gap: 12px; padding: 16px; background: var(--color-bg-elevated); border-radius: 12px; border: 1px solid var(--color-border); }
 .stat-icon { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px; }
 .stat-content { flex: 1; display: flex; flex-direction: column; }
-.stat-value { font-size: 18px; font-weight: 600; color: #1c1917; }
-.stat-label { font-size: 12px; color: #a8a29e; }
+.stat-value { font-size: 18px; font-weight: 600; color: var(--color-text); }
+.stat-label { font-size: 12px; color: var(--color-text-secondary); }
 .stat-change { font-size: 12px; font-weight: 500; }
-.stat-change.up { color: #ef4444; }
-.stat-change.down { color: #10b981; }
+.stat-change.up { color: var(--color-error); }
+.stat-change.down { color: var(--color-success); }
 
 @media (max-width: 768px) { .stats-grid { grid-template-columns: 1fr; } }
 </style>

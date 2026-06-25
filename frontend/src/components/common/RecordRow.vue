@@ -106,12 +106,12 @@ function isVideo(url: string): boolean {
   align-items: center;
   gap: 10px;
   padding: 10px 12px;
-  background: white;
+  background: var(--color-bg-elevated);
   border-radius: var(--sketch-radius-sm);
   border: 1.5px solid var(--color-border);
   transition: all var(--duration-normal) var(--ease-bounce);
   cursor: pointer;
-  box-shadow: 1px 1px 0 rgba(255, 140, 66, 0.08);
+  box-shadow: var(--shadow-sm);
   font-family: var(--font-handwrite);
   height: 52px;
 }

@@ -289,7 +289,7 @@ const stats = computed(() => [
   width: 72px;
   height: 72px;
   border-radius: var(--radius-lg, 20px);
-  background: linear-gradient(135deg, var(--color-primary-bg, #fff5eb) 0%, #fff7ed 100%);
+  background: linear-gradient(135deg, var(--color-primary-bg, #fff5eb) 0%, var(--color-bg-warm, #fff8f0) 100%);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -406,7 +406,7 @@ const stats = computed(() => [
   align-items: center;
   gap: 12px;
   padding: 12px 14px;
-  background: white;
+  background: var(--color-bg-elevated);
   border-radius: var(--radius-md, 14px);
   transition: background var(--duration-fast, 0.2s);
 }
@@ -453,7 +453,7 @@ const stats = computed(() => [
   align-items: center;
   gap: 12px;
   padding: 12px 14px;
-  background: white;
+  background: var(--color-bg-elevated);
   border-radius: var(--radius-md, 14px);
   transition: background var(--duration-fast, 0.2s);
 }
