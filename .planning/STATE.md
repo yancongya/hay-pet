@@ -2,7 +2,7 @@
 
 ## 当前阶段
 
-**Phase 6: 暗色主题 + 国际化** - ✅ 已完成
+**Phase 7: 事件系统升级 + 打卡功能** - 🔄 进行中
 
 ## 路线图
 
@@ -16,18 +16,19 @@
 | Phase 3.6 | 手绘风格 UI 改造 + 导航重构 | ✅ 已完成 | 手绘字体/不规则圆角/手机端浮动底栏/Header重写 |
 | Phase 3.7 | 头像/封面系统 + 档案完善 | ✅ 已完成 | AvatarUpload裁剪+封面模糊+宠物管理头像+饲养时间 |
 | Phase 3.8 | 设计系统 + 明细页优化 | ✅ 已完成 | haypet-design技能+rules.md+月份筛选+无限滚动+RecordRow瘦身 |
-| Phase 4 | 核心页面升级 | ⏳ 待执行 | 洞察/提醒/相册 |
+| Phase 4 | 核心页面升级 | ✅ 已完成 | 洞察/相册/统计卡片跳转 |
 | Phase 4.4 | UI 修复 + 功能增强 | ✅ 已完成 | 按钮拉伸修复+内联编辑+媒体设置+搜索 |
 | Phase 5.1 | 数据架构升级 | ✅ 已完成 | 数据库统计面板+设置事件审计+宠物级配置 |
 | Phase 5 | 设置功能完善 | ⏳ 待执行 | AI/数据管理 |
 | Phase 6 | 暗色主题 + 国际化 | ✅ 已完成 | Dark mode + i18n (vue-i18n) |
-| Phase 7 | 后端骨架 | ⏳ 待执行 | FastAPI + SQLite + Auth |
-| Phase 7 | 后端 API | ⏳ 待执行 | 完整 CRUD API |
-| Phase 8 | 前后端联调 | ⏳ 待执行 | 替换 Mock 数据 |
-| Phase 9 | 同步与备份 | ⏳ 待执行 | WebSocket + rclone |
-| Phase 10 | AI 集成 | ⏳ 待执行 | 宠物健康分析 |
-| Phase 11 | 测试与部署 | ⏳ 待执行 | Docker + 文档 |
-| Phase 12 | Flutter 移动端 | ⏳ 未来 | iOS/Android/Windows/Mac |
+| Phase 7 | 事件系统升级 + 打卡功能 | 🔄 进行中 | 事件分类扩展+待办任务+打卡统计 |
+| Phase 8 | 后端骨架 | ⏳ 待执行 | FastAPI + SQLite + Auth |
+| Phase 9 | 后端 API | ⏳ 待执行 | 完整 CRUD API |
+| Phase 10 | 前后端联调 | ⏳ 待执行 | 替换 Mock 数据 |
+| Phase 11 | 同步与备份 | ⏳ 待执行 | WebSocket + rclone |
+| Phase 12 | AI 集成 | ⏳ 待执行 | 宠物健康分析 |
+| Phase 13 | 测试与部署 | ⏳ 待执行 | Docker + 文档 |
+| Phase 14 | Flutter 移动端 | ⏳ 未来 | iOS/Android/Windows/Mac |
 
 ## 已完成
 
@@ -748,6 +749,66 @@ function isDemoMode(): boolean {
   /reminders → RemindersView (提醒 - 提醒事项)
   /settings → SettingsView (设置 + 宠物管理 + AI设置 + 主题 + 数据管理)
 ```
+
+---
+
+### Phase 7: 事件系统升级 + 打卡功能 🔄 进行中
+
+**目标**: 合并提醒系统到事件，支持循环打卡任务
+
+#### 事件分类体系
+
+| 分类 | event_category | 显示位置 | 可编辑 |
+|------|---------------|---------|--------|
+| 普通事件 | `normal` | 明细列表 | ✅ |
+| 系统日志 | `system` | 明细列表（默认隐藏） | ❌ |
+| 打卡任务 | `checkin_task` | 待办区域 | ✅ |
+| 打卡记录 | `checkin_record` | 明细列表 | ❌ |
+
+#### 数据模型扩展
+
+```typescript
+// EventRecord 新增字段
+event_category: 'normal' | 'system' | 'checkin_task' | 'checkin_record'
+
+// 打卡任务字段（仅 checkin_task）
+recurrence_type?: 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly'
+recurrence_interval?: number
+reminder_time?: string
+total_checkins?: number
+missed_count?: number
+streak?: number
+last_checkin_date?: string
+
+// 打卡记录字段（仅 checkin_record）
+parent_task_id?: string
+checkin_date?: string
+```
+
+#### 核心逻辑
+
+- 打卡完成 → 创建记录 + 更新统计 + 自动排期下次
+- 漏打卡判断：today > next_due_date 且未打卡
+- 补卡后 missed_count 减 1（修正）
+- 删除任务时保留打卡记录
+
+#### UI 改造
+
+- RecordForm: 新增任务/事件切换开关 + 循环设置
+- DetailsView: 新增待办任务区域（倒计时+打卡按钮）+ 打卡确认弹窗 + 日志开关
+- HomeView: "待办提醒" → "待办事项"
+- InsightsView: 新增任务统计
+- 底部导航: 移除提醒 Tab（7→6个）
+
+#### 任务清单
+
+- [ ] 7.1 数据模型扩展 (EventRecord + mock)
+- [ ] 7.2 Store 层改造 (events.ts 打卡方法)
+- [ ] 7.3 RecordForm 表单改造 (任务开关 + 循环设置)
+- [ ] 7.4 明细页改造 (待办区域 + 打卡确认 + 日志开关)
+- [ ] 7.5 概览页改造 (待办事项)
+- [ ] 7.6 洞察页改造 (任务统计)
+- [ ] 7.7 导航清理 (移除提醒 Tab + 路由 + 翻译)
 
 ---
 
