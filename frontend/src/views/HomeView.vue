@@ -28,6 +28,7 @@ import {
   Clock,
 } from 'lucide-vue-next'
 import { type Component } from 'vue'
+import { Modal, message } from 'ant-design-vue'
 import StatsCard from '@/components/common/StatsCard.vue'
 import StatsGrid from '@/components/common/StatsGrid.vue'
 
@@ -132,6 +133,28 @@ const stats = computed(() => {
     { icon: CalendarCheck, label: '打卡', value: `${completedThisMonth} ${t('common.unit.times')}`, color: '#f59e0b', change: t('home.stats.thisMonth'), changeUp: true, path: '/details', query: { type: 'event' } },
   ]
 })
+
+function confirmCheckin(task: any) {
+  const countdown = eventsStore.getCountdown(task)
+  const countdownText = countdown < 0
+    ? `过期${Math.abs(countdown)}天`
+    : countdown === 0
+      ? '今天到期'
+      : `${countdown}天后到期`
+
+  Modal.confirm({
+    title: task.description,
+    content: countdownText,
+    okText: '打卡',
+    cancelText: t('common.action.cancel'),
+    async onOk() {
+      const success = await eventsStore.completeCheckin(task.id)
+      if (success) {
+        message.success('打卡成功')
+      }
+    },
+  })
+}
 </script>
 
 <template>
@@ -220,7 +243,7 @@ const stats = computed(() => {
         </a-button>
       </div>
       <div class="task-list">
-        <div v-for="task in eventsStore.pendingTasks.value" :key="task.id" class="task-item">
+        <div v-for="task in eventsStore.pendingTasks.value" :key="task.id" class="task-item" @click="confirmCheckin(task)">
           <CalendarCheck :size="18" :stroke-width="2" class="task-icon" />
           <div class="task-info">
             <span class="task-name">{{ task.description }}</span>
@@ -231,6 +254,7 @@ const stats = computed(() => {
               </span>
             </span>
           </div>
+          <span class="task-action">打卡</span>
         </div>
       </div>
     </div>
@@ -472,11 +496,24 @@ const stats = computed(() => {
   padding: 12px 14px;
   background: var(--color-bg-elevated);
   border-radius: var(--radius-md, 14px);
-  transition: background var(--duration-fast, 0.2s);
+  cursor: pointer;
+  transition: all var(--duration-fast, 0.2s);
 }
 
 .task-item:hover {
   background: var(--color-primary-bg, #fff5eb);
+  transform: translateX(2px);
+}
+
+.task-action {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-primary);
+  padding: 4px 10px;
+  border-radius: var(--radius-full, 9999px);
+  background: var(--color-primary-bg, #fff5eb);
+  margin-left: auto;
+  white-space: nowrap;
 }
 
 .task-icon {

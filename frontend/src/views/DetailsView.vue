@@ -467,38 +467,38 @@ const stats = computed(() => {
       </div>
     </div>
 
-    <!-- 待办任务区域 (仅事件 tab 显示) -->
-    <div v-if="selectedType === 'event' && eventsStore.pendingTasks.value.length > 0" class="pending-tasks-section">
-      <div class="section-header">
-        <CalendarCheck :size="16" />
-        <span>待办任务</span>
-        <span class="task-count">{{ eventsStore.pendingTasks.value.length }}</span>
-      </div>
-      <div class="task-list">
-        <div
-          v-for="task in eventsStore.pendingTasks.value"
-          :key="task.id"
-          class="task-item"
-        >
-          <div class="task-info">
-            <span class="task-name">{{ task.description }}</span>
-            <span class="task-meta">
-              <Clock :size="12" />
-              <span :class="eventsStore.getCountdown(task) < 0 ? 'overdue' : eventsStore.getCountdown(task) === 0 ? 'today' : ''">
-                {{ eventsStore.getCountdown(task) < 0 ? `过期${Math.abs(eventsStore.getCountdown(task))}天` : eventsStore.getCountdown(task) === 0 ? '今天到期' : `${eventsStore.getCountdown(task)}天后` }}
-              </span>
-            </span>
-          </div>
-          <button type="button" class="checkin-btn" @click="confirmCheckin(task)">
-            <CalendarCheck :size="14" />
-            打卡
-          </button>
-        </div>
-      </div>
-    </div>
-
     <!-- 滚动记录列表 -->
     <div class="scroll-container">
+      <!-- 待办任务区域 (始终显示，随滚动) -->
+      <div v-if="eventsStore.pendingTasks.value.length > 0" class="pending-tasks-section">
+        <div class="section-header">
+          <CalendarCheck :size="16" />
+          <span>待办任务</span>
+          <span class="task-count">{{ eventsStore.pendingTasks.value.length }}</span>
+        </div>
+        <div class="task-list">
+          <div
+            v-for="task in eventsStore.pendingTasks.value"
+            :key="task.id"
+            class="task-item"
+          >
+            <div class="task-info">
+              <span class="task-name">{{ task.description }}</span>
+              <span class="task-meta">
+                <Clock :size="12" />
+                <span :class="eventsStore.getCountdown(task) < 0 ? 'overdue' : eventsStore.getCountdown(task) === 0 ? 'today' : ''">
+                  {{ eventsStore.getCountdown(task) < 0 ? `过期${Math.abs(eventsStore.getCountdown(task))}天` : eventsStore.getCountdown(task) === 0 ? '今天到期' : `${eventsStore.getCountdown(task)}天后` }}
+                </span>
+              </span>
+            </div>
+            <button type="button" class="checkin-btn" @click="confirmCheckin(task)">
+              <CalendarCheck :size="14" />
+              打卡
+            </button>
+          </div>
+        </div>
+      </div>
+
       <div v-for="group in groupedRecords" :key="group.date" class="record-group">
         <div class="group-date">
           <Calendar :size="14" />
