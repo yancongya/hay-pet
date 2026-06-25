@@ -364,4 +364,20 @@ export default {
       britishShorthair: '英国短毛猫', goldenRetriever: '金毛寻回犬', ragdoll: '布偶猫',
     },
   },
+
+  achievement: {
+    firstRecord: { name: '初来乍到', desc: '创建第一条记录' },
+    tenRecords: { name: '小有积累', desc: '累计创建 10 条记录' },
+    hundredRecords: { name: '记录达人', desc: '累计创建 100 条记录' },
+    streak7: { name: '坚持一周', desc: '连续 7 天记录' },
+    streak30: { name: '月度坚持', desc: '连续 30 天记录' },
+    streak100: { name: '百日打卡', desc: '连续 100 天记录' },
+    weightTracker: { name: '体重管家', desc: '记录 10 次体重' },
+    expenseTracker: { name: '理财小能手', desc: '记录 10 笔花费' },
+    eventTracker: { name: '事件记录员', desc: '记录 10 个事件' },
+    weightStable: { name: '体重稳定', desc: '体重波动小于 5%' },
+    photographer: { name: '摄影师', desc: '上传 10 张照片' },
+    photoLover: { name: '收藏家', desc: '收藏 5 张照片' },
+    oneYear: { name: '一周年', desc: '记录满一年' },
+  },
 }

@@ -364,4 +364,20 @@ export default {
       britishShorthair: 'British Shorthair', goldenRetriever: 'Golden Retriever', ragdoll: 'Ragdoll',
     },
   },
+
+  achievement: {
+    firstRecord: { name: 'First Step', desc: 'Create your first record' },
+    tenRecords: { name: 'Getting Started', desc: 'Create 10 records' },
+    hundredRecords: { name: 'Record Master', desc: 'Create 100 records' },
+    streak7: { name: 'Week Streak', desc: 'Record for 7 consecutive days' },
+    streak30: { name: 'Monthly Streak', desc: 'Record for 30 consecutive days' },
+    streak100: { name: 'Century Streak', desc: 'Record for 100 consecutive days' },
+    weightTracker: { name: 'Weight Tracker', desc: 'Record weight 10 times' },
+    expenseTracker: { name: 'Budget Pro', desc: 'Record 10 expenses' },
+    eventTracker: { name: 'Event Logger', desc: 'Record 10 events' },
+    weightStable: { name: 'Weight Stable', desc: 'Weight fluctuation less than 5%' },
+    photographer: { name: 'Photographer', desc: 'Upload 10 photos' },
+    photoLover: { name: 'Collector', desc: 'Favorite 5 photos' },
+    oneYear: { name: 'One Year', desc: 'Record for a full year' },
+  },
 }

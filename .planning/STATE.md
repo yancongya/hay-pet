@@ -31,7 +31,7 @@
 | Phase 11 | 同步与备份 | ⏳ 待执行 | WebSocket + rclone |
 | Phase 12 | AI 集成 | ✅ 已完成 | 宠物健康分析(LLM+规则兜底) |
 | Phase 12.5 | MCP Server | ✅ 已完成 | AI 工具协议(15工具+PAT认证+审计日志) |
-| Phase 12.6 | 报告系统增强 | ⏳ 待执行 | AI报告+年度报告+成就+异常检测+预算 |
+| Phase 12.6 | 报告系统增强 | 🔄 执行中 | AI报告+年度报告+成就+异常检测+预算 |
 | Phase 13 | 测试与部署 | ⏳ 待执行 | Docker + 文档 |
 | Phase 14 | Flutter 移动端 | ⏳ 未来 | iOS/Android/Windows/Mac |
 
