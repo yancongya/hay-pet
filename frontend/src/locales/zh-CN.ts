@@ -99,6 +99,12 @@ export default {
   },
 
   insights: {
+    anomaly: {
+      baseline: '基线',
+      actual: '实际',
+      deviation: '偏差',
+      attribution: '主要贡献',
+    },
     tab: { weight: '体重秤', expense: '口粮钱', event: '小日记' },
     period: { yearMonth: '{year}年{month}月', year: '{year} 年', allTime: '全部时间' },
     scope: { month: '月', year: '年', all: '全部' },

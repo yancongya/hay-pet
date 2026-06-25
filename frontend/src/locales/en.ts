@@ -99,6 +99,12 @@ export default {
   },
 
   insights: {
+    anomaly: {
+      baseline: 'Baseline',
+      actual: 'Actual',
+      deviation: 'Deviation',
+      attribution: 'Top Contributors',
+    },
     tab: { weight: 'Weight', expense: 'Expenses', event: 'Diary' },
     period: { yearMonth: '{month}/{year}', year: '{year}', allTime: 'All Time' },
     scope: { month: 'Month', year: 'Year', all: 'All' },
