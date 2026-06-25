@@ -155,7 +155,21 @@ export default {
   },
 
   photos: {
-    title: 'Photo Album', subtitle: '', action: { upload: 'Upload Photo' },
+    title: 'Photo Album', subtitle: '',
+    hero: { badge: 'Photos', photosUnit: 'photos', total: 'Total', thisMonth: 'This Month', videos: 'Videos', favorites: 'Favorites' },
+    action: { upload: 'Upload Photo', manageTags: 'Manage Tags', favorite: 'Favorite', unfavorite: 'Unfavorite', batchDelete: 'Batch Delete', batchTag: 'Batch Tag' },
+    filter: { all: 'All', manual: 'Manual Upload', record: 'Record Attachment', search: 'Search name/tags...', searchPlaceholder: 'Search photos...', allTags: 'All Tags' },
+    view: { grid: 'Grid', timeline: 'Timeline', waterfall: 'Waterfall' },
+    timeline: { monthFormat: '{month}/{year}', photosUnit: 'photos' },
+    tag: {
+      all: 'All Tags', manager: 'Tag Manager', manage: 'Manage Tags', add: 'Add Tag', remove: 'Remove Tag',
+      custom: 'Custom Tags', predefined: 'Predefined Tags', allTags: 'All Tags',
+      addPlaceholder: 'Enter new tag...', noCustom: 'No custom tags',
+      daily: 'Daily', medical: 'Medical', food: 'Food', travel: 'Travel', anniversary: 'Anniversary',
+      weightRecord: 'Weight Record', expenseRecord: 'Expense Record', eventRecord: 'Event Record',
+    },
+    card: { sourceManual: 'Manual', sourceRecord: 'Record' },
+    batch: { selected: '{count} selected', favorite: 'Favorite', tag: 'Tag', delete: 'Delete' },
     empty: { noPhotos: 'No photos yet', uploadFirst: 'Upload your first photo' },
   },
 

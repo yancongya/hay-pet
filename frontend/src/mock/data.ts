@@ -276,28 +276,31 @@ export const MOCK_PHOTOS: Record<string, Array<{
   record_id?: string
   record_type?: 'weight' | 'expense' | 'event'
   category?: string
+  tags: string[]
+  is_favorite: boolean
+  taken_at?: string
 }>> = {
   'pet-001': [
-    { id: 'p1', name: '小白睡觉', url: 'https://picsum.photos/seed/cat1/400/300', type: 'image', created_at: '2024-01-15T10:00:00Z', source: 'manual', category: 'daily' },
-    { id: 'p2', name: '小白玩耍', url: 'https://picsum.photos/seed/cat2/400/300', type: 'image', created_at: '2024-01-10T14:30:00Z', source: 'manual', category: 'daily' },
-    { id: 'p3', name: '小白吃饭', url: 'https://picsum.photos/seed/cat3/400/300', type: 'image', created_at: '2024-01-05T08:15:00Z', source: 'manual', category: 'daily' },
-    { id: 'p6', name: '小白跑步', url: '/defaults/videos/cat-playing.mp4', type: 'video', created_at: '2024-01-12T16:00:00Z', source: 'manual', category: 'daily' },
-    { id: 'p4', name: '疫苗接种', url: 'https://picsum.photos/seed/w1-1/400/300', type: 'image', created_at: '2024-01-15T09:30:00Z', source: 'record', record_id: 'w1', record_type: 'weight', category: 'medical' },
-    { id: 'p5', name: '疫苗接种记录', url: 'https://picsum.photos/seed/e1-1/400/300', type: 'image', created_at: '2024-01-10T14:00:00Z', source: 'record', record_id: 'e1', record_type: 'event', category: 'medical' },
+    { id: 'p1', name: '小白睡觉', url: 'https://picsum.photos/seed/cat1/400/300', type: 'image', created_at: '2024-01-15T10:00:00Z', source: 'manual', category: 'daily', tags: ['日常', '睡觉'], is_favorite: true, taken_at: '2024-01-15T09:50:00Z' },
+    { id: 'p2', name: '小白玩耍', url: 'https://picsum.photos/seed/cat2/400/300', type: 'image', created_at: '2024-01-10T14:30:00Z', source: 'manual', category: 'daily', tags: ['日常', '玩耍'], is_favorite: false },
+    { id: 'p3', name: '小白吃饭', url: 'https://picsum.photos/seed/cat3/400/300', type: 'image', created_at: '2024-01-05T08:15:00Z', source: 'manual', category: 'daily', tags: ['日常', '美食'], is_favorite: false },
+    { id: 'p6', name: '小白跑步', url: '/defaults/videos/cat-playing.mp4', type: 'video', created_at: '2024-01-12T16:00:00Z', source: 'manual', category: 'daily', tags: ['日常', '运动'], is_favorite: false },
+    { id: 'p4', name: '疫苗接种', url: 'https://picsum.photos/seed/w1-1/400/300', type: 'image', created_at: '2024-01-15T09:30:00Z', source: 'record', record_id: 'w1', record_type: 'weight', category: 'medical', tags: ['体重记录', '医疗', '疫苗'], is_favorite: false },
+    { id: 'p5', name: '疫苗接种记录', url: 'https://picsum.photos/seed/e1-1/400/300', type: 'image', created_at: '2024-01-10T14:00:00Z', source: 'record', record_id: 'e1', record_type: 'event', category: 'medical', tags: ['事件记录', '医疗', '疫苗'], is_favorite: true },
   ],
   'pet-002': [
-    { id: 'p1', name: '旺财散步', url: 'https://picsum.photos/seed/dog1/400/300', type: 'image', created_at: '2024-01-12T16:00:00Z', source: 'manual', category: 'daily' },
-    { id: 'p2', name: '旺财洗澡', url: 'https://picsum.photos/seed/dog2/400/300', type: 'image', created_at: '2024-01-08T11:00:00Z', source: 'manual', category: 'daily' },
-    { id: 'p3', name: '旺财玩飞盘', url: 'https://picsum.photos/seed/dog3/400/300', type: 'image', created_at: '2024-01-05T15:30:00Z', source: 'manual', category: 'daily' },
-    { id: 'p4', name: '旺财睡觉', url: 'https://picsum.photos/seed/dog4/400/300', type: 'image', created_at: '2023-12-28T20:00:00Z', source: 'manual', category: 'daily' },
-    { id: 'p6', name: '旺财散步视频', url: '/defaults/videos/dog-walking.mp4', type: 'video', created_at: '2024-01-14T10:00:00Z', source: 'manual', category: 'daily' },
-    { id: 'p5', name: '洗牙记录', url: 'https://picsum.photos/seed/x2-1/400/300', type: 'image', created_at: '2024-01-12T10:00:00Z', source: 'record', record_id: 'x1', record_type: 'expense', category: 'medical' },
+    { id: 'p1', name: '旺财散步', url: 'https://picsum.photos/seed/dog1/400/300', type: 'image', created_at: '2024-01-12T16:00:00Z', source: 'manual', category: 'daily', tags: ['日常', '散步', '旅行'], is_favorite: true, taken_at: '2024-01-12T15:45:00Z' },
+    { id: 'p2', name: '旺财洗澡', url: 'https://picsum.photos/seed/dog2/400/300', type: 'image', created_at: '2024-01-08T11:00:00Z', source: 'manual', category: 'daily', tags: ['日常', '洗护'], is_favorite: false },
+    { id: 'p3', name: '旺财玩飞盘', url: 'https://picsum.photos/seed/dog3/400/300', type: 'image', created_at: '2024-01-05T15:30:00Z', source: 'manual', category: 'daily', tags: ['日常', '玩耍', '运动'], is_favorite: false },
+    { id: 'p4', name: '旺财睡觉', url: 'https://picsum.photos/seed/dog4/400/300', type: 'image', created_at: '2023-12-28T20:00:00Z', source: 'manual', category: 'daily', tags: ['日常', '睡觉'], is_favorite: false },
+    { id: 'p6', name: '旺财散步视频', url: '/defaults/videos/dog-walking.mp4', type: 'video', created_at: '2024-01-14T10:00:00Z', source: 'manual', category: 'daily', tags: ['日常', '散步'], is_favorite: false },
+    { id: 'p5', name: '洗牙记录', url: 'https://picsum.photos/seed/x2-1/400/300', type: 'image', created_at: '2024-01-12T10:00:00Z', source: 'record', record_id: 'x1', record_type: 'expense', category: 'medical', tags: ['花费记录', '医疗', '洗护'], is_favorite: false },
   ],
   'pet-003': [
-    { id: 'p1', name: '小花刚到家', url: 'https://picsum.photos/seed/kitten1/400/300', type: 'image', created_at: '2024-01-15T09:00:00Z', source: 'manual', category: 'daily' },
-    { id: 'p2', name: '小花晒太阳', url: 'https://picsum.photos/seed/kitten2/400/300', type: 'image', created_at: '2024-01-10T13:00:00Z', source: 'manual', category: 'daily' },
-    { id: 'p4', name: '小花睡觉', url: '/defaults/videos/pet-sleeping.mp4', type: 'video', created_at: '2024-01-18T20:00:00Z', source: 'manual', category: 'daily' },
-    { id: 'p3', name: '绝育手术', url: 'https://picsum.photos/seed/e3-1/400/300', type: 'image', created_at: '2024-01-15T10:00:00Z', source: 'record', record_id: 'e1', record_type: 'event', category: 'medical' },
+    { id: 'p1', name: '小花刚到家', url: 'https://picsum.photos/seed/kitten1/400/300', type: 'image', created_at: '2024-01-15T09:00:00Z', source: 'manual', category: 'daily', tags: ['日常', '纪念日'], is_favorite: true, taken_at: '2024-01-15T08:55:00Z' },
+    { id: 'p2', name: '小花晒太阳', url: 'https://picsum.photos/seed/kitten2/400/300', type: 'image', created_at: '2024-01-10T13:00:00Z', source: 'manual', category: 'daily', tags: ['日常'], is_favorite: false },
+    { id: 'p4', name: '小花睡觉', url: '/defaults/videos/pet-sleeping.mp4', type: 'video', created_at: '2024-01-18T20:00:00Z', source: 'manual', category: 'daily', tags: ['日常', '睡觉'], is_favorite: false },
+    { id: 'p3', name: '绝育手术', url: 'https://picsum.photos/seed/e3-1/400/300', type: 'image', created_at: '2024-01-15T10:00:00Z', source: 'record', record_id: 'e1', record_type: 'event', category: 'medical', tags: ['事件记录', '医疗', '手术'], is_favorite: false },
   ],
 }
 

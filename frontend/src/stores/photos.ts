@@ -18,6 +18,12 @@ export interface Photo {
   record_type?: 'weight' | 'expense' | 'event'
   /** 分类标签 */
   category?: string
+  /** 标签数组 */
+  tags: string[]
+  /** 收藏标记 */
+  is_favorite: boolean
+  /** 实际拍摄时间 (区别于上传时间) */
+  taken_at?: string
 }
 
 function isDemoMode(): boolean {
@@ -28,6 +34,11 @@ export const usePhotosStore = defineStore('photos', () => {
   const photos = ref<Photo[]>([])
   const loading = ref(false)
   const petStore = usePetStore()
+
+  const searchQuery = ref('')
+  const filterSource = ref<'all' | 'manual' | 'record'>('all')
+  const filterTag = ref('')
+  const customTags = ref<string[]>([])
 
   // 当前宠物的所有照片 (手动 + 记录附件)
   const currentPhotos = computed(() => {
@@ -42,6 +53,31 @@ export const usePhotosStore = defineStore('photos', () => {
 
   // 来自记录的照片
   const recordPhotos = computed(() => currentPhotos.value.filter(p => p.source === 'record'))
+
+  // 所有唯一标签
+  const allTags = computed(() => {
+    const tagSet = new Set<string>()
+    currentPhotos.value.forEach(p => p.tags?.forEach(t => tagSet.add(t)))
+    return Array.from(tagSet).sort()
+  })
+
+  // 过滤后的照片
+  const filteredPhotos = computed(() => {
+    let result = currentPhotos.value
+    if (filterSource.value !== 'all') result = result.filter(p => p.source === filterSource.value)
+    if (filterTag.value) result = result.filter(p => p.tags?.includes(filterTag.value))
+    if (searchQuery.value) {
+      const q = searchQuery.value.toLowerCase()
+      result = result.filter(p =>
+        p.name.toLowerCase().includes(q) ||
+        p.tags?.some(t => t.toLowerCase().includes(q)),
+      )
+    }
+    return result
+  })
+
+  // 收藏的照片
+  const favoritePhotos = computed(() => currentPhotos.value.filter(p => p.is_favorite))
 
   // 按分类分组
   const byCategory = computed(() => {
@@ -97,13 +133,27 @@ export const usePhotosStore = defineStore('photos', () => {
     return newPhoto
   }
 
-  // 从记录同步图片
+  // 从记录同步图片 (自动标签)
   async function syncFromRecord(params: {
     record_id: string
     record_type: 'weight' | 'expense' | 'event'
     images: string[]
     category?: string
   }): Promise<void> {
+    const autoTags: string[] = []
+
+    if (params.record_type === 'weight') autoTags.push('体重记录')
+    if (params.record_type === 'expense') autoTags.push('花费记录')
+    if (params.record_type === 'event') autoTags.push('事件记录')
+
+    if (params.category) {
+      autoTags.push(params.category)
+      if (params.category.includes('疫苗') || params.category.includes('体检') ||
+          params.category.includes('驱虫') || params.category.includes('医疗')) {
+        autoTags.push('医疗')
+      }
+    }
+
     for (const url of params.images) {
       await addPhoto({
         name: `${params.record_type} record`,
@@ -113,6 +163,8 @@ export const usePhotosStore = defineStore('photos', () => {
         record_id: params.record_id,
         record_type: params.record_type,
         category: params.category,
+        tags: autoTags,
+        is_favorite: false,
       })
     }
   }
@@ -129,6 +181,34 @@ export const usePhotosStore = defineStore('photos', () => {
     return true
   }
 
+  // 切换收藏
+  async function toggleFavorite(id: string): Promise<void> {
+    const photo = currentPhotos.value.find(p => p.id === id)
+    if (photo) photo.is_favorite = !photo.is_favorite
+  }
+
+  // 添加标签
+  async function addTagToPhoto(id: string, tag: string): Promise<void> {
+    const photo = currentPhotos.value.find(p => p.id === id)
+    if (photo && !photo.tags.includes(tag)) photo.tags.push(tag)
+  }
+
+  // 移除标签
+  async function removeTagFromPhoto(id: string, tag: string): Promise<void> {
+    const photo = currentPhotos.value.find(p => p.id === id)
+    if (photo) photo.tags = photo.tags.filter(t => t !== tag)
+  }
+
+  // 添加自定义标签
+  function addCustomTag(tag: string): void {
+    if (!customTags.value.includes(tag)) customTags.value.push(tag)
+  }
+
+  // 移除自定义标签
+  function removeCustomTag(tag: string): void {
+    customTags.value = customTags.value.filter(t => t !== tag)
+  }
+
   return {
     photos,
     currentPhotos,
@@ -139,8 +219,20 @@ export const usePhotosStore = defineStore('photos', () => {
     totalCount,
     thisMonthCount,
     loading,
+    searchQuery,
+    filterSource,
+    filterTag,
+    customTags,
+    allTags,
+    filteredPhotos,
+    favoritePhotos,
     addPhoto,
     syncFromRecord,
     deletePhoto,
+    toggleFavorite,
+    addTagToPhoto,
+    removeTagFromPhoto,
+    addCustomTag,
+    removeCustomTag,
   }
 })

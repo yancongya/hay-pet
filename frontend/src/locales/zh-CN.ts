@@ -155,7 +155,21 @@ export default {
   },
 
   photos: {
-    title: '照片相册', subtitle: '的照片', action: { upload: '上传照片' },
+    title: '照片相册', subtitle: '的照片',
+    hero: { badge: '照片', photosUnit: '张', total: '总数', thisMonth: '本月', videos: '视频', favorites: '收藏' },
+    action: { upload: '上传照片', manageTags: '管理标签', favorite: '收藏', unfavorite: '取消收藏', batchDelete: '批量删除', batchTag: '批量标签' },
+    filter: { all: '全部', manual: '手动上传', record: '记录附件', search: '搜索名称/标签...', searchPlaceholder: '搜索照片...', allTags: '全部标签' },
+    view: { grid: '网格', timeline: '时间线', waterfall: '瀑布流' },
+    timeline: { monthFormat: '{year}年{month}月', photosUnit: '张' },
+    tag: {
+      all: '全部标签', manager: '标签管理', manage: '管理标签', add: '添加标签', remove: '移除标签',
+      custom: '自定义标签', predefined: '预设标签', allTags: '所有标签',
+      addPlaceholder: '输入新标签...', noCustom: '暂无自定义标签',
+      daily: '日常', medical: '医疗', food: '美食', travel: '旅行', anniversary: '纪念日',
+      weightRecord: '体重记录', expenseRecord: '花费记录', eventRecord: '事件记录',
+    },
+    card: { sourceManual: '手动', sourceRecord: '记录' },
+    batch: { selected: '已选 {count} 张', favorite: '收藏', tag: '标签', delete: '删除' },
     empty: { noPhotos: '暂无照片', uploadFirst: '上传第一张照片' },
   },
 

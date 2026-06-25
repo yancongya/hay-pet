@@ -1,0 +1,368 @@
+<script setup lang="ts">
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { X, ChevronLeft, ChevronRight, Heart, Trash2, Download } from 'lucide-vue-next'
+import type { Photo } from '@/stores/photos'
+
+const { t } = useI18n()
+
+const props = defineProps<{
+  photos: Photo[]
+  currentIndex: number
+  visible: boolean
+}>()
+
+const emit = defineEmits<{
+  'update:currentIndex': [value: number]
+  'update:visible': [value: boolean]
+  toggleFavorite: [photo: Photo]
+  delete: [photo: Photo]
+}>()
+
+const currentPhoto = computed(() => props.photos[props.currentIndex])
+const hasPrev = computed(() => props.currentIndex > 0)
+const hasNext = computed(() => props.currentIndex < props.photos.length - 1)
+
+function close() {
+  emit('update:visible', false)
+}
+
+function prev() {
+  if (hasPrev.value) {
+    emit('update:currentIndex', props.currentIndex - 1)
+  }
+}
+
+function next() {
+  if (hasNext.value) {
+    emit('update:currentIndex', props.currentIndex + 1)
+  }
+}
+
+function handleToggleFavorite() {
+  if (currentPhoto.value) {
+    emit('toggleFavorite', currentPhoto.value)
+  }
+}
+
+function handleDelete() {
+  if (currentPhoto.value) {
+    emit('delete', currentPhoto.value)
+  }
+}
+
+function handleDownload() {
+  if (currentPhoto.value) {
+    const a = document.createElement('a')
+    a.href = currentPhoto.value.url
+    a.download = currentPhoto.value.name || 'photo'
+    a.click()
+  }
+}
+
+function handleKeydown(e: KeyboardEvent) {
+  if (!props.visible) return
+  if (e.key === 'Escape') close()
+  if (e.key === 'ArrowLeft') prev()
+  if (e.key === 'ArrowRight') next()
+}
+
+const touchStartX = ref(0)
+const touchStartY = ref(0)
+
+function handleTouchStart(e: TouchEvent) {
+  touchStartX.value = e.touches[0].clientX
+  touchStartY.value = e.touches[0].clientY
+}
+
+function handleTouchEnd(e: TouchEvent) {
+  const dx = e.changedTouches[0].clientX - touchStartX.value
+  const dy = e.changedTouches[0].clientY - touchStartY.value
+  if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 50) {
+    if (dx > 0) prev()
+    else next()
+  }
+}
+
+function handleOverlayClick(e: MouseEvent) {
+  if ((e.target as HTMLElement).classList.contains('lb-overlay')) {
+    close()
+  }
+}
+
+const formattedDate = computed(() => {
+  if (!currentPhoto.value) return ''
+  const d = new Date(currentPhoto.value.taken_at || currentPhoto.value.created_at)
+  return d.toLocaleDateString()
+})
+
+onMounted(() => {
+  document.addEventListener('keydown', handleKeydown)
+})
+
+onUnmounted(() => {
+  document.removeEventListener('keydown', handleKeydown)
+})
+</script>
+
+<template>
+  <Teleport to="body">
+    <Transition name="lb-fade">
+      <div
+        v-if="visible"
+        class="lb-overlay"
+        @click="handleOverlayClick"
+        @touchstart="handleTouchStart"
+        @touchend="handleTouchEnd"
+      >
+        <!-- Top Bar -->
+        <div class="lb-top">
+          <span class="lb-counter">{{ currentIndex + 1 }} / {{ photos.length }}</span>
+          <div class="lb-actions">
+            <button class="lb-action-btn" :class="{ active: currentPhoto?.is_favorite }" @click="handleToggleFavorite">
+              <Heart :size="18" :fill="currentPhoto?.is_favorite ? 'currentColor' : 'none'" />
+            </button>
+            <button class="lb-action-btn" @click="handleDownload">
+              <Download :size="18" />
+            </button>
+            <button class="lb-action-btn danger" @click="handleDelete">
+              <Trash2 :size="18" />
+            </button>
+            <button class="lb-action-btn" @click="close">
+              <X :size="18" />
+            </button>
+          </div>
+        </div>
+
+        <!-- Image -->
+        <div class="lb-body">
+          <button v-if="hasPrev" class="lb-nav lb-prev" @click="prev">
+            <ChevronLeft :size="28" />
+          </button>
+
+          <div class="lb-image-wrap">
+            <img
+              v-if="currentPhoto"
+              :src="currentPhoto.url"
+              :alt="currentPhoto.name"
+              class="lb-image"
+            />
+          </div>
+
+          <button v-if="hasNext" class="lb-nav lb-next" @click="next">
+            <ChevronRight :size="28" />
+          </button>
+        </div>
+
+        <!-- Bottom Info -->
+        <div v-if="currentPhoto" class="lb-bottom">
+          <span class="lb-name">{{ currentPhoto.name }}</span>
+          <span class="lb-date">{{ formattedDate }}</span>
+          <div v-if="currentPhoto.tags.length > 0" class="lb-tags">
+            <span v-for="tag in currentPhoto.tags" :key="tag" class="lb-tag">{{ tag }}</span>
+          </div>
+        </div>
+      </div>
+    </Transition>
+  </Teleport>
+</template>
+
+<style scoped>
+.lb-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(0, 0, 0, 0.92);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(8px);
+}
+
+.lb-fade-enter-active,
+.lb-fade-leave-active {
+  transition: opacity var(--duration-normal) var(--ease-out);
+}
+
+.lb-fade-enter-from,
+.lb-fade-leave-to {
+  opacity: 0;
+}
+
+.lb-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  z-index: 2;
+}
+
+.lb-counter {
+  font-size: 13px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.7);
+  font-family: var(--font-handwrite);
+}
+
+.lb-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.lb-action-btn {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.8);
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-out);
+  min-height: auto !important;
+}
+
+.lb-action-btn:hover {
+  background: rgba(255, 255, 255, 0.25);
+  color: white;
+}
+
+.lb-action-btn.active {
+  color: var(--color-error);
+}
+
+.lb-action-btn.danger:hover {
+  background: var(--color-error);
+  color: white;
+}
+
+.lb-body {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  width: 100%;
+  min-height: 0;
+  padding: 60px 60px 80px;
+}
+
+@media (max-width: 768px) {
+  .lb-body {
+    padding: 50px 12px 100px;
+  }
+}
+
+.lb-image-wrap {
+  max-width: 100%;
+  max-height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lb-image {
+  max-width: 100%;
+  max-height: 70vh;
+  object-fit: contain;
+  border-radius: 4px;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+@media (max-width: 768px) {
+  .lb-image {
+    max-height: 60vh;
+  }
+}
+
+.lb-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.7);
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-out);
+  z-index: 2;
+  min-height: auto !important;
+}
+
+.lb-nav:hover {
+  background: rgba(255, 255, 255, 0.25);
+  color: white;
+}
+
+.lb-prev {
+  left: 16px;
+}
+
+.lb-next {
+  right: 16px;
+}
+
+@media (max-width: 768px) {
+  .lb-prev { left: 4px; }
+  .lb-next { right: 4px; }
+  .lb-nav {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+.lb-bottom {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 16px;
+  z-index: 2;
+}
+
+.lb-name {
+  font-size: 15px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.9);
+  font-family: var(--font-handwrite);
+}
+
+.lb-date {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.lb-tags {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.lb-tag {
+  padding: 2px 10px;
+  border-radius: var(--radius-full);
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.8);
+  background: rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(4px);
+}
+</style>
