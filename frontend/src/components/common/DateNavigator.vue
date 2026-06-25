@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ChevronLeft, ChevronRight, Calendar } from 'lucide-vue-next'
+
+const { t } = useI18n()
 
 interface Props {
   modelValue: string
@@ -13,12 +16,12 @@ const emit = defineEmits<{
   'update:dimension': [value: 'day' | 'week' | 'month' | 'year']
 }>()
 
-const dimensionOptions = [
-  { value: 'day', label: '日' },
-  { value: 'week', label: '周' },
-  { value: 'month', label: '月' },
-  { value: 'year', label: '年' },
-]
+const dimensionOptions = computed(() => [
+  { value: 'day', label: t('common.dimension.day') },
+  { value: 'week', label: t('common.dimension.week') },
+  { value: 'month', label: t('common.dimension.month') },
+  { value: 'year', label: t('common.dimension.year') },
+])
 
 const displayPeriod = computed(() => {
   const date = new Date(props.modelValue)
@@ -114,7 +117,7 @@ function onDimensionChange(value: string) {
 
     <button type="button" class="today-btn" @click="goToday">
       <Calendar :size="14" />
-      <span>今天</span>
+      <span>{{ t('common.action.today') }}</span>
     </button>
   </div>
 </template>

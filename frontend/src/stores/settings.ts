@@ -2,7 +2,8 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 
 export type WeightUnit = 'kg' | 'g' | 'lb'
-export type ThemeMode = 'light' | 'dark'
+export type ThemeMode = 'light' | 'dark' | 'system'
+export type Language = 'zh-CN' | 'en'
 
 export interface MediaSettings {
   maxAvatarSize: number      // MB
@@ -37,6 +38,7 @@ export const useSettingsStore = defineStore('settings', () => {
   const weightUnit = ref<WeightUnit>((localStorage.getItem('weightUnit') as WeightUnit) || 'kg')
   const dateFormat = ref<string>(localStorage.getItem('dateFormat') || 'YYYY-MM-DD')
   const theme = ref<ThemeMode>((localStorage.getItem('theme') as ThemeMode) || 'light')
+  const language = ref<Language>((localStorage.getItem('language') as Language) || 'zh-CN')
   const mediaSettings = ref<MediaSettings>(loadMediaSettings())
 
   function setWeightUnit(unit: WeightUnit) {
@@ -52,6 +54,11 @@ export const useSettingsStore = defineStore('settings', () => {
   function setTheme(newTheme: ThemeMode) {
     theme.value = newTheme
     localStorage.setItem('theme', newTheme)
+  }
+
+  function setLanguage(lang: Language) {
+    language.value = lang
+    localStorage.setItem('language', lang)
   }
 
   function setMediaSettings(settings: Partial<MediaSettings>) {
@@ -74,10 +81,12 @@ export const useSettingsStore = defineStore('settings', () => {
     weightUnit,
     dateFormat,
     theme,
+    language,
     mediaSettings,
     setWeightUnit,
     setDateFormat,
     setTheme,
+    setLanguage,
     setMediaSettings,
     getMaxFileSize,
   }

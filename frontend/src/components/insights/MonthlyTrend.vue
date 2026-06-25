@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, watch, computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import * as echarts from 'echarts'
 
 interface TrendData {
@@ -17,6 +18,8 @@ interface Props {
 const props = withDefaults(defineProps<Props>(), {
   height: 260,
 })
+
+const { t } = useI18n()
 
 const chartRef = ref<HTMLElement>()
 let chart: echarts.ECharts | null = null
@@ -59,7 +62,7 @@ function updateChart() {
     yAxis: [
       {
         type: 'value',
-        name: '体重(kg)',
+        name: t('insights.chart.weightKg'),
         position: 'left',
         axisLine: { show: false },
         splitLine: { lineStyle: { color: '#f5f0ea' } },
@@ -67,7 +70,7 @@ function updateChart() {
       },
       {
         type: 'value',
-        name: '花费(¥)',
+        name: t('insights.chart.expenseYuan'),
         position: 'right',
         axisLine: { show: false },
         splitLine: { show: false },
@@ -76,7 +79,7 @@ function updateChart() {
     ],
     series: [
       {
-        name: '体重',
+        name: t('insights.tab.weight'),
         type: 'line',
         data: props.data.map(d => d.weight),
         smooth: true,
@@ -92,7 +95,7 @@ function updateChart() {
         },
       },
       {
-        name: '花费',
+        name: t('insights.tab.expense'),
         type: 'bar',
         yAxisIndex: 1,
         data: props.data.map(d => d.expense),
@@ -106,7 +109,7 @@ function updateChart() {
         },
       },
       {
-        name: '事件',
+        name: t('insights.tab.event'),
         type: 'bar',
         data: props.data.map(d => d.events),
         barWidth: '40%',
@@ -133,7 +136,7 @@ onMounted(() => {
 <template>
   <div class="monthly-trend">
     <div class="trend-header">
-      <span class="trend-title">月度趋势</span>
+      <span class="trend-title">{{ t('insights.trend.monthlyTrend') }}</span>
     </div>
     <div ref="chartRef" :style="{ height: height + 'px', width: '100%' }" />
   </div>

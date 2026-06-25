@@ -1,9 +1,13 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import {
   AppstoreOutlined,
   UnorderedListOutlined,
   CalendarOutlined,
 } from '@ant-design/icons-vue'
+
+const { t } = useI18n()
 
 interface Props {
   modelValue: string
@@ -11,12 +15,16 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  views: () => [
-    { value: 'grid', label: '网格', icon: AppstoreOutlined },
-    { value: 'list', label: '列表', icon: UnorderedListOutlined },
-    { value: 'timeline', label: '时间线', icon: CalendarOutlined },
-  ],
+  views: () => [],
 })
+
+const defaultViews = computed(() => [
+  { value: 'grid', label: t('common.view.grid'), icon: AppstoreOutlined },
+  { value: 'list', label: t('common.view.list'), icon: UnorderedListOutlined },
+  { value: 'timeline', label: t('common.view.timeline'), icon: CalendarOutlined },
+])
+
+const activeViews = computed(() => props.views.length > 0 ? props.views : defaultViews.value)
 
 const emit = defineEmits<{
   'update:modelValue': [value: string]
@@ -25,7 +33,7 @@ const emit = defineEmits<{
 
 <template>
   <div class="view-toggle">
-    <a-tooltip v-for="view in views" :key="view.value" :title="view.label">
+    <a-tooltip v-for="view in activeViews" :key="view.value" :title="view.label">
       <a-button
         :type="modelValue === view.value ? 'primary' : 'text'"
         size="small"

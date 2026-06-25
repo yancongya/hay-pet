@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useSettingsStore } from '@/stores/settings'
 import { useAuthStore } from '@/stores/auth'
 import { usePetStore } from '@/stores/pet'
@@ -18,6 +19,7 @@ import {
   Settings,
 } from 'lucide-vue-next'
 
+const { t } = useI18n()
 const settingsStore = useSettingsStore()
 const authStore = useAuthStore()
 const petStore = usePetStore()
@@ -31,7 +33,7 @@ async function logSettingChange(field: string, oldValue: any, newValue: any) {
     await eventsStore.addRecord({
       date: new Date().toISOString().slice(0, 16),
       record_type: 'settings_change',
-      description: `修改了系统设置: ${field}`,
+      description: t('settings.event.changedSetting', { field }),
       notes: `${field}: ${oldValue} → ${newValue}`,
     })
   } catch {
@@ -42,14 +44,14 @@ async function logSettingChange(field: string, oldValue: any, newValue: any) {
 // 监听体重单位变更
 let prevWeightUnit = settingsStore.weightUnit
 watch(() => settingsStore.weightUnit, (newVal) => {
-  logSettingChange('体重单位', prevWeightUnit, newVal)
+  logSettingChange(t('settings.field.weightUnit'), prevWeightUnit, newVal)
   prevWeightUnit = newVal
 })
 
 // 监听日期格式变更
 let prevDateFormat = settingsStore.dateFormat
 watch(() => settingsStore.dateFormat, (newVal) => {
-  logSettingChange('日期格式', prevDateFormat, newVal)
+  logSettingChange(t('settings.field.dateFormat'), prevDateFormat, newVal)
   prevDateFormat = newVal
 })
 
@@ -58,7 +60,7 @@ let prevMedia = JSON.stringify(settingsStore.mediaSettings)
 watch(() => settingsStore.mediaSettings, (newVal) => {
   const newStr = JSON.stringify(newVal)
   if (prevMedia !== newStr) {
-    logSettingChange('媒体设置', '已更新', `${newVal.maxAvatarSize}MB头像 / ${newVal.maxVideoSize}MB视频 / ${newVal.allowVideo ? '允许' : '禁止'}视频`)
+    logSettingChange(t('settings.field.mediaSettings'), t('settings.value.updated'), `${newVal.maxAvatarSize}MB头像 / ${newVal.maxVideoSize}MB视频 / ${newVal.allowVideo ? '允许' : '禁止'}视频`)
     prevMedia = newStr
   }
 }, { deep: true })
@@ -74,14 +76,14 @@ function getAge(birthDate?: string) {
   const now = new Date()
   const years = now.getFullYear() - birth.getFullYear()
   const months = now.getMonth() - birth.getMonth()
-  if (years > 0) return `${years}岁${months > 0 ? months + '个月' : ''}`
-  if (months > 0) return `${months}个月`
+  if (years > 0) return `${years}${t('common.unit.years')}${months > 0 ? months + t('common.unit.months') : ''}`
+  if (months > 0) return `${months}${t('common.unit.months')}`
   return null
 }
 
 async function handleAddPet() {
   const newPet = await petStore.addPet({
-    name: '新宠物',
+    name: t('settings.pet.defaultName'),
     type: 'cat',
     species: '',
     gender: 'unknown',
@@ -92,7 +94,7 @@ async function handleAddPet() {
   if (newPet) {
     petStore.setActivePet(newPet.id)
     router.push('/profile')
-    message.success('请在档案页完善宠物信息')
+    message.success(t('settings.success.completeProfile'))
   }
 }
 
@@ -104,21 +106,21 @@ function handlePetClick(petId: string) {
 function handleDeletePet(pet: any, event: Event) {
   event.stopPropagation()
   Modal.confirm({
-    title: '确认删除',
-    content: `确定要删除 ${pet.name} 吗？删除后无法恢复。`,
-    okText: '删除',
+    title: t('common.modal.confirmDelete'),
+    content: t('settings.modal.deletePetConfirm', { name: pet.name }),
+    okText: t('common.action.delete'),
     okType: 'danger',
-    cancelText: '取消',
+    cancelText: t('common.action.cancel'),
     async onOk() {
       await petStore.deletePet(pet.id)
-      message.success('已删除')
+      message.success(t('common.success.deleted'))
     },
   })
 }
 
 function handleLogout() {
   authStore.logout()
-  message.success('已退出登录')
+  message.success(t('settings.success.loggedOut'))
   router.push('/login')
 }
 </script>
@@ -126,21 +128,21 @@ function handleLogout() {
 <template>
   <div class="settings-page">
     <div class="page-header">
-      <h1>设置</h1>
-      <p>管理应用设置和宠物信息</p>
+      <h1>{{ t('settings.title') }}</h1>
+      <p>{{ t('settings.subtitle') }}</p>
     </div>
 
     <!-- 通用设置 -->
-    <a-card title="通用设置" class="section-card">
+    <a-card :title="t('settings.section.general')" class="section-card">
       <a-form layout="vertical">
-        <a-form-item label="体重单位">
+        <a-form-item :label="t('settings.field.weightUnit')">
           <a-select v-model:value="settingsStore.weightUnit">
-            <a-select-option value="kg">千克 (kg)</a-select-option>
-            <a-select-option value="g">克 (g)</a-select-option>
-            <a-select-option value="lb">磅 (lb)</a-select-option>
+            <a-select-option value="kg">{{ t('settings.weightUnit.kg') }}</a-select-option>
+            <a-select-option value="g">{{ t('settings.weightUnit.g') }}</a-select-option>
+            <a-select-option value="lb">{{ t('settings.weightUnit.lb') }}</a-select-option>
           </a-select>
         </a-form-item>
-        <a-form-item label="日期格式">
+        <a-form-item :label="t('settings.field.dateFormat')">
           <a-select v-model:value="settingsStore.dateFormat">
             <a-select-option value="YYYY-MM-DD">YYYY-MM-DD</a-select-option>
             <a-select-option value="DD/MM/YYYY">DD/MM/YYYY</a-select-option>
@@ -150,19 +152,44 @@ function handleLogout() {
       </a-form>
     </a-card>
 
+    <!-- 主题外观 -->
+    <a-card :title="t('settings.section.theme')" class="section-card">
+      <a-form layout="vertical">
+        <a-form-item :label="t('settings.section.theme')">
+          <a-segmented v-model:value="settingsStore.theme" :options="[
+            { value: 'light', label: t('settings.theme.light') },
+            { value: 'dark', label: t('settings.theme.dark') },
+            { value: 'system', label: t('settings.theme.system') },
+          ]" />
+        </a-form-item>
+      </a-form>
+    </a-card>
+
+    <!-- 语言设置 -->
+    <a-card :title="t('settings.section.language')" class="section-card">
+      <a-form layout="vertical">
+        <a-form-item :label="t('settings.section.language')">
+          <a-segmented v-model:value="settingsStore.language" :options="[
+            { value: 'zh-CN', label: t('settings.language.zhCN') },
+            { value: 'en', label: t('settings.language.en') },
+          ]" />
+        </a-form-item>
+      </a-form>
+    </a-card>
+
     <!-- 媒体设置 -->
     <a-card class="section-card">
       <template #title>
         <div class="card-title-row">
           <Settings :size="18" />
-          <span>媒体设置</span>
+          <span>{{ t('settings.section.media') }}</span>
         </div>
       </template>
-      <p class="section-desc">配置头像、封面、记录照片和相册的上传限制</p>
+      <p class="section-desc">{{ t('settings.media.description') }}</p>
 
       <a-form layout="vertical" class="media-form">
         <div class="media-grid">
-          <a-form-item label="头像最大体积 (MB)">
+          <a-form-item :label="t('settings.media.maxAvatarSize')">
             <a-input-number
               :value="settingsStore.mediaSettings.maxAvatarSize"
               :min="1"
@@ -171,7 +198,7 @@ function handleLogout() {
             />
           </a-form-item>
 
-          <a-form-item label="封面最大体积 (MB)">
+          <a-form-item :label="t('settings.media.maxCoverSize')">
             <a-input-number
               :value="settingsStore.mediaSettings.maxCoverSize"
               :min="1"
@@ -180,7 +207,7 @@ function handleLogout() {
             />
           </a-form-item>
 
-          <a-form-item label="记录照片最大体积 (MB)">
+          <a-form-item :label="t('settings.media.maxRecordPhotoSize')">
             <a-input-number
               :value="settingsStore.mediaSettings.maxRecordPhotoSize"
               :min="1"
@@ -189,7 +216,7 @@ function handleLogout() {
             />
           </a-form-item>
 
-          <a-form-item label="相册最大体积 (MB)">
+          <a-form-item :label="t('settings.media.maxAlbumSize')">
             <a-input-number
               :value="settingsStore.mediaSettings.maxAlbumSize"
               :min="1"
@@ -199,7 +226,7 @@ function handleLogout() {
           </a-form-item>
         </div>
 
-        <a-form-item label="视频最大体积 (MB)">
+        <a-form-item :label="t('settings.media.maxVideoSize')">
           <a-input-number
             :value="settingsStore.mediaSettings.maxVideoSize"
             :min="10"
@@ -208,7 +235,7 @@ function handleLogout() {
           />
         </a-form-item>
 
-        <a-form-item label="允许上传视频">
+        <a-form-item :label="t('settings.media.allowVideo')">
           <a-switch
             :checked="settingsStore.mediaSettings.allowVideo"
             @change="(checked: boolean) => settingsStore.setMediaSettings({ allowVideo: checked })"
@@ -217,20 +244,20 @@ function handleLogout() {
 
         <div class="media-hint">
           <Camera :size="14" />
-          <span>头像/封面/记录照片：默认最大 5MB</span>
+          <span>{{ t('settings.media.hint.photo') }}</span>
         </div>
         <div class="media-hint">
           <Film :size="14" />
-          <span>视频：默认最大 50MB，支持 MP4/WebM 格式</span>
+          <span>{{ t('settings.media.hint.video') }}</span>
         </div>
       </a-form>
     </a-card>
 
     <!-- 宠物管理 -->
-    <a-card title="宠物管理" class="section-card">
+    <a-card :title="t('settings.section.petManagement')" class="section-card">
       <template #extra>
         <a-button type="primary" size="small" @click="handleAddPet">
-          <Plus :size="14" /> 添加宠物
+          <Plus :size="14" /> {{ t('settings.action.addPet') }}
         </a-button>
       </template>
 
@@ -250,10 +277,10 @@ function handleLogout() {
             <div class="pet-header">
               <span class="pet-name">{{ pet.name }}</span>
               <a-tag v-if="pet.gender === 'male'" color="blue" size="small">
-                <Mars :size="12" /> 公
+                <Mars :size="12" /> {{ t('common.gender.male') }}
               </a-tag>
               <a-tag v-else-if="pet.gender === 'female'" color="pink" size="small">
-                <Venus :size="12" /> 母
+                <Venus :size="12" /> {{ t('common.gender.female') }}
               </a-tag>
             </div>
             <p class="pet-meta">
@@ -269,18 +296,18 @@ function handleLogout() {
           </div>
         </div>
 
-        <a-empty v-if="!petStore.hasPets" description="暂无宠物">
+        <a-empty v-if="!petStore.hasPets" :description="t('settings.empty.noPets')">
           <a-button type="primary" @click="handleAddPet">
-            <Plus :size="14" /> 添加第一只宠物
+            <Plus :size="14" /> {{ t('settings.action.addFirstPet') }}
           </a-button>
         </a-empty>
       </div>
     </a-card>
 
     <!-- 账号管理 -->
-    <a-card title="账号管理" class="section-card">
+    <a-card :title="t('settings.section.account')" class="section-card">
       <a-button type="primary" danger block @click="handleLogout">
-        <LogOut :size="16" /> 退出登录
+        <LogOut :size="16" /> {{ t('settings.action.logout') }}
       </a-button>
     </a-card>
   </div>

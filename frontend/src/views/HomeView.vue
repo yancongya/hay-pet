@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { usePetStore } from '@/stores/pet'
 import { MOCK_PET_PROFILES } from '@/mock/data'
 import {
@@ -27,6 +28,7 @@ import { type Component } from 'vue'
 import StatsCard from '@/components/common/StatsCard.vue'
 import StatsGrid from '@/components/common/StatsGrid.vue'
 
+const { t } = useI18n()
 const router = useRouter()
 const petStore = usePetStore()
 const currentPet = computed(() => petStore.currentPet)
@@ -41,8 +43,8 @@ const age = computed(() => {
   const now = new Date()
   const years = now.getFullYear() - birth.getFullYear()
   const months = now.getMonth() - birth.getMonth()
-  if (years > 0) return `${years}岁${months > 0 ? months + '个月' : ''}`
-  if (months > 0) return `${months}个月`
+  if (years > 0) return `${years}${t('common.unit.years')}${months > 0 ? months + t('common.unit.months') : ''}`
+  if (months > 0) return `${months}${t('common.unit.months')}`
   return null
 })
 
@@ -52,9 +54,9 @@ const contractDuration = computed(() => {
   const now = new Date()
   const years = now.getFullYear() - start.getFullYear()
   const months = now.getMonth() - start.getMonth()
-  if (years > 0) return `${years}年${months > 0 ? months + '个月' : ''}`
-  if (months > 0) return `${months}个月`
-  return '不到1个月'
+  if (years > 0) return `${years}${t('common.unit.year')}${months > 0 ? months + t('common.unit.months') : ''}`
+  if (months > 0) return `${months}${t('common.unit.months')}`
+  return t('common.duration.lessThanMonth')
 })
 
 const petIcons: Record<string, Component> = {
@@ -113,10 +115,10 @@ const mockData = computed(() => {
 })
 
 const stats = computed(() => [
-  { icon: Scale, label: '体重', value: mockData.value.weight, color: '#10b981', change: mockData.value.weightChange, changeUp: mockData.value.weightUp, path: '/details' },
-  { icon: ClipboardList, label: '事件', value: `${mockData.value.events} 件`, color: '#3b82f6', change: `本月`, changeUp: true, path: '/details' },
-  { icon: DollarSign, label: '花费', value: `¥${mockData.value.expenses}`, color: '#8b5cf6', change: `本月`, changeUp: true, path: '/details' },
-  { icon: Bell, label: '提醒', value: `${mockData.value.reminders} 条`, color: '#f59e0b', change: `${mockData.value.reminders}条待办`, changeUp: false, path: '/reminders' },
+  { icon: Scale, label: t('home.stats.weight'), value: mockData.value.weight, color: '#10b981', change: mockData.value.weightChange, changeUp: mockData.value.weightUp, path: '/details' },
+  { icon: ClipboardList, label: t('home.stats.events'), value: `${mockData.value.events} ${t('home.stats.pieces')}`, color: '#3b82f6', change: t('home.stats.thisMonth'), changeUp: true, path: '/details' },
+  { icon: DollarSign, label: t('home.stats.expenses'), value: `¥${mockData.value.expenses}`, color: '#8b5cf6', change: t('home.stats.thisMonth'), changeUp: true, path: '/details' },
+  { icon: Bell, label: t('home.stats.reminders'), value: `${mockData.value.reminders} ${t('common.unit.items')}`, color: '#f59e0b', change: `${mockData.value.reminders}${t('home.stats.todoItems')}`, changeUp: false, path: '/reminders' },
 ])
 </script>
 
@@ -125,8 +127,8 @@ const stats = computed(() => [
     <!-- 欢迎横幅 -->
     <div class="welcome-banner">
       <div class="welcome-content">
-        <h2 class="welcome-title">你好，铲屎官！</h2>
-        <p class="welcome-subtitle">今天 {{ currentPet?.name || '你的宝贝' }} 一切安好~</p>
+        <h2 class="welcome-title">{{ t('home.welcome.greeting') }}</h2>
+        <p class="welcome-subtitle">今天 {{ currentPet?.name || t('home.welcome.defaultPet') }} 一切安好~</p>
       </div>
       <div class="welcome-decoration">
         <PawPrint :size="80" :stroke-width="1" />
@@ -142,13 +144,13 @@ const stats = computed(() => [
       <div class="profile-info">
         <div class="profile-header">
           <h3 class="profile-name">{{ currentPet.name }}</h3>
-          <a-tag v-if="currentPet.gender === 'male'" color="blue">公</a-tag>
-          <a-tag v-else-if="currentPet.gender === 'female'" color="pink">母</a-tag>
+          <a-tag v-if="currentPet.gender === 'male'" color="blue">{{ t('common.gender.male') }}</a-tag>
+          <a-tag v-else-if="currentPet.gender === 'female'" color="pink">{{ t('common.gender.female') }}</a-tag>
         </div>
         <p class="profile-meta">
           {{ currentPet.species || currentPet.type }}
           <span v-if="age"> · {{ age }}</span>
-          <span v-if="contractDuration"> · 陪伴 {{ contractDuration }}</span>
+          <span v-if="contractDuration"> · {{ t('home.profile.companionDuration') }} {{ contractDuration }}</span>
         </p>
         <div class="profile-tags" v-if="profile.personality_tags.length > 0">
           <a-tag v-for="tag in profile.personality_tags.slice(0, 3)" :key="tag" size="small" color="orange">
@@ -180,9 +182,9 @@ const stats = computed(() => [
     <!-- 最近事件 -->
     <div class="section">
       <div class="section-header">
-        <h2 class="section-title">最近事件</h2>
+        <h2 class="section-title">{{ t('home.section.recentEvents') }}</h2>
         <a-button type="link" class="view-all-btn" @click="router.push('/details')">
-          查看全部
+          {{ t('common.action.viewAll') }}
           <ArrowRight :size="14" />
         </a-button>
       </div>
@@ -198,9 +200,9 @@ const stats = computed(() => [
     <!-- 待办提醒 -->
     <div class="section">
       <div class="section-header">
-        <h2 class="section-title">待办提醒</h2>
+        <h2 class="section-title">{{ t('home.section.upcomingReminders') }}</h2>
         <a-button type="link" class="view-all-btn" @click="router.push('/reminders')">
-          查看全部
+          {{ t('common.action.viewAll') }}
           <ArrowRight :size="14" />
         </a-button>
       </div>
@@ -210,7 +212,7 @@ const stats = computed(() => [
           <span class="reminder-title">{{ reminder.title }}</span>
           <span class="reminder-date">{{ reminder.date }}</span>
           <span class="reminder-priority" :class="reminder.priority">
-            {{ reminder.priority === 'high' ? '紧急' : reminder.priority === 'medium' ? '一般' : '低' }}
+            {{ reminder.priority === 'high' ? t('common.priority.urgent') : reminder.priority === 'medium' ? t('common.priority.normal') : t('common.priority.low') }}
           </span>
         </div>
       </div>

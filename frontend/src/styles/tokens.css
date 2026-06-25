@@ -114,3 +114,49 @@
   --bottom-nav-height: 64px;
   --touch-target-min: 44px;
 }
+
+/* === 暗色模式 === */
+.dark {
+  --color-primary: #ffa366;
+  --color-primary-hover: #ffb88c;
+  --color-primary-active: #ff8c42;
+  --color-primary-bg: #2a1f14;
+  --color-primary-border: #5a3d20;
+
+  --color-secondary: #ff8fb8;
+  --color-secondary-hover: #ffa8cc;
+  --color-secondary-active: #ff6b9d;
+  --color-secondary-bg: #2a1420;
+
+  --color-success: #7ec8a0;
+  --color-success-bg: #0f2a1a;
+  --color-warning: #ffb347;
+  --color-warning-bg: #2a2010;
+  --color-error: #ff6b6b;
+  --color-error-bg: #2a1010;
+  --color-info: #74b9ff;
+  --color-info-bg: #0f1a2a;
+
+  --color-text: #e8e4e0;
+  --color-text-secondary: #a8a29e;
+  --color-text-tertiary: #6b6560;
+  --color-bg: #1a1714;
+  --color-bg-elevated: #242018;
+  --color-bg-container: #242018;
+  --color-bg-warm: #1e1a15;
+  --color-border: #3a3530;
+  --color-border-secondary: #2e2a25;
+
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.5);
+  --shadow-xl: 0 16px 48px rgba(0, 0, 0, 0.6);
+  --shadow-warm: 0 4px 20px rgba(255, 140, 66, 0.08);
+  --shadow-card: 0 2px 12px rgba(0, 0, 0, 0.25);
+
+  --border-sketch: 2px solid var(--color-border);
+  --border-sketch-thin: 1.5px solid var(--color-border);
+  --border-sketch-accent: 2px solid var(--color-primary);
+  --sketch-shadow: 2px 2px 0 rgba(0, 0, 0, 0.2);
+  --sketch-shadow-lg: 2px 3px 0 rgba(0, 0, 0, 0.3);
+}

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 interface Props {
   data: Record<string, number>
@@ -10,7 +11,9 @@ const props = withDefaults(defineProps<Props>(), {
   year: () => new Date().getFullYear(),
 })
 
-const months = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月']
+const { t } = useI18n()
+
+const months = computed(() => [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(m => t(`common.month.${m}`)))
 
 const maxCount = computed(() => {
   const values = Object.values(props.data)
@@ -37,8 +40,8 @@ const totalRecords = computed(() => Object.values(props.data).reduce((a, b) => a
 <template>
   <div class="year-heatmap">
     <div class="heatmap-header">
-      <span class="heatmap-title">{{ year }} 年</span>
-      <span class="heatmap-total">共 {{ totalRecords }} 条记录</span>
+      <span class="heatmap-title">{{ t('insights.period.year', { year }) }}</span>
+      <span class="heatmap-total">{{ t('insights.heatmap.totalRecords', { count: totalRecords }) }}</span>
     </div>
     <div class="heatmap-grid">
       <div

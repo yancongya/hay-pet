@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import EmptyState from './EmptyState.vue'
+
+const { t } = useI18n()
 
 interface Props {
   loading?: boolean
@@ -10,14 +13,14 @@ interface Props {
 withDefaults(defineProps<Props>(), {
   loading: false,
   empty: false,
-  emptyText: '暂无数据',
+  emptyText: '',
 })
 </script>
 
 <template>
   <div class="record-list">
     <a-spin :spinning="loading">
-      <EmptyState v-if="empty && !loading" :text="emptyText" />
+      <EmptyState v-if="empty && !loading" :text="emptyText || t('common.empty.noData')" />
       <div v-else class="record-items">
         <slot />
       </div>

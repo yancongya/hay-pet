@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 interface RankItem {
   name: string
@@ -14,6 +15,8 @@ interface Props {
 
 const props = defineProps<Props>()
 
+const { t } = useI18n()
+
 const maxExpenseCount = computed(() => Math.max(...props.expenseRanks.map(r => r.count), 1))
 const maxEventCount = computed(() => Math.max(...props.eventRanks.map(r => r.count), 1))
 </script>
@@ -23,9 +26,9 @@ const maxEventCount = computed(() => Math.max(...props.eventRanks.map(r => r.cou
     <!-- 花费排行 -->
     <div class="ranking-section">
       <div class="section-header">
-        <span class="section-title">花费排行</span>
+        <span class="section-title">{{ t('insights.ranking.expense') }}</span>
       </div>
-      <div v-if="expenseRanks.length === 0" class="empty-hint">暂无数据</div>
+      <div v-if="expenseRanks.length === 0" class="empty-hint">{{ t('common.empty.noData') }}</div>
       <div v-else class="rank-list">
         <div
           v-for="(item, index) in expenseRanks.slice(0, 5)"
@@ -40,7 +43,7 @@ const maxEventCount = computed(() => Math.max(...props.eventRanks.map(r => r.cou
               :style="{ width: (item.count / maxExpenseCount * 100) + '%' }"
             />
           </div>
-          <span class="rank-count">{{ item.count }}笔</span>
+          <span class="rank-count">{{ item.count }}{{ t('common.unit.transactions') }}</span>
           <span v-if="item.value !== undefined" class="rank-value">¥{{ item.value }}</span>
         </div>
       </div>
@@ -49,9 +52,9 @@ const maxEventCount = computed(() => Math.max(...props.eventRanks.map(r => r.cou
     <!-- 事件排行 -->
     <div class="ranking-section">
       <div class="section-header">
-        <span class="section-title">事件排行</span>
+        <span class="section-title">{{ t('insights.ranking.event') }}</span>
       </div>
-      <div v-if="eventRanks.length === 0" class="empty-hint">暂无数据</div>
+      <div v-if="eventRanks.length === 0" class="empty-hint">{{ t('common.empty.noData') }}</div>
       <div v-else class="rank-list">
         <div
           v-for="(item, index) in eventRanks.slice(0, 5)"
@@ -66,7 +69,7 @@ const maxEventCount = computed(() => Math.max(...props.eventRanks.map(r => r.cou
               :style="{ width: (item.count / maxEventCount * 100) + '%' }"
             />
           </div>
-          <span class="rank-count">{{ item.count }}次</span>
+          <span class="rank-count">{{ item.count }}{{ t('common.unit.times') }}</span>
         </div>
       </div>
     </div>

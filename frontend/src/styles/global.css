@@ -567,5 +567,79 @@ button.min-height-auto,
   animation: sketchWiggle 0.4s ease-in-out;
 }
 
+/* === 暗色模式 Ant Design 覆盖 === */
+.dark body,
+.dark {
+  color-scheme: dark;
+}
 
+.dark .ant-card {
+  background: var(--color-bg-elevated) !important;
+  border-color: var(--color-border) !important;
+}
+
+.dark .ant-modal-content {
+  background: var(--color-bg-elevated) !important;
+}
+
+.dark .ant-modal-header {
+  background: var(--color-bg-elevated) !important;
+  border-color: var(--color-border) !important;
+}
+
+.dark .ant-dropdown-menu {
+  background: var(--color-bg-elevated) !important;
+  border-color: var(--color-border) !important;
+}
+
+.dark .ant-select-dropdown,
+.dark .ant-picker-dropdown {
+  background: var(--color-bg-elevated) !important;
+}
+
+.dark .ant-input,
+.dark .ant-input-affix-wrapper,
+.dark .ant-select-selector,
+.dark .ant-picker {
+  background: var(--color-bg) !important;
+  border-color: var(--color-border) !important;
+  color: var(--color-text) !important;
+}
+
+.dark .ant-table {
+  background: var(--color-bg-elevated) !important;
+}
+
+.dark .ant-table-thead > tr > th {
+  background: var(--color-bg) !important;
+  border-color: var(--color-border) !important;
+}
+
+.dark .ant-table-tbody > tr > td {
+  border-color: var(--color-border) !important;
+}
+
+.dark .ant-empty-description {
+  color: var(--color-text-tertiary) !important;
+}
+
+.dark .ant-tabs-tab {
+  color: var(--color-text-secondary) !important;
+}
+
+.dark .ant-tabs-tab-active .ant-tabs-tab-btn {
+  color: var(--color-primary) !important;
+}
+
+.dark .ant-form-item-label > label {
+  color: var(--color-text-secondary) !important;
+}
+
+.dark .ant-switch {
+  background: var(--color-border) !important;
+}
+
+.dark .ant-switch-checked {
+  background: var(--color-primary) !important;
+}
 

@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { type Component } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Inbox } from 'lucide-vue-next'
+
+const { t } = useI18n()
 
 interface Props {
   text?: string
@@ -8,7 +11,7 @@ interface Props {
 }
 
 withDefaults(defineProps<Props>(), {
-  text: '暂无数据',
+  text: '',
   icon: Inbox,
 })
 </script>
@@ -18,7 +21,7 @@ withDefaults(defineProps<Props>(), {
     <div class="empty-icon-wrapper">
       <component :is="icon" :size="56" :stroke-width="1.5" class="empty-icon" />
     </div>
-    <p class="empty-text">{{ text }}</p>
+    <p class="empty-text">{{ text || t('common.empty.noData') }}</p>
     <slot />
   </div>
 </template>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { TrendingUp, TrendingDown, Scale, DollarSign, ClipboardList } from 'lucide-vue-next'
 import LineChart from '@/components/charts/LineChart.vue'
 
@@ -16,10 +17,12 @@ const props = withDefaults(defineProps<Props>(), {
   monthlyEventCount: 0,
 })
 
+const { t } = useI18n()
+
 const allMetrics = computed(() => [
   {
     icon: Scale,
-    label: '体重',
+    label: t('insights.tab.weight'),
     value: `${props.weight.current} kg`,
     change: +(props.weight.current - props.weight.previous).toFixed(1),
     unit: 'kg',
@@ -29,7 +32,7 @@ const allMetrics = computed(() => [
   },
   {
     icon: DollarSign,
-    label: '花费',
+    label: t('insights.tab.expense'),
     value: `¥${props.expense.total}`,
     change: +(props.expense.total - props.expense.previous).toFixed(0),
     unit: '元',
@@ -39,7 +42,7 @@ const allMetrics = computed(() => [
   },
   {
     icon: ClipboardList,
-    label: '事件',
+    label: t('insights.tab.event'),
     value: `${props.eventCount}`,
     change: 0,
     unit: '次',

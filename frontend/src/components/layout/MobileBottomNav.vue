@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import {
   Home,
   FileText,
@@ -12,22 +13,23 @@ import {
 } from 'lucide-vue-next'
 import { useRecordForm } from '@/composables/useRecordForm'
 
+const { t } = useI18n()
 const router = useRouter()
 const route = useRoute()
 const currentPath = computed(() => route.path)
 const { openForm } = useRecordForm()
 
-const tabs = [
-  { path: '/home', label: '概览', icon: Home },
-  { path: '/profile', label: '档案', icon: FileText },
-  { path: '/details', label: '明细', icon: BarChart3 },
-  { path: '__record__', label: '记录', icon: PlusCircle, isAction: true },
-  { path: '/insights', label: '洞察', icon: Lightbulb },
-  { path: '/photos', label: '相册', icon: Image },
-  { path: '/reminders', label: '提醒', icon: Bell },
-]
+const tabs = computed(() => [
+  { path: '/home', label: t('nav.home'), icon: Home },
+  { path: '/profile', label: t('nav.profile'), icon: FileText },
+  { path: '/details', label: t('nav.details'), icon: BarChart3 },
+  { path: '__record__', label: t('nav.record'), icon: PlusCircle, isAction: true },
+  { path: '/insights', label: t('nav.insights'), icon: Lightbulb },
+  { path: '/photos', label: t('nav.photos'), icon: Image },
+  { path: '/reminders', label: t('nav.reminders'), icon: Bell },
+])
 
-function handleTabClick(tab: typeof tabs[number]) {
+function handleTabClick(tab: { path: string; label: string; icon: any; isAction?: boolean }) {
   if (tab.isAction) {
     openForm('weight')
   } else {

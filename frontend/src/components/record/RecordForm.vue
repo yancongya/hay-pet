@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, watch, markRaw } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { message } from 'ant-design-vue'
 import { useWeightStore } from '@/stores/weight'
 import { useExpensesStore } from '@/stores/expenses'
@@ -29,6 +30,8 @@ interface Props {
 const props = withDefaults(defineProps<Props>(), { defaultType: 'weight' })
 const emit = defineEmits<{ 'update:open': [value: boolean]; saved: [] }>()
 
+const { t } = useI18n()
+
 const weightStore = useWeightStore()
 const expensesStore = useExpensesStore()
 const eventsStore = useEventsStore()
@@ -49,16 +52,16 @@ const formData = ref({
 
 const isEditing = computed(() => !!props.editRecord)
 const dialogTitle = computed(() => {
-  if (isEditing.value) return '编辑记录'
-  const t: Record<RecordType, string> = { weight: '记录体重', expense: '记录花费', event: '记录事件' }
-  return t[activeType.value]
+  if (isEditing.value) return t('record.title.edit')
+  const titles: Record<RecordType, string> = { weight: t('record.title.addWeight'), expense: t('record.title.addExpense'), event: t('record.title.addEvent') }
+  return titles[activeType.value]
 })
 
-const typeTabs = [
-  { key: 'weight', label: '体重', icon: Scale },
-  { key: 'expense', label: '花费', icon: DollarSign },
-  { key: 'event', label: '事件', icon: ClipboardList },
-]
+const typeTabs = computed(() => [
+  { key: 'weight', label: t('record.tab.weight'), icon: Scale },
+  { key: 'expense', label: t('record.tab.expense'), icon: DollarSign },
+  { key: 'event', label: t('record.tab.event'), icon: ClipboardList },
+])
 
 // ========= Icon library (BeeCount uses Material Symbols, we use Lucide) =========
 const iconLibrary: Array<{ name: string; component: LucideIcon }> = [
@@ -113,23 +116,23 @@ const autoColors = ['#f59e0b', '#ef4444', '#8b5cf6', '#10b981', '#3b82f6', '#ec4
 
 interface CategoryItem { value: string; label: string; icon: LucideIcon; color: string }
 
-const defaultExpenseCategories: CategoryItem[] = [
-  { value: 'food', label: '食品', icon: UtensilsCrossed, color: '#f59e0b' },
-  { value: 'medical', label: '医疗', icon: Stethoscope, color: '#ef4444' },
-  { value: 'grooming', label: '洗护', icon: Scissors, color: '#8b5cf6' },
-  { value: 'toys', label: '玩具', icon: PawPrint, color: '#10b981' },
-  { value: 'supplies', label: '用品', icon: Package, color: '#3b82f6' },
-  { value: 'other', label: '其他', icon: Box, color: '#6b7280' },
-]
+const defaultExpenseCategories = computed<CategoryItem[]>(() => [
+  { value: 'food', label: t('record.category.food'), icon: UtensilsCrossed, color: '#f59e0b' },
+  { value: 'medical', label: t('record.category.medical'), icon: Stethoscope, color: '#ef4444' },
+  { value: 'grooming', label: t('record.category.grooming'), icon: Scissors, color: '#8b5cf6' },
+  { value: 'toys', label: t('record.category.toys'), icon: PawPrint, color: '#10b981' },
+  { value: 'supplies', label: t('record.category.supplies'), icon: Package, color: '#3b82f6' },
+  { value: 'other', label: t('record.category.other'), icon: Box, color: '#6b7280' },
+])
 
-const defaultEventTypes: CategoryItem[] = [
-  { value: 'vaccination', label: '疫苗', icon: Syringe, color: '#3b82f6' },
-  { value: 'checkup', label: '体检', icon: Stethoscope, color: '#10b981' },
-  { value: 'deworming', label: '驱虫', icon: Bug, color: '#f59e0b' },
-  { value: 'illness', label: '疾病', icon: Thermometer, color: '#ef4444' },
-  { value: 'surgery', label: '手术', icon: Scissors, color: '#8b5cf6' },
-  { value: 'other', label: '其他', icon: Box, color: '#6b7280' },
-]
+const defaultEventTypes = computed<CategoryItem[]>(() => [
+  { value: 'vaccination', label: t('record.eventType.vaccination'), icon: Syringe, color: '#3b82f6' },
+  { value: 'checkup', label: t('record.eventType.checkup'), icon: Stethoscope, color: '#10b981' },
+  { value: 'deworming', label: t('record.eventType.deworming'), icon: Bug, color: '#f59e0b' },
+  { value: 'illness', label: t('record.eventType.illness'), icon: Thermometer, color: '#ef4444' },
+  { value: 'surgery', label: t('record.eventType.surgery'), icon: Scissors, color: '#8b5cf6' },
+  { value: 'other', label: t('record.eventType.other'), icon: Box, color: '#6b7280' },
+])
 
 const customExpenseCats = ref(loadCustomCategories(CUSTOM_EXPENSE_KEY))
 const customEventTypes = ref(loadCustomCategories(CUSTOM_EVENT_KEY))
@@ -138,8 +141,8 @@ function mapStored(stored: StoredCategory[]): CategoryItem[] {
   return stored.map(c => ({ value: c.value, label: c.label, icon: resolveIcon(c.iconName), color: c.color }))
 }
 
-const expenseCategories = computed(() => [...defaultExpenseCategories, ...mapStored(customExpenseCats.value)])
-const eventTypes = computed(() => [...defaultEventTypes, ...mapStored(customEventTypes.value)])
+const expenseCategories = computed(() => [...defaultExpenseCategories.value, ...mapStored(customExpenseCats.value)])
+const eventTypes = computed(() => [...defaultEventTypes.value, ...mapStored(customEventTypes.value)])
 const currentCategories = computed(() => activeType.value === 'expense' ? expenseCategories.value : eventTypes.value)
 const currentSelection = computed(() => activeType.value === 'expense' ? formData.value.category : formData.value.eventType)
 
@@ -154,7 +157,7 @@ const customCatName = ref('')
 const customCatIcon = ref('Box')
 
 function addCustomCategory() {
-  if (!customCatName.value.trim()) { message.warning('请输入分类名称'); return }
+  if (!customCatName.value.trim()) { message.warning(t('record.warning.enterCategoryName')); return }
   const value = 'custom_' + Date.now()
   const total = customExpenseCats.value.length + customEventTypes.value.length
   const cat: StoredCategory = {
@@ -201,13 +204,13 @@ watch(() => props.editRecord, () => { if (props.open) initForm() })
 function handleTypeChange(type: RecordType) { if (!isEditing.value) activeType.value = type }
 
 function validate(): boolean {
-  if (!formData.value.date) { message.warning('请选择日期时间'); return false }
-  if (activeType.value === 'weight' && (!formData.value.weight || formData.value.weight <= 0)) { message.warning('请输入有效的体重值'); return false }
+  if (!formData.value.date) { message.warning(t('record.warning.selectDateTime')); return false }
+  if (activeType.value === 'weight' && (!formData.value.weight || formData.value.weight <= 0)) { message.warning(t('record.warning.invalidWeight')); return false }
   if (activeType.value === 'expense') {
-    if (!formData.value.amount || formData.value.amount <= 0) { message.warning('请输入有效的金额'); return false }
-    if (!formData.value.category) { message.warning('请选择花费分类'); return false }
+    if (!formData.value.amount || formData.value.amount <= 0) { message.warning(t('record.warning.invalidAmount')); return false }
+    if (!formData.value.category) { message.warning(t('record.warning.selectCategory')); return false }
   }
-  if (activeType.value === 'event' && !formData.value.eventType) { message.warning('请选择事件类型'); return false }
+  if (activeType.value === 'event' && !formData.value.eventType) { message.warning(t('record.warning.selectEventType')); return false }
   return true
 }
 
@@ -232,11 +235,11 @@ async function handleSave() {
     if (formData.value.images.length > 0) {
       await photosStore.syncFromRecord({ record_id: isEditing.value ? props.editRecord.id : `new-${Date.now()}`, record_type: activeType.value, images: formData.value.images })
     }
-    message.success(isEditing.value ? '记录已更新' : '记录已保存')
+    message.success(isEditing.value ? t('record.success.updated') : t('record.success.saved'))
     emit('update:open', false)
     emit('saved')
   } else {
-    message.error('保存失败')
+    message.error(t('record.error.saveFailed'))
   }
 }
 
@@ -269,20 +272,20 @@ function handleCancel() { emit('update:open', false) }
                     <a-input-number v-model:value="formData.weight" :precision="1" :step="0.1" :min="0" placeholder="0.0" class="tx-big-num" />
                     <span class="tx-unit-label">{{ settingsStore.weightUnit }}</span>
                   </div>
-                  <span class="tx-value-hint">单位：{{ settingsStore.weightUnit === 'kg' ? '千克' : '克' }}</span>
+                  <span class="tx-value-hint">{{ t('record.unit.kilogram') }}</span>
                 </template>
                 <template v-if="activeType === 'expense'">
                   <div class="tx-big-row">
                     <span class="tx-currency">¥</span>
                     <a-input-number v-model:value="formData.amount" :precision="2" :step="1" :min="0" placeholder="0.00" class="tx-big-num" />
                   </div>
-                  <span class="tx-value-hint">输入金额</span>
+                  <span class="tx-value-hint">{{ t('record.hint.enterAmount') }}</span>
                 </template>
               </div>
 
               <!-- Category Grid -->
               <div v-if="activeType !== 'weight'" class="tx-section">
-                <label class="tx-section-label">{{ activeType === 'expense' ? '分类' : '事件类型' }}</label>
+                <label class="tx-section-label">{{ activeType === 'expense' ? t('record.section.category') : t('record.section.eventType') }}</label>
                 <div class="tx-cat-grid">
                   <button v-for="cat in currentCategories" :key="activeType + '_' + cat.value" class="tx-cat" :class="{ selected: currentSelection === cat.value }" type="button" @click="setCurrentSelection(cat.value)">
                     <div class="tx-cat-icon" :style="currentSelection === cat.value ? { background: cat.color + '18', color: cat.color, boxShadow: `0 0 0 2px ${cat.color}` } : {}">
@@ -292,39 +295,39 @@ function handleCancel() { emit('update:open', false) }
                   </button>
                   <button type="button" class="tx-cat tx-cat-add" @click="showCustomCatModal = true">
                     <div class="tx-cat-icon tx-cat-icon-add"><Plus :size="22" :stroke-width="2" /></div>
-                    <span class="tx-cat-text">自定义</span>
+                    <span class="tx-cat-text">{{ t('record.action.custom') }}</span>
                   </button>
                 </div>
               </div>
 
               <!-- Weight info -->
               <div v-if="activeType === 'weight'" class="tx-section">
-                <label class="tx-section-label">记录信息</label>
-                <div class="tx-info-chip"><Scale :size="14" /><span>记录当前宠物体重</span></div>
+                <label class="tx-section-label">{{ t('record.section.recordInfo') }}</label>
+                <div class="tx-info-chip"><Scale :size="14" /><span>{{ t('record.hint.recordWeight') }}</span></div>
               </div>
 
               <!-- Date -->
               <div class="tx-section">
-                <label class="tx-label">日期时间</label>
+                <label class="tx-label">{{ t('record.field.dateTime') }}</label>
                 <DateTimePickerInput v-model="formData.date" />
               </div>
 
               <!-- Notes -->
               <div class="tx-section">
-                <label class="tx-label">备注</label>
-                <a-textarea v-model:value="formData.notes" placeholder="可选" :rows="2" class="tx-input tx-textarea" />
+                <label class="tx-label">{{ t('record.field.notes') }}</label>
+                <a-textarea v-model:value="formData.notes" :placeholder="t('record.placeholder.optional')" :rows="2" class="tx-input tx-textarea" />
               </div>
 
               <!-- Images -->
               <div class="tx-section">
-                <label class="tx-label">图片</label>
+                <label class="tx-label">{{ t('record.field.images') }}</label>
                 <ImageUpload v-model="formData.images" :max-count="3" />
               </div>
             </div>
           </div>
           <div class="tx-footer">
-            <button class="tx-btn cancel" @click="handleCancel">取消</button>
-            <button class="tx-btn save" @click="handleSave">{{ isEditing ? '更新' : '保存' }}</button>
+            <button class="tx-btn cancel" @click="handleCancel">{{ t('common.action.cancel') }}</button>
+            <button class="tx-btn save" @click="handleSave">{{ isEditing ? t('common.action.update') : t('common.action.save') }}</button>
           </div>
         </div>
       </div>
@@ -337,16 +340,16 @@ function handleCancel() { emit('update:open', false) }
       <div v-if="showCustomCatModal" class="tx-overlay" @click.self="showCustomCatModal = false">
         <div class="tx-dialog tx-dialog-sm">
           <div class="tx-header">
-            <h3 class="tx-title">添加自定义{{ activeType === 'expense' ? '分类' : '事件类型' }}</h3>
+            <h3 class="tx-title">{{ t('record.modal.addCustomCategory') }}</h3>
             <button class="tx-close" @click="showCustomCatModal = false"><X :size="18" /></button>
           </div>
           <div class="tx-body">
             <div class="tx-section">
-              <label class="tx-label">名称</label>
-              <a-input v-model:value="customCatName" placeholder="输入名称" class="tx-input" :maxlength="10" @press-enter="addCustomCategory" />
+              <label class="tx-label">{{ t('record.field.name') }}</label>
+              <a-input v-model:value="customCatName" :placeholder="t('record.placeholder.enterName')" class="tx-input" :maxlength="10" @press-enter="addCustomCategory" />
             </div>
             <div class="tx-section">
-              <label class="tx-label">图标</label>
+              <label class="tx-label">{{ t('record.field.icon') }}</label>
               <div class="icon-grid">
                 <button v-for="icon in iconLibrary" :key="icon.name" type="button" class="icon-cell" :class="{ selected: customCatIcon === icon.name }" @click="customCatIcon = icon.name">
                   <component :is="icon.component" :size="20" :stroke-width="2" />
@@ -355,8 +358,8 @@ function handleCancel() { emit('update:open', false) }
             </div>
           </div>
           <div class="tx-footer">
-            <button class="tx-btn cancel" @click="showCustomCatModal = false">取消</button>
-            <button class="tx-btn save" @click="addCustomCategory">添加</button>
+            <button class="tx-btn cancel" @click="showCustomCatModal = false">{{ t('common.action.cancel') }}</button>
+            <button class="tx-btn save" @click="addCustomCategory">{{ t('common.action.add') }}</button>
           </div>
         </div>
       </div>

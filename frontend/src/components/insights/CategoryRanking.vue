@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 interface CategoryItem {
   name: string
@@ -14,8 +15,10 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  title: '花费分类',
+  title: 'insights.category.title',
 })
+
+const { t } = useI18n()
 
 const total = computed(() => props.categories.reduce((sum, c) => sum + c.amount, 0))
 
@@ -27,8 +30,8 @@ const sortedCategories = computed(() =>
 <template>
   <div class="category-ranking">
     <div class="ranking-header">
-      <span class="ranking-title">{{ title }}</span>
-      <span class="ranking-total">共 ¥{{ total.toLocaleString() }}</span>
+      <span class="ranking-title">{{ t(title) }}</span>
+      <span class="ranking-total">{{ t('insights.category.total', { amount: total.toLocaleString() }) }}</span>
     </div>
     <div class="ranking-list">
       <div
@@ -54,7 +57,7 @@ const sortedCategories = computed(() =>
             />
           </div>
           <div class="ranking-meta">
-            <span>{{ cat.count }} 笔</span>
+            <span>{{ cat.count }} {{ t('common.unit.transactions') }}</span>
             <span>{{ total > 0 ? (cat.amount / total * 100).toFixed(1) : 0 }}%</span>
           </div>
         </div>

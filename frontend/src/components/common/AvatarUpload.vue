@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { ref, computed, watch, onUnmounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Camera, X, Move, ZoomIn, Image as ImageIcon, User } from 'lucide-vue-next'
 import { message } from 'ant-design-vue'
+
+const { t } = useI18n()
 
 interface Props {
   modelValue?: string
@@ -90,12 +93,12 @@ function handleFileChange(event: Event) {
   const file = target.files?.[0]
   if (!file) return
   if (!file.type.startsWith('image/')) {
-    message.warning('只能上传图片文件')
+    message.warning(t('avatar.error.imageOnly'))
     target.value = ''
     return
   }
   if (file.size > 5 * 1024 * 1024) {
-    message.warning('图片大小不能超过 5MB')
+    message.warning(t('avatar.error.imageTooLarge'))
     target.value = ''
     return
   }
@@ -214,7 +217,7 @@ onUnmounted(() => stopDrag())
       </div>
       <div class="avatar-hover">
         <Camera :size="20" />
-        <span class="hover-text">{{ mode === 'cover' ? '更换封面' : '更换头像' }}</span>
+        <span class="hover-text">{{ mode === 'cover' ? t('avatar.action.changeCover') : t('avatar.action.changeAvatar') }}</span>
       </div>
     </div>
     <button v-if="previewUrl" class="remove-btn" @click.stop="removeImage">
@@ -224,7 +227,7 @@ onUnmounted(() => stopDrag())
     <input ref="fileInputRef" type="file" accept="image/*" style="display: none" @change="handleFileChange" />
 
     <!-- 裁剪面板 -->
-    <a-modal v-model:open="showCropPanel" title="调整图片" :footer="null" :width="420" centered @after-close="cancelCrop">
+    <a-modal v-model:open="showCropPanel" :title="t('avatar.crop.title')" :footer="null" :width="420" centered @after-close="cancelCrop">
       <div class="crop-panel">
         <div class="crop-preview-wrap">
           <div
@@ -246,30 +249,30 @@ onUnmounted(() => stopDrag())
             <div class="crop-border" />
           </div>
         </div>
-        <p class="crop-hint">拖动图片或滚动滚轮调整</p>
+        <p class="crop-hint">{{ t('avatar.crop.hint') }}</p>
         <div class="crop-controls">
           <div class="crop-row">
             <Move :size="16" class="crop-icon" />
-            <span class="crop-label">水平</span>
+            <span class="crop-label">{{ t('avatar.crop.horizontal') }}</span>
             <a-slider v-model:value="cropX" :min="0" :max="100" class="crop-slider" />
           </div>
           <div class="crop-row">
             <Move :size="16" class="crop-icon vertical" />
-            <span class="crop-label">垂直</span>
+            <span class="crop-label">{{ t('avatar.crop.vertical') }}</span>
             <a-slider v-model:value="cropY" :min="0" :max="100" class="crop-slider" />
           </div>
           <div class="crop-row">
             <ZoomIn :size="16" class="crop-icon" />
-            <span class="crop-label">缩放</span>
+            <span class="crop-label">{{ t('avatar.crop.zoom') }}</span>
             <a-slider v-model:value="cropScale" :min="50" :max="200" class="crop-slider" />
           </div>
         </div>
         <div class="crop-actions">
-          <a-button @click="cancelCrop">取消</a-button>
+          <a-button @click="cancelCrop">{{ t('common.action.cancel') }}</a-button>
           <a-button @click="reselectImage">
-            <Camera :size="14" /> 重新选择
+            <Camera :size="14" /> {{ t('avatar.action.reselect') }}
           </a-button>
-          <a-button type="primary" @click="confirmCrop">确定</a-button>
+          <a-button type="primary" @click="confirmCrop">{{ t('common.action.confirm') }}</a-button>
         </div>
       </div>
     </a-modal>

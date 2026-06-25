@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { TrendingDown, CalendarCheck, Activity } from 'lucide-vue-next'
 
 interface Props {
@@ -11,28 +12,30 @@ interface Props {
 
 const props = defineProps<Props>()
 
+const { t } = useI18n()
+
 const stats = computed(() => [
   {
     icon: TrendingDown,
-    label: '体重变化',
+    label: t('insights.habit.weightChange'),
     value: `${props.weightChangeRate > 0 ? '+' : ''}${props.weightChangeRate.toFixed(1)}`,
-    unit: 'kg/月',
+    unit: t('common.unit.kgPerMonth'),
     color: props.weightChangeRate > 0 ? '#ef4444' : '#10b981',
     progress: Math.min(Math.abs(props.weightChangeRate) / 2 * 100, 100),
   },
   {
     icon: CalendarCheck,
-    label: '日均花费',
+    label: t('insights.habit.dailyExpense'),
     value: `¥${props.dailyAvgExpense.toFixed(0)}`,
-    unit: '/天',
+    unit: t('common.unit.perDay'),
     color: '#8b5cf6',
     progress: Math.min(props.dailyAvgExpense / 200 * 100, 100),
   },
   {
     icon: Activity,
-    label: '记录频率',
+    label: t('insights.habit.recordFrequency'),
     value: props.recordsPerDay.toFixed(1),
-    unit: '条/天',
+    unit: t('common.unit.recordsPerDay'),
     color: '#3b82f6',
     progress: Math.min(props.recordsPerDay / 3 * 100, 100),
   },

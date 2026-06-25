@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { ref, type Component } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Pencil, Trash2, X } from 'lucide-vue-next'
+
+const { t } = useI18n()
 
 interface Props {
   icon?: Component
@@ -61,7 +64,7 @@ function isVideo(url: string): boolean {
         class="image-thumb"
         @click.stop="handlePreviewMedia(url, isVideo(url) ? 'video' : 'image')"
       >
-        <img v-if="!isVideo(url)" :src="url" :alt="`图片 ${index + 1}`" />
+        <img v-if="!isVideo(url)" :src="url" :alt="`${t('common.alt.image')} ${index + 1}`" />
         <div v-else class="video-thumb-overlay">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="white"><polygon points="5,3 19,12 5,21" /></svg>
         </div>

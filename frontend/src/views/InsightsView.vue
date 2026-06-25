@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Scale, DollarSign, ClipboardList, ChevronLeft, ChevronRight, TrendingUp, TrendingDown } from 'lucide-vue-next'
 import { useWeightStore } from '@/stores/weight'
 import { useExpensesStore } from '@/stores/expenses'
@@ -10,6 +11,7 @@ import BarChart from '@/components/charts/BarChart.vue'
 import PieChart from '@/components/charts/PieChart.vue'
 import MonthlyTrend from '@/components/insights/MonthlyTrend.vue'
 
+const { t } = useI18n()
 const weightStore = useWeightStore()
 const expensesStore = useExpensesStore()
 const eventsStore = useEventsStore()
@@ -19,11 +21,11 @@ const selectedType = ref<'weight' | 'expense' | 'event'>('weight')
 const timeScope = ref<'month' | 'year' | 'all'>('month')
 const currentYear = ref(new Date().getFullYear())
 
-const typeTabs = [
-  { key: 'weight' as const, label: '体重', icon: Scale },
-  { key: 'expense' as const, label: '花费', icon: DollarSign },
-  { key: 'event' as const, label: '事件', icon: ClipboardList },
-]
+const typeTabs = computed(() => [
+  { key: 'weight' as const, label: t('insights.tab.weight'), icon: Scale },
+  { key: 'expense' as const, label: t('insights.tab.expense'), icon: DollarSign },
+  { key: 'event' as const, label: t('insights.tab.event'), icon: ClipboardList },
+])
 
 function prevPeriod() {
   if (timeScope.value !== 'all') currentYear.value--
@@ -35,9 +37,9 @@ function goToCurrent() { currentYear.value = new Date().getFullYear() }
 
 const periodLabel = computed(() => {
   const now = new Date()
-  if (timeScope.value === 'month') return `${now.getFullYear()}年${now.getMonth() + 1}月`
-  if (timeScope.value === 'year') return `${currentYear.value} 年`
-  return '全部时间'
+  if (timeScope.value === 'month') return t('insights.period.yearMonth', { year: now.getFullYear(), month: now.getMonth() + 1 })
+  if (timeScope.value === 'year') return t('insights.period.year', { year: currentYear.value })
+  return t('insights.period.allTime')
 })
 
 // === Date range ===
@@ -158,9 +160,9 @@ const yearHeatmapData = computed(() => {
         <span class="scope-label">{{ periodLabel }}</span>
         <button class="scope-arrow" @click="nextPeriod"><ChevronRight :size="14" /></button>
         <div class="scope-tabs">
-          <button class="st" :class="{ active: timeScope === 'month' }" @click="timeScope = 'month'">月</button>
-          <button class="st" :class="{ active: timeScope === 'year' }" @click="timeScope = 'year'">年</button>
-          <button class="st" :class="{ active: timeScope === 'all' }" @click="timeScope = 'all'; goToCurrent()">全部</button>
+          <button class="st" :class="{ active: timeScope === 'month' }" @click="timeScope = 'month'">{{ t('insights.scope.month') }}</button>
+          <button class="st" :class="{ active: timeScope === 'year' }" @click="timeScope = 'year'">{{ t('insights.scope.year') }}</button>
+          <button class="st" :class="{ active: timeScope === 'all' }" @click="timeScope = 'all'; goToCurrent()">{{ t('insights.scope.all') }}</button>
         </div>
       </div>
     </div>
@@ -170,7 +172,7 @@ const yearHeatmapData = computed(() => {
       <!-- Hero: Weight -->
       <div class="hero-card">
         <div class="hero-left">
-          <div class="hero-badge weight-badge"><Scale :size="14" /><span>体重趋势</span></div>
+          <div class="hero-badge weight-badge"><Scale :size="14" /><span>{{ t('insights.weight.trend') }}</span></div>
           <div class="hero-big" v-if="selectedType === 'weight'">{{ weightCurrent }} <small>kg</small></div>
           <div class="hero-big" v-else>{{ weightCurrent }} <small>kg</small></div>
           <div class="hero-change" v-if="Number(weightStats.change) !== 0">
@@ -178,18 +180,18 @@ const yearHeatmapData = computed(() => {
             <span :class="Number(weightStats.change) > 0 ? 'up' : 'down'">
               {{ Number(weightStats.change) > 0 ? '+' : '' }}{{ weightStats.change }} kg
             </span>
-            <span class="hero-period">本月变化</span>
+            <span class="hero-period">{{ t('insights.weight.monthlyChange') }}</span>
           </div>
           <!-- Weight stat tiles -->
           <div class="hero-tiles">
-            <div class="tile"><span class="tile-label">最新</span><span class="tile-val">{{ weightStats.latest }} kg</span></div>
-            <div class="tile"><span class="tile-label">最高</span><span class="tile-val">{{ weightStats.max }} kg</span></div>
-            <div class="tile"><span class="tile-label">最低</span><span class="tile-val">{{ weightStats.min }} kg</span></div>
-            <div class="tile"><span class="tile-label">平均</span><span class="tile-val">{{ weightStats.avg }} kg</span></div>
+            <div class="tile"><span class="tile-label">{{ t('insights.weight.latest') }}</span><span class="tile-val">{{ weightStats.latest }} kg</span></div>
+            <div class="tile"><span class="tile-label">{{ t('insights.weight.highest') }}</span><span class="tile-val">{{ weightStats.max }} kg</span></div>
+            <div class="tile"><span class="tile-label">{{ t('insights.weight.lowest') }}</span><span class="tile-val">{{ weightStats.min }} kg</span></div>
+            <div class="tile"><span class="tile-label">{{ t('insights.weight.average') }}</span><span class="tile-val">{{ weightStats.avg }} kg</span></div>
           </div>
         </div>
         <div class="hero-spark" v-if="weightTrend.length > 1">
-          <div class="spark-header"><span>趋势</span><span>{{ weightTrend.length }} 个数据点</span></div>
+          <div class="spark-header"><span>{{ t('insights.weight.trendLabel') }}</span><span>{{ weightTrend.length }} {{ t('insights.unit.dataPoints') }}</span></div>
           <LineChart :data="weightTrend" color="#10b981" :height="160" />
         </div>
       </div>
@@ -200,17 +202,17 @@ const yearHeatmapData = computed(() => {
       <!-- Hero: Expense -->
       <div class="hero-card">
         <div class="hero-left">
-          <div class="hero-badge expense-badge"><DollarSign :size="14" /><span>花费概览</span></div>
+          <div class="hero-badge expense-badge"><DollarSign :size="14" /><span>{{ t('insights.expense.overview') }}</span></div>
           <div class="hero-big">¥{{ expenseTotal.toLocaleString() }}</div>
           <div class="hero-tiles">
-            <div class="tile"><span class="tile-label">日均</span><span class="tile-val">¥{{ expenseDailyAvg }}</span></div>
-            <div class="tile"><span class="tile-label">笔均</span><span class="tile-val">¥{{ filteredExpenses.length > 0 ? Math.round(expenseTotal / filteredExpenses.length) : 0 }}</span></div>
-            <div class="tile"><span class="tile-label">笔数</span><span class="tile-val">{{ filteredExpenses.length }}</span></div>
-            <div class="tile"><span class="tile-label">分类</span><span class="tile-val">{{ categoryRanking.length }}</span></div>
+            <div class="tile"><span class="tile-label">{{ t('insights.expense.dailyAvg') }}</span><span class="tile-val">¥{{ expenseDailyAvg }}</span></div>
+            <div class="tile"><span class="tile-label">{{ t('insights.expense.perTransaction') }}</span><span class="tile-val">¥{{ filteredExpenses.length > 0 ? Math.round(expenseTotal / filteredExpenses.length) : 0 }}</span></div>
+            <div class="tile"><span class="tile-label">{{ t('insights.expense.transactionCount') }}</span><span class="tile-val">{{ filteredExpenses.length }}</span></div>
+            <div class="tile"><span class="tile-label">{{ t('insights.expense.categoryCount') }}</span><span class="tile-val">{{ categoryRanking.length }}</span></div>
           </div>
         </div>
         <div class="hero-spark" v-if="expenseTrend.length > 1">
-          <div class="spark-header"><span>花费趋势</span><span>{{ expenseTrend.length }} 天</span></div>
+          <div class="spark-header"><span>{{ t('insights.expense.trend') }}</span><span>{{ expenseTrend.length }} {{ t('common.unit.days') }}</span></div>
           <LineChart :data="expenseTrend" color="#8b5cf6" :height="160" />
         </div>
       </div>
@@ -220,12 +222,12 @@ const yearHeatmapData = computed(() => {
     <template v-if="selectedType === 'event'">
       <div class="hero-card">
         <div class="hero-left">
-          <div class="hero-badge event-badge"><ClipboardList :size="14" /><span>事件概览</span></div>
+          <div class="hero-badge event-badge"><ClipboardList :size="14" /><span>{{ t('insights.event.overview') }}</span></div>
           <div class="hero-big">{{ filteredEvents.length }} <small>次</small></div>
           <div class="hero-tiles">
             <div class="tile" v-for="r in eventRanking.slice(0, 4)" :key="r.name">
               <span class="tile-label">{{ r.name }}</span>
-              <span class="tile-val">{{ r.count }}次</span>
+              <span class="tile-val">{{ r.count }}{{ t('common.unit.times') }}</span>
             </div>
           </div>
         </div>
@@ -234,20 +236,20 @@ const yearHeatmapData = computed(() => {
 
     <!-- ======== DIVIDER ======== -->
     <template v-if="filteredWeights.length + filteredExpenses.length + filteredEvents.length > 0">
-      <div class="divider"><span class="divider-line" /><span class="divider-text">分析</span><span class="divider-line" /></div>
+      <div class="divider"><span class="divider-line" /><span class="divider-text">{{ t('insights.section.analysis') }}</span><span class="divider-line" /></div>
     </template>
 
     <!-- ======== EXPENSE ANALYTICS ======== -->
     <template v-if="selectedType === 'expense' && pieData.length > 0">
       <div class="grid-pair">
         <div class="card">
-          <div class="card-head"><span class="card-title">花费分类</span><span class="card-meta">共 ¥{{ expenseTotal.toLocaleString() }}</span></div>
+          <div class="card-head"><span class="card-title">{{ t('insights.expense.categoryChart') }}</span><span class="card-meta">{{ t('insights.expense.totalAmount', { amount: expenseTotal.toLocaleString() }) }}</span></div>
           <div class="card-body">
             <PieChart :data="pieData" :height="220" />
           </div>
         </div>
         <div class="card">
-          <div class="card-head"><span class="card-title">分类排行</span></div>
+          <div class="card-head"><span class="card-title">{{ t('insights.expense.categoryRanking') }}</span></div>
           <div class="card-body rank-list">
             <div v-for="(c, i) in categoryRanking" :key="c.name" class="rank-item">
               <span class="rank-idx" :class="{ top: i < 3 }">{{ i + 1 }}</span>
@@ -265,19 +267,19 @@ const yearHeatmapData = computed(() => {
     <template v-if="selectedType === 'event' && eventPieData.length > 0">
       <div class="grid-pair">
         <div class="card">
-          <div class="card-head"><span class="card-title">事件分布</span><span class="card-meta">共 {{ filteredEvents.length }} 次</span></div>
+          <div class="card-head"><span class="card-title">{{ t('insights.event.distribution') }}</span><span class="card-meta">{{ t('insights.event.totalCount', { count: filteredEvents.length }) }}</span></div>
           <div class="card-body">
             <PieChart :data="eventPieData" :height="220" />
           </div>
         </div>
         <div class="card">
-          <div class="card-head"><span class="card-title">事件排行</span></div>
+          <div class="card-head"><span class="card-title">{{ t('insights.event.ranking') }}</span></div>
           <div class="card-body rank-list">
             <div v-for="(r, i) in eventRanking" :key="r.name" class="rank-item">
               <span class="rank-idx" :class="{ top: i < 3 }">{{ i + 1 }}</span>
               <span class="rank-name">{{ r.name }}</span>
               <div class="rank-bar-bg"><div class="rank-bar" :style="{ width: (filteredEvents.length > 0 ? r.count / filteredEvents.length * 100 : 0) + '%', background: '#3b82f6' }" /></div>
-              <span class="rank-val">{{ r.count }}次</span>
+              <span class="rank-val">{{ r.count }}{{ t('common.unit.times') }}</span>
               <span class="rank-pct">{{ filteredEvents.length > 0 ? (r.count / filteredEvents.length * 100).toFixed(1) : 0 }}%</span>
             </div>
           </div>
@@ -290,11 +292,11 @@ const yearHeatmapData = computed(() => {
       <div class="grid-pair">
         <!-- Heatmap -->
         <div class="card">
-          <div class="card-head"><span class="card-title">{{ currentYear }} 年记录</span></div>
+          <div class="card-head"><span class="card-title">{{ t('insights.heatmap.yearRecords', { year: currentYear }) }}</span></div>
           <div class="card-body">
             <div class="heatmap-grid">
               <div v-for="m in 12" :key="m" class="hm-cell" :style="{ opacity: (yearHeatmapData[`${currentYear}-${String(m).padStart(2, '0')}`] || 0) > 0 ? 0.3 + Math.min((yearHeatmapData[`${currentYear}-${String(m).padStart(2, '0')}`] || 0) / 10, 0.7) : 0.15 }">
-                <span class="hm-label">{{ m }}月</span>
+                <span class="hm-label">{{ t(`common.month.${m}`) }}</span>
                 <span class="hm-count">{{ yearHeatmapData[`${currentYear}-${String(m).padStart(2, '0')}`] || 0 }}</span>
               </div>
             </div>
@@ -309,7 +311,7 @@ const yearHeatmapData = computed(() => {
 
     <!-- Empty state -->
     <div v-if="filteredWeights.length === 0 && filteredExpenses.length === 0 && filteredEvents.length === 0" class="empty">
-      <p>当前时间段暂无数据</p>
+      <p>{{ t('insights.empty.noData') }}</p>
     </div>
   </div>
 </template>

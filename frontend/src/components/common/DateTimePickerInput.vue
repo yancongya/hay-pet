@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import dayjs, { type Dayjs } from 'dayjs'
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n()
 
 interface Props {
   modelValue: string | null
@@ -7,7 +10,7 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  placeholder: '请选择日期时间',
+  placeholder: '',
 })
 
 const emit = defineEmits<{
@@ -23,7 +26,7 @@ function handleChange(_date: Dayjs | null, dateString: string) {
   <a-date-picker
     show-time
     :value="modelValue ? dayjs(modelValue) : null"
-    :placeholder="placeholder"
+    :placeholder="placeholder || t('common.placeholder.selectDateTime')"
     format="YYYY-MM-DD HH:mm"
     value-format="YYYY-MM-DDTHH:mm"
     :allow-clear="true"

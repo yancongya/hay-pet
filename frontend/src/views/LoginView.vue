@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { message } from 'ant-design-vue'
 import { UserOutlined, LockOutlined, MailOutlined } from '@ant-design/icons-vue'
 
+const { t } = useI18n()
 const router = useRouter()
 const authStore = useAuthStore()
 const isLogin = ref(true)
@@ -16,15 +18,15 @@ async function handleSubmit() {
       await authStore.login(form.value.email, form.value.password)
     } else {
       if (form.value.password !== form.value.confirmPassword) {
-        message.error('两次密码不一致')
+        message.error(t('auth.error.passwordMismatch'))
         return
       }
       await authStore.register(form.value.email, form.value.password, form.value.displayName)
     }
-    message.success(isLogin.value ? '登录成功' : '注册成功')
+    message.success(isLogin.value ? t('auth.success.login') : t('auth.success.register'))
     router.push('/')
   } catch (error: any) {
-    message.error(error.message || '操作失败')
+    message.error(error.message || t('common.error.operationFailed'))
   }
 }
 </script>
@@ -35,37 +37,37 @@ async function handleSubmit() {
       <div class="login-header">
         <span class="logo">🐾</span>
         <h1>Hay!Pet</h1>
-        <p>宠物成长记录与智能分析平台</p>
+        <p>{{ t('auth.subtitle') }}</p>
       </div>
       <a-card class="login-card">
         <a-tabs v-model:activeKey="isLogin" centered>
-          <a-tab-pane :key="true" tab="登录" />
-          <a-tab-pane :key="false" tab="注册" />
+          <a-tab-pane :key="true" :tab="t('auth.tab.login')" />
+          <a-tab-pane :key="false" :tab="t('auth.tab.register')" />
         </a-tabs>
         <a-form @finish="handleSubmit" :model="form" layout="vertical">
           <a-form-item v-if="!isLogin">
-            <a-input v-model:value="form.displayName" placeholder="昵称" size="large">
+            <a-input v-model:value="form.displayName" :placeholder="t('auth.placeholder.nickname')" size="large">
               <template #prefix><UserOutlined /></template>
             </a-input>
           </a-form-item>
           <a-form-item>
-            <a-input v-model:value="form.email" placeholder="邮箱" size="large">
+            <a-input v-model:value="form.email" :placeholder="t('auth.placeholder.email')" size="large">
               <template #prefix><MailOutlined /></template>
             </a-input>
           </a-form-item>
           <a-form-item>
-            <a-input-password v-model:value="form.password" placeholder="密码" size="large">
+            <a-input-password v-model:value="form.password" :placeholder="t('auth.placeholder.password')" size="large">
               <template #prefix><LockOutlined /></template>
             </a-input-password>
           </a-form-item>
           <a-form-item v-if="!isLogin">
-            <a-input-password v-model:value="form.confirmPassword" placeholder="确认密码" size="large">
+            <a-input-password v-model:value="form.confirmPassword" :placeholder="t('auth.placeholder.confirmPassword')" size="large">
               <template #prefix><LockOutlined /></template>
             </a-input-password>
           </a-form-item>
           <a-form-item>
             <a-button type="primary" html-type="submit" block size="large" :loading="authStore.loading">
-              {{ isLogin ? '登录' : '注册' }}
+              {{ isLogin ? t('auth.action.login') : t('auth.action.register') }}
             </a-button>
           </a-form-item>
         </a-form>

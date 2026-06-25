@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { usePetStore } from '@/stores/pet'
 import {
   Home,
@@ -23,6 +24,7 @@ import {
 
 import { useRecordForm } from '@/composables/useRecordForm'
 
+const { t } = useI18n()
 const router = useRouter()
 const route = useRoute()
 const petStore = usePetStore()
@@ -30,14 +32,14 @@ const { openForm } = useRecordForm()
 
 const currentPath = computed(() => route.path)
 
-const navItems = [
-  { path: '/home', label: '概览', icon: Home },
-  { path: '/profile', label: '档案', icon: FileText },
-  { path: '/details', label: '明细', icon: BarChart3 },
-  { path: '/insights', label: '洞察', icon: Lightbulb },
-  { path: '/photos', label: '相册', icon: Image },
-  { path: '/reminders', label: '提醒', icon: Bell },
-]
+const navItems = computed(() => [
+  { path: '/home', label: t('nav.home'), icon: Home },
+  { path: '/profile', label: t('nav.profile'), icon: FileText },
+  { path: '/details', label: t('nav.details'), icon: BarChart3 },
+  { path: '/insights', label: t('nav.insights'), icon: Lightbulb },
+  { path: '/photos', label: t('nav.photos'), icon: Image },
+  { path: '/reminders', label: t('nav.reminders'), icon: Bell },
+])
 
 const petIcons: Record<string, any> = {
   cat: Cat, dog: Dog, bird: Bird, fish: Fish,
@@ -77,7 +79,7 @@ function navigateTo(path: string) {
               <a-menu-divider />
               <a-menu-item @click="router.push('/home')">
                 <Plus :size="16" />
-                <span style="margin-left: 8px">添加宠物</span>
+                <span style="margin-left: 8px">{{ t('nav.action.addPet') }}</span>
               </a-menu-item>
             </a-menu>
           </template>
@@ -120,7 +122,7 @@ function navigateTo(path: string) {
           <button class="d-pet-btn">
             <img v-if="petStore.currentPet?.avatar_url" :src="petStore.currentPet.avatar_url" class="d-pet-avatar" />
             <component v-else :is="getPetIcon(petStore.currentPet?.type || '')" :size="18" />
-            <span class="pet-name">{{ petStore.currentPet?.name || '选择宠物' }}</span>
+            <span class="pet-name">{{ petStore.currentPet?.name || t('nav.pet.select') }}</span>
             <ChevronDown :size="14" />
           </button>
           <template #overlay>
@@ -133,7 +135,7 @@ function navigateTo(path: string) {
               <a-menu-divider />
               <a-menu-item @click="router.push('/home')">
                 <Plus :size="16" />
-                <span style="margin-left: 8px">添加宠物</span>
+                <span style="margin-left: 8px">{{ t('nav.action.addPet') }}</span>
               </a-menu-item>
             </a-menu>
           </template>
@@ -142,10 +144,10 @@ function navigateTo(path: string) {
 
       <!-- 桌面端操作按钮 -->
       <div class="d-actions">
-        <button class="d-action-btn d-add-btn" @click="openForm('weight')" title="添加记录">
+        <button class="d-action-btn d-add-btn" @click="openForm('weight')" :title="t('nav.action.addRecord')">
           <Plus :size="20" />
         </button>
-        <button class="d-action-btn d-settings-btn" @click="router.push('/settings')" title="设置">
+        <button class="d-action-btn d-settings-btn" @click="router.push('/settings')" :title="t('nav.action.settings')">
           <Settings :size="18" />
         </button>
       </div>

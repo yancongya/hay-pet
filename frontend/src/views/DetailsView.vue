@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { usePetStore } from '@/stores/pet'
 import { useWeightStore } from '@/stores/weight'
 import { useExpensesStore } from '@/stores/expenses'
@@ -23,6 +24,7 @@ import { useRecordForm } from '@/composables/useRecordForm'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { Modal, message } from 'ant-design-vue'
 
+const { t } = useI18n()
 const petStore = usePetStore()
 const weightStore = useWeightStore()
 const expensesStore = useExpensesStore()
@@ -133,11 +135,11 @@ onMounted(() => {
 // 删除记录
 function handleDelete(record: any, type: 'weight' | 'expense' | 'event') {
   Modal.confirm({
-    title: '确认删除',
-    content: '确定要删除这条记录吗？删除后无法恢复。',
-    okText: '删除',
+    title: t('common.modal.confirmDelete'),
+    content: t('details.modal.deleteRecordConfirm'),
+    okText: t('common.action.delete'),
     okType: 'danger',
-    cancelText: '取消',
+    cancelText: t('common.action.cancel'),
     async onOk() {
       let success = false
       if (type === 'weight') {
@@ -148,7 +150,7 @@ function handleDelete(record: any, type: 'weight' | 'expense' | 'event') {
         success = await eventsStore.deleteRecord(record.id)
       }
       if (success) {
-        message.success('已删除')
+        message.success(t('common.success.deleted'))
       }
     },
   })
@@ -219,7 +221,7 @@ const allRecords = computed<UnifiedRecord[]>(() => {
       id: w.id,
       type: 'weight',
       date: w.date,
-      title: `体重: ${w.weight} kg`,
+      title: `${t('details.record.weightPrefix')} ${w.weight} kg`,
       subtitle: w.notes || '',
       value: `${w.weight} kg`,
       icon: Scale,
@@ -346,21 +348,21 @@ const stats = computed(() => {
     {
       type: 'weight',
       icon: Scale,
-      label: '体重',
+      label: t('details.stats.weight'),
       value: weightCount,
       color: '#10b981',
     },
     {
       type: 'expense',
       icon: DollarSign,
-      label: '花费',
+      label: t('details.stats.expenses'),
       value: expenseCount,
       color: '#8b5cf6',
     },
     {
       type: 'event',
       icon: ClipboardList,
-      label: '事件',
+      label: t('details.stats.events'),
       value: eventCount,
       color: '#3b82f6',
     },
@@ -382,7 +384,7 @@ const stats = computed(() => {
           <ChevronRight :size="18" />
         </button>
         <button type="button" class="month-today-btn" @click="goToCurrentMonth">
-          本月
+          {{ t('details.action.thisMonth') }}
         </button>
         <button type="button" class="month-search-btn" :class="{ active: showSearch }" @click="showSearch = !showSearch">
           <Search :size="16" />
@@ -396,7 +398,7 @@ const stats = computed(() => {
           <input
             type="text"
             class="search-input"
-            placeholder="搜索记录..."
+            :placeholder="t('details.placeholder.search')"
             :value="searchQuery"
             @input="onSearchInput(($event.target as HTMLInputElement).value)"
           />
@@ -450,21 +452,21 @@ const stats = computed(() => {
       <div v-if="hasMore" ref="sentinelRef" class="infinite-sentinel">
         <div v-if="infiniteLoading" class="loading-indicator">
           <span class="loading-spinner"></span>
-          <span>加载中...</span>
+          <span>{{ t('common.status.loading') }}</span>
         </div>
       </div>
 
       <!-- 没有更多了 -->
       <div v-if="!hasMore && displayedRecords.length > 0 && !infiniteLoading" class="no-more">
-        没有更多了
+        {{ t('details.status.noMore') }}
       </div>
 
       <div v-if="filteredRecords.length === 0" class="empty-state">
         <div class="empty-icon-wrapper">
           <PawPrint :size="64" :stroke-width="1.5" class="empty-icon" />
         </div>
-        <p class="empty-text">{{ searchQuery ? '未找到匹配记录' : '暂无记录' }}</p>
-        <p class="empty-hint">{{ searchQuery ? '试试其他关键词' : '点击底部「记录」按钮添加第一条记录' }}</p>
+        <p class="empty-text">{{ searchQuery ? t('details.empty.noMatch') : t('details.empty.noRecords') }}</p>
+        <p class="empty-hint">{{ searchQuery ? t('details.empty.tryOtherKeywords') : t('details.empty.addFirstRecord') }}</p>
       </div>
     </div>
 

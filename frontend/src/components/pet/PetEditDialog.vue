@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch, computed } from 'vue'
 import { usePetStore } from '@/stores/pet'
+import { useI18n } from 'vue-i18n'
 import { message } from 'ant-design-vue'
 import type { Pet } from '@/api/pets'
 import DatePickerInput from '@/components/common/DatePickerInput.vue'
@@ -22,18 +23,19 @@ const emit = defineEmits<{
 }>()
 
 const petStore = usePetStore()
+const { t } = useI18n()
 const loading = ref(false)
 const formRef = ref()
 
 // 预设宠物类型
 const presetTypes = [
-  { value: 'cat', label: '猫', emoji: '🐱' },
-  { value: 'dog', label: '狗', emoji: '🐶' },
-  { value: 'bird', label: '鸟', emoji: '🐦' },
-  { value: 'fish', label: '鱼', emoji: '🐟' },
-  { value: 'rabbit', label: '兔', emoji: '🐰' },
-  { value: 'hamster', label: '仓鼠', emoji: '🐹' },
-  { value: 'other', label: '其他', emoji: '🐾' },
+  { value: 'cat', label: t('pet.type.cat'), emoji: '🐱' },
+  { value: 'dog', label: t('pet.type.dog'), emoji: '🐶' },
+  { value: 'bird', label: t('pet.type.bird'), emoji: '🐦' },
+  { value: 'fish', label: t('pet.type.fish'), emoji: '🐟' },
+  { value: 'rabbit', label: t('pet.type.rabbit'), emoji: '🐰' },
+  { value: 'hamster', label: t('pet.type.hamster'), emoji: '🐹' },
+  { value: 'other', label: t('pet.type.other'), emoji: '🐾' },
 ]
 
 // 预设品种（按类型分组）
@@ -63,7 +65,7 @@ const form = ref({
 })
 
 const rules = {
-  name: [{ required: true, message: '请输入宠物名称', trigger: 'blur' }],
+  name: [{ required: true, message: t('petEdit.placeholder.name'), trigger: 'blur' }],
 }
 
 // 当前类型的品种列表
@@ -74,7 +76,7 @@ const currentSpeciesOptions = computed(() => {
 // 当前显示的类型
 const displayType = computed(() => {
   if (useCustomType.value) return form.value.customType
-  return presetTypes.find(t => t.value === form.value.type)?.label || '其他'
+  return presetTypes.find(t => t.value === form.value.type)?.label || t('pet.type.other')
 })
 
 // 当前显示的品种
@@ -118,7 +120,7 @@ watch(() => props.visible, (newVal) => {
   }
 })
 
-const title = computed(() => props.mode === 'create' ? '添加宠物' : '编辑宠物')
+const title = computed(() => props.mode === 'create' ? t('petEdit.title.add') : t('petEdit.title.edit'))
 
 async function handleSubmit() {
   try {
@@ -132,7 +134,7 @@ async function handleSubmit() {
   const finalSpecies = useCustomSpecies.value ? form.value.customSpecies : form.value.species
 
   if (!finalType) {
-    message.error('请选择或输入宠物类型')
+    message.error(t('petEdit.error.selectType'))
     return
   }
 
@@ -151,15 +153,15 @@ async function handleSubmit() {
     let result: Pet | null = null
     if (props.mode === 'create') {
       result = await petStore.addPet(petData)
-      message.success('宠物添加成功')
+      message.success(t('petEdit.success.added'))
     } else if (props.pet) {
       result = await petStore.updatePet(props.pet.id, petData)
-      message.success('宠物信息已更新')
+      message.success(t('petEdit.success.updated'))
     }
     emit('saved', result as Pet)
     handleClose()
   } catch (error: any) {
-    message.error(error.message || '操作失败')
+    message.error(error.message || t('common.error.operationFailed'))
   } finally {
     loading.value = false
   }
@@ -195,22 +197,22 @@ function getPetEmoji(type: string) {
       </div>
 
       <!-- 宠物名称 -->
-      <a-form-item label="宠物名称" name="name">
+      <a-form-item :label="t('petEdit.field.name')" name="name">
         <a-input
           v-model:value="form.name"
-          placeholder="请输入宠物名称"
+          :placeholder="t('petEdit.placeholder.name')"
           :maxlength="50"
           show-count
         />
       </a-form-item>
 
       <!-- 宠物类型 -->
-      <a-form-item label="宠物类型">
+      <a-form-item :label="t('petEdit.field.type')">
         <div class="type-input-group">
           <a-select
             v-if="!useCustomType"
             v-model:value="form.type"
-            placeholder="请选择宠物类型"
+            :placeholder="t('petEdit.placeholder.selectType')"
             style="flex: 1"
           >
             <a-select-option v-for="t in presetTypes" :key="t.value" :value="t.value">
@@ -220,22 +222,22 @@ function getPetEmoji(type: string) {
           <a-input
             v-else
             v-model:value="form.customType"
-            placeholder="请输入宠物类型"
+            :placeholder="t('petEdit.placeholder.enterType')"
             style="flex: 1"
           />
           <a-button type="link" size="small" @click="useCustomType = !useCustomType">
-            {{ useCustomType ? '选择预设' : '自定义' }}
+            {{ useCustomType ? t('petEdit.action.preset') : t('petEdit.action.custom') }}
           </a-button>
         </div>
       </a-form-item>
 
       <!-- 宠物品种 -->
-      <a-form-item label="宠物品种">
+      <a-form-item :label="t('petEdit.field.species')">
         <div class="type-input-group">
           <a-select
             v-if="!useCustomSpecies && currentSpeciesOptions.length > 0"
             v-model:value="form.species"
-            placeholder="请选择品种"
+            :placeholder="t('petEdit.placeholder.selectSpecies')"
             style="flex: 1"
             allow-clear
           >
@@ -246,7 +248,7 @@ function getPetEmoji(type: string) {
           <a-input
             v-else
             v-model:value="form.customSpecies"
-            placeholder="请输入品种，如：英短蓝猫"
+            :placeholder="t('petEdit.placeholder.enterSpecies')"
             style="flex: 1"
           />
           <a-button
@@ -255,33 +257,33 @@ function getPetEmoji(type: string) {
             size="small"
             @click="useCustomSpecies = !useCustomSpecies"
           >
-            {{ useCustomSpecies ? '选择预设' : '自定义' }}
+            {{ useCustomSpecies ? t('petEdit.action.preset') : t('petEdit.action.custom') }}
           </a-button>
         </div>
       </a-form-item>
 
       <!-- 性别 -->
-      <a-form-item label="性别">
+      <a-form-item :label="t('petEdit.field.gender')">
         <a-radio-group v-model:value="form.gender">
-          <a-radio-button value="male">公</a-radio-button>
-          <a-radio-button value="female">母</a-radio-button>
-          <a-radio-button value="unknown">未知</a-radio-button>
+          <a-radio-button value="male">{{ t('common.gender.male') }}</a-radio-button>
+          <a-radio-button value="female">{{ t('common.gender.female') }}</a-radio-button>
+          <a-radio-button value="unknown">{{ t('common.gender.unknown') }}</a-radio-button>
         </a-radio-group>
       </a-form-item>
 
       <!-- 出生日期 -->
-      <a-form-item label="出生日期">
+      <a-form-item :label="t('petEdit.field.birthDate')">
         <DatePickerInput
           v-model="form.birth_date"
-          placeholder="选择出生日期"
+          :placeholder="t('petEdit.placeholder.selectBirthDate')"
         />
       </a-form-item>
 
       <!-- 备注 -->
-      <a-form-item label="备注">
+      <a-form-item :label="t('petEdit.field.notes')">
         <a-textarea
           v-model:value="form.notes"
-          placeholder="可以记录一些特殊信息"
+          :placeholder="t('petEdit.placeholder.notes')"
           :auto-size="{ minRows: 2, maxRows: 4 }"
           :maxlength="200"
           show-count
@@ -290,9 +292,9 @@ function getPetEmoji(type: string) {
 
       <!-- 操作按钮 -->
       <a-form-item class="form-actions">
-        <a-button @click="handleClose" style="margin-right: 8px">取消</a-button>
+        <a-button @click="handleClose" style="margin-right: 8px">{{ t('common.action.cancel') }}</a-button>
         <a-button type="primary" html-type="submit" :loading="loading">
-          {{ mode === 'create' ? '添加' : '保存' }}
+          {{ mode === 'create' ? t('common.action.add') : t('common.action.save') }}
         </a-button>
       </a-form-item>
     </a-form>

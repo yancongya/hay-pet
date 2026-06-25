@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { usePhotosStore } from '@/stores/photos'
 import { usePetStore } from '@/stores/pet'
 import { PlusOutlined, PictureOutlined } from '@ant-design/icons-vue'
 
+const { t } = useI18n()
 const photosStore = usePhotosStore()
 const petStore = usePetStore()
 </script>
@@ -11,16 +13,16 @@ const petStore = usePetStore()
   <div class="page">
     <div class="page-header">
       <div>
-        <h1>照片相册</h1>
-        <p>{{ petStore.currentPet?.name || '宠物' }}的照片</p>
+        <h1>{{ t('photos.title') }}</h1>
+        <p>{{ petStore.currentPet?.name || t('common.pet.default') }}{{ t('photos.subtitle') }}</p>
       </div>
-      <a-button type="primary"><PlusOutlined /> 上传照片</a-button>
+      <a-button type="primary"><PlusOutlined /> {{ t('photos.action.upload') }}</a-button>
     </div>
 
     <!-- 照片网格 -->
     <a-card>
-      <a-empty v-if="photosStore.currentPhotos.length === 0" description="暂无照片">
-        <a-button type="primary"><PlusOutlined /> 上传第一张照片</a-button>
+      <a-empty v-if="photosStore.currentPhotos.length === 0" :description="t('photos.empty.noPhotos')">
+        <a-button type="primary"><PlusOutlined /> {{ t('photos.empty.uploadFirst') }}</a-button>
       </a-empty>
       <div v-else class="photo-grid">
         <div v-for="photo in photosStore.currentPhotos" :key="photo.id" class="photo-card">

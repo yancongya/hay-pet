@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { usePetStore } from '@/stores/pet'
 import { useEventsStore } from '@/stores/events'
+import { useI18n } from 'vue-i18n'
 import { MOCK_PET_PROFILES, type PetProfile } from '@/mock/data'
 import {
   Pencil,
@@ -23,6 +24,7 @@ import DatabaseStatsPanel from '@/components/common/DatabaseStatsPanel.vue'
 
 const petStore = usePetStore()
 const eventsStore = useEventsStore()
+const { t } = useI18n()
 const currentPet = computed(() => petStore.currentPet)
 
 // ========= 内联编辑状态 =========
@@ -47,7 +49,7 @@ async function saveField(field: string) {
 
   // 验证
   if (field === 'name' && (!val || !val.trim())) {
-    message.warning('昵称不能为空')
+    message.warning(t('profile.warning.nameRequired'))
     return
   }
 
@@ -55,28 +57,29 @@ async function saveField(field: string) {
   await petStore.updatePet(currentPet.value.id, { [field]: val })
 
   // 记录事件审计
-  const fieldLabels: Record<string, string> = {
-    name: '昵称',
-    type: '类型',
-    species: '品种',
-    gender: '性别',
-    birth_date: '出生日期',
-    contract_date: '开始饲养日期',
-    notes: '备注',
-  }
-  const label = fieldLabels[field] || field
+  const fieldLabels = (): Record<string, string> => ({
+    name: t('profile.field.name'),
+    type: t('profile.field.type'),
+    species: t('profile.field.species'),
+    gender: t('profile.field.gender'),
+    birth_date: t('profile.field.birthDate'),
+    contract_date: t('profile.field.contractDate'),
+    notes: t('profile.field.notes'),
+  })
+  const labels = fieldLabels()
+  const label = labels[field] || field
   if (oldVal !== val) {
     await eventsStore.addRecord({
       date: new Date().toISOString().slice(0, 16),
       record_type: 'profile_change',
-      description: `修改了${label}`,
-      notes: `${label}: ${oldVal || '(空)'} → ${val || '(空)'}`,
+      description: t('profile.event.changedLabel', { label }),
+      notes: `${label}: ${oldVal || t('common.value.empty')} → ${val || t('common.value.empty')}`,
     })
   }
 
   editingField.value = null
   editValue.value = null
-  message.success('已保存')
+  message.success(t('profile.success.saved'))
 }
 
 // ========= 标签数据 =========
@@ -91,13 +94,13 @@ const tagColors = [
 
 // 宠物类型选项
 const petTypes = [
-  { value: 'cat', label: '猫' },
-  { value: 'dog', label: '狗' },
-  { value: 'bird', label: '鸟' },
-  { value: 'fish', label: '鱼' },
-  { value: 'rabbit', label: '兔' },
-  { value: 'hamster', label: '仓鼠' },
-  { value: 'other', label: '其他' },
+  { value: 'cat', label: t('pet.type.cat') },
+  { value: 'dog', label: t('pet.type.dog') },
+  { value: 'bird', label: t('pet.type.bird') },
+  { value: 'fish', label: t('pet.type.fish') },
+  { value: 'rabbit', label: t('pet.type.rabbit') },
+  { value: 'hamster', label: t('pet.type.hamster') },
+  { value: 'other', label: t('pet.type.other') },
 ]
 
 // 当前宠物的档案数据
@@ -126,10 +129,10 @@ const age = computed(() => {
   const now = new Date()
   const years = now.getFullYear() - birth.getFullYear()
   const months = now.getMonth() - birth.getMonth()
-  if (years > 0) return `${years}岁${months > 0 ? months + '个月' : ''}`
-  if (months > 0) return `${months}个月`
+  if (years > 0) return `${years}${t('common.unit.years')}${months > 0 ? months + t('common.unit.months') : ''}`
+  if (months > 0) return `${months}${t('common.unit.months')}`
   const days = Math.floor((now.getTime() - birth.getTime()) / (1000 * 60 * 60 * 24))
-  return `${days}天`
+  return `${days}${t('common.unit.days')}`
 })
 
 // 计算契约时长
@@ -139,9 +142,9 @@ const contractDuration = computed(() => {
   const now = new Date()
   const years = now.getFullYear() - start.getFullYear()
   const months = now.getMonth() - start.getMonth()
-  if (years > 0) return `${years}年${months > 0 ? months + '个月' : ''}`
-  if (months > 0) return `${months}个月`
-  return '不到1个月'
+  if (years > 0) return `${years}${t('common.unit.year')}${months > 0 ? months + t('common.unit.months') : ''}`
+  if (months > 0) return `${months}${t('common.unit.months')}`
+  return t('common.duration.lessThanMonth')
 })
 
 // 星座
@@ -150,7 +153,7 @@ const zodiac = computed(() => {
   const date = new Date(currentPet.value.birth_date)
   const month = date.getMonth() + 1
   const day = date.getDate()
-  const signs = ['摩羯座', '水瓶座', '双鱼座', '白羊座', '金牛座', '双子座', '巨蟹座', '狮子座', '处女座', '天秤座', '天蝎座', '射手座']
+  const signs = [t('zodiac.capricorn'), t('zodiac.aquarius'), t('zodiac.pisces'), t('zodiac.aries'), t('zodiac.taurus'), t('zodiac.gemini'), t('zodiac.cancer'), t('zodiac.leo'), t('zodiac.virgo'), t('zodiac.libra'), t('zodiac.scorpio'), t('zodiac.sagittarius')]
   const dates = [20, 19, 21, 20, 21, 22, 23, 23, 23, 24, 22, 22]
   return signs[month - (day < dates[month - 1] ? 1 : 0)] || ''
 })
@@ -161,9 +164,9 @@ function getPetTypeLabel(type: string) {
 
 // 统计卡片数据
 const stats = computed(() => [
-  { icon: Cake, label: '年龄', value: age.value || '未知', color: '#f59e0b' },
-  { icon: Heart, label: '已陪伴', value: contractDuration.value || '未知', color: '#ec4899' },
-  { icon: Star, label: '星座', value: zodiac.value || '未知', color: '#8b5cf6' },
+  { icon: Cake, label: t('profile.stats.age'), value: age.value || t('common.value.unknown'), color: '#f59e0b' },
+  { icon: Heart, label: t('profile.stats.companionDuration'), value: contractDuration.value || t('common.value.unknown'), color: '#ec4899' },
+  { icon: Star, label: t('profile.stats.zodiac'), value: zodiac.value || t('common.value.unknown'), color: '#8b5cf6' },
 ])
 
 // ========= 标签操作 =========
@@ -171,7 +174,7 @@ function addTag() {
   const tag = newTagValue.value.trim()
   if (!tag) return
   if (tags.value.includes(tag)) {
-    message.warning('标签已存在')
+    message.warning(t('profile.warning.tagExists'))
     return
   }
   tags.value.push(tag)
@@ -227,7 +230,7 @@ async function saveHealthField(_field: string) {
   // TODO: 保存到后端
   healthEditingField.value = null
   healthEditValue.value = null
-  message.success('健康信息已更新')
+  message.success(t('profile.success.healthUpdated'))
 }
 </script>
 
@@ -245,14 +248,14 @@ async function saveHealthField(_field: string) {
       <div class="cover-settings">
         <div class="cover-settings-top">
           <AvatarUpload v-model="coverUrl" mode="cover" :size="48" />
-          <span class="cover-settings-label">点击更换封面</span>
+          <span class="cover-settings-label">{{ t('profile.cover.clickToChange') }}</span>
         </div>
         <div class="cover-setting-row">
-          <span class="cover-setting-label">模糊</span>
+          <span class="cover-setting-label">{{ t('profile.cover.blur') }}</span>
           <a-slider v-model:value="coverBlur" :min="0" :max="30" :step="1" class="cover-slider" />
         </div>
         <div class="cover-setting-row">
-          <span class="cover-setting-label">透明度</span>
+          <span class="cover-setting-label">{{ t('profile.cover.opacity') }}</span>
           <a-slider v-model:value="coverOpacity" :min="0.3" :max="1" :step="0.05" class="cover-slider" />
         </div>
       </div>
@@ -277,16 +280,16 @@ async function saveHealthField(_field: string) {
     <a-card class="section-card">
       <template #title>
         <div class="card-title">
-          <span>基本信息</span>
+          <span>{{ t('profile.section.basicInfo') }}</span>
         </div>
       </template>
 
       <div class="info-grid">
         <!-- 昵称 -->
         <div class="info-item">
-          <span class="info-label">昵称</span>
+          <span class="info-label">{{ t('profile.field.name') }}</span>
           <div v-if="editingField === 'name'" class="inline-edit">
-            <a-input v-model:value="editValue" placeholder="宠物名称" size="small" @press-enter="saveField('name')" />
+            <a-input v-model:value="editValue" :placeholder="t('profile.placeholder.petName')" size="small" @press-enter="saveField('name')" />
             <div class="inline-edit-actions">
               <button type="button" class="inline-btn save" @click="saveField('name')"><Check :size="14" /></button>
               <button type="button" class="inline-btn cancel" @click="cancelEdit"><X :size="14" /></button>
@@ -300,7 +303,7 @@ async function saveHealthField(_field: string) {
 
         <!-- 类型 -->
         <div class="info-item">
-          <span class="info-label">类型</span>
+          <span class="info-label">{{ t('profile.field.type') }}</span>
           <div v-if="editingField === 'type'" class="inline-edit">
             <a-select v-model:value="editValue" size="small" style="width: 100%;">
               <a-select-option v-for="t in petTypes" :key="t.value" :value="t.value">{{ t.label }}</a-select-option>
@@ -318,28 +321,28 @@ async function saveHealthField(_field: string) {
 
         <!-- 品种 -->
         <div class="info-item">
-          <span class="info-label">品种</span>
+          <span class="info-label">{{ t('profile.field.species') }}</span>
           <div v-if="editingField === 'species'" class="inline-edit">
-            <a-input v-model:value="editValue" placeholder="如：英短蓝猫" size="small" @press-enter="saveField('species')" />
+            <a-input v-model:value="editValue" :placeholder="t('profile.placeholder.species')" size="small" @press-enter="saveField('species')" />
             <div class="inline-edit-actions">
               <button type="button" class="inline-btn save" @click="saveField('species')"><Check :size="14" /></button>
               <button type="button" class="inline-btn cancel" @click="cancelEdit"><X :size="14" /></button>
             </div>
           </div>
           <div v-else class="info-value-row" @click="startEdit('species', currentPet.species)">
-            <span class="info-value">{{ currentPet.species || '未填写' }}</span>
+            <span class="info-value">{{ currentPet.species || t('profile.value.notFilled') }}</span>
             <Pencil :size="12" class="edit-dot" />
           </div>
         </div>
 
         <!-- 性别 -->
         <div class="info-item">
-          <span class="info-label">性别</span>
+          <span class="info-label">{{ t('profile.field.gender') }}</span>
           <div v-if="editingField === 'gender'" class="inline-edit">
             <a-radio-group v-model:value="editValue" size="small">
-              <a-radio-button value="male">公</a-radio-button>
-              <a-radio-button value="female">母</a-radio-button>
-              <a-radio-button value="unknown">未知</a-radio-button>
+              <a-radio-button value="male">{{ t('common.gender.male') }}</a-radio-button>
+              <a-radio-button value="female">{{ t('common.gender.female') }}</a-radio-button>
+              <a-radio-button value="unknown">{{ t('common.gender.unknown') }}</a-radio-button>
             </a-radio-group>
             <div class="inline-edit-actions">
               <button type="button" class="inline-btn save" @click="saveField('gender')"><Check :size="14" /></button>
@@ -350,7 +353,7 @@ async function saveHealthField(_field: string) {
             <a-tag :color="currentPet.gender === 'male' ? 'blue' : currentPet.gender === 'female' ? 'pink' : 'default'">
               <Mars v-if="currentPet.gender === 'male'" :size="14" />
               <Venus v-else-if="currentPet.gender === 'female'" :size="14" />
-              {{ currentPet.gender === 'male' ? '公' : currentPet.gender === 'female' ? '母' : '未知' }}
+              {{ currentPet.gender === 'male' ? t('common.gender.male') : currentPet.gender === 'female' ? t('common.gender.female') : t('common.gender.unknown') }}
             </a-tag>
             <Pencil :size="12" class="edit-dot" />
           </div>
@@ -358,48 +361,48 @@ async function saveHealthField(_field: string) {
 
         <!-- 出生日期 -->
         <div class="info-item">
-          <span class="info-label">出生日期</span>
+          <span class="info-label">{{ t('profile.field.birthDate') }}</span>
           <div v-if="editingField === 'birth_date'" class="inline-edit">
-            <DatePickerInput v-model="editValue" placeholder="选择出生日期" />
+            <DatePickerInput v-model="editValue" :placeholder="t('profile.placeholder.selectBirthDate')" />
             <div class="inline-edit-actions">
               <button type="button" class="inline-btn save" @click="saveField('birth_date')"><Check :size="14" /></button>
               <button type="button" class="inline-btn cancel" @click="cancelEdit"><X :size="14" /></button>
             </div>
           </div>
           <div v-else class="info-value-row" @click="startEdit('birth_date', currentPet.birth_date)">
-            <span class="info-value">{{ currentPet.birth_date || '未填写' }}</span>
+            <span class="info-value">{{ currentPet.birth_date || t('profile.value.notFilled') }}</span>
             <Pencil :size="12" class="edit-dot" />
           </div>
         </div>
 
         <!-- 开始饲养 -->
         <div class="info-item">
-          <span class="info-label">开始饲养</span>
+          <span class="info-label">{{ t('profile.field.contractDate') }}</span>
           <div v-if="editingField === 'contract_date'" class="inline-edit">
-            <DatePickerInput v-model="editValue" placeholder="选择饲养日期" />
+            <DatePickerInput v-model="editValue" :placeholder="t('profile.placeholder.selectContractDate')" />
             <div class="inline-edit-actions">
               <button type="button" class="inline-btn save" @click="saveField('contract_date')"><Check :size="14" /></button>
               <button type="button" class="inline-btn cancel" @click="cancelEdit"><X :size="14" /></button>
             </div>
           </div>
           <div v-else class="info-value-row" @click="startEdit('contract_date', (currentPet as any).contract_date)">
-            <span class="info-value">{{ (currentPet as any).contract_date || '未填写' }}</span>
+            <span class="info-value">{{ (currentPet as any).contract_date || t('profile.value.notFilled') }}</span>
             <Pencil :size="12" class="edit-dot" />
           </div>
         </div>
 
         <!-- 备注 -->
         <div class="info-item full-width">
-          <span class="info-label">备注</span>
+          <span class="info-label">{{ t('profile.field.notes') }}</span>
           <div v-if="editingField === 'notes'" class="inline-edit">
-            <a-textarea v-model:value="editValue" :auto-size="{ minRows: 2, maxRows: 4 }" placeholder="添加备注" />
+            <a-textarea v-model:value="editValue" :auto-size="{ minRows: 2, maxRows: 4 }" :placeholder="t('profile.placeholder.addNotes')" />
             <div class="inline-edit-actions">
               <button type="button" class="inline-btn save" @click="saveField('notes')"><Check :size="14" /></button>
               <button type="button" class="inline-btn cancel" @click="cancelEdit"><X :size="14" /></button>
             </div>
           </div>
           <div v-else class="info-value-row" @click="startEdit('notes', currentPet.notes)">
-            <span class="info-value">{{ currentPet.notes || '无' }}</span>
+            <span class="info-value">{{ currentPet.notes || t('common.value.none') }}</span>
             <Pencil :size="12" class="edit-dot" />
           </div>
         </div>
@@ -407,7 +410,7 @@ async function saveHealthField(_field: string) {
     </a-card>
 
     <!-- 标签 -->
-    <a-card title="标签" class="section-card">
+    <a-card :title="t('profile.section.tags')" class="section-card">
       <div class="tags-section">
         <div class="tags-list">
           <span
@@ -424,14 +427,14 @@ async function saveHealthField(_field: string) {
             <a-input
               v-model:value="newTagValue"
               size="small"
-              placeholder="新标签"
+              :placeholder="t('profile.placeholder.newTag')"
               @press-enter="addTag"
               @blur="addTag"
               style="width: 100px"
             />
           </div>
           <span v-else class="tag-item tag-add" @click="showTagInput = true">
-            <Plus :size="12" /> 添加标签
+            <Plus :size="12" /> {{ t('profile.action.addTag') }}
           </span>
         </div>
       </div>
@@ -441,19 +444,19 @@ async function saveHealthField(_field: string) {
     <a-card class="section-card">
       <template #title>
         <div class="card-title">
-          <span>健康信息</span>
+          <span>{{ t('profile.section.healthInfo') }}</span>
         </div>
       </template>
 
       <div class="info-grid">
         <!-- 绝育状态 -->
         <div class="info-item">
-          <span class="info-label">绝育状态</span>
+          <span class="info-label">{{ t('profile.field.neutered') }}</span>
           <div v-if="healthEditingField === 'neutered'" class="inline-edit">
             <a-radio-group v-model:value="healthEditValue" size="small">
-              <a-radio-button :value="true">已绝育</a-radio-button>
-              <a-radio-button :value="false">未绝育</a-radio-button>
-              <a-radio-button :value="null">未知</a-radio-button>
+              <a-radio-button :value="true">{{ t('profile.neutered.yes') }}</a-radio-button>
+              <a-radio-button :value="false">{{ t('profile.neutered.no') }}</a-radio-button>
+              <a-radio-button :value="null">{{ t('profile.neutered.unknown') }}</a-radio-button>
             </a-radio-group>
             <div class="inline-edit-actions">
               <button type="button" class="inline-btn save" @click="saveHealthField('neutered')"><Check :size="14" /></button>
@@ -462,7 +465,7 @@ async function saveHealthField(_field: string) {
           </div>
           <div v-else class="info-value-row" @click="startHealthEdit('neutered', profile.neutered)">
             <a-tag :color="profile.neutered === true ? 'green' : profile.neutered === false ? 'orange' : 'default'">
-              {{ profile.neutered === true ? '已绝育' : profile.neutered === false ? '未绝育' : '未知' }}
+              {{ profile.neutered === true ? t('profile.neutered.yes') : profile.neutered === false ? t('profile.neutered.no') : t('profile.neutered.unknown') }}
             </a-tag>
             <Pencil :size="12" class="edit-dot" />
           </div>
@@ -470,32 +473,32 @@ async function saveHealthField(_field: string) {
 
         <!-- 过敏信息 -->
         <div class="info-item full-width">
-          <span class="info-label">过敏信息</span>
+          <span class="info-label">{{ t('profile.field.allergies') }}</span>
           <div v-if="healthEditingField === 'allergies'" class="inline-edit">
-            <a-input v-model:value="healthEditValue" placeholder="如：对鸡肉过敏" size="small" @press-enter="saveHealthField('allergies')" />
+            <a-input v-model:value="healthEditValue" :placeholder="t('profile.placeholder.allergies')" size="small" @press-enter="saveHealthField('allergies')" />
             <div class="inline-edit-actions">
               <button type="button" class="inline-btn save" @click="saveHealthField('allergies')"><Check :size="14" /></button>
               <button type="button" class="inline-btn cancel" @click="cancelHealthEdit"><X :size="14" /></button>
             </div>
           </div>
           <div v-else class="info-value-row" @click="startHealthEdit('allergies', profile.allergies)">
-            <span class="info-value">{{ profile.allergies || '无' }}</span>
+            <span class="info-value">{{ profile.allergies || t('common.value.none') }}</span>
             <Pencil :size="12" class="edit-dot" />
           </div>
         </div>
 
         <!-- 病史 -->
         <div class="info-item full-width">
-          <span class="info-label">病史</span>
+          <span class="info-label">{{ t('profile.field.medicalHistory') }}</span>
           <div v-if="healthEditingField === 'medical_history'" class="inline-edit">
-            <a-textarea v-model:value="healthEditValue" :auto-size="{ minRows: 2, maxRows: 4 }" placeholder="记录重要病史" />
+            <a-textarea v-model:value="healthEditValue" :auto-size="{ minRows: 2, maxRows: 4 }" :placeholder="t('profile.placeholder.medicalHistory')" />
             <div class="inline-edit-actions">
               <button type="button" class="inline-btn save" @click="saveHealthField('medical_history')"><Check :size="14" /></button>
               <button type="button" class="inline-btn cancel" @click="cancelHealthEdit"><X :size="14" /></button>
             </div>
           </div>
           <div v-else class="info-value-row" @click="startHealthEdit('medical_history', profile.medical_history)">
-            <span class="info-value">{{ profile.medical_history || '无' }}</span>
+            <span class="info-value">{{ profile.medical_history || t('common.value.none') }}</span>
             <Pencil :size="12" class="edit-dot" />
           </div>
         </div>
@@ -506,7 +509,7 @@ async function saveHealthField(_field: string) {
     <DatabaseStatsPanel />
   </div>
   <div v-else class="empty-state">
-    <a-empty description="请先在设置中添加一只宠物" />
+    <a-empty :description="t('profile.empty.addPetFirst')" />
   </div>
 </template>
 

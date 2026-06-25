@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useDatabaseStats } from '@/composables/useDatabaseStats'
 import { Database } from 'lucide-vue-next'
 
+const { t } = useI18n()
 const { categories, totalSizeKB, recordCount, globalStats } = useDatabaseStats()
 
 const hoveredName = ref<string | null>(null)
@@ -19,7 +21,7 @@ function formatBytes(bytes: number): string {
     <div class="db-header">
       <div class="db-header-left">
         <Database :size="14" />
-        <span>数据存储</span>
+        <span>{{ t('database.title') }}</span>
       </div>
       <span class="db-total">{{ totalSizeKB }} KB</span>
     </div>
@@ -50,14 +52,14 @@ function formatBytes(bytes: number): string {
         <span class="db-row-color" :style="{ background: cat.color }" />
         <span class="db-row-icon">{{ cat.icon }}</span>
         <span class="db-row-name">{{ cat.name }}</span>
-        <span class="db-row-meta">{{ cat.count }}条</span>
+        <span class="db-row-meta">{{ cat.count }}{{ t('common.unit.records') }}</span>
         <span class="db-row-size">{{ formatBytes(cat.sizeBytes) }}</span>
         <span class="db-row-pct">{{ cat.percentage }}%</span>
       </div>
     </div>
 
     <div class="db-footer">
-      {{ globalStats.petCount }} 只宠物 · {{ recordCount }} 条记录
+      {{ globalStats.petCount }} {{ t('common.unit.pets') }} · {{ recordCount }} {{ t('common.unit.records') }}
     </div>
   </div>
 </template>

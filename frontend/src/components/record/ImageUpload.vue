@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Plus, Trash2, Eye, X, Film } from 'lucide-vue-next'
 import { message, Modal } from 'ant-design-vue'
 import { useSettingsStore } from '@/stores/settings'
+
+const { t } = useI18n()
 
 interface Props {
   modelValue?: string[]
@@ -64,7 +67,7 @@ function handleFileChange(event: Event) {
 
   for (let i = 0; i < files.length; i++) {
     if (fileList.value.length >= props.maxCount) {
-      message.warning(`最多上传 ${props.maxCount} 个文件`)
+      message.warning(t('imageUpload.warning.maxFiles', { max: props.maxCount }))
       break
     }
 
@@ -72,22 +75,22 @@ function handleFileChange(event: Event) {
     const isVideo = isVideoFile(file)
 
     if (isVideo && !allowVideo) {
-      message.warning('当前设置不允许上传视频')
+      message.warning(t('imageUpload.warning.videoNotAllowed'))
       continue
     }
 
     if (isVideo) {
       if (file.size > maxVideoSize * 1024 * 1024) {
-        message.warning(`视频大小不能超过 ${maxVideoSize}MB`)
+        message.warning(t('imageUpload.warning.videoTooLarge', { max: maxVideoSize }))
         continue
       }
     } else {
       if (!file.type.startsWith('image/')) {
-        message.warning('仅支持图片或视频文件')
+        message.warning(t('imageUpload.warning.unsupportedFileType'))
         continue
       }
       if (file.size > maxSize * 1024 * 1024) {
-        message.warning(`图片大小不能超过 ${maxSize}MB`)
+        message.warning(t('imageUpload.warning.imageTooLarge', { max: maxSize }))
         continue
       }
     }
@@ -101,11 +104,11 @@ function handleFileChange(event: Event) {
 
 function handleDelete(index: number) {
   Modal.confirm({
-    title: '确认删除',
-    content: '确定要删除这个文件吗？',
-    okText: '删除',
+    title: t('common.modal.confirmDelete'),
+    content: t('imageUpload.modal.deleteConfirm'),
+    okText: t('common.action.delete'),
     okType: 'danger',
-    cancelText: '取消',
+    cancelText: t('common.action.cancel'),
     onOk() {
       const url = fileList.value[index]
       if (url.startsWith('blob:')) {
@@ -136,10 +139,10 @@ watch(() => fileList.value.length, (val) => {
         :key="index"
         class="image-item"
       >
-        <img v-if="!isVideoUrl(url)" :src="url" :alt="`文件 ${index + 1}`" class="image-preview" />
+        <img v-if="!isVideoUrl(url)" :src="url" :alt="`${t('common.alt.file')} ${index + 1}`" class="image-preview" />
         <div v-else class="video-preview">
           <Film :size="24" />
-          <span class="video-label">视频</span>
+          <span class="video-label">{{ t('imageUpload.label.video') }}</span>
         </div>
         <div class="image-actions">
           <button type="button" class="action-btn preview-btn" @click.stop="handlePreview(url)">
@@ -157,12 +160,12 @@ watch(() => fileList.value.length, (val) => {
         @click="triggerUpload"
       >
         <Plus class="add-icon" :size="20" />
-        <span class="add-text">添加</span>
+        <span class="add-text">{{ t('common.action.add') }}</span>
       </div>
     </div>
 
     <div class="image-hint">
-      最多 {{ maxCount }} 个，图片 {{ settingsStore.mediaSettings.maxRecordPhotoSize }}MB，视频 {{ settingsStore.mediaSettings.maxVideoSize }}MB
+      {{ t('imageUpload.hint.limits', { max: maxCount, photoSize: settingsStore.mediaSettings.maxRecordPhotoSize, videoSize: settingsStore.mediaSettings.maxVideoSize }) }}
     </div>
 
     <input
@@ -181,7 +184,7 @@ watch(() => fileList.value.length, (val) => {
           <button type="button" class="preview-close" @click="previewVisible = false">
             <X :size="24" />
           </button>
-          <img v-if="previewType === 'image'" :src="previewUrl" class="preview-media" alt="预览" @click.stop />
+          <img v-if="previewType === 'image'" :src="previewUrl" class="preview-media" :alt="t('common.alt.preview')" @click.stop />
           <video v-else :src="previewUrl" class="preview-media" controls autoplay @click.stop />
         </div>
       </Transition>
