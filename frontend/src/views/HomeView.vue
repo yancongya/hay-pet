@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { usePetStore } from '@/stores/pet'
+import { useEventsStore } from '@/stores/events'
 import { MOCK_PET_PROFILES } from '@/mock/data'
 import {
   Scale,
@@ -23,6 +24,8 @@ import {
   Fish,
   Rabbit,
   Mouse,
+  CalendarCheck,
+  Clock,
 } from 'lucide-vue-next'
 import { type Component } from 'vue'
 import StatsCard from '@/components/common/StatsCard.vue'
@@ -31,6 +34,7 @@ import StatsGrid from '@/components/common/StatsGrid.vue'
 const { t } = useI18n()
 const router = useRouter()
 const petStore = usePetStore()
+const eventsStore = useEventsStore()
 const currentPet = computed(() => petStore.currentPet)
 
 const profile = computed(() => {
@@ -118,7 +122,7 @@ const stats = computed(() => [
   { icon: Scale, label: t('home.stats.weight'), value: mockData.value.weight, color: '#10b981', change: mockData.value.weightChange, changeUp: mockData.value.weightUp, path: '/details', query: { type: 'weight' } },
   { icon: ClipboardList, label: t('home.stats.events'), value: `${mockData.value.events} ${t('home.stats.pieces')}`, color: '#3b82f6', change: t('home.stats.thisMonth'), changeUp: true, path: '/details', query: { type: 'event' } },
   { icon: DollarSign, label: t('home.stats.expenses'), value: `¥${mockData.value.expenses}`, color: '#8b5cf6', change: t('home.stats.thisMonth'), changeUp: true, path: '/details', query: { type: 'expense' } },
-  { icon: Bell, label: t('home.stats.reminders'), value: `${mockData.value.reminders} ${t('common.unit.items')}`, color: '#f59e0b', change: `${mockData.value.reminders}${t('home.stats.todoItems')}`, changeUp: false, path: '/reminders' },
+  { icon: CalendarCheck, label: '待办', value: `${eventsStore.pendingTasks.value.length} ${t('common.unit.items')}`, color: '#f59e0b', change: `${eventsStore.pendingTasks.value.length}${t('home.stats.todoItems')}`, changeUp: false, path: '/details', query: { type: 'event' } },
 ])
 </script>
 
@@ -198,23 +202,27 @@ const stats = computed(() => [
       </div>
     </div>
 
-    <!-- 待办提醒 -->
-    <div class="section">
+    <!-- 待办事项 -->
+    <div v-if="eventsStore.pendingTasks.value.length > 0" class="section">
       <div class="section-header">
-        <h2 class="section-title">{{ t('home.section.upcomingReminders') }}</h2>
-        <a-button type="link" class="view-all-btn" @click="router.push('/reminders')">
+        <h2 class="section-title">待办事项</h2>
+        <a-button type="link" class="view-all-btn" @click="router.push('/details')">
           {{ t('common.action.viewAll') }}
           <ArrowRight :size="14" />
         </a-button>
       </div>
-      <div class="reminder-list">
-        <div v-for="reminder in mockData.upcomingReminders" :key="reminder.id" class="reminder-item">
-          <component :is="reminder.icon" :size="18" :stroke-width="2" class="reminder-icon icon-hover" />
-          <span class="reminder-title">{{ reminder.title }}</span>
-          <span class="reminder-date">{{ reminder.date }}</span>
-          <span class="reminder-priority" :class="reminder.priority">
-            {{ reminder.priority === 'high' ? t('common.priority.urgent') : reminder.priority === 'medium' ? t('common.priority.normal') : t('common.priority.low') }}
-          </span>
+      <div class="task-list">
+        <div v-for="task in eventsStore.pendingTasks.value" :key="task.id" class="task-item">
+          <CalendarCheck :size="18" :stroke-width="2" class="task-icon" />
+          <div class="task-info">
+            <span class="task-name">{{ task.description }}</span>
+            <span class="task-meta">
+              <Clock :size="12" />
+              <span :class="eventsStore.getCountdown(task) < 0 ? 'overdue' : eventsStore.getCountdown(task) === 0 ? 'today' : ''">
+                {{ eventsStore.getCountdown(task) < 0 ? `过期${Math.abs(eventsStore.getCountdown(task))}天` : eventsStore.getCountdown(task) === 0 ? '今天到期' : `${eventsStore.getCountdown(task)}天后` }}
+              </span>
+            </span>
+          </div>
         </div>
       </div>
     </div>
@@ -437,7 +445,7 @@ const stats = computed(() => [
 }
 
 /* 提醒列表 */
-.reminder-list {
+.task-list {
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -449,7 +457,7 @@ const stats = computed(() => [
   font-family: var(--font-handwrite, 'ZCOOL KuaiLe', cursive);
 }
 
-.reminder-item {
+.task-item {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -459,48 +467,38 @@ const stats = computed(() => [
   transition: background var(--duration-fast, 0.2s);
 }
 
-.reminder-item:hover {
+.task-item:hover {
   background: var(--color-primary-bg, #fff5eb);
 }
 
-.reminder-icon {
+.task-icon {
   color: var(--color-primary, #ff8c42);
+  flex-shrink: 0;
 }
 
-.reminder-title {
-  flex: 1;
+.task-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.task-name {
   font-size: 14px;
   font-weight: 600;
   color: var(--color-text, #2d3436);
 }
 
-.reminder-date {
+.task-meta {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   font-size: 12px;
-  font-weight: 600;
   color: var(--color-text-tertiary, #b2bec3);
 }
 
-.reminder-priority {
-  font-size: 11px;
-  font-weight: 700;
-  padding: 4px 10px;
-  border-radius: var(--radius-full, 9999px);
-}
-
-.reminder-priority.high {
-  background: var(--color-error-bg, #fff0f0);
-  color: var(--color-error, #ff6b6b);
-}
-
-.reminder-priority.medium {
-  background: var(--color-warning-bg, #fff9eb);
-  color: var(--color-warning, #ffb347);
-}
-
-.reminder-priority.low {
-  background: var(--color-success-bg, #f0faf4);
-  color: var(--color-success, #7ec8a0);
-}
+.task-meta .overdue { color: var(--color-error, #ef4444); font-weight: 600; }
+.task-meta .today { color: var(--color-primary); font-weight: 600; }
 
 /* 响应式 */
 @media (max-width: 768px) {
