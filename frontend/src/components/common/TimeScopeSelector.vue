@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ChevronLeft, ChevronRight } from 'lucide-vue-next'
+import { ChevronLeft, ChevronRight, CalendarClock } from 'lucide-vue-next'
 
 const { t } = useI18n()
 
@@ -10,14 +10,14 @@ export type TimeScope = 'month' | 'year' | 'all'
 const props = defineProps<{
   scope: TimeScope
   year: number
+  month: number // 1-12
 }>()
 
 const emit = defineEmits<{
   'update:scope': [value: TimeScope]
   'update:year': [value: number]
-  prev: []
-  next: []
-  today: []
+  'update:month': [value: number]
+  goToLatest: []
 }>()
 
 const scopeOptions: { key: TimeScope; labelKey: string }[] = [
@@ -27,9 +27,8 @@ const scopeOptions: { key: TimeScope; labelKey: string }[] = [
 ]
 
 const periodLabel = computed(() => {
-  const now = new Date()
   if (props.scope === 'month') {
-    return t('insights.period.yearMonth', { year: now.getFullYear(), month: now.getMonth() + 1 })
+    return t('insights.period.yearMonth', { year: props.year, month: props.month })
   }
   if (props.scope === 'year') {
     return t('insights.period.year', { year: props.year })
@@ -39,26 +38,42 @@ const periodLabel = computed(() => {
 
 function handlePrev() {
   if (props.scope === 'all') return
-  emit('update:year', props.year - 1)
-  emit('prev')
+  if (props.scope === 'month') {
+    // 上个月
+    if (props.month === 1) {
+      emit('update:year', props.year - 1)
+      emit('update:month', 12)
+    } else {
+      emit('update:month', props.month - 1)
+    }
+  } else {
+    // 上一年
+    emit('update:year', props.year - 1)
+  }
 }
 
 function handleNext() {
   if (props.scope === 'all') return
-  emit('update:year', props.year + 1)
-  emit('next')
+  if (props.scope === 'month') {
+    // 下个月
+    if (props.month === 12) {
+      emit('update:year', props.year + 1)
+      emit('update:month', 1)
+    } else {
+      emit('update:month', props.month + 1)
+    }
+  } else {
+    // 下一年
+    emit('update:year', props.year + 1)
+  }
 }
 
-function handleToday() {
-  emit('update:year', new Date().getFullYear())
-  emit('today')
+function handleGoToLatest() {
+  emit('goToLatest')
 }
 
 function setScope(scope: TimeScope) {
   emit('update:scope', scope)
-  if (scope === 'all') {
-    handleToday()
-  }
 }
 </script>
 
@@ -70,6 +85,9 @@ function setScope(scope: TimeScope) {
     <span class="scope-label">{{ periodLabel }}</span>
     <button class="scope-arrow" :disabled="scope === 'all'" @click="handleNext">
       <ChevronRight :size="14" />
+    </button>
+    <button class="scope-latest" :title="t('photos.filter.goToLatest')" @click="handleGoToLatest">
+      <CalendarClock :size="14" />
     </button>
     <div class="scope-tabs">
       <button
@@ -124,9 +142,31 @@ function setScope(scope: TimeScope) {
   font-size: 13px;
   font-weight: 600;
   color: var(--color-text);
-  min-width: 80px;
+  min-width: 100px;
   text-align: center;
   white-space: nowrap;
+}
+
+.scope-latest {
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  border: 1.5px solid var(--color-border);
+  background: var(--color-bg-elevated);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-out);
+  min-height: auto;
+  padding: 0;
+}
+
+.scope-latest:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  background: var(--color-primary-bg);
 }
 
 .scope-tabs {
@@ -170,7 +210,7 @@ function setScope(scope: TimeScope) {
 
   .scope-label {
     font-size: 12px;
-    min-width: 60px;
+    min-width: 80px;
   }
 
   .scope-tab {

@@ -111,6 +111,9 @@ export const usePhotosStore = defineStore('photos', () => {
 
   // Time scope: 'month' | 'year' | 'all'
   const timeScope = ref<'month' | 'year' | 'all'>('all')
+  // Current navigation month/year (1-12)
+  const currentMonth = ref(new Date().getMonth() + 1)
+  const currentYear = ref(new Date().getFullYear())
 
   const tagColorOverrides = ref<Map<string, string>>(new Map())
 
@@ -176,13 +179,12 @@ export const usePhotosStore = defineStore('photos', () => {
 
     // Time scope filtering
     if (timeScope.value === 'month') {
-      // Current month
-      const now = new Date()
-      const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
-      result = result.filter(p => p.created_at.startsWith(currentMonth))
-    } else if (timeScope.value === 'year' && filterYear.value) {
+      // Specific month
+      const monthStr = `${currentYear.value}-${String(currentMonth.value).padStart(2, '0')}`
+      result = result.filter(p => p.created_at.startsWith(monthStr))
+    } else if (timeScope.value === 'year') {
       // Specific year
-      const yearStr = String(filterYear.value)
+      const yearStr = String(currentYear.value)
       result = result.filter(p => p.created_at.startsWith(yearStr))
     }
 
@@ -247,8 +249,28 @@ export const usePhotosStore = defineStore('photos', () => {
     }
   }
 
-  function setFilterYear(year: number | null): void {
-    filterYear.value = year
+  function setFilterYear(year: number): void {
+    currentYear.value = year
+  }
+
+  function setCurrentMonth(month: number): void {
+    currentMonth.value = month
+  }
+
+  // 定位到最新照片的日期
+  function goToLatest(): void {
+    const photos = currentPhotos.value
+    if (photos.length === 0) return
+    
+    // 找到最新照片的日期
+    const sorted = [...photos].sort((a, b) => b.created_at.localeCompare(a.created_at))
+    const latest = sorted[0]
+    if (!latest) return
+    
+    const date = new Date(latest.created_at)
+    currentYear.value = date.getFullYear()
+    currentMonth.value = date.getMonth() + 1
+    timeScope.value = 'month'
   }
 
   function getTagColorFromStore(tagName: string): string {
@@ -405,6 +427,8 @@ export const usePhotosStore = defineStore('photos', () => {
     filterMonth,
     filterYear,
     timeScope,
+    currentMonth,
+    currentYear,
     dateRange,
     pageSize,
     displayCount,
@@ -428,5 +452,7 @@ export const usePhotosStore = defineStore('photos', () => {
     setDateRange,
     setTimeScope,
     setFilterYear,
+    setCurrentMonth,
+    goToLatest,
   }
 })

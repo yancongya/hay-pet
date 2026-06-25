@@ -23,8 +23,6 @@ const lightboxIndex = ref(0)
 const tagManagerVisible = ref(false)
 const fileInputRef = ref<HTMLInputElement | null>(null)
 
-const currentYear = ref(new Date().getFullYear())
-
 const videoCount = computed(() => photosStore.currentPhotos.filter(p => p.type === 'video').length)
 const favoriteCount = computed(() => photosStore.favoritePhotos.length)
 
@@ -98,9 +96,12 @@ function handleToggleFavorite(photo: Photo) {
 
     <TimeScopeSelector
       :scope="photosStore.timeScope"
-      :year="currentYear"
+      :year="photosStore.currentYear"
+      :month="photosStore.currentMonth"
       @update:scope="photosStore.setTimeScope"
-      @update:year="(y) => { currentYear = y; photosStore.setFilterYear(y) }"
+      @update:year="photosStore.setFilterYear"
+      @update:month="photosStore.setCurrentMonth"
+      @go-to-latest="photosStore.goToLatest"
     />
 
     <input

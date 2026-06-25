@@ -1,6 +1,6 @@
 export default {
   common: {
-    empty: { noData: 'No data yet' },
+    empty: { noData: 'No records yet. Start your first one!' },
     unit: {
       items: 'items',
       records: 'records',
@@ -34,9 +34,9 @@ export default {
       update: 'Update', add: 'Add', viewAll: 'View All', today: 'Today',
       allow: 'Allow', disallow: 'Disallow',
     },
-    modal: { confirmDelete: 'Confirm Delete' },
+    modal: { confirmDelete: 'Delete this?' },
     success: { deleted: 'Deleted' },
-    error: { operationFailed: 'Operation failed' },
+    error: { operationFailed: 'Something went wrong' },
     status: { loading: 'Loading...' },
     placeholder: { selectDate: 'Select date', selectDateTime: 'Select date & time' },
     alt: { image: 'Image', preview: 'Preview', file: 'File' },
@@ -88,12 +88,12 @@ export default {
     stats: { weight: 'Weight', expenses: 'Expenses', events: 'Events' },
     action: { thisMonth: 'This Month' },
     placeholder: { search: 'Search records...' },
-    status: { noMore: 'No more data' },
+    status: { noMore: "That's all!" },
     empty: {
-      noMatch: 'No matching records found', noRecords: 'No records yet',
-      tryOtherKeywords: 'Try other keywords', addFirstRecord: 'Tap the "Record" button below to add your first record',
+      noMatch: 'No matching records found', noRecords: 'No records yet. Start tracking!',
+      tryOtherKeywords: 'Try different keywords', addFirstRecord: 'Tap "Record" below to get started',
     },
-    modal: { deleteRecordConfirm: 'Delete this record? This action cannot be undone.' },
+    modal: { deleteRecordConfirm: "Delete this record? It can't be recovered." },
     record: { weightPrefix: 'Weight: ' },
     task: { pendingTasks: 'Pending Tasks', checkin: 'Check-in', makeCheckin: 'Make up', hideLogs: 'Hide Logs', showLogs: 'Show Logs', checkinSuccess: 'Check-in successful' },
   },
@@ -158,7 +158,7 @@ export default {
     title: 'Photo Album', subtitle: '',
     hero: { badge: 'Photos', photosUnit: 'photos', total: 'Total', thisMonth: 'This Month', videos: 'Videos', favorites: 'Favorites' },
     action: { upload: 'Upload Photo', manageTags: 'Manage Tags', favorite: 'Favorite', unfavorite: 'Unfavorite', batchDelete: 'Batch Delete', batchTag: 'Batch Tag' },
-    filter: { all: 'All', manual: 'Manual Upload', record: 'Record Attachment', search: 'Search name/tags...', searchPlaceholder: 'Search photos...', allTags: 'All Tags', month: 'Month', allMonths: 'All Months', dateRange: 'Date Range', startDate: 'Start Date', endDate: 'End Date' },
+    filter: { all: 'All', manual: 'Manual Upload', record: 'Record Attachment', search: 'Search name/tags...', searchPlaceholder: 'Search photos...', allTags: 'All Tags', month: 'Month', allMonths: 'All Months', dateRange: 'Date Range', startDate: 'Start Date', endDate: 'End Date', goToLatest: 'Go to Latest' },
     loading: { loadMore: 'Loading more...', noMore: 'No more photos' },
     pagination: { showing: 'Showing {count} of {total} photos' },
     view: { grid: 'Grid', timeline: 'Timeline', waterfall: 'Waterfall' },
@@ -211,7 +211,7 @@ export default {
     action: { addPet: 'Add Pet', addFirstPet: 'Add Your First Pet', logout: 'Log Out' },
     pet: { defaultName: 'New Pet' },
     empty: { noPets: 'No pets yet' },
-    modal: { deletePetConfirm: 'Delete {name}? This action cannot be undone.' },
+    modal: { deletePetConfirm: "Delete {name}? It can't be recovered." },
     success: { completeProfile: 'Please complete pet info on the Profile page', loggedOut: 'Logged out' },
 
     // AI Settings

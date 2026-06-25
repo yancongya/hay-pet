@@ -1,6 +1,6 @@
 export default {
   common: {
-    empty: { noData: '暂无数据' },
+    empty: { noData: '还没有记录，开始记录第一个瞬间吧' },
     unit: {
       items: '条',
       records: '条记录',
@@ -34,9 +34,9 @@ export default {
       update: '更新', add: '添加', viewAll: '查看全部', today: '今天',
       allow: '允许', disallow: '禁止',
     },
-    modal: { confirmDelete: '确认删除' },
+    modal: { confirmDelete: '确定要删除这条记录吗？' },
     success: { deleted: '已删除' },
-    error: { operationFailed: '操作失败' },
+    error: { operationFailed: '遇到了一点小问题' },
     status: { loading: '加载中...' },
     placeholder: { selectDate: '请选择日期', selectDateTime: '请选择日期时间' },
     alt: { image: '图片', preview: '预览', file: '文件' },
@@ -88,12 +88,12 @@ export default {
     stats: { weight: '体重', expenses: '花费', events: '事件' },
     action: { thisMonth: '本月' },
     placeholder: { search: '搜索记录...' },
-    status: { noMore: '没有更多了' },
+    status: { noMore: '已经到底啦' },
     empty: {
-      noMatch: '未找到匹配记录', noRecords: '暂无记录',
-      tryOtherKeywords: '试试其他关键词', addFirstRecord: '点击底部「记录」按钮添加第一条记录',
+      noMatch: '没有找到匹配的记录', noRecords: '还没有成长记录，从今天开始吧',
+      tryOtherKeywords: '换个关键词试试？', addFirstRecord: '点击下方「记录」开始吧',
     },
-    modal: { deleteRecordConfirm: '确定要删除这条记录吗？删除后无法恢复。' },
+    modal: { deleteRecordConfirm: '确定要删除这条记录吗？删除后就找不回来了' },
     record: { weightPrefix: '体重:' },
     task: { pendingTasks: '待办任务', checkin: '打卡', makeCheckin: '补卡', hideLogs: '隐藏日志', showLogs: '显示日志', checkinSuccess: '打卡成功' },
   },
@@ -158,7 +158,7 @@ export default {
     title: '照片相册', subtitle: '的照片',
     hero: { badge: '照片', photosUnit: '张', total: '总数', thisMonth: '本月', videos: '视频', favorites: '收藏' },
     action: { upload: '上传照片', manageTags: '管理标签', favorite: '收藏', unfavorite: '取消收藏', batchDelete: '批量删除', batchTag: '批量标签' },
-    filter: { all: '全部', manual: '手动上传', record: '记录附件', search: '搜索名称/标签...', searchPlaceholder: '搜索照片...', allTags: '全部标签', month: '月份', allMonths: '全部月份', dateRange: '日期范围', startDate: '开始日期', endDate: '结束日期' },
+    filter: { all: '全部', manual: '手动上传', record: '记录附件', search: '搜索名称/标签...', searchPlaceholder: '搜索照片...', allTags: '全部标签', month: '月份', allMonths: '全部月份', dateRange: '日期范围', startDate: '开始日期', endDate: '结束日期', goToLatest: '定位到最新照片' },
     loading: { loadMore: '加载更多...', noMore: '没有更多照片了' },
     pagination: { showing: '显示 {count} / {total} 张照片' },
     view: { grid: '网格', timeline: '时间线', waterfall: '瀑布流' },
@@ -176,7 +176,7 @@ export default {
     },
     card: { sourceManual: '手动', sourceRecord: '记录' },
     batch: { selected: '已选 {count} 张', favorite: '收藏', tag: '标签', delete: '删除' },
-    empty: { noPhotos: '暂无照片', uploadFirst: '上传第一张照片' },
+    empty: { noPhotos: '还没有照片，上传第一张吧', uploadFirst: '上传第一张照片' },
   },
 
   reminders: {
@@ -211,7 +211,7 @@ export default {
     action: { addPet: '添加宠物', addFirstPet: '添加第一只宠物', logout: '退出登录' },
     pet: { defaultName: '新宠物' },
     empty: { noPets: '暂无宠物' },
-    modal: { deletePetConfirm: '确定要删除 {name} 吗？删除后无法恢复。' },
+    modal: { deletePetConfirm: '确定要删除 {name} 吗？删除后就找不回来了' },
     success: { completeProfile: '请在档案页完善宠物信息', loggedOut: '已退出登录' },
 
     // AI 设置
@@ -241,9 +241,9 @@ export default {
       import: '导入数据', importDesc: '从 JSON 文件导入宠物数据和设置',
       importBtn: '导入', importSuccess: '数据导入成功', importError: '导入失败，文件格式不正确',
       importConfirm: '确认导入', importWarning: '导入将覆盖当前设置，是否继续？',
-      clear: '清除数据', clearDesc: '清除所有本地数据，此操作不可恢复',
+      clear: '清除数据', clearDesc: '清除所有本地数据，清除后无法恢复',
       clearBtn: '清除', clearSuccess: '数据已清除',
-      clearConfirm: '确认清除', clearWarning: '确定要清除所有数据吗？此操作不可恢复！',
+      clearConfirm: '确认清除', clearWarning: '确定要清除所有数据吗？清除后就找不回来了',
     },
   },
 
@@ -283,8 +283,8 @@ export default {
       selectCategory: '请选择花费分类', selectEventType: '请选择事件类型',
       selectRecurrence: '请选择循环频率',
     },
-    success: { updated: '记录已更新', saved: '记录已保存' },
-    error: { saveFailed: '保存失败' },
+    success: { updated: '已更新', saved: '已保存' },
+    error: { saveFailed: '保存遇到一点小问题' },
     modal: { addCustomCategory: '添加自定义分类', addCustomEventType: '添加自定义事件类型' },
   },
 
@@ -331,7 +331,7 @@ export default {
     action: { preset: '选择预设', custom: '自定义' },
     warning: { nameRequired: '请输入宠物名称' },
     error: { selectType: '请选择或输入宠物类型' },
-    success: { added: '宠物添加成功', updated: '宠物信息已更新' },
+    success: { added: '宠物添加成功！', updated: '已更新' },
   },
 
   avatar: {
