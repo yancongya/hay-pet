@@ -17,7 +17,6 @@ const routes = [
       { path: 'details', name: 'Details', component: () => import('@/views/DetailsView.vue'), meta: { title: '明细' } },
       { path: 'insights', name: 'Insights', component: () => import('@/views/InsightsView.vue'), meta: { title: '洞察' } },
       { path: 'photos', name: 'Photos', component: () => import('@/views/PhotosView.vue'), meta: { title: '相册' } },
-      { path: 'reminders', name: 'Reminders', component: () => import('@/views/RemindersView.vue'), meta: { title: '提醒' } },
       { path: 'settings', name: 'Settings', component: () => import('@/views/SettingsView.vue'), meta: { title: '设置' } },
     ]
   },

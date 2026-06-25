@@ -9,7 +9,6 @@ import {
   PlusCircle,
   Lightbulb,
   Image,
-  Bell,
 } from 'lucide-vue-next'
 import { useRecordForm } from '@/composables/useRecordForm'
 
@@ -26,7 +25,6 @@ const tabs = computed(() => [
   { path: '__record__', label: t('nav.record'), icon: PlusCircle, isAction: true },
   { path: '/insights', label: t('nav.insights'), icon: Lightbulb },
   { path: '/photos', label: t('nav.photos'), icon: Image },
-  { path: '/reminders', label: t('nav.reminders'), icon: Bell },
 ])
 
 function handleTabClick(tab: { path: string; label: string; icon: any; isAction?: boolean }) {

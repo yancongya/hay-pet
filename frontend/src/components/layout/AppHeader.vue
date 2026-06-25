@@ -10,7 +10,6 @@ import {
   BarChart3,
   Lightbulb,
   Image,
-  Bell,
   Settings,
   Plus,
   ChevronDown,
@@ -55,7 +54,6 @@ const navItems = computed(() => [
   { path: '/details', label: t('nav.details'), icon: BarChart3 },
   { path: '/insights', label: t('nav.insights'), icon: Lightbulb },
   { path: '/photos', label: t('nav.photos'), icon: Image },
-  { path: '/reminders', label: t('nav.reminders'), icon: Bell },
 ])
 
 const petIcons: Record<string, any> = {
