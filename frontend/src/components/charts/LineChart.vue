@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, watch } from 'vue'
+import { ref, onMounted, watch, watchEffect } from 'vue'
 import * as echarts from 'echarts'
 
 interface Props {
@@ -16,21 +16,29 @@ const props = withDefaults(defineProps<Props>(), {
 const chartRef = ref<HTMLElement>()
 let chart: echarts.ECharts | null = null
 
+const getCSSVar = (name: string): string => {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+}
+
 function initChart() {
   if (!chartRef.value) return
   chart = echarts.init(chartRef.value)
   updateChart()
 }
 
-function updateChart() {
-  if (!chart) return
+function buildChartOption() {
+  const textSecondary = getCSSVar('--color-text-secondary') || '#78716c'
+  const border = getCSSVar('--color-border') || '#e7e5e4'
+  const borderSecondary = getCSSVar('--color-border-secondary') || '#f5f5f4'
+  const bgWarm = getCSSVar('--color-bg-warm') || '#fff'
+  const text = getCSSVar('--color-text') || '#1c1917'
 
-  chart.setOption({
+  return {
     tooltip: {
       trigger: 'axis',
-      backgroundColor: '#fff',
-      borderColor: '#f0f0f0',
-      textStyle: { color: '#1c1917' },
+      backgroundColor: bgWarm,
+      borderColor: border,
+      textStyle: { color: text },
     },
     grid: {
       top: 20,
@@ -41,14 +49,14 @@ function updateChart() {
     xAxis: {
       type: 'category',
       data: props.data.map(d => d.date),
-      axisLine: { lineStyle: { color: '#e7e5e4' } },
-      axisLabel: { color: '#78716c', fontSize: 11 },
+      axisLine: { lineStyle: { color: border } },
+      axisLabel: { color: textSecondary, fontSize: 11 },
     },
     yAxis: {
       type: 'value',
       axisLine: { show: false },
-      splitLine: { lineStyle: { color: '#f5f5f4' } },
-      axisLabel: { color: '#78716c', fontSize: 11 },
+      splitLine: { lineStyle: { color: borderSecondary } },
+      axisLabel: { color: textSecondary, fontSize: 11 },
     },
     series: [{
       type: 'line',
@@ -65,10 +73,20 @@ function updateChart() {
         ]),
       },
     }],
-  })
+  }
+}
+
+function updateChart() {
+  if (!chart) return
+  chart.setOption(buildChartOption())
 }
 
 watch(() => props.data, updateChart, { deep: true })
+
+watchEffect(() => {
+  getCSSVar('--color-text')
+  if (chart) updateChart()
+})
 
 onMounted(() => {
   initChart()

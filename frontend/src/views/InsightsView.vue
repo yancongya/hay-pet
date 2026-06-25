@@ -10,6 +10,7 @@ import LineChart from '@/components/charts/LineChart.vue'
 import BarChart from '@/components/charts/BarChart.vue'
 import PieChart from '@/components/charts/PieChart.vue'
 import MonthlyTrend from '@/components/insights/MonthlyTrend.vue'
+import HabitStats from '@/components/insights/HabitStats.vue'
 
 const { t } = useI18n()
 const weightStore = useWeightStore()
@@ -110,6 +111,26 @@ const eventRanking = computed(() => {
   return Object.entries(map).map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count)
 })
 const eventPieData = computed(() => eventRanking.value.map(e => ({ name: e.name, value: e.count })))
+
+// === Expense habit stats ===
+const expenseHabitStats = computed(() => {
+  const now = new Date()
+  const dayOfMonth = now.getDate()
+  const totalDays = Math.max(1, (dateRange.value.end.getTime() - dateRange.value.start.getTime()) / 86400000)
+
+  // Daily average expense
+  const dailyAvg = Math.round(expenseTotal.value / (timeScope.value === 'month' ? dayOfMonth : totalDays))
+
+  // Records per day
+  const recordsPerDay = totalDays > 0 ? +(filteredExpenses.value.length / totalDays).toFixed(1) : 0
+
+  // Weight change rate (kg/month)
+  const weightChangeRate = filteredWeights.value.length >= 2
+    ? +((filteredWeights.value[0].weight - filteredWeights.value[filteredWeights.value.length - 1].weight) / Math.max(1, totalDays / 30)).toFixed(1)
+    : 0
+
+  return { weightChangeRate, dailyAvg, recordsPerDay, totalDays: Math.round(totalDays) }
+})
 
 // === Task stats ===
 const taskStats = computed(() => {
@@ -226,6 +247,12 @@ const yearHeatmapData = computed(() => {
           <LineChart :data="expenseTrend" color="#8b5cf6" :height="160" />
         </div>
       </div>
+      <HabitStats
+        :weight-change-rate="expenseHabitStats.weightChangeRate"
+        :daily-avg-expense="expenseHabitStats.dailyAvg"
+        :records-per-day="expenseHabitStats.recordsPerDay"
+        :total-days="expenseHabitStats.totalDays"
+      />
     </template>
 
     <!-- ======== EVENT VIEW ======== -->
@@ -246,8 +273,6 @@ const yearHeatmapData = computed(() => {
 
     <!-- ======== DIVIDER ======== -->
     <template v-if="filteredWeights.length + filteredExpenses.length + filteredEvents.length > 0">
-      <div class="divider"><span class="divider-line" /><span class="divider-text">{{ t('insights.section.analysis') }}</span><span class="divider-line" /></div>
-    </template>
 
     <!-- ======== EXPENSE ANALYTICS ======== -->
     <template v-if="selectedType === 'expense' && pieData.length > 0">
