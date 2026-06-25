@@ -7,6 +7,8 @@ defineProps<{
 
 const emit = defineEmits<{
   photoClick: [index: number]
+  toggleFavorite: [photo: Photo]
+  tagClick: [tag: string]
 }>()
 </script>
 

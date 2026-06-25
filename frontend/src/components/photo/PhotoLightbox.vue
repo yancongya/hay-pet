@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { X, ChevronLeft, ChevronRight, Heart, Trash2, Download } from 'lucide-vue-next'
-import type { Photo } from '@/stores/photos'
+import { X, ChevronLeft, ChevronRight, Heart, Trash2, Download, Plus } from 'lucide-vue-next'
+import type { Photo, TagInfo } from '@/stores/photos'
+import { getTagColor } from '@/utils/tagColors'
 
 const { t } = useI18n()
 
@@ -10,6 +11,7 @@ const props = defineProps<{
   photos: Photo[]
   currentIndex: number
   visible: boolean
+  allTags: TagInfo[]
 }>()
 
 const emit = defineEmits<{
@@ -17,6 +19,8 @@ const emit = defineEmits<{
   'update:visible': [value: boolean]
   toggleFavorite: [photo: Photo]
   delete: [photo: Photo]
+  addTag: [photoId: string, tag: string]
+  removeTag: [photoId: string, tag: string]
 }>()
 
 const currentPhoto = computed(() => props.photos[props.currentIndex])
@@ -96,6 +100,63 @@ const formattedDate = computed(() => {
   return d.toLocaleDateString()
 })
 
+// Tag editing
+const tagInput = ref('')
+const tagInputRef = ref<HTMLInputElement | null>(null)
+const showTagInput = ref(false)
+
+const tagSuggestions = computed(() => {
+  if (!tagInput.value || !currentPhoto.value) return []
+  const q = tagInput.value.toLowerCase()
+  const currentTags = currentPhoto.value.tags || []
+  return props.allTags
+    .filter(t => t.name.toLowerCase().includes(q) && !currentTags.includes(t.name))
+    .slice(0, 5)
+})
+
+function toggleTagInput() {
+  showTagInput.value = !showTagInput.value
+  if (showTagInput.value) {
+    nextTick(() => tagInputRef.value?.focus())
+  } else {
+    tagInput.value = ''
+  }
+}
+
+function handleAddTag(tagName: string) {
+  const name = tagName.trim()
+  if (name && currentPhoto.value && !currentPhoto.value.tags.includes(name)) {
+    emit('addTag', currentPhoto.value.id, name)
+  }
+  tagInput.value = ''
+  showTagInput.value = false
+}
+
+function handleRemoveTag(tag: string) {
+  if (currentPhoto.value) {
+    emit('removeTag', currentPhoto.value.id, tag)
+  }
+}
+
+function handleTagKeydown(e: KeyboardEvent) {
+  if (e.key === 'Enter') {
+    e.preventDefault()
+    if (tagSuggestions.value.length > 0) {
+      handleAddTag(tagSuggestions.value[0].name)
+    } else if (tagInput.value.trim()) {
+      handleAddTag(tagInput.value)
+    }
+  } else if (e.key === 'Escape') {
+    showTagInput.value = false
+    tagInput.value = ''
+  }
+}
+
+function getTagColorForTag(tagName: string): string {
+  const found = props.allTags.find(t => t.name === tagName)
+  return found?.color || getTagColor(tagName)
+}
+
 onMounted(() => {
   document.addEventListener('keydown', handleKeydown)
 })
@@ -161,12 +222,58 @@ onUnmounted(() => {
           </button>
         </div>
 
-        <!-- Bottom Info -->
+        <!-- Bottom Info + Tags -->
         <div v-if="currentPhoto" class="lb-bottom">
           <span class="lb-name">{{ currentPhoto.name }}</span>
           <span class="lb-date">{{ formattedDate }}</span>
-          <div v-if="currentPhoto.tags.length > 0" class="lb-tags">
-            <span v-for="tag in currentPhoto.tags" :key="tag" class="lb-tag">{{ tag }}</span>
+
+          <!-- 标签显示 + 编辑 -->
+          <div class="lb-tags-area">
+            <div class="lb-tags">
+              <span
+                v-for="tag in currentPhoto.tags"
+                :key="tag"
+                class="lb-tag"
+                :style="{
+                  '--tag-color': getTagColorForTag(tag),
+                  '--tag-bg': getTagColorForTag(tag) + '33',
+                }"
+              >
+                <span class="lb-tag-dot" :style="{ background: getTagColorForTag(tag) }"></span>
+                {{ tag }}
+                <button class="lb-tag-remove" @click="handleRemoveTag(tag)">
+                  <X :size="10" />
+                </button>
+              </span>
+              <button class="lb-tag-add" @click="toggleTagInput">
+                <Plus :size="12" />
+              </button>
+            </div>
+
+            <!-- 标签输入框 + 自动补全 -->
+            <div v-if="showTagInput" class="lb-tag-input-wrap">
+              <input
+                ref="tagInputRef"
+                v-model="tagInput"
+                type="text"
+                :placeholder="t('photos.tag.addPlaceholder')"
+                class="lb-tag-input"
+                @keydown="handleTagKeydown"
+              />
+              <div v-if="tagSuggestions.length > 0" class="lb-tag-suggestions">
+                <button
+                  v-for="suggestion in tagSuggestions"
+                  :key="suggestion.name"
+                  class="lb-suggestion"
+                  :style="{ '--tag-color': suggestion.color }"
+                  @click="handleAddTag(suggestion.name)"
+                >
+                  <span class="lb-suggestion-dot" :style="{ background: suggestion.color }"></span>
+                  <span>{{ suggestion.name }}</span>
+                  <span class="lb-suggestion-count">{{ suggestion.count }}</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -371,5 +478,172 @@ onUnmounted(() => {
   color: rgba(255, 255, 255, 0.8);
   background: rgba(255, 255, 255, 0.12);
   backdrop-filter: blur(4px);
+}
+
+/* 标签编辑区 */
+.lb-tags-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  max-width: 500px;
+}
+
+.lb-tags {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+}
+
+.lb-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: var(--radius-full);
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+  background: var(--tag-bg, rgba(255, 255, 255, 0.12));
+  backdrop-filter: blur(4px);
+  transition: all var(--duration-fast);
+}
+
+.lb-tag:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.lb-tag-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  flex-shrink: 0;
+}
+
+.lb-tag-remove {
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-full);
+  border: none;
+  background: rgba(255, 255, 255, 0.2);
+  color: rgba(255, 255, 255, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  min-height: auto;
+  padding: 0;
+  opacity: 0;
+  transition: all var(--duration-fast);
+}
+
+.lb-tag:hover .lb-tag-remove {
+  opacity: 1;
+}
+
+.lb-tag-remove:hover {
+  background: var(--color-error);
+  color: white;
+}
+
+.lb-tag-add {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-full);
+  border: 1.5px dashed rgba(255, 255, 255, 0.3);
+  background: transparent;
+  color: rgba(255, 255, 255, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  min-height: auto;
+  padding: 0;
+  transition: all var(--duration-fast);
+}
+
+.lb-tag-add:hover {
+  border-color: rgba(255, 255, 255, 0.6);
+  color: rgba(255, 255, 255, 0.8);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.lb-tag-input-wrap {
+  position: relative;
+  width: 100%;
+  max-width: 300px;
+}
+
+.lb-tag-input {
+  width: 100%;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: var(--radius-full);
+  border: 1.5px solid rgba(255, 255, 255, 0.3);
+  background: rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(8px);
+  font-size: 12px;
+  font-family: var(--font-handwrite);
+  color: white;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.lb-tag-input::placeholder {
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.lb-tag-input:focus {
+  border-color: rgba(255, 255, 255, 0.6);
+}
+
+.lb-tag-suggestions {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  background: rgba(30, 30, 30, 0.95);
+  backdrop-filter: blur(8px);
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  overflow: hidden;
+  z-index: 10;
+}
+
+.lb-suggestion {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 12px;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 12px;
+  font-family: var(--font-handwrite);
+  cursor: pointer;
+  min-height: auto;
+  text-align: left;
+  transition: background var(--duration-fast);
+}
+
+.lb-suggestion:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.lb-suggestion-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  flex-shrink: 0;
+}
+
+.lb-suggestion-count {
+  margin-left: auto;
+  font-size: 10px;
+  opacity: 0.5;
 }
 </style>

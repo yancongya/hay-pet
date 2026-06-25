@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { usePetStore } from './pet'
 import { MOCK_PHOTOS } from '@/mock/data'
+import { getTagColor } from '@/utils/tagColors'
 
 export interface Photo {
   id: string
@@ -26,6 +27,13 @@ export interface Photo {
   taken_at?: string
 }
 
+/** 标签信息（含颜色和计数） */
+export interface TagInfo {
+  name: string
+  color: string
+  count: number
+}
+
 function isDemoMode(): boolean {
   return !localStorage.getItem('access_token') || localStorage.getItem('access_token') === 'demo-token'
 }
@@ -37,7 +45,7 @@ export const usePhotosStore = defineStore('photos', () => {
 
   const searchQuery = ref('')
   const filterSource = ref<'all' | 'manual' | 'record'>('all')
-  const filterTag = ref('')
+  const filterTags = ref<string[]>([])
   const customTags = ref<string[]>([])
 
   // 当前宠物的所有照片 (手动 + 记录附件)
@@ -54,6 +62,9 @@ export const usePhotosStore = defineStore('photos', () => {
   // 来自记录的照片
   const recordPhotos = computed(() => currentPhotos.value.filter(p => p.source === 'record'))
 
+  // 标签颜色映射 (用户自定义颜色覆盖)
+  const tagColorOverrides = ref<Map<string, string>>(new Map())
+
   // 所有唯一标签
   const allTags = computed(() => {
     const tagSet = new Set<string>()
@@ -61,11 +72,33 @@ export const usePhotosStore = defineStore('photos', () => {
     return Array.from(tagSet).sort()
   })
 
+  // 标签信息（含颜色和计数）
+  const tagsWithInfo = computed<TagInfo[]>(() => {
+    const countMap = new Map<string, number>()
+    currentPhotos.value.forEach(p => {
+      p.tags?.forEach(t => {
+        countMap.set(t, (countMap.get(t) || 0) + 1)
+      })
+    })
+    return allTags.value.map(name => ({
+      name,
+      color: tagColorOverrides.value.get(name) || getTagColor(name),
+      count: countMap.get(name) || 0,
+    }))
+  })
+
+  // 获取标签颜色
+  function getTagColorFromStore(tagName: string): string {
+    return tagColorOverrides.value.get(tagName) || getTagColor(tagName)
+  }
+
   // 过滤后的照片
   const filteredPhotos = computed(() => {
     let result = currentPhotos.value
     if (filterSource.value !== 'all') result = result.filter(p => p.source === filterSource.value)
-    if (filterTag.value) result = result.filter(p => p.tags?.includes(filterTag.value))
+    if (filterTags.value.length > 0) {
+      result = result.filter(p => filterTags.value.some(tag => p.tags?.includes(tag)))
+    }
     if (searchQuery.value) {
       const q = searchQuery.value.toLowerCase()
       result = result.filter(p =>
@@ -209,6 +242,48 @@ export const usePhotosStore = defineStore('photos', () => {
     customTags.value = customTags.value.filter(t => t !== tag)
   }
 
+  // 重命名标签（更新所有照片中的标签名）
+  function renameTag(oldName: string, newName: string): void {
+    if (!oldName || !newName || oldName === newName) return
+    currentPhotos.value.forEach(photo => {
+      const idx = photo.tags.indexOf(oldName)
+      if (idx !== -1) {
+        photo.tags[idx] = newName
+      }
+    })
+    // 更新颜色覆盖
+    const color = tagColorOverrides.value.get(oldName)
+    if (color) {
+      tagColorOverrides.value.delete(oldName)
+      tagColorOverrides.value.set(newName, color)
+    }
+    // 更新自定义标签
+    const customIdx = customTags.value.indexOf(oldName)
+    if (customIdx !== -1) {
+      customTags.value[customIdx] = newName
+    }
+  }
+
+  // 设置标签颜色
+  function setTagColor(tagName: string, color: string): void {
+    tagColorOverrides.value.set(tagName, color)
+  }
+
+  // 切换标签选择状态（多选，支持取消）
+  function toggleTag(tag: string): void {
+    const index = filterTags.value.indexOf(tag)
+    if (index === -1) {
+      filterTags.value.push(tag)
+    } else {
+      filterTags.value.splice(index, 1)
+    }
+  }
+
+  // 清除所有标签筛选
+  function clearTagFilter(): void {
+    filterTags.value = []
+  }
+
   return {
     photos,
     currentPhotos,
@@ -221,11 +296,14 @@ export const usePhotosStore = defineStore('photos', () => {
     loading,
     searchQuery,
     filterSource,
-    filterTag,
+    filterTags,
     customTags,
     allTags,
+    tagsWithInfo,
     filteredPhotos,
     favoritePhotos,
+    tagColorOverrides,
+    getTagColorFromStore,
     addPhoto,
     syncFromRecord,
     deletePhoto,
@@ -234,5 +312,9 @@ export const usePhotosStore = defineStore('photos', () => {
     removeTagFromPhoto,
     addCustomTag,
     removeCustomTag,
+    renameTag,
+    setTagColor,
+    toggleTag,
+    clearTagFilter,
   }
 })

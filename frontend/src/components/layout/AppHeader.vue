@@ -77,28 +77,12 @@ function navigateTo(path: string) {
 <template>
   <header class="app-header">
     <div class="header-content">
-      <!-- 手机端左侧：宠物头像 -->
-      <div class="m-left" v-if="petStore.hasPets">
-        <a-dropdown>
-          <span class="m-avatar">
-            <img v-if="petStore.currentPet?.avatar_url" :src="petStore.currentPet.avatar_url" class="m-avatar-img" />
-            <component v-else :is="getPetIcon(petStore.currentPet?.type || '')" :size="20" />
-          </span>
-          <template #overlay>
-            <a-menu>
-              <a-menu-item v-for="pet in petStore.pets" :key="pet.id" @click="handlePetChange(pet.id)">
-                <img v-if="pet.avatar_url" :src="pet.avatar_url" class="menu-avatar-img" />
-                <component v-else :is="getPetIcon(pet.type)" :size="16" />
-                <span style="margin-left: 8px">{{ pet.name }}</span>
-              </a-menu-item>
-              <a-menu-divider />
-              <a-menu-item @click="router.push('/home')">
-                <Plus :size="16" />
-                <span style="margin-left: 8px">{{ t('nav.action.addPet') }}</span>
-              </a-menu-item>
-            </a-menu>
-          </template>
-        </a-dropdown>
+      <!-- 手机端左侧：宠物头像（点击进入档案） -->
+      <div class="m-left" v-if="petStore.hasPets" @click="router.push('/profile')">
+        <span class="m-avatar">
+          <img v-if="petStore.currentPet?.avatar_url" :src="petStore.currentPet.avatar_url" class="m-avatar-img" />
+          <component v-else :is="getPetIcon(petStore.currentPet?.type || '')" :size="20" />
+        </span>
       </div>
 
       <!-- 手机端标题 -->
@@ -379,15 +363,16 @@ function navigateTo(path: string) {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 36px;
-    height: 36px;
-    min-height: 36px;
+    width: 34px;
+    height: 34px;
+    min-height: 34px;
     border-radius: 50%;
-    background: var(--color-bg-warm, #fff8f0);
-    border: 1.5px solid var(--color-border, #f0ebe3);
+    background: var(--color-primary-bg, #fff5eb);
+    border: 2px solid var(--color-primary, #ff8c42);
     color: var(--color-primary, #ff8c42);
     cursor: pointer;
     flex-shrink: 0;
+    overflow: hidden;
   }
 
   .m-right {

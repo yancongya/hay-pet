@@ -1,67 +1,126 @@
 <script setup lang="ts">
-import { Camera, Calendar, Video, Heart, Tag } from 'lucide-vue-next'
+import { Camera, Calendar, Video, Heart, Settings, Upload, LayoutGrid, Clock, Droplets } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
+import type { TagInfo } from '@/stores/photos'
 
 const { t } = useI18n()
 
 defineProps<{
+  petName: string
+  petAvatar?: string
   total: number
   thisMonth: number
   videoCount: number
   favoriteCount: number
-  tags: string[]
-  activeTag: string
+  tags: TagInfo[]
+  activeTags: string[]
+  viewMode: 'grid' | 'timeline' | 'waterfall'
 }>()
 
 const emit = defineEmits<{
-  tagClick: [tag: string]
+  tagToggle: [tag: string]
+  clearTagFilter: []
+  manageTags: []
+  upload: []
+  viewModeChange: [mode: 'grid' | 'timeline' | 'waterfall']
 }>()
+
+function getInitial(name: string): string {
+  return name.charAt(0).toUpperCase()
+}
 </script>
 
 <template>
   <div class="photo-hero">
-    <div class="hero-left">
-      <div class="hero-badge">
-        <Camera :size="14" />
-        <span>{{ t('photos.hero.badge') }}</span>
+    <!-- 第一行：宠物信息 + 操作按钮 -->
+    <div class="hero-row-1">
+      <div class="pet-info">
+        <div class="pet-avatar">
+          <img v-if="petAvatar" :src="petAvatar" :alt="petName" />
+          <span v-else class="avatar-initial">{{ getInitial(petName) }}</span>
+        </div>
+        <h2 class="pet-name">{{ petName }}</h2>
       </div>
-      <div class="hero-big">{{ total }} <small>{{ t('photos.hero.photosUnit') }}</small></div>
-      <div class="hero-tiles">
-        <div class="tile">
-          <Calendar :size="14" class="tile-icon" />
-          <span class="tile-label">{{ t('photos.hero.thisMonth') }}</span>
-          <span class="tile-val">{{ thisMonth }}</span>
+      <div class="top-actions">
+        <div class="view-modes">
+          <button
+            class="btn-view"
+            :class="{ active: viewMode === 'grid' }"
+            :title="t('photos.view.grid')"
+            @click="emit('viewModeChange', 'grid')"
+          >
+            <LayoutGrid :size="14" />
+          </button>
+          <button
+            class="btn-view"
+            :class="{ active: viewMode === 'timeline' }"
+            :title="t('photos.view.timeline')"
+            @click="emit('viewModeChange', 'timeline')"
+          >
+            <Clock :size="14" />
+          </button>
+          <button
+            class="btn-view"
+            :class="{ active: viewMode === 'waterfall' }"
+            :title="t('photos.view.waterfall')"
+            @click="emit('viewModeChange', 'waterfall')"
+          >
+            <Droplets :size="14" />
+          </button>
         </div>
-        <div class="tile">
-          <Video :size="14" class="tile-icon" />
-          <span class="tile-label">{{ t('photos.hero.videos') }}</span>
-          <span class="tile-val">{{ videoCount }}</span>
-        </div>
-        <div class="tile">
-          <Heart :size="14" class="tile-icon" />
-          <span class="tile-label">{{ t('photos.hero.favorites') }}</span>
-          <span class="tile-val">{{ favoriteCount }}</span>
-        </div>
+        <button class="btn-ghost" :title="t('photos.tag.manage')" @click="emit('manageTags')">
+          <Settings :size="16" />
+        </button>
+        <button class="btn-primary-sm" @click="emit('upload')">
+          <Upload :size="14" />
+          <span>{{ t('photos.action.upload') }}</span>
+        </button>
       </div>
     </div>
-    <div v-if="tags.length > 0" class="hero-tags">
-      <div class="tags-header">
-        <Tag :size="12" />
-        <span>{{ t('photos.tag.all') }}</span>
+
+    <!-- 第二行：统计数据 -->
+    <div class="hero-row-2">
+      <div class="pet-stats">
+        <span class="stat" :title="t('photos.hero.total')">
+          <Camera :size="12" />
+          <span>{{ total }}</span>
+        </span>
+        <span class="stat" :title="t('photos.hero.thisMonth')">
+          <Calendar :size="12" />
+          <span>{{ thisMonth }}</span>
+        </span>
+        <span class="stat" :title="t('photos.hero.videos')">
+          <Video :size="12" />
+          <span>{{ videoCount }}</span>
+        </span>
+        <span class="stat" :title="t('photos.hero.favorites')">
+          <Heart :size="12" />
+          <span>{{ favoriteCount }}</span>
+        </span>
       </div>
-      <div class="tags-list">
+    </div>
+
+    <!-- 第三行：标签筛选 -->
+    <div class="hero-row-3">
+      <div class="tags-scroll">
         <button
           class="tag-chip"
-          :class="{ active: activeTag === '' }"
-          @click="emit('tagClick', '')"
-        >{{ t('photos.filter.all') }}</button>
+          :class="{ active: activeTags.length === 0 }"
+          @click="emit('clearTagFilter')"
+        >
+          <span>{{ t('photos.filter.all') }}</span>
+        </button>
         <button
           v-for="tag in tags"
-          :key="tag"
+          :key="tag.name"
           class="tag-chip"
-          :class="{ active: activeTag === tag }"
-          @click="emit('tagClick', tag)"
-        >{{ tag }}</button>
+          :class="{ active: activeTags.includes(tag.name) }"
+          @click="emit('tagToggle', tag.name)"
+        >
+          <span class="tag-dot" :style="{ background: tag.color }"></span>
+          <span class="tag-name">{{ tag.name }}</span>
+          <span class="tag-count">{{ tag.count }}</span>
+        </button>
       </div>
     </div>
   </div>
@@ -70,175 +129,272 @@ const emit = defineEmits<{
 <style scoped>
 .photo-hero {
   display: flex;
-  gap: 16px;
-  padding: 20px;
-  border-radius: var(--sketch-radius);
-  border: 1.5px solid var(--color-primary-border);
-  background: var(--color-bg-warm);
-  position: relative;
-  overflow: hidden;
-}
-
-.photo-hero::before {
-  content: '';
-  position: absolute;
-  right: -60px;
-  top: -60px;
-  width: 200px;
-  height: 200px;
-  border-radius: 50%;
-  background: var(--color-primary-bg);
-  filter: blur(40px);
-  pointer-events: none;
-}
-
-@media (max-width: 768px) {
-  .photo-hero {
-    flex-direction: column;
-    padding: 16px;
-  }
-}
-
-.hero-left {
-  flex: 1;
-  min-width: 0;
-  display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--sketch-radius);
+  border: 1.5px solid var(--color-border);
+  background: var(--color-bg-elevated);
+  box-shadow: var(--sketch-shadow);
 }
 
-.hero-badge {
+/* 第一行：宠物信息 + 操作 */
+.hero-row-1 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pet-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.pet-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-full);
+  overflow: hidden;
+  border: 2px solid var(--color-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-primary-bg);
+  flex-shrink: 0;
+}
+
+.pet-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.avatar-initial {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-primary);
+}
+
+.pet-name {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-text);
+  margin: 0;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.btn-ghost {
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  border: 1.5px solid var(--color-border);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-out);
+  min-height: auto;
+}
+
+.btn-ghost:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  background: var(--color-primary-bg);
+}
+
+.btn-primary-sm {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  font-size: 11px;
+  gap: 4px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 12px;
   font-weight: 600;
-  color: var(--color-primary);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  color: white;
+  background: var(--color-primary);
+  border: none;
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-out);
+  min-height: auto;
 }
 
-.hero-big {
-  font-size: 32px;
-  font-weight: 800;
+.btn-primary-sm:hover {
+  background: var(--color-primary-hover);
+  transform: translateY(-1px);
+  box-shadow: var(--sketch-shadow);
+}
+
+.btn-primary-sm:active {
+  transform: translateY(0);
+}
+
+/* 视图切换 */
+.view-modes {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 6px;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg);
+}
+
+.btn-view {
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  border: none;
+  background: transparent;
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-out);
+  min-height: auto;
+}
+
+.btn-view:hover {
   color: var(--color-text);
-  line-height: 1.1;
-  font-family: var(--font-handwrite);
+  background: var(--color-bg-elevated);
 }
 
-.hero-big small {
-  font-size: 16px;
+.btn-view.active {
+  color: var(--color-primary);
+  background: var(--color-primary-bg);
+}
+
+/* 第二行：统计 */
+.hero-row-2 {
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border);
+}
+
+.pet-stats {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--color-text-secondary);
 }
 
-@media (max-width: 768px) {
-  .hero-big { font-size: 26px; }
+.stat svg {
+  color: var(--color-text-tertiary);
 }
 
-.hero-tiles {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
+/* 第三行：标签 */
+.hero-row-3 {
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border);
+}
+
+.tags-scroll {
+  display: flex;
   gap: 6px;
-  margin-top: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  padding: 2px 0;
 }
 
-@media (max-width: 768px) {
-  .hero-tiles { grid-template-columns: repeat(3, 1fr); }
-}
-
-.tile {
-  padding: 8px 10px;
-  border-radius: var(--sketch-radius-sm);
-  border: 1px solid var(--color-border);
-  background: var(--color-bg-elevated);
-  backdrop-filter: blur(4px);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.tile-icon {
-  color: var(--color-text-tertiary);
-  margin-bottom: 2px;
-}
-
-.tile-label {
-  font-size: 10px;
-  font-weight: 600;
-  color: var(--color-text-tertiary);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.tile-val {
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--color-text);
-  font-family: var(--font-handwrite);
-}
-
-/* Tags Section */
-.hero-tags {
-  flex: 0 0 auto;
-  min-width: 180px;
-  max-width: 240px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px;
-  border-radius: var(--sketch-radius-sm);
-  border: 1px solid var(--color-border);
-  background: var(--color-bg-elevated);
-  backdrop-filter: blur(4px);
-}
-
-@media (max-width: 768px) {
-  .hero-tags {
-    max-width: none;
-    min-width: auto;
-  }
-}
-
-.tags-header {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--color-text-tertiary);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.tags-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
+.tags-scroll::-webkit-scrollbar {
+  display: none;
 }
 
 .tag-chip {
-  padding: 3px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
   border-radius: var(--radius-full);
   font-size: 11px;
-  font-weight: 600;
-  font-family: var(--font-handwrite);
+  font-weight: 500;
   color: var(--color-text-secondary);
   background: var(--color-bg);
-  border: 1px solid var(--color-border);
+  border: 1.5px solid var(--color-border);
   cursor: pointer;
-  transition: all var(--duration-fast) var(--ease-bounce);
+  transition: all var(--duration-fast) var(--ease-out);
   min-height: auto;
+  white-space: nowrap;
 }
 
 .tag-chip:hover {
   border-color: var(--color-primary);
   color: var(--color-primary);
+  background: var(--color-primary-bg);
 }
 
 .tag-chip.active {
   background: var(--color-primary);
   border-color: var(--color-primary);
   color: white;
+}
+
+.tag-chip.active .tag-dot {
+  background: white;
+  opacity: 0.8;
+}
+
+.tag-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  flex-shrink: 0;
+}
+
+.tag-name {
+  line-height: 1;
+}
+
+.tag-count {
+  font-size: 10px;
+  opacity: 0.6;
+  line-height: 1;
+  font-weight: 600;
+}
+
+/* 响应式 */
+@media (max-width: 576px) {
+  .photo-hero {
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .btn-primary-sm span {
+    display: none;
+  }
+
+  .btn-primary-sm {
+    padding: 6px;
+  }
+
+  .pet-stats {
+    gap: 12px;
+  }
+
+  .stat span {
+    display: none;
+  }
 }
 </style>

@@ -52,16 +52,14 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   background: var(--color-bg);
-  overflow: hidden;
+  overflow: clip;
 }
 
 .main-content {
   flex: 1;
   overflow-y: auto;
-  overflow-x: hidden;
-  max-width: 1400px;
+  overflow-x: clip;
   width: 100%;
-  margin: 0 auto;
   padding: 24px;
   -webkit-overflow-scrolling: touch; /* iOS 滚动加速 */
 }

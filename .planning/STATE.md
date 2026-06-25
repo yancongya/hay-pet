@@ -24,6 +24,7 @@
 | Phase 7 | 事件系统升级 + 打卡功能 | ✅ 已完成 | 事件分类扩展+待办任务+打卡统计+i18n审计+暗色模式 |
 | Phase 7.5 | 洞察页增强 | ✅ 已完成 | 体重评估+花费趋势+事件分析+BeeCount对齐 |
 | Phase 7.6 | 相册升级 | ✅ 已完成 | 标签体系+筛选搜索+多视图+Lightbox+记录同步增强 |
+| Phase 7.8 | 相册优化 | ⏳ 执行中 | 虚拟滚动+日期筛选+分页加载+懒加载+内存管理 |
 | Phase 8 | 后端骨架 | ⏳ 待执行 | FastAPI + SQLite + Auth |
 | Phase 9 | 后端 API | ⏳ 待执行 | 完整 CRUD API |
 | Phase 10 | 前后端联调 | ⏳ 待执行 | 替换 Mock 数据 |
@@ -934,6 +935,33 @@ components/photo/
 - [x] 7.6.10 PhotoWaterfall 瀑布流视图 ✅
 - [x] 7.6.11 PhotoTagManager 标签管理 ✅
 - [x] 7.6.12 PhotosView 集成 ✅
+
+### Phase 7.8: 相册优化 🔄 执行中
+
+**目标**: 优化相册性能，支持大数据量、懒加载、日期筛选、分页加载
+
+#### 优化内容
+
+| 优先级 | 优化项 | 说明 |
+|--------|--------|------|
+| P0 | 虚拟滚动 | vue-virtual-scroller，只渲染可见区域 |
+| P0 | 分页加载 | 首次 20 张，滚动触发加载更多 |
+| P1 | 日期筛选 | 月份快速选择 + 日期范围 |
+| P1 | 图片懒加载 | native loading="lazy" + IntersectionObserver |
+| P2 | Store 优化 | 合并重复计算，缓存映射结果 |
+| P2 | 内存管理 | 不可见时卸载图片 |
+
+#### 任务清单
+
+- [ ] 7.8.1 安装 vue-virtual-scroller
+- [ ] 7.8.2 Store 优化（合并计算+缓存+索引Map）
+- [ ] 7.8.3 LazyImage 组件（IntersectionObserver）
+- [ ] 7.8.4 DateFilter 组件（月份选择+日期范围）
+- [ ] 7.8.5 PhotoGrid 虚拟滚动改造
+- [ ] 7.8.6 PhotoTimeline 虚拟滚动改造
+- [ ] 7.8.7 无限滚动分页（useInfiniteScroll 适配）
+- [ ] 7.8.8 i18n 新增日期筛选翻译
+- [ ] 7.8.9 类型检查 + 验证
 
 ---
 

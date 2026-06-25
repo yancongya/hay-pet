@@ -4,7 +4,6 @@ import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import {
   Home,
-  FileText,
   BarChart3,
   PlusCircle,
   Lightbulb,
@@ -20,7 +19,6 @@ const { openForm } = useRecordForm()
 
 const tabs = computed(() => [
   { path: '/home', label: t('nav.home'), icon: Home },
-  { path: '/profile', label: t('nav.profile'), icon: FileText },
   { path: '/details', label: t('nav.details'), icon: BarChart3 },
   { path: '__record__', label: t('nav.record'), icon: PlusCircle, isAction: true },
   { path: '/insights', label: t('nav.insights'), icon: Lightbulb },
