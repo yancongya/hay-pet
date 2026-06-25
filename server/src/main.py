@@ -2,7 +2,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from .config import settings
 from .database import engine, Base
-from .api import auth, pets, weights, expenses, events, photos
+from .api import auth, pets, weights, expenses, events, photos, ai
+from .mcp.server import app as mcp_app
 
 # Create tables
 Base.metadata.create_all(bind=engine)
@@ -25,6 +26,7 @@ app.include_router(weights.router)
 app.include_router(expenses.router)
 app.include_router(events.router)
 app.include_router(photos.router)
+app.include_router(ai.router)
 
 
 @app.get("/")
@@ -35,3 +37,7 @@ def root():
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+
+# Mount MCP server
+app.mount("/api/v1/mcp", mcp_app)

@@ -38,7 +38,7 @@ export default {
     success: { deleted: 'Deleted' },
     error: { operationFailed: 'Something went wrong' },
     status: { loading: 'Loading...' },
-    placeholder: { selectDate: 'Select date', selectDateTime: 'Select date & time' },
+    placeholder: { selectDate: 'Pick date', selectDateTime: 'Pick date & time' },
     alt: { image: 'Image', preview: 'Preview', file: 'File' },
     pet: { default: 'Pet' },
   },
@@ -67,7 +67,7 @@ export default {
       birthDate: 'Birthday', contractDate: 'Adoption Date', notes: 'Notes',
       neutered: 'Spayed/Neutered', allergies: 'Allergies', medicalHistory: 'Medical History',
     },
-    section: { basicInfo: 'Basic Info', tags: 'Tags', healthInfo: 'Health Info' },
+    section: { basicInfo: 'Basic Info', tags: 'Tags', healthInfo: 'Health' },
     placeholder: {
       petName: 'Pet name', species: 'e.g. British Shorthair', selectBirthDate: 'Select birthday',
       selectContractDate: 'Select adoption date', addNotes: 'Add notes', newTag: 'New tag',
@@ -77,15 +77,15 @@ export default {
     neutered: { yes: 'Spayed/Neutered', no: 'Not spayed/neutered', unknown: 'Unknown' },
     action: { addTag: 'Add Tag' },
     stats: { age: 'Age', companionDuration: 'Companion for', zodiac: 'Zodiac' },
-    warning: { nameRequired: 'Name cannot be empty', tagExists: 'Tag already exists' },
+    warning: { nameRequired: 'Name is required', tagExists: 'Tag already exists' },
     success: { saved: 'Saved', healthUpdated: 'Health info updated' },
     event: { changedLabel: 'Changed {label}' },
     cover: { clickToChange: 'Click to change cover', blur: 'Blur', opacity: 'Opacity' },
-    empty: { addPetFirst: 'Please add a pet in Settings first' },
+    empty: { addPetFirst: 'Add a pet in Settings first' },
   },
 
   details: {
-    stats: { weight: 'Weight', expenses: 'Expenses', events: 'Events' },
+    stats: { weight: 'Weight', expenses: 'Expenses', events: 'Diary' },
     action: { thisMonth: 'This Month' },
     placeholder: { search: 'Search records...' },
     status: { noMore: "That's all!" },
@@ -103,7 +103,7 @@ export default {
     period: { yearMonth: '{month}/{year}', year: '{year}', allTime: 'All Time' },
     scope: { month: 'Month', year: 'Year', all: 'All' },
     section: { analysis: 'Analysis' },
-    empty: { noData: 'No data for this time period' },
+    empty: { noData: 'No data for this period yet' },
     unit: { dataPoints: 'data points' },
     weight: {
       trend: 'Weight Trend', monthlyChange: 'Monthly Change', latest: 'Latest',
@@ -155,7 +155,7 @@ export default {
   },
 
   photos: {
-    title: 'Photo Album', subtitle: '',
+    title: 'Album', subtitle: '',
     hero: { badge: 'Photos', photosUnit: 'photos', total: 'Total', thisMonth: 'This Month', videos: 'Videos', favorites: 'Favorites' },
     action: { upload: 'Upload Photo', manageTags: 'Manage Tags', favorite: 'Favorite', unfavorite: 'Unfavorite', batchDelete: 'Batch Delete', batchTag: 'Batch Tag' },
     filter: { all: 'All', manual: 'Manual Upload', record: 'Record Attachment', search: 'Search name/tags...', searchPlaceholder: 'Search photos...', allTags: 'All Tags', month: 'Month', allMonths: 'All Months', dateRange: 'Date Range', startDate: 'Start Date', endDate: 'End Date', goToLatest: 'Go to Latest' },
@@ -166,12 +166,12 @@ export default {
     tag: {
       all: 'All Tags', manager: 'Tag Manager', manage: 'Manage Tags', add: 'Add Tag', remove: 'Remove Tag',
       custom: 'Custom Tags', predefined: 'Predefined Tags', allTags: 'All Tags',
-      addPlaceholder: 'Enter new tag...', noCustom: 'No custom tags',
+      addPlaceholder: 'Enter new tag...', noCustom: 'No custom tags yet',
       daily: 'Daily', medical: 'Medical', food: 'Food', travel: 'Travel', anniversary: 'Anniversary',
       weightRecord: 'Weight Record', expenseRecord: 'Expense Record', eventRecord: 'Event Record',
       rename: 'Rename', renameTag: 'Rename Tag', search: 'Search tags...', count: '({count})',
       done: 'Done', colorPicker: 'Pick Color', empty: 'No tags yet',
-      confirmDelete: 'Delete tag "{name}"? This cannot be undone.', deleteSuccess: 'Tag deleted', renameSuccess: 'Tag renamed',
+      confirmDelete: 'Delete tag "{name}"?', deleteSuccess: 'Tag deleted', renameSuccess: 'Tag renamed',
       manageTitle: 'Tag Manager', allTagsTitle: 'All Tags', customTagsTitle: 'Custom Tags',
     },
     card: { sourceManual: 'Manual', sourceRecord: 'Record' },
@@ -180,24 +180,24 @@ export default {
   },
 
   reminders: {
-    title: 'Reminders', subtitle: '', action: { add: 'Add Reminder' },
+    title: 'Reminders', subtitle: '', action: { add: 'Add' },
     section: { pending: 'Pending', completed: 'Completed' },
-    empty: { noPending: 'No pending reminders', noCompleted: 'No completed reminders' },
+    empty: { noPending: 'No pending reminders', noCompleted: 'No completed reminders yet' },
   },
 
   settings: {
-    title: 'Settings', subtitle: 'Manage app settings and pet info',
+    title: 'Settings', subtitle: 'Manage app and pet info',
     event: { changedSetting: 'Changed setting: {field}' },
     field: { weightUnit: 'Weight Unit', dateFormat: 'Date Format', mediaSettings: 'Media Settings', avatar: 'Avatar', video: 'Video' },
     value: { updated: 'Updated' },
     section: {
-      general: 'General', media: 'Media', petManagement: 'Pet Management',
+      general: 'General', media: 'Media', petManagement: 'Pets',
       account: 'Account', appearance: 'Appearance', theme: 'Theme', language: 'Language',
-      ai: 'AI Settings', data: 'Data Management',
+      ai: 'AI', data: 'Data',
     },
     weightUnit: { kg: 'Kilograms (kg)', g: 'Grams (g)', lb: 'Pounds (lb)' },
     media: {
-      description: 'Configure upload limits for avatars, covers, record photos, and albums',
+      description: 'Upload limits for avatars, covers, photos, and videos',
       maxAvatarSize: 'Max Avatar Size (MB)', maxCoverSize: 'Max Cover Size (MB)',
       maxRecordPhotoSize: 'Max Record Photo Size (MB)', maxAlbumSize: 'Max Album Size (MB)',
       maxVideoSize: 'Max Video Size (MB)', allowVideo: 'Allow Video Upload',
@@ -212,11 +212,11 @@ export default {
     pet: { defaultName: 'New Pet' },
     empty: { noPets: 'No pets yet' },
     modal: { deletePetConfirm: "Delete {name}? It can't be recovered." },
-    success: { completeProfile: 'Please complete pet info on the Profile page', loggedOut: 'Logged out' },
+    success: { completeProfile: 'Complete pet info on the Profile page', loggedOut: 'Logged out' },
 
     // AI Settings
     ai: {
-      description: 'Configure AI providers with custom server URL and models',
+      description: 'Configure AI providers',
       provider: 'AI Provider',
       addProvider: 'Add Provider',
       name: 'Name',
@@ -235,11 +235,11 @@ export default {
 
     // Data Management
     data: {
-      export: 'Export Data', exportDesc: 'Export pet data and settings as JSON file',
+      export: 'Export Data', exportDesc: 'Export pet data and settings',
       exportBtn: 'Export', exportSuccess: 'Data exported successfully',
-      selectPets: 'Select Pets to Export', selectPetWarning: 'Please select at least one pet',
-      import: 'Import Data', importDesc: 'Import pet data and settings from JSON file',
-      importBtn: 'Import', importSuccess: 'Data imported successfully', importError: 'Import failed, invalid file format',
+      selectPets: 'Select Pets to Export', selectPetWarning: 'Select at least one pet',
+      import: 'Import Data', importDesc: 'Import pet data and settings',
+      importBtn: 'Import', importSuccess: 'Data imported successfully', importError: 'Import issue - wrong file format',
       importConfirm: 'Confirm Import', importWarning: 'Import will overwrite current settings. Continue?',
       clear: 'Clear Data', clearDesc: "Clear all local data. It can't be recovered.",
       clearBtn: 'Clear', clearSuccess: 'Data cleared',
@@ -278,10 +278,10 @@ export default {
       today: 'Due today', overdue: '{days} days overdue', upcoming: 'Due in {days} days',
     },
     warning: {
-      enterCategoryName: 'Enter category name', selectDateTime: 'Select date & time',
-      invalidWeight: 'Enter a valid weight', invalidAmount: 'Enter a valid amount',
+      enterCategoryName: 'Enter category name', selectDateTime: 'Pick date & time',
+      invalidWeight: 'Valid weight needed', invalidAmount: 'Valid amount needed',
       selectCategory: 'Select expense category', selectEventType: 'Select event type',
-      selectRecurrence: 'Please select recurrence',
+      selectRecurrence: 'Select recurrence',
     },
     success: { updated: 'Updated', saved: 'Saved' },
     error: { saveFailed: 'Something went wrong while saving' },
@@ -290,9 +290,9 @@ export default {
 
   imageUpload: {
     warning: {
-      maxFiles: 'Max {max} files', videoNotAllowed: 'Video upload not allowed with current settings',
-      videoTooLarge: 'Video cannot exceed {max}MB', unsupportedFileType: 'Only image or video files supported',
-      imageTooLarge: 'Image cannot exceed {max}MB',
+      maxFiles: 'Max {max} files', videoNotAllowed: 'Video not supported with current settings',
+      videoTooLarge: 'Video max {max}MB', unsupportedFileType: 'Images or videos only',
+      imageTooLarge: 'Image max {max}MB',
     },
     modal: { deleteConfirm: 'Delete this file?' },
     label: { video: 'Video' },
@@ -300,7 +300,7 @@ export default {
   },
 
   database: {
-    title: 'Data Storage',
+    title: 'Storage',
     category: {
       weightRecords: 'Weight Records', expenseRecords: 'Expense Records', eventRecords: 'Event Records',
       photosVideos: 'Photos/Videos', reminders: 'Reminders', petProfile: 'Pet Profile',
@@ -314,7 +314,7 @@ export default {
       cat: 'Cat', dog: 'Dog', bird: 'Bird', fish: 'Fish',
       rabbit: 'Rabbit', hamster: 'Hamster', other: 'Other',
     },
-    error: { fetchFailed: 'Failed to fetch pet list' },
+    error: { fetchFailed: 'Could not load pet list' },
   },
 
   petEdit: {
@@ -324,18 +324,18 @@ export default {
       gender: 'Gender', birthDate: 'Birthday', notes: 'Notes',
     },
     placeholder: {
-      name: 'Enter pet name', selectType: 'Select pet type', enterType: 'Enter pet type',
-      selectSpecies: 'Select breed', enterSpecies: 'Enter breed, e.g. British Shorthair',
+      name: 'Pet name', selectType: 'Pet type', enterType: 'Enter pet type',
+      selectSpecies: 'Breed', enterSpecies: 'Enter breed, e.g. British Shorthair',
       selectBirthDate: 'Select birthday', notes: 'Record any special info',
     },
     action: { preset: 'Choose Preset', custom: 'Custom' },
-    warning: { nameRequired: 'Please enter a pet name' },
-    error: { selectType: 'Please select or enter a pet type' },
+    warning: { nameRequired: 'Enter a pet name' },
+    error: { selectType: 'Select or enter a pet type' },
     success: { added: 'Pet added!', updated: 'Updated' },
   },
 
   avatar: {
-    error: { imageOnly: 'Only image files allowed', imageTooLarge: 'Image cannot exceed 5MB' },
+    error: { imageOnly: 'Images only', imageTooLarge: 'Image max 5MB' },
     action: { changeCover: 'Change Cover', changeAvatar: 'Change Avatar', reselect: 'Reselect' },
     crop: {
       title: 'Adjust Image', hint: 'Drag to reposition or scroll to zoom',
@@ -344,7 +344,7 @@ export default {
   },
 
   auth: {
-    subtitle: 'Pet Growth Tracking & Smart Analysis Platform',
+    subtitle: 'Track pet growth, feel the warmth of life',
     tab: { login: 'Log In', register: 'Sign Up' },
     placeholder: { nickname: 'Nickname', email: 'Email', password: 'Password', confirmPassword: 'Confirm Password' },
     action: { login: 'Log In', register: 'Sign Up', guestLogin: 'Guest Experience' },

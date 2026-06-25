@@ -235,6 +235,47 @@ Skills 是纯 Markdown + YAML frontmatter 格式，可被任何 LLM agent 消化
 - ❌ 表单按钮不设 min-height 导致拉伸
 - ❌ 分类选择使用下拉框（改用圆形图标网格）
 
+### ⚠️ BeeCount 后端对齐规范（强制）
+
+**所有后端开发必须以 BeeCount-Cloud (`reference/BeeCount-Cloud/src/`) 为基准进行对齐。修改任何后端代码前，必须先查阅 BeeCount 对应实现。**
+
+参考路径：
+- API 路由: `reference/BeeCount-Cloud/src/routers/`
+- 数据模型: `reference/BeeCount-Cloud/src/models.py`
+- 业务逻辑: `reference/BeeCount-Cloud/src/services/`
+- MCP 实现: `reference/BeeCount-Cloud/src/mcp/`
+- 认证机制: `reference/BeeCount-Cloud/src/security.py`
+- 测试文件: `reference/BeeCount-Cloud/tests/`
+
+#### 强制对齐项
+
+| 功能 | BeeCount 做法 | Hay!Pet 必须遵守 |
+|------|-------------|------------------|
+| **API 路径** | `/api/v1/{resource}` | 对齐相同路径结构 |
+| **认证** | JWT + PAT (MCP) | 对齐 JWT 机制，MCP 用 PAT |
+| **错误处理** | HTTP 状态码 + JSON error | 对齐错误响应格式 |
+| **MCP 工具** | 18 个工具 (11 读 + 7 写) | 对齐工具命名和功能 |
+| **PAT 认证** | ASGI 中间件 + scope 检查 | 对齐 PAT 验证流程 |
+| **审计日志** | MCPCallLog 模型 | 对齐日志记录格式 |
+| **写入操作** | In-process ASGI self-call | 对齐写入架构 |
+
+#### 操作流程
+
+修改后端代码时：
+1. `reference/BeeCount-Cloud/src/` 中搜索同类实现
+2. 阅读代码理解实现模式
+3. 在 Hay!Pet 中复刻（适配技术栈）
+4. 确保对齐 BeeCount 的 API 设计和错误处理
+5. 运行测试验证
+
+#### 禁止行为
+
+- ❌ 不看 BeeCount 就开始写后端代码
+- ❌ 自创 API 路径命名（如 `/api/v1/pet-weight` 应为 `/api/v1/weights`）
+- ❌ 自创认证机制（应参考 BeeCount 的 JWT + PAT）
+- ❌ 忽略 BeeCount 的错误处理模式
+- ❌ 自创 MCP 工具命名（应参考 BeeCount 的 18 个工具）
+
 ### Mobile Adaptation
 
 - **Breakpoints**: xs(<576px), sm(576-768px), md(768-992px), lg(992-1200px), xl(>1200px)
