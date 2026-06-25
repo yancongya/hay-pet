@@ -1,6 +1,7 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 from datetime import datetime
 from typing import Optional, List
+import json
 
 
 class PATCreate(BaseModel):
@@ -14,9 +15,16 @@ class PATResponse(BaseModel):
     name: str
     prefix: str
     scopes: List[str]
-    expires_at: Optional[datetime]
-    last_used_at: Optional[datetime]
+    expires_at: Optional[datetime] = None
+    last_used_at: Optional[datetime] = None
     created_at: datetime
+
+    @field_validator("scopes", mode="before")
+    @classmethod
+    def parse_scopes(cls, v):
+        if isinstance(v, str):
+            return json.loads(v)
+        return v
 
     class Config:
         from_attributes = True
