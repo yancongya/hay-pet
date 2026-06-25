@@ -326,6 +326,7 @@ input[type="datetime-local"] {
   box-shadow: var(--sketch-shadow);
   transition: all var(--duration-fast) var(--ease-bounce);
   cursor: pointer;
+  min-height: auto;
 }
 
 .sketch-btn:active {
