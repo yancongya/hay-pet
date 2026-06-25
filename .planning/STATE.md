@@ -26,10 +26,11 @@
 | Phase 7.6 | 相册升级 | ✅ 已完成 | 标签体系+筛选搜索+多视图+Lightbox+记录同步增强 |
 | Phase 7.8 | 相册优化 | ✅ 已完成 | 懒加载+日期筛选+分页+统一TimeScopeSelector+布局重构 |
 | Phase 8 | 后端骨架 | ✅ 已完成 | FastAPI + SQLite + Auth + User/Pet API |
-| Phase 9 | 后端 API | ⏳ 待执行 | 完整 CRUD API |
+| Phase 9 | 后端 API | ✅ 已完成 | Weight/Expense/Event/Photo CRUD |
 | Phase 10 | 前后端联调 | ⏳ 待执行 | 替换 Mock 数据 |
 | Phase 11 | 同步与备份 | ⏳ 待执行 | WebSocket + rclone |
 | Phase 12 | AI 集成 | ⏳ 待执行 | 宠物健康分析 |
+| Phase 12.5 | MCP Server | ⏳ 待执行 | AI 工具协议(对齐 BeeCount) |
 | Phase 13 | 测试与部署 | ⏳ 待执行 | Docker + 文档 |
 | Phase 14 | Flutter 移动端 | ⏳ 未来 | iOS/Android/Windows/Mac |
 
@@ -978,3 +979,80 @@ components/photo/
 | reference/hay-pet-v1/ | 旧版代码参考 |
 | reference/honeycomb/ | Skills/Plugins 参考 |
 | reference/ui-design/ | UI 设计素材 |
+
+---
+
+### Phase 12.5: MCP Server (AI 工具协议) ⏳ 待执行
+
+**目标**: 实现 MCP (Model Context Protocol) 服务器，让 AI 可以接管宠物数据管理
+
+**参考**: BeeCount MCP 实现（18 个工具 + PAT 认证 + 审计日志）
+
+#### MCP 工具规划
+
+**读取工具 (mcp:read)**
+
+| 工具 | 说明 |
+|------|------|
+| `list_pets` | 列出所有宠物 |
+| `get_pet` | 获取宠物详情 |
+| `list_weights` | 查询体重记录（支持日期范围筛选） |
+| `list_expenses` | 查询花费记录（支持分类/日期筛选） |
+| `list_events` | 查询事件记录（支持类型筛选） |
+| `list_photos` | 查询照片（支持标签筛选） |
+| `get_pet_stats` | 宠物统计摘要 |
+| `search` | 全文搜索 |
+
+**写入工具 (mcp:write)**
+
+| 工具 | 说明 |
+|------|------|
+| `create_weight` | 记录体重 |
+| `create_expense` | 记录花费 |
+| `create_event` | 记录事件 |
+| `create_photo` | 上传照片 |
+| `update_record` | 更新记录 |
+| `delete_record` | 删除记录（两步确认） |
+| `parse_and_create` | 自然语言 → 记录 |
+
+#### 技术实现
+
+| 组件 | 说明 |
+|------|------|
+| `server/src/mcp/server.py` | FastMCP 服务器 |
+| `server/src/mcp/auth.py` | PAT 认证中间件 |
+| `server/src/mcp/tools/read_tools.py` | 读取工具 |
+| `server/src/mcp/tools/write_tools.py` | 写入工具 |
+| `server/src/models/pat.py` | PAT 模型 |
+| `server/src/models/mcp_log.py` | MCP 调用日志 |
+
+#### 认证方案
+
+- **PAT (Personal Access Token)**: 独立于 JWT，仅用于 MCP
+- **前缀**: `hpmcp_...`
+- **作用域**: `mcp:read` / `mcp:write`
+- **过期**: 30/90/180/365 天或永不过期
+
+#### 客户端配置示例
+
+```json
+{
+  "mcpServers": {
+    "haypet": {
+      "command": "npx",
+      "args": [
+        "-y", "mcp-remote",
+        "https://your-domain.com/api/v1/mcp/sse",
+        "--header", "Authorization:Bearer hpmcp_xxx..."
+      ]
+    }
+  }
+}
+```
+
+#### AI 交互示例
+
+- "Luna 最近体重趋势怎么样？"
+- "帮我记录今天给 Luna 买了猫粮花了 120 元"
+- "查看上个月的医疗花费"
+- "Luna 最近有什么待办事项？"
