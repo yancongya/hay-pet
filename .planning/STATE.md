@@ -27,7 +27,7 @@
 | Phase 7.8 | 相册优化 | ✅ 已完成 | 懒加载+日期筛选+分页+统一TimeScopeSelector+布局重构 |
 | Phase 8 | 后端骨架 | ✅ 已完成 | FastAPI + SQLite + Auth + User/Pet API |
 | Phase 9 | 后端 API | ✅ 已完成 | Weight/Expense/Event/Photo CRUD |
-| Phase 10 | 前后端联调 | ✅ 已完成 | Demo/Guest/Real 混合模式 |
+| Phase 10 | 前后端联调 | ✅ 已完成 | Demo/Guest/Real 混合模式+i18n/主题审计 |
 | Phase 11 | 同步与备份 | ⏳ 待执行 | WebSocket + rclone |
 | Phase 12 | AI 集成 | ⏳ 待执行 | 宠物健康分析 |
 | Phase 12.5 | MCP Server | ⏳ 待执行 | AI 工具协议(对齐 BeeCount) |
