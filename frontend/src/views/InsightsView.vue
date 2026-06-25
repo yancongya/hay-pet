@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Scale, DollarSign, ClipboardList, ChevronLeft, ChevronRight, TrendingUp, TrendingDown, CalendarCheck, Clock, CheckCircle, XCircle } from 'lucide-vue-next'
+import { Scale, DollarSign, ClipboardList, ChevronLeft, ChevronRight, TrendingUp, TrendingDown, CalendarCheck, Clock, CheckCircle, XCircle, Receipt, BarChart3, Tags } from 'lucide-vue-next'
 import { useWeightStore } from '@/stores/weight'
 import { useExpensesStore } from '@/stores/expenses'
 import { useEventsStore } from '@/stores/events'
@@ -117,19 +117,38 @@ const expenseHabitStats = computed(() => {
   const now = new Date()
   const dayOfMonth = now.getDate()
   const totalDays = Math.max(1, (dateRange.value.end.getTime() - dateRange.value.start.getTime()) / 86400000)
+  const days = timeScope.value === 'month' ? dayOfMonth : totalDays
 
-  // Daily average expense
-  const dailyAvg = Math.round(expenseTotal.value / (timeScope.value === 'month' ? dayOfMonth : totalDays))
-
-  // Records per day
+  const dailyAvg = Math.round(expenseTotal.value / days)
   const recordsPerDay = totalDays > 0 ? +(filteredExpenses.value.length / totalDays).toFixed(1) : 0
+  const categoryCount = categoryRanking.value.length
 
-  // Weight change rate (kg/month)
-  const weightChangeRate = filteredWeights.value.length >= 2
-    ? +((filteredWeights.value[0].weight - filteredWeights.value[filteredWeights.value.length - 1].weight) / Math.max(1, totalDays / 30)).toFixed(1)
-    : 0
-
-  return { weightChangeRate, dailyAvg, recordsPerDay, totalDays: Math.round(totalDays) }
+  return [
+    {
+      icon: DollarSign,
+      label: t('insights.habit.dailyExpense'),
+      value: `¥${dailyAvg}`,
+      unit: t('common.unit.perDay'),
+      color: '#8b5cf6',
+      progress: Math.min(dailyAvg / 200 * 100, 100),
+    },
+    {
+      icon: Receipt,
+      label: t('insights.habit.recordFrequency'),
+      value: recordsPerDay.toFixed(1),
+      unit: t('common.unit.recordsPerDay'),
+      color: '#3b82f6',
+      progress: Math.min(recordsPerDay / 3 * 100, 100),
+    },
+    {
+      icon: Tags,
+      label: t('insights.expense.categoryCount'),
+      value: `${categoryCount}`,
+      unit: t('common.unit.times'),
+      color: '#10b981',
+      progress: Math.min(categoryCount / 8 * 100, 100),
+    },
+  ]
 })
 
 // === Task stats ===
@@ -247,12 +266,7 @@ const yearHeatmapData = computed(() => {
           <LineChart :data="expenseTrend" color="#8b5cf6" :height="160" />
         </div>
       </div>
-      <HabitStats
-        :weight-change-rate="expenseHabitStats.weightChangeRate"
-        :daily-avg-expense="expenseHabitStats.dailyAvg"
-        :records-per-day="expenseHabitStats.recordsPerDay"
-        :total-days="expenseHabitStats.totalDays"
-      />
+      <HabitStats :stats="expenseHabitStats" />
     </template>
 
     <!-- ======== EVENT VIEW ======== -->

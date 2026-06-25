@@ -1,51 +1,27 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { TrendingDown, CalendarCheck, Activity } from 'lucide-vue-next'
+import type { Component } from 'vue'
+
+export interface HabitStatItem {
+  icon: Component
+  label: string
+  value: string
+  unit: string
+  color: string
+  progress: number
+}
 
 interface Props {
-  weightChangeRate: number
-  dailyAvgExpense: number
-  recordsPerDay: number
-  totalDays: number
+  stats: HabitStatItem[]
 }
 
 const props = defineProps<Props>()
-
-const { t } = useI18n()
-
-const stats = computed(() => [
-  {
-    icon: TrendingDown,
-    label: t('insights.habit.weightChange'),
-    value: `${props.weightChangeRate > 0 ? '+' : ''}${props.weightChangeRate.toFixed(1)}`,
-    unit: t('common.unit.kgPerMonth'),
-    color: props.weightChangeRate > 0 ? '#ef4444' : '#10b981',
-    progress: Math.min(Math.abs(props.weightChangeRate) / 2 * 100, 100),
-  },
-  {
-    icon: CalendarCheck,
-    label: t('insights.habit.dailyExpense'),
-    value: `¥${props.dailyAvgExpense.toFixed(0)}`,
-    unit: t('common.unit.perDay'),
-    color: '#8b5cf6',
-    progress: Math.min(props.dailyAvgExpense / 200 * 100, 100),
-  },
-  {
-    icon: Activity,
-    label: t('insights.habit.recordFrequency'),
-    value: props.recordsPerDay.toFixed(1),
-    unit: t('common.unit.recordsPerDay'),
-    color: '#3b82f6',
-    progress: Math.min(props.recordsPerDay / 3 * 100, 100),
-  },
-])
 </script>
 
 <template>
   <div class="habit-stats">
     <div
-      v-for="stat in stats"
+      v-for="stat in props.stats"
       :key="stat.label"
       class="habit-card"
     >
