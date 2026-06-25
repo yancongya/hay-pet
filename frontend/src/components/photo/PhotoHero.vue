@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Camera, Calendar, Video, Heart } from 'lucide-vue-next'
+import { Camera, Calendar, Video, Heart, Tag } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
@@ -9,12 +9,18 @@ defineProps<{
   thisMonth: number
   videoCount: number
   favoriteCount: number
+  tags: string[]
+  activeTag: string
+}>()
+
+const emit = defineEmits<{
+  tagClick: [tag: string]
 }>()
 </script>
 
 <template>
   <div class="photo-hero">
-    <div class="hero-content">
+    <div class="hero-left">
       <div class="hero-badge">
         <Camera :size="14" />
         <span>{{ t('photos.hero.badge') }}</span>
@@ -22,39 +28,40 @@ defineProps<{
       <div class="hero-big">{{ total }} <small>{{ t('photos.hero.photosUnit') }}</small></div>
       <div class="hero-tiles">
         <div class="tile">
-          <span class="tile-label">{{ t('photos.hero.total') }}</span>
-          <span class="tile-val">{{ total }}</span>
-        </div>
-        <div class="tile">
+          <Calendar :size="14" class="tile-icon" />
           <span class="tile-label">{{ t('photos.hero.thisMonth') }}</span>
           <span class="tile-val">{{ thisMonth }}</span>
         </div>
         <div class="tile">
+          <Video :size="14" class="tile-icon" />
           <span class="tile-label">{{ t('photos.hero.videos') }}</span>
           <span class="tile-val">{{ videoCount }}</span>
         </div>
         <div class="tile">
+          <Heart :size="14" class="tile-icon" />
           <span class="tile-label">{{ t('photos.hero.favorites') }}</span>
           <span class="tile-val">{{ favoriteCount }}</span>
         </div>
       </div>
     </div>
-    <div class="hero-icons">
-      <div class="icon-item">
-        <Camera :size="20" />
-        <span>{{ total }}</span>
+    <div v-if="tags.length > 0" class="hero-tags">
+      <div class="tags-header">
+        <Tag :size="12" />
+        <span>{{ t('photos.tag.all') }}</span>
       </div>
-      <div class="icon-item">
-        <Calendar :size="20" />
-        <span>{{ thisMonth }}</span>
-      </div>
-      <div class="icon-item">
-        <Video :size="20" />
-        <span>{{ videoCount }}</span>
-      </div>
-      <div class="icon-item">
-        <Heart :size="20" />
-        <span>{{ favoriteCount }}</span>
+      <div class="tags-list">
+        <button
+          class="tag-chip"
+          :class="{ active: activeTag === '' }"
+          @click="emit('tagClick', '')"
+        >{{ t('photos.filter.all') }}</button>
+        <button
+          v-for="tag in tags"
+          :key="tag"
+          class="tag-chip"
+          :class="{ active: activeTag === tag }"
+          @click="emit('tagClick', tag)"
+        >{{ tag }}</button>
       </div>
     </div>
   </div>
@@ -65,7 +72,7 @@ defineProps<{
   display: flex;
   gap: 16px;
   padding: 20px;
-  border-radius: 16px;
+  border-radius: var(--sketch-radius);
   border: 1.5px solid var(--color-primary-border);
   background: var(--color-bg-warm);
   position: relative;
@@ -92,7 +99,7 @@ defineProps<{
   }
 }
 
-.hero-content {
+.hero-left {
   flex: 1;
   min-width: 0;
   display: flex;
@@ -131,24 +138,29 @@ defineProps<{
 
 .hero-tiles {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 6px;
   margin-top: 4px;
 }
 
 @media (max-width: 768px) {
-  .hero-tiles { grid-template-columns: repeat(2, 1fr); }
+  .hero-tiles { grid-template-columns: repeat(3, 1fr); }
 }
 
 .tile {
   padding: 8px 10px;
-  border-radius: 10px;
+  border-radius: var(--sketch-radius-sm);
   border: 1px solid var(--color-border);
   background: var(--color-bg-elevated);
   backdrop-filter: blur(4px);
   display: flex;
   flex-direction: column;
   gap: 2px;
+}
+
+.tile-icon {
+  color: var(--color-text-tertiary);
+  margin-bottom: 2px;
 }
 
 .tile-label {
@@ -166,33 +178,67 @@ defineProps<{
   font-family: var(--font-handwrite);
 }
 
-.hero-icons {
-  flex: 0 0 40%;
-  min-width: 200px;
+/* Tags Section */
+.hero-tags {
+  flex: 0 0 auto;
+  min-width: 180px;
+  max-width: 240px;
   display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
+  flex-direction: column;
+  gap: 8px;
   padding: 12px;
-  border-radius: 12px;
+  border-radius: var(--sketch-radius-sm);
   border: 1px solid var(--color-border);
   background: var(--color-bg-elevated);
   backdrop-filter: blur(4px);
-  align-items: center;
-  justify-content: center;
 }
 
 @media (max-width: 768px) {
-  .hero-icons { flex: none; min-width: 0; }
+  .hero-tags {
+    max-width: none;
+    min-width: auto;
+  }
 }
 
-.icon-item {
+.tags-header {
   display: flex;
-  flex-direction: column;
   align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.tags-list {
+  display: flex;
+  flex-wrap: wrap;
   gap: 4px;
-  color: var(--color-primary);
-  font-size: 12px;
+}
+
+.tag-chip {
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+  font-size: 11px;
   font-weight: 600;
   font-family: var(--font-handwrite);
+  color: var(--color-text-secondary);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-bounce);
+  min-height: auto;
+}
+
+.tag-chip:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.tag-chip.active {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: white;
 }
 </style>

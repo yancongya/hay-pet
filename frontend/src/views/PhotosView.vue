@@ -109,6 +109,9 @@ onUnmounted(() => {
       :this-month="photosStore.thisMonthCount"
       :video-count="videoCount"
       :favorite-count="favoriteCount"
+      :tags="photosStore.allTags"
+      :active-tag="photosStore.filterTag"
+      @tag-click="handleTagClick"
     />
 
     <div class="filter-bar">
