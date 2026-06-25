@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import { Scale, DollarSign, ClipboardList, ChevronLeft, ChevronRight, Filter, TrendingUp, TrendingDown } from 'lucide-vue-next'
+import { Scale, DollarSign, ClipboardList, ChevronLeft, ChevronRight, TrendingUp, TrendingDown } from 'lucide-vue-next'
 import { useWeightStore } from '@/stores/weight'
 import { useExpensesStore } from '@/stores/expenses'
 import { useEventsStore } from '@/stores/events'
@@ -15,12 +15,11 @@ const expensesStore = useExpensesStore()
 const eventsStore = useEventsStore()
 
 // === Filters ===
-const selectedType = ref<'all' | 'weight' | 'expense' | 'event'>('all')
+const selectedType = ref<'weight' | 'expense' | 'event'>('weight')
 const timeScope = ref<'month' | 'year' | 'all'>('month')
 const currentYear = ref(new Date().getFullYear())
 
 const typeTabs = [
-  { key: 'all' as const, label: '全部', icon: Filter },
   { key: 'weight' as const, label: '体重', icon: Scale },
   { key: 'expense' as const, label: '花费', icon: DollarSign },
   { key: 'event' as const, label: '事件', icon: ClipboardList },
@@ -146,28 +145,28 @@ const yearHeatmapData = computed(() => {
 
 <template>
   <div class="insights">
-    <!-- Type Filter -->
-    <div class="type-filter">
-      <button v-for="tab in typeTabs" :key="tab.key" class="tf-tab" :class="{ active: selectedType === tab.key }" @click="selectedType = tab.key">
-        <component :is="tab.icon" :size="14" :stroke-width="2" />
-        <span>{{ tab.label }}</span>
-      </button>
-    </div>
-
-    <!-- Scope Navigator -->
-    <div class="scope-nav">
-      <button class="scope-arrow" @click="prevPeriod"><ChevronLeft :size="16" /></button>
-      <span class="scope-label">{{ periodLabel }}</span>
-      <button class="scope-arrow" @click="nextPeriod"><ChevronRight :size="16" /></button>
-      <div class="scope-tabs">
-        <button class="st" :class="{ active: timeScope === 'month' }" @click="timeScope = 'month'">月</button>
-        <button class="st" :class="{ active: timeScope === 'year' }" @click="timeScope = 'year'">年</button>
-        <button class="st" :class="{ active: timeScope === 'all' }" @click="timeScope = 'all'; goToCurrent()">全部</button>
+    <!-- Filter Bar: Type + Time -->
+    <div class="filter-bar">
+      <div class="type-filter">
+        <button v-for="tab in typeTabs" :key="tab.key" class="tf-tab" :class="{ active: selectedType === tab.key }" @click="selectedType = tab.key">
+          <component :is="tab.icon" :size="14" :stroke-width="2" />
+          <span>{{ tab.label }}</span>
+        </button>
+      </div>
+      <div class="scope-nav">
+        <button class="scope-arrow" @click="prevPeriod"><ChevronLeft :size="14" /></button>
+        <span class="scope-label">{{ periodLabel }}</span>
+        <button class="scope-arrow" @click="nextPeriod"><ChevronRight :size="14" /></button>
+        <div class="scope-tabs">
+          <button class="st" :class="{ active: timeScope === 'month' }" @click="timeScope = 'month'">月</button>
+          <button class="st" :class="{ active: timeScope === 'year' }" @click="timeScope = 'year'">年</button>
+          <button class="st" :class="{ active: timeScope === 'all' }" @click="timeScope = 'all'; goToCurrent()">全部</button>
+        </div>
       </div>
     </div>
 
     <!-- ======== WEIGHT VIEW ======== -->
-    <template v-if="selectedType === 'weight' || selectedType === 'all'">
+    <template v-if="selectedType === 'weight'">
       <!-- Hero: Weight -->
       <div class="hero-card">
         <div class="hero-left">
@@ -234,7 +233,7 @@ const yearHeatmapData = computed(() => {
     </template>
 
     <!-- ======== DIVIDER ======== -->
-    <template v-if="selectedType !== 'all' || filteredWeights.length + filteredExpenses.length + filteredEvents.length > 0">
+    <template v-if="filteredWeights.length + filteredExpenses.length + filteredEvents.length > 0">
       <div class="divider"><span class="divider-line" /><span class="divider-text">分析</span><span class="divider-line" /></div>
     </template>
 
@@ -287,7 +286,7 @@ const yearHeatmapData = computed(() => {
     </template>
 
     <!-- ======== HEATMAP + MONTHLY TREND ======== -->
-    <template v-if="selectedType !== 'all'">
+    <template>
       <div class="grid-pair">
         <!-- Heatmap -->
         <div class="card">
@@ -308,21 +307,6 @@ const yearHeatmapData = computed(() => {
       </div>
     </template>
 
-    <!-- ======== ALL VIEW: Everything ======== -->
-    <template v-if="selectedType === 'all'">
-      <div class="grid-pair" v-if="categoryRanking.length > 0">
-        <div class="card">
-          <div class="card-head"><span class="card-title">花费分类</span><span class="card-meta">共 ¥{{ expenseTotal.toLocaleString() }}</span></div>
-          <div class="card-body"><PieChart :data="pieData" :height="220" /></div>
-        </div>
-        <div class="card">
-          <div class="card-head"><span class="card-title">事件分布</span><span class="card-meta">共 {{ filteredEvents.length }} 次</span></div>
-          <div class="card-body"><PieChart :data="eventPieData" :height="220" /></div>
-        </div>
-      </div>
-      <MonthlyTrend :data="monthlyTrendData" v-if="monthlyTrendData.length > 0" />
-    </template>
-
     <!-- Empty state -->
     <div v-if="filteredWeights.length === 0 && filteredExpenses.length === 0 && filteredEvents.length === 0" class="empty">
       <p>当前时间段暂无数据</p>
@@ -338,6 +322,14 @@ const yearHeatmapData = computed(() => {
 }
 
 /* Type Filter */
+.filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
 .type-filter {
   display: flex;
   gap: 2px;
@@ -345,8 +337,6 @@ const yearHeatmapData = computed(() => {
   background: var(--color-bg);
   border-radius: 12px;
   border: 1.5px solid var(--color-border);
-  width: fit-content;
-  align-self: center;
 }
 .tf-tab {
   display: flex;

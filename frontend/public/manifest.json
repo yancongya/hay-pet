@@ -1,0 +1,13 @@
+{
+  "name": "Hay!Pet",
+  "short_name": "Hay!Pet",
+  "description": "宠物成长记录与智能分析平台",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#faf9f7",
+  "theme_color": "#ff8c42",
+  "icons": [
+    { "src": "/favicon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/favicon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 64" width="200" height="64">
+  <defs>
+    <linearGradient id="logo-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffa366"/>
+      <stop offset="100%" stop-color="#ff6b35"/>
+    </linearGradient>
+  </defs>
+  <!-- 爪印图标 -->
+  <circle cx="28" cy="32" r="24" fill="url(#logo-grad)"/>
+  <ellipse cx="28" cy="37" rx="9" ry="8" fill="white" opacity="0.95"/>
+  <ellipse cx="18" cy="25" rx="4.5" ry="5.5" fill="white" opacity="0.95" transform="rotate(-15 18 25)"/>
+  <ellipse cx="38" cy="25" rx="4.5" ry="5.5" fill="white" opacity="0.95" transform="rotate(15 38 25)"/>
+  <ellipse cx="21" cy="32" rx="3.5" ry="4.5" fill="white" opacity="0.95" transform="rotate(-5 21 32)"/>
+  <ellipse cx="35" cy="32" rx="3.5" ry="4.5" fill="white" opacity="0.95" transform="rotate(5 35 32)"/>
+  <!-- 文字 -->
+  <text x="62" y="42" font-family="'Nunito', 'PingFang SC', sans-serif" font-size="32" font-weight="800" fill="#2d3436">
+    Hay<tspan fill="#ff8c42">!</tspan>Pet
+  </text>
+</svg>
