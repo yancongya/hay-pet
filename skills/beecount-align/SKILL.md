@@ -1,9 +1,9 @@
 ---
 name: beecount-align
-description: 强制对齐 BeeCount 参考实现。任何后端/前端开发前必须先查阅 BeeCount 对应代码。触发关键词:"参考 BeeCount"、"对齐实现"、"复刻功能"。
+description: 强制对齐 BeeCount 参考实现。任何后端/前端/MCP/测试开发前必须先查阅 BeeCount 对应代码。触发关键词:"参考 BeeCount"、"对齐实现"、"复刻功能"、"开发功能"。
 ---
 
-# BeeCount 对齐规范
+# BeeCount 对齐规范 (强制)
 
 ## 核心原则
 
@@ -11,52 +11,46 @@ description: 强制对齐 BeeCount 参考实现。任何后端/前端开发前�
 
 ## 检查清单
 
-### 后端开发前
+### 1. 后端开发
 
-1. **查找对应代码**
-   ```
-   reference/BeeCount-Cloud/src/       # Python 后端
-   reference/BeeCount-Cloud/src/mcp/   # MCP 实现
-   reference/BeeCount-Cloud/src/routers/ # API 路由
-   ```
+```
+reference/BeeCount-Cloud/src/
+├── routers/          # API 路由 → 对齐路径和响应格式
+├── models.py         # 数据模型 → 对齐字段命名
+├── services/         # 业务逻辑 → 对齐实现模式
+├── security.py       # 认证机制 → 对齐 JWT + PAT
+├── mcp/              # MCP 实现 → 对齐工具命名和架构
+└── tests/            # 测试 → 参考测试模式
+```
 
-2. **必须阅读的文件**
-   - 对应的 router/service 文件
-   - models.py 中的模型定义
-   - 相关的 test 文件
+### 2. 前端开发
 
-3. **对齐项**
-   - API 路径命名
-   - 请求/响应格式
-   - 错误处理方式
-   - 认证机制
+```
+reference/BeeCount-Cloud/frontend/
+├── packages/web-features/src/components/  # 组件 → 对齐结构
+├── apps/web/src/pages/                    # 页面 → 对齐布局
+├── packages/ui/src/ui/                    # 基础 UI → 对齐样式
+├── packages/web-features/src/features/    # 功能模块 → 对齐交互
+└── packages/web-features/src/lib/         # 工具函数 → 对齐实现
+```
 
-### 前端开发前
+### 3. MCP 开发
 
-1. **查找对应组件**
-   ```
-   reference/BeeCount-Cloud/frontend/packages/web-features/src/  # Web 组件
-   reference/BeeCount-Cloud/frontend/apps/web/src/pages/         # 页面
-   ```
+```
+reference/BeeCount-Cloud/src/mcp/
+├── server.py         # MCP 服务器 → 对齐架构
+├── auth.py           # PAT 认证 → 对齐中间件
+├── tools/            # 工具实现 → 对齐命名和功能
+└── models/           # 模型 → 对齐 PAT + 日志
+```
 
-2. **必须阅读的文件**
-   - 对应的组件文件
-   - 相关的 store/context
-   - 样式文件
+### 4. 测试开发
 
-3. **对齐项**
-   - 组件结构
-   - 状态管理方式
-   - 样式规范
-   - 交互模式
-
-## 禁止行为
-
-- ❌ 不看 BeeCount 就开始写代码
-- ❌ 自创 API 路径命名
-- ❌ 自创组件结构
-- ❌ 忽略 BeeCount 的错误处理模式
-- ❌ 忽略 BeeCount 的认证机制
+```
+reference/BeeCount-Cloud/tests/
+├── test_*.py         # 单元测试 → 对齐测试模式
+└── conftest.py       # 测试配置 → 对齐 fixtures
+```
 
 ## 强制流程
 
@@ -69,30 +63,37 @@ description: 强制对齐 BeeCount 参考实现。任何后端/前端开发前�
    ↓
 4. 在 Hay!Pet 中复刻（适配技术栈）
    ↓
-5. 验证对齐度
+5. 运行 check 验证
 ```
 
-## 示例
+## 搜索命令
 
-### 错误做法
-```
-用户: "添加宠物体重记录 API"
-我: 直接写一个 /api/v1/weights 端点
-```
-
-### 正确做法
-```
-用户: "添加宠物体重记录 API"
-我: 
-1. 查找 reference/BeeCount-Cloud/src/routers/ 中的体重相关实现
-2. 阅读 API 路径、请求格式、响应格式
-3. 在 Hay!Pet 中复刻相同模式
-```
-
-## 检查命令
-
-开发前运行：
 ```bash
-# 查找 BeeCount 中的对应实现
-find reference/BeeCount-Cloud -name "*.py" | xargs grep -l "关键词"
+# 后端搜索
+find reference/BeeCount-Cloud/src -name "*.py" | xargs grep -l "关键词"
+
+# 前端搜索
+find reference/BeeCount-Cloud/frontend -name "*.ts" -o -name "*.tsx" | xargs grep -l "关键词"
+
+# MCP 搜索
+grep -r "关键词" reference/BeeCount-Cloud/src/mcp/
 ```
+
+## 禁止行为
+
+- ❌ 不看 BeeCount 就开始写代码
+- ❌ 自创 API 路径命名
+- ❌ 自创组件结构
+- ❌ 自创认证机制
+- ❌ 自创 MCP 工具命名
+- ❌ 忽略 BeeCount 的错误处理模式
+- ❌ 忽略 BeeCount 的测试模式
+
+## 对齐验证
+
+开发完成后检查：
+1. API 路径是否与 BeeCount 一致
+2. 请求/响应格式是否与 BeeCount 一致
+3. 组件结构是否与 BeeCount 一致
+4. 错误处理是否与 BeeCount 一致
+5. 测试覆盖是否与 BeeCount 一致

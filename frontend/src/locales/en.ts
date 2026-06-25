@@ -187,8 +187,8 @@ export default {
 
   settings: {
     title: 'Settings', subtitle: 'Manage app and pet info',
-    event: { changedSetting: 'Changed setting: {field}' },
-    field: { weightUnit: 'Weight Unit', dateFormat: 'Date Format', mediaSettings: 'Media Settings', avatar: 'Avatar', video: 'Video' },
+      event: { changedSetting: 'Changed: {field}' },
+    field: { weightUnit: 'Weight Unit', dateFormat: 'Date Format', mediaSettings: 'Media', avatar: 'Avatar', video: 'Video' },
     value: { updated: 'Updated' },
     section: {
       general: 'General', media: 'Media', petManagement: 'Pets',
@@ -199,11 +199,11 @@ export default {
     media: {
       description: 'Upload limits for avatars, covers, photos, and videos',
       maxAvatarSize: 'Max Avatar Size (MB)', maxCoverSize: 'Max Cover Size (MB)',
-      maxRecordPhotoSize: 'Max Record Photo Size (MB)', maxAlbumSize: 'Max Album Size (MB)',
+      maxRecordPhotoSize: 'Record Photo Max (MB)', maxAlbumSize: 'Album Max (MB)',
       maxVideoSize: 'Max Video Size (MB)', allowVideo: 'Allow Video Upload',
       hint: {
-        photo: 'Avatar/Cover/Record photo: Default max 5MB',
-        video: 'Video: Default max 50MB, supports MP4/WebM formats',
+        photo: 'Avatar/Cover/Photo: Default max 5MB',
+        video: 'Video: Default max 50MB',
       },
     },
     theme: { light: 'Light', dark: 'Dark', system: 'System' },
@@ -228,7 +228,7 @@ export default {
       testText: 'Test Text',
       testVision: 'Test Vision',
       noKey: 'Not configured',
-      deleteProviderConfirm: 'Delete this provider?',
+      deleteProviderConfirm: 'Delete provider?',
       textLabel: 'Text',
       visionLabel: 'Vision',
     },
@@ -240,10 +240,10 @@ export default {
       selectPets: 'Select Pets to Export', selectPetWarning: 'Select at least one pet',
       import: 'Import Data', importDesc: 'Import pet data and settings',
       importBtn: 'Import', importSuccess: 'Data imported successfully', importError: 'Import issue - wrong file format',
-      importConfirm: 'Confirm Import', importWarning: 'Import will overwrite current settings. Continue?',
+      importConfirm: 'Confirm Import', importWarning: 'Import overwrites current settings. Continue?',
       clear: 'Clear Data', clearDesc: "Clear all local data. It can't be recovered.",
       clearBtn: 'Clear', clearSuccess: 'Data cleared',
-      clearConfirm: 'Confirm Clear', clearWarning: "Clear all data? It can't be recovered!",
+      clearConfirm: 'Confirm Clear', clearWarning: "Clear everything? It can't be undone!",
     },
   },
 
@@ -264,7 +264,7 @@ export default {
     field: { dateTime: 'Date & Time', notes: 'Notes', images: 'Images', name: 'Name', icon: 'Icon', recurrence: 'Recurrence', interval: 'Interval', reminderTime: 'Reminder', taskDescription: 'Task Description' },
     placeholder: { optional: 'Optional', enterName: 'Enter name', selectRecurrence: 'Select recurrence', intervalPlaceholder: 'Every N', reminderPlaceholder: 'Select reminder time' },
     hint: {
-      recordWeight: 'Record current pet weight', enterAmount: 'Enter amount',
+      recordWeight: 'Record pet weight', enterAmount: 'Amount',
       limits: 'Max {max} files, images {photoSize} MB, videos {videoSize} MB',
     },
     unit: { kilogram: 'Kilogram', gram: 'Gram' },
@@ -326,7 +326,7 @@ export default {
     placeholder: {
       name: 'Pet name', selectType: 'Pet type', enterType: 'Enter pet type',
       selectSpecies: 'Breed', enterSpecies: 'Enter breed, e.g. British Shorthair',
-      selectBirthDate: 'Select birthday', notes: 'Record any special info',
+      selectBirthDate: 'Select birthday', notes: 'Any special info',
     },
     action: { preset: 'Choose Preset', custom: 'Custom' },
     warning: { nameRequired: 'Enter a pet name' },

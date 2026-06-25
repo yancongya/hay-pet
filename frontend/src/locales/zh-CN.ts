@@ -187,8 +187,8 @@ export default {
 
   settings: {
     title: '设置', subtitle: '管理应用和宠物信息',
-    event: { changedSetting: '修改了系统设置: {field}' },
-    field: { weightUnit: '体重单位', dateFormat: '日期格式', mediaSettings: '媒体设置', avatar: '头像', video: '视频' },
+      event: { changedSetting: '修改了: {field}' },
+    field: { weightUnit: '体重单位', dateFormat: '日期格式', mediaSettings: '媒体', avatar: '头像', video: '视频' },
     value: { updated: '已更新' },
     section: {
       general: '通用', media: '媒体', petManagement: '宠物管理',
@@ -199,11 +199,11 @@ export default {
     media: {
       description: '配置头像、封面、照片和视频的上传限制',
       maxAvatarSize: '头像最大体积 (MB)', maxCoverSize: '封面最大体积 (MB)',
-      maxRecordPhotoSize: '记录照片最大体积 (MB)', maxAlbumSize: '相册最大体积 (MB)',
+      maxRecordPhotoSize: '记录照片最大 (MB)', maxAlbumSize: '相册最大 (MB)',
       maxVideoSize: '视频最大体积 (MB)', allowVideo: '允许上传视频',
       hint: {
-        photo: '头像/封面/记录照片：默认最大 5MB',
-        video: '视频：默认最大 50MB，支持 MP4/WebM 格式',
+        photo: '头像/封面/照片：默认最大 5MB',
+        video: '视频：默认最大 50MB',
       },
     },
     theme: { light: '浅色', dark: '深色', system: '跟随系统' },
@@ -228,7 +228,7 @@ export default {
       testText: '测试文本',
       testVision: '测试视觉',
       noKey: '未配置',
-      deleteProviderConfirm: '确定要删除此服务商吗？',
+      deleteProviderConfirm: '删除这个服务商？',
       textLabel: '文本',
       visionLabel: '视觉',
     },
@@ -240,10 +240,10 @@ export default {
       selectPets: '选择要导出的宠物', selectPetWarning: '至少选择一只宠物',
       import: '导入数据', importDesc: '从文件导入宠物数据和设置',
       importBtn: '导入', importSuccess: '数据导入成功', importError: '导入遇到一点小问题，文件格式不对',
-      importConfirm: '确认导入', importWarning: '导入将覆盖当前设置，是否继续？',
+      importConfirm: '确认导入', importWarning: '导入会覆盖当前设置，继续吗？',
       clear: '清除数据', clearDesc: '清除所有本地数据，清除后就找不回来了',
       clearBtn: '清除', clearSuccess: '数据已清除',
-      clearConfirm: '确认清除', clearWarning: '确定要清除所有数据吗？清除后就找不回来了',
+      clearConfirm: '确认清除', clearWarning: '清除所有数据？清除后就找不回来了',
     },
   },
 
@@ -264,7 +264,7 @@ export default {
     field: { dateTime: '日期时间', notes: '备注', images: '图片', name: '名称', icon: '图标', recurrence: '循环频率', interval: '间隔', reminderTime: '提醒时间', taskDescription: '任务描述' },
     placeholder: { optional: '可选', enterName: '输入名称', selectRecurrence: '选择循环频率', intervalPlaceholder: '每 N 次', reminderPlaceholder: '选择提醒时间' },
     hint: {
-      recordWeight: '记录当前宠物体重', enterAmount: '输入金额',
+      recordWeight: '记录宠物体重', enterAmount: '输入金额',
       limits: '最多 {max} 个，图片 {photoSize} MB，视频 {videoSize} MB',
     },
     unit: { kilogram: '千克', gram: '克' },
@@ -326,7 +326,7 @@ export default {
     placeholder: {
       name: '输入宠物名称', selectType: '选择宠物类型', enterType: '输入宠物类型',
       selectSpecies: '选择品种', enterSpecies: '输入品种，如：英短蓝猫',
-      selectBirthDate: '选择出生日期', notes: '可以记录一些特殊信息',
+      selectBirthDate: '选择出生日期', notes: '记录一些特殊信息',
     },
     action: { preset: '选择预设', custom: '自定义' },
     warning: { nameRequired: '输入宠物名称' },
