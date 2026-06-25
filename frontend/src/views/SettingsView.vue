@@ -434,12 +434,12 @@ function handleClearData() {
             <div v-if="aiStore.getTestState(provider.id, 'text').result" class="test-result" :class="aiStore.getTestState(provider.id, 'text').result?.success ? 'success' : 'error'">
               <CheckCircle v-if="aiStore.getTestState(provider.id, 'text').result?.success" :size="12" />
               <XCircle v-else :size="12" />
-              <span>Text: {{ aiStore.getTestState(provider.id, 'text').result?.message }}</span>
+              <span>{{ t('settings.ai.textLabel') }}: {{ aiStore.getTestState(provider.id, 'text').result?.message }}</span>
             </div>
             <div v-if="aiStore.getTestState(provider.id, 'vision').result" class="test-result" :class="aiStore.getTestState(provider.id, 'vision').result?.success ? 'success' : 'error'">
               <CheckCircle v-if="aiStore.getTestState(provider.id, 'vision').result?.success" :size="12" />
               <XCircle v-else :size="12" />
-              <span>Vision: {{ aiStore.getTestState(provider.id, 'vision').result?.message }}</span>
+              <span>{{ t('settings.ai.visionLabel') }}: {{ aiStore.getTestState(provider.id, 'vision').result?.message }}</span>
             </div>
           </div>
 
@@ -890,7 +890,7 @@ function handleClearData() {
 }
 
 .data-action-item.danger {
-  border-color: var(--color-error-border);
+  border-color: var(--color-error);
   background: var(--color-error-bg);
 }
 

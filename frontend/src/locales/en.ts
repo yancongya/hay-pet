@@ -229,6 +229,8 @@ export default {
       testVision: 'Test Vision',
       noKey: 'Not configured',
       deleteProviderConfirm: 'Delete this provider?',
+      textLabel: 'Text',
+      visionLabel: 'Vision',
     },
 
     // Data Management

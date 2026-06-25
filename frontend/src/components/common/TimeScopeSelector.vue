@@ -159,7 +159,7 @@ function setScope(scope: TimeScope) {
 
 .scope-tab.active {
   background: var(--color-primary);
-  color: white;
+  color: var(--color-bg-elevated);
 }
 
 /* 响应式 */

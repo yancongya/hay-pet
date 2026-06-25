@@ -23,6 +23,7 @@ import {
   Eye,
   EyeOff,
 } from 'lucide-vue-next'
+import { useSettingsStore } from '@/stores/settings'
 import RecordList from '@/components/common/RecordList.vue'
 import RecordRow from '@/components/common/RecordRow.vue'
 import TimeScopeSelector from '@/components/common/TimeScopeSelector.vue'
@@ -30,7 +31,8 @@ import { useRecordForm } from '@/composables/useRecordForm'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { Modal, message } from 'ant-design-vue'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const settingsStore = useSettingsStore()
 const route = useRoute()
 const petStore = usePetStore()
 const weightStore = useWeightStore()
@@ -42,6 +44,17 @@ const { isOpen: formOpen, editRecord, editType, defaultType: formDefaultType, op
 
 // 类型筛选 - 从路由 query 初始化
 const selectedType = ref<string | null>((route.query.type as string) || null)
+
+// 日期格式化
+function formatDate(dateStr: string): string {
+  const d = new Date(dateStr + 'T00:00:00')
+  return d.toLocaleDateString(locale.value === 'en' ? 'en-US' : 'zh-CN', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    weekday: 'long',
+  })
+}
 
 // 搜索
 const searchQuery = ref('')
@@ -130,7 +143,7 @@ function goToCurrentMonth() {
 // 计算当前月份显示文本
 const currentMonthLabel = computed(() => {
   const d = selectedMonth.value
-  return d.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long' })
+  return d.toLocaleDateString(locale.value === 'en' ? 'en-US' : 'zh-CN', { year: 'numeric', month: 'long' })
 })
 
 // 计算当前月份的日期范围
@@ -258,11 +271,11 @@ const allRecords = computed<UnifiedRecord[]>(() => {
       id: w.id,
       type: 'weight',
       date: w.date,
-      title: `${t('details.record.weightPrefix')} ${w.weight} kg`,
+      title: `${t('details.record.weightPrefix')} ${w.weight} ${settingsStore.weightUnit}`,
       subtitle: w.notes || '',
-      value: `${w.weight} kg`,
+      value: `${w.weight} ${settingsStore.weightUnit}`,
       icon: Scale,
-      iconColor: '#10b981',
+      iconColor: 'var(--color-category-weight)',
       raw: w,
       images: w.images || [],
     })
@@ -276,9 +289,9 @@ const allRecords = computed<UnifiedRecord[]>(() => {
       date: e.date,
       title: e.description || getCategoryLabel(e.category),
       subtitle: getCategoryLabel(e.category),
-      value: `¥${e.amount}`,
+      value: `${locale.value === 'en' ? '$' : '¥'}${e.amount}`,
       icon: DollarSign,
-      iconColor: '#8b5cf6',
+      iconColor: 'var(--color-category-expense)',
       raw: e,
       images: e.images || [],
     })
@@ -296,7 +309,7 @@ const allRecords = computed<UnifiedRecord[]>(() => {
       subtitle: getEventLabel(e.record_type),
       value: '',
       icon: ClipboardList,
-      iconColor: e.event_category === 'system' ? '#636e72' : '#3b82f6',
+      iconColor: e.event_category === 'system' ? 'var(--color-text-secondary)' : 'var(--color-category-event)',
       raw: e,
       images: e.images || [],
     })
@@ -389,21 +402,21 @@ const stats = computed(() => {
       icon: Scale,
       label: t('details.stats.weight'),
       value: weightCount,
-      color: '#10b981',
+      color: 'var(--color-category-weight)',
     },
     {
       type: 'expense',
       icon: DollarSign,
       label: t('details.stats.expenses'),
       value: expenseCount,
-      color: '#8b5cf6',
+      color: 'var(--color-category-expense)',
     },
     {
       type: 'event',
       icon: ClipboardList,
       label: t('details.stats.events'),
       value: eventCount,
-      color: '#3b82f6',
+      color: 'var(--color-category-event)',
     },
   ]
 })
@@ -498,7 +511,7 @@ const stats = computed(() => {
       <div v-for="group in groupedRecords" :key="group.date" class="record-group">
         <div class="group-date">
           <Calendar :size="14" />
-          {{ group.date }}
+          {{ formatDate(group.date) }}
         </div>
         <RecordList>
           <RecordRow
@@ -730,7 +743,7 @@ const stats = computed(() => {
   gap: 6px;
   font-size: 13px;
   font-weight: 700;
-  color: var(--color-text-secondary, #636e72);
+  color: var(--color-text-secondary);
   padding: 0 4px;
 }
 
@@ -749,7 +762,7 @@ const stats = computed(() => {
 }
 
 .empty-icon {
-  color: var(--color-text-tertiary, #b2bec3);
+  color: var(--color-text-tertiary);
 }
 
 @keyframes float {
@@ -760,13 +773,13 @@ const stats = computed(() => {
 .empty-text {
   font-size: 18px;
   font-weight: 700;
-  color: var(--color-text, #2d3436);
+  color: var(--color-text);
   margin: 0 0 8px 0;
 }
 
 .empty-hint {
   font-size: 14px;
-  color: var(--color-text-tertiary, #b2bec3);
+  color: var(--color-text-tertiary);
   margin: 0;
 }
 
@@ -898,7 +911,7 @@ const stats = computed(() => {
   font-size: 12px;
   color: var(--color-text-tertiary);
 }
-.task-meta .overdue { color: var(--color-error, #ef4444); font-weight: 600; }
+.task-meta .overdue { color: var(--color-error); font-weight: 600; }
 .task-meta .today { color: var(--color-primary); font-weight: 600; }
 .checkin-btn {
   display: flex;
@@ -922,7 +935,7 @@ const stats = computed(() => {
   transform: translateY(-1px);
 }
 .checkin-btn.overdue {
-  background: var(--color-error, #ef4444);
-  border-color: var(--color-error, #ef4444);
+  background: var(--color-error);
+  border-color: var(--color-error);
 }
 </style>

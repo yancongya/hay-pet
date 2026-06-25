@@ -229,6 +229,8 @@ export default {
       testVision: '测试视觉',
       noKey: '未配置',
       deleteProviderConfirm: '确定要删除此服务商吗？',
+      textLabel: '文本',
+      visionLabel: '视觉',
     },
 
     // 数据管理

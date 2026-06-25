@@ -92,7 +92,7 @@ function formatMonth(month: string): string {
 .date-chip.active {
   background: var(--color-primary);
   border-color: var(--color-primary);
-  color: white;
+  color: var(--color-bg-elevated);
 }
 
 .month-label {

@@ -184,7 +184,7 @@ const emit = defineEmits<{
   border-radius: 6px;
   font-size: 12px;
   font-weight: 600;
-  color: white;
+  color: var(--color-bg-elevated);
   background: var(--color-primary);
   border: none;
   cursor: pointer;
@@ -282,11 +282,11 @@ const emit = defineEmits<{
 .tag-chip.active {
   background: var(--color-primary);
   border-color: var(--color-primary);
-  color: white;
+  color: var(--color-bg-elevated);
 }
 
 .tag-chip.active .tag-dot {
-  background: white;
+  background: var(--color-bg-elevated);
   opacity: 0.8;
 }
 

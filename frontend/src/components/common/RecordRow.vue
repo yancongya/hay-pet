@@ -47,7 +47,7 @@ function isVideo(url: string): boolean {
 
 <template>
   <div class="record-row al-icon-wrapper">
-    <div class="record-icon" :style="{ background: iconColor + '15' }">
+    <div class="record-icon" :style="{ '--icon-color': iconColor } as any">
       <component v-if="icon" :is="icon" :size="18" :stroke-width="2" class="icon-component" :style="{ color: iconColor }" />
     </div>
 
@@ -134,6 +134,7 @@ function isVideo(url: string): boolean {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  background: color-mix(in srgb, var(--icon-color, var(--color-primary)) 15%, transparent);
   transition: transform var(--duration-fast) var(--ease-bounce);
 }
 

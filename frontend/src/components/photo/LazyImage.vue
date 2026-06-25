@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
+import { ImageOff } from 'lucide-vue-next'
 
 const props = withDefaults(defineProps<{
   src: string
@@ -81,7 +82,7 @@ onBeforeUnmount(() => {
 
     <!-- Error fallback -->
     <div v-if="hasError" class="lazy-error">
-      <span class="lazy-error-icon">📷</span>
+      <ImageOff :size="32" class="lazy-error-icon" />
     </div>
 
     <!-- Image -->
@@ -149,7 +150,6 @@ onBeforeUnmount(() => {
 }
 
 .lazy-error-icon {
-  font-size: 24px;
   opacity: 0.4;
 }
 

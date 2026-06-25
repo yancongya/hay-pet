@@ -415,7 +415,7 @@ watch(() => props.visible, (val) => {
   border-radius: var(--sketch-radius-sm);
   border: 1.5px solid var(--color-primary);
   background: var(--color-primary);
-  color: white;
+  color: var(--color-bg-elevated);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -482,7 +482,7 @@ watch(() => props.visible, (val) => {
 
 .tag-item:hover {
   transform: translateY(-1px);
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  box-shadow: var(--sketch-shadow);
 }
 
 .tag-item.selected {
@@ -530,7 +530,7 @@ watch(() => props.visible, (val) => {
   width: 12px;
   height: 12px;
   border-radius: var(--radius-full);
-  border: 1px solid rgba(0, 0, 0, 0.1);
+  border: 1px solid var(--color-border);
 }
 
 /* 颜色选择器 */
@@ -598,11 +598,11 @@ watch(() => props.visible, (val) => {
 
 .color-swatch.active {
   border-color: var(--color-text);
-  box-shadow: 0 0 0 2px white;
+  box-shadow: 0 0 0 2px var(--color-bg-elevated);
 }
 
 .check-icon {
-  color: white;
+  color: var(--color-bg-elevated);
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.3));
 }
 

@@ -59,7 +59,7 @@ function handleDownload() {
   if (currentPhoto.value) {
     const a = document.createElement('a')
     a.href = currentPhoto.value.url
-    a.download = currentPhoto.value.name || 'photo'
+    a.download = currentPhoto.value.name || 'download'
     a.click()
   }
 }
