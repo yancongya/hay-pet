@@ -131,34 +131,58 @@ export const MOCK_EVENTS: Record<string, Array<{
   next_due_date?: string
   notes?: string
   images?: string[]
+  event_category?: 'normal' | 'system' | 'checkin_task' | 'checkin_record'
+  // 打卡任务字段
+  recurrence_type?: 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly'
+  recurrence_interval?: number
+  reminder_time?: string
+  total_checkins?: number
+  missed_count?: number
+  streak?: number
+  last_checkin_date?: string
+  // 打卡记录字段
+  parent_task_id?: string
+  checkin_date?: string
 }>> = {
   'pet-001': [
-    { id: 'e1', date: '2026-06-15T14:00:00', record_type: 'vaccination', description: '狂犬疫苗接种', next_due_date: '2027-06-15', notes: '在爱宠医院打的', images: ['https://picsum.photos/seed/e1-1/400/300'] },
-    { id: 'e2', date: '2026-06-05T10:00:00', record_type: 'checkup', description: '年度体检，一切正常' },
-    { id: 'e3', date: '2026-05-20T15:30:00', record_type: 'deworming', description: '体内驱虫', next_due_date: '2026-06-20' },
-    { id: 'e4', date: '2026-05-10T11:00:00', record_type: 'grooming', description: '洗澡美容' },
-    { id: 'e5', date: '2026-04-28T09:00:00', record_type: 'profile_change', description: '修改了昵称', notes: '昵称: 小白白 → 小白' },
-    { id: 'e6', date: '2026-04-15T11:00:00', record_type: 'deworming', description: '体外驱虫', next_due_date: '2026-05-15' },
-    { id: 'e7', date: '2026-04-05T14:00:00', record_type: 'training', description: '学会了握手' },
-    { id: 'e8', date: '2026-03-20T09:00:00', record_type: 'settings_change', description: '修改了系统设置: 体重单位', notes: '体重单位: g → kg' },
-    { id: 'e9', date: '2026-03-15T10:00:00', record_type: 'settings_change', description: '修改了系统设置: 媒体设置', notes: '媒体设置: 5MB头像 / 50MB视频 / 允许视频' },
+    // 普通事件
+    { id: 'e1', date: '2026-06-15T14:00:00', record_type: 'vaccination', description: '狂犬疫苗接种', next_due_date: '2027-06-15', notes: '在爱宠医院打的', images: ['https://picsum.photos/seed/e1-1/400/300'], event_category: 'normal' },
+    { id: 'e2', date: '2026-06-05T10:00:00', record_type: 'checkup', description: '年度体检，一切正常', event_category: 'normal' },
+    { id: 'e3', date: '2026-05-20T15:30:00', record_type: 'deworming', description: '体内驱虫', next_due_date: '2026-06-20', event_category: 'normal' },
+    { id: 'e4', date: '2026-05-10T11:00:00', record_type: 'grooming', description: '洗澡美容', event_category: 'normal' },
+    // 系统日志
+    { id: 'e5', date: '2026-04-28T09:00:00', record_type: 'profile_change', description: '修改了昵称', notes: '昵称: 小白白 → 小白', event_category: 'system' },
+    { id: 'e8', date: '2026-03-20T09:00:00', record_type: 'settings_change', description: '修改了系统设置: 体重单位', notes: '体重单位: g → kg', event_category: 'system' },
+    { id: 'e9', date: '2026-03-15T10:00:00', record_type: 'settings_change', description: '修改了系统设置: 媒体设置', notes: '媒体设置: 5MB头像 / 50MB视频 / 允许视频', event_category: 'system' },
+    // 普通事件
+    { id: 'e6', date: '2026-04-15T11:00:00', record_type: 'deworming', description: '体外驱虫', next_due_date: '2026-05-15', event_category: 'normal' },
+    { id: 'e7', date: '2026-04-05T14:00:00', record_type: 'training', description: '学会了握手', event_category: 'normal' },
+    // 打卡任务
+    { id: 'e10', date: '2026-01-01T00:00:00', record_type: 'deworming', description: '每月驱虫', event_category: 'checkin_task', recurrence_type: 'monthly', recurrence_interval: 1, reminder_time: '09:00', total_checkins: 5, missed_count: 0, streak: 5, last_checkin_date: '2026-06-01', next_due_date: '2026-07-01' },
+    { id: 'e11', date: '2026-01-01T00:00:00', record_type: 'grooming', description: '每月洗澡', event_category: 'checkin_task', recurrence_type: 'monthly', recurrence_interval: 1, reminder_time: '10:00', total_checkins: 6, missed_count: 1, streak: 3, last_checkin_date: '2026-06-10', next_due_date: '2026-06-25' },
   ],
   'pet-002': [
-    { id: 'e1', date: '2026-06-12T09:00:00', record_type: 'vaccination', description: '细小病毒疫苗', images: ['https://picsum.photos/seed/e2-1/400/300'] },
-    { id: 'e2', date: '2026-06-08T14:30:00', record_type: 'checkup', description: '洗牙，发现轻微牙结石' },
-    { id: 'e3', date: '2026-05-25T10:00:00', record_type: 'illness', description: '轻微拉肚子，开了益生菌' },
-    { id: 'e4', date: '2026-05-15T16:00:00', record_type: 'training', description: '学会了接飞盘' },
-    { id: 'e5', date: '2026-05-10T11:00:00', record_type: 'deworming', description: '体内外驱虫' },
-    { id: 'e6', date: '2026-04-20T09:00:00', record_type: 'checkup', description: '常规体检' },
-    { id: 'e7', date: '2026-04-08T10:00:00', record_type: 'profile_change', description: '修改了备注', notes: '备注: 活泼好动 → 活泼好动，喜欢散步和捡球' },
-    { id: 'e8', date: '2026-03-25T09:00:00', record_type: 'settings_change', description: '修改了系统设置: 日期格式', notes: '日期格式: MM/DD/YYYY → YYYY-MM-DD' },
-    { id: 'e9', date: '2026-03-10T14:00:00', record_type: 'profile_change', description: '修改了品种', notes: '品种: 金毛 → 金毛寻回犬' },
+    // 普通事件
+    { id: 'e1', date: '2026-06-12T09:00:00', record_type: 'vaccination', description: '细小病毒疫苗', images: ['https://picsum.photos/seed/e2-1/400/300'], event_category: 'normal' },
+    { id: 'e2', date: '2026-06-08T14:30:00', record_type: 'checkup', description: '洗牙，发现轻微牙结石', event_category: 'normal' },
+    { id: 'e3', date: '2026-05-25T10:00:00', record_type: 'illness', description: '轻微拉肚子，开了益生菌', event_category: 'normal' },
+    { id: 'e4', date: '2026-05-15T16:00:00', record_type: 'training', description: '学会了接飞盘', event_category: 'normal' },
+    { id: 'e5', date: '2026-05-10T11:00:00', record_type: 'deworming', description: '体内外驱虫', event_category: 'normal' },
+    { id: 'e6', date: '2026-04-20T09:00:00', record_type: 'checkup', description: '常规体检', event_category: 'normal' },
+    // 系统日志
+    { id: 'e7', date: '2026-04-08T10:00:00', record_type: 'profile_change', description: '修改了备注', notes: '备注: 活泼好动 → 活泼好动，喜欢散步和捡球', event_category: 'system' },
+    { id: 'e8', date: '2026-03-25T09:00:00', record_type: 'settings_change', description: '修改了系统设置: 日期格式', notes: '日期格式: MM/DD/YYYY → YYYY-MM-DD', event_category: 'system' },
+    { id: 'e9', date: '2026-03-10T14:00:00', record_type: 'profile_change', description: '修改了品种', notes: '品种: 金毛 → 金毛寻回犬', event_category: 'system' },
+    // 打卡任务
+    { id: 'e10', date: '2026-01-01T00:00:00', record_type: 'vaccination', description: '每年疫苗', event_category: 'checkin_task', recurrence_type: 'yearly', recurrence_interval: 1, reminder_time: '09:00', total_checkins: 2, missed_count: 0, streak: 2, last_checkin_date: '2026-06-12', next_due_date: '2027-06-12' },
   ],
   'pet-003': [
-    { id: 'e1', date: '2026-06-18T10:00:00', record_type: 'surgery', description: '绝育手术', next_due_date: '2026-07-02', notes: '手术很成功', images: ['https://picsum.photos/seed/e3-1/400/300', 'https://picsum.photos/seed/e3-2/400/300'] },
-    { id: 'e2', date: '2026-06-01T09:00:00', record_type: 'checkup', description: '术前检查' },
-    { id: 'e3', date: '2026-05-15T11:00:00', record_type: 'profile_change', description: '修改了性格标签', notes: '标签: 温柔 → 温柔, 爱撒娇' },
-    { id: 'e4', date: '2026-04-20T10:00:00', record_type: 'settings_change', description: '修改了系统设置: 允许视频上传', notes: '允许视频: 关 → 开' },
+    // 普通事件
+    { id: 'e1', date: '2026-06-18T10:00:00', record_type: 'surgery', description: '绝育手术', next_due_date: '2026-07-02', notes: '手术很成功', images: ['https://picsum.photos/seed/e3-1/400/300', 'https://picsum.photos/seed/e3-2/400/300'], event_category: 'normal' },
+    { id: 'e2', date: '2026-06-01T09:00:00', record_type: 'checkup', description: '术前检查', event_category: 'normal' },
+    // 系统日志
+    { id: 'e3', date: '2026-05-15T11:00:00', record_type: 'profile_change', description: '修改了性格标签', notes: '标签: 温柔 → 温柔, 爱撒娇', event_category: 'system' },
+    { id: 'e4', date: '2026-04-20T10:00:00', record_type: 'settings_change', description: '修改了系统设置: 允许视频上传', notes: '允许视频: 关 → 开', event_category: 'system' },
   ],
 }
 

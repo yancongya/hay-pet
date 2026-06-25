@@ -802,8 +802,8 @@ checkin_date?: string
 
 #### 任务清单
 
-- [ ] 7.1 数据模型扩展 (EventRecord + mock)
-- [ ] 7.2 Store 层改造 (events.ts 打卡方法)
+- [x] 7.1 数据模型扩展 (EventRecord + mock) ✅
+- [x] 7.2 Store 层改造 (events.ts 打卡方法) ✅
 - [ ] 7.3 RecordForm 表单改造 (任务开关 + 循环设置)
 - [ ] 7.4 明细页改造 (待办区域 + 打卡确认 + 日志开关)
 - [ ] 7.5 概览页改造 (待办事项)
