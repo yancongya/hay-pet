@@ -175,9 +175,9 @@ function confirmCheckin(task: any) {
       : t('record.task.upcoming', { days: countdown })
 
   Modal.confirm({
-    title: `${task.description}`,
-    content: `${countdownText} | ${t('record.task.intervalHint', { interval: task.recurrence_interval || 1, unit: task.recurrence_type === 'daily' ? '天' : task.recurrence_type === 'weekly' ? '周' : task.recurrence_type === 'monthly' ? '月' : '年' })}`,
-    okText: '打卡',
+    title: task.description,
+    content: countdownText,
+    okText: countdown < 0 ? '补卡' : '打卡',
     cancelText: t('common.action.cancel'),
     async onOk() {
       const success = await eventsStore.completeCheckin(task.id)
@@ -491,9 +491,9 @@ const stats = computed(() => {
                 </span>
               </span>
             </div>
-            <button type="button" class="checkin-btn" @click="confirmCheckin(task)">
+            <button type="button" class="checkin-btn" :class="{ overdue: eventsStore.getCountdown(task) < 0 }" @click="confirmCheckin(task)">
               <CalendarCheck :size="14" />
-              打卡
+              {{ eventsStore.getCountdown(task) < 0 ? '补卡' : '打卡' }}
             </button>
           </div>
         </div>
@@ -1011,5 +1011,9 @@ const stats = computed(() => {
 .checkin-btn:hover {
   opacity: 0.9;
   transform: translateY(-1px);
+}
+.checkin-btn.overdue {
+  background: var(--color-error, #ef4444);
+  border-color: var(--color-error, #ef4444);
 }
 </style>

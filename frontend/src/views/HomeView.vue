@@ -145,7 +145,7 @@ function confirmCheckin(task: any) {
   Modal.confirm({
     title: task.description,
     content: countdownText,
-    okText: '打卡',
+    okText: countdown < 0 ? '补卡' : '打卡',
     cancelText: t('common.action.cancel'),
     async onOk() {
       const success = await eventsStore.completeCheckin(task.id)
@@ -254,7 +254,7 @@ function confirmCheckin(task: any) {
               </span>
             </span>
           </div>
-          <span class="task-action">打卡</span>
+          <span class="task-action" :class="{ overdue: eventsStore.getCountdown(task) < 0 }">{{ eventsStore.getCountdown(task) < 0 ? '补卡' : '打卡' }}</span>
         </div>
       </div>
     </div>
@@ -514,6 +514,10 @@ function confirmCheckin(task: any) {
   background: var(--color-primary-bg, #fff5eb);
   margin-left: auto;
   white-space: nowrap;
+}
+.task-action.overdue {
+  color: var(--color-error, #ef4444);
+  background: var(--color-error-bg, #fff0f0);
 }
 
 .task-icon {
