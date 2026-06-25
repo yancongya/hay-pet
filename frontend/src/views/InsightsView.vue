@@ -863,10 +863,20 @@ const yearHeatmapData = computed(() => {
 
 /* Card (BeeCount Card) */
 .card {
-  border-radius: 12px;
+  border-radius: var(--sketch-radius);
   border: 1.5px solid var(--color-border);
   background: var(--color-bg-elevated);
   overflow: hidden;
+  transition: all var(--duration-normal) var(--ease-bounce);
+}
+.card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--sketch-shadow-lg);
+  border-color: var(--color-primary);
+}
+.card:active {
+  transform: translateY(-1px);
+  box-shadow: var(--sketch-shadow);
 }
 .card-head {
   display: flex;
@@ -957,10 +967,10 @@ const yearHeatmapData = computed(() => {
   justify-content: center;
   gap: 2px;
   padding: 10px 4px;
-  border-radius: 10px;
-  border: 1px solid var(--color-border);
+  border-radius: var(--sketch-radius-sm);
+  border: 1.5px solid var(--color-border);
   background: var(--color-primary);
-  transition: all 0.15s;
+  transition: all var(--duration-fast) var(--ease-bounce);
 }
 .hm-cell:hover { transform: scale(1.05); }
 .hm-label { font-size: 10px; font-weight: 600; color: white; }

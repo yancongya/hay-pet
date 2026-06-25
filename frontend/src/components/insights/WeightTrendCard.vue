@@ -105,10 +105,20 @@ const analysis = computed(() => {
 
 <style scoped>
 .card {
-  border-radius: 12px;
+  border-radius: var(--sketch-radius);
   border: 1.5px solid var(--color-border);
   background: var(--color-bg-elevated);
   overflow: hidden;
+  transition: all var(--duration-normal) var(--ease-bounce);
+}
+.card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--sketch-shadow-lg);
+  border-color: var(--color-primary);
+}
+.card:active {
+  transform: translateY(-1px);
+  box-shadow: var(--sketch-shadow);
 }
 .card-head {
   display: flex;

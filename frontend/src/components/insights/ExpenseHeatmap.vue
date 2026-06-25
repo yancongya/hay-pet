@@ -61,10 +61,10 @@ const monthCells = computed(() => {
   justify-content: center;
   gap: 2px;
   padding: 10px 4px;
-  border-radius: 10px;
-  border: 1px solid var(--color-border);
+  border-radius: var(--sketch-radius-sm);
+  border: 1.5px solid var(--color-border);
   background: var(--color-primary);
-  transition: all 0.15s;
+  transition: all var(--duration-fast) var(--ease-bounce);
 }
 .hm-cell:hover { transform: scale(1.05); }
 .hm-label {

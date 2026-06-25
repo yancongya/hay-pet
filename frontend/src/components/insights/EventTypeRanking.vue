@@ -95,7 +95,7 @@ const total = computed(() => props.data.reduce((sum, d) => sum + d.count, 0))
 .rank-bar {
   height: 100%;
   border-radius: 3px;
-  transition: width 0.6s ease;
+  transition: width var(--duration-normal) var(--ease-bounce);
 }
 
 .rank-val {

@@ -96,7 +96,7 @@ const totalRecords = computed(() => Object.values(props.data).reduce((a, b) => a
 
 .heatmap-cell {
   aspect-ratio: 1.4;
-  border-radius: 8px;
+  border-radius: var(--sketch-radius-sm);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -104,7 +104,7 @@ const totalRecords = computed(() => Object.values(props.data).reduce((a, b) => a
   gap: 2px;
   transition: all var(--duration-fast) var(--ease-bounce);
   cursor: default;
-  border: 1px solid transparent;
+  border: 1.5px solid transparent;
 }
 
 .heatmap-cell:hover {

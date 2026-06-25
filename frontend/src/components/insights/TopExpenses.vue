@@ -113,6 +113,6 @@ const maxAmount = computed(() => {
   height: 100%;
   background: var(--color-error);
   border-radius: 3px;
-  transition: width 0.6s ease;
+  transition: width var(--duration-normal) var(--ease-bounce);
 }
 </style>
