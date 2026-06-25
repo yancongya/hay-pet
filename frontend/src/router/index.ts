@@ -5,19 +5,19 @@ const routes = [
     path: '/login',
     name: 'Login',
     component: () => import('@/views/LoginView.vue'),
-    meta: { title: '登录', standalone: true }
+    meta: { titleKey: 'nav.settings', standalone: true }
   },
   {
     path: '/',
     component: () => import('@/components/layout/AppShell.vue'),
     children: [
       { path: '', redirect: '/home' },
-      { path: 'home', name: 'Home', component: () => import('@/views/HomeView.vue'), meta: { title: '概览' } },
-      { path: 'profile', name: 'Profile', component: () => import('@/views/PetProfileView.vue'), meta: { title: '档案' } },
-      { path: 'details', name: 'Details', component: () => import('@/views/DetailsView.vue'), meta: { title: '明细' } },
-      { path: 'insights', name: 'Insights', component: () => import('@/views/InsightsView.vue'), meta: { title: '洞察' } },
-      { path: 'photos', name: 'Photos', component: () => import('@/views/PhotosView.vue'), meta: { title: '相册' } },
-      { path: 'settings', name: 'Settings', component: () => import('@/views/SettingsView.vue'), meta: { title: '设置' } },
+      { path: 'home', name: 'Home', component: () => import('@/views/HomeView.vue'), meta: { titleKey: 'nav.home' } },
+      { path: 'profile', name: 'Profile', component: () => import('@/views/PetProfileView.vue'), meta: { titleKey: 'nav.profile' } },
+      { path: 'details', name: 'Details', component: () => import('@/views/DetailsView.vue'), meta: { titleKey: 'nav.details' } },
+      { path: 'insights', name: 'Insights', component: () => import('@/views/InsightsView.vue'), meta: { titleKey: 'nav.insights' } },
+      { path: 'photos', name: 'Photos', component: () => import('@/views/PhotosView.vue'), meta: { titleKey: 'nav.photos' } },
+      { path: 'settings', name: 'Settings', component: () => import('@/views/SettingsView.vue'), meta: { titleKey: 'nav.settings' } },
     ]
   },
 ]
@@ -32,9 +32,10 @@ router.beforeEach((to, from, next) => {
 })
 
 router.afterEach((to) => {
-  const title = to.meta.title as string
-  if (title) {
-    document.title = `${title} - Hay!Pet`
+  // Title is set by App.vue using i18n
+  const titleKey = to.meta.titleKey as string
+  if (!titleKey) {
+    document.title = 'Hay!Pet'
   }
 })
 
