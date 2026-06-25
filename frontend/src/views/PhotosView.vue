@@ -89,8 +89,6 @@ function handleToggleFavorite(photo: Photo) {
 <template>
   <div class="photos-page">
     <PhotoHero
-      :pet-name="petStore.currentPet?.name || t('common.pet.default')"
-      :pet-avatar="petStore.currentPet?.avatar_url"
       :total="photosStore.totalCount"
       :this-month="photosStore.thisMonthCount"
       :video-count="videoCount"

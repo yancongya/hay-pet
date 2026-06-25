@@ -6,8 +6,6 @@ import type { TagInfo } from '@/stores/photos'
 const { t } = useI18n()
 
 defineProps<{
-  petName: string
-  petAvatar?: string
   total: number
   thisMonth: number
   videoCount: number
@@ -24,22 +22,29 @@ const emit = defineEmits<{
   upload: []
   viewModeChange: [mode: 'grid' | 'timeline' | 'waterfall']
 }>()
-
-function getInitial(name: string): string {
-  return name.charAt(0).toUpperCase()
-}
 </script>
 
 <template>
   <div class="photo-hero">
-    <!-- 第一行：宠物信息 + 操作按钮 -->
+    <!-- 第一行：统计 + 操作按钮 -->
     <div class="hero-row-1">
-      <div class="pet-info">
-        <div class="pet-avatar">
-          <img v-if="petAvatar" :src="petAvatar" :alt="petName" />
-          <span v-else class="avatar-initial">{{ getInitial(petName) }}</span>
-        </div>
-        <h2 class="pet-name">{{ petName }}</h2>
+      <div class="pet-stats">
+        <span class="stat" :title="t('photos.hero.total')">
+          <Camera :size="12" />
+          <span>{{ total }}</span>
+        </span>
+        <span class="stat" :title="t('photos.hero.thisMonth')">
+          <Calendar :size="12" />
+          <span>{{ thisMonth }}</span>
+        </span>
+        <span class="stat" :title="t('photos.hero.videos')">
+          <Video :size="12" />
+          <span>{{ videoCount }}</span>
+        </span>
+        <span class="stat" :title="t('photos.hero.favorites')">
+          <Heart :size="12" />
+          <span>{{ favoriteCount }}</span>
+        </span>
       </div>
       <div class="top-actions">
         <div class="view-modes">
@@ -78,30 +83,8 @@ function getInitial(name: string): string {
       </div>
     </div>
 
-    <!-- 第二行：统计数据 -->
+    <!-- 第二行：标签筛选 -->
     <div class="hero-row-2">
-      <div class="pet-stats">
-        <span class="stat" :title="t('photos.hero.total')">
-          <Camera :size="12" />
-          <span>{{ total }}</span>
-        </span>
-        <span class="stat" :title="t('photos.hero.thisMonth')">
-          <Calendar :size="12" />
-          <span>{{ thisMonth }}</span>
-        </span>
-        <span class="stat" :title="t('photos.hero.videos')">
-          <Video :size="12" />
-          <span>{{ videoCount }}</span>
-        </span>
-        <span class="stat" :title="t('photos.hero.favorites')">
-          <Heart :size="12" />
-          <span>{{ favoriteCount }}</span>
-        </span>
-      </div>
-    </div>
-
-    <!-- 第三行：标签筛选 -->
-    <div class="hero-row-3">
       <div class="tags-scroll">
         <button
           class="tag-chip"
@@ -130,15 +113,15 @@ function getInitial(name: string): string {
 .photo-hero {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 16px;
+  gap: 10px;
+  padding: 12px 16px;
   border-radius: var(--sketch-radius);
   border: 1.5px solid var(--color-border);
   background: var(--color-bg-elevated);
   box-shadow: var(--sketch-shadow);
 }
 
-/* 第一行：宠物信息 + 操作 */
+/* 第一行：统计 + 操作 */
 .hero-row-1 {
   display: flex;
   align-items: center;
@@ -146,47 +129,23 @@ function getInitial(name: string): string {
   gap: 12px;
 }
 
-.pet-info {
+.pet-stats {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-width: 0;
+  gap: 14px;
 }
 
-.pet-avatar {
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-full);
-  overflow: hidden;
-  border: 2px solid var(--color-primary);
-  display: flex;
+.stat {
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  background: var(--color-primary-bg);
-  flex-shrink: 0;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
 }
 
-.pet-avatar img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.avatar-initial {
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--color-primary);
-}
-
-.pet-name {
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--color-text);
-  margin: 0;
-  line-height: 1.2;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.stat svg {
+  color: var(--color-text-tertiary);
 }
 
 .top-actions {
@@ -278,33 +237,8 @@ function getInitial(name: string): string {
   background: var(--color-primary-bg);
 }
 
-/* 第二行：统计 */
+/* 第二行：标签 */
 .hero-row-2 {
-  padding-top: 8px;
-  border-top: 1px solid var(--color-border);
-}
-
-.pet-stats {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.stat {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--color-text-secondary);
-}
-
-.stat svg {
-  color: var(--color-text-tertiary);
-}
-
-/* 第三行：标签 */
-.hero-row-3 {
   padding-top: 8px;
   border-top: 1px solid var(--color-border);
 }
@@ -377,8 +311,16 @@ function getInitial(name: string): string {
 /* 响应式 */
 @media (max-width: 576px) {
   .photo-hero {
-    padding: 12px;
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .pet-stats {
     gap: 10px;
+  }
+
+  .stat span {
+    display: none;
   }
 
   .btn-primary-sm span {
@@ -387,14 +329,6 @@ function getInitial(name: string): string {
 
   .btn-primary-sm {
     padding: 6px;
-  }
-
-  .pet-stats {
-    gap: 12px;
-  }
-
-  .stat span {
-    display: none;
   }
 }
 </style>
