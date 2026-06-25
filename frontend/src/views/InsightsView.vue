@@ -273,6 +273,8 @@ const yearHeatmapData = computed(() => {
 
     <!-- ======== DIVIDER ======== -->
     <template v-if="filteredWeights.length + filteredExpenses.length + filteredEvents.length > 0">
+      <div class="divider"><span class="divider-line" /><span class="divider-text">{{ t('insights.section.analysis') }}</span><span class="divider-line" /></div>
+    </template>
 
     <!-- ======== EXPENSE ANALYTICS ======== -->
     <template v-if="selectedType === 'expense' && pieData.length > 0">
