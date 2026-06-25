@@ -75,9 +75,22 @@ hay!pet/
 │   ├── src/
 │   │   ├── api/                  # API client (Axios)
 │   │   ├── stores/               # Pinia stores
+│   │   │   ├── pet.ts            # 宠物管理
+│   │   │   ├── weight.ts         # 体重记录 (useRecordStore)
+│   │   │   ├── expenses.ts       # 花费记录 (useRecordStore)
+│   │   │   ├── events.ts         # 事件记录 (useRecordStore)
+│   │   │   ├── reminders.ts      # 提醒事项 (useRecordStore)
+│   │   │   ├── photos.ts         # 照片/视频
+│   │   │   ├── settings.ts       # 全局设置 + MediaSettings
+│   │   │   ├── perPetSettings.ts # 宠物级配置 (per-pet)
+│   │   │   └── auth.ts           # 认证
 │   │   ├── views/                # Page components
 │   │   ├── components/           # Reusable components
 │   │   ├── composables/          # Vue composables
+│   │   │   ├── useRecordStore.ts # 通用 CRUD store (单例共享)
+│   │   │   ├── useRecordForm.ts  # 全局记录表单状态
+│   │   │   ├── useDatabaseStats.ts # 数据库占用统计
+│   │   │   └── useInfiniteScroll.ts # 无限滚动
 │   │   ├── router/               # Vue Router config
 │   │   ├── styles/               # Design tokens + global CSS
 │   │   ├── types/                # TypeScript types

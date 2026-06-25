@@ -7,6 +7,7 @@ import { MOCK_REMINDERS } from '@/mock/data'
 
 export interface Reminder extends BaseRecord {
   title: string
+  due_date: string
   priority: 'low' | 'medium' | 'high'
   is_completed: boolean
   category?: string

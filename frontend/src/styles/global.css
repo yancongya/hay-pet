@@ -326,6 +326,19 @@ a:hover {
     radial-gradient(circle at 80% 20%, rgba(255, 107, 157, 0.03) 0%, transparent 50%);
 }
 
+/* Ant Design 内置小按钮 - 强制取消 min-height */
+.ant-picker-clear,
+.ant-picker-close,
+.ant-input-clear,
+.ant-modal-close,
+.ant-select-clear,
+.ant-tabs-tab,
+.ant-tag,
+.ant-message-notice-content,
+.ant-dropdown-menu-item {
+  min-height: auto !important;
+}
+
 /* 滚动条 - 滚动时才显示（BeeCount 风格） */
 ::-webkit-scrollbar {
   width: 6px;
@@ -444,11 +457,39 @@ a:hover {
 
 /* === 移动端适配 === */
 
-/* 触摸目标最小尺寸 */
-button,
-a,
-[role="button"] {
+/* 触摸目标最小尺寸 - 仅主要 CTA 按钮，小型按钮不强制 */
+.ant-btn,
+.tx-btn,
+.mobile-nav-btn,
+.add-btn,
+.primary-btn,
+.d-action-btn {
   min-height: var(--touch-target-min);
+}
+
+/* 小型按钮/图标按钮/内嵌按钮 - 强制取消 min-height 防止拉伸 */
+button.min-height-auto,
+.action-btn,
+.icon-cell,
+.tx-tab,
+.tx-cat,
+.tx-close,
+.tx-cat-add,
+.remove-btn,
+.month-nav-btn,
+.month-today-btn,
+.nav-btn,
+.today-btn,
+.m-icon-btn,
+.d-pet-btn,
+.view-all-btn,
+.filter-card,
+.image-add,
+.crop-actions .ant-btn,
+.cover-settings .ant-btn,
+.edit-actions .ant-btn,
+.icon-hover {
+  min-height: auto !important;
 }
 
 /* 移动端全局调整 */

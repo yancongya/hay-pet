@@ -2,7 +2,7 @@
 
 ## 当前阶段
 
-**Phase 3.8: 设计系统 + 明细页优化** - ✅ 已完成
+**Phase 5.1: 数据架构升级 + 数据库管理** - ✅ 已完成
 
 ## 路线图
 
@@ -17,6 +17,8 @@
 | Phase 3.7 | 头像/封面系统 + 档案完善 | ✅ 已完成 | AvatarUpload裁剪+封面模糊+宠物管理头像+饲养时间 |
 | Phase 3.8 | 设计系统 + 明细页优化 | ✅ 已完成 | haypet-design技能+rules.md+月份筛选+无限滚动+RecordRow瘦身 |
 | Phase 4 | 核心页面升级 | ⏳ 待执行 | 洞察/提醒/相册 |
+| Phase 4.4 | UI 修复 + 功能增强 | ✅ 已完成 | 按钮拉伸修复+内联编辑+媒体设置+搜索 |
+| Phase 5.1 | 数据架构升级 | ✅ 已完成 | 数据库统计面板+设置事件审计+宠物级配置 |
 | Phase 5 | 设置功能完善 | ⏳ 待执行 | 主题/AI/数据管理 |
 | Phase 6 | 后端骨架 | ⏳ 待执行 | FastAPI + SQLite + Auth |
 | Phase 7 | 后端 API | ⏳ 待执行 | 完整 CRUD API |
@@ -200,6 +202,82 @@
   - [x] 事件视图：比例分布 + 月度数量 + 类型排行
   - [x] BeeCount 网格模式 + Section Divider
 - [x] InsightsHero.vue 更新 - viewMode 按类型显示不同指标
+
+### Phase 4.4: UI 修复 + 功能增强 ✅ 已完成
+
+#### 4.4a 按钮拉伸彻底修复 ✅
+- [x] global.css: 精确匹配主要 CTA 按钮，排除所有小型按钮
+- [x] 添加 Ant Design 内置组件排除规则（picker-clear, modal-close, tabs-tab 等）
+- [x] RecordRow.vue: action-btn 添加 min-height: auto
+- [x] ImageUpload.vue: action-btn 添加 min-height: auto
+- [x] RecordForm.vue: 已有局部修复，保持不变
+
+#### 4.4b 宠物档案 + 健康信息内联编辑 ✅
+- [x] PetProfileView.vue 完全重写
+  - [x] 基本信息：每个字段旁有编辑圆点，点击原位编辑
+  - [x] 健康信息：每个字段独立编辑
+  - [x] 移除整块编辑模式（isEditing/showHealthEdit v-if 切换）
+  - [x] 编辑时显示 check + cancel 按钮
+  - [x] 保存时自动创建事件记录（audit trail）
+  - [x] 事件类型：新增 profile_change「档案修改」
+
+#### 4.4c 设置页媒体阈值 + 图片预览简化 ✅
+- [x] settingsStore: 新增 MediaSettings 接口 + localStorage 持久化
+- [x] settingsStore: getMaxFileSize() 按 context 返回阈值
+- [x] SettingsView: 新增「媒体设置」卡片（头像/封面/照片/相册/视频大小阈值 + 视频开关）
+- [x] RecordRow: 图片预览替换为轻量 Teleport overlay（去掉 Ant Design Modal）
+- [x] ImageUpload: 图片预览替换为轻量 Teleport overlay
+
+#### 4.4d 视频上传 + 搜索 + 事件审计 ✅
+- [x] ImageUpload: accept 扩展为 image/*,video/*（受 allowVideo 设置控制）
+- [x] ImageUpload: 视频文件大小检查（maxVideoSize）
+- [x] ImageUpload: 视频缩略图显示 Film 图标
+- [x] RecordRow: 视频缩略图显示播放图标
+- [x] DetailsView: 添加搜索栏（Search 图标 + input + 清除按钮）
+- [x] DetailsView: 300ms debounce 搜索
+- [x] DetailsView: 搜索结果为空时显示"未找到匹配记录"
+- [x] PetProfileView: 保存字段时自动创建 profile_change 事件记录
+
+#### 4.4e Mock 数据增强 ✅
+- [x] EVENT_TYPES: 新增 profile_change「档案修改」类型
+- [x] MOCK_EVENTS: pet-001 添加 grooming/training/profile_change 事件
+- [x] MOCK_EVENTS: pet-002 添加 training/profile_change 事件
+- [x] MOCK_PHOTOS: pet-001 添加视频类型照片
+- [x] MOCK_EXPENSES: pet-001 补充更多记录（猫砂/猫碗/罐头）
+
+### Phase 5.1: 数据架构升级 ✅ 已完成
+
+#### 5.1.1 useRecordStore 单例共享 ✅
+- [x] runtimeRecords 改为 Map<type, ref> 共享模式
+- [x] 所有组件（PetProfileView/SettingsView/DetailsView/EventsView）共享同一份运行时数据
+- [x] mock 数据 + 运行时新增记录合并去重（以 id 为准）
+- [x] 修复 demo 模式 CRUD 断开问题
+
+#### 5.1.2 数据库占用统计 ✅
+- [x] composables/useDatabaseStats.ts — 直接读取 mock 数据 + localStorage
+- [x] components/common/DatabaseStatsPanel.vue — 堆叠横条 + hover 联动 + 分类明细
+- [x] 横条 min-width: 8px，小分类也能显示
+- [x] hover 横条/明细行联动高亮（非 hover 项变淡）
+- [x] 按大小降序排列
+- [x] 图片按真实文件大小估算（~200KB/张），视频按 ~3MB/个
+- [x] 9 个分类：体重/花费/事件/照片视频/提醒/宠物档案/档案详情/系统设置/宠物配置
+- [x] PetProfileView 底部显示数据库面板
+
+#### 5.1.3 事件审计 ✅
+- [x] EVENT_TYPES: 新增 profile_change + settings_change 类型
+- [x] PetProfileView: 档案修改 → record_type: profile_change
+- [x] SettingsView: 设置变更 → record_type: settings_change
+- [x] SettingsView: watch 体重单位/日期格式/媒体设置 → 自动记录事件
+- [x] Mock 数据: pet-001/002/003 全部补充 profile_change + settings_change 事件
+
+#### 5.1.4 宠物级配置 ✅
+- [x] stores/perPetSettings.ts — 每只宠物独立的自定义分类/标签/提醒设置
+- [x] localStorage 按 pet_id 隔离存储
+
+#### 5.1.5 设置媒体阈值 ✅
+- [x] stores/settings.ts: MediaSettings 接口 + localStorage 持久化
+- [x] SettingsView: 媒体设置卡片（头像/封面/照片/相册/视频大小阈值 + 视频开关）
+- [x] ImageUpload: 读取 settingsStore 阈值 + 支持视频上传
 
 ### Phase 4: 核心页面升级 🔄 (大部分已完成，部分待实施)
 

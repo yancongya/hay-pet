@@ -138,6 +138,40 @@ transition: transform 0.3s ease, opacity 0.3s ease;
 transition: width 0.3s ease;  /* 性能差 */
 ```
 
+### 5. 按钮尺寸规则
+
+```css
+/* ✅ 正确：主要 CTA 按钮保留 min-height */
+.ant-btn,
+.tx-btn,
+.mobile-nav-btn,
+.primary-btn {
+  min-height: var(--touch-target-min);
+}
+
+/* ✅ 正确：小型按钮必须设 min-height: auto */
+.action-btn,
+.icon-cell,
+.tx-tab,
+.tx-cat,
+.tx-close,
+.remove-btn,
+.month-nav-btn,
+.month-today-btn,
+.nav-btn,
+.today-btn {
+  min-height: auto !important;
+}
+
+/* ❌ 禁止：不对小型按钮取消 min-height */
+/* 全局 button { min-height: 44px } 会导致小型按钮拉伸为圆点 */
+```
+
+**执行标准：**
+- `global.css` 中精确匹配主要 CTA 按钮的 `min-height`
+- 所有小型按钮（图标按钮、导航按钮、操作按钮）必须设 `min-height: auto !important`
+- 每个组件的 `<style scoped>` 中给小型按钮加 `min-height: auto !important` 覆盖全局
+
 ## 检查清单
 
 ### 代码审查时检查
@@ -149,8 +183,9 @@ transition: width 0.3s ease;  /* 性能差 */
 - [ ] 所有阴影使用 Token
 - [ ] 所有字体使用 Token
 - [ ] 所有动画时间使用 Token
+- [ ] 所有小型按钮设 `min-height: auto !important`
 - [ ] 无硬编码样式值
-- [ ] 无 `!important` 滥用
+- [ ] 无 `!important` 滥用（仅用于 min-height 覆盖）
 - [ ] 动画符合性能标准
 
 ### 新组件开发检查

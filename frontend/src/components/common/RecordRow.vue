@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, type Component } from 'vue'
-import { Pencil, Trash2, Image as ImageIcon } from 'lucide-vue-next'
+import { Pencil, Trash2, X } from 'lucide-vue-next'
 
 interface Props {
   icon?: Component
@@ -26,13 +26,19 @@ const emit = defineEmits<{
   delete: []
 }>()
 
-// 图片预览
+// 图片/视频预览
 const previewVisible = ref(false)
 const previewUrl = ref('')
+const previewType = ref<'image' | 'video'>('image')
 
-function handlePreviewImage(url: string) {
+function handlePreviewMedia(url: string, type: 'image' | 'video' = 'image') {
   previewUrl.value = url
+  previewType.value = type
   previewVisible.value = true
+}
+
+function isVideo(url: string): boolean {
+  return /\.(mp4|webm|ogg)$/i.test(url)
 }
 </script>
 
@@ -53,9 +59,12 @@ function handlePreviewImage(url: string) {
         v-for="(url, index) in images.slice(0, 2)"
         :key="index"
         class="image-thumb"
-        @click.stop="handlePreviewImage(url)"
+        @click.stop="handlePreviewMedia(url, isVideo(url) ? 'video' : 'image')"
       >
-        <img :src="url" :alt="`图片 ${index + 1}`" />
+        <img v-if="!isVideo(url)" :src="url" :alt="`图片 ${index + 1}`" />
+        <div v-else class="video-thumb-overlay">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="white"><polygon points="5,3 19,12 5,21" /></svg>
+        </div>
       </div>
       <span v-if="images.length > 2" class="image-more">+{{ images.length - 2 }}</span>
     </div>
@@ -73,19 +82,18 @@ function handlePreviewImage(url: string) {
       </button>
     </div>
 
-    <!-- 图片预览弹窗 -->
-    <a-modal
-      v-model:open="previewVisible"
-      :footer="null"
-      :width="400"
-      centered
-      class="image-preview-modal"
-    >
-      <template #title>
-        <span style="font-family: var(--font-handwrite);">图片预览</span>
-      </template>
-      <img :src="previewUrl" style="width: 100%; border-radius: var(--sketch-radius-sm);" alt="预览" />
-    </a-modal>
+    <!-- 轻量图片/视频预览 overlay -->
+    <Teleport to="body">
+      <Transition name="preview">
+        <div v-if="previewVisible" class="preview-overlay" @click="previewVisible = false">
+          <button type="button" class="preview-close" @click="previewVisible = false">
+            <X :size="24" />
+          </button>
+          <img v-if="previewType === 'image'" :src="previewUrl" class="preview-media" alt="预览" @click.stop />
+          <video v-else :src="previewUrl" class="preview-media" controls autoplay @click.stop />
+        </div>
+      </Transition>
+    </Teleport>
   </div>
 </template>
 
@@ -184,6 +192,15 @@ function handlePreviewImage(url: string) {
   object-fit: cover;
 }
 
+.video-thumb-overlay {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.5);
+}
+
 .image-more {
   font-size: 10px;
   color: var(--color-text-tertiary);
@@ -217,6 +234,7 @@ function handlePreviewImage(url: string) {
 .action-btn {
   width: 26px;
   height: 26px;
+  min-height: 26px !important;
   border-radius: 6px;
   display: flex;
   align-items: center;
@@ -243,5 +261,59 @@ function handlePreviewImage(url: string) {
 .delete-btn:hover {
   background: var(--color-error-bg);
   transform: scale(1.1) rotate(3deg);
+}
+
+/* 轻量预览 overlay */
+.preview-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.85);
+  backdrop-filter: blur(4px);
+  cursor: pointer;
+}
+
+.preview-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 40px;
+  height: 40px;
+  min-height: 40px !important;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.15);
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.2s;
+  z-index: 1;
+}
+
+.preview-close:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.preview-media {
+  max-width: 90vw;
+  max-height: 85vh;
+  border-radius: 8px;
+  object-fit: contain;
+  cursor: default;
+}
+
+.preview-enter-active,
+.preview-leave-active {
+  transition: opacity 0.2s;
+}
+
+.preview-enter-from,
+.preview-leave-to {
+  opacity: 0;
 }
 </style>

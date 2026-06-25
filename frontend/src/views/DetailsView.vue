@@ -14,6 +14,8 @@ import {
   PawPrint,
   ChevronLeft,
   ChevronRight,
+  Search,
+  X,
 } from 'lucide-vue-next'
 import RecordList from '@/components/common/RecordList.vue'
 import RecordRow from '@/components/common/RecordRow.vue'
@@ -31,6 +33,23 @@ const { isOpen: formOpen, editRecord, editType, defaultType: formDefaultType, op
 
 // 类型筛选
 const selectedType = ref<string | null>(null)
+
+// 搜索
+const searchQuery = ref('')
+const showSearch = ref(false)
+let searchTimer: ReturnType<typeof setTimeout> | null = null
+
+function onSearchInput(value: string) {
+  if (searchTimer) clearTimeout(searchTimer)
+  searchTimer = setTimeout(() => {
+    searchQuery.value = value
+  }, 300)
+}
+
+function clearSearch() {
+  searchQuery.value = ''
+  showSearch.value = false
+}
 
 // 月份筛选（参考 BeeCount 的 selectedMonthProvider）
 const selectedMonth = ref(new Date()) // 初始值先设当前月，后面会被修正
@@ -247,7 +266,7 @@ const allRecords = computed<UnifiedRecord[]>(() => {
   return records
 })
 
-// 筛选后的记录（按月份筛选，参考 BeeCount 的 selectedMonthProvider）
+// 筛选后的记录（按月份筛选 + 搜索）
 const filteredRecords = computed(() => {
   let records = allRecords.value
 
@@ -256,12 +275,24 @@ const filteredRecords = computed(() => {
     records = records.filter(r => r.type === selectedType.value)
   }
 
-  // 按月份筛选（始终筛选，使用 selectedMonth）
+  // 按月份筛选
   const { start, end } = currentMonthRange.value
   records = records.filter(r => {
     const recordDate = new Date(r.date)
     return recordDate >= start && recordDate < end
   })
+
+  // 按关键词搜索
+  if (searchQuery.value.trim()) {
+    const q = searchQuery.value.trim().toLowerCase()
+    records = records.filter(r =>
+      r.title.toLowerCase().includes(q) ||
+      r.subtitle.toLowerCase().includes(q) ||
+      r.value.toString().toLowerCase().includes(q) ||
+      (r.raw.notes && r.raw.notes.toLowerCase().includes(q)) ||
+      (r.raw.description && r.raw.description.toLowerCase().includes(q))
+    )
+  }
 
   return records
 })
@@ -341,7 +372,7 @@ const stats = computed(() => {
   <div class="details-page">
     <!-- 固定顶部栏 -->
     <div class="fixed-toolbar">
-      <!-- 月份导航（参考 BeeCount 的月份切换） -->
+      <!-- 月份导航 -->
       <div class="month-navigator">
         <button type="button" class="month-nav-btn" @click="prevMonth">
           <ChevronLeft :size="18" />
@@ -353,7 +384,27 @@ const stats = computed(() => {
         <button type="button" class="month-today-btn" @click="goToCurrentMonth">
           本月
         </button>
+        <button type="button" class="month-search-btn" :class="{ active: showSearch }" @click="showSearch = !showSearch">
+          <Search :size="16" />
+        </button>
       </div>
+
+      <!-- 搜索栏 -->
+      <Transition name="search">
+        <div v-if="showSearch" class="search-bar">
+          <Search :size="14" class="search-icon" />
+          <input
+            type="text"
+            class="search-input"
+            placeholder="搜索记录..."
+            :value="searchQuery"
+            @input="onSearchInput(($event.target as HTMLInputElement).value)"
+          />
+          <button v-if="searchQuery" type="button" class="search-clear" @click="clearSearch">
+            <X :size="14" />
+          </button>
+        </div>
+      </Transition>
 
       <div class="stats-row">
         <div
@@ -412,8 +463,8 @@ const stats = computed(() => {
         <div class="empty-icon-wrapper">
           <PawPrint :size="64" :stroke-width="1.5" class="empty-icon" />
         </div>
-        <p class="empty-text">暂无记录</p>
-        <p class="empty-hint">点击底部「记录」按钮添加第一条记录</p>
+        <p class="empty-text">{{ searchQuery ? '未找到匹配记录' : '暂无记录' }}</p>
+        <p class="empty-hint">{{ searchQuery ? '试试其他关键词' : '点击底部「记录」按钮添加第一条记录' }}</p>
       </div>
     </div>
 
@@ -511,6 +562,100 @@ const stats = computed(() => {
 
 .month-today-btn:active {
   transform: scale(0.95);
+}
+
+/* 搜索按钮 */
+.month-search-btn {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--sketch-radius-sm);
+  border: 1.5px solid var(--color-border);
+  background: var(--color-bg-warm);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-bounce);
+  margin-left: 4px;
+}
+
+.month-search-btn:hover,
+.month-search-btn.active {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  background: var(--color-primary-bg);
+}
+
+/* 搜索栏 */
+.search-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: var(--color-bg-elevated);
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--sketch-radius-sm);
+}
+
+.search-icon {
+  color: var(--color-text-tertiary);
+  flex-shrink: 0;
+}
+
+.search-input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 13px;
+  font-family: var(--font-handwrite);
+  color: var(--color-text);
+  min-height: auto !important;
+}
+
+.search-input::placeholder {
+  color: var(--color-text-tertiary);
+}
+
+.search-clear {
+  width: 20px;
+  height: 20px;
+  min-height: 20px !important;
+  border-radius: 50%;
+  border: none;
+  background: var(--color-bg-warm);
+  color: var(--color-text-tertiary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.search-clear:hover {
+  background: var(--color-error-bg);
+  color: var(--color-error);
+}
+
+.search-enter-active,
+.search-leave-active {
+  transition: all 0.2s ease;
+}
+
+.search-enter-from,
+.search-leave-to {
+  opacity: 0;
+  max-height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  margin-bottom: 0;
+}
+
+.search-enter-to,
+.search-leave-from {
+  opacity: 1;
+  max-height: 50px;
 }
 
 .stats-row {

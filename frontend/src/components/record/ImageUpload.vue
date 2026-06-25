@@ -1,93 +1,113 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { Plus, Trash2, Eye } from 'lucide-vue-next'
+import { Plus, Trash2, Eye, X, Film } from 'lucide-vue-next'
 import { message, Modal } from 'ant-design-vue'
+import { useSettingsStore } from '@/stores/settings'
 
 interface Props {
-  /** 已有的图片 URL 列表 */
   modelValue?: string[]
-  /** 最大图片数量 */
   maxCount?: number
-  /** 是否禁用 */
   disabled?: boolean
+  context?: 'record' | 'album'
 }
 
 const props = withDefaults(defineProps<Props>(), {
   modelValue: () => [],
   maxCount: 3,
   disabled: false,
+  context: 'record',
 })
 
 const emit = defineEmits<{
   'update:modelValue': [value: string[]]
 }>()
 
+const settingsStore = useSettingsStore()
 const fileList = ref<string[]>([...props.modelValue])
 const previewVisible = ref(false)
 const previewUrl = ref('')
+const previewType = ref<'image' | 'video'>('image')
 const fileInputRef = ref<HTMLInputElement>()
 
-// 同步外部值
 watch(() => props.modelValue, (val) => {
   if (JSON.stringify(val) !== JSON.stringify(fileList.value)) {
     fileList.value = [...(val || [])]
   }
 })
 
-// 同步内部值到外部
 watch(fileList, (val) => {
   emit('update:modelValue', [...val])
 }, { deep: true })
 
-// 触发文件选择
 function triggerUpload() {
   fileInputRef.value?.click()
 }
 
-// 处理文件选择
+function isVideoFile(file: File): boolean {
+  return file.type.startsWith('video/')
+}
+
+function isVideoUrl(url: string): boolean {
+  return /\.(mp4|webm|ogg)$/i.test(url) || url.includes('video/')
+}
+
 function handleFileChange(event: Event) {
   const input = event.target as HTMLInputElement
   const files = input.files
   if (!files) return
 
+  const allowVideo = settingsStore.mediaSettings.allowVideo
+  const maxSize = props.context === 'record'
+    ? settingsStore.mediaSettings.maxRecordPhotoSize
+    : settingsStore.mediaSettings.maxAlbumSize
+  const maxVideoSize = settingsStore.mediaSettings.maxVideoSize
+
   for (let i = 0; i < files.length; i++) {
     if (fileList.value.length >= props.maxCount) {
-      message.warning(`最多上传 ${props.maxCount} 张图片`)
+      message.warning(`最多上传 ${props.maxCount} 个文件`)
       break
     }
 
     const file = files[i]
-    if (!file.type.startsWith('image/')) {
-      message.warning('只能上传图片文件')
+    const isVideo = isVideoFile(file)
+
+    if (isVideo && !allowVideo) {
+      message.warning('当前设置不允许上传视频')
       continue
     }
 
-    // 检查文件大小 (最大 5MB)
-    if (file.size > 5 * 1024 * 1024) {
-      message.warning('图片大小不能超过 5MB')
-      continue
+    if (isVideo) {
+      if (file.size > maxVideoSize * 1024 * 1024) {
+        message.warning(`视频大小不能超过 ${maxVideoSize}MB`)
+        continue
+      }
+    } else {
+      if (!file.type.startsWith('image/')) {
+        message.warning('仅支持图片或视频文件')
+        continue
+      }
+      if (file.size > maxSize * 1024 * 1024) {
+        message.warning(`图片大小不能超过 ${maxSize}MB`)
+        continue
+      }
     }
 
-    // 创建预览 URL (演示模式)
     const url = URL.createObjectURL(file)
     fileList.value.push(url)
   }
 
-  // 清空 input
   input.value = ''
 }
 
-// 删除图片
 function handleDelete(index: number) {
   Modal.confirm({
     title: '确认删除',
-    content: '确定要删除这张图片吗？',
+    content: '确定要删除这个文件吗？',
     okText: '删除',
     okType: 'danger',
     cancelText: '取消',
     onOk() {
       const url = fileList.value[index]
-      // 释放 blob URL
       if (url.startsWith('blob:')) {
         URL.revokeObjectURL(url)
       }
@@ -96,13 +116,12 @@ function handleDelete(index: number) {
   })
 }
 
-// 预览图片
 function handlePreview(url: string) {
   previewUrl.value = url
+  previewType.value = isVideoUrl(url) ? 'video' : 'image'
   previewVisible.value = true
 }
 
-// 是否可以继续添加
 const canAdd = ref(true)
 watch(() => fileList.value.length, (val) => {
   canAdd.value = val < props.maxCount
@@ -111,14 +130,17 @@ watch(() => fileList.value.length, (val) => {
 
 <template>
   <div class="image-upload">
-    <!-- 已选图片列表 -->
     <div class="image-list">
       <div
         v-for="(url, index) in fileList"
         :key="index"
         class="image-item"
       >
-        <img :src="url" :alt="`图片 ${index + 1}`" class="image-preview" />
+        <img v-if="!isVideoUrl(url)" :src="url" :alt="`文件 ${index + 1}`" class="image-preview" />
+        <div v-else class="video-preview">
+          <Film :size="24" />
+          <span class="video-label">视频</span>
+        </div>
         <div class="image-actions">
           <button type="button" class="action-btn preview-btn" @click.stop="handlePreview(url)">
             <Eye :size="14" />
@@ -129,7 +151,6 @@ watch(() => fileList.value.length, (val) => {
         </div>
       </div>
 
-      <!-- 添加按钮 -->
       <div
         v-if="canAdd && !disabled"
         class="image-add"
@@ -140,34 +161,31 @@ watch(() => fileList.value.length, (val) => {
       </div>
     </div>
 
-    <!-- 提示文字 -->
     <div class="image-hint">
-      最多 {{ maxCount }} 张，支持 JPG/PNG/WebP，单张最大 5MB
+      最多 {{ maxCount }} 个，图片 {{ settingsStore.mediaSettings.maxRecordPhotoSize }}MB，视频 {{ settingsStore.mediaSettings.maxVideoSize }}MB
     </div>
 
-    <!-- 隐藏的文件输入 -->
     <input
       ref="fileInputRef"
       type="file"
-      accept="image/jpeg,image/jpg,image/png,image/webp"
+      :accept="settingsStore.mediaSettings.allowVideo ? 'image/*,video/*' : 'image/*'"
       multiple
       style="display: none"
       @change="handleFileChange"
     />
 
-    <!-- 图片预览弹窗 -->
-    <a-modal
-      v-model:open="previewVisible"
-      :footer="null"
-      :width="600"
-      centered
-      class="image-preview-modal"
-    >
-      <template #title>
-        <span style="font-family: var(--font-handwrite);">图片预览</span>
-      </template>
-      <img :src="previewUrl" style="width: 100%; border-radius: var(--sketch-radius-sm);" alt="预览" />
-    </a-modal>
+    <!-- 轻量预览 overlay -->
+    <Teleport to="body">
+      <Transition name="preview">
+        <div v-if="previewVisible" class="preview-overlay" @click="previewVisible = false">
+          <button type="button" class="preview-close" @click="previewVisible = false">
+            <X :size="24" />
+          </button>
+          <img v-if="previewType === 'image'" :src="previewUrl" class="preview-media" alt="预览" @click.stop />
+          <video v-else :src="previewUrl" class="preview-media" controls autoplay @click.stop />
+        </div>
+      </Transition>
+    </Teleport>
   </div>
 </template>
 
@@ -207,6 +225,23 @@ watch(() => fileList.value.length, (val) => {
   object-fit: cover;
 }
 
+.video-preview {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: var(--color-bg-warm);
+  color: var(--color-text-secondary);
+}
+
+.video-label {
+  font-size: 10px;
+  font-weight: 600;
+}
+
 .image-actions {
   position: absolute;
   inset: 0;
@@ -227,6 +262,7 @@ watch(() => fileList.value.length, (val) => {
 .action-btn {
   width: 28px;
   height: 28px;
+  min-height: 28px !important;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -306,5 +342,59 @@ watch(() => fileList.value.length, (val) => {
 .image-hint {
   font-size: 12px;
   color: var(--color-text-tertiary);
+}
+
+/* 轻量预览 overlay */
+.preview-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.85);
+  backdrop-filter: blur(4px);
+  cursor: pointer;
+}
+
+.preview-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 40px;
+  height: 40px;
+  min-height: 40px !important;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.15);
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.2s;
+  z-index: 1;
+}
+
+.preview-close:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.preview-media {
+  max-width: 90vw;
+  max-height: 85vh;
+  border-radius: 8px;
+  object-fit: contain;
+  cursor: default;
+}
+
+.preview-enter-active,
+.preview-leave-active {
+  transition: opacity 0.2s;
+}
+
+.preview-enter-from,
+.preview-leave-to {
+  opacity: 0;
 }
 </style>

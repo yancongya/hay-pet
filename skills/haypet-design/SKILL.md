@@ -387,3 +387,4 @@ input[type="datetime-local"] {
 - ❌ 禁止硬编码圆角值（如 `14px`）
 - ❌ 禁止使用内联样式定义动画
 - ❌ 禁止在移动端隐藏关键操作
+- ❌ 禁止小型按钮不设 `min-height: auto !important`（全局 44px 会导致拉伸）

@@ -8,13 +8,13 @@ const weightStore = useWeightStore()
 const petStore = usePetStore()
 
 const stats = computed(() => {
-  const latest = weightStore.latestWeight
-  const change = weightStore.weightChange
+  const latest = weightStore.latestWeight.value
+  const change = weightStore.weightChange.value
   return {
-    latest: latest?.weight || 0,
-    change: change?.value || 0,
-    isUp: change?.isUp || false,
-    count: weightStore.currentRecords.length,
+    latest: latest ?? 0,
+    change: change?.value ?? 0,
+    isUp: change?.isUp ?? false,
+    count: weightStore.currentRecords.value.length,
   }
 })
 </script>
@@ -63,7 +63,7 @@ const stats = computed(() => {
         </a-table-column>
         <a-table-column title="备注" dataIndex="notes" key="notes" />
         <a-table-column title="操作" key="action">
-          <template #default="{ record }">
+          <template #default>
             <a-button type="link" danger size="small">
               <DeleteOutlined />
             </a-button>

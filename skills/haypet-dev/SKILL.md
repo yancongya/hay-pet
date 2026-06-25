@@ -102,12 +102,13 @@ npm run typecheck       # 运行 vue-tsc
 
 ## 设计系统
 
-设计规范详见 `skills/haypet-design/SKILL.md`。
+设计规范详见 `skills/haypet-design/SKILL.md`。规则详见 `.agents/rules.md`。
 
 **关键规则：**
 - 边框始终使用实线，禁止虚线
 - 悬停效果按组件类型标准化
 - 所有样式使用设计Token，禁止硬编码
+- 小型按钮必须设 `min-height: auto !important`（全局 button min-height 44px 会导致拉伸）
 
 ### 后端 (Python)
 
@@ -139,6 +140,28 @@ npm run typecheck       # 运行 vue-tsc
 - **认证**: Bearer token 在 Authorization header
 - **响应**: `{ data, error }` 模式
 - **错误**: HTTP 状态码 + JSON 错误信息
+
+### 数据架构
+
+**useRecordStore 单例模式（强制）：**
+- `useWeightStore` / `useExpensesStore` / `useEventsStore` 是普通函数（非 defineStore），每次调用创建新实例
+- `useRecordStore` 内部用 `Map<type, ref>` 共享 runtimeRecords，确保所有组件看到同一份数据
+- **禁止**在 composable 中直接 `require()` 或动态 import（Vite ESM 不支持）
+
+**全局 vs 宠物级配置：**
+- `settingsStore`（全局）：体重单位、日期格式、主题、媒体阈值、LLM 服务商（未来）
+- `perPetSettingsStore`（per-pet）：自定义分类、标签、提醒默认设置
+- localStorage 按 key 前缀隔离：`pet_settings_{petId}`
+
+**事件审计（强制）：**
+- 档案修改 → `record_type: 'profile_change'`
+- 设置变更 → `record_type: 'settings_change'`
+- SettingsView 用 `watch` 监听变更自动记录
+- PetProfileView 在 `saveField()` 中手动记录
+
+**数据库统计：**
+- `useDatabaseStats` 直接读 mock 数据 + localStorage，不依赖 record store（避免循环依赖）
+- 图片按 ~200KB/张估算，视频按 ~3MB/个估算
 
 ## 关键模式
 

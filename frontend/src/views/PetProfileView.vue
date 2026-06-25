@@ -1,41 +1,85 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { usePetStore } from '@/stores/pet'
+import { useEventsStore } from '@/stores/events'
 import { MOCK_PET_PROFILES, type PetProfile } from '@/mock/data'
 import {
   Pencil,
   Plus,
-  Check,
   Mars,
   Venus,
   Cake,
   Heart,
   Star,
+  Check,
+  X,
 } from 'lucide-vue-next'
 import { message } from 'ant-design-vue'
 import StatsCard from '@/components/common/StatsCard.vue'
 import StatsGrid from '@/components/common/StatsGrid.vue'
 import AvatarUpload from '@/components/common/AvatarUpload.vue'
 import DatePickerInput from '@/components/common/DatePickerInput.vue'
+import DatabaseStatsPanel from '@/components/common/DatabaseStatsPanel.vue'
 
 const petStore = usePetStore()
+const eventsStore = useEventsStore()
 const currentPet = computed(() => petStore.currentPet)
 
-// 编辑模式
-const isEditing = ref(false)
+// ========= 内联编辑状态 =========
+// 每个字段独立控制编辑状态，value 存储编辑中的临时值
+const editingField = ref<string | null>(null)
+const editValue = ref<any>(null)
 
-// 编辑表单
-const editForm = ref({
-  name: '',
-  type: '',
-  species: '',
-  gender: 'unknown' as 'male' | 'female' | 'unknown',
-  birth_date: '',
-  contract_date: '',
-  notes: '',
-})
+function startEdit(field: string, currentValue: any) {
+  editingField.value = field
+  editValue.value = currentValue ?? ''
+}
 
-// 标签数据
+function cancelEdit() {
+  editingField.value = null
+  editValue.value = null
+}
+
+async function saveField(field: string) {
+  if (!currentPet.value) return
+  const val = editValue.value
+  const oldVal = (currentPet.value as any)[field]
+
+  // 验证
+  if (field === 'name' && (!val || !val.trim())) {
+    message.warning('昵称不能为空')
+    return
+  }
+
+  // 更新宠物信息
+  await petStore.updatePet(currentPet.value.id, { [field]: val })
+
+  // 记录事件审计
+  const fieldLabels: Record<string, string> = {
+    name: '昵称',
+    type: '类型',
+    species: '品种',
+    gender: '性别',
+    birth_date: '出生日期',
+    contract_date: '开始饲养日期',
+    notes: '备注',
+  }
+  const label = fieldLabels[field] || field
+  if (oldVal !== val) {
+    await eventsStore.addRecord({
+      date: new Date().toISOString().slice(0, 16),
+      record_type: 'profile_change',
+      description: `修改了${label}`,
+      notes: `${label}: ${oldVal || '(空)'} → ${val || '(空)'}`,
+    })
+  }
+
+  editingField.value = null
+  editValue.value = null
+  message.success('已保存')
+}
+
+// ========= 标签数据 =========
 const tags = ref<string[]>([])
 const showTagInput = ref(false)
 const newTagValue = ref('')
@@ -47,13 +91,13 @@ const tagColors = [
 
 // 宠物类型选项
 const petTypes = [
-  { value: 'cat', label: '猫', emoji: '🐱' },
-  { value: 'dog', label: '狗', emoji: '🐶' },
-  { value: 'bird', label: '鸟', emoji: '🐦' },
-  { value: 'fish', label: '鱼', emoji: '🐟' },
-  { value: 'rabbit', label: '兔', emoji: '🐰' },
-  { value: 'hamster', label: '仓鼠', emoji: '🐹' },
-  { value: 'other', label: '其他', emoji: '🐾' },
+  { value: 'cat', label: '猫' },
+  { value: 'dog', label: '狗' },
+  { value: 'bird', label: '鸟' },
+  { value: 'fish', label: '鱼' },
+  { value: 'rabbit', label: '兔' },
+  { value: 'hamster', label: '仓鼠' },
+  { value: 'other', label: '其他' },
 ]
 
 // 当前宠物的档案数据
@@ -111,8 +155,8 @@ const zodiac = computed(() => {
   return signs[month - (day < dates[month - 1] ? 1 : 0)] || ''
 })
 
-function getPetEmoji(type: string) {
-  return petTypes.find(t => t.value === type)?.emoji || '🐾'
+function getPetTypeLabel(type: string) {
+  return petTypes.find(t => t.value === type)?.label || type
 }
 
 // 统计卡片数据
@@ -122,38 +166,7 @@ const stats = computed(() => [
   { icon: Star, label: '星座', value: zodiac.value || '未知', color: '#8b5cf6' },
 ])
 
-// 进入编辑模式
-function startEdit() {
-  if (!currentPet.value) return
-  editForm.value = {
-    name: currentPet.value.name,
-    type: currentPet.value.type,
-    species: currentPet.value.species || '',
-    gender: currentPet.value.gender || 'unknown',
-    birth_date: currentPet.value.birth_date || '',
-    contract_date: (currentPet.value as any).contract_date || '',
-    notes: currentPet.value.notes || '',
-  }
-  isEditing.value = true
-}
-
-// 取消编辑
-function cancelEdit() {
-  isEditing.value = false
-}
-
-// 保存编辑
-async function saveEdit() {
-  if (!editForm.value.name.trim()) {
-    message.error('请输入宠物名称')
-    return
-  }
-  await petStore.updatePet(currentPet.value!.id, editForm.value)
-  isEditing.value = false
-  message.success('已保存')
-}
-
-// 标签操作
+// ========= 标签操作 =========
 function addTag() {
   const tag = newTagValue.value.trim()
   if (!tag) return
@@ -164,19 +177,16 @@ function addTag() {
   tags.value.push(tag)
   newTagValue.value = ''
   showTagInput.value = false
-  // TODO: 保存到后端
 }
 
 function removeTag(tag: string) {
   tags.value = tags.value.filter(t => t !== tag)
-  // TODO: 保存到后端
 }
 
-// 头像上传 - 从 pet store 读取默认值
+// ========= 头像/封面 =========
 const avatarUrl = ref('')
 const coverUrl = ref('')
 
-// 初始化：从 pet store 读取 avatar_url / cover_url
 watch(() => currentPet.value, (pet) => {
   if (pet) {
     avatarUrl.value = pet.avatar_url || ''
@@ -184,44 +194,39 @@ watch(() => currentPet.value, (pet) => {
   }
 }, { immediate: true })
 
-// 头像变更 → 同步到 pet store
 watch(avatarUrl, async (val) => {
   if (currentPet.value && val !== currentPet.value.avatar_url) {
     await petStore.updatePet(currentPet.value.id, { avatar_url: val })
   }
 })
 
-// 封面变更 → 同步到 pet store
 watch(coverUrl, async (val) => {
   if (currentPet.value && val !== (currentPet.value as any).cover_url) {
     await petStore.updatePet(currentPet.value.id, { cover_url: val } as any)
   }
 })
 
-// 封面调节
 const coverBlur = ref(12)
 const coverOpacity = ref(0.75)
 
-// 健康信息编辑
-const showHealthEdit = ref(false)
-const healthForm = ref({
-  neutered: null as boolean | null,
-  allergies: '',
-  medical_history: '',
-})
+// ========= 健康信息内联编辑 =========
+const healthEditingField = ref<string | null>(null)
+const healthEditValue = ref<any>(null)
 
-function startHealthEdit() {
-  healthForm.value = {
-    neutered: profile.value.neutered,
-    allergies: profile.value.allergies,
-    medical_history: profile.value.medical_history,
-  }
-  showHealthEdit.value = true
+function startHealthEdit(field: string, currentValue: any) {
+  healthEditingField.value = field
+  healthEditValue.value = currentValue ?? ''
 }
 
-function saveHealth() {
+function cancelHealthEdit() {
+  healthEditingField.value = null
+  healthEditValue.value = null
+}
+
+async function saveHealthField(_field: string) {
   // TODO: 保存到后端
-  showHealthEdit.value = false
+  healthEditingField.value = null
+  healthEditValue.value = null
   message.success('健康信息已更新')
 }
 </script>
@@ -237,14 +242,9 @@ function saveHealth() {
         '--cover-opacity': coverOpacity,
       }"
     >
-      <!-- 封面设置面板 - hover 显示 -->
       <div class="cover-settings">
         <div class="cover-settings-top">
-          <AvatarUpload
-            v-model="coverUrl"
-            mode="cover"
-            :size="48"
-          />
+          <AvatarUpload v-model="coverUrl" mode="cover" :size="48" />
           <span class="cover-settings-label">点击更换封面</span>
         </div>
         <div class="cover-setting-row">
@@ -256,13 +256,9 @@ function saveHealth() {
           <a-slider v-model:value="coverOpacity" :min="0.3" :max="1" :step="0.05" class="cover-slider" />
         </div>
       </div>
-      <AvatarUpload
-        v-model="avatarUrl"
-        :size="100"
-        style="margin-bottom: 12px;"
-      />
+      <AvatarUpload v-model="avatarUrl" :size="100" style="margin-bottom: 12px;" />
       <h1 class="pet-name">{{ currentPet.name }}</h1>
-      <p class="pet-species">{{ currentPet.species || currentPet.type }}</p>
+      <p class="pet-species">{{ currentPet.species || getPetTypeLabel(currentPet.type) }}</p>
     </div>
 
     <!-- 统计卡片 -->
@@ -277,93 +273,137 @@ function saveHealth() {
       />
     </StatsGrid>
 
-    <!-- 基本信息 -->
+    <!-- 基本信息 - 内联编辑 -->
     <a-card class="section-card">
       <template #title>
         <div class="card-title">
           <span>基本信息</span>
-          <span v-if="!isEditing" class="edit-link" @click="startEdit">
-            <Pencil :size="14" /> 编辑
-          </span>
-          <div v-else class="edit-actions">
-            <a-button size="small" @click="cancelEdit">取消</a-button>
-            <a-button type="primary" size="small" @click="saveEdit">
-              <Check :size="14" /> 保存
-            </a-button>
-          </div>
         </div>
       </template>
 
-      <!-- 显示模式 -->
-      <div v-if="!isEditing" class="info-grid">
+      <div class="info-grid">
+        <!-- 昵称 -->
         <div class="info-item">
           <span class="info-label">昵称</span>
-          <span class="info-value">{{ currentPet.name }}</span>
+          <div v-if="editingField === 'name'" class="inline-edit">
+            <a-input v-model:value="editValue" placeholder="宠物名称" size="small" @press-enter="saveField('name')" />
+            <div class="inline-edit-actions">
+              <button type="button" class="inline-btn save" @click="saveField('name')"><Check :size="14" /></button>
+              <button type="button" class="inline-btn cancel" @click="cancelEdit"><X :size="14" /></button>
+            </div>
+          </div>
+          <div v-else class="info-value-row" @click="startEdit('name', currentPet.name)">
+            <span class="info-value">{{ currentPet.name }}</span>
+            <Pencil :size="12" class="edit-dot" />
+          </div>
         </div>
+
+        <!-- 类型 -->
         <div class="info-item">
           <span class="info-label">类型</span>
-          <span class="info-value">{{ getPetEmoji(currentPet.type) }} {{ petTypes.find(t => t.value === currentPet.type)?.label || currentPet.type }}</span>
+          <div v-if="editingField === 'type'" class="inline-edit">
+            <a-select v-model:value="editValue" size="small" style="width: 100%;">
+              <a-select-option v-for="t in petTypes" :key="t.value" :value="t.value">{{ t.label }}</a-select-option>
+            </a-select>
+            <div class="inline-edit-actions">
+              <button type="button" class="inline-btn save" @click="saveField('type')"><Check :size="14" /></button>
+              <button type="button" class="inline-btn cancel" @click="cancelEdit"><X :size="14" /></button>
+            </div>
+          </div>
+          <div v-else class="info-value-row" @click="startEdit('type', currentPet.type)">
+            <span class="info-value">{{ getPetTypeLabel(currentPet.type) }}</span>
+            <Pencil :size="12" class="edit-dot" />
+          </div>
         </div>
+
+        <!-- 品种 -->
         <div class="info-item">
           <span class="info-label">品种</span>
-          <span class="info-value">{{ currentPet.species || '未填写' }}</span>
+          <div v-if="editingField === 'species'" class="inline-edit">
+            <a-input v-model:value="editValue" placeholder="如：英短蓝猫" size="small" @press-enter="saveField('species')" />
+            <div class="inline-edit-actions">
+              <button type="button" class="inline-btn save" @click="saveField('species')"><Check :size="14" /></button>
+              <button type="button" class="inline-btn cancel" @click="cancelEdit"><X :size="14" /></button>
+            </div>
+          </div>
+          <div v-else class="info-value-row" @click="startEdit('species', currentPet.species)">
+            <span class="info-value">{{ currentPet.species || '未填写' }}</span>
+            <Pencil :size="12" class="edit-dot" />
+          </div>
         </div>
+
+        <!-- 性别 -->
         <div class="info-item">
           <span class="info-label">性别</span>
-          <div class="info-value">
+          <div v-if="editingField === 'gender'" class="inline-edit">
+            <a-radio-group v-model:value="editValue" size="small">
+              <a-radio-button value="male">公</a-radio-button>
+              <a-radio-button value="female">母</a-radio-button>
+              <a-radio-button value="unknown">未知</a-radio-button>
+            </a-radio-group>
+            <div class="inline-edit-actions">
+              <button type="button" class="inline-btn save" @click="saveField('gender')"><Check :size="14" /></button>
+              <button type="button" class="inline-btn cancel" @click="cancelEdit"><X :size="14" /></button>
+            </div>
+          </div>
+          <div v-else class="info-value-row" @click="startEdit('gender', currentPet.gender || 'unknown')">
             <a-tag :color="currentPet.gender === 'male' ? 'blue' : currentPet.gender === 'female' ? 'pink' : 'default'">
               <Mars v-if="currentPet.gender === 'male'" :size="14" />
               <Venus v-else-if="currentPet.gender === 'female'" :size="14" />
               {{ currentPet.gender === 'male' ? '公' : currentPet.gender === 'female' ? '母' : '未知' }}
             </a-tag>
+            <Pencil :size="12" class="edit-dot" />
           </div>
         </div>
+
+        <!-- 出生日期 -->
         <div class="info-item">
           <span class="info-label">出生日期</span>
-          <span class="info-value">{{ currentPet.birth_date || '未填写' }}</span>
+          <div v-if="editingField === 'birth_date'" class="inline-edit">
+            <DatePickerInput v-model="editValue" placeholder="选择出生日期" />
+            <div class="inline-edit-actions">
+              <button type="button" class="inline-btn save" @click="saveField('birth_date')"><Check :size="14" /></button>
+              <button type="button" class="inline-btn cancel" @click="cancelEdit"><X :size="14" /></button>
+            </div>
+          </div>
+          <div v-else class="info-value-row" @click="startEdit('birth_date', currentPet.birth_date)">
+            <span class="info-value">{{ currentPet.birth_date || '未填写' }}</span>
+            <Pencil :size="12" class="edit-dot" />
+          </div>
         </div>
+
+        <!-- 开始饲养 -->
         <div class="info-item">
           <span class="info-label">开始饲养</span>
-          <span class="info-value">{{ (currentPet as any).contract_date || '未填写' }}</span>
+          <div v-if="editingField === 'contract_date'" class="inline-edit">
+            <DatePickerInput v-model="editValue" placeholder="选择饲养日期" />
+            <div class="inline-edit-actions">
+              <button type="button" class="inline-btn save" @click="saveField('contract_date')"><Check :size="14" /></button>
+              <button type="button" class="inline-btn cancel" @click="cancelEdit"><X :size="14" /></button>
+            </div>
+          </div>
+          <div v-else class="info-value-row" @click="startEdit('contract_date', (currentPet as any).contract_date)">
+            <span class="info-value">{{ (currentPet as any).contract_date || '未填写' }}</span>
+            <Pencil :size="12" class="edit-dot" />
+          </div>
         </div>
-        <div class="info-item">
+
+        <!-- 备注 -->
+        <div class="info-item full-width">
           <span class="info-label">备注</span>
-          <span class="info-value">{{ currentPet.notes || '无' }}</span>
+          <div v-if="editingField === 'notes'" class="inline-edit">
+            <a-textarea v-model:value="editValue" :auto-size="{ minRows: 2, maxRows: 4 }" placeholder="添加备注" />
+            <div class="inline-edit-actions">
+              <button type="button" class="inline-btn save" @click="saveField('notes')"><Check :size="14" /></button>
+              <button type="button" class="inline-btn cancel" @click="cancelEdit"><X :size="14" /></button>
+            </div>
+          </div>
+          <div v-else class="info-value-row" @click="startEdit('notes', currentPet.notes)">
+            <span class="info-value">{{ currentPet.notes || '无' }}</span>
+            <Pencil :size="12" class="edit-dot" />
+          </div>
         </div>
       </div>
-
-      <!-- 编辑模式 -->
-      <a-form v-else layout="vertical" class="edit-form">
-        <a-form-item label="昵称" required>
-          <a-input v-model:value="editForm.name" placeholder="请输入宠物名称" />
-        </a-form-item>
-        <a-form-item label="类型">
-          <a-select v-model:value="editForm.type">
-            <a-select-option v-for="t in petTypes" :key="t.value" :value="t.value">
-              {{ t.emoji }} {{ t.label }}
-            </a-select-option>
-          </a-select>
-        </a-form-item>
-        <a-form-item label="品种">
-          <a-input v-model:value="editForm.species" placeholder="如：英短蓝猫" />
-        </a-form-item>
-        <a-form-item label="性别">
-          <a-radio-group v-model:value="editForm.gender">
-            <a-radio-button value="male">公</a-radio-button>
-            <a-radio-button value="female">母</a-radio-button>
-            <a-radio-button value="unknown">未知</a-radio-button>
-          </a-radio-group>
-        </a-form-item>
-        <a-form-item label="出生日期">
-          <DatePickerInput v-model="editForm.birth_date" placeholder="选择出生日期" />
-        </a-form-item>
-        <a-form-item label="开始饲养日期">
-          <DatePickerInput v-model="editForm.contract_date" placeholder="选择饲养日期" />
-        </a-form-item>
-        <a-form-item label="备注">
-          <a-textarea v-model:value="editForm.notes" :auto-size="{ minRows: 2, maxRows: 4 }" />
-        </a-form-item>
-      </a-form>
     </a-card>
 
     <!-- 标签 -->
@@ -397,63 +437,74 @@ function saveHealth() {
       </div>
     </a-card>
 
-    <!-- 健康信息 -->
+    <!-- 健康信息 - 内联编辑 -->
     <a-card class="section-card">
       <template #title>
         <div class="card-title">
           <span>健康信息</span>
-          <span v-if="!showHealthEdit" class="edit-link" @click="startHealthEdit">
-            <Pencil :size="14" /> 编辑
-          </span>
-          <div v-else class="edit-actions">
-            <a-button size="small" @click="showHealthEdit = false">取消</a-button>
-            <a-button type="primary" size="small" @click="saveHealth">
-              <Check :size="14" /> 保存
-            </a-button>
-          </div>
         </div>
       </template>
 
-      <!-- 显示模式 -->
-      <div v-if="!showHealthEdit" class="info-grid">
+      <div class="info-grid">
+        <!-- 绝育状态 -->
         <div class="info-item">
           <span class="info-label">绝育状态</span>
-          <div class="info-value">
+          <div v-if="healthEditingField === 'neutered'" class="inline-edit">
+            <a-radio-group v-model:value="healthEditValue" size="small">
+              <a-radio-button :value="true">已绝育</a-radio-button>
+              <a-radio-button :value="false">未绝育</a-radio-button>
+              <a-radio-button :value="null">未知</a-radio-button>
+            </a-radio-group>
+            <div class="inline-edit-actions">
+              <button type="button" class="inline-btn save" @click="saveHealthField('neutered')"><Check :size="14" /></button>
+              <button type="button" class="inline-btn cancel" @click="cancelHealthEdit"><X :size="14" /></button>
+            </div>
+          </div>
+          <div v-else class="info-value-row" @click="startHealthEdit('neutered', profile.neutered)">
             <a-tag :color="profile.neutered === true ? 'green' : profile.neutered === false ? 'orange' : 'default'">
               {{ profile.neutered === true ? '已绝育' : profile.neutered === false ? '未绝育' : '未知' }}
             </a-tag>
+            <Pencil :size="12" class="edit-dot" />
           </div>
         </div>
+
+        <!-- 过敏信息 -->
         <div class="info-item full-width">
           <span class="info-label">过敏信息</span>
-          <span class="info-value">{{ profile.allergies || '无' }}</span>
+          <div v-if="healthEditingField === 'allergies'" class="inline-edit">
+            <a-input v-model:value="healthEditValue" placeholder="如：对鸡肉过敏" size="small" @press-enter="saveHealthField('allergies')" />
+            <div class="inline-edit-actions">
+              <button type="button" class="inline-btn save" @click="saveHealthField('allergies')"><Check :size="14" /></button>
+              <button type="button" class="inline-btn cancel" @click="cancelHealthEdit"><X :size="14" /></button>
+            </div>
+          </div>
+          <div v-else class="info-value-row" @click="startHealthEdit('allergies', profile.allergies)">
+            <span class="info-value">{{ profile.allergies || '无' }}</span>
+            <Pencil :size="12" class="edit-dot" />
+          </div>
         </div>
+
+        <!-- 病史 -->
         <div class="info-item full-width">
           <span class="info-label">病史</span>
-          <span class="info-value">{{ profile.medical_history || '无' }}</span>
+          <div v-if="healthEditingField === 'medical_history'" class="inline-edit">
+            <a-textarea v-model:value="healthEditValue" :auto-size="{ minRows: 2, maxRows: 4 }" placeholder="记录重要病史" />
+            <div class="inline-edit-actions">
+              <button type="button" class="inline-btn save" @click="saveHealthField('medical_history')"><Check :size="14" /></button>
+              <button type="button" class="inline-btn cancel" @click="cancelHealthEdit"><X :size="14" /></button>
+            </div>
+          </div>
+          <div v-else class="info-value-row" @click="startHealthEdit('medical_history', profile.medical_history)">
+            <span class="info-value">{{ profile.medical_history || '无' }}</span>
+            <Pencil :size="12" class="edit-dot" />
+          </div>
         </div>
       </div>
-
-      <!-- 编辑模式 -->
-      <a-form v-else layout="vertical" class="edit-form">
-        <a-form-item label="绝育状态">
-          <a-radio-group v-model:value="healthForm.neutered">
-            <a-radio-button :value="true">已绝育</a-radio-button>
-            <a-radio-button :value="false">未绝育</a-radio-button>
-            <a-radio-button :value="null">未知</a-radio-button>
-          </a-radio-group>
-        </a-form-item>
-        <a-form-item label="过敏信息">
-          <a-input v-model:value="healthForm.allergies" placeholder="如：对鸡肉过敏" />
-        </a-form-item>
-        <a-form-item label="病史">
-          <a-textarea v-model:value="healthForm.medical_history" :auto-size="{ minRows: 2, maxRows: 4 }" placeholder="记录重要病史" />
-        </a-form-item>
-      </a-form>
     </a-card>
-  </div>
 
-  <!-- 未选择宠物 -->
+    <!-- 数据存储统计 -->
+    <DatabaseStatsPanel />
+  </div>
   <div v-else class="empty-state">
     <a-empty description="请先在设置中添加一只宠物" />
   </div>
@@ -564,7 +615,7 @@ function saveHealth() {
   flex: 1;
 }
 
-.avatar-name {
+.pet-name {
   font-size: var(--font-size-xl);
   font-weight: 700;
   color: var(--color-text);
@@ -597,47 +648,6 @@ function saveHealth() {
   color: var(--color-text);
 }
 
-.edit-actions {
-  display: flex;
-  gap: 4px;
-  flex-shrink: 0;
-}
-
-.edit-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 13px;
-  color: var(--color-primary, #ff8c42);
-  cursor: pointer;
-  flex-shrink: 0;
-  white-space: nowrap;
-  padding: 2px 6px;
-  border-radius: 6px;
-  transition: all 0.2s ease;
-}
-
-.edit-link:hover {
-  background: var(--color-primary-bg, #fff5eb);
-  color: var(--color-primary-hover, #ffa366);
-}
-
-.edit-actions {
-  display: flex;
-  gap: 4px;
-  flex-shrink: 0;
-}
-
-.edit-actions :deep(.ant-btn) {
-  padding: 0 8px;
-  height: 28px;
-  font-size: 12px;
-}
-
-.edit-link:hover {
-  opacity: 0.8;
-}
-
 .info-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -664,9 +674,78 @@ function saveHealth() {
   color: var(--color-text);
 }
 
-/* 编辑表单 */
-.edit-form {
-  margin-top: var(--space-sm);
+/* 内联编辑行 - 可点击 */
+.info-value-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1.5px solid transparent;
+  transition: all 0.2s ease;
+  min-height: 32px;
+}
+
+.info-value-row:hover {
+  background: var(--color-primary-bg, #fff5eb);
+  border-color: var(--color-border, #f0ebe3);
+}
+
+.edit-dot {
+  color: var(--color-text-tertiary);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  flex-shrink: 0;
+}
+
+.info-value-row:hover .edit-dot {
+  opacity: 1;
+  color: var(--color-primary);
+}
+
+/* 内联编辑组件 */
+.inline-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.inline-edit-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.inline-btn {
+  width: 28px;
+  height: 28px;
+  min-height: 28px !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  border: 1.5px solid var(--color-border);
+  background: var(--color-bg-elevated);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.inline-btn.save {
+  color: var(--color-success, #10b981);
+  border-color: var(--color-success, #10b981);
+}
+
+.inline-btn.save:hover {
+  background: var(--color-success-bg, #f0faf4);
+}
+
+.inline-btn.cancel {
+  color: var(--color-text-tertiary);
+}
+
+.inline-btn.cancel:hover {
+  background: var(--color-bg-warm);
+  color: var(--color-text);
 }
 
 /* 标签区域 */
@@ -753,6 +832,10 @@ function saveHealth() {
 
   .info-item.full-width {
     grid-column: span 1;
+  }
+
+  .cover-settings {
+    width: 180px;
   }
 }
 </style>

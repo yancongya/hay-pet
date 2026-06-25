@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { watch } from 'vue'
 import { useSettingsStore } from '@/stores/settings'
 import { useAuthStore } from '@/stores/auth'
 import { usePetStore } from '@/stores/pet'
+import { useEventsStore } from '@/stores/events'
 import { useRouter } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'
 import {
@@ -11,19 +13,61 @@ import {
   Mars,
   Venus,
   ChevronRight,
+  Camera,
+  Film,
+  Settings,
 } from 'lucide-vue-next'
 
 const settingsStore = useSettingsStore()
 const authStore = useAuthStore()
 const petStore = usePetStore()
+const eventsStore = useEventsStore()
 const router = useRouter()
+
+// 记录设置变更事件
+async function logSettingChange(field: string, oldValue: any, newValue: any) {
+  if (oldValue === newValue) return
+  try {
+    await eventsStore.addRecord({
+      date: new Date().toISOString().slice(0, 16),
+      record_type: 'settings_change',
+      description: `修改了系统设置: ${field}`,
+      notes: `${field}: ${oldValue} → ${newValue}`,
+    })
+  } catch {
+    // 静默失败，不影响设置操作
+  }
+}
+
+// 监听体重单位变更
+let prevWeightUnit = settingsStore.weightUnit
+watch(() => settingsStore.weightUnit, (newVal) => {
+  logSettingChange('体重单位', prevWeightUnit, newVal)
+  prevWeightUnit = newVal
+})
+
+// 监听日期格式变更
+let prevDateFormat = settingsStore.dateFormat
+watch(() => settingsStore.dateFormat, (newVal) => {
+  logSettingChange('日期格式', prevDateFormat, newVal)
+  prevDateFormat = newVal
+})
+
+// 监听媒体设置变更
+let prevMedia = JSON.stringify(settingsStore.mediaSettings)
+watch(() => settingsStore.mediaSettings, (newVal) => {
+  const newStr = JSON.stringify(newVal)
+  if (prevMedia !== newStr) {
+    logSettingChange('媒体设置', '已更新', `${newVal.maxAvatarSize}MB头像 / ${newVal.maxVideoSize}MB视频 / ${newVal.allowVideo ? '允许' : '禁止'}视频`)
+    prevMedia = newStr
+  }
+}, { deep: true })
 
 function getPetEmoji(type: string) {
   const emojis: Record<string, string> = { cat: '🐱', dog: '🐶', bird: '🐦', fish: '🐟', rabbit: '🐰', hamster: '🐹', other: '🐾' }
   return emojis[type] || '🐾'
 }
 
-// 计算年龄
 function getAge(birthDate?: string) {
   if (!birthDate) return null
   const birth = new Date(birthDate)
@@ -35,7 +79,6 @@ function getAge(birthDate?: string) {
   return null
 }
 
-// 添加宠物 - 创建空宠物后跳转到档案页
 async function handleAddPet() {
   const newPet = await petStore.addPet({
     name: '新宠物',
@@ -53,13 +96,11 @@ async function handleAddPet() {
   }
 }
 
-// 点击宠物 - 跳转到档案页
 function handlePetClick(petId: string) {
   petStore.setActivePet(petId)
   router.push('/profile')
 }
 
-// 删除宠物
 function handleDeletePet(pet: any, event: Event) {
   event.stopPropagation()
   Modal.confirm({
@@ -109,6 +150,82 @@ function handleLogout() {
       </a-form>
     </a-card>
 
+    <!-- 媒体设置 -->
+    <a-card class="section-card">
+      <template #title>
+        <div class="card-title-row">
+          <Settings :size="18" />
+          <span>媒体设置</span>
+        </div>
+      </template>
+      <p class="section-desc">配置头像、封面、记录照片和相册的上传限制</p>
+
+      <a-form layout="vertical" class="media-form">
+        <div class="media-grid">
+          <a-form-item label="头像最大体积 (MB)">
+            <a-input-number
+              :value="settingsStore.mediaSettings.maxAvatarSize"
+              :min="1"
+              :max="20"
+              @change="(val: number) => settingsStore.setMediaSettings({ maxAvatarSize: val })"
+            />
+          </a-form-item>
+
+          <a-form-item label="封面最大体积 (MB)">
+            <a-input-number
+              :value="settingsStore.mediaSettings.maxCoverSize"
+              :min="1"
+              :max="20"
+              @change="(val: number) => settingsStore.setMediaSettings({ maxCoverSize: val })"
+            />
+          </a-form-item>
+
+          <a-form-item label="记录照片最大体积 (MB)">
+            <a-input-number
+              :value="settingsStore.mediaSettings.maxRecordPhotoSize"
+              :min="1"
+              :max="20"
+              @change="(val: number) => settingsStore.setMediaSettings({ maxRecordPhotoSize: val })"
+            />
+          </a-form-item>
+
+          <a-form-item label="相册最大体积 (MB)">
+            <a-input-number
+              :value="settingsStore.mediaSettings.maxAlbumSize"
+              :min="1"
+              :max="50"
+              @change="(val: number) => settingsStore.setMediaSettings({ maxAlbumSize: val })"
+            />
+          </a-form-item>
+        </div>
+
+        <a-form-item label="视频最大体积 (MB)">
+          <a-input-number
+            :value="settingsStore.mediaSettings.maxVideoSize"
+            :min="10"
+            :max="200"
+            @change="(val: number) => settingsStore.setMediaSettings({ maxVideoSize: val })"
+          />
+        </a-form-item>
+
+        <a-form-item label="允许上传视频">
+          <a-switch
+            :checked="settingsStore.mediaSettings.allowVideo"
+            @change="(checked: boolean) => settingsStore.setMediaSettings({ allowVideo: checked })"
+          />
+        </a-form-item>
+
+        <div class="media-hint">
+          <Camera :size="14" />
+          <span>头像/封面/记录照片：默认最大 5MB</span>
+        </div>
+        <div class="media-hint">
+          <Film :size="14" />
+          <span>视频：默认最大 50MB，支持 MP4/WebM 格式</span>
+        </div>
+      </a-form>
+    </a-card>
+
     <!-- 宠物管理 -->
     <a-card title="宠物管理" class="section-card">
       <template #extra>
@@ -146,7 +263,7 @@ function handleLogout() {
           </div>
           <div class="pet-actions">
             <ChevronRight :size="16" class="arrow-icon" />
-            <a-button type="text" size="small" danger @click="(e) => handleDeletePet(pet, e)">
+            <a-button type="text" size="small" danger @click="(e: Event) => handleDeletePet(pet, e)">
               <Trash2 :size="16" />
             </a-button>
           </div>
@@ -193,6 +310,39 @@ function handleLogout() {
 
 .section-card {
   border-radius: var(--radius-md);
+}
+
+.card-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.section-desc {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  margin: 0 0 16px 0;
+}
+
+.media-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+}
+
+@media (max-width: 768px) {
+  .media-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.media-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--color-text-tertiary);
+  margin-top: 4px;
 }
 
 /* 宠物列表 */

@@ -27,6 +27,8 @@ export const EVENT_TYPES = [
   { value: 'surgery', label: '手术记录', color: '#9C27B0', icon: '🏥' },
   { value: 'grooming', label: '美容护理', color: '#E91E63', icon: '✂️' },
   { value: 'training', label: '训练', color: '#2196F3', icon: '🎯' },
+  { value: 'profile_change', label: '档案修改', color: '#607D8B', icon: '📝' },
+  { value: 'settings_change', label: '设置变更', color: '#78909C', icon: '⚙️' },
   { value: 'other', label: '其他', color: '#607D8B', icon: '📋' },
 ]
 
@@ -95,7 +97,7 @@ export const MOCK_WEIGHTS: Record<string, Array<{
   images?: string[]
 }>> = {
   'pet-001': [
-    { id: 'w1', weight: 4.8, date: '2026-06-20T09:30:00', notes: '比上次重了', images: ['https://picsum.photos/seed/w1-1/400/300'] },
+    { id: 'w1', weight: 4.8, date: '2026-06-20T09:30:00', notes: '比上次重了', images: ['https://picsum.photos/seed/w1-1/400/300', '/defaults/videos/cat-playing.mp4'] },
     { id: 'w2', weight: 4.7, date: '2026-06-10T10:00:00' },
     { id: 'w3', weight: 4.5, date: '2026-05-18T08:15:00' },
     { id: 'w4', weight: 4.4, date: '2026-05-05T09:00:00' },
@@ -134,18 +136,29 @@ export const MOCK_EVENTS: Record<string, Array<{
     { id: 'e1', date: '2026-06-15T14:00:00', record_type: 'vaccination', description: '狂犬疫苗接种', next_due_date: '2027-06-15', notes: '在爱宠医院打的', images: ['https://picsum.photos/seed/e1-1/400/300'] },
     { id: 'e2', date: '2026-06-05T10:00:00', record_type: 'checkup', description: '年度体检，一切正常' },
     { id: 'e3', date: '2026-05-20T15:30:00', record_type: 'deworming', description: '体内驱虫', next_due_date: '2026-06-20' },
-    { id: 'e4', date: '2026-04-15T11:00:00', record_type: 'deworming', description: '体外驱虫', next_due_date: '2026-05-15' },
+    { id: 'e4', date: '2026-05-10T11:00:00', record_type: 'grooming', description: '洗澡美容' },
+    { id: 'e5', date: '2026-04-28T09:00:00', record_type: 'profile_change', description: '修改了昵称', notes: '昵称: 小白白 → 小白' },
+    { id: 'e6', date: '2026-04-15T11:00:00', record_type: 'deworming', description: '体外驱虫', next_due_date: '2026-05-15' },
+    { id: 'e7', date: '2026-04-05T14:00:00', record_type: 'training', description: '学会了握手' },
+    { id: 'e8', date: '2026-03-20T09:00:00', record_type: 'settings_change', description: '修改了系统设置: 体重单位', notes: '体重单位: g → kg' },
+    { id: 'e9', date: '2026-03-15T10:00:00', record_type: 'settings_change', description: '修改了系统设置: 媒体设置', notes: '媒体设置: 5MB头像 / 50MB视频 / 允许视频' },
   ],
   'pet-002': [
     { id: 'e1', date: '2026-06-12T09:00:00', record_type: 'vaccination', description: '细小病毒疫苗', images: ['https://picsum.photos/seed/e2-1/400/300'] },
     { id: 'e2', date: '2026-06-08T14:30:00', record_type: 'checkup', description: '洗牙，发现轻微牙结石' },
     { id: 'e3', date: '2026-05-25T10:00:00', record_type: 'illness', description: '轻微拉肚子，开了益生菌' },
-    { id: 'e4', date: '2026-05-10T11:00:00', record_type: 'deworming', description: '体内外驱虫' },
-    { id: 'e5', date: '2026-04-20T09:00:00', record_type: 'checkup', description: '常规体检' },
+    { id: 'e4', date: '2026-05-15T16:00:00', record_type: 'training', description: '学会了接飞盘' },
+    { id: 'e5', date: '2026-05-10T11:00:00', record_type: 'deworming', description: '体内外驱虫' },
+    { id: 'e6', date: '2026-04-20T09:00:00', record_type: 'checkup', description: '常规体检' },
+    { id: 'e7', date: '2026-04-08T10:00:00', record_type: 'profile_change', description: '修改了备注', notes: '备注: 活泼好动 → 活泼好动，喜欢散步和捡球' },
+    { id: 'e8', date: '2026-03-25T09:00:00', record_type: 'settings_change', description: '修改了系统设置: 日期格式', notes: '日期格式: MM/DD/YYYY → YYYY-MM-DD' },
+    { id: 'e9', date: '2026-03-10T14:00:00', record_type: 'profile_change', description: '修改了品种', notes: '品种: 金毛 → 金毛寻回犬' },
   ],
   'pet-003': [
     { id: 'e1', date: '2026-06-18T10:00:00', record_type: 'surgery', description: '绝育手术', next_due_date: '2026-07-02', notes: '手术很成功', images: ['https://picsum.photos/seed/e3-1/400/300', 'https://picsum.photos/seed/e3-2/400/300'] },
     { id: 'e2', date: '2026-06-01T09:00:00', record_type: 'checkup', description: '术前检查' },
+    { id: 'e3', date: '2026-05-15T11:00:00', record_type: 'profile_change', description: '修改了性格标签', notes: '标签: 温柔 → 温柔, 爱撒娇' },
+    { id: 'e4', date: '2026-04-20T10:00:00', record_type: 'settings_change', description: '修改了系统设置: 允许视频上传', notes: '允许视频: 关 → 开' },
   ],
 }
 
@@ -163,9 +176,11 @@ export const MOCK_EXPENSES: Record<string, Array<{
   'pet-001': [
     { id: 'x1', category: 'medical', amount: 280, date: '2026-06-15T14:30:00', description: '疫苗接种', notes: '狂犬疫苗+猫三联', images: ['https://picsum.photos/seed/x1-1/400/300'] },
     { id: 'x2', category: 'food', amount: 150, date: '2026-06-05T10:00:00', description: '猫粮' },
-    { id: 'x3', category: 'grooming', amount: 80, date: '2026-05-22T15:00:00', description: '洗澡' },
-    { id: 'x4', category: 'toys', amount: 45, date: '2026-05-10T11:00:00', description: '逗猫棒' },
+    { id: 'x3', category: 'grooming', amount: 80, date: '2026-05-22T15:00:00', description: '洗澡美容' },
+    { id: 'x4', category: 'toys', amount: 45, date: '2026-05-10T11:00:00', description: '逗猫棒+猫爬架' },
     { id: 'x5', category: 'medical', amount: 120, date: '2026-04-18T09:00:00', description: '驱虫药' },
+    { id: 'x6', category: 'supplies', amount: 65, date: '2026-04-05T10:00:00', description: '猫砂+猫碗' },
+    { id: 'x7', category: 'food', amount: 200, date: '2026-04-01T09:00:00', description: '猫罐头+冻干' },
   ],
   'pet-002': [
     { id: 'x1', category: 'medical', amount: 500, date: '2026-06-12T10:00:00', description: '洗牙', notes: '全麻洗牙', images: ['https://picsum.photos/seed/x2-1/400/300'] },
@@ -228,7 +243,7 @@ export const MOCK_PHOTOS: Record<string, Array<{
     { id: 'p1', name: '小白睡觉', url: 'https://picsum.photos/seed/cat1/400/300', type: 'image', created_at: '2024-01-15T10:00:00Z', source: 'manual', category: 'daily' },
     { id: 'p2', name: '小白玩耍', url: 'https://picsum.photos/seed/cat2/400/300', type: 'image', created_at: '2024-01-10T14:30:00Z', source: 'manual', category: 'daily' },
     { id: 'p3', name: '小白吃饭', url: 'https://picsum.photos/seed/cat3/400/300', type: 'image', created_at: '2024-01-05T08:15:00Z', source: 'manual', category: 'daily' },
-    // 来自记录的照片
+    { id: 'p6', name: '小白跑步', url: '/defaults/videos/cat-playing.mp4', type: 'video', created_at: '2024-01-12T16:00:00Z', source: 'manual', category: 'daily' },
     { id: 'p4', name: '疫苗接种', url: 'https://picsum.photos/seed/w1-1/400/300', type: 'image', created_at: '2024-01-15T09:30:00Z', source: 'record', record_id: 'w1', record_type: 'weight', category: 'medical' },
     { id: 'p5', name: '疫苗接种记录', url: 'https://picsum.photos/seed/e1-1/400/300', type: 'image', created_at: '2024-01-10T14:00:00Z', source: 'record', record_id: 'e1', record_type: 'event', category: 'medical' },
   ],
@@ -237,11 +252,13 @@ export const MOCK_PHOTOS: Record<string, Array<{
     { id: 'p2', name: '旺财洗澡', url: 'https://picsum.photos/seed/dog2/400/300', type: 'image', created_at: '2024-01-08T11:00:00Z', source: 'manual', category: 'daily' },
     { id: 'p3', name: '旺财玩飞盘', url: 'https://picsum.photos/seed/dog3/400/300', type: 'image', created_at: '2024-01-05T15:30:00Z', source: 'manual', category: 'daily' },
     { id: 'p4', name: '旺财睡觉', url: 'https://picsum.photos/seed/dog4/400/300', type: 'image', created_at: '2023-12-28T20:00:00Z', source: 'manual', category: 'daily' },
+    { id: 'p6', name: '旺财散步视频', url: '/defaults/videos/dog-walking.mp4', type: 'video', created_at: '2024-01-14T10:00:00Z', source: 'manual', category: 'daily' },
     { id: 'p5', name: '洗牙记录', url: 'https://picsum.photos/seed/x2-1/400/300', type: 'image', created_at: '2024-01-12T10:00:00Z', source: 'record', record_id: 'x1', record_type: 'expense', category: 'medical' },
   ],
   'pet-003': [
     { id: 'p1', name: '小花刚到家', url: 'https://picsum.photos/seed/kitten1/400/300', type: 'image', created_at: '2024-01-15T09:00:00Z', source: 'manual', category: 'daily' },
     { id: 'p2', name: '小花晒太阳', url: 'https://picsum.photos/seed/kitten2/400/300', type: 'image', created_at: '2024-01-10T13:00:00Z', source: 'manual', category: 'daily' },
+    { id: 'p4', name: '小花睡觉', url: '/defaults/videos/pet-sleeping.mp4', type: 'video', created_at: '2024-01-18T20:00:00Z', source: 'manual', category: 'daily' },
     { id: 'p3', name: '绝育手术', url: 'https://picsum.photos/seed/e3-1/400/300', type: 'image', created_at: '2024-01-15T10:00:00Z', source: 'record', record_id: 'e1', record_type: 'event', category: 'medical' },
   ],
 }

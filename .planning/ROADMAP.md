@@ -301,6 +301,78 @@
 
 ---
 
+## Phase 4.4: UI 修复 + 功能增强 ✅ 已完成
+
+**目标:** 彻底修复按钮拉伸 + 内联编辑 + 媒体设置 + 搜索 + 视频支持
+
+### 完成情况
+
+#### 4.4.1 按钮拉伸彻底修复 ✅
+- [x] global.css: 精确匹配主要 CTA 按钮，排除所有小型按钮
+- [x] Ant Design 内置组件排除规则（picker-clear, modal-close, tabs-tab 等）
+- [x] RecordRow/ImageUpload action-btn 添加 min-height: auto
+
+#### 4.4.2 宠物档案 + 健康信息内联编辑 ✅
+- [x] PetProfileView: 每个字段旁有编辑圆点，点击原位编辑
+- [x] 健康信息: 每个字段独立编辑
+- [x] 保存时自动创建事件记录（audit trail）
+- [x] 新增 profile_change 事件类型
+
+#### 4.4.3 设置页媒体阈值 ✅
+- [x] settingsStore: MediaSettings 接口 + localStorage 持久化
+- [x] SettingsView: 媒体设置卡片（头像/封面/照片/相册/视频大小阈值 + 视频开关）
+
+#### 4.4.4 图片预览简化 ✅
+- [x] RecordRow: Teleport overlay 替代 Ant Design Modal
+- [x] ImageUpload: Teleport overlay 替代 Ant Design Modal
+
+#### 4.4.5 视频上传支持 ✅
+- [x] ImageUpload: accept 扩展为 image/*,video/*
+- [x] 视频文件大小检查 + 缩略图显示
+
+#### 4.4.6 明细页搜索 ✅
+- [x] DetailsView: 搜索栏 + 300ms debounce + 空结果提示
+
+#### 4.4.7 Mock 数据增强 ✅
+- [x] 新增 profile_change 事件类型 + mock 数据
+- [x] 视频类型照片 + 更多花费/事件记录
+
+---
+
+## Phase 5.1: 数据架构升级 ✅ 已完成
+
+**目标:** useRecordStore 单例共享 + 数据库统计面板 + 事件审计 + 宠物级配置
+
+### 完成情况
+
+#### 5.1.1 useRecordStore 单例共享 ✅
+- [x] runtimeRecords 改为 `Map<type, ref>` 共享模式
+- [x] 所有组件共享同一份运行时数据
+- [x] mock + runtime 合并去重
+
+#### 5.1.2 数据库占用统计 ✅
+- [x] useDatabaseStats — 直接读取 mock + localStorage
+- [x] DatabaseStatsPanel — 堆叠横条 + hover tooltip + 9 分类
+- [x] 图片 ~200KB/张，视频 ~3MB/个 真实估算
+
+#### 5.1.3 事件审计 ✅
+- [x] EVENT_TYPES: profile_change + settings_change
+- [x] PetProfileView: 档案修改 → profile_change
+- [x] SettingsView: 设置变更 → settings_change（体重单位/日期格式/媒体设置）
+- [x] 三只宠物 mock 数据全部补充
+
+#### 5.1.4 宠物级配置 + 媒体阈值 ✅
+- [x] perPetSettingsStore — 每宠物独立配置
+- [x] settingsStore — MediaSettings 接口 + localStorage 持久化
+- [x] SettingsView: 媒体设置卡片
+
+#### 5.1.5 视频支持 ✅
+- [x] public/defaults/videos/ — 3 个测试 MP4
+- [x] ImageUpload: 支持 video/*，视频缩略图
+- [x] RecordRow: 视频预览 overlay
+
+---
+
 ## Phase 5: 设置功能完善 ⏳ 待执行
 
 **目标:** 完善设置页面功能

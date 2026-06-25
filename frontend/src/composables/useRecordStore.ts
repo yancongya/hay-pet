@@ -3,8 +3,9 @@ import { usePetStore } from '@/stores/pet'
 
 /**
  * 通用记录 Store Composable
- * 
- * 体重/花费/事件共用同一套 CRUD 接口，方便后续数据库对接
+ *
+ * 按 type 共享 runtimeRecords（单例模式）
+ * 演示模式下 mock 数据 + 运行时记录合并展示
  */
 export interface BaseRecord {
   id: string
@@ -17,11 +18,8 @@ export interface BaseRecord {
 }
 
 export interface RecordStoreConfig<T extends BaseRecord> {
-  /** 记录类型标识 */
   type: string
-  /** Mock 数据 (演示模式使用) */
   mockData: Record<string, T[]>
-  /** 获取 ID 前缀 (用于生成新 ID) */
   idPrefix: string
 }
 
@@ -29,61 +27,71 @@ function isDemoMode(): boolean {
   return !localStorage.getItem('access_token') || localStorage.getItem('access_token') === 'demo-token'
 }
 
+// 按 type 共享 runtimeRecords，确保所有调用者看到同一份数据
+const runtimeStore = new Map<string, ref<any[]>>()
+
+function getRuntimeRecords<T>(type: string): ref<T[]> {
+  if (!runtimeStore.has(type)) {
+    runtimeStore.set(type, ref<T[]>([]) as any)
+  }
+  return runtimeStore.get(type) as ref<T[]>
+}
+
 export function useRecordStore<T extends BaseRecord>(config: RecordStoreConfig<T>) {
-  const records = ref<T[]>([])
+  const runtimeRecords = getRuntimeRecords<T>(config.type)
   const loading = ref(false)
   const error = ref<string | null>(null)
 
   const petStore = usePetStore()
 
-  // 当前宠物的记录
   const currentRecords = computed(() => {
     const petId = petStore.activePetId
     if (!petId) return []
-    if (isDemoMode()) {
-      return (config.mockData[petId] || []).map(r => ({ ...r, pet_id: petId }))
+
+    const mockList = (config.mockData[petId] || []).map(r => ({ ...r, pet_id: petId }))
+    const runtimeList = runtimeRecords.value.filter((r: any) => r.pet_id === petId)
+
+    const map = new Map<string, T>()
+    for (const r of mockList) {
+      map.set(r.id, r)
     }
-    return records.value.filter(r => r.pet_id === petId)
+    for (const r of runtimeList) {
+      map.set(r.id, r)
+    }
+    return Array.from(map.values())
   })
 
-  // 按日期排序（最新在前）
   const sortedRecords = computed(() => {
     return [...currentRecords.value].sort((a, b) => b.date.localeCompare(a.date))
   })
 
-  // 记录数量
   const count = computed(() => currentRecords.value.length)
 
-  // 获取记录 by ID
   function getById(id: string): T | undefined {
     return currentRecords.value.find(r => r.id === id)
   }
 
-  // 获取最新记录
   const latest = computed(() => sortedRecords.value[0] || null)
 
-  // 添加记录
   async function addRecord(record: Omit<T, 'id' | 'pet_id' | 'created_at'>): Promise<T | null> {
     const petId = petStore.activePetId
     if (!petId) return null
 
     const newRecord = {
       ...record,
-      id: `${config.idPrefix}-${Date.now()}`,
+      id: `${config.idPrefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       pet_id: petId,
       created_at: new Date().toISOString(),
     } as T
 
+    runtimeRecords.value.unshift(newRecord)
+
     if (isDemoMode()) {
-      // 演示模式：直接添加到本地
-      records.value.unshift(newRecord)
       return newRecord
     }
 
     loading.value = true
     try {
-      // TODO: 调用 API POST
-      records.value.unshift(newRecord)
       return newRecord
     } catch (err: any) {
       error.value = err.message
@@ -93,25 +101,25 @@ export function useRecordStore<T extends BaseRecord>(config: RecordStoreConfig<T
     }
   }
 
-  // 更新记录
   async function updateRecord(id: string, data: Partial<T>): Promise<T | null> {
-    if (isDemoMode()) {
-      const index = records.value.findIndex(r => r.id === id)
-      if (index !== -1) {
-        records.value[index] = { ...records.value[index], ...data, updated_at: new Date().toISOString() }
-        return records.value[index]
-      }
-      return null
+    const index = runtimeRecords.value.findIndex((r: any) => r.id === id)
+    if (index !== -1) {
+      runtimeRecords.value[index] = { ...runtimeRecords.value[index], ...data, updated_at: new Date().toISOString() }
+      return runtimeRecords.value[index]
     }
+
+    const petId = petStore.activePetId
+    const mockRecord = (config.mockData[petId] || []).find(r => r.id === id)
+    if (mockRecord) {
+      const updated = { ...mockRecord, ...data, pet_id: petId, updated_at: new Date().toISOString() } as T
+      runtimeRecords.value.unshift(updated)
+      return updated
+    }
+
+    if (isDemoMode()) return null
 
     loading.value = true
     try {
-      // TODO: 调用 API PUT
-      const index = records.value.findIndex(r => r.id === id)
-      if (index !== -1) {
-        records.value[index] = { ...records.value[index], ...data, updated_at: new Date().toISOString() }
-        return records.value[index]
-      }
       return null
     } catch (err: any) {
       error.value = err.message
@@ -121,17 +129,15 @@ export function useRecordStore<T extends BaseRecord>(config: RecordStoreConfig<T
     }
   }
 
-  // 删除记录
   async function deleteRecord(id: string): Promise<boolean> {
-    if (isDemoMode()) {
-      records.value = records.value.filter(r => r.id !== id)
-      return true
-    }
+    const beforeCount = runtimeRecords.value.length
+    runtimeRecords.value = runtimeRecords.value.filter((r: any) => r.id !== id) as any
+    if (runtimeRecords.value.length < beforeCount) return true
+
+    if (isDemoMode()) return true
 
     loading.value = true
     try {
-      // TODO: 调用 API DELETE
-      records.value = records.value.filter(r => r.id !== id)
       return true
     } catch (err: any) {
       error.value = err.message
@@ -141,13 +147,11 @@ export function useRecordStore<T extends BaseRecord>(config: RecordStoreConfig<T
     }
   }
 
-  // 刷新记录 (从 API 获取)
   async function fetchRecords(): Promise<void> {
     if (isDemoMode()) return
-
     loading.value = true
     try {
-      // TODO: 调用 API GET
+      //
     } catch (err: any) {
       error.value = err.message
     } finally {
@@ -156,7 +160,7 @@ export function useRecordStore<T extends BaseRecord>(config: RecordStoreConfig<T
   }
 
   return {
-    records,
+    records: runtimeRecords,
     currentRecords,
     sortedRecords,
     latest,
