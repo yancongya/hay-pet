@@ -11,7 +11,7 @@ import PhotoTimeline from '@/components/photo/PhotoTimeline.vue'
 import PhotoWaterfall from '@/components/photo/PhotoWaterfall.vue'
 import PhotoLightbox from '@/components/photo/PhotoLightbox.vue'
 import PhotoTagManager from '@/components/photo/PhotoTagManager.vue'
-import DateFilter from '@/components/photo/DateFilter.vue'
+import TimeScopeSelector from '@/components/common/TimeScopeSelector.vue'
 
 const { t } = useI18n()
 const photosStore = usePhotosStore()
@@ -24,16 +24,11 @@ const lightboxVisible = ref(false)
 const lightboxIndex = ref(0)
 const tagManagerVisible = ref(false)
 const fileInputRef = ref<HTMLInputElement | null>(null)
+const timeScope = ref<'month' | 'year' | 'all'>('month')
+const currentYear = ref(new Date().getFullYear())
 
 const videoCount = computed(() => photosStore.currentPhotos.filter(p => p.type === 'video').length)
 const favoriteCount = computed(() => photosStore.favoritePhotos.length)
-const monthCounts = computed(() => {
-  const counts: Record<string, number> = {}
-  for (const [month, photos] of Object.entries(photosStore.byMonth)) {
-    counts[month] = photos.length
-  }
-  return counts
-})
 
 function openLightbox(index: number) {
   lightboxIndex.value = index
@@ -103,11 +98,11 @@ function handleToggleFavorite(photo: Photo) {
       @view-mode-change="handleViewModeChange"
     />
 
-    <DateFilter
-      :months="photosStore.months"
-      :month-counts="monthCounts"
-      :active-month="photosStore.filterMonth"
-      @select="photosStore.setMonth"
+    <TimeScopeSelector
+      :scope="timeScope"
+      :year="currentYear"
+      @update:scope="timeScope = $event"
+      @update:year="currentYear = $event"
     />
 
     <input
