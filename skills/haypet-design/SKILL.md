@@ -360,6 +360,140 @@ input[type="datetime-local"] {
 </style>
 ```
 
+### Tab 组件模板
+
+```vue
+<template>
+  <div class="tx-tabs">
+    <button
+      v-for="tab in tabs"
+      :key="tab.key"
+      class="tx-tab"
+      :class="{ active: activeTab === tab.key }"
+      @click="emit('change', tab.key)"
+    >
+      <component :is="tab.icon" :size="15" />
+      <span>{{ tab.label }}</span>
+    </button>
+  </div>
+</template>
+
+<style scoped>
+.tx-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 12px 0 14px;
+  border-bottom: 1px solid var(--color-border);
+  margin-bottom: 16px;
+}
+
+.tx-tab {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  background: transparent;
+  border: 1.5px solid transparent;
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-out);
+  font-family: var(--font-handwrite);
+  min-height: auto;
+}
+
+.tx-tab:hover:not(:disabled) {
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.tx-tab.active {
+  background: var(--color-primary-bg);
+  color: var(--color-primary);
+  border-color: var(--color-primary-border);
+}
+
+.tx-tab:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+</style>
+```
+
+### Ghost 按钮组件模板
+
+```vue
+<template>
+  <button
+    class="btn-ghost"
+    :title="tooltip"
+    @click="handleClick"
+  >
+    <slot />
+  </button>
+</template>
+
+<style scoped>
+.btn-ghost {
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  border: 1.5px solid var(--color-border);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-out);
+  min-height: auto;
+}
+
+.btn-ghost:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  background: var(--color-primary-bg);
+}
+
+.btn-ghost:active {
+  transform: scale(0.95);
+}
+</style>
+```
+
+### Toast 组件模板
+
+```vue
+<!-- 使用 message.success/error/warning API -->
+message.success('已保存')
+message.error('遇到了一点小问题')
+```
+
+### Dialog 组件模板
+
+```vue
+<!-- 使用 Modal.confirm API -->
+<template>
+  <div class="tx-dialog">
+    <div class="tx-dialog-header">
+      <span class="tx-dialog-title">{{ title }}</span>
+      <button class="tx-close" @click="emit('close')">×</button>
+    </div>
+    <div class="tx-dialog-body">
+      <slot />
+    </div>
+    <div class="tx-dialog-footer">
+      <button class="btn-ghost" @click="emit('close')">再想想</button>
+      <button class="sketch-btn primary" @click="emit('confirm')">好的</button>
+    </div>
+  </div>
+</template>
+```
+
 ## 检查清单
 
 ### 新组件开发检查
