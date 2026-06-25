@@ -193,6 +193,7 @@ export default {
     section: {
       general: '通用设置', media: '媒体设置', petManagement: '宠物管理',
       account: '账号管理', appearance: '外观设置', theme: '主题外观', language: '语言设置',
+      ai: 'AI 设置', data: '数据管理',
     },
     weightUnit: { kg: '千克 (kg)', g: '克 (g)', lb: '磅 (lb)' },
     media: {
@@ -212,6 +213,30 @@ export default {
     empty: { noPets: '暂无宠物' },
     modal: { deletePetConfirm: '确定要删除 {name} 吗？删除后无法恢复。' },
     success: { completeProfile: '请在档案页完善宠物信息', loggedOut: '已退出登录' },
+
+    // AI 设置
+    ai: {
+      description: '配置 AI 服务商，用于宠物健康分析和智能建议',
+      provider: 'AI 服务商',
+      apiKey: 'API Key',
+      apiKeyPlaceholder: '输入 API Key',
+      model: '模型选择',
+      testConnection: '测试连接',
+      testSuccess: '连接成功',
+      testFailed: '连接失败',
+    },
+
+    // 数据管理
+    data: {
+      export: '导出数据', exportDesc: '导出所有宠物数据和设置为 JSON 文件',
+      exportBtn: '导出', exportSuccess: '数据导出成功',
+      import: '导入数据', importDesc: '从 JSON 文件导入宠物数据和设置',
+      importBtn: '导入', importSuccess: '数据导入成功', importError: '导入失败，文件格式不正确',
+      importConfirm: '确认导入', importWarning: '导入将覆盖当前设置，是否继续？',
+      clear: '清除数据', clearDesc: '清除所有本地数据，此操作不可恢复',
+      clearBtn: '清除', clearSuccess: '数据已清除',
+      clearConfirm: '确认清除', clearWarning: '确定要清除所有数据吗？此操作不可恢复！',
+    },
   },
 
   record: {

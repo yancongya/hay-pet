@@ -193,6 +193,7 @@ export default {
     section: {
       general: 'General', media: 'Media', petManagement: 'Pet Management',
       account: 'Account', appearance: 'Appearance', theme: 'Theme', language: 'Language',
+      ai: 'AI Settings', data: 'Data Management',
     },
     weightUnit: { kg: 'Kilograms (kg)', g: 'Grams (g)', lb: 'Pounds (lb)' },
     media: {
@@ -212,6 +213,30 @@ export default {
     empty: { noPets: 'No pets yet' },
     modal: { deletePetConfirm: 'Delete {name}? This action cannot be undone.' },
     success: { completeProfile: 'Please complete pet info on the Profile page', loggedOut: 'Logged out' },
+
+    // AI Settings
+    ai: {
+      description: 'Configure AI provider for pet health analysis and smart suggestions',
+      provider: 'AI Provider',
+      apiKey: 'API Key',
+      apiKeyPlaceholder: 'Enter API Key',
+      model: 'Model',
+      testConnection: 'Test Connection',
+      testSuccess: 'Connection successful',
+      testFailed: 'Connection failed',
+    },
+
+    // Data Management
+    data: {
+      export: 'Export Data', exportDesc: 'Export all pet data and settings as JSON file',
+      exportBtn: 'Export', exportSuccess: 'Data exported successfully',
+      import: 'Import Data', importDesc: 'Import pet data and settings from JSON file',
+      importBtn: 'Import', importSuccess: 'Data imported successfully', importError: 'Import failed, invalid file format',
+      importConfirm: 'Confirm Import', importWarning: 'Import will overwrite current settings. Continue?',
+      clear: 'Clear Data', clearDesc: 'Clear all local data. This cannot be undone.',
+      clearBtn: 'Clear', clearSuccess: 'Data cleared',
+      clearConfirm: 'Confirm Clear', clearWarning: 'Are you sure you want to clear all data? This cannot be undone!',
+    },
   },
 
   record: {

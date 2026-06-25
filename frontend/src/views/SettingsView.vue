@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { watch } from 'vue'
+import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSettingsStore } from '@/stores/settings'
 import { useAuthStore } from '@/stores/auth'
 import { usePetStore } from '@/stores/pet'
 import { useEventsStore } from '@/stores/events'
+import { useAISettingsStore } from '@/stores/aiSettings'
 import { useRouter } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'
 import {
@@ -18,6 +19,15 @@ import {
   Film,
   Settings,
   Palette,
+  Bot,
+  Key,
+  Zap,
+  Download,
+  Upload,
+  Trash,
+  CheckCircle,
+  XCircle,
+  Loader2,
 } from 'lucide-vue-next'
 
 const { t } = useI18n()
@@ -25,6 +35,7 @@ const settingsStore = useSettingsStore()
 const authStore = useAuthStore()
 const petStore = usePetStore()
 const eventsStore = useEventsStore()
+const aiStore = useAISettingsStore()
 const router = useRouter()
 
 // 记录设置变更事件
@@ -123,6 +134,92 @@ function handleLogout() {
   authStore.logout()
   message.success(t('settings.success.loggedOut'))
   router.push('/login')
+}
+
+// 数据管理
+function handleExportData() {
+  const data = {
+    version: '1.0',
+    exportedAt: new Date().toISOString(),
+    pets: petStore.pets,
+    settings: {
+      weightUnit: settingsStore.weightUnit,
+      dateFormat: settingsStore.dateFormat,
+      theme: settingsStore.theme,
+      language: settingsStore.language,
+      mediaSettings: settingsStore.mediaSettings,
+    },
+    aiSettings: {
+      provider: aiStore.settings.provider,
+      model: aiStore.settings.model,
+      baseUrl: aiStore.settings.baseUrl,
+    },
+  }
+
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `haypet-export-${new Date().toISOString().slice(0, 10)}.json`
+  a.click()
+  URL.revokeObjectURL(url)
+  message.success(t('settings.data.exportSuccess'))
+}
+
+function handleImportData() {
+  const input = document.createElement('input')
+  input.type = 'file'
+  input.accept = '.json'
+  input.onchange = async (e) => {
+    const file = (e.target as HTMLInputElement).files?.[0]
+    if (!file) return
+
+    try {
+      const text = await file.text()
+      const data = JSON.parse(text)
+
+      if (!data.version || !data.pets) {
+        throw new Error('Invalid format')
+      }
+
+      Modal.confirm({
+        title: t('settings.data.importConfirm'),
+        content: t('settings.data.importWarning'),
+        okText: t('common.action.confirm'),
+        cancelText: t('common.action.cancel'),
+        async onOk() {
+          if (data.settings) {
+            settingsStore.setWeightUnit(data.settings.weightUnit || 'kg')
+            settingsStore.setDateFormat(data.settings.dateFormat || 'YYYY-MM-DD')
+            settingsStore.setTheme(data.settings.theme || 'system')
+            settingsStore.setLanguage(data.settings.language || 'zh-CN')
+            if (data.settings.mediaSettings) {
+              settingsStore.setMediaSettings(data.settings.mediaSettings)
+            }
+          }
+          message.success(t('settings.data.importSuccess'))
+        },
+      })
+    } catch {
+      message.error(t('settings.data.importError'))
+    }
+  }
+  input.click()
+}
+
+function handleClearData() {
+  Modal.confirm({
+    title: t('settings.data.clearConfirm'),
+    content: t('settings.data.clearWarning'),
+    okText: t('common.action.delete'),
+    okType: 'danger',
+    cancelText: t('common.action.cancel'),
+    async onOk() {
+      localStorage.clear()
+      message.success(t('settings.data.clearSuccess'))
+      window.location.reload()
+    },
+  })
 }
 </script>
 
@@ -254,6 +351,108 @@ function handleLogout() {
           <span>{{ t('settings.media.hint.video') }}</span>
         </div>
       </a-form>
+    </a-card>
+
+    <!-- AI 设置 -->
+    <a-card class="section-card">
+      <template #title>
+        <div class="card-title-row">
+          <Bot :size="18" />
+          <span>{{ t('settings.section.ai') }}</span>
+        </div>
+      </template>
+      <p class="section-desc">{{ t('settings.ai.description') }}</p>
+
+      <a-form layout="vertical" class="ai-form">
+        <!-- 服务商选择 -->
+        <a-form-item :label="t('settings.ai.provider')">
+          <a-select :value="aiStore.settings.provider" @change="(val: any) => aiStore.setProvider(val)">
+            <a-select-option v-for="p in aiStore.providers" :key="p.id" :value="p.id">
+              {{ p.name }}
+            </a-select-option>
+          </a-select>
+        </a-form-item>
+
+        <!-- API Key -->
+        <a-form-item :label="t('settings.ai.apiKey')">
+          <a-input-password
+            :value="aiStore.settings.apiKey"
+            :placeholder="t('settings.ai.apiKeyPlaceholder')"
+            @change="(e: any) => aiStore.setApiKey(e.target.value)"
+          >
+            <template #prefix><Key :size="14" /></template>
+          </a-input-password>
+        </a-form-item>
+
+        <!-- 模型选择 -->
+        <a-form-item :label="t('settings.ai.model')">
+          <a-select :value="aiStore.settings.model" @change="(val: any) => aiStore.setModel(val)">
+            <a-select-option v-for="model in aiStore.availableModels" :key="model" :value="model">
+              {{ model }}
+            </a-select-option>
+          </a-select>
+        </a-form-item>
+
+        <!-- 连接测试 -->
+        <div class="ai-test-row">
+          <a-button
+            :loading="aiStore.testing"
+            :disabled="!aiStore.settings.apiKey"
+            @click="aiStore.testConnection()"
+          >
+            <Zap :size="14" />
+            {{ t('settings.ai.testConnection') }}
+          </a-button>
+
+          <div v-if="aiStore.testResult" class="test-result" :class="aiStore.testResult.success ? 'success' : 'error'">
+            <CheckCircle v-if="aiStore.testResult.success" :size="14" />
+            <XCircle v-else :size="14" />
+            <span>{{ aiStore.testResult.message }}</span>
+          </div>
+        </div>
+      </a-form>
+    </a-card>
+
+    <!-- 数据管理 -->
+    <a-card class="section-card">
+      <template #title>
+        <div class="card-title-row">
+          <Download :size="18" />
+          <span>{{ t('settings.section.data') }}</span>
+        </div>
+      </template>
+
+      <div class="data-actions">
+        <div class="data-action-item">
+          <div class="data-action-info">
+            <span class="data-action-title">{{ t('settings.data.export') }}</span>
+            <span class="data-action-desc">{{ t('settings.data.exportDesc') }}</span>
+          </div>
+          <a-button @click="handleExportData">
+            <Download :size="14" /> {{ t('settings.data.exportBtn') }}
+          </a-button>
+        </div>
+
+        <div class="data-action-item">
+          <div class="data-action-info">
+            <span class="data-action-title">{{ t('settings.data.import') }}</span>
+            <span class="data-action-desc">{{ t('settings.data.importDesc') }}</span>
+          </div>
+          <a-button @click="handleImportData">
+            <Upload :size="14" /> {{ t('settings.data.importBtn') }}
+          </a-button>
+        </div>
+
+        <div class="data-action-item danger">
+          <div class="data-action-info">
+            <span class="data-action-title">{{ t('settings.data.clear') }}</span>
+            <span class="data-action-desc">{{ t('settings.data.clearDesc') }}</span>
+          </div>
+          <a-button danger @click="handleClearData">
+            <Trash :size="14" /> {{ t('settings.data.clearBtn') }}
+          </a-button>
+        </div>
+      </div>
     </a-card>
 
     <!-- 宠物管理 -->
@@ -393,6 +592,70 @@ function handleLogout() {
   font-size: 12px;
   color: var(--color-text-tertiary);
   margin-top: 4px;
+}
+
+/* AI 设置 */
+.ai-test-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.test-result {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.test-result.success {
+  color: var(--color-success);
+}
+
+.test-result.error {
+  color: var(--color-error);
+}
+
+/* 数据管理 */
+.data-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.data-action-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 16px;
+  border-radius: var(--sketch-radius-sm);
+  border: 1.5px solid var(--color-border);
+  background: var(--color-bg);
+}
+
+.data-action-item.danger {
+  border-color: var(--color-error-border);
+  background: var(--color-error-bg);
+}
+
+.data-action-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.data-action-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.data-action-desc {
+  font-size: 12px;
+  color: var(--color-text-tertiary);
 }
 
 /* 宠物列表 */
