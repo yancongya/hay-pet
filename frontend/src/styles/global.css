@@ -606,6 +606,95 @@ button.min-height-auto,
   color: var(--color-text) !important;
 }
 
+/* Date picker input text in dark mode */
+.dark .ant-picker input,
+.dark .ant-picker .ant-picker-input > input {
+  color: var(--color-text) !important;
+}
+
+.dark .ant-picker .ant-picker-input > input::placeholder {
+  color: var(--color-text-tertiary) !important;
+}
+
+.dark .ant-picker .ant-picker-suffix,
+.dark .ant-picker .ant-picker-clear {
+  color: var(--color-text-tertiary) !important;
+}
+
+.dark .ant-picker-focused {
+  border-color: var(--color-primary) !important;
+}
+
+/* Input number in dark mode */
+.dark .ant-input-number {
+  background: var(--color-bg) !important;
+  border-color: var(--color-border) !important;
+}
+
+.dark .ant-input-number input {
+  color: var(--color-text) !important;
+}
+
+.dark .ant-input-number .ant-input-number-handler-wrap {
+  background: var(--color-bg-elevated) !important;
+  border-color: var(--color-border) !important;
+}
+
+/* Time picker in dark mode */
+.dark .ant-picker-dropdown {
+  background: var(--color-bg-elevated) !important;
+}
+
+.dark .ant-picker-panel-container {
+  background: var(--color-bg-elevated) !important;
+  border-color: var(--color-border) !important;
+}
+
+.dark .ant-picker-header,
+.dark .ant-picker-content th {
+  color: var(--color-text-secondary) !important;
+  border-color: var(--color-border) !important;
+}
+
+.dark .ant-picker-cell {
+  color: var(--color-text-tertiary) !important;
+}
+
+.dark .ant-picker-cell-selected .ant-picker-cell-inner,
+.dark .ant-picker-cell:hover .ant-picker-cell-inner {
+  background: var(--color-primary-bg) !important;
+  color: var(--color-primary) !important;
+}
+
+.dark .ant-picker-now-btn {
+  color: var(--color-primary) !important;
+}
+
+.dark .ant-picker-ok .ant-btn {
+  background: var(--color-primary) !important;
+  border-color: var(--color-primary) !important;
+  color: white !important;
+}
+
+/* Ant Design dark mode - Select dropdown */
+.dark .ant-select-dropdown {
+  background: var(--color-bg-elevated) !important;
+  border-color: var(--color-border) !important;
+}
+
+.dark .ant-select-item {
+  color: var(--color-text) !important;
+}
+
+.dark .ant-select-item-option-active {
+  background: var(--color-primary-bg) !important;
+}
+
+.dark .ant-select-item-option-selected {
+  background: var(--color-primary-bg) !important;
+  color: var(--color-primary) !important;
+}
+
 .dark .ant-table {
   background: var(--color-bg-elevated) !important;
 }
@@ -641,5 +730,101 @@ button.min-height-auto,
 
 .dark .ant-switch-checked {
   background: var(--color-primary) !important;
+}
+
+/* RecordForm toggle/recurrence dark mode */
+.dark .tx-toggle-row {
+  background: var(--color-bg) !important;
+  border-color: var(--color-border) !important;
+}
+
+.dark .tx-toggle-option {
+  color: var(--color-text-secondary) !important;
+}
+
+.dark .tx-toggle-option:hover:not(.active) {
+  color: var(--color-text) !important;
+}
+
+.dark .tx-toggle-option.active {
+  background: var(--color-bg-elevated) !important;
+  color: var(--color-primary) !important;
+}
+
+.dark .tx-section-label,
+.dark .tx-label {
+  color: var(--color-text-secondary) !important;
+}
+
+.dark .tx-recurrence-btn {
+  background: var(--color-bg) !important;
+  border-color: var(--color-border) !important;
+  color: var(--color-text-secondary) !important;
+}
+
+.dark .tx-recurrence-btn.active {
+  background: var(--color-primary-bg) !important;
+  border-color: var(--color-primary) !important;
+  color: var(--color-primary) !important;
+}
+
+.dark .tx-interval-prefix,
+.dark .tx-interval-suffix {
+  color: var(--color-text-secondary) !important;
+}
+
+.dark .tx-cat-icon {
+  background: var(--color-bg) !important;
+  color: var(--color-text-secondary) !important;
+}
+
+.dark .tx-cat-text {
+  color: var(--color-text-secondary) !important;
+}
+
+.dark .tx-cat.selected .tx-cat-text {
+  color: var(--color-text) !important;
+}
+
+.dark .tx-cat-add .tx-cat-icon-add {
+  border-color: var(--color-border) !important;
+  color: var(--color-text-tertiary) !important;
+}
+
+/* ImageUpload dark mode */
+.dark .image-add {
+  background: var(--color-bg-warm) !important;
+  border-color: var(--color-border) !important;
+}
+
+.dark .image-add .add-icon {
+  color: var(--color-text-tertiary) !important;
+}
+
+.dark .image-add .add-text {
+  color: var(--color-text-tertiary) !important;
+}
+
+.dark .image-item {
+  border-color: var(--color-border) !important;
+}
+
+/* Action buttons on images (preview/delete) - transparent overlay */
+.image-actions .action-btn,
+.dark .image-actions .action-btn {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: rgba(255, 255, 255, 0.85) !important;
+}
+
+.image-actions .action-btn:hover,
+.dark .image-actions .action-btn:hover {
+  background: rgba(255, 255, 255, 0.15) !important;
+}
+
+.image-actions .delete-btn:hover,
+.dark .image-actions .delete-btn:hover {
+  background: rgba(239, 68, 68, 0.7) !important;
 }
 

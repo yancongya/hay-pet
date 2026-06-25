@@ -130,27 +130,27 @@ const stats = computed(() => {
     { icon: Scale, label: t('home.stats.weight'), value: mockData.value.weight, color: '#10b981', change: mockData.value.weightChange, changeUp: mockData.value.weightUp, path: '/details', query: { type: 'weight' } },
     { icon: ClipboardList, label: t('home.stats.events'), value: `${mockData.value.events} ${t('home.stats.pieces')}`, color: '#3b82f6', change: t('home.stats.thisMonth'), changeUp: true, path: '/details', query: { type: 'event' } },
     { icon: DollarSign, label: t('home.stats.expenses'), value: `¥${mockData.value.expenses}`, color: '#8b5cf6', change: t('home.stats.thisMonth'), changeUp: true, path: '/details', query: { type: 'expense' } },
-    { icon: CalendarCheck, label: '打卡', value: `${completedThisMonth} ${t('common.unit.times')}`, color: '#f59e0b', change: t('home.stats.thisMonth'), changeUp: true, path: '/details', query: { type: 'event' } },
+    { icon: CalendarCheck, label: t('home.stats.checkin'), value: `${completedThisMonth} ${t('common.unit.times')}`, color: '#f59e0b', change: t('home.stats.thisMonth'), changeUp: true, path: '/details', query: { type: 'event' } },
   ]
 })
 
 function confirmCheckin(task: any) {
   const countdown = eventsStore.getCountdown(task)
   const countdownText = countdown < 0
-    ? `过期${Math.abs(countdown)}天`
+    ? t('record.task.overdue', { days: Math.abs(countdown) })
     : countdown === 0
-      ? '今天到期'
-      : `${countdown}天后到期`
+      ? t('record.task.today')
+      : t('record.task.upcoming', { days: countdown })
 
   Modal.confirm({
     title: task.description,
     content: countdownText,
-    okText: countdown < 0 ? '补卡' : '打卡',
+    okText: countdown < 0 ? t('home.task.makeCheckin') : t('home.task.checkin'),
     cancelText: t('common.action.cancel'),
     async onOk() {
       const success = await eventsStore.completeCheckin(task.id)
       if (success) {
-        message.success('打卡成功')
+        message.success(t('details.task.checkinSuccess'))
       }
     },
   })
@@ -163,7 +163,7 @@ function confirmCheckin(task: any) {
     <div class="welcome-banner">
       <div class="welcome-content">
         <h2 class="welcome-title">{{ t('home.welcome.greeting') }}</h2>
-        <p class="welcome-subtitle">今天 {{ currentPet?.name || t('home.welcome.defaultPet') }} 一切安好~</p>
+        <p class="welcome-subtitle">{{ t('home.welcome.subtitle', { pet: currentPet?.name || t('home.welcome.defaultPet') }) }}</p>
       </div>
       <div class="welcome-decoration">
         <PawPrint :size="80" :stroke-width="1" />
@@ -236,7 +236,7 @@ function confirmCheckin(task: any) {
     <!-- 待办事项 (倒计时) -->
     <div v-if="eventsStore.pendingTasks.value.length > 0" class="section">
       <div class="section-header">
-        <h2 class="section-title">待办事项</h2>
+        <h2 class="section-title">{{ t('home.section.pendingTasks') }}</h2>
         <a-button type="link" class="view-all-btn" @click="router.push('/details')">
           {{ t('common.action.viewAll') }}
           <ArrowRight :size="14" />
@@ -250,11 +250,11 @@ function confirmCheckin(task: any) {
             <span class="task-meta">
               <Clock :size="12" />
               <span :class="eventsStore.getCountdown(task) < 0 ? 'overdue' : eventsStore.getCountdown(task) === 0 ? 'today' : ''">
-                {{ eventsStore.getCountdown(task) < 0 ? `过期${Math.abs(eventsStore.getCountdown(task))}天` : eventsStore.getCountdown(task) === 0 ? '今天到期' : `${eventsStore.getCountdown(task)}天后` }}
+                {{ eventsStore.getCountdown(task) < 0 ? t('record.task.overdue', { days: Math.abs(eventsStore.getCountdown(task)) }) : eventsStore.getCountdown(task) === 0 ? t('record.task.today') : t('record.task.upcoming', { days: eventsStore.getCountdown(task) }) }}
               </span>
             </span>
           </div>
-          <span class="task-action" :class="{ overdue: eventsStore.getCountdown(task) < 0 }">{{ eventsStore.getCountdown(task) < 0 ? '补卡' : '打卡' }}</span>
+          <span class="task-action" :class="{ overdue: eventsStore.getCountdown(task) < 0 }">{{ eventsStore.getCountdown(task) < 0 ? t('home.task.makeCheckin') : t('home.task.checkin') }}</span>
         </div>
       </div>
     </div>
@@ -502,7 +502,6 @@ function confirmCheckin(task: any) {
 
 .task-item:hover {
   background: var(--color-primary-bg, #fff5eb);
-  transform: translateX(2px);
 }
 
 .task-action {

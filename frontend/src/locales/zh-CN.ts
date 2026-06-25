@@ -32,6 +32,7 @@ export default {
     action: {
       cancel: '取消', confirm: '确定', delete: '删除', save: '保存',
       update: '更新', add: '添加', viewAll: '查看全部', today: '今天',
+      allow: '允许', disallow: '禁止',
     },
     modal: { confirmDelete: '确认删除' },
     success: { deleted: '已删除' },
@@ -50,13 +51,14 @@ export default {
   },
 
   home: {
-    welcome: { greeting: '你好，铲屎官！', defaultPet: '你的宝贝' },
+    welcome: { greeting: '你好，铲屎官！', defaultPet: '你的宝贝', subtitle: '今天 {pet} 一切安好~' },
     stats: {
-      weight: '体重', events: '事件', expenses: '花费', reminders: '提醒',
-      thisMonth: '本月', todoItems: '条待办', pieces: '件',
+      weight: '体重', events: '事件', expenses: '花费', checkin: '打卡',
+      thisMonth: '本月', todoItems: '条待办', pieces: '件', times: '次',
     },
-    section: { recentEvents: '最近事件', upcomingReminders: '待办提醒' },
+    section: { recentEvents: '最近事件', pendingTasks: '待办事项' },
     profile: { companionDuration: '陪伴' },
+    task: { checkin: '打卡', makeCheckin: '补卡' },
   },
 
   profile: {
@@ -93,6 +95,7 @@ export default {
     },
     modal: { deleteRecordConfirm: '确定要删除这条记录吗？删除后无法恢复。' },
     record: { weightPrefix: '体重:' },
+    task: { pendingTasks: '待办任务', checkin: '打卡', makeCheckin: '补卡', hideLogs: '隐藏日志', showLogs: '显示日志', checkinSuccess: '打卡成功' },
   },
 
   insights: {
@@ -121,6 +124,7 @@ export default {
     ranking: { expense: '花费排行', event: '事件排行' },
     category: { title: '花费分类', total: '共 ¥{amount}' },
     habit: { weightChange: '体重变化', dailyExpense: '日均花费', recordFrequency: '记录频率' },
+    task: { title: '打卡任务统计', taskCount: '任务数', totalCheckins: '总打卡', avgStreak: '平均连续', completionRate: '完成率', taskDetail: '任务明细' },
   },
 
   photos: {
@@ -137,7 +141,7 @@ export default {
   settings: {
     title: '设置', subtitle: '管理应用设置和宠物信息',
     event: { changedSetting: '修改了系统设置: {field}' },
-    field: { weightUnit: '体重单位', dateFormat: '日期格式', mediaSettings: '媒体设置' },
+    field: { weightUnit: '体重单位', dateFormat: '日期格式', mediaSettings: '媒体设置', avatar: '头像', video: '视频' },
     value: { updated: '已更新' },
     section: {
       general: '通用设置', media: '媒体设置', petManagement: '宠物管理',
@@ -188,13 +192,16 @@ export default {
     task: {
       none: '不循环', daily: '每天', weekly: '每周', monthly: '每月', yearly: '每年',
       enabled: '循环任务已开启', disabled: '普通事件模式',
-      intervalHint: '每 {interval} {unit}',
+      intervalHint: '每 {interval} {unit}', intervalPrefix: '每',
+      unitDaily: '天', unitWeekly: '周', unitMonthly: '月', unitYearly: '年',
+      toggleCheckinTask: '循环任务',
       today: '今天到期', overdue: '已过期 {days} 天', upcoming: '{days} 天后到期',
     },
     warning: {
       enterCategoryName: '请输入分类名称', selectDateTime: '请选择日期时间',
       invalidWeight: '请输入有效的体重值', invalidAmount: '请输入有效的金额',
       selectCategory: '请选择花费分类', selectEventType: '请选择事件类型',
+      selectRecurrence: '请选择循环频率',
     },
     success: { updated: '记录已更新', saved: '记录已保存' },
     error: { saveFailed: '保存失败' },

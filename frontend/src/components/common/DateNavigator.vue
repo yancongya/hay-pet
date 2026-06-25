@@ -39,7 +39,7 @@ const displayPeriod = computed(() => {
     case 'month':
       return date.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long' })
     case 'year':
-      return `${date.getFullYear()} 年`
+      return `${date.getFullYear()}${t('common.unit.year')}`
     default:
       return props.modelValue
   }

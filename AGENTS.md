@@ -78,8 +78,7 @@ hay!pet/
 │   │   │   ├── pet.ts            # 宠物管理
 │   │   │   ├── weight.ts         # 体重记录 (useRecordStore)
 │   │   │   ├── expenses.ts       # 花费记录 (useRecordStore)
-│   │   │   ├── events.ts         # 事件记录 (useRecordStore)
-│   │   │   ├── reminders.ts      # 提醒事项 (useRecordStore)
+│   │   │   ├── events.ts         # 事件记录 + 打卡系统 (useRecordStore)
 │   │   │   ├── photos.ts         # 照片/视频
 │   │   │   ├── settings.ts       # 全局设置 + MediaSettings
 │   │   │   ├── perPetSettings.ts # 宠物级配置 (per-pet)
@@ -132,6 +131,7 @@ Hay!Pet 使用 honeycomb 风格的 skills 系统，skills 位于 `skills/` 目�
 |-------|-------------|------------------|
 | `haypet-dev` | 全栈开发规范 | "开发 Hay!Pet", "添加功能", "修改 API" |
 | `haypet-mobile` | 手机端适配规范 | "手机端适配", "响应式布局", "移动端优化" |
+| `haypet-design` | 设计系统规范 | "设计规范", "样式统一", "动画效果", "悬停效果" |
 
 ### Skill Structure
 
@@ -141,7 +141,11 @@ skills/
 │   ├── .claude-plugin/
 │   │   └── plugin.json
 │   └── SKILL.md
-└── haypet-mobile/
+├── haypet-mobile/
+│   ├── .claude-plugin/
+│   │   └── plugin.json
+│   └── SKILL.md
+└── haypet-design/
     ├── .claude-plugin/
     │   └── plugin.json
     └── SKILL.md

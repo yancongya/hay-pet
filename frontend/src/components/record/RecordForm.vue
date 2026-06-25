@@ -161,7 +161,7 @@ const recurrenceOptions = computed(() => [
 ])
 
 const recurrenceUnitLabel = computed(() => {
-  const units: Record<string, string> = { daily: '天', weekly: '周', monthly: '月', yearly: '年' }
+  const units: Record<string, string> = { daily: t('record.task.unitDaily'), weekly: t('record.task.unitWeekly'), monthly: t('record.task.unitMonthly'), yearly: t('record.task.unitYearly') }
   return units[formData.value.recurrenceType] || ''
 })
 
@@ -242,7 +242,7 @@ function validate(): boolean {
   }
   if (activeType.value === 'event') {
     if (!formData.value.eventType) { message.warning(t('record.warning.selectEventType')); return false }
-    if (formData.value.isCheckinTask && formData.value.recurrenceType === 'none') { message.warning('请选择循环频率'); return false }
+    if (formData.value.isCheckinTask && formData.value.recurrenceType === 'none') { message.warning(t('record.warning.selectRecurrence')); return false }
   }
   return true
 }
@@ -357,7 +357,7 @@ function handleCancel() { emit('update:open', false) }
                   </button>
                   <button type="button" class="tx-toggle-option" :class="{ active: formData.isCheckinTask }" @click="formData.isCheckinTask = true">
                     <Repeat :size="16" />
-                    <span>{{ t('record.task.monthly').replace('每月', '循环') || '循环任务' }}</span>
+                    <span>{{ t('record.task.toggleCheckinTask') }}</span>
                   </button>
                 </div>
               </div>
@@ -376,7 +376,7 @@ function handleCancel() { emit('update:open', false) }
                 <div v-if="formData.recurrenceType !== 'none'" class="tx-section">
                   <label class="tx-label">{{ t('record.field.interval') }}</label>
                   <div class="tx-interval-row">
-                    <span class="tx-interval-prefix">每</span>
+                    <span class="tx-interval-prefix">{{ t('record.task.intervalPrefix') }}</span>
                     <a-input-number v-model:value="formData.recurrenceInterval" :min="1" :max="365" class="tx-interval-input" />
                     <span class="tx-interval-suffix">{{ recurrenceUnitLabel }}</span>
                   </div>

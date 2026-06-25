@@ -227,10 +227,10 @@ const handleSubmit = async () => {
 | `user_profiles` | 用户偏好 | user_id, display_name, ai_config_json |
 | `pets` | 宠物档案 | id, user_id, name, type, species, birth_date |
 | `weight_records` | 体重记录 | id, pet_id, weight, date |
-| `event_records` | 健康事件 | id, pet_id, date, record_type, description |
+| `event_records` | 健康事件 + 打卡任务 | id, pet_id, date, record_type, description, event_category, recurrence_type |
 | `record_types` | 事件类型 | id, value, label, color, is_system |
 | `expense_records` | 花费记录 | id, pet_id, category, amount, date |
-| `reminders` | 提醒事项 | id, pet_id, title, due_date, priority |
+| `reminders` | ~~已废弃~~ 提醒功能已合并到 event_records |
 | `photos` | 照片 | id, pet_id, url, storage_path |
 
 ## 新增实体流程

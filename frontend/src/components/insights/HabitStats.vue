@@ -96,7 +96,7 @@ const stats = computed(() => [
 
 .habit-card:hover {
   transform: translateY(-1px);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  box-shadow: var(--sketch-shadow, 2px 2px 0 rgba(255, 140, 66, 0.12));
 }
 
 @media (max-width: 768px) {

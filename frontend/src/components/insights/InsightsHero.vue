@@ -35,7 +35,7 @@ const allMetrics = computed(() => [
     label: t('insights.tab.expense'),
     value: `¥${props.expense.total}`,
     change: +(props.expense.total - props.expense.previous).toFixed(0),
-    unit: '元',
+    unit: t('common.unit.yuan'),
     color: '#8b5cf6',
     trend: props.expense.trend,
     type: 'expense' as const,
@@ -45,7 +45,7 @@ const allMetrics = computed(() => [
     label: t('insights.tab.event'),
     value: `${props.eventCount}`,
     change: 0,
-    unit: '次',
+    unit: t('common.unit.times'),
     color: '#3b82f6',
     trend: [],
     type: 'event' as const,
@@ -126,7 +126,7 @@ const visibleMetrics = computed(() => {
 .hero-card:hover {
   border-color: var(--accent);
   transform: translateY(-1px);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  box-shadow: var(--sketch-shadow, 2px 2px 0 rgba(255, 140, 66, 0.12));
 }
 
 .hero-header {

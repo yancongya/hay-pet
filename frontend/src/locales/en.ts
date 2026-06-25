@@ -32,6 +32,7 @@ export default {
     action: {
       cancel: 'Cancel', confirm: 'Confirm', delete: 'Delete', save: 'Save',
       update: 'Update', add: 'Add', viewAll: 'View All', today: 'Today',
+      allow: 'Allow', disallow: 'Disallow',
     },
     modal: { confirmDelete: 'Confirm Delete' },
     success: { deleted: 'Deleted' },
@@ -50,13 +51,14 @@ export default {
   },
 
   home: {
-    welcome: { greeting: 'Hello, Pet Parent!', defaultPet: 'Your Baby' },
+    welcome: { greeting: 'Hello, Pet Parent!', defaultPet: 'Your Baby', subtitle: 'Today {pet} is doing great~' },
     stats: {
-      weight: 'Weight', events: 'Events', expenses: 'Expenses', reminders: 'Reminders',
-      thisMonth: 'This Month', todoItems: 'to-dos', pieces: 'items',
+      weight: 'Weight', events: 'Events', expenses: 'Expenses', checkin: 'Check-in',
+      thisMonth: 'This Month', todoItems: 'to-dos', pieces: 'items', times: 'times',
     },
-    section: { recentEvents: 'Recent Events', upcomingReminders: 'Upcoming Reminders' },
+    section: { recentEvents: 'Recent Events', pendingTasks: 'Pending Tasks' },
     profile: { companionDuration: 'Companion' },
+    task: { checkin: 'Check-in', makeCheckin: 'Make up' },
   },
 
   profile: {
@@ -93,6 +95,7 @@ export default {
     },
     modal: { deleteRecordConfirm: 'Delete this record? This action cannot be undone.' },
     record: { weightPrefix: 'Weight: ' },
+    task: { pendingTasks: 'Pending Tasks', checkin: 'Check-in', makeCheckin: 'Make up', hideLogs: 'Hide Logs', showLogs: 'Show Logs', checkinSuccess: 'Check-in successful' },
   },
 
   insights: {
@@ -121,6 +124,7 @@ export default {
     ranking: { expense: 'Expense Ranking', event: 'Event Ranking' },
     category: { title: 'Expense Categories', total: 'Total ¥{amount}' },
     habit: { weightChange: 'Weight Change', dailyExpense: 'Daily Expense', recordFrequency: 'Record Frequency' },
+    task: { title: 'Check-in Tasks', taskCount: 'Tasks', totalCheckins: 'Check-ins', avgStreak: 'Avg Streak', completionRate: 'Rate', taskDetail: 'Task Detail' },
   },
 
   photos: {
@@ -137,7 +141,7 @@ export default {
   settings: {
     title: 'Settings', subtitle: 'Manage app settings and pet info',
     event: { changedSetting: 'Changed setting: {field}' },
-    field: { weightUnit: 'Weight Unit', dateFormat: 'Date Format', mediaSettings: 'Media Settings' },
+    field: { weightUnit: 'Weight Unit', dateFormat: 'Date Format', mediaSettings: 'Media Settings', avatar: 'Avatar', video: 'Video' },
     value: { updated: 'Updated' },
     section: {
       general: 'General', media: 'Media', petManagement: 'Pet Management',
@@ -188,13 +192,16 @@ export default {
     task: {
       none: 'No repeat', daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly', yearly: 'Yearly',
       enabled: 'Recurring task enabled', disabled: 'One-time event mode',
-      intervalHint: 'Every {interval} {unit}',
+      intervalHint: 'Every {interval} {unit}', intervalPrefix: 'Every',
+      unitDaily: 'day', unitWeekly: 'week', unitMonthly: 'month', unitYearly: 'year',
+      toggleCheckinTask: 'Recurring',
       today: 'Due today', overdue: '{days} days overdue', upcoming: 'Due in {days} days',
     },
     warning: {
       enterCategoryName: 'Enter category name', selectDateTime: 'Select date & time',
       invalidWeight: 'Enter a valid weight', invalidAmount: 'Enter a valid amount',
       selectCategory: 'Select expense category', selectEventType: 'Select event type',
+      selectRecurrence: 'Please select recurrence',
     },
     success: { updated: 'Record updated', saved: 'Record saved' },
     error: { saveFailed: 'Save failed' },

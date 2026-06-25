@@ -61,7 +61,7 @@ let prevMedia = JSON.stringify(settingsStore.mediaSettings)
 watch(() => settingsStore.mediaSettings, (newVal) => {
   const newStr = JSON.stringify(newVal)
   if (prevMedia !== newStr) {
-    logSettingChange(t('settings.field.mediaSettings'), t('settings.value.updated'), `${newVal.maxAvatarSize}MB头像 / ${newVal.maxVideoSize}MB视频 / ${newVal.allowVideo ? '允许' : '禁止'}视频`)
+    logSettingChange(t('settings.field.mediaSettings'), t('settings.value.updated'), `${newVal.maxAvatarSize}MB ${t('settings.field.avatar')} / ${newVal.maxVideoSize}MB ${t('settings.field.video')} / ${newVal.allowVideo ? t('common.action.allow') : t('common.action.disallow')} ${t('settings.field.video')}`)
     prevMedia = newStr
   }
 }, { deep: true })

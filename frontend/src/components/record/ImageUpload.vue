@@ -270,16 +270,15 @@ watch(() => fileList.value.length, (val) => {
   align-items: center;
   justify-content: center;
   border-radius: var(--sketch-radius-sm);
-  border: 1.5px solid rgba(255, 255, 255, 0.4);
-  background: rgba(255, 255, 255, 0.15);
-  color: white;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.85);
   cursor: pointer;
   transition: all var(--duration-fast) var(--ease-bounce);
 }
 
 .action-btn:hover {
-  background: rgba(255, 255, 255, 0.3);
-  border-color: rgba(255, 255, 255, 0.6);
+  background: rgba(255, 255, 255, 0.15);
   transform: scale(1.1);
 }
 
@@ -289,7 +288,6 @@ watch(() => fileList.value.length, (val) => {
 
 .delete-btn:hover {
   background: rgba(239, 68, 68, 0.7);
-  border-color: rgba(239, 68, 68, 0.9);
 }
 
 .action-btn:disabled {

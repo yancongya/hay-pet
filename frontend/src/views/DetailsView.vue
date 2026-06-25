@@ -177,12 +177,12 @@ function confirmCheckin(task: any) {
   Modal.confirm({
     title: task.description,
     content: countdownText,
-    okText: countdown < 0 ? '补卡' : '打卡',
+    okText: countdown < 0 ? t('details.task.makeCheckin') : t('details.task.checkin'),
     cancelText: t('common.action.cancel'),
     async onOk() {
       const success = await eventsStore.completeCheckin(task.id)
       if (success) {
-        message.success('打卡成功')
+        message.success(t('details.task.checkinSuccess'))
       }
     },
   })
@@ -462,7 +462,7 @@ const stats = computed(() => {
       <div v-if="selectedType === 'event'" class="log-toggle-row">
         <button type="button" class="log-toggle-btn" @click="showSystemLogs = !showSystemLogs">
           <component :is="showSystemLogs ? Eye : EyeOff" :size="14" />
-          <span>{{ showSystemLogs ? '隐藏日志' : '显示日志' }}</span>
+          <span>{{ showSystemLogs ? t('details.task.hideLogs') : t('details.task.showLogs') }}</span>
         </button>
       </div>
     </div>
@@ -473,7 +473,7 @@ const stats = computed(() => {
       <div v-if="eventsStore.pendingTasks.value.length > 0" class="pending-tasks-section">
         <div class="section-header">
           <CalendarCheck :size="16" />
-          <span>待办任务</span>
+          <span>{{ t('details.task.pendingTasks') }}</span>
           <span class="task-count">{{ eventsStore.pendingTasks.value.length }}</span>
         </div>
         <div class="task-list">
@@ -487,13 +487,13 @@ const stats = computed(() => {
               <span class="task-meta">
                 <Clock :size="12" />
                 <span :class="eventsStore.getCountdown(task) < 0 ? 'overdue' : eventsStore.getCountdown(task) === 0 ? 'today' : ''">
-                  {{ eventsStore.getCountdown(task) < 0 ? `过期${Math.abs(eventsStore.getCountdown(task))}天` : eventsStore.getCountdown(task) === 0 ? '今天到期' : `${eventsStore.getCountdown(task)}天后` }}
+                  {{ eventsStore.getCountdown(task) < 0 ? t('record.task.overdue', { days: Math.abs(eventsStore.getCountdown(task)) }) : eventsStore.getCountdown(task) === 0 ? t('record.task.today') : t('record.task.upcoming', { days: eventsStore.getCountdown(task) }) }}
                 </span>
               </span>
             </div>
             <button type="button" class="checkin-btn" :class="{ overdue: eventsStore.getCountdown(task) < 0 }" @click="confirmCheckin(task)">
               <CalendarCheck :size="14" />
-              {{ eventsStore.getCountdown(task) < 0 ? '补卡' : '打卡' }}
+              {{ eventsStore.getCountdown(task) < 0 ? t('details.task.makeCheckin') : t('details.task.checkin') }}
             </button>
           </div>
         </div>
@@ -967,6 +967,10 @@ const stats = computed(() => {
   background: var(--color-bg);
   border-radius: var(--sketch-radius-sm);
   border: 1px solid var(--color-border);
+  transition: background var(--duration-fast, 0.2s);
+}
+.task-item:hover {
+  background: var(--color-primary-bg);
 }
 .task-info {
   display: flex;

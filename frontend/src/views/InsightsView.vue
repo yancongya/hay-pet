@@ -233,7 +233,7 @@ const yearHeatmapData = computed(() => {
       <div class="hero-card">
         <div class="hero-left">
           <div class="hero-badge event-badge"><ClipboardList :size="14" /><span>{{ t('insights.event.overview') }}</span></div>
-          <div class="hero-big">{{ filteredEvents.length }} <small>次</small></div>
+          <div class="hero-big">{{ filteredEvents.length }} <small>{{ t('common.unit.times') }}</small></div>
           <div class="hero-tiles">
             <div class="tile" v-for="r in eventRanking.slice(0, 4)" :key="r.name">
               <span class="tile-label">{{ r.name }}</span>
@@ -301,30 +301,30 @@ const yearHeatmapData = computed(() => {
     <template v-if="selectedType === 'event' && taskStats.total > 0">
       <div class="grid-pair">
         <div class="card">
-          <div class="card-head"><span class="card-title">打卡任务统计</span></div>
+          <div class="card-head"><span class="card-title">{{ t('insights.task.title') }}</span></div>
           <div class="card-body">
             <div class="hero-tiles">
               <div class="tile">
-                <span class="tile-label">任务数</span>
+                <span class="tile-label">{{ t('insights.task.taskCount') }}</span>
                 <span class="tile-val">{{ taskStats.total }}</span>
               </div>
               <div class="tile">
-                <span class="tile-label">总打卡</span>
+                <span class="tile-label">{{ t('insights.task.totalCheckins') }}</span>
                 <span class="tile-val">{{ taskStats.totalCheckins }}{{ t('common.unit.times') }}</span>
               </div>
               <div class="tile">
-                <span class="tile-label">平均连续</span>
+                <span class="tile-label">{{ t('insights.task.avgStreak') }}</span>
                 <span class="tile-val">{{ taskStats.avgStreak }}{{ t('common.unit.days') }}</span>
               </div>
               <div class="tile">
-                <span class="tile-label">完成率</span>
+                <span class="tile-label">{{ t('insights.task.completionRate') }}</span>
                 <span class="tile-val">{{ taskStats.completionRate }}%</span>
               </div>
             </div>
           </div>
         </div>
         <div class="card">
-          <div class="card-head"><span class="card-title">任务明细</span></div>
+          <div class="card-head"><span class="card-title">{{ t('insights.task.taskDetail') }}</span></div>
           <div class="card-body rank-list">
             <div v-for="task in eventsStore.checkinTasks.value" :key="task.id" class="rank-item task-rank-item">
               <div class="task-rank-left">

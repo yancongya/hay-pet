@@ -92,7 +92,7 @@ function isVideo(url: string): boolean {
           <button type="button" class="preview-close" @click="previewVisible = false">
             <X :size="24" />
           </button>
-          <img v-if="previewType === 'image'" :src="previewUrl" class="preview-media" alt="预览" @click.stop />
+          <img v-if="previewType === 'image'" :src="previewUrl" class="preview-media" :alt="t('common.alt.preview')" @click.stop />
           <video v-else :src="previewUrl" class="preview-media" controls autoplay @click.stop />
         </div>
       </Transition>
