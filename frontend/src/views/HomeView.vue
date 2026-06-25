@@ -118,12 +118,20 @@ const mockData = computed(() => {
   return petMockData[currentPet.value?.id || ''] || petMockData['pet-001']
 })
 
-const stats = computed(() => [
-  { icon: Scale, label: t('home.stats.weight'), value: mockData.value.weight, color: '#10b981', change: mockData.value.weightChange, changeUp: mockData.value.weightUp, path: '/details', query: { type: 'weight' } },
-  { icon: ClipboardList, label: t('home.stats.events'), value: `${mockData.value.events} ${t('home.stats.pieces')}`, color: '#3b82f6', change: t('home.stats.thisMonth'), changeUp: true, path: '/details', query: { type: 'event' } },
-  { icon: DollarSign, label: t('home.stats.expenses'), value: `¥${mockData.value.expenses}`, color: '#8b5cf6', change: t('home.stats.thisMonth'), changeUp: true, path: '/details', query: { type: 'expense' } },
-  { icon: CalendarCheck, label: '待办', value: `${eventsStore.pendingTasks.value.length} ${t('common.unit.items')}`, color: '#f59e0b', change: `${eventsStore.pendingTasks.value.length}${t('home.stats.todoItems')}`, changeUp: false, path: '/details', query: { type: 'event' } },
-])
+const stats = computed(() => {
+  const now = new Date()
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1)
+  const completedThisMonth = eventsStore.currentRecords.value.filter(r =>
+    r.event_category === 'checkin_record' && new Date(r.date) >= monthStart
+  ).length
+
+  return [
+    { icon: Scale, label: t('home.stats.weight'), value: mockData.value.weight, color: '#10b981', change: mockData.value.weightChange, changeUp: mockData.value.weightUp, path: '/details', query: { type: 'weight' } },
+    { icon: ClipboardList, label: t('home.stats.events'), value: `${mockData.value.events} ${t('home.stats.pieces')}`, color: '#3b82f6', change: t('home.stats.thisMonth'), changeUp: true, path: '/details', query: { type: 'event' } },
+    { icon: DollarSign, label: t('home.stats.expenses'), value: `¥${mockData.value.expenses}`, color: '#8b5cf6', change: t('home.stats.thisMonth'), changeUp: true, path: '/details', query: { type: 'expense' } },
+    { icon: CalendarCheck, label: '打卡', value: `${completedThisMonth} ${t('common.unit.times')}`, color: '#f59e0b', change: t('home.stats.thisMonth'), changeUp: true, path: '/details', query: { type: 'event' } },
+  ]
+})
 </script>
 
 <template>
@@ -202,7 +210,7 @@ const stats = computed(() => [
       </div>
     </div>
 
-    <!-- 待办事项 -->
+    <!-- 待办事项 (倒计时) -->
     <div v-if="eventsStore.pendingTasks.value.length > 0" class="section">
       <div class="section-header">
         <h2 class="section-title">待办事项</h2>
