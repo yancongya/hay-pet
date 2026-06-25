@@ -176,7 +176,7 @@ export default {
     },
     card: { sourceManual: 'Manual', sourceRecord: 'Record' },
     batch: { selected: '{count} selected', favorite: 'Favorite', tag: 'Tag', delete: 'Delete' },
-    empty: { noPhotos: 'No photos yet', uploadFirst: 'Upload your first photo' },
+    empty: { noPhotos: 'No photos yet. Upload your first one!', uploadFirst: 'Upload your first photo' },
   },
 
   reminders: {
@@ -241,9 +241,9 @@ export default {
       import: 'Import Data', importDesc: 'Import pet data and settings from JSON file',
       importBtn: 'Import', importSuccess: 'Data imported successfully', importError: 'Import failed, invalid file format',
       importConfirm: 'Confirm Import', importWarning: 'Import will overwrite current settings. Continue?',
-      clear: 'Clear Data', clearDesc: 'Clear all local data. This cannot be undone.',
+      clear: 'Clear Data', clearDesc: "Clear all local data. It can't be recovered.",
       clearBtn: 'Clear', clearSuccess: 'Data cleared',
-      clearConfirm: 'Confirm Clear', clearWarning: 'Are you sure you want to clear all data? This cannot be undone!',
+      clearConfirm: 'Confirm Clear', clearWarning: "Clear all data? It can't be recovered!",
     },
   },
 
@@ -283,8 +283,8 @@ export default {
       selectCategory: 'Select expense category', selectEventType: 'Select event type',
       selectRecurrence: 'Please select recurrence',
     },
-    success: { updated: 'Record updated', saved: 'Record saved' },
-    error: { saveFailed: 'Save failed' },
+    success: { updated: 'Updated', saved: 'Saved' },
+    error: { saveFailed: 'Something went wrong while saving' },
     modal: { addCustomCategory: 'Add Custom Category', addCustomEventType: 'Add Custom Event Type' },
   },
 
@@ -331,7 +331,7 @@ export default {
     action: { preset: 'Choose Preset', custom: 'Custom' },
     warning: { nameRequired: 'Please enter a pet name' },
     error: { selectType: 'Please select or enter a pet type' },
-    success: { added: 'Pet added successfully', updated: 'Pet info updated' },
+    success: { added: 'Pet added!', updated: 'Updated' },
   },
 
   avatar: {

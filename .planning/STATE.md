@@ -24,7 +24,7 @@
 | Phase 7 | 事件系统升级 + 打卡功能 | ✅ 已完成 | 事件分类扩展+待办任务+打卡统计+i18n审计+暗色模式 |
 | Phase 7.5 | 洞察页增强 | ✅ 已完成 | 体重评估+花费趋势+事件分析+BeeCount对齐 |
 | Phase 7.6 | 相册升级 | ✅ 已完成 | 标签体系+筛选搜索+多视图+Lightbox+记录同步增强 |
-| Phase 7.8 | 相册优化 | ✅ 已完成 | 懒加载+日期筛选+分页+统一TimeScopeSelector+布局重构 |
+| Phase 7.8 | 相册优化 | ✅ 已完成 | 懒加载+日期筛选+分页+统一TimeScopeSelector(月/年/全部+定位最新)+布局重构 |
 | Phase 8 | 后端骨架 | ✅ 已完成 | FastAPI + SQLite + Auth + User/Pet API |
 | Phase 9 | 后端 API | ✅ 已完成 | Weight/Expense/Event/Photo CRUD |
 | Phase 10 | 前后端联调 | ✅ 已完成 | Demo/Guest/Real 混合模式+i18n/主题审计 |
