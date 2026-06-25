@@ -15,6 +15,7 @@ import {
   Syringe, HeartPulse, Bug, Thermometer, Pill, Sparkles, Dumbbell,
   Home, Car, Film, ShoppingBag, BookOpen, Coffee, Music, Camera,
   Gift, TreePine, Droplets, Zap, Shield, Clock, Tag,
+  Repeat, CalendarCheck,
   type LucideIcon,
 } from 'lucide-vue-next'
 
@@ -48,6 +49,10 @@ const formData = ref({
   date: '',
   notes: '',
   images: [] as string[],
+  isCheckinTask: false,
+  recurrenceType: 'none' as 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly',
+  recurrenceInterval: 1,
+  reminderTime: '',
 })
 
 const isEditing = computed(() => !!props.editRecord)
@@ -146,6 +151,27 @@ const eventTypes = computed(() => [...defaultEventTypes.value, ...mapStored(cust
 const currentCategories = computed(() => activeType.value === 'expense' ? expenseCategories.value : eventTypes.value)
 const currentSelection = computed(() => activeType.value === 'expense' ? formData.value.category : formData.value.eventType)
 
+// ========= Recurrence options =========
+const recurrenceOptions = computed(() => [
+  { value: 'none', label: t('record.task.none'), icon: X },
+  { value: 'daily', label: t('record.task.daily'), icon: CalendarCheck },
+  { value: 'weekly', label: t('record.task.weekly'), icon: CalendarCheck },
+  { value: 'monthly', label: t('record.task.monthly'), icon: Repeat },
+  { value: 'yearly', label: t('record.task.yearly'), icon: Repeat },
+])
+
+const recurrenceUnitLabel = computed(() => {
+  const units: Record<string, string> = { daily: '天', weekly: '周', monthly: '月', yearly: '年' }
+  return units[formData.value.recurrenceType] || ''
+})
+
+import dayjs, { type Dayjs } from 'dayjs'
+
+const reminderTimeObj = computed({
+  get: () => formData.value.reminderTime ? dayjs(formData.value.reminderTime, 'HH:mm') : null,
+  set: (val: Dayjs | null) => { formData.value.reminderTime = val ? val.format('HH:mm') : '' },
+})
+
 function setCurrentSelection(value: string) {
   if (activeType.value === 'expense') formData.value.category = value
   else if (activeType.value === 'event') formData.value.eventType = value
@@ -192,9 +218,13 @@ function initForm() {
       eventType: r.record_type || '',
       date: r.date ? r.date.slice(0, 16) : nowLocal(),
       notes: r.notes || r.description || '', images: r.images || [],
+      isCheckinTask: r.event_category === 'checkin_task',
+      recurrenceType: r.recurrence_type || 'none',
+      recurrenceInterval: r.recurrence_interval || 1,
+      reminderTime: r.reminder_time || '',
     }
   } else {
-    formData.value = { weight: null, amount: null, category: '', eventType: '', date: nowLocal(), notes: '', images: [] }
+    formData.value = { weight: null, amount: null, category: '', eventType: '', date: nowLocal(), notes: '', images: [], isCheckinTask: false, recurrenceType: 'none', recurrenceInterval: 1, reminderTime: '' }
   }
 }
 
@@ -210,7 +240,10 @@ function validate(): boolean {
     if (!formData.value.amount || formData.value.amount <= 0) { message.warning(t('record.warning.invalidAmount')); return false }
     if (!formData.value.category) { message.warning(t('record.warning.selectCategory')); return false }
   }
-  if (activeType.value === 'event' && !formData.value.eventType) { message.warning(t('record.warning.selectEventType')); return false }
+  if (activeType.value === 'event') {
+    if (!formData.value.eventType) { message.warning(t('record.warning.selectEventType')); return false }
+    if (formData.value.isCheckinTask && formData.value.recurrenceType === 'none') { message.warning('请选择循环频率'); return false }
+  }
   return true
 }
 
@@ -227,9 +260,23 @@ async function handleSave() {
       ? !!(await expensesStore.updateRecord(props.editRecord.id, { ...baseData, amount: formData.value.amount!, category: formData.value.category, description: formData.value.notes }))
       : !!(await expensesStore.addRecord({ ...baseData, amount: formData.value.amount!, category: formData.value.category, description: formData.value.notes } as any))
   } else {
-    success = isEditing.value
-      ? !!(await eventsStore.updateRecord(props.editRecord.id, { ...baseData, record_type: formData.value.eventType, description: formData.value.notes }))
-      : !!(await eventsStore.addRecord({ ...baseData, record_type: formData.value.eventType, description: formData.value.notes } as any))
+    const eventCategory = formData.value.isCheckinTask ? 'checkin_task' : 'normal'
+    const recurrenceData = formData.value.isCheckinTask ? {
+      event_category: eventCategory,
+      recurrence_type: formData.value.recurrenceType,
+      recurrence_interval: formData.value.recurrenceInterval,
+      reminder_time: formData.value.reminderTime,
+      total_checkins: 0,
+      missed_count: 0,
+      streak: 0,
+      next_due_date: formData.value.date.slice(0, 10),
+    } : { event_category: eventCategory }
+
+    if (isEditing.value) {
+      success = !!(await eventsStore.updateRecord(props.editRecord.id, { ...baseData, record_type: formData.value.eventType, description: formData.value.notes, ...recurrenceData }))
+    } else {
+      success = !!(await eventsStore.addRecord({ ...baseData, record_type: formData.value.eventType, description: formData.value.notes, ...recurrenceData } as any))
+    }
   }
   if (success) {
     if (formData.value.images.length > 0) {
@@ -299,6 +346,46 @@ function handleCancel() { emit('update:open', false) }
                   </button>
                 </div>
               </div>
+
+              <!-- Task/Event Toggle (events only) -->
+              <div v-if="activeType === 'event'" class="tx-section">
+                <label class="tx-section-label">{{ t('record.section.taskMode') }}</label>
+                <div class="tx-toggle-row">
+                  <button type="button" class="tx-toggle-option" :class="{ active: !formData.isCheckinTask }" @click="formData.isCheckinTask = false">
+                    <ClipboardList :size="16" />
+                    <span>{{ t('record.tab.event') }}</span>
+                  </button>
+                  <button type="button" class="tx-toggle-option" :class="{ active: formData.isCheckinTask }" @click="formData.isCheckinTask = true">
+                    <Repeat :size="16" />
+                    <span>{{ t('record.task.monthly').replace('每月', '循环') || '循环任务' }}</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Recurrence Settings (checkin task only) -->
+              <template v-if="activeType === 'event' && formData.isCheckinTask">
+                <div class="tx-section">
+                  <label class="tx-label">{{ t('record.field.recurrence') }}</label>
+                  <div class="tx-recurrence-grid">
+                    <button v-for="opt in recurrenceOptions" :key="opt.value" type="button" class="tx-recurrence-btn" :class="{ active: formData.recurrenceType === opt.value }" @click="formData.recurrenceType = opt.value">
+                      <component :is="opt.icon" :size="16" />
+                      <span>{{ opt.label }}</span>
+                    </button>
+                  </div>
+                </div>
+                <div v-if="formData.recurrenceType !== 'none'" class="tx-section">
+                  <label class="tx-label">{{ t('record.field.interval') }}</label>
+                  <div class="tx-interval-row">
+                    <span class="tx-interval-prefix">每</span>
+                    <a-input-number v-model:value="formData.recurrenceInterval" :min="1" :max="365" class="tx-interval-input" />
+                    <span class="tx-interval-suffix">{{ recurrenceUnitLabel }}</span>
+                  </div>
+                </div>
+                <div v-if="formData.recurrenceType !== 'none'" class="tx-section">
+                  <label class="tx-label">{{ t('record.field.reminderTime') }}</label>
+                  <a-time-picker v-model:value="reminderTimeObj" format="HH:mm" :placeholder="t('record.placeholder.reminderPlaceholder')" class="tx-time-picker" />
+                </div>
+              </template>
 
               <!-- Weight info -->
               <div v-if="activeType === 'weight'" class="tx-section">
@@ -402,6 +489,28 @@ function handleCancel() { emit('update:open', false) }
 /* Category Grid */
 .tx-cat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 @media (min-width: 480px) { .tx-cat-grid { grid-template-columns: repeat(4, 1fr); } }
+
+/* Task/Event Toggle */
+.tx-toggle-row { display: flex; gap: 4px; background: var(--color-bg); border-radius: 10px; padding: 3px; border: 1px solid var(--color-border); }
+.tx-toggle-option { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--color-text-secondary); background: transparent; border: none; cursor: pointer; transition: all 0.15s; font-family: var(--font-handwrite); }
+.tx-toggle-option:hover:not(.active) { color: var(--color-text); }
+.tx-toggle-option.active { background: var(--color-bg-elevated); color: var(--color-primary); box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+
+/* Recurrence Grid */
+.tx-recurrence-grid { display: flex; gap: 6px; flex-wrap: wrap; }
+.tx-recurrence-btn { display: flex; align-items: center; gap: 5px; padding: 7px 12px; border-radius: 8px; font-size: 12px; font-weight: 600; color: var(--color-text-secondary); background: var(--color-bg); border: 1.5px solid var(--color-border); cursor: pointer; transition: all 0.15s; font-family: var(--font-handwrite); }
+.tx-recurrence-btn:hover { border-color: var(--color-primary); color: var(--color-primary); }
+.tx-recurrence-btn.active { background: var(--color-primary-bg); color: var(--color-primary); border-color: var(--color-primary); }
+
+/* Interval Row */
+.tx-interval-row { display: flex; align-items: center; gap: 8px; }
+.tx-interval-prefix, .tx-interval-suffix { font-size: 14px; font-weight: 600; color: var(--color-text-secondary); font-family: var(--font-handwrite); }
+.tx-interval-input { width: 70px; }
+:deep(.tx-interval-input .ant-input-number-input) { text-align: center; font-family: var(--font-handwrite); }
+
+/* Time Picker */
+.tx-time-picker { width: 100%; }
+:deep(.tx-time-picker .ant-picker-input) { border-radius: 10px; font-family: var(--font-handwrite); }
 .tx-cat { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 8px 2px; border-radius: 12px; border: none; background: transparent; cursor: pointer; transition: all 0.15s; }
 .tx-cat:hover { background: var(--color-bg); }
 .tx-cat-icon { width: 52px; height: 52px; min-width: 52px; min-height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--color-bg); color: var(--color-text-secondary); transition: all 0.2s; flex-shrink: 0; }
