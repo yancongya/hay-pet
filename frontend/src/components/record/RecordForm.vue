@@ -497,8 +497,8 @@ function handleCancel() { emit('update:open', false) }
 .tx-toggle-option.active { background: var(--color-bg-elevated); color: var(--color-primary); box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
 
 /* Recurrence Grid */
-.tx-recurrence-grid { display: flex; gap: 6px; flex-wrap: wrap; }
-.tx-recurrence-btn { display: flex; align-items: center; gap: 5px; padding: 7px 12px; border-radius: 8px; font-size: 12px; font-weight: 600; color: var(--color-text-secondary); background: var(--color-bg); border: 1.5px solid var(--color-border); cursor: pointer; transition: all 0.15s; font-family: var(--font-handwrite); }
+.tx-recurrence-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.tx-recurrence-btn { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 2px; border-radius: 8px; font-size: 11px; font-weight: 600; color: var(--color-text-secondary); background: var(--color-bg); border: 1.5px solid var(--color-border); cursor: pointer; transition: all 0.15s; font-family: var(--font-handwrite); }
 .tx-recurrence-btn:hover { border-color: var(--color-primary); color: var(--color-primary); }
 .tx-recurrence-btn.active { background: var(--color-primary-bg); color: var(--color-primary); border-color: var(--color-primary); }
 
