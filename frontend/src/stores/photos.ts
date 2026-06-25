@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
+import { ref, computed, shallowRef, watch } from 'vue'
 import { usePetStore } from './pet'
 import { MOCK_PHOTOS } from '@/mock/data'
 import { getTagColor } from '@/utils/tagColors'
@@ -11,31 +11,89 @@ export interface Photo {
   url: string
   type: 'image' | 'video'
   created_at: string
-  /** 来源: manual = 手动上传, record = 记录附件 */
   source: 'manual' | 'record'
-  /** 关联的记录 ID (source='record' 时) */
   record_id?: string
-  /** 关联的记录类型 (source='record' 时) */
   record_type?: 'weight' | 'expense' | 'event'
-  /** 分类标签 */
   category?: string
-  /** 标签数组 */
   tags: string[]
-  /** 收藏标记 */
   is_favorite: boolean
-  /** 实际拍摄时间 (区别于上传时间) */
   taken_at?: string
 }
 
-/** 标签信息（含颜色和计数） */
 export interface TagInfo {
   name: string
   color: string
   count: number
 }
 
+interface AggregateResult {
+  allTags: string[]
+  tagsWithInfo: TagInfo[]
+  byMonth: Record<string, Photo[]>
+  byCategory: Record<string, Photo[]>
+  favoritePhotos: Photo[]
+  photoIndexMap: Map<string, number>
+  totalCount: number
+  thisMonthCount: number
+}
+
 function isDemoMode(): boolean {
   return !localStorage.getItem('access_token') || localStorage.getItem('access_token') === 'demo-token'
+}
+
+function buildAggregate(photos: Photo[], tagColorOverrides: Map<string, string>): AggregateResult {
+  const tagCountMap = new Map<string, number>()
+  const byMonth: Record<string, Photo[]> = {}
+  const byCategory: Record<string, Photo[]> = {}
+  const favoritePhotos: Photo[] = []
+  const photoIndexMap = new Map<string, number>()
+
+  const now = new Date()
+  const thisMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+  let thisMonthCount = 0
+
+  for (let i = 0; i < photos.length; i++) {
+    const p = photos[i]
+    photoIndexMap.set(p.id, i)
+
+    if (p.is_favorite) favoritePhotos.push(p)
+
+    if (p.created_at.startsWith(thisMonth)) thisMonthCount++
+
+    const month = p.created_at.slice(0, 7)
+    if (!byMonth[month]) byMonth[month] = []
+    byMonth[month].push(p)
+
+    const cat = p.category || 'uncategorized'
+    if (!byCategory[cat]) byCategory[cat] = []
+    byCategory[cat].push(p)
+
+    if (p.tags) {
+      for (const t of p.tags) {
+        tagCountMap.set(t, (tagCountMap.get(t) || 0) + 1)
+      }
+    }
+  }
+
+  const allTags = Array.from(tagCountMap.keys()).sort()
+  const tagsWithInfo: TagInfo[] = allTags.map(name => ({
+    name,
+    color: tagColorOverrides.get(name) || getTagColor(name),
+    count: tagCountMap.get(name) || 0,
+  }))
+
+  return { allTags, tagsWithInfo, byMonth, byCategory, favoritePhotos, photoIndexMap, totalCount: photos.length, thisMonthCount }
+}
+
+const EMPTY_AGGREGATE: AggregateResult = {
+  allTags: [],
+  tagsWithInfo: [],
+  byMonth: {},
+  byCategory: {},
+  favoritePhotos: [],
+  photoIndexMap: new Map(),
+  totalCount: 0,
+  thisMonthCount: 0,
 }
 
 export const usePhotosStore = defineStore('photos', () => {
@@ -47,58 +105,81 @@ export const usePhotosStore = defineStore('photos', () => {
   const filterSource = ref<'all' | 'manual' | 'record'>('all')
   const filterTags = ref<string[]>([])
   const customTags = ref<string[]>([])
+  const filterMonth = ref<string | null>(null)
+  const dateRange = ref<[string, string] | null>(null)
 
-  // 当前宠物的所有照片 (手动 + 记录附件)
+  const tagColorOverrides = ref<Map<string, string>>(new Map())
+
+  // Pagination
+  const PAGE_SIZE = 30
+  const pageSize = ref(PAGE_SIZE)
+  const displayCount = ref(PAGE_SIZE)
+
+  // --- Cached mock data (only remaps when pet changes) ---
+  const cachedMockPetId = ref<string | null>(null)
+  const cachedMockPhotos = ref<Photo[]>([])
+
   const currentPhotos = computed(() => {
     const petId = petStore.activePetId
     if (!petId) return []
-    const demoData = (MOCK_PHOTOS[petId] || []).map(p => ({ ...p, pet_id: petId }))
-    return isDemoMode() ? demoData : photos.value.filter(p => p.pet_id === petId)
+
+    if (isDemoMode()) {
+      if (cachedMockPetId.value !== petId) {
+        cachedMockPetId.value = petId
+        cachedMockPhotos.value = (MOCK_PHOTOS[petId] || []).map(p => ({ ...p, pet_id: petId }))
+      }
+      return cachedMockPhotos.value
+    }
+
+    return photos.value.filter(p => p.pet_id === petId)
   })
 
-  // 手动上传的照片
-  const manualPhotos = computed(() => currentPhotos.value.filter(p => p.source === 'manual'))
+  // --- Single-pass aggregate over currentPhotos ---
+  const aggregate = computed<AggregateResult>(() => {
+    const list = currentPhotos.value
+    if (list.length === 0) return EMPTY_AGGREGATE
+    return buildAggregate(list, tagColorOverrides.value)
+  })
 
-  // 来自记录的照片
+  const allTags = computed(() => aggregate.value.allTags)
+  const tagsWithInfo = computed<TagInfo[]>(() => aggregate.value.tagsWithInfo)
+  const byMonth = computed(() => aggregate.value.byMonth)
+  const byCategory = computed(() => aggregate.value.byCategory)
+  const favoritePhotos = computed(() => aggregate.value.favoritePhotos)
+  const photoIndexMap = computed(() => aggregate.value.photoIndexMap)
+  const totalCount = computed(() => aggregate.value.totalCount)
+  const thisMonthCount = computed(() => aggregate.value.thisMonthCount)
+
+  // Available months for filter UI
+  const months = computed(() => Object.keys(byMonth.value).sort((a, b) => b.localeCompare(a)))
+
+  // Manual / record subsets (lazy — only computed if accessed)
+  const manualPhotos = computed(() => currentPhotos.value.filter(p => p.source === 'manual'))
   const recordPhotos = computed(() => currentPhotos.value.filter(p => p.source === 'record'))
 
-  // 标签颜色映射 (用户自定义颜色覆盖)
-  const tagColorOverrides = ref<Map<string, string>>(new Map())
-
-  // 所有唯一标签
-  const allTags = computed(() => {
-    const tagSet = new Set<string>()
-    currentPhotos.value.forEach(p => p.tags?.forEach(t => tagSet.add(t)))
-    return Array.from(tagSet).sort()
-  })
-
-  // 标签信息（含颜色和计数）
-  const tagsWithInfo = computed<TagInfo[]>(() => {
-    const countMap = new Map<string, number>()
-    currentPhotos.value.forEach(p => {
-      p.tags?.forEach(t => {
-        countMap.set(t, (countMap.get(t) || 0) + 1)
-      })
-    })
-    return allTags.value.map(name => ({
-      name,
-      color: tagColorOverrides.value.get(name) || getTagColor(name),
-      count: countMap.get(name) || 0,
-    }))
-  })
-
-  // 获取标签颜色
-  function getTagColorFromStore(tagName: string): string {
-    return tagColorOverrides.value.get(tagName) || getTagColor(tagName)
-  }
-
-  // 过滤后的照片
+  // --- Filtered photos (includes source, tags, search, month, dateRange) ---
   const filteredPhotos = computed(() => {
     let result = currentPhotos.value
-    if (filterSource.value !== 'all') result = result.filter(p => p.source === filterSource.value)
-    if (filterTags.value.length > 0) {
-      result = result.filter(p => filterTags.value.some(tag => p.tags?.includes(tag)))
+
+    if (filterSource.value !== 'all') {
+      result = result.filter(p => p.source === filterSource.value)
     }
+
+    if (filterTags.value.length > 0) {
+      const tags = filterTags.value
+      result = result.filter(p => tags.some(tag => p.tags?.includes(tag)))
+    }
+
+    if (filterMonth.value) {
+      const m = filterMonth.value
+      result = result.filter(p => p.created_at.startsWith(m))
+    }
+
+    if (dateRange.value) {
+      const [start, end] = dateRange.value
+      result = result.filter(p => p.created_at >= start && p.created_at <= end)
+    }
+
     if (searchQuery.value) {
       const q = searchQuery.value.toLowerCase()
       result = result.filter(p =>
@@ -106,45 +187,45 @@ export const usePhotosStore = defineStore('photos', () => {
         p.tags?.some(t => t.toLowerCase().includes(q)),
       )
     }
+
     return result
   })
 
-  // 收藏的照片
-  const favoritePhotos = computed(() => currentPhotos.value.filter(p => p.is_favorite))
+  // --- Paginated display slice ---
+  const displayedPhotos = computed(() => filteredPhotos.value.slice(0, displayCount.value))
+  const hasMore = computed(() => displayCount.value < filteredPhotos.value.length)
 
-  // 按分类分组
-  const byCategory = computed(() => {
-    const groups: Record<string, Photo[]> = {}
-    currentPhotos.value.forEach(photo => {
-      const cat = photo.category || 'uncategorized'
-      if (!groups[cat]) groups[cat] = []
-      groups[cat].push(photo)
-    })
-    return groups
+  function loadMore(): void {
+    if (hasMore.value) {
+      displayCount.value += pageSize.value
+    }
+  }
+
+  function resetPagination(): void {
+    displayCount.value = pageSize.value
+  }
+
+  // Reset pagination when filters change
+  watch([filterSource, filterTags, filterMonth, dateRange, searchQuery], () => {
+    resetPagination()
   })
 
-  // 按月分组
-  const byMonth = computed(() => {
-    const groups: Record<string, Photo[]> = {}
-    currentPhotos.value.forEach(photo => {
-      const month = photo.created_at.slice(0, 7) // YYYY-MM
-      if (!groups[month]) groups[month] = []
-      groups[month].push(photo)
-    })
-    return groups
-  })
+  // --- Filter helpers ---
+  function setMonth(month: string | null): void {
+    filterMonth.value = month
+    dateRange.value = null
+  }
 
-  // 照片总数
-  const totalCount = computed(() => currentPhotos.value.length)
+  function setDateRange(start: string, end: string): void {
+    dateRange.value = [start, end]
+    filterMonth.value = null
+  }
 
-  // 本月照片数
-  const thisMonthCount = computed(() => {
-    const now = new Date()
-    const thisMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
-    return currentPhotos.value.filter(p => p.created_at.startsWith(thisMonth)).length
-  })
+  function getTagColorFromStore(tagName: string): string {
+    return tagColorOverrides.value.get(tagName) || getTagColor(tagName)
+  }
 
-  // 添加照片
+  // --- Mutations ---
   async function addPhoto(photo: Omit<Photo, 'id' | 'pet_id' | 'created_at'>): Promise<Photo | null> {
     const petId = petStore.activePetId
     if (!petId) return null
@@ -161,12 +242,10 @@ export const usePhotosStore = defineStore('photos', () => {
       return newPhoto
     }
 
-    // TODO: 调用 API
     photos.value.unshift(newPhoto)
     return newPhoto
   }
 
-  // 从记录同步图片 (自动标签)
   async function syncFromRecord(params: {
     record_id: string
     record_type: 'weight' | 'expense' | 'event'
@@ -202,47 +281,39 @@ export const usePhotosStore = defineStore('photos', () => {
     }
   }
 
-  // 删除照片
   async function deletePhoto(id: string): Promise<boolean> {
     if (isDemoMode()) {
       photos.value = photos.value.filter(p => p.id !== id)
       return true
     }
 
-    // TODO: 调用 API
     photos.value = photos.value.filter(p => p.id !== id)
     return true
   }
 
-  // 切换收藏
   async function toggleFavorite(id: string): Promise<void> {
     const photo = currentPhotos.value.find(p => p.id === id)
     if (photo) photo.is_favorite = !photo.is_favorite
   }
 
-  // 添加标签
   async function addTagToPhoto(id: string, tag: string): Promise<void> {
     const photo = currentPhotos.value.find(p => p.id === id)
     if (photo && !photo.tags.includes(tag)) photo.tags.push(tag)
   }
 
-  // 移除标签
   async function removeTagFromPhoto(id: string, tag: string): Promise<void> {
     const photo = currentPhotos.value.find(p => p.id === id)
     if (photo) photo.tags = photo.tags.filter(t => t !== tag)
   }
 
-  // 添加自定义标签
   function addCustomTag(tag: string): void {
     if (!customTags.value.includes(tag)) customTags.value.push(tag)
   }
 
-  // 移除自定义标签
   function removeCustomTag(tag: string): void {
     customTags.value = customTags.value.filter(t => t !== tag)
   }
 
-  // 重命名标签（更新所有照片中的标签名）
   function renameTag(oldName: string, newName: string): void {
     if (!oldName || !newName || oldName === newName) return
     currentPhotos.value.forEach(photo => {
@@ -251,25 +322,21 @@ export const usePhotosStore = defineStore('photos', () => {
         photo.tags[idx] = newName
       }
     })
-    // 更新颜色覆盖
     const color = tagColorOverrides.value.get(oldName)
     if (color) {
       tagColorOverrides.value.delete(oldName)
       tagColorOverrides.value.set(newName, color)
     }
-    // 更新自定义标签
     const customIdx = customTags.value.indexOf(oldName)
     if (customIdx !== -1) {
       customTags.value[customIdx] = newName
     }
   }
 
-  // 设置标签颜色
   function setTagColor(tagName: string, color: string): void {
     tagColorOverrides.value.set(tagName, color)
   }
 
-  // 切换标签选择状态（多选，支持取消）
   function toggleTag(tag: string): void {
     const index = filterTags.value.indexOf(tag)
     if (index === -1) {
@@ -279,7 +346,6 @@ export const usePhotosStore = defineStore('photos', () => {
     }
   }
 
-  // 清除所有标签筛选
   function clearTagFilter(): void {
     filterTags.value = []
   }
@@ -301,8 +367,16 @@ export const usePhotosStore = defineStore('photos', () => {
     allTags,
     tagsWithInfo,
     filteredPhotos,
+    displayedPhotos,
     favoritePhotos,
     tagColorOverrides,
+    photoIndexMap,
+    months,
+    filterMonth,
+    dateRange,
+    pageSize,
+    displayCount,
+    hasMore,
     getTagColorFromStore,
     addPhoto,
     syncFromRecord,
@@ -316,5 +390,9 @@ export const usePhotosStore = defineStore('photos', () => {
     setTagColor,
     toggleTag,
     clearTagFilter,
+    loadMore,
+    resetPagination,
+    setMonth,
+    setDateRange,
   }
 })

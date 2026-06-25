@@ -158,7 +158,9 @@ export default {
     title: '照片相册', subtitle: '的照片',
     hero: { badge: '照片', photosUnit: '张', total: '总数', thisMonth: '本月', videos: '视频', favorites: '收藏' },
     action: { upload: '上传照片', manageTags: '管理标签', favorite: '收藏', unfavorite: '取消收藏', batchDelete: '批量删除', batchTag: '批量标签' },
-    filter: { all: '全部', manual: '手动上传', record: '记录附件', search: '搜索名称/标签...', searchPlaceholder: '搜索照片...', allTags: '全部标签' },
+    filter: { all: '全部', manual: '手动上传', record: '记录附件', search: '搜索名称/标签...', searchPlaceholder: '搜索照片...', allTags: '全部标签', month: '月份', allMonths: '全部月份', dateRange: '日期范围', startDate: '开始日期', endDate: '结束日期' },
+    loading: { loadMore: '加载更多...', noMore: '没有更多照片了' },
+    pagination: { showing: '显示 {count} / {total} 张照片' },
     view: { grid: '网格', timeline: '时间线', waterfall: '瀑布流' },
     timeline: { monthFormat: '{year}年{month}月', photosUnit: '张' },
     tag: {

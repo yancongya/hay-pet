@@ -158,7 +158,9 @@ export default {
     title: 'Photo Album', subtitle: '',
     hero: { badge: 'Photos', photosUnit: 'photos', total: 'Total', thisMonth: 'This Month', videos: 'Videos', favorites: 'Favorites' },
     action: { upload: 'Upload Photo', manageTags: 'Manage Tags', favorite: 'Favorite', unfavorite: 'Unfavorite', batchDelete: 'Batch Delete', batchTag: 'Batch Tag' },
-    filter: { all: 'All', manual: 'Manual Upload', record: 'Record Attachment', search: 'Search name/tags...', searchPlaceholder: 'Search photos...', allTags: 'All Tags' },
+    filter: { all: 'All', manual: 'Manual Upload', record: 'Record Attachment', search: 'Search name/tags...', searchPlaceholder: 'Search photos...', allTags: 'All Tags', month: 'Month', allMonths: 'All Months', dateRange: 'Date Range', startDate: 'Start Date', endDate: 'End Date' },
+    loading: { loadMore: 'Loading more...', noMore: 'No more photos' },
+    pagination: { showing: 'Showing {count} of {total} photos' },
     view: { grid: 'Grid', timeline: 'Timeline', waterfall: 'Waterfall' },
     timeline: { monthFormat: '{month}/{year}', photosUnit: 'photos' },
     tag: {

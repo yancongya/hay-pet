@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Heart, Play } from 'lucide-vue-next'
 import type { Photo } from '@/stores/photos'
+import LazyImage from './LazyImage.vue'
 
 const { t } = useI18n()
 
@@ -52,19 +53,11 @@ function handleTagClick(e: Event, tag: string) {
   <div class="photo-card" @click="handleClick">
     <!-- Image / Video Thumbnail -->
     <div class="card-media">
-      <img
-        v-if="photo.type === 'image'"
+      <LazyImage
         :src="photo.url"
         :alt="photo.name"
-        class="media-img"
-        loading="lazy"
-      />
-      <video
-        v-else
-        :src="photo.url"
-        class="media-img"
-        muted
-        preload="metadata"
+        :type="photo.type"
+        class="media-lazy"
       />
       <!-- Video Play Overlay -->
       <div v-if="photo.type === 'video'" class="video-overlay">
@@ -130,8 +123,14 @@ function handleTagClick(e: Event, tag: string) {
   transition: transform var(--duration-normal) var(--ease-out);
 }
 
-.photo-card:hover .media-img {
+.photo-card:hover .media-lazy {
   transform: scale(1.03);
+}
+
+.media-lazy {
+  width: 100%;
+  height: 100%;
+  transition: transform var(--duration-normal) var(--ease-out);
 }
 
 .video-overlay {

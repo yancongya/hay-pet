@@ -11,6 +11,7 @@ import PhotoTimeline from '@/components/photo/PhotoTimeline.vue'
 import PhotoWaterfall from '@/components/photo/PhotoWaterfall.vue'
 import PhotoLightbox from '@/components/photo/PhotoLightbox.vue'
 import PhotoTagManager from '@/components/photo/PhotoTagManager.vue'
+import DateFilter from '@/components/photo/DateFilter.vue'
 
 const { t } = useI18n()
 const photosStore = usePhotosStore()
@@ -26,6 +27,13 @@ const fileInputRef = ref<HTMLInputElement | null>(null)
 
 const videoCount = computed(() => photosStore.currentPhotos.filter(p => p.type === 'video').length)
 const favoriteCount = computed(() => photosStore.favoritePhotos.length)
+const monthCounts = computed(() => {
+  const counts: Record<string, number> = {}
+  for (const [month, photos] of Object.entries(photosStore.byMonth)) {
+    counts[month] = photos.length
+  }
+  return counts
+})
 
 function openLightbox(index: number) {
   lightboxIndex.value = index
@@ -97,6 +105,13 @@ function handleToggleFavorite(photo: Photo) {
       @view-mode-change="handleViewModeChange"
     />
 
+    <DateFilter
+      :months="photosStore.months"
+      :month-counts="monthCounts"
+      :active-month="photosStore.filterMonth"
+      @select="photosStore.setMonth"
+    />
+
     <input
       ref="fileInputRef"
       type="file"
@@ -107,7 +122,7 @@ function handleToggleFavorite(photo: Photo) {
 
     <PhotoGrid
       v-if="viewMode === 'grid'"
-      :photos="photosStore.filteredPhotos"
+      :photos="photosStore.displayedPhotos"
       @photo-click="openLightbox"
       @toggle-favorite="handleToggleFavorite"
       @tag-click="handleTagToggle"
@@ -115,7 +130,7 @@ function handleToggleFavorite(photo: Photo) {
 
     <PhotoTimeline
       v-if="viewMode === 'timeline'"
-      :photos="photosStore.filteredPhotos"
+      :photos="photosStore.displayedPhotos"
       @photo-click="openLightbox"
       @toggle-favorite="handleToggleFavorite"
       @tag-click="handleTagToggle"
@@ -123,13 +138,20 @@ function handleToggleFavorite(photo: Photo) {
 
     <PhotoWaterfall
       v-if="viewMode === 'waterfall'"
-      :photos="photosStore.filteredPhotos"
+      :photos="photosStore.displayedPhotos"
       @photo-click="openLightbox"
       @toggle-favorite="handleToggleFavorite"
       @tag-click="handleTagToggle"
     />
 
-    <div v-if="photosStore.filteredPhotos.length === 0" class="empty-state">
+    <!-- Load More -->
+    <div v-if="photosStore.hasMore" class="load-more">
+      <button class="load-more-btn" @click="photosStore.loadMore()">
+        {{ t('photos.loading.loadMore') }}
+      </button>
+    </div>
+
+    <div v-if="photosStore.displayedPhotos.length === 0" class="empty-state">
       <Camera :size="48" class="empty-icon" />
       <p class="empty-title">{{ t('photos.empty.noPhotos') }}</p>
       <p class="empty-desc">{{ t('photos.empty.uploadFirst') }}</p>
@@ -144,6 +166,7 @@ function handleToggleFavorite(photo: Photo) {
       :current-index="lightboxIndex"
       :visible="lightboxVisible"
       :all-tags="photosStore.tagsWithInfo"
+      :photo-index-map="photosStore.photoIndexMap"
       @update:visible="lightboxVisible = $event"
       @update:current-index="lightboxIndex = $event"
       @toggle-favorite="handleToggleFavorite"
@@ -169,6 +192,36 @@ function handleToggleFavorite(photo: Photo) {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.load-more {
+  display: flex;
+  justify-content: center;
+  padding: 16px 0;
+}
+
+.load-more-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 20px;
+  border-radius: var(--sketch-radius-sm);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-primary);
+  background: var(--color-primary-bg);
+  border: 1.5px solid var(--color-primary-border);
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-out);
+  min-height: auto;
+}
+
+.load-more-btn:hover {
+  background: var(--color-primary);
+  color: white;
+  border-color: var(--color-primary);
+  transform: translateY(-1px);
+  box-shadow: var(--sketch-shadow);
 }
 
 .empty-state {
