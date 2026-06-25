@@ -64,6 +64,27 @@ const comparison = computed(() => {
 </template>
 
 <style scoped>
+.card {
+  border-radius: 12px;
+  border: 1.5px solid var(--color-border);
+  background: var(--color-bg-elevated);
+  overflow: hidden;
+}
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px 0;
+}
+.card-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-text);
+  font-family: var(--font-handwrite);
+}
+.card-body {
+  padding: 12px 16px 16px;
+}
 .cmp-row {
   display: flex;
   justify-content: space-between;
