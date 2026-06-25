@@ -18,7 +18,11 @@ const emit = defineEmits<{
       class="waterfall-item"
       @click="emit('photoClick', index)"
     >
-      <img :src="photo.url" :alt="photo.name" loading="lazy" />
+      <img v-if="photo.type === 'image'" :src="photo.url" :alt="photo.name" loading="lazy" />
+      <video v-else :src="photo.url" muted preload="metadata" />
+      <div v-if="photo.type === 'video'" class="video-play">
+        <span>▶</span>
+      </div>
       <div v-if="photo.is_favorite" class="fav-badge">
         <span>♥</span>
       </div>
@@ -63,9 +67,22 @@ const emit = defineEmits<{
   box-shadow: var(--sketch-shadow);
 }
 
-.waterfall-item img {
+.waterfall-item img,
+.waterfall-item video {
   width: 100%;
   display: block;
+}
+
+.video-play {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.3);
+  color: white;
+  font-size: 18px;
+  pointer-events: none;
 }
 
 .fav-badge {

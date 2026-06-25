@@ -62,7 +62,11 @@ function getGlobalIndex(photo: Photo): number {
           class="timeline-photo"
           @click="emit('photoClick', getGlobalIndex(photo))"
         >
-          <img :src="photo.url" :alt="photo.name" loading="lazy" />
+          <img v-if="photo.type === 'image'" :src="photo.url" :alt="photo.name" loading="lazy" />
+          <video v-else :src="photo.url" muted preload="metadata" />
+          <div v-if="photo.type === 'video'" class="video-play">
+            <span>▶</span>
+          </div>
           <div v-if="photo.is_favorite" class="fav-badge">
             <span>♥</span>
           </div>
@@ -178,10 +182,23 @@ function getGlobalIndex(photo: Photo): number {
   box-shadow: var(--sketch-shadow);
 }
 
-.timeline-photo img {
+.timeline-photo img,
+.timeline-photo video {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.video-play {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.3);
+  color: white;
+  font-size: 18px;
+  pointer-events: none;
 }
 
 .fav-badge {

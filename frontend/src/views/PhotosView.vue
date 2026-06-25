@@ -37,6 +37,10 @@ function openLightbox(index: number) {
   lightboxVisible.value = true
 }
 
+function handleTagClick(tag: string) {
+  photosStore.filterTag = tag
+}
+
 function handleUpload() {
   fileInputRef.value?.click()
 }
@@ -144,6 +148,7 @@ onUnmounted(() => {
       :photos="photosStore.filteredPhotos"
       @photo-click="openLightbox"
       @toggle-favorite="photosStore.toggleFavorite"
+      @tag-click="handleTagClick"
     />
 
     <PhotoTimeline
@@ -339,7 +344,7 @@ onUnmounted(() => {
   background: transparent;
   border: none;
   cursor: pointer;
-  transition: all 0.15s;
+  transition: all var(--duration-fast) var(--ease-bounce);
   font-family: var(--font-handwrite);
   min-height: auto;
 }

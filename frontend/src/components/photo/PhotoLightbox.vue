@@ -142,10 +142,17 @@ onUnmounted(() => {
 
           <div class="lb-image-wrap">
             <img
-              v-if="currentPhoto"
+              v-if="currentPhoto?.type === 'image'"
               :src="currentPhoto.url"
               :alt="currentPhoto.name"
               class="lb-image"
+            />
+            <video
+              v-else-if="currentPhoto?.type === 'video'"
+              :src="currentPhoto.url"
+              class="lb-image"
+              controls
+              autoplay
             />
           </div>
 

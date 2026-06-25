@@ -14,6 +14,7 @@ const emit = defineEmits<{
   click: [photo: Photo]
   toggleFavorite: [photo: Photo]
   delete: [photo: Photo]
+  tagClick: [tag: string]
 }>()
 
 const sourceLabel = computed(() => {
@@ -40,6 +41,11 @@ function handleDelete(e: Event) {
   e.stopPropagation()
   emit('delete', props.photo)
 }
+
+function handleTagClick(e: Event, tag: string) {
+  e.stopPropagation()
+  emit('tagClick', tag)
+}
 </script>
 
 <template>
@@ -47,10 +53,18 @@ function handleDelete(e: Event) {
     <!-- Image / Video Thumbnail -->
     <div class="card-media">
       <img
+        v-if="photo.type === 'image'"
         :src="photo.url"
         :alt="photo.name"
         class="media-img"
         loading="lazy"
+      />
+      <video
+        v-else
+        :src="photo.url"
+        class="media-img"
+        muted
+        preload="metadata"
       />
       <!-- Video Play Overlay -->
       <div v-if="photo.type === 'video'" class="video-overlay">
@@ -64,9 +78,9 @@ function handleDelete(e: Event) {
       <button class="fav-btn" :class="{ active: photo.is_favorite }" @click="handleToggleFavorite">
         <Heart :size="16" :fill="photo.is_favorite ? 'currentColor' : 'none'" />
       </button>
-      <!-- Tags Overlay (bottom) -->
+      <!-- Tags Overlay (bottom) - clickable -->
       <div v-if="photo.tags.length > 0" class="tags-overlay">
-        <span v-for="tag in photo.tags.slice(0, 3)" :key="tag" class="tag-chip">{{ tag }}</span>
+        <span v-for="tag in photo.tags.slice(0, 3)" :key="tag" class="tag-chip" @click="handleTagClick($event, tag)">{{ tag }}</span>
         <span v-if="photo.tags.length > 3" class="tag-chip">+{{ photo.tags.length - 3 }}</span>
       </div>
     </div>
@@ -192,7 +206,6 @@ function handleDelete(e: Event) {
   gap: 4px;
   flex-wrap: wrap;
   background: linear-gradient(transparent, rgba(0, 0, 0, 0.45));
-  pointer-events: none;
 }
 
 .tag-chip {
@@ -204,6 +217,12 @@ function handleDelete(e: Event) {
   background: rgba(255, 255, 255, 0.25);
   backdrop-filter: blur(4px);
   white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--duration-fast);
+}
+
+.tag-chip:hover {
+  background: rgba(255, 255, 255, 0.45);
 }
 
 .card-info {

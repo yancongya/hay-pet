@@ -7,21 +7,23 @@ defineProps<{
 }>()
 
 const emit = defineEmits<{
-  photoClick: [photo: Photo]
+  photoClick: [index: number]
   toggleFavorite: [photo: Photo]
   delete: [photo: Photo]
+  tagClick: [tag: string]
 }>()
 </script>
 
 <template>
   <div class="photo-grid">
     <PhotoCard
-      v-for="photo in photos"
+      v-for="(photo, index) in photos"
       :key="photo.id"
       :photo="photo"
-      @click="emit('photoClick', photo)"
+      @click="emit('photoClick', index)"
       @toggle-favorite="emit('toggleFavorite', photo)"
       @delete="emit('delete', photo)"
+      @tag-click="$emit('tagClick', $event)"
     />
   </div>
 </template>
