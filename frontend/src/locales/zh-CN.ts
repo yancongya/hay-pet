@@ -216,20 +216,25 @@ export default {
 
     // AI 设置
     ai: {
-      description: '配置 AI 服务商，用于宠物健康分析和智能建议',
+      description: '配置 AI 服务商，支持自定义服务器地址和模型',
       provider: 'AI 服务商',
+      addProvider: '添加服务商',
+      name: '名称',
+      baseUrl: '服务器地址',
       apiKey: 'API Key',
       apiKeyPlaceholder: '输入 API Key',
-      model: '模型选择',
-      testConnection: '测试连接',
-      testSuccess: '连接成功',
-      testFailed: '连接失败',
+      textModel: '文本模型',
+      visionModel: '视觉模型',
+      testText: '测试文本',
+      testVision: '测试视觉',
+      noKey: '未配置',
     },
 
     // 数据管理
     data: {
-      export: '导出数据', exportDesc: '导出所有宠物数据和设置为 JSON 文件',
+      export: '导出数据', exportDesc: '导出宠物数据和设置为 JSON 文件',
       exportBtn: '导出', exportSuccess: '数据导出成功',
+      selectPets: '选择要导出的宠物', selectPetWarning: '请至少选择一只宠物',
       import: '导入数据', importDesc: '从 JSON 文件导入宠物数据和设置',
       importBtn: '导入', importSuccess: '数据导入成功', importError: '导入失败，文件格式不正确',
       importConfirm: '确认导入', importWarning: '导入将覆盖当前设置，是否继续？',

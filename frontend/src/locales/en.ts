@@ -216,20 +216,25 @@ export default {
 
     // AI Settings
     ai: {
-      description: 'Configure AI provider for pet health analysis and smart suggestions',
+      description: 'Configure AI providers with custom server URL and models',
       provider: 'AI Provider',
+      addProvider: 'Add Provider',
+      name: 'Name',
+      baseUrl: 'Server URL',
       apiKey: 'API Key',
       apiKeyPlaceholder: 'Enter API Key',
-      model: 'Model',
-      testConnection: 'Test Connection',
-      testSuccess: 'Connection successful',
-      testFailed: 'Connection failed',
+      textModel: 'Text Model',
+      visionModel: 'Vision Model',
+      testText: 'Test Text',
+      testVision: 'Test Vision',
+      noKey: 'Not configured',
     },
 
     // Data Management
     data: {
-      export: 'Export Data', exportDesc: 'Export all pet data and settings as JSON file',
+      export: 'Export Data', exportDesc: 'Export pet data and settings as JSON file',
       exportBtn: 'Export', exportSuccess: 'Data exported successfully',
+      selectPets: 'Select Pets to Export', selectPetWarning: 'Please select at least one pet',
       import: 'Import Data', importDesc: 'Import pet data and settings from JSON file',
       importBtn: 'Import', importSuccess: 'Data imported successfully', importError: 'Import failed, invalid file format',
       importConfirm: 'Confirm Import', importWarning: 'Import will overwrite current settings. Continue?',

@@ -5,29 +5,13 @@ import { useSettingsStore } from '@/stores/settings'
 import { useAuthStore } from '@/stores/auth'
 import { usePetStore } from '@/stores/pet'
 import { useEventsStore } from '@/stores/events'
-import { useAISettingsStore } from '@/stores/aiSettings'
+import { useAISettingsStore, type AIProviderType } from '@/stores/aiSettings'
 import { useRouter } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'
 import {
-  LogOut,
-  Plus,
-  Trash2,
-  Mars,
-  Venus,
-  ChevronRight,
-  Camera,
-  Film,
-  Settings,
-  Palette,
-  Bot,
-  Key,
-  Zap,
-  Download,
-  Upload,
-  Trash,
-  CheckCircle,
-  XCircle,
-  Loader2,
+  LogOut, Plus, Trash2, Mars, Venus, ChevronRight, Camera, Film,
+  Settings, Palette, Bot, Key, Zap, Download, Upload, Trash,
+  CheckCircle, XCircle, Loader2, Edit3, Server,
 } from 'lucide-vue-next'
 
 const { t } = useI18n()
@@ -37,6 +21,9 @@ const petStore = usePetStore()
 const eventsStore = useEventsStore()
 const aiStore = useAISettingsStore()
 const router = useRouter()
+
+// AI 编辑状态
+const editingProvider = ref<string | null>(null)
 
 // 记录设置变更事件
 async function logSettingChange(field: string, oldValue: any, newValue: any) {
@@ -137,22 +124,37 @@ function handleLogout() {
 }
 
 // 数据管理
+const exportPetIds = ref<string[]>([])
+const showExportDialog = ref(false)
+
+function openExportDialog() {
+  exportPetIds.value = petStore.pets.map(p => p.id) // Default: all selected
+  showExportDialog.value = true
+}
+
+function toggleExportPet(id: string) {
+  const idx = exportPetIds.value.indexOf(id)
+  if (idx === -1) exportPetIds.value.push(id)
+  else exportPetIds.value.splice(idx, 1)
+}
+
 function handleExportData() {
+  const selectedPets = petStore.pets.filter(p => exportPetIds.value.includes(p.id))
+  if (selectedPets.length === 0) {
+    message.warning(t('settings.data.selectPetWarning'))
+    return
+  }
+
   const data = {
     version: '1.0',
     exportedAt: new Date().toISOString(),
-    pets: petStore.pets,
+    pets: selectedPets,
     settings: {
       weightUnit: settingsStore.weightUnit,
       dateFormat: settingsStore.dateFormat,
       theme: settingsStore.theme,
       language: settingsStore.language,
       mediaSettings: settingsStore.mediaSettings,
-    },
-    aiSettings: {
-      provider: aiStore.settings.provider,
-      model: aiStore.settings.model,
-      baseUrl: aiStore.settings.baseUrl,
     },
   }
 
@@ -163,6 +165,7 @@ function handleExportData() {
   a.download = `haypet-export-${new Date().toISOString().slice(0, 10)}.json`
   a.click()
   URL.revokeObjectURL(url)
+  showExportDialog.value = false
   message.success(t('settings.data.exportSuccess'))
 }
 
@@ -363,54 +366,85 @@ function handleClearData() {
       </template>
       <p class="section-desc">{{ t('settings.ai.description') }}</p>
 
-      <a-form layout="vertical" class="ai-form">
-        <!-- 服务商选择 -->
-        <a-form-item :label="t('settings.ai.provider')">
-          <a-select :value="aiStore.settings.provider" @change="(val: any) => aiStore.setProvider(val)">
-            <a-select-option v-for="p in aiStore.providers" :key="p.id" :value="p.id">
-              {{ p.name }}
-            </a-select-option>
-          </a-select>
-        </a-form-item>
+      <!-- 服务商列表 -->
+      <div class="provider-list">
+        <div v-for="provider in aiStore.providers" :key="provider.id" class="provider-item">
+          <div class="provider-header">
+            <div class="provider-info">
+              <Server :size="16" class="provider-icon" />
+              <span class="provider-name">{{ provider.name }}</span>
+              <span class="provider-type">{{ provider.type }}</span>
+            </div>
+            <div class="provider-actions">
+              <button class="btn-icon-sm" :title="t('common.action.edit')" @click="editingProvider = provider.id">
+                <Edit3 :size="14" />
+              </button>
+              <button class="btn-icon-sm danger" :title="t('common.action.delete')" @click="handleDeleteProvider(provider.id)">
+                <Trash2 :size="14" />
+              </button>
+            </div>
+          </div>
 
-        <!-- API Key -->
-        <a-form-item :label="t('settings.ai.apiKey')">
-          <a-input-password
-            :value="aiStore.settings.apiKey"
-            :placeholder="t('settings.ai.apiKeyPlaceholder')"
-            @change="(e: any) => aiStore.setApiKey(e.target.value)"
-          >
-            <template #prefix><Key :size="14" /></template>
-          </a-input-password>
-        </a-form-item>
+          <!-- 编辑表单 -->
+          <div v-if="editingProvider === provider.id" class="provider-edit">
+            <div class="edit-row">
+              <label>{{ t('settings.ai.name') }}</label>
+              <input :value="provider.name" @input="(e: any) => aiStore.updateProvider(provider.id, { name: e.target.value })" />
+            </div>
+            <div class="edit-row">
+              <label>{{ t('settings.ai.baseUrl') }}</label>
+              <input :value="provider.baseUrl" @input="(e: any) => aiStore.updateProvider(provider.id, { baseUrl: e.target.value })" />
+            </div>
+            <div class="edit-row">
+              <label>{{ t('settings.ai.apiKey') }}</label>
+              <input type="password" :value="provider.apiKey" @input="(e: any) => aiStore.updateProvider(provider.id, { apiKey: e.target.value })" />
+            </div>
+            <div class="edit-row">
+              <label>{{ t('settings.ai.textModel') }}</label>
+              <input :value="provider.textModel" @input="(e: any) => aiStore.updateProvider(provider.id, { textModel: e.target.value })" />
+            </div>
+            <div class="edit-row">
+              <label>{{ t('settings.ai.visionModel') }}</label>
+              <input :value="provider.visionModel" @input="(e: any) => aiStore.updateProvider(provider.id, { visionModel: e.target.value })" />
+            </div>
+            <div class="edit-actions">
+              <button class="btn-test" :disabled="!provider.apiKey" @click="aiStore.testProvider(provider.id, 'text')">
+                <Zap :size="12" /> {{ t('settings.ai.testText') }}
+              </button>
+              <button class="btn-test" :disabled="!provider.apiKey" @click="aiStore.testProvider(provider.id, 'vision')">
+                <Zap :size="12" /> {{ t('settings.ai.testVision') }}
+              </button>
+              <button class="btn-close" @click="editingProvider = null">{{ t('common.action.close') }}</button>
+            </div>
+            <!-- 测试结果 -->
+            <div v-if="aiStore.getTestState(provider.id, 'text').result" class="test-result" :class="aiStore.getTestState(provider.id, 'text').result?.success ? 'success' : 'error'">
+              <CheckCircle v-if="aiStore.getTestState(provider.id, 'text').result?.success" :size="12" />
+              <XCircle v-else :size="12" />
+              <span>Text: {{ aiStore.getTestState(provider.id, 'text').result?.message }}</span>
+            </div>
+            <div v-if="aiStore.getTestState(provider.id, 'vision').result" class="test-result" :class="aiStore.getTestState(provider.id, 'vision').result?.success ? 'success' : 'error'">
+              <CheckCircle v-if="aiStore.getTestState(provider.id, 'vision').result?.success" :size="12" />
+              <XCircle v-else :size="12" />
+              <span>Vision: {{ aiStore.getTestState(provider.id, 'vision').result?.message }}</span>
+            </div>
+          </div>
 
-        <!-- 模型选择 -->
-        <a-form-item :label="t('settings.ai.model')">
-          <a-select :value="aiStore.settings.model" @change="(val: any) => aiStore.setModel(val)">
-            <a-select-option v-for="model in aiStore.availableModels" :key="model" :value="model">
-              {{ model }}
-            </a-select-option>
-          </a-select>
-        </a-form-item>
-
-        <!-- 连接测试 -->
-        <div class="ai-test-row">
-          <a-button
-            :loading="aiStore.testing"
-            :disabled="!aiStore.settings.apiKey"
-            @click="aiStore.testConnection()"
-          >
-            <Zap :size="14" />
-            {{ t('settings.ai.testConnection') }}
-          </a-button>
-
-          <div v-if="aiStore.testResult" class="test-result" :class="aiStore.testResult.success ? 'success' : 'error'">
-            <CheckCircle v-if="aiStore.testResult.success" :size="14" />
-            <XCircle v-else :size="14" />
-            <span>{{ aiStore.testResult.message }}</span>
+          <!-- 非编辑状态显示摘要 -->
+          <div v-else class="provider-summary">
+            <span class="summary-item">{{ provider.textModel || '-' }}</span>
+            <span class="summary-key">{{ provider.apiKey ? 'sk-•••' + provider.apiKey.slice(-4) : t('settings.ai.noKey') }}</span>
           </div>
         </div>
-      </a-form>
+
+        <!-- 添加服务商 -->
+        <div class="add-provider-row">
+          <a-select :value="undefined" :placeholder="t('settings.ai.addProvider')" @change="(val: any) => { aiStore.addProvider(val); editingProvider = aiStore.providers[aiStore.providers.length - 1].id }">
+            <a-select-option v-for="(_, type) in aiStore.providerPresets" :key="type" :value="type">
+              {{ aiStore.providerPresets[type].name }}
+            </a-select-option>
+          </a-select>
+        </div>
+      </div>
     </a-card>
 
     <!-- 数据管理 -->
@@ -428,7 +462,7 @@ function handleClearData() {
             <span class="data-action-title">{{ t('settings.data.export') }}</span>
             <span class="data-action-desc">{{ t('settings.data.exportDesc') }}</span>
           </div>
-          <a-button @click="handleExportData">
+          <a-button @click="openExportDialog">
             <Download :size="14" /> {{ t('settings.data.exportBtn') }}
           </a-button>
         </div>
@@ -454,6 +488,32 @@ function handleClearData() {
         </div>
       </div>
     </a-card>
+
+    <!-- 导出选择宠物弹窗 -->
+    <Teleport to="body">
+      <div v-if="showExportDialog" class="modal-overlay" @click.self="showExportDialog = false">
+        <div class="modal-dialog">
+          <div class="modal-header">
+            <span>{{ t('settings.data.selectPets') }}</span>
+            <button class="modal-close" @click="showExportDialog = false">×</button>
+          </div>
+          <div class="modal-body">
+            <div class="pet-select-list">
+              <label v-for="pet in petStore.pets" :key="pet.id" class="pet-select-item" :class="{ checked: exportPetIds.includes(pet.id) }">
+                <input type="checkbox" :checked="exportPetIds.includes(pet.id)" @change="toggleExportPet(pet.id)" />
+                <img v-if="pet.avatar_url" :src="pet.avatar_url" class="pet-select-avatar" />
+                <span v-else class="pet-select-emoji">{{ getPetEmoji(pet.type) }}</span>
+                <span class="pet-select-name">{{ pet.name }}</span>
+              </label>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn-secondary" @click="showExportDialog = false">{{ t('common.action.cancel') }}</button>
+            <button class="btn-primary" @click="handleExportData">{{ t('settings.data.exportBtn') }} ({{ exportPetIds.length }})</button>
+          </div>
+        </div>
+      </div>
+    </Teleport>
 
     <!-- 宠物管理 -->
     <a-card :title="t('settings.section.petManagement')" class="section-card">
@@ -594,20 +654,195 @@ function handleClearData() {
   margin-top: 4px;
 }
 
-/* AI 设置 */
-.ai-test-row {
+/* AI 设置 - 服务商列表 */
+.provider-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.provider-item {
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--sketch-radius-sm);
+  overflow: hidden;
+}
+
+.provider-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  background: var(--color-bg);
+}
+
+.provider-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.provider-icon {
+  color: var(--color-text-tertiary);
+}
+
+.provider-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.provider-type {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+  padding: 1px 6px;
+  background: var(--color-bg-elevated);
+  border-radius: var(--radius-full);
+}
+
+.provider-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.btn-icon-sm {
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-elevated);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: all var(--duration-fast);
+  min-height: auto;
+}
+
+.btn-icon-sm:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.btn-icon-sm.danger:hover {
+  border-color: var(--color-error);
+  color: var(--color-error);
+}
+
+.provider-summary {
   display: flex;
   align-items: center;
   gap: 12px;
-  flex-wrap: wrap;
+  padding: 8px 16px;
+  font-size: 12px;
+  color: var(--color-text-tertiary);
+  border-top: 1px solid var(--color-border);
+}
+
+.summary-item {
+  font-family: monospace;
+}
+
+.summary-key {
+  margin-left: auto;
+  font-family: monospace;
+}
+
+.provider-edit {
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-bg-elevated);
+}
+
+.edit-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.edit-row label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  min-width: 80px;
+  flex-shrink: 0;
+}
+
+.edit-row input {
+  flex: 1;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1.5px solid var(--color-border);
+  background: var(--color-bg);
+  font-size: 13px;
+  color: var(--color-text);
+  outline: none;
+}
+
+.edit-row input:focus {
+  border-color: var(--color-primary);
+}
+
+.edit-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.btn-test {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-primary);
+  background: var(--color-primary-bg);
+  border: 1px solid var(--color-primary-border);
+  cursor: pointer;
+  transition: all var(--duration-fast);
+  min-height: auto;
+}
+
+.btn-test:hover:not(:disabled) {
+  background: var(--color-primary);
+  color: white;
+}
+
+.btn-test:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-close {
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  cursor: pointer;
+  min-height: auto;
+}
+
+.btn-close:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
 }
 
 .test-result {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 500;
+  padding: 4px 0;
 }
 
 .test-result.success {
@@ -616,6 +851,10 @@ function handleClearData() {
 
 .test-result.error {
   color: var(--color-error);
+}
+
+.add-provider-row {
+  margin-top: 8px;
 }
 
 /* 数据管理 */
@@ -739,5 +978,148 @@ function handleClearData() {
 
 .arrow-icon {
   color: var(--color-text-tertiary);
+}
+
+/* 导出选择宠物弹窗 */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(0, 0, 0, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.modal-dialog {
+  width: 100%;
+  max-width: 400px;
+  background: var(--color-bg-elevated);
+  border-radius: var(--sketch-radius);
+  border: 2px solid var(--color-border);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border-bottom: 1.5px solid var(--color-border);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.modal-close {
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  font-size: 18px;
+  min-height: auto;
+}
+
+.modal-close:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.modal-body {
+  padding: 16px;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.pet-select-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pet-select-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--sketch-radius-sm);
+  border: 1.5px solid var(--color-border);
+  cursor: pointer;
+  transition: all var(--duration-fast);
+}
+
+.pet-select-item.checked {
+  border-color: var(--color-primary);
+  background: var(--color-primary-bg);
+}
+
+.pet-select-item input[type="checkbox"] {
+  accent-color: var(--color-primary);
+}
+
+.pet-select-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.pet-select-emoji {
+  font-size: 20px;
+}
+
+.pet-select-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1.5px solid var(--color-border);
+}
+
+.btn-secondary {
+  padding: 6px 14px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  background: var(--color-bg);
+  border: 1.5px solid var(--color-border);
+  cursor: pointer;
+  min-height: auto;
+}
+
+.btn-secondary:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.btn-primary {
+  padding: 6px 14px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: white;
+  background: var(--color-primary);
+  border: none;
+  cursor: pointer;
+  min-height: auto;
+}
+
+.btn-primary:hover {
+  background: var(--color-primary-hover);
 }
 </style>

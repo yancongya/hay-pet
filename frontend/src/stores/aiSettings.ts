@@ -1,160 +1,212 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 
-export type AIProvider = 'openai' | 'claude' | 'deepseek' | 'qwen'
+export type AIProviderType = 'openai' | 'claude' | 'deepseek' | 'qwen' | 'custom'
 
-export interface AIProviderConfig {
-  id: AIProvider
+export interface AIProvider {
+  id: string
   name: string
-  baseUrl: string
-  models: string[]
-  defaultModel: string
-}
-
-export interface AISettings {
-  provider: AIProvider
+  type: AIProviderType
   apiKey: string
-  model: string
   baseUrl: string
-  temperature: number
-  maxTokens: number
+  textModel: string
+  visionModel: string
+  isBuiltIn: boolean
 }
 
-const AI_PROVIDERS: AIProviderConfig[] = [
-  {
-    id: 'openai',
+export interface AICapabilityBinding {
+  textProviderId: string
+  textModel: string
+  visionProviderId: string
+  visionModel: string
+}
+
+const PROVIDER_PRESETS: Record<AIProviderType, { name: string; baseUrl: string; textModel: string; visionModel: string }> = {
+  openai: {
     name: 'OpenAI',
     baseUrl: 'https://api.openai.com/v1',
-    models: ['gpt-4o', 'gpt-4o-mini', 'gpt-4-turbo', 'gpt-3.5-turbo'],
-    defaultModel: 'gpt-4o-mini',
+    textModel: 'gpt-4o-mini',
+    visionModel: 'gpt-4o',
   },
-  {
-    id: 'claude',
+  claude: {
     name: 'Claude',
     baseUrl: 'https://api.anthropic.com/v1',
-    models: ['claude-sonnet-4-20250514', 'claude-3-5-sonnet-20241022', 'claude-3-haiku-20240307'],
-    defaultModel: 'claude-sonnet-4-20250514',
+    textModel: 'claude-sonnet-4-20250514',
+    visionModel: 'claude-sonnet-4-20250514',
   },
-  {
-    id: 'deepseek',
+  deepseek: {
     name: 'DeepSeek',
     baseUrl: 'https://api.deepseek.com/v1',
-    models: ['deepseek-chat', 'deepseek-coder'],
-    defaultModel: 'deepseek-chat',
+    textModel: 'deepseek-chat',
+    visionModel: 'deepseek-chat',
   },
-  {
-    id: 'qwen',
+  qwen: {
     name: '通义千问',
     baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
-    models: ['qwen-turbo', 'qwen-plus', 'qwen-max'],
-    defaultModel: 'qwen-turbo',
+    textModel: 'qwen-turbo',
+    visionModel: 'qwen-vl-plus',
   },
-]
-
-const DEFAULT_SETTINGS: AISettings = {
-  provider: 'openai',
-  apiKey: '',
-  model: 'gpt-4o-mini',
-  baseUrl: 'https://api.openai.com/v1',
-  temperature: 0.7,
-  maxTokens: 2000,
+  custom: {
+    name: '自定义',
+    baseUrl: '',
+    textModel: '',
+    visionModel: '',
+  },
 }
 
-function loadAISettings(): AISettings {
+function generateId(): string {
+  return `ai-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+}
+
+function loadProviders(): AIProvider[] {
   try {
-    const stored = localStorage.getItem('aiSettings')
-    return stored ? { ...DEFAULT_SETTINGS, ...JSON.parse(stored) } : { ...DEFAULT_SETTINGS }
-  } catch {
-    return { ...DEFAULT_SETTINGS }
-  }
+    const stored = localStorage.getItem('aiProviders')
+    if (stored) return JSON.parse(stored)
+  } catch { /* ignore */ }
+
+  // Default: one OpenAI provider (empty key)
+  return [{
+    id: generateId(),
+    name: 'OpenAI',
+    type: 'openai',
+    apiKey: '',
+    baseUrl: PROVIDER_PRESETS.openai.baseUrl,
+    textModel: PROVIDER_PRESETS.openai.textModel,
+    visionModel: PROVIDER_PRESETS.openai.visionModel,
+    isBuiltIn: false,
+  }]
+}
+
+function loadBindings(): AICapabilityBinding {
+  try {
+    const stored = localStorage.getItem('aiBindings')
+    if (stored) return JSON.parse(stored)
+  } catch { /* ignore */ }
+  return { textProviderId: '', textModel: '', visionProviderId: '', visionModel: '' }
 }
 
 export const useAISettingsStore = defineStore('aiSettings', () => {
-  const settings = ref<AISettings>(loadAISettings())
-  const testing = ref(false)
-  const testResult = ref<{ success: boolean; message: string } | null>(null)
+  const providers = ref<AIProvider[]>(loadProviders())
+  const bindings = ref<AICapabilityBinding>(loadBindings())
+  const testing = ref<Record<string, { running: boolean; result: { success: boolean; message: string } | null }>>({})
 
-  const providers = computed(() => AI_PROVIDERS)
-
-  const currentProvider = computed(() =>
-    AI_PROVIDERS.find(p => p.id === settings.value.provider) || AI_PROVIDERS[0],
-  )
-
-  const availableModels = computed(() => currentProvider.value.models)
-
-  function updateSettings(partial: Partial<AISettings>) {
-    settings.value = { ...settings.value, ...partial }
-    localStorage.setItem('aiSettings', JSON.stringify(settings.value))
+  function save() {
+    localStorage.setItem('aiProviders', JSON.stringify(providers.value))
+    localStorage.setItem('aiBindings', JSON.stringify(bindings.value))
   }
 
-  function setProvider(provider: AIProvider) {
-    const config = AI_PROVIDERS.find(p => p.id === provider)
-    if (!config) return
-    updateSettings({
-      provider,
-      model: config.defaultModel,
-      baseUrl: config.baseUrl,
-    })
-  }
-
-  function setApiKey(key: string) {
-    updateSettings({ apiKey: key })
-  }
-
-  function setModel(model: string) {
-    updateSettings({ model })
-  }
-
-  async function testConnection(): Promise<boolean> {
-    if (!settings.value.apiKey) {
-      testResult.value = { success: false, message: '请先输入 API Key' }
-      return false
+  // --- Provider CRUD ---
+  function addProvider(type: AIProviderType) {
+    const preset = PROVIDER_PRESETS[type]
+    const provider: AIProvider = {
+      id: generateId(),
+      name: preset.name,
+      type,
+      apiKey: '',
+      baseUrl: preset.baseUrl,
+      textModel: preset.textModel,
+      visionModel: preset.visionModel,
+      isBuiltIn: false,
     }
+    providers.value.push(provider)
+    save()
+    return provider
+  }
 
-    testing.value = true
-    testResult.value = null
+  function updateProvider(id: string, patch: Partial<AIProvider>) {
+    const idx = providers.value.findIndex(p => p.id === id)
+    if (idx === -1) return
+    providers.value[idx] = { ...providers.value[idx], ...patch }
+    save()
+  }
+
+  function removeProvider(id: string) {
+    providers.value = providers.value.filter(p => p.id !== id)
+    // Clear bindings referencing this provider
+    if (bindings.value.textProviderId === id) {
+      bindings.value.textProviderId = ''
+      bindings.value.textModel = ''
+    }
+    if (bindings.value.visionProviderId === id) {
+      bindings.value.visionProviderId = ''
+      bindings.value.visionModel = ''
+    }
+    save()
+  }
+
+  // --- Capability Bindings ---
+  function setTextBinding(providerId: string, model: string) {
+    bindings.value.textProviderId = providerId
+    bindings.value.textModel = model
+    save()
+  }
+
+  function setVisionBinding(providerId: string, model: string) {
+    bindings.value.visionProviderId = providerId
+    bindings.value.visionModel = model
+    save()
+  }
+
+  // --- Test Connection ---
+  async function testProvider(id: string, capability: 'text' | 'vision'): Promise<boolean> {
+    const provider = providers.value.find(p => p.id === id)
+    if (!provider || !provider.apiKey) return false
+
+    const key = `${id}-${capability}`
+    testing.value[key] = { running: true, result: null }
 
     try {
-      const response = await fetch(`${settings.value.baseUrl}/models`, {
-        method: 'GET',
+      const model = capability === 'vision' ? provider.visionModel : provider.textModel
+      const response = await fetch(`${provider.baseUrl}/chat/completions`, {
+        method: 'POST',
         headers: {
-          'Authorization': `Bearer ${settings.value.apiKey}`,
+          'Authorization': `Bearer ${provider.apiKey}`,
           'Content-Type': 'application/json',
         },
+        body: JSON.stringify({
+          model,
+          messages: [{ role: 'user', content: 'Hi' }],
+          max_tokens: 5,
+        }),
       })
 
       if (response.ok) {
-        testResult.value = { success: true, message: '连接成功' }
+        testing.value[key] = { running: false, result: { success: true, message: '连接成功' } }
         return true
       } else {
         const data = await response.json().catch(() => ({}))
-        testResult.value = { success: false, message: data.error?.message || `HTTP ${response.status}` }
+        testing.value[key] = { running: false, result: { success: false, message: data.error?.message || `HTTP ${response.status}` } }
         return false
       }
     } catch (err: any) {
-      testResult.value = { success: false, message: err.message || '网络错误' }
+      testing.value[key] = { running: false, result: { success: false, message: err.message || '网络错误' } }
       return false
-    } finally {
-      testing.value = false
     }
   }
 
-  function clearTestResult() {
-    testResult.value = null
+  function getTestState(id: string, capability: 'text' | 'vision') {
+    return testing.value[`${id}-${capability}`] || { running: false, result: null }
   }
 
+  function clearTestResult(id: string, capability: 'text' | 'vision') {
+    delete testing.value[`${id}-${capability}`]
+  }
+
+  // --- Presets ---
+  const providerPresets = computed(() => PROVIDER_PRESETS)
+
   return {
-    settings,
     providers,
-    currentProvider,
-    availableModels,
+    bindings,
     testing,
-    testResult,
-    updateSettings,
-    setProvider,
-    setApiKey,
-    setModel,
-    testConnection,
+    providerPresets,
+    addProvider,
+    updateProvider,
+    removeProvider,
+    setTextBinding,
+    setVisionBinding,
+    testProvider,
+    getTestState,
     clearTestResult,
   }
 })
