@@ -32,8 +32,13 @@
 | Phase 12 | AI 集成 | ✅ 已完成 | 宠物健康分析(LLM+规则兜底) |
 | Phase 12.5 | MCP Server | ✅ 已完成 | AI 工具协议(15工具+PAT认证+审计日志) |
 | Phase 12.6 | 报告系统增强 | ✅ 已完成 | 品种标准+成就系统+异常检测+UI组件 |
-| Phase 13 | 测试与部署 | ⏳ 待执行 | Docker + 文档 |
-| Phase 14 | Flutter 移动端 | ⏳ 未来 | iOS/Android/Windows/Mac |
+| Phase 13 | 开发者设置 (PAT 管理) | 🔄 执行中 | PAT CRUD + 审计日志 + 调用历史 |
+| Phase 14 | 设备管理 | ⏳ 待执行 | 设备列表 + 在线状态 + 会话管理 |
+| Phase 15 | AI 助手页面 | ⏳ 待执行 | 前端 LLM 对话 + 工具调用 |
+| Phase 16 | 年度报告 | ⏳ 待执行 | 12页沉浸式轮播 + YoY 对比 |
+| Phase 17 | Insights 增强 | ⏳ 待执行 | 趋势分析 + 成就 + 异常检测 |
+| Phase 18 | 测试与部署 | ⏳ 待执行 | Docker + 文档 |
+| Phase 19 | Flutter 移动端 | ⏳ 未来 | iOS/Android/Windows/Mac |
 
 ## 已完成
 
@@ -1057,3 +1062,245 @@ components/photo/
 - "帮我记录今天给 Luna 买了猫粮花了 120 元"
 - "查看上个月的医疗花费"
 - "Luna 最近有什么待办事项？"
+
+### Phase 13: 开发者设置（PAT 管理）🔄 执行中
+
+**目标**: 对齐 BeeCount 的开发者设置页面
+
+**参考**: `reference/BeeCount-Cloud/src/routers/pats.py`, `reference/BeeCount-Cloud/src/models.py`
+
+#### 后端任务
+
+| 任务 | 文件 | 说明 |
+|------|------|------|
+| PAT 模型完善 | `models/pat.py` | name, token_hash, prefix, scopes, expires_at, last_used_at, last_used_ip, revoked_at |
+| PAT CRUD API | `api/pats.py` | POST/GET/PATCH/DELETE /api/v1/pats |
+| 审计日志 | `models/mcp_log.py` | MCPCallLog: tool_name, status, args_summary, duration_ms, client_ip, called_at |
+| 调用历史 API | `api/mcp_calls.py` | GET /api/v1/mcp-calls (分页+筛选) |
+| 定时清理 | `services/scheduler.py` | 30天自动清理审计日志 |
+
+#### 前端任务
+
+| 任务 | 文件 | 说明 |
+|------|------|------|
+| 开发者设置页面 | `views/DeveloperSettingsView.vue` | PAT 管理 + 调用历史 |
+| PAT 列表组件 | `components/developer/PatList.vue` | 显示 prefix + 名称 + 权限 + 状态 |
+| PAT 创建对话框 | `components/developer/PatCreateDialog.vue` | 名称 + 权限范围 + 过期时间 |
+| 调用历史表格 | `components/developer/CallHistoryTable.vue` | 工具名 + 状态 + 耗时 + 时间 + 分页 |
+| 路由配置 | `router/index.ts` | /settings/developer 路由 |
+| i18n | `i18n/zh-CN.ts`, `i18n/en.ts` | 新增开发者设置翻译 |
+
+#### 数据模型
+
+```typescript
+interface PersonalAccessToken {
+  id: string
+  user_id: string
+  name: string
+  token_hash: string
+  prefix: string           // 前14字符，用于UI显示
+  scopes: string[]         // ['mcp:read'] | ['mcp:write'] | ['mcp:read', 'mcp:write']
+  expires_at?: string
+  last_used_at?: string
+  last_used_ip?: string
+  revoked_at?: string
+  created_at: string
+}
+
+interface MCPCallLog {
+  id: string
+  user_id: string
+  pat_id: string
+  pat_prefix: string
+  pat_name: string         // 冗余存储，避免JOIN
+  tool_name: string
+  status: 'ok' | 'error'
+  error_message?: string
+  args_summary?: string    // 截断到200字符
+  duration_ms?: number
+  client_ip?: string
+  called_at: string
+}
+```
+
+---
+
+### Phase 14: 设备管理 ⏳ 待执行
+
+**目标**: 对齐 BeeCount 的设备管理功能
+
+**参考**: `reference/BeeCount-Cloud/src/routers/devices.py`, `reference/BeeCount-Cloud/src/routers/admin.py`
+
+#### 后端任务
+
+| 任务 | 文件 | 说明 |
+|------|------|------|
+| 设备模型 | `models/device.py` | platform, app_version, os_version, device_model, last_ip, last_seen_at |
+| 设备 CRUD | `api/devices.py` | GET /api/v1/devices (去重/会话), POST /revoke |
+| 在线状态 | `api/admin.py` | GET /api/v1/admin/devices/online |
+| 登录集成 | `api/auth.py` | 登录/注册时创建设备记录 |
+
+#### 前端任务
+
+| 任务 | 文件 | 说明 |
+|------|------|------|
+| 设备管理页面 | `views/DeviceManagementView.vue` | 在线设备 + 去重视图 + 会话管理 |
+| 设备卡片组件 | `components/device/DeviceCard.vue` | 平台图标 + 在线状态 + 最近活跃 |
+| 设备撤销对话框 | `components/device/DeviceRevokeDialog.vue` | 确认撤销设备 |
+
+#### 数据模型
+
+```typescript
+interface Device {
+  id: string
+  user_id: string
+  name: string              // 设备名称
+  platform: 'ios' | 'android' | 'web'
+  app_version: string
+  os_version: string
+  device_model: string
+  last_ip?: string
+  last_seen_at?: string
+  revoked_at?: string
+  created_at: string
+}
+```
+
+---
+
+### Phase 15: AI 助手页面 ⏳ 待执行
+
+**目标**: 前端 LLM 对话界面，支持工具调用
+
+#### 前端任务
+
+| 任务 | 文件 | 说明 |
+|------|------|------|
+| AI 助手页面 | `views/AiAssistantView.vue` | 对话界面 + 工具调用展示 |
+| 消息列表组件 | `components/ai/MessageList.vue` | 用户/AI 消息 + 工具调用卡片 |
+| 输入框组件 | `components/ai/ChatInput.vue` | 多行输入 + 发送按钮 |
+| 工具调用卡片 | `components/ai/ToolCallCard.vue` | 工具名 + 参数 + 结果 |
+| AI 服务 | `api/ai.ts` | POST /api/v1/ai/chat (SSE 流式) |
+| 路由配置 | `router/index.ts` | /ai-assistant 路由 |
+
+#### 功能说明
+
+- 复用现有 AI 配置（aiSettings store）
+- 支持自然语言操作数据（"帮我记录 Luna 体重 4.5kg"）
+- 支持数据分析查询（"本月花费总结"）
+- SSE 流式响应，实时显示
+- 工具调用结果展示（体重列表、花费统计等）
+
+---
+
+### Phase 16: 年度报告 ⏳ 待执行
+
+**目标**: 对齐 BeeCount 的 12 页沉浸式年度报告
+
+**参考**: `reference/BeeCount-Cloud/frontend/packages/web-features/src/features/annual-report/`
+
+#### 前端任务
+
+| 任务 | 文件 | 说明 |
+|------|------|------|
+| 年度报告页面 | `views/AnnualReportView.vue` | 12 页轮播 + 键盘/触摸/滚轮导航 |
+| 数据聚合 | `utils/reportAggregate.ts` | 纯函数，离线聚合 |
+| 数据获取 | `utils/reportDataFetch.ts` | 分页获取，最大 10K |
+| 12 个页面组件 | `components/report/Page*.vue` | 详见下方 |
+
+#### 12 页结构
+
+| 页码 | 组件 | 内容 |
+|------|------|------|
+| 1 | PageWelcome | 欢迎页，年份选择 |
+| 2 | PageOverview | 核心指标（记录数、天数、体重变化） |
+| 3 | PageYoY | 年度对比（今年 vs 去年） |
+| 4 | PageMonthlyTrend | 月度趋势柱状图 |
+| 5 | PageCategories | Top 花费分类 |
+| 6 | PageHours | 按小时分布（早晚高峰） |
+| 7 | PageWeekday | 工作日 vs 周末 |
+| 8 | PageExtremes | 极值（最大单笔、最贵一天） |
+| 9 | PageHabits | 习惯（连续记录天数、日均花费） |
+| 10 | PageTags | 标签分析 |
+| 11 | PageAchievements | 解锁成就 |
+| 12 | PageOutro | 分享 + 关闭 |
+
+#### 数据聚合逻辑
+
+```typescript
+// 输入：今年 + 去年的记录（并行获取）
+// 输出：12 页所需的全部数据
+interface ReportData {
+  totalRecords: number
+  recordingDays: number
+  totalExpense: number
+  yoyChange: number
+  monthlyTrend: { month: number; expense: number }[]
+  topCategories: { name: string; amount: number }[]
+  hourBuckets: { hour: number; count: number }[]
+  weekdayVsWeekend: { weekday: number; weekend: number }
+  extremes: { largest: ExpenseRecord; cheapest: ExpenseRecord }
+  habits: { maxStreak: number; avgDaily: number }
+  tags: { name: string; count: number }[]
+  achievements: Achievement[]
+}
+```
+
+---
+
+### Phase 17: Insights 增强 ⏳ 待执行
+
+**目标**: 补全趋势分析 + 成就 + 异常检测
+
+#### 前端任务
+
+| 任务 | 文件 | 说明 |
+|------|------|------|
+| 花费趋势卡片 | `components/insights/ExpenseTrendCard.vue` | 对齐 WeightTrendCard（趋势方向+速率+稳定性） |
+| 事件趋势卡片 | `components/insights/EventTrendCard.vue` | 事件频率趋势分析 |
+| 成就展示卡片 | `components/insights/AchievementCard.vue` | 解锁成就 + 进度条 |
+| 异常检测卡片 | `components/insights/AnomalyCard.vue` | 异常值 + 分类归属 |
+| InsightsView 更新 | `views/InsightsView.vue` | 集成新卡片到各 Tab |
+
+#### 花费趋势分析指标
+
+| 指标 | 说明 |
+|------|------|
+| 趋势方向 | 线性回归斜率：↑增长/↓下降/→稳定 |
+| 变化速率 | ¥/月，如 +¥200/月 |
+| 稳定性评分 | CV = 标准差/均值，CV<20% 稳定，20-40% 一般，>40% 波动大 |
+| 环比变化 | 本月 vs 上月，百分比变化 |
+
+#### 事件趋势分析指标
+
+| 指标 | 说明 |
+|------|------|
+| 事件频率 | 次/月，如 2.5 次/月 |
+| 趋势方向 | 线性回归：↑增加/↓减少/→稳定 |
+| 类型分布变化 | 各类型占比变化 |
+| 高频事件 | 最常发生的事件类型 |
+
+#### 成就系统（utils/achievements.ts 已有）
+
+| 分类 | 成就 | 条件 |
+|------|------|------|
+| 打卡 | 初次打卡 | 首次完成打卡 |
+| 打卡 | 连续7天 | 连续打卡7天 |
+| 打卡 | 连续30天 | 连续打卡30天 |
+| 记录 | 记录达人 | 累计100条记录 |
+| 记录 | 记录大师 | 累计500条记录 |
+| 健康 | 体重稳定 | 30天体重CV<5% |
+| 健康 | 定期体检 | 每年至少1次体检 |
+| 花费 | 精打细算 | 月花费低于平均 |
+| 花费 | 预算达人 | 连续3个月不超预算 |
+| 照片 | 摄影师 | 累计100张照片 |
+| 照片 | 收藏家 | 累计20张收藏 |
+| 特殊 | 养宠周年 | 满1年 |
+| 特殊 | 数据丰富 | 体重+花费+事件+照片全有 |
+
+#### 异常检测（utils/anomalyDetection.ts 已有）
+
+- 中位数 + 偏差算法（BeeCount 方案）
+- 检测体重异常波动、花费异常高/低、事件频率异常
+- 按分类归属（体重/花费/事件）
+- 置信度评分
