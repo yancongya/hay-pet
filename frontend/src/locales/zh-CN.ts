@@ -215,7 +215,7 @@ export default {
     section: {
       general: '通用', media: '媒体', petManagement: '宠物管理',
       account: '账号', appearance: '外观', theme: '主题', language: '语言',
-      ai: 'AI 助手', data: '数据',
+      ai: 'AI 助手', data: '数据', developer: '开发者',
     },
     weightUnit: { kg: '千克 (kg)', g: '克 (g)', lb: '磅 (lb)' },
     media: {
@@ -266,6 +266,14 @@ export default {
       clear: '清除数据', clearDesc: '清除所有本地数据，清除后就找不回来了',
       clearBtn: '清除', clearSuccess: '数据已清除',
       clearConfirm: '确认清除', clearWarning: '清除所有数据？清除后就找不回来了',
+    },
+
+    // 开发者设置
+    developer: {
+      patManagement: '个人访问令牌',
+      patDesc: '管理 MCP 客户端连接令牌',
+      deviceManagement: '设备管理',
+      deviceDesc: '查看和管理连接的设备',
     },
   },
 

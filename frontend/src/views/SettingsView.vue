@@ -11,7 +11,7 @@ import { message, Modal } from 'ant-design-vue'
 import {
   LogOut, Plus, Trash2, Mars, Venus, ChevronRight, Camera, Film,
   Settings, Palette, Bot, Zap, Download, Upload, Trash,
-  CheckCircle, XCircle, Edit3, Server,
+  CheckCircle, XCircle, Edit3, Server, Key, Monitor,
 } from 'lucide-vue-next'
 
 const { t } = useI18n()
@@ -528,6 +528,32 @@ function handleClearData() {
         </div>
       </div>
     </Teleport>
+
+    <!-- 开发者设置 -->
+    <a-card :title="t('settings.section.developer')" class="section-card">
+      <div class="developer-links">
+        <div class="developer-link" @click="router.push('/settings/developer')">
+          <div class="developer-icon">
+            <Key :size="16" />
+          </div>
+          <div class="developer-info">
+            <span class="developer-title">{{ t('settings.developer.patManagement') }}</span>
+            <span class="developer-desc">{{ t('settings.developer.patDesc') }}</span>
+          </div>
+          <ChevronRight :size="16" class="arrow-icon" />
+        </div>
+        <div class="developer-link" @click="router.push('/settings/devices')">
+          <div class="developer-icon">
+            <Monitor :size="16" />
+          </div>
+          <div class="developer-info">
+            <span class="developer-title">{{ t('settings.developer.deviceManagement') }}</span>
+            <span class="developer-desc">{{ t('settings.developer.deviceDesc') }}</span>
+          </div>
+          <ChevronRight :size="16" class="arrow-icon" />
+        </div>
+      </div>
+    </a-card>
 
     <!-- 宠物管理 -->
     <a-card :title="t('settings.section.petManagement')" class="section-card">
@@ -1135,5 +1161,59 @@ function handleClearData() {
 
 .btn-primary:hover {
   background: var(--color-primary-hover);
+}
+
+/* Developer Links */
+.developer-links {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.developer-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: var(--sketch-radius);
+  border: 1.5px solid var(--color-border);
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-bounce);
+}
+
+.developer-link:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--sketch-shadow);
+  border-color: var(--color-primary);
+}
+
+.developer-icon {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-primary-bg);
+  border-radius: 10px;
+  color: var(--color-primary);
+  flex-shrink: 0;
+}
+
+.developer-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.developer-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.developer-desc {
+  font-size: 12px;
+  color: var(--color-text-tertiary);
 }
 </style>

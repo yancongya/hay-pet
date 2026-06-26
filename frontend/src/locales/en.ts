@@ -215,7 +215,7 @@ export default {
     section: {
       general: 'General', media: 'Media', petManagement: 'Pets',
       account: 'Account', appearance: 'Appearance', theme: 'Theme', language: 'Language',
-      ai: 'AI', data: 'Data',
+      ai: 'AI', data: 'Data', developer: 'Developer',
     },
     weightUnit: { kg: 'Kilograms (kg)', g: 'Grams (g)', lb: 'Pounds (lb)' },
     media: {
@@ -266,6 +266,14 @@ export default {
       clear: 'Clear Data', clearDesc: "Clear all local data. It can't be recovered.",
       clearBtn: 'Clear', clearSuccess: 'Data cleared',
       clearConfirm: 'Confirm Clear', clearWarning: "Clear everything? It can't be undone!",
+    },
+
+    // Developer Settings
+    developer: {
+      patManagement: 'Personal Access Tokens',
+      patDesc: 'Manage MCP client connection tokens',
+      deviceManagement: 'Device Management',
+      deviceDesc: 'View and manage connected devices',
     },
   },
 
