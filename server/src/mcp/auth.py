@@ -123,6 +123,11 @@ def _resolve_pat_sync(
         pat.last_used_ip = client_ip
         db.commit()
 
+        # After commit, SQLAlchemy expires all objects. We need to refresh
+        # the user before expunging to avoid DetachedInstanceError.
+        db.refresh(user)
+        db.expunge(user)
+
         pat_meta = {
             "id": pat.id,
             "prefix": pat.prefix,

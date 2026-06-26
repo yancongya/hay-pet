@@ -5,8 +5,10 @@ import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useSettingsStore } from '@/stores/settings'
 import { message } from 'ant-design-vue'
-import { Mail, Lock, User, Eye } from 'lucide-vue-next'
-import { Sun, Moon, Monitor, PawPrint } from 'lucide-vue-next'
+import {
+  Mail, Lock, User, Eye, Sun, Moon, Monitor,
+  PawPrint, Cat, Dog, Bird, Rabbit, Fish,
+} from 'lucide-vue-next'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -56,107 +58,92 @@ function handleGuestLogin() {
 
 <template>
   <div class="login-page">
-    <div class="login-bg-decor">
-      <svg class="decor-paw decor-paw-1" viewBox="0 0 100 100" fill="none">
-        <path d="M50 10C55 10 65 18 65 28C65 38 55 46 50 46C45 46 35 38 35 28C35 18 45 10 50 10Z" fill="currentColor" opacity="0.06" />
-        <ellipse cx="32" cy="38" rx="8" ry="10" fill="currentColor" opacity="0.06" />
-        <ellipse cx="68" cy="38" rx="8" ry="10" fill="currentColor" opacity="0.06" />
-        <ellipse cx="26" cy="58" rx="7" ry="9" fill="currentColor" opacity="0.06" />
-        <ellipse cx="74" cy="58" rx="7" ry="9" fill="currentColor" opacity="0.06" />
-      </svg>
-      <svg class="decor-paw decor-paw-2" viewBox="0 0 100 100" fill="none">
-        <path d="M50 10C55 10 65 18 65 28C65 38 55 46 50 46C45 46 35 38 35 28C35 18 45 10 50 10Z" fill="currentColor" opacity="0.04" />
-        <ellipse cx="32" cy="38" rx="8" ry="10" fill="currentColor" opacity="0.04" />
-        <ellipse cx="68" cy="38" rx="8" ry="10" fill="currentColor" opacity="0.04" />
-        <ellipse cx="26" cy="58" rx="7" ry="9" fill="currentColor" opacity="0.04" />
-        <ellipse cx="74" cy="58" rx="7" ry="9" fill="currentColor" opacity="0.04" />
-      </svg>
-      <svg class="decor-paw decor-paw-3" viewBox="0 0 100 100" fill="none">
-        <path d="M50 10C55 10 65 18 65 28C65 38 55 46 50 46C45 46 35 38 35 28C35 18 45 10 50 10Z" fill="currentColor" opacity="0.05" />
-        <ellipse cx="32" cy="38" rx="8" ry="10" fill="currentColor" opacity="0.05" />
-        <ellipse cx="68" cy="38" rx="8" ry="10" fill="currentColor" opacity="0.05" />
-        <ellipse cx="26" cy="58" rx="7" ry="9" fill="currentColor" opacity="0.05" />
-        <ellipse cx="74" cy="58" rx="7" ry="9" fill="currentColor" opacity="0.05" />
-      </svg>
-      <svg class="decor-paw decor-paw-4" viewBox="0 0 100 100" fill="none">
-        <path d="M50 10C55 10 65 18 65 28C65 38 55 46 50 46C45 46 35 38 35 28C35 18 45 10 50 10Z" fill="currentColor" opacity="0.04" />
-        <ellipse cx="32" cy="38" rx="8" ry="10" fill="currentColor" opacity="0.04" />
-        <ellipse cx="68" cy="38" rx="8" ry="10" fill="currentColor" opacity="0.04" />
-        <ellipse cx="26" cy="58" rx="7" ry="9" fill="currentColor" opacity="0.04" />
-        <ellipse cx="74" cy="58" rx="7" ry="9" fill="currentColor" opacity="0.04" />
-      </svg>
+    <div class="bg-canvas">
+      <div class="blob blob-1"></div>
+      <div class="blob blob-2"></div>
+      <div class="blob blob-3"></div>
+
+      <div class="pet-bg pet-cat"><Cat :size="120" /></div>
+      <div class="pet-bg pet-dog"><Dog :size="160" /></div>
+      <div class="pet-bg pet-bird"><Bird :size="80" /></div>
+      <div class="pet-bg pet-rabbit"><Rabbit :size="100" /></div>
+      <div class="pet-bg pet-fish"><Fish :size="70" /></div>
     </div>
 
-    <div class="login-toolbar">
-      <button class="toolbar-btn" @click="cycleTheme" :title="t('settings.theme.' + settingsStore.theme)">
-        <component :is="themeIcons[settingsStore.theme]" :size="18" />
+    <div class="toolbar">
+      <button class="tb-btn" @click="cycleTheme" :title="t('settings.theme.' + settingsStore.theme)">
+        <component :is="themeIcons[settingsStore.theme]" :size="17" />
       </button>
-      <button class="toolbar-btn lang-btn" @click="toggleLanguage" :title="t('settings.section.language')">
+      <button class="tb-btn tb-lang" @click="toggleLanguage" :title="t('settings.section.language')">
         {{ settingsStore.language === 'zh-CN' ? '中' : 'En' }}
       </button>
     </div>
 
     <div class="login-container">
-      <div class="login-header">
-        <div class="logo-wrap">
-          <PawPrint class="logo-icon" :size="40" :stroke-width="1.5" />
+      <div class="brand">
+        <div class="brand-badge">
+          <div class="badge-glow"></div>
+          <PawPrint :size="34" :stroke-width="1.5" />
         </div>
         <h1>Hay!Pet</h1>
         <p>{{ t('auth.subtitle') }}</p>
       </div>
 
-      <div class="login-card">
-        <div class="card-tabs">
-          <button class="tab-btn" :class="{ active: activeTab === 'login' }" @click="activeTab = 'login'">
-            {{ t('auth.tab.login') }}
+      <div class="auth-card">
+        <div class="card-accent"></div>
+
+        <div class="tab-bar">
+          <button class="tab-pill" :class="{ active: activeTab === 'login' }" @click="activeTab = 'login'">
+            <PawPrint :size="14" />
+            <span>{{ t('auth.tab.login') }}</span>
           </button>
-          <button class="tab-btn" :class="{ active: activeTab === 'register' }" @click="activeTab = 'register'">
-            {{ t('auth.tab.register') }}
+          <button class="tab-pill" :class="{ active: activeTab === 'register' }" @click="activeTab = 'register'">
+            <User :size="14" />
+            <span>{{ t('auth.tab.register') }}</span>
           </button>
         </div>
 
         <a-form @finish="handleSubmit" :model="form" layout="vertical">
-          <Transition name="fade">
-            <a-form-item v-if="!isLogin" name="displayName">
+          <div class="extra-fields" :class="{ visible: !isLogin }">
+            <a-form-item name="displayName">
               <a-input v-model:value="form.displayName" :placeholder="t('auth.placeholder.nickname')" size="large">
                 <template #prefix><User :size="16" /></template>
               </a-input>
             </a-form-item>
-          </Transition>
+            <a-form-item name="confirmPassword">
+              <a-input-password v-model:value="form.confirmPassword" :placeholder="t('auth.placeholder.confirmPassword')" size="large" autocomplete="new-password">
+                <template #prefix><Lock :size="16" /></template>
+              </a-input-password>
+            </a-form-item>
+          </div>
+
           <a-form-item name="email">
-            <a-input v-model:value="form.email" :placeholder="t('auth.placeholder.email')" size="large">
+            <a-input v-model:value="form.email" type="email" :placeholder="t('auth.placeholder.email')" size="large" autocomplete="username">
               <template #prefix><Mail :size="16" /></template>
             </a-input>
           </a-form-item>
+
           <a-form-item name="password">
             <a-input-password v-model:value="form.password" :placeholder="t('auth.placeholder.password')" size="large" :autocomplete="isLogin ? 'current-password' : 'new-password'">
               <template #prefix><Lock :size="16" /></template>
             </a-input-password>
           </a-form-item>
-          <Transition name="fade">
-            <a-form-item v-if="!isLogin" name="confirmPassword">
-              <a-input-password v-model:value="form.confirmPassword" :placeholder="t('auth.placeholder.confirmPassword')" size="large" autocomplete="new-password">
-                <template #prefix><Lock :size="16" /></template>
-              </a-input-password>
-            </a-form-item>
-          </Transition>
-          <a-form-item>
-            <a-button type="primary" html-type="submit" block size="large" :loading="authStore.loading" class="submit-btn">
+
+          <a-form-item class="form-submit-row">
+            <a-button type="primary" html-type="submit" block size="large" :loading="authStore.loading">
               {{ isLogin ? t('auth.action.login') : t('auth.action.register') }}
             </a-button>
           </a-form-item>
         </a-form>
 
-        <div class="card-divider">
-          <span class="divider-line"></span>
-          <span class="divider-text">{{ t('auth.divider.or') }}</span>
-          <span class="divider-line"></span>
+        <div class="guest-row">
+          <span class="guest-line"></span>
+          <button class="guest-link" @click="handleGuestLogin">
+            <Eye :size="15" />
+            <span>{{ t('auth.action.guestLogin') }}</span>
+          </button>
+          <span class="guest-line"></span>
         </div>
-
-        <button class="guest-btn" @click="handleGuestLogin">
-          <Eye :size="16" />
-          <span>{{ t('auth.action.guestLogin') }}</span>
-        </button>
       </div>
     </div>
   </div>
@@ -174,26 +161,67 @@ function handleGuestLogin() {
   overflow: hidden;
 }
 
-.login-bg-decor {
+/* ========== Background canvas ========== */
+.bg-canvas {
   position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: 0;
-  color: var(--color-primary);
 }
 
-.decor-paw {
+.blob {
   position: absolute;
-  width: 120px;
-  height: 120px;
+  border-radius: 50%;
+  filter: blur(80px);
+  will-change: transform;
 }
 
-.decor-paw-1 { top: 8%; left: 6%; transform: rotate(-15deg); }
-.decor-paw-2 { top: 15%; right: 8%; transform: rotate(25deg); }
-.decor-paw-3 { bottom: 12%; left: 10%; transform: rotate(10deg); }
-.decor-paw-4 { bottom: 8%; right: 6%; transform: rotate(-20deg); }
+.blob-1 {
+  width: 600px;
+  height: 600px;
+  top: -15%;
+  right: -10%;
+  background: radial-gradient(circle, var(--color-primary) 0%, transparent 70%);
+  opacity: var(--blob-primary-opacity);
+  animation: blobDrift 20s ease-in-out infinite;
+}
 
-.login-toolbar {
+.blob-2 {
+  width: 500px;
+  height: 500px;
+  bottom: -10%;
+  left: -8%;
+  background: radial-gradient(circle, var(--color-secondary) 0%, transparent 70%);
+  opacity: var(--blob-secondary-opacity);
+  animation: blobDrift 25s ease-in-out infinite reverse;
+}
+
+.blob-3 {
+  width: 400px;
+  height: 400px;
+  top: 40%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle, var(--color-warning) 0%, transparent 70%);
+  opacity: var(--blob-warning-opacity);
+  animation: blobDrift 18s ease-in-out infinite 2s;
+}
+
+.pet-bg {
+  position: absolute;
+  color: var(--color-primary);
+  opacity: var(--pet-silhouette-opacity);
+  transition: opacity 0.3s;
+}
+
+.pet-cat { top: 10%; left: 5%; transform: rotate(-10deg); }
+.pet-dog { bottom: 8%; right: 4%; transform: rotate(15deg); }
+.pet-bird { top: 25%; right: 12%; transform: rotate(-5deg); }
+.pet-rabbit { bottom: 20%; left: 8%; transform: rotate(8deg); }
+.pet-fish { top: 60%; right: 6%; transform: rotate(-15deg); }
+
+/* ========== Toolbar ========== */
+.toolbar {
   position: fixed;
   top: 20px;
   right: 20px;
@@ -202,11 +230,11 @@ function handleGuestLogin() {
   z-index: 10;
 }
 
-.toolbar-btn {
+.tb-btn {
   width: 38px;
   height: 38px;
   min-height: 38px;
-  border-radius: 50%;
+  border-radius: 19px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -219,92 +247,119 @@ function handleGuestLogin() {
   box-shadow: var(--shadow-sm);
 }
 
-.toolbar-btn:hover {
+.tb-btn:hover {
   background: var(--color-primary-bg);
   color: var(--color-primary);
   border-color: var(--color-primary);
-  transform: rotate(30deg);
-  box-shadow: var(--sketch-shadow);
+  transform: translateY(-2px) scale(1.08);
 }
 
-.toolbar-btn.lang-btn {
+.tb-btn:active {
+  transform: translateY(0) scale(0.96);
+}
+
+.tb-lang {
   width: auto;
-  padding: 0 10px;
-  border-radius: 19px;
+  padding: 0 12px;
   font-size: 13px;
   font-weight: 700;
   font-family: var(--font-handwrite);
   letter-spacing: -0.5px;
 }
 
-.toolbar-btn.lang-btn:hover {
-  transform: scale(1.1);
-}
-
+/* ========== Container ========== */
 .login-container {
   width: 100%;
-  max-width: 420px;
+  max-width: 400px;
   padding: 20px;
   position: relative;
   z-index: 1;
 }
 
-.login-header {
+/* ========== Brand ========== */
+.brand {
   text-align: center;
-  margin-bottom: 36px;
+  margin-bottom: 32px;
 }
 
-.logo-wrap {
+.brand-badge {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 72px;
-  height: 72px;
+  width: 68px;
+  height: 68px;
   border-radius: var(--sketch-radius);
-  background: linear-gradient(135deg, var(--color-primary-bg), var(--color-warning-bg));
+  background: linear-gradient(135deg, var(--color-primary-bg) 0%, var(--color-warning-bg) 100%);
   border: 2px solid var(--color-primary-border);
-  margin-bottom: 20px;
-  animation: float 3s ease-in-out infinite;
-}
-
-.logo-icon {
+  margin-bottom: 18px;
   color: var(--color-primary);
+  animation: badgeFloat 4s ease-in-out infinite;
 }
 
-.login-header h1 {
-  font-size: 30px;
+.badge-glow {
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  background: radial-gradient(circle at 50% 50%, var(--color-primary) 0%, transparent 60%);
+  opacity: 0.15;
+  z-index: -1;
+}
+
+.brand h1 {
+  font-size: 32px;
   font-weight: 800;
   font-family: var(--font-handwrite);
   color: var(--color-text);
-  margin: 0 0 8px 0;
-  letter-spacing: 1px;
+  margin: 0 0 6px 0;
+  letter-spacing: 1.5px;
 }
 
-.login-header p {
+.brand p {
   font-size: 14px;
   color: var(--color-text-secondary);
   margin: 0;
 }
 
-.login-card {
+/* ========== Auth card ========== */
+.auth-card {
+  position: relative;
   background: var(--color-bg-elevated);
   border-radius: var(--sketch-radius);
   border: 2px solid var(--color-border);
   padding: var(--space-lg) var(--space-xl) var(--space-xl);
   box-shadow: var(--shadow-card);
+  overflow: hidden;
 }
 
-.card-tabs {
+.card-accent {
+  position: absolute;
+  top: -1px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 60px;
+  height: 4px;
+  border-radius: 0 0 4px 4px;
+  background: linear-gradient(90deg, var(--color-primary), var(--color-secondary));
+  opacity: 0.5;
+}
+
+/* ========== Tabs ========== */
+.tab-bar {
   display: flex;
-  gap: 4px;
-  padding: 4px;
+  gap: 6px;
+  padding: 5px;
   background: var(--color-bg);
   border-radius: var(--sketch-radius-sm);
   margin-bottom: var(--space-lg);
 }
 
-.tab-btn {
+.tab-pill {
   flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   padding: 10px 16px;
   border: none;
   border-radius: var(--sketch-radius-sm);
@@ -318,18 +373,28 @@ function handleGuestLogin() {
   min-height: auto;
 }
 
-.tab-btn:hover {
+.tab-pill:hover {
   color: var(--color-text);
+  background: var(--color-primary-bg);
 }
 
-.tab-btn.active {
+.tab-pill:hover :deep(svg) {
+  animation: iconWiggle 0.45s var(--ease-bounce);
+}
+
+.tab-pill.active {
   background: var(--color-bg-elevated);
   color: var(--color-primary);
-  box-shadow: var(--shadow-sm);
+  box-shadow: 0 0 0 1px var(--color-primary-border), var(--shadow-sm);
 }
 
+/* ========== Form overrides ========== */
 :deep(.ant-form-item) {
   margin-bottom: var(--space-md);
+}
+
+:deep(.ant-form-item:last-child) {
+  margin-bottom: 0;
 }
 
 :deep(.ant-input),
@@ -338,7 +403,7 @@ function handleGuestLogin() {
   border: 2px solid var(--color-border) !important;
   border-radius: var(--sketch-radius-sm) !important;
   color: var(--color-text) !important;
-  font-family: var(--font-family);
+  font-size: 15px;
   transition: all var(--duration-fast) var(--ease-out) !important;
   box-shadow: none !important;
 }
@@ -351,7 +416,7 @@ function handleGuestLogin() {
 :deep(.ant-input-affix-wrapper-focused),
 :deep(.ant-input:focus) {
   border-color: var(--color-primary) !important;
-  box-shadow: 0 0 0 3px var(--color-primary-bg) !important;
+  box-shadow: 0 0 0 3px var(--color-primary-bg), var(--sketch-shadow) !important;
 }
 
 :deep(.ant-input::placeholder) {
@@ -367,115 +432,147 @@ function handleGuestLogin() {
   background: var(--color-bg) !important;
 }
 
-.submit-btn {
-  height: 46px !important;
-  border-radius: var(--sketch-radius-sm) !important;
-  font-size: 16px !important;
-  font-weight: 700 !important;
-  font-family: var(--font-handwrite) !important;
-  letter-spacing: 0.5px;
+:deep(.ant-input-affix-wrapper > .ant-input-password-icon) {
+  color: var(--color-text-tertiary);
 }
 
-.card-divider {
+:deep(.ant-input-affix-wrapper > .ant-input-password-icon:hover) {
+  color: var(--color-primary);
+}
+
+:deep(.ant-btn-primary:hover) {
+  transform: translateY(-1px) !important;
+  box-shadow: 0 4px 16px var(--color-primary) !important;
+}
+
+:deep(.ant-btn-primary:active) {
+  transform: translateY(0) !important;
+}
+
+.form-submit-row {
+  margin-top: var(--space-md);
+}
+
+/* ========== Guest row ========== */
+.guest-row {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin: var(--space-lg) 0;
+  margin-top: var(--space-lg);
 }
 
-.divider-line {
+.guest-line {
   flex: 1;
   height: 1px;
   background: var(--color-border);
 }
 
-.divider-text {
-  font-size: 12px;
-  color: var(--color-text-tertiary);
-  white-space: nowrap;
-  font-family: var(--font-handwrite);
-}
-
-.guest-btn {
-  width: 100%;
-  display: flex;
+.guest-link {
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 11px 16px;
-  border-radius: var(--sketch-radius-sm);
-  border: 2px solid var(--color-border);
+  gap: 6px;
+  padding: 6px 12px;
+  border: none;
   background: transparent;
   cursor: pointer;
-  color: var(--color-text-secondary);
-  font-size: 14px;
+  color: var(--color-text-tertiary);
+  font-size: 13px;
   font-weight: 600;
   font-family: var(--font-handwrite);
   transition: all var(--duration-fast) var(--ease-out);
+  white-space: nowrap;
   min-height: auto;
+  border-radius: 6px;
 }
 
-.guest-btn:hover {
-  border-color: var(--color-primary-border);
-  background: var(--color-primary-bg);
+.guest-link:hover {
   color: var(--color-primary);
-  box-shadow: var(--sketch-shadow);
+  background: var(--color-primary-bg);
+  transform: translateY(-1px);
 }
 
-.guest-btn:active {
-  transform: scale(0.98);
+.guest-link:hover :deep(svg) {
+  animation: iconWiggle 0.45s var(--ease-bounce);
 }
 
-/* fade transition for nickname/confirm fields */
-.fade-enter-active,
-.fade-leave-active {
-  transition: all 0.25s var(--ease-out);
+.guest-link:active {
+  transform: scale(0.96);
 }
 
-.fade-enter-from,
-.fade-leave-to {
+/* ========== Extra fields expansion ========== */
+.extra-fields {
+  overflow: hidden;
+  max-height: 0;
   opacity: 0;
-  transform: translateY(-8px);
+  transition: max-height 0.35s ease, opacity 0.25s ease, margin-bottom 0.3s ease;
+  margin-bottom: 0;
 }
 
-@keyframes float {
+.extra-fields.visible {
+  max-height: 200px;
+  opacity: 1;
+  margin-bottom: var(--space-md);
+}
+
+/* ========== Animations ========== */
+@keyframes badgeFloat {
   0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-6px); }
+  50% { transform: translateY(-5px); }
 }
 
-@media (max-width: 768px) {
-  .decor-paw { display: none; }
+@keyframes blobDrift {
+  0%, 100% { transform: translate(0, 0); }
+  33% { transform: translate(30px, -20px); }
+  66% { transform: translate(-20px, 15px); }
+}
 
-  .login-toolbar {
+@keyframes iconWiggle {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  25% { transform: rotate(-10deg) scale(1.1); }
+  75% { transform: rotate(10deg) scale(1.1); }
+}
+
+/* ========== Animations ========== */
+
+/* ========== Mobile ========== */
+@media (max-width: 768px) {
+  .pet-bg { display: none; }
+  .blob-3 { display: none; }
+
+  .toolbar {
     top: 12px;
     right: 12px;
   }
 
-  .toolbar-btn {
+  .tb-btn {
     width: 34px;
     height: 34px;
     min-height: 34px;
   }
 
-  .toolbar-btn.lang-btn {
-    width: auto;
+  .tb-lang {
     height: 34px;
     min-height: 34px;
+    padding: 0 10px;
     font-size: 12px;
   }
 
-  .login-card {
+  .auth-card {
     padding: var(--space-md) var(--space-md) var(--space-lg);
   }
 
-  .login-header {
+  .brand {
     margin-bottom: 28px;
   }
 
-  .logo-wrap {
+  .brand-badge {
     width: 60px;
     height: 60px;
-    margin-bottom: 16px;
+    margin-bottom: 14px;
+  }
+
+  .brand h1 {
+    font-size: 28px;
   }
 }
 </style>

@@ -4,14 +4,12 @@ Mount point: app.mount("/api/v1/mcp", mcp_server.app)
 Endpoints: /api/v1/mcp/sse (SSE channel), /api/v1/mcp/messages/ (POST)
 """
 
-from __future__ import annotations
-
 import asyncio
 import json
 import logging
 import time
-from datetime import datetime
-from typing import Any
+from datetime import datetime, timezone
+from typing import Any, Awaitable, Callable
 
 from mcp.server.fastmcp import Context, FastMCP
 from starlette.applications import Starlette
@@ -19,6 +17,7 @@ from starlette.routing import Mount
 
 from ..database import SessionLocal
 from ..models.mcp_log import MCPCallLog
+from ..models.user import User
 from .auth import (
     PATAuthMiddleware,
     get_mcp_call_meta_from_context,
@@ -78,14 +77,18 @@ def _write_call_log(
     pat_name: str | None,
     tool_name: str,
     status: str,
+    error: BaseException | None,
     args_summary: str | None,
     duration_ms: int,
     client_ip: str | None,
-    error_message: str | None = None,
 ) -> None:
     """Write MCP call log to database."""
     try:
         with SessionLocal() as db:
+            err_msg: str | None = None
+            if error is not None:
+                detail = f"{error.__class__.__name__}: {error}"
+                err_msg = detail[:500]
             db.add(
                 MCPCallLog(
                     user_id=user_id,
@@ -95,133 +98,332 @@ def _write_call_log(
                     tool_name=tool_name,
                     args_summary=args_summary,
                     status=status,
-                    error_message=error_message,
+                    error_message=err_msg,
                     duration_ms=duration_ms,
                     client_ip=client_ip,
+                    called_at=datetime.now(timezone.utc),
                 )
             )
             db.commit()
-    except Exception as e:
-        logger.warning(f"Failed to write MCP call log: {e}")
+    except Exception:
+        logger.exception("mcp: failed to write call log for tool=%s", tool_name)
 
 
-# ============================================================================
-# Tool registration helpers
-# ============================================================================
-
-
-def _register_read_tool(tool_func, tool_name: str):
-    """Register a read tool with scope check and logging."""
-
-    @mcp.tool(name=tool_name)
-    async def wrapped(ctx: Context, **kwargs):
-        require_mcp_scope(ctx, SCOPE_MCP_READ)
-        user = get_mcp_user_from_context(ctx)
-        meta = get_mcp_call_meta_from_context(ctx)
-
-        start = time.time()
-        try:
-            result = await asyncio.to_thread(tool_func, user_id=user.id, **kwargs)
-            duration = int((time.time() - start) * 1000)
-
-            _write_call_log(
+async def _logged_call(
+    ctx: Context,
+    *,
+    name: str,
+    scope: str,
+    kwargs: dict[str, Any],
+    body: Callable[[User], Awaitable[Any]],
+) -> Any:
+    """Common wrapper for all tools — scope check + timing + audit logging."""
+    user = get_mcp_user_from_context(ctx)
+    require_mcp_scope(ctx, scope)
+    meta = get_mcp_call_meta_from_context(ctx)
+    summary = _summarize_args(kwargs)
+    start = time.perf_counter()
+    err: BaseException | None = None
+    try:
+        return await body(user)
+    except BaseException as exc:
+        err = exc
+        raise
+    finally:
+        duration_ms = int((time.perf_counter() - start) * 1000)
+        asyncio.create_task(
+            asyncio.to_thread(
+                _write_call_log,
                 user_id=user.id,
                 pat_id=meta.get("pat_id"),
                 pat_prefix=meta.get("pat_prefix"),
                 pat_name=meta.get("pat_name"),
-                tool_name=tool_name,
-                status="ok",
-                args_summary=_summarize_args(kwargs),
-                duration_ms=duration,
+                tool_name=name,
+                status="error" if err is not None else "ok",
+                error=err,
+                args_summary=summary,
+                duration_ms=duration_ms,
                 client_ip=meta.get("client_ip"),
             )
-            return result
-        except Exception as e:
-            duration = int((time.time() - start) * 1000)
-            _write_call_log(
-                user_id=user.id,
-                pat_id=meta.get("pat_id"),
-                pat_prefix=meta.get("pat_prefix"),
-                pat_name=meta.get("pat_name"),
-                tool_name=tool_name,
-                status="error",
-                args_summary=_summarize_args(kwargs),
-                duration_ms=duration,
-                client_ip=meta.get("client_ip"),
-                error_message=str(e)[:200],
-            )
-            raise
-
-    return wrapped
-
-
-def _register_write_tool(tool_func, tool_name: str):
-    """Register a write tool with scope check and logging."""
-
-    @mcp.tool(name=tool_name)
-    async def wrapped(ctx: Context, **kwargs):
-        require_mcp_scope(ctx, SCOPE_MCP_WRITE)
-        user = get_mcp_user_from_context(ctx)
-        meta = get_mcp_call_meta_from_context(ctx)
-
-        start = time.time()
-        try:
-            result = await tool_func(user_id=user.id, **kwargs)
-            duration = int((time.time() - start) * 1000)
-
-            _write_call_log(
-                user_id=user.id,
-                pat_id=meta.get("pat_id"),
-                pat_prefix=meta.get("pat_prefix"),
-                pat_name=meta.get("pat_name"),
-                tool_name=tool_name,
-                status="ok",
-                args_summary=_summarize_args(kwargs),
-                duration_ms=duration,
-                client_ip=meta.get("client_ip"),
-            )
-            return result
-        except Exception as e:
-            duration = int((time.time() - start) * 1000)
-            _write_call_log(
-                user_id=user.id,
-                pat_id=meta.get("pat_id"),
-                pat_prefix=meta.get("pat_prefix"),
-                pat_name=meta.get("pat_name"),
-                tool_name=tool_name,
-                status="error",
-                args_summary=_summarize_args(kwargs),
-                duration_ms=duration,
-                client_ip=meta.get("client_ip"),
-                error_message=str(e)[:200],
-            )
-            raise
-
-    return wrapped
+        )
 
 
 # ============================================================================
-# Register all tools
+# Read tools — mcp:read scope
 # ============================================================================
 
-# Read tools
-_register_read_tool(read_tools.list_pets, "list_pets")
-_register_read_tool(read_tools.get_pet, "get_pet")
-_register_read_tool(read_tools.list_weights, "list_weights")
-_register_read_tool(read_tools.list_expenses, "list_expenses")
-_register_read_tool(read_tools.list_events, "list_events")
-_register_read_tool(read_tools.list_photos, "list_photos")
-_register_read_tool(read_tools.get_pet_stats, "get_pet_stats")
-_register_read_tool(read_tools.search, "search")
 
-# Write tools
-_register_write_tool(write_tools.create_weight, "create_weight")
-_register_write_tool(write_tools.create_expense, "create_expense")
-_register_write_tool(write_tools.create_event, "create_event")
-_register_write_tool(write_tools.create_photo, "create_photo")
-_register_write_tool(write_tools.update_record, "update_record")
-_register_write_tool(write_tools.delete_record, "delete_record")
-_register_write_tool(write_tools.parse_and_create, "parse_and_create")
+@mcp.tool()
+async def list_pets(ctx: Context) -> str:
+    """List all pets for the authenticated user. Returns pet id, name, type, species."""
+    return await _logged_call(
+        ctx,
+        name="list_pets",
+        scope=SCOPE_MCP_READ,
+        kwargs={},
+        body=lambda user: asyncio.to_thread(read_tools.list_pets, user.id),
+    )
+
+
+@mcp.tool()
+async def get_pet(ctx: Context, pet_id: str) -> str:
+    """Get detailed information about a specific pet."""
+    return await _logged_call(
+        ctx,
+        name="get_pet",
+        scope=SCOPE_MCP_READ,
+        kwargs={"pet_id": pet_id},
+        body=lambda user: asyncio.to_thread(read_tools.get_pet, pet_id, user.id),
+    )
+
+
+@mcp.tool()
+async def list_weights(
+    ctx: Context,
+    pet_id: str | None = None,
+    limit: int = 50,
+) -> str:
+    """List weight records. Optionally filter by pet_id."""
+    return await _logged_call(
+        ctx,
+        name="list_weights",
+        scope=SCOPE_MCP_READ,
+        kwargs={"pet_id": pet_id, "limit": limit},
+        body=lambda user: asyncio.to_thread(
+            read_tools.list_weights, user.id, pet_id, limit
+        ),
+    )
+
+
+@mcp.tool()
+async def list_expenses(
+    ctx: Context,
+    pet_id: str | None = None,
+    limit: int = 50,
+) -> str:
+    """List expense records. Optionally filter by pet_id."""
+    return await _logged_call(
+        ctx,
+        name="list_expenses",
+        scope=SCOPE_MCP_READ,
+        kwargs={"pet_id": pet_id, "limit": limit},
+        body=lambda user: asyncio.to_thread(
+            read_tools.list_expenses, user.id, pet_id, limit
+        ),
+    )
+
+
+@mcp.tool()
+async def list_events(
+    ctx: Context,
+    pet_id: str | None = None,
+    limit: int = 50,
+) -> str:
+    """List event records. Optionally filter by pet_id."""
+    return await _logged_call(
+        ctx,
+        name="list_events",
+        scope=SCOPE_MCP_READ,
+        kwargs={"pet_id": pet_id, "limit": limit},
+        body=lambda user: asyncio.to_thread(
+            read_tools.list_events, user.id, pet_id, limit
+        ),
+    )
+
+
+@mcp.tool()
+async def list_photos(
+    ctx: Context,
+    pet_id: str | None = None,
+    limit: int = 50,
+) -> str:
+    """List photos. Optionally filter by pet_id."""
+    return await _logged_call(
+        ctx,
+        name="list_photos",
+        scope=SCOPE_MCP_READ,
+        kwargs={"pet_id": pet_id, "limit": limit},
+        body=lambda user: asyncio.to_thread(
+            read_tools.list_photos, user.id, pet_id, limit
+        ),
+    )
+
+
+@mcp.tool()
+async def get_pet_stats(ctx: Context, pet_id: str) -> str:
+    """Get statistics for a specific pet (weight trends, expense totals, etc)."""
+    return await _logged_call(
+        ctx,
+        name="get_pet_stats",
+        scope=SCOPE_MCP_READ,
+        kwargs={"pet_id": pet_id},
+        body=lambda user: asyncio.to_thread(read_tools.get_pet_stats, pet_id, user.id),
+    )
+
+
+@mcp.tool()
+async def search(ctx: Context, q: str, limit: int = 20) -> str:
+    """Search across all records (pets, weights, expenses, events, photos)."""
+    return await _logged_call(
+        ctx,
+        name="search",
+        scope=SCOPE_MCP_READ,
+        kwargs={"q": q, "limit": limit},
+        body=lambda user: asyncio.to_thread(read_tools.search, user.id, q, limit),
+    )
+
+
+# ============================================================================
+# Write tools — mcp:write scope
+# ============================================================================
+
+
+@mcp.tool()
+async def create_weight(
+    ctx: Context,
+    pet_id: str,
+    weight: float,
+    date: str | None = None,
+    note: str | None = None,
+) -> str:
+    """Record a weight measurement for a pet."""
+    kwargs = {"pet_id": pet_id, "weight": weight, "date": date, "note": note}
+    return await _logged_call(
+        ctx,
+        name="create_weight",
+        scope=SCOPE_MCP_WRITE,
+        kwargs=kwargs,
+        body=lambda user: asyncio.to_thread(
+            write_tools.create_weight, user.id, pet_id, weight, date, note
+        ),
+    )
+
+
+@mcp.tool()
+async def create_expense(
+    ctx: Context,
+    pet_id: str,
+    amount: float,
+    category: str,
+    date: str | None = None,
+    note: str | None = None,
+) -> str:
+    """Record an expense for a pet."""
+    kwargs = {
+        "pet_id": pet_id,
+        "amount": amount,
+        "category": category,
+        "date": date,
+        "note": note,
+    }
+    return await _logged_call(
+        ctx,
+        name="create_expense",
+        scope=SCOPE_MCP_WRITE,
+        kwargs=kwargs,
+        body=lambda user: asyncio.to_thread(
+            write_tools.create_expense, user.id, pet_id, amount, category, date, note
+        ),
+    )
+
+
+@mcp.tool()
+async def create_event(
+    ctx: Context,
+    pet_id: str,
+    event_type: str,
+    description: str,
+    date: str | None = None,
+    note: str | None = None,
+) -> str:
+    """Record an event for a pet (vaccination, checkup, etc)."""
+    kwargs = {
+        "pet_id": pet_id,
+        "event_type": event_type,
+        "description": description,
+        "date": date,
+        "note": note,
+    }
+    return await _logged_call(
+        ctx,
+        name="create_event",
+        scope=SCOPE_MCP_WRITE,
+        kwargs=kwargs,
+        body=lambda user: asyncio.to_thread(
+            write_tools.create_event,
+            user.id,
+            pet_id,
+            event_type,
+            description,
+            date,
+            note,
+        ),
+    )
+
+
+@mcp.tool()
+async def create_photo(
+    ctx: Context, pet_id: str, url: str, caption: str | None = None
+) -> str:
+    """Add a photo record for a pet."""
+    kwargs = {"pet_id": pet_id, "url": url, "caption": caption}
+    return await _logged_call(
+        ctx,
+        name="create_photo",
+        scope=SCOPE_MCP_WRITE,
+        kwargs=kwargs,
+        body=lambda user: asyncio.to_thread(
+            write_tools.create_photo, user.id, pet_id, url, caption
+        ),
+    )
+
+
+@mcp.tool()
+async def update_record(
+    ctx: Context, record_type: str, record_id: str, updates: str
+) -> str:
+    """Update an existing record. record_type: weight/expense/event/photo. updates: JSON string of fields to update."""
+    kwargs = {"record_type": record_type, "record_id": record_id, "updates": updates}
+    return await _logged_call(
+        ctx,
+        name="update_record",
+        scope=SCOPE_MCP_WRITE,
+        kwargs=kwargs,
+        body=lambda user: asyncio.to_thread(
+            write_tools.update_record, user.id, record_type, record_id, updates
+        ),
+    )
+
+
+@mcp.tool()
+async def delete_record(ctx: Context, record_type: str, record_id: str) -> str:
+    """Delete a record. record_type: weight/expense/event/photo."""
+    kwargs = {"record_type": record_type, "record_id": record_id}
+    return await _logged_call(
+        ctx,
+        name="delete_record",
+        scope=SCOPE_MCP_WRITE,
+        kwargs=kwargs,
+        body=lambda user: asyncio.to_thread(
+            write_tools.delete_record, user.id, record_type, record_id
+        ),
+    )
+
+
+@mcp.tool()
+async def parse_and_create(ctx: Context, text: str) -> str:
+    """Parse natural language text and create appropriate records.
+    Examples: 'Luna weight 4.5kg', 'bought cat food 120 yuan', 'vet visit tomorrow'"""
+    kwargs = {"text": text}
+    return await _logged_call(
+        ctx,
+        name="parse_and_create",
+        scope=SCOPE_MCP_WRITE,
+        kwargs=kwargs,
+        body=lambda user: asyncio.to_thread(
+            write_tools.parse_and_create, user.id, text
+        ),
+    )
 
 
 # ============================================================================

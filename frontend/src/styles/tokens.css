@@ -95,6 +95,12 @@
   --duration-normal: 0.3s;
   --duration-slow: 0.5s;
   
+  /* 背景装饰层变量 */
+  --blob-primary-opacity: 0.12;
+  --blob-secondary-opacity: 0.10;
+  --blob-warning-opacity: 0.07;
+  --pet-silhouette-opacity: 0.05;
+
   /* 手绘风格 - 精致内敛 */
   --font-handwrite: 'ZCOOL KuaiLe', 'Ma Shan Zheng', 'Comic Sans MS', cursive;
   --border-sketch: 2px solid var(--color-border);
@@ -177,4 +183,9 @@
   --border-sketch-accent: 2px solid var(--color-primary);
   --sketch-shadow: 2px 2px 0 rgba(0, 0, 0, 0.2);
   --sketch-shadow-lg: 2px 3px 0 rgba(0, 0, 0, 0.3);
+
+  --blob-primary-opacity: 0.22;
+  --blob-secondary-opacity: 0.18;
+  --blob-warning-opacity: 0.14;
+  --pet-silhouette-opacity: 0.08;
 }
