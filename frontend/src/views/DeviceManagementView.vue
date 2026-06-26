@@ -57,9 +57,9 @@ function formatTime(dateStr: string | null): string {
 async function loadDevices() {
   loading.value = true
   try {
-    const { data } = await client.get('/devices', {
+    const data = await client.get('/devices', {
       params: { view: viewMode.value, active_within_days: 30 }
-    })
+    }) as any
     devices.value = data.items
   } catch (error: any) {
     message.error(t('device.loadError'))

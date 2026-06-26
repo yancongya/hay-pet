@@ -11,9 +11,10 @@
     "test:run": "vitest run",
     "typecheck": "vue-tsc --noEmit",
     "lint": "eslint src",
-    "check": "npm run typecheck && node scripts/check-imports.cjs",
+    "check": "npm run typecheck && node scripts/check-imports.cjs && node scripts/check-api-calls.mjs",
     "check:imports": "node scripts/check-imports.cjs",
-    "check:full": "npm run typecheck && node scripts/check-imports.cjs"
+    "check:api": "node scripts/check-api-calls.mjs",
+    "check:full": "npm run typecheck && node scripts/check-imports.cjs && node scripts/check-api-calls.mjs"
   },
   "dependencies": {
     "@ant-design/icons-vue": "^7.0.1",
