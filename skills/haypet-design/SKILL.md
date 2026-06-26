@@ -204,6 +204,207 @@ input[type="datetime-local"] {
 }
 ```
 
+### 6. 暗色模式适配规范 - 必须遵守
+
+#### 6.1 核心原则
+
+**所有页面和组件必须同时支持亮色/暗色模式，使用 CSS 变量而非硬编码颜色。**
+
+#### 6.2 Scoped 样式穿透规则
+
+Vue SFC 的 `<style scoped>` 无法直接影响子组件内部元素，必须使用 `:deep()` 穿透：
+
+```vue
+<style scoped>
+/* ✅ 正确：使用 :deep() 穿透 Ant Design 组件 */
+:deep(.ant-card-body) {
+  color: var(--color-text);
+}
+
+:deep(.ant-input) {
+  background: var(--color-bg);
+  border-color: var(--color-border);
+  color: var(--color-text);
+}
+
+:deep(.ant-input::placeholder) {
+  color: var(--color-text-tertiary);
+}
+
+/* ❌ 错误：scoped 样式无法生效 */
+.ant-card-body {
+  color: var(--color-text);  /* 无效！ */
+}
+</style>
+```
+
+#### 6.3 暗色模式必须覆盖的属性
+
+每个页面/组件必须为以下元素设置 CSS 变量：
+
+| 元素 | 必须覆盖的属性 | 使用的 Token |
+|------|--------------|-------------|
+| 页面背景 | `background` | `var(--color-bg)` 或渐变 |
+| 卡片容器 | `background`, `border-color`, `color` | `var(--color-bg-elevated)`, `var(--color-border)`, `var(--color-text)` |
+| 输入框 | `background`, `border-color`, `color` | `var(--color-bg)`, `var(--color-border)`, `var(--color-text)` |
+| 占位符文本 | `color` | `var(--color-text-tertiary)` |
+| 图标前缀 | `color` | `var(--color-text-tertiary)` |
+| 标签文本 | `color` | `var(--color-text-secondary)` |
+| 主文本 | `color` | `var(--color-text)` |
+| 次要文本 | `color` | `var(--color-text-secondary)` |
+| 分隔符文本 | `color` | `var(--color-text-tertiary)` |
+
+#### 6.4 暗色模式组件模板
+
+```vue
+<style scoped>
+/* 页面容器 */
+.page {
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+/* 卡片 */
+.card {
+  background: var(--color-bg-elevated);
+  border-color: var(--color-border);
+  color: var(--color-text);
+}
+
+/* 穿透 Ant Design 组件 */
+:deep(.ant-card-body) {
+  color: var(--color-text);
+}
+
+:deep(.ant-tabs-tab) {
+  color: var(--color-text-secondary);
+}
+
+:deep(.ant-tabs-tab-active .ant-tabs-tab-btn) {
+  color: var(--color-primary);
+}
+
+:deep(.ant-form-item-label > label) {
+  color: var(--color-text-secondary);
+}
+
+:deep(.ant-input),
+:deep(.ant-input-affix-wrapper) {
+  background: var(--color-bg);
+  border-color: var(--color-border);
+  color: var(--color-text);
+}
+
+:deep(.ant-input::placeholder) {
+  color: var(--color-text-tertiary);
+}
+
+:deep(.ant-input-prefix) {
+  color: var(--color-text-tertiary);
+}
+
+:deep(.ant-divider-inner-text) {
+  color: var(--color-text-tertiary);
+}
+</style>
+```
+
+#### 6.5 独立页面工具栏规范
+
+登录、注册等独立页面必须提供右上角工具栏，包含主题切换和语言切换按钮：
+
+```vue
+<script setup lang="ts">
+import { useSettingsStore } from '@/stores/settings'
+import { Sun, Moon, Monitor } from 'lucide-vue-next'
+
+const settingsStore = useSettingsStore()
+const themeIcons = { light: Sun, dark: Moon, system: Monitor }
+
+function cycleTheme() {
+  const order: Array<'light' | 'dark' | 'system'> = ['light', 'dark', 'system']
+  const idx = order.indexOf(settingsStore.theme)
+  settingsStore.setTheme(order[(idx + 1) % 3])
+}
+
+function toggleLanguage() {
+  settingsStore.setLanguage(settingsStore.language === 'zh-CN' ? 'en' : 'zh-CN')
+}
+</script>
+
+<template>
+  <div class="page">
+    <!-- 右上角工具栏 -->
+    <div class="toolbar">
+      <button class="toolbar-btn" @click="cycleTheme">
+        <component :is="themeIcons[settingsStore.theme]" :size="18" />
+      </button>
+      <button class="toolbar-btn lang-btn" @click="toggleLanguage">
+        {{ settingsStore.language === 'zh-CN' ? '中' : 'En' }}
+      </button>
+    </div>
+    <!-- 页面内容 -->
+  </div>
+</template>
+
+<style scoped>
+.toolbar {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: flex;
+  gap: 8px;
+}
+
+.toolbar-btn {
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid var(--color-border);
+  background: var(--color-bg-elevated);
+  cursor: pointer;
+  color: var(--color-text-secondary);
+  transition: all 0.2s ease;
+  padding: 0;
+}
+
+.toolbar-btn:hover {
+  background: var(--color-primary-bg);
+  color: var(--color-primary);
+  border-color: var(--color-primary);
+  transform: rotate(30deg);
+}
+
+.toolbar-btn.lang-btn {
+  font-size: 13px;
+  font-weight: 700;
+  font-family: var(--font-handwrite);
+  letter-spacing: -0.5px;
+}
+
+.toolbar-btn.lang-btn:hover {
+  transform: scale(1.1);
+}
+</style>
+```
+
+#### 6.6 暗色模式检查清单
+
+开发新页面/组件时必须检查：
+
+- [ ] 页面根元素设置 `color: var(--color-text)`
+- [ ] 卡片设置 `background: var(--color-bg-elevated)`
+- [ ] 输入框设置 `background: var(--color-bg)` 和 `color: var(--color-text)`
+- [ ] 占位符使用 `:deep(.ant-input::placeholder)` 设置 `color: var(--color-text-tertiary)`
+- [ ] 图标前缀使用 `:deep(.ant-input-prefix)` 设置 `color: var(--color-text-tertiary)`
+- [ ] 标签文本使用 `:deep(.ant-form-item-label > label)` 设置 `color: var(--color-text-secondary)`
+- [ ] 独立页面包含右上角主题/语言切换工具栏
+- [ ] 无硬编码颜色值（如 `#2d3436`、`white`）
+
 ## 组件模板
 
 ### 卡片组件模板
@@ -506,6 +707,17 @@ message.error('遇到了一点小问题')
 - [ ] 点击反馈使用 `scale(0.97)`
 - [ ] 过渡动画使用正确 token
 
+### 暗色模式检查
+
+- [ ] 页面根元素设置 `color: var(--color-text)`
+- [ ] 卡片设置 `background: var(--color-bg-elevated)` + `border-color` + `color`
+- [ ] 输入框使用 `:deep()` 穿透设置 `background`、`border-color`、`color`
+- [ ] 占位符使用 `:deep(.ant-input::placeholder)` 设置颜色
+- [ ] 图标前缀使用 `:deep(.ant-input-prefix)` 设置颜色
+- [ ] 标签文本使用 `:deep(.ant-form-item-label > label)` 设置颜色
+- [ ] 独立页面包含右上角主题/语言切换工具栏
+- [ ] 所有颜色值使用 CSS 变量，无硬编码
+
 ### 样式审查检查
 
 - [ ] 无硬编码颜色值
@@ -523,3 +735,6 @@ message.error('遇到了一点小问题')
 - ❌ 禁止使用内联样式定义动画
 - ❌ 禁止在移动端隐藏关键操作
 - ❌ 禁止小型按钮不设 `min-height: auto !important`（全局 44px 会导致拉伸）
+- ❌ 禁止 scoped 样式直接设置子组件样式（必须使用 `:deep()`）
+- ❌ 禁止输入框不设置暗色模式背景色（会导致暗色下文本不可见）
+- ❌ 禁止独立页面不提供主题/语言切换入口
