@@ -114,14 +114,14 @@ async def _logged_call(
     *,
     name: str,
     scope: str,
-    kwargs: dict[str, Any],
+    call_args: dict[str, Any],
     body: Callable[[User], Awaitable[Any]],
 ) -> Any:
     """Common wrapper for all tools — scope check + timing + audit logging."""
     user = get_mcp_user_from_context(ctx)
     require_mcp_scope(ctx, scope)
     meta = get_mcp_call_meta_from_context(ctx)
-    summary = _summarize_args(kwargs)
+    summary = _summarize_args(call_args)
     start = time.perf_counter()
     err: BaseException | None = None
     try:
@@ -156,13 +156,9 @@ async def _logged_call(
 @mcp.tool()
 async def list_pets(ctx: Context) -> str:
     """List all pets for the authenticated user. Returns pet id, name, type, species."""
-    return await _logged_call(
-        ctx,
-        name="list_pets",
-        scope=SCOPE_MCP_READ,
-        kwargs={},
-        body=lambda user: asyncio.to_thread(read_tools.list_pets, user.id),
-    )
+    user = get_mcp_user_from_context(ctx)
+    require_mcp_scope(ctx, SCOPE_MCP_READ)
+    return await asyncio.to_thread(read_tools.list_pets, user.id)
 
 
 @mcp.tool()
@@ -172,7 +168,7 @@ async def get_pet(ctx: Context, pet_id: str) -> str:
         ctx,
         name="get_pet",
         scope=SCOPE_MCP_READ,
-        kwargs={"pet_id": pet_id},
+        call_args={"pet_id": pet_id},
         body=lambda user: asyncio.to_thread(read_tools.get_pet, pet_id, user.id),
     )
 
@@ -188,7 +184,7 @@ async def list_weights(
         ctx,
         name="list_weights",
         scope=SCOPE_MCP_READ,
-        kwargs={"pet_id": pet_id, "limit": limit},
+        call_args={"pet_id": pet_id, "limit": limit},
         body=lambda user: asyncio.to_thread(
             read_tools.list_weights, user.id, pet_id, limit
         ),
@@ -206,7 +202,7 @@ async def list_expenses(
         ctx,
         name="list_expenses",
         scope=SCOPE_MCP_READ,
-        kwargs={"pet_id": pet_id, "limit": limit},
+        call_args={"pet_id": pet_id, "limit": limit},
         body=lambda user: asyncio.to_thread(
             read_tools.list_expenses, user.id, pet_id, limit
         ),
@@ -224,7 +220,7 @@ async def list_events(
         ctx,
         name="list_events",
         scope=SCOPE_MCP_READ,
-        kwargs={"pet_id": pet_id, "limit": limit},
+        call_args={"pet_id": pet_id, "limit": limit},
         body=lambda user: asyncio.to_thread(
             read_tools.list_events, user.id, pet_id, limit
         ),
@@ -242,7 +238,7 @@ async def list_photos(
         ctx,
         name="list_photos",
         scope=SCOPE_MCP_READ,
-        kwargs={"pet_id": pet_id, "limit": limit},
+        call_args={"pet_id": pet_id, "limit": limit},
         body=lambda user: asyncio.to_thread(
             read_tools.list_photos, user.id, pet_id, limit
         ),
@@ -256,7 +252,7 @@ async def get_pet_stats(ctx: Context, pet_id: str) -> str:
         ctx,
         name="get_pet_stats",
         scope=SCOPE_MCP_READ,
-        kwargs={"pet_id": pet_id},
+        call_args={"pet_id": pet_id},
         body=lambda user: asyncio.to_thread(read_tools.get_pet_stats, pet_id, user.id),
     )
 
@@ -268,7 +264,7 @@ async def search(ctx: Context, q: str, limit: int = 20) -> str:
         ctx,
         name="search",
         scope=SCOPE_MCP_READ,
-        kwargs={"q": q, "limit": limit},
+        call_args={"q": q, "limit": limit},
         body=lambda user: asyncio.to_thread(read_tools.search, user.id, q, limit),
     )
 
@@ -287,12 +283,12 @@ async def create_weight(
     note: str | None = None,
 ) -> str:
     """Record a weight measurement for a pet."""
-    kwargs = {"pet_id": pet_id, "weight": weight, "date": date, "note": note}
+    call_kwargs = {"pet_id": pet_id, "weight": weight, "date": date, "note": note}
     return await _logged_call(
         ctx,
         name="create_weight",
         scope=SCOPE_MCP_WRITE,
-        kwargs=kwargs,
+        call_args=call_kwargs,
         body=lambda user: asyncio.to_thread(
             write_tools.create_weight, user.id, pet_id, weight, date, note
         ),
@@ -309,7 +305,7 @@ async def create_expense(
     note: str | None = None,
 ) -> str:
     """Record an expense for a pet."""
-    kwargs = {
+    call_kwargs = {
         "pet_id": pet_id,
         "amount": amount,
         "category": category,
@@ -320,7 +316,7 @@ async def create_expense(
         ctx,
         name="create_expense",
         scope=SCOPE_MCP_WRITE,
-        kwargs=kwargs,
+        call_args=call_kwargs,
         body=lambda user: asyncio.to_thread(
             write_tools.create_expense, user.id, pet_id, amount, category, date, note
         ),
@@ -337,7 +333,7 @@ async def create_event(
     note: str | None = None,
 ) -> str:
     """Record an event for a pet (vaccination, checkup, etc)."""
-    kwargs = {
+    call_kwargs = {
         "pet_id": pet_id,
         "event_type": event_type,
         "description": description,
@@ -348,7 +344,7 @@ async def create_event(
         ctx,
         name="create_event",
         scope=SCOPE_MCP_WRITE,
-        kwargs=kwargs,
+        call_args=call_kwargs,
         body=lambda user: asyncio.to_thread(
             write_tools.create_event,
             user.id,
@@ -366,12 +362,12 @@ async def create_photo(
     ctx: Context, pet_id: str, url: str, caption: str | None = None
 ) -> str:
     """Add a photo record for a pet."""
-    kwargs = {"pet_id": pet_id, "url": url, "caption": caption}
+    call_kwargs = {"pet_id": pet_id, "url": url, "caption": caption}
     return await _logged_call(
         ctx,
         name="create_photo",
         scope=SCOPE_MCP_WRITE,
-        kwargs=kwargs,
+        call_args=call_kwargs,
         body=lambda user: asyncio.to_thread(
             write_tools.create_photo, user.id, pet_id, url, caption
         ),
@@ -383,12 +379,16 @@ async def update_record(
     ctx: Context, record_type: str, record_id: str, updates: str
 ) -> str:
     """Update an existing record. record_type: weight/expense/event/photo. updates: JSON string of fields to update."""
-    kwargs = {"record_type": record_type, "record_id": record_id, "updates": updates}
+    call_kwargs = {
+        "record_type": record_type,
+        "record_id": record_id,
+        "updates": updates,
+    }
     return await _logged_call(
         ctx,
         name="update_record",
         scope=SCOPE_MCP_WRITE,
-        kwargs=kwargs,
+        call_args=call_kwargs,
         body=lambda user: asyncio.to_thread(
             write_tools.update_record, user.id, record_type, record_id, updates
         ),
@@ -398,12 +398,12 @@ async def update_record(
 @mcp.tool()
 async def delete_record(ctx: Context, record_type: str, record_id: str) -> str:
     """Delete a record. record_type: weight/expense/event/photo."""
-    kwargs = {"record_type": record_type, "record_id": record_id}
+    call_kwargs = {"record_type": record_type, "record_id": record_id}
     return await _logged_call(
         ctx,
         name="delete_record",
         scope=SCOPE_MCP_WRITE,
-        kwargs=kwargs,
+        call_args=call_kwargs,
         body=lambda user: asyncio.to_thread(
             write_tools.delete_record, user.id, record_type, record_id
         ),
@@ -414,12 +414,12 @@ async def delete_record(ctx: Context, record_type: str, record_id: str) -> str:
 async def parse_and_create(ctx: Context, text: str) -> str:
     """Parse natural language text and create appropriate records.
     Examples: 'Luna weight 4.5kg', 'bought cat food 120 yuan', 'vet visit tomorrow'"""
-    kwargs = {"text": text}
+    call_kwargs = {"text": text}
     return await _logged_call(
         ctx,
         name="parse_and_create",
         scope=SCOPE_MCP_WRITE,
-        kwargs=kwargs,
+        call_args=call_kwargs,
         body=lambda user: asyncio.to_thread(
             write_tools.parse_and_create, user.id, text
         ),
