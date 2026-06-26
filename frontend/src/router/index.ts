@@ -18,6 +18,7 @@ const routes = [
       { path: 'insights', name: 'Insights', component: () => import('@/views/InsightsView.vue'), meta: { titleKey: 'nav.insights' } },
       { path: 'photos', name: 'Photos', component: () => import('@/views/PhotosView.vue'), meta: { titleKey: 'nav.photos' } },
       { path: 'settings', name: 'Settings', component: () => import('@/views/SettingsView.vue'), meta: { titleKey: 'nav.settings' } },
+      { path: 'settings/developer', name: 'DeveloperSettings', component: () => import('@/views/DeveloperSettingsView.vue'), meta: { titleKey: 'nav.developer' } },
     ]
   },
 ]

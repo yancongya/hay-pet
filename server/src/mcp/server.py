@@ -74,12 +74,14 @@ def _write_call_log(
     *,
     user_id: str,
     pat_id: str | None,
+    pat_prefix: str | None,
     pat_name: str | None,
     tool_name: str,
     status: str,
     args_summary: str | None,
     duration_ms: int,
     client_ip: str | None,
+    error_message: str | None = None,
 ) -> None:
     """Write MCP call log to database."""
     try:
@@ -88,9 +90,12 @@ def _write_call_log(
                 MCPCallLog(
                     user_id=user_id,
                     pat_id=pat_id,
+                    pat_prefix=pat_prefix,
+                    pat_name=pat_name,
                     tool_name=tool_name,
-                    arguments=args_summary,
+                    args_summary=args_summary,
                     status=status,
+                    error_message=error_message,
                     duration_ms=duration_ms,
                     client_ip=client_ip,
                 )
@@ -122,9 +127,10 @@ def _register_read_tool(tool_func, tool_name: str):
             _write_call_log(
                 user_id=user.id,
                 pat_id=meta.get("pat_id"),
+                pat_prefix=meta.get("pat_prefix"),
                 pat_name=meta.get("pat_name"),
                 tool_name=tool_name,
-                status="success",
+                status="ok",
                 args_summary=_summarize_args(kwargs),
                 duration_ms=duration,
                 client_ip=meta.get("client_ip"),
@@ -135,12 +141,14 @@ def _register_read_tool(tool_func, tool_name: str):
             _write_call_log(
                 user_id=user.id,
                 pat_id=meta.get("pat_id"),
+                pat_prefix=meta.get("pat_prefix"),
                 pat_name=meta.get("pat_name"),
                 tool_name=tool_name,
                 status="error",
                 args_summary=_summarize_args(kwargs),
                 duration_ms=duration,
                 client_ip=meta.get("client_ip"),
+                error_message=str(e)[:200],
             )
             raise
 
@@ -164,9 +172,10 @@ def _register_write_tool(tool_func, tool_name: str):
             _write_call_log(
                 user_id=user.id,
                 pat_id=meta.get("pat_id"),
+                pat_prefix=meta.get("pat_prefix"),
                 pat_name=meta.get("pat_name"),
                 tool_name=tool_name,
-                status="success",
+                status="ok",
                 args_summary=_summarize_args(kwargs),
                 duration_ms=duration,
                 client_ip=meta.get("client_ip"),
@@ -177,12 +186,14 @@ def _register_write_tool(tool_func, tool_name: str):
             _write_call_log(
                 user_id=user.id,
                 pat_id=meta.get("pat_id"),
+                pat_prefix=meta.get("pat_prefix"),
                 pat_name=meta.get("pat_name"),
                 tool_name=tool_name,
                 status="error",
                 args_summary=_summarize_args(kwargs),
                 duration_ms=duration,
                 client_ip=meta.get("client_ip"),
+                error_message=str(e)[:200],
             )
             raise
 
