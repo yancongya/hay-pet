@@ -1,155 +1,178 @@
-export interface BreedStandard {
-  breed: string
-  species: 'cat' | 'dog'
-  idealWeightRange: { min: number; max: number; unit: string }
-  lifeStages: {
-    kitten: { months: number; label: string }
-    adult: { months: number; label: string }
-    senior: { months: number; label: string }
+/**
+ * 通用宠物健康评估算法
+ * 不依赖固定品种数据，基于统计学方法评估健康状态
+ * 使用自身历史基线 + 趋势分析
+ */
+
+export interface HealthAssessment {
+  status: 'underweight' | 'normal' | 'overweight' | 'unknown'
+  score: number  // 0-100
+  trend: 'gaining' | 'losing' | 'stable'
+  trendRate: number  // 变化率 %
+  stability: 'stable' | 'moderate' | 'volatile'
+  cv: number  // 变异系数 %
+  recommendation: string
+}
+
+export interface WeightRecord {
+  weight: number
+  date: string
+  unit?: string
+}
+
+/**
+ * 基于历史数据评估体重健康状态
+ * 使用自身历史基线 + 统计偏差，而非固定品种标准
+ */
+export function assessWeightHealth(records: WeightRecord[]): HealthAssessment {
+  if (records.length < 2) {
+    return {
+      status: 'unknown',
+      score: 50,
+      trend: 'stable',
+      trendRate: 0,
+      stability: 'stable',
+      cv: 0,
+      recommendation: '需要更多数据才能评估',
+    }
   }
-  commonHealthIssues: string[]
-  dietTips: string[]
-  exerciseNeeds: 'low' | 'medium' | 'high'
+
+  // 按日期排序
+  const sorted = [...records].sort((a, b) => a.date.localeCompare(b.date))
+  const weights = sorted.map(r => r.weight)
+
+  // 基础统计
+  const mean = weights.reduce((a, b) => a + b, 0) / weights.length
+  const stdDev = Math.sqrt(weights.reduce((acc, w) => acc + Math.pow(w - mean, 2), 0) / weights.length)
+  const cv = (stdDev / mean) * 100
+
+  // 趋势分析（线性回归）
+  const n = weights.length
+  const xMean = (n - 1) / 2
+  const yMean = mean
+
+  let numerator = 0
+  let denominator = 0
+  for (let i = 0; i < n; i++) {
+    numerator += (i - xMean) * (weights[i] - yMean)
+    denominator += (i - xMean) * (i - xMean)
+  }
+  const slope = denominator !== 0 ? numerator / denominator : 0
+
+  // 变化率（相对于均值）
+  const trendRate = (slope / mean) * 100
+
+  // 趋势判定
+  let trend: 'gaining' | 'losing' | 'stable'
+  if (Math.abs(trendRate) < 0.5) {
+    trend = 'stable'
+  } else if (trendRate > 0) {
+    trend = 'gaining'
+  } else {
+    trend = 'losing'
+  }
+
+  // 稳定性判定
+  let stability: 'stable' | 'moderate' | 'volatile'
+  if (cv < 3) {
+    stability = 'stable'
+  } else if (cv < 8) {
+    stability = 'moderate'
+  } else {
+    stability = 'volatile'
+  }
+
+  // 健康评分（基于稳定性 + 趋势）
+  let score = 80
+
+  // 稳定性加分/减分
+  if (stability === 'stable') score += 10
+  else if (stability === 'volatile') score -= 20
+
+  // 趋势加分/减分
+  if (trend === 'stable') score += 10
+  else if (Math.abs(trendRate) > 2) score -= 15
+
+  // 短期波动（最近3次）
+  if (weights.length >= 3) {
+    const recent = weights.slice(-3)
+    const recentChange = Math.abs((recent[2] - recent[0]) / recent[0]) * 100
+    if (recentChange > 10) score -= 10
+  }
+
+  score = Math.max(0, Math.min(100, score))
+
+  // 状态判定
+  let status: 'underweight' | 'normal' | 'overweight' | 'unknown'
+  if (trend === 'gaining' && trendRate > 2) {
+    status = 'overweight'
+  } else if (trend === 'losing' && trendRate < -2) {
+    status = 'underweight'
+  } else {
+    status = 'normal'
+  }
+
+  // 建议
+  const recommendation = generateRecommendation(status, trend, stability, trendRate)
+
+  return {
+    status,
+    score,
+    trend,
+    trendRate,
+    stability,
+    cv,
+    recommendation,
+  }
 }
 
-export const BREED_STANDARDS: Record<string, BreedStandard> = {
-  golden_retriever: {
-    breed: '金毛寻回犬',
-    species: 'dog',
-    idealWeightRange: { min: 25, max: 34, unit: 'kg' },
-    lifeStages: {
-      kitten: { months: 12, label: '幼犬' },
-      adult: { months: 84, label: '成犬' },
-      senior: { months: 84, label: '老年犬' },
-    },
-    commonHealthIssues: ['髋关节发育不良', '心脏病', '皮肤病', '甲状腺功能减退'],
-    dietTips: ['高蛋白饮食', '补充关节保健品', '控制热量预防肥胖'],
-    exerciseNeeds: 'high',
-  },
-  labrador: {
-    breed: '拉布拉多',
-    species: 'dog',
-    idealWeightRange: { min: 25, max: 36, unit: 'kg' },
-    lifeStages: {
-      kitten: { months: 12, label: '幼犬' },
-      adult: { months: 96, label: '成犬' },
-      senior: { months: 96, label: '老年犬' },
-    },
-    commonHealthIssues: ['髋关节发育不良', '肘关节发育不良', '肥胖', '进行性视网膜萎缩'],
-    dietTips: ['控制食量', '高蛋白低脂', '定时定量喂食'],
-    exerciseNeeds: 'high',
-  },
-  corgi: {
-    breed: '柯基',
-    species: 'dog',
-    idealWeightRange: { min: 10, max: 14, unit: 'kg' },
-    lifeStages: {
-      kitten: { months: 12, label: '幼犬' },
-      adult: { months: 84, label: '成犬' },
-      senior: { months: 84, label: '老年犬' },
-    },
-    commonHealthIssues: ['椎间盘疾病', '髋关节发育不良', '进行性视网膜萎缩'],
-    dietTips: ['控制体重', '避免跳跃', '补充关节营养'],
-    exerciseNeeds: 'medium',
-  },
-  border_collie: {
-    breed: '边牧',
-    species: 'dog',
-    idealWeightRange: { min: 14, max: 20, unit: 'kg' },
-    lifeStages: {
-      kitten: { months: 12, label: '幼犬' },
-      adult: { months: 96, label: '成犬' },
-      senior: { months: 96, label: '老年犬' },
-    },
-    commonHealthIssues: ['髋关节发育不良', '癫痫', '进行性视网膜萎缩'],
-    dietTips: ['高能量饮食', '补充脑力营养', '定时运动后喂食'],
-    exerciseNeeds: 'high',
-  },
-  poodle: {
-    breed: '贵宾犬',
-    species: 'dog',
-    idealWeightRange: { min: 4, max: 8, unit: 'kg' },
-    lifeStages: {
-      kitten: { months: 12, label: '幼犬' },
-      adult: { months: 96, label: '成犬' },
-      senior: { months: 96, label: '老年犬' },
-    },
-    commonHealthIssues: ['膝关节脱位', '进行性视网膜萎缩', '癫痫'],
-    dietTips: ['小型犬专用粮', '注意牙齿护理', '控制零食'],
-    exerciseNeeds: 'medium',
-  },
-  bichon: {
-    breed: '比熊',
-    species: 'dog',
-    idealWeightRange: { min: 3, max: 6, unit: 'kg' },
-    lifeStages: {
-      kitten: { months: 12, label: '幼犬' },
-      adult: { months: 96, label: '成犬' },
-      senior: { months: 96, label: '老年犬' },
-    },
-    commonHealthIssues: ['膝关节脱位', '泪痕', '皮肤过敏'],
-    dietTips: ['低盐饮食', '补充美毛营养', '定期美容'],
-    exerciseNeeds: 'low',
-  },
-  british_shorthair: {
-    breed: '英国短毛猫',
-    species: 'cat',
-    idealWeightRange: { min: 3.5, max: 6, unit: 'kg' },
-    lifeStages: {
-      kitten: { months: 12, label: '幼猫' },
-      adult: { months: 84, label: '成猫' },
-      senior: { months: 84, label: '老年猫' },
-    },
-    commonHealthIssues: ['心肌病', '多囊肾', '肥胖'],
-    dietTips: ['控制食量', '高蛋白低碳水', '多喝水'],
-    exerciseNeeds: 'low',
-  },
-  american_shorthair: {
-    breed: '美国短毛猫',
-    species: 'cat',
-    idealWeightRange: { min: 3.5, max: 6, unit: 'kg' },
-    lifeStages: {
-      kitten: { months: 12, label: '幼猫' },
-      adult: { months: 96, label: '成猫' },
-      senior: { months: 96, label: '老年猫' },
-    },
-    commonHealthIssues: ['心肌病', '尿路疾病', '肥胖'],
-    dietTips: ['定时定量', '湿粮为主', '控制零食'],
-    exerciseNeeds: 'medium',
-  },
-  ragdoll: {
-    breed: '布偶猫',
-    species: 'cat',
-    idealWeightRange: { min: 4.5, max: 9, unit: 'kg' },
-    lifeStages: {
-      kitten: { months: 12, label: '幼猫' },
-      adult: { months: 84, label: '成猫' },
-      senior: { months: 84, label: '老年猫' },
-    },
-    commonHealthIssues: ['心肌病', '多囊肾', '尿路疾病'],
-    dietTips: ['高蛋白饮食', '补充牛磺酸', '多喝水'],
-    exerciseNeeds: 'low',
-  },
+function generateRecommendation(
+  status: string,
+  trend: string,
+  stability: string,
+  trendRate: number
+): string {
+  if (status === 'overweight') {
+    return '体重增长偏快，建议适当控制饮食，增加运动量'
+  }
+  if (status === 'underweight') {
+    return '体重下降明显，建议检查饮食是否充足，必要时就医'
+  }
+  if (stability === 'volatile') {
+    return '体重波动较大，建议保持规律的喂食习惯'
+  }
+  if (trend === 'stable') {
+    return '体重保持稳定，继续保持良好的喂养习惯'
+  }
+  return '整体状况良好，建议定期记录体重'
 }
 
-export function getBreedStandard(breed: string): BreedStandard | null {
-  const key = breed.toLowerCase().replace(/\s+/g, '_')
-  return BREED_STANDARDS[key] || null
-}
+/**
+ * 计算安全体重范围（基于自身历史数据）
+ * 使用 mean ± 1.5 * stdDev
+ */
+export function calculateSafetyRange(records: WeightRecord[]): {
+  min: number
+  max: number
+  current: number
+  isWithinRange: boolean
+} | null {
+  if (records.length < 5) return null
 
-export function getLifeStage(pet: { birth_date?: string; type: string }): string {
-  if (!pet.birth_date) return 'unknown'
-  const birth = new Date(pet.birth_date)
-  const now = new Date()
-  const months = (now.getFullYear() - birth.getFullYear()) * 12 + (now.getMonth() - birth.getMonth())
-  
-  if (months < 12) return 'kitten'
-  if (months < 84) return 'adult'
-  return 'senior'
-}
+  const sorted = [...records].sort((a, b) => a.date.localeCompare(b.date))
+  const weights = sorted.map(r => r.weight)
 
-export function getIdealWeightRange(breed: string): { min: number; max: number } | null {
-  const standard = getBreedStandard(breed)
-  if (!standard) return null
-  return { min: standard.idealWeightRange.min, max: standard.idealWeightRange.max }
+  const mean = weights.reduce((a, b) => a + b, 0) / weights.length
+  const stdDev = Math.sqrt(weights.reduce((acc, w) => acc + Math.pow(w - mean, 2), 0) / weights.length)
+
+  const min = mean - 1.5 * stdDev
+  const max = mean + 1.5 * stdDev
+  const current = weights[weights.length - 1]
+
+  return {
+    min: Math.max(0, min),
+    max,
+    current,
+    isWithinRange: current >= min && current <= max,
+  }
 }
