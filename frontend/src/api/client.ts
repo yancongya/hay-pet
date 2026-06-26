@@ -17,16 +17,21 @@ const client = axios.create({
   },
 })
 
+// 不需要认证的白名单路径
+const AUTH_WHITELIST = ['/auth/login', '/auth/register', '/auth/refresh']
+
 // 请求拦截器：自动附加 token
 client.interceptors.request.use(
   (config) => {
-    // Demo 模式下跳过 API 调用
-    if (isDemoMode()) {
+    // 白名单路径跳过 demo 模式检查
+    const isAuthRequest = AUTH_WHITELIST.some(path => config.url?.includes(path))
+    
+    if (!isAuthRequest && isDemoMode()) {
       return Promise.reject(new Error('DEMO_MODE_SKIP'))
     }
 
     const token = localStorage.getItem('access_token')
-    if (token) {
+    if (token && token !== 'demo-token') {
       config.headers.Authorization = `Bearer ${token}`
     }
     return config

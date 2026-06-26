@@ -3,12 +3,27 @@ import { ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { useSettingsStore } from '@/stores/settings'
 import { message } from 'ant-design-vue'
 import { UserOutlined, LockOutlined, MailOutlined, EyeOutlined } from '@ant-design/icons-vue'
+import { Sun, Moon, Monitor } from 'lucide-vue-next'
 
 const { t } = useI18n()
 const router = useRouter()
 const authStore = useAuthStore()
+const settingsStore = useSettingsStore()
+
+const themeIcons = { light: Sun, dark: Moon, system: Monitor }
+
+function cycleTheme() {
+  const order: Array<'light' | 'dark' | 'system'> = ['light', 'dark', 'system']
+  const idx = order.indexOf(settingsStore.theme)
+  settingsStore.setTheme(order[(idx + 1) % 3])
+}
+
+function toggleLanguage() {
+  settingsStore.setLanguage(settingsStore.language === 'zh-CN' ? 'en' : 'zh-CN')
+}
 const activeTab = ref('login')
 const isLogin = computed(() => activeTab.value === 'login')
 const form = ref({ email: '', password: '', confirmPassword: '', displayName: '' })
@@ -41,6 +56,16 @@ function handleGuestLogin() {
 
 <template>
   <div class="login-page">
+    <!-- 右上角：主题切换 + 语言切换 -->
+    <div class="login-toolbar">
+      <button class="toolbar-btn" @click="cycleTheme" :title="t('settings.theme.' + settingsStore.theme)">
+        <component :is="themeIcons[settingsStore.theme]" :size="18" />
+      </button>
+      <button class="toolbar-btn lang-btn" @click="toggleLanguage" :title="t('settings.section.language')">
+        {{ settingsStore.language === 'zh-CN' ? '中' : 'En' }}
+      </button>
+    </div>
+
     <div class="login-container">
       <div class="login-header">
         <span class="logo">🐾</span>
@@ -97,11 +122,110 @@ function handleGuestLogin() {
   align-items: center;
   justify-content: center;
   background: linear-gradient(135deg, var(--color-primary-bg) 0%, var(--color-warning-bg) 50%, var(--color-primary-border) 100%);
+  color: var(--color-text);
+  position: relative;
 }
+
+.login-toolbar {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: flex;
+  gap: 8px;
+}
+
+.toolbar-btn {
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid var(--color-border);
+  background: var(--color-bg-elevated);
+  cursor: pointer;
+  color: var(--color-text-secondary);
+  transition: all 0.2s ease;
+  padding: 0;
+}
+
+.toolbar-btn:hover {
+  background: var(--color-primary-bg);
+  color: var(--color-primary);
+  border-color: var(--color-primary);
+  transform: rotate(30deg);
+}
+
+.toolbar-btn.lang-btn {
+  font-size: 13px;
+  font-weight: 700;
+  font-family: var(--font-handwrite);
+  letter-spacing: -0.5px;
+}
+
+.toolbar-btn.lang-btn:hover {
+  transform: scale(1.1);
+}
+
 .login-container { width: 100%; max-width: 400px; padding: 20px; }
 .login-header { text-align: center; margin-bottom: 32px; }
 .logo { font-size: 48px; display: block; margin-bottom: 16px; }
 .login-header h1 { font-size: 28px; font-weight: 700; color: var(--color-text); margin: 0 0 8px 0; }
 .login-header p { font-size: 14px; color: var(--color-text-secondary); margin: 0; }
-.login-card { border-radius: 16px; box-shadow: var(--shadow-card); }
+.login-card {
+  border-radius: 16px;
+  box-shadow: var(--shadow-card);
+  background: var(--color-bg-elevated);
+  border-color: var(--color-border);
+  color: var(--color-text);
+}
+
+:deep(.ant-card-body) {
+  color: var(--color-text);
+}
+
+:deep(.ant-tabs-tab) {
+  color: var(--color-text-secondary);
+}
+
+:deep(.ant-tabs-tab-active .ant-tabs-tab-btn) {
+  color: var(--color-primary);
+}
+
+:deep(.ant-divider-inner-text) {
+  color: var(--color-text-tertiary);
+}
+
+:deep(.ant-form-item-label > label) {
+  color: var(--color-text-secondary);
+}
+
+:deep(.ant-input),
+:deep(.ant-input-affix-wrapper) {
+  background: var(--color-bg);
+  border-color: var(--color-border);
+  color: var(--color-text);
+}
+
+:deep(.ant-input::placeholder) {
+  color: var(--color-text-tertiary);
+}
+
+:deep(.ant-input-prefix) {
+  color: var(--color-text-tertiary);
+}
+
+@media (max-width: 768px) {
+  .login-toolbar {
+    top: 12px;
+    right: 12px;
+  }
+  
+  .toolbar-btn {
+    width: 34px;
+    height: 34px;
+    min-height: 34px;
+  }
+}
 </style>
