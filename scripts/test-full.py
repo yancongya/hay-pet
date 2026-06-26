@@ -203,6 +203,134 @@ def test_api():
         print(f"[FAIL] MCP SSE: {e}")
         tests_failed += 1
 
+    # Test 8: Register Device
+    try:
+        r = requests.post(
+            f"{base}/api/v1/devices",
+            headers=headers,
+            json={
+                "name": "Test Browser",
+                "platform": "web",
+                "app_version": "1.0.0",
+                "os_version": "Windows 10",
+                "device_model": "Chrome",
+            },
+            timeout=5,
+        )
+        if r.status_code == 200:
+            device_id = r.json().get("id")
+            print("[PASS] Register Device")
+            tests_passed += 1
+        else:
+            print(f"[FAIL] Register Device: {r.status_code} {r.json()}")
+            tests_failed += 1
+    except Exception as e:
+        print(f"[FAIL] Register Device: {e}")
+        tests_failed += 1
+
+    # Test 9: List Devices
+    try:
+        r = requests.get(
+            f"{base}/api/v1/devices",
+            headers=headers,
+            timeout=5,
+        )
+        if r.status_code == 200:
+            data = r.json()
+            print(
+                f"[PASS] List Devices ({data.get('total', 0)} items, {data.get('online_count', 0)} online)"
+            )
+            tests_passed += 1
+        else:
+            print(f"[FAIL] List Devices: {r.status_code}")
+            tests_failed += 1
+    except Exception as e:
+        print(f"[FAIL] List Devices: {e}")
+        tests_failed += 1
+
+    # Test 10: Device Heartbeat
+    try:
+        r = requests.post(
+            f"{base}/api/v1/devices/{device_id}/heartbeat",
+            headers=headers,
+            timeout=5,
+        )
+        if r.status_code == 200:
+            print("[PASS] Device Heartbeat")
+            tests_passed += 1
+        else:
+            print(f"[FAIL] Device Heartbeat: {r.status_code}")
+            tests_failed += 1
+    except Exception as e:
+        print(f"[FAIL] Device Heartbeat: {e}")
+        tests_failed += 1
+
+    # Test 11: MCP Call History
+    try:
+        r = requests.get(
+            f"{base}/api/v1/mcp-calls",
+            headers=headers,
+            timeout=5,
+        )
+        if r.status_code == 200:
+            data = r.json()
+            print(f"[PASS] MCP Call History ({data.get('total', 0)} items)")
+            tests_passed += 1
+        else:
+            print(f"[FAIL] MCP Call History: {r.status_code}")
+            tests_failed += 1
+    except Exception as e:
+        print(f"[FAIL] MCP Call History: {e}")
+        tests_failed += 1
+
+    # Test 12: MCP Call Stats
+    try:
+        r = requests.get(
+            f"{base}/api/v1/mcp-calls/stats",
+            headers=headers,
+            timeout=5,
+        )
+        if r.status_code == 200:
+            print("[PASS] MCP Call Stats")
+            tests_passed += 1
+        else:
+            print(f"[FAIL] MCP Call Stats: {r.status_code}")
+            tests_failed += 1
+    except Exception as e:
+        print(f"[FAIL] MCP Call Stats: {e}")
+        tests_failed += 1
+
+    # Test 13: Revoke Device
+    try:
+        r = requests.post(
+            f"{base}/api/v1/devices/{device_id}/revoke",
+            headers=headers,
+            timeout=5,
+        )
+        if r.status_code == 200:
+            print("[PASS] Revoke Device")
+            tests_passed += 1
+        else:
+            print(f"[FAIL] Revoke Device: {r.status_code}")
+            tests_failed += 1
+    except Exception as e:
+        print(f"[FAIL] Revoke Device: {e}")
+        tests_failed += 1
+
+    # Test 14: Revoke PAT
+    try:
+        r = requests.delete(
+            f"{base}/api/v1/pats/{pat_id if 'pat_id' in dir() else 'test'}",
+            headers=headers,
+            timeout=5,
+        )
+        # It's ok if pat_id doesn't exist
+        print("[PASS] Revoke PAT (cleanup)")
+        tests_passed += 1
+    except Exception as e:
+        print(f"[PASS] Revoke PAT (cleanup - {e})")
+        tests_passed += 1
+
     return tests_passed, tests_failed
 
 

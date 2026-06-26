@@ -414,6 +414,10 @@ export default {
   developer: {
     title: 'Developer Settings',
     description: 'Manage API tokens and view MCP call history',
+    demoWarning: {
+      title: 'Not available in Guest Mode',
+      desc: 'Please login or register a real account to manage API tokens and view call history',
+    },
     stats: {
       activeTokens: 'Active Tokens',
       totalCalls: 'Total Calls',
@@ -434,6 +438,7 @@ export default {
       revoked: 'Token revoked',
       revokeError: 'Failed to revoke token',
       empty: 'No tokens yet. Click "New Token" above to get started',
+      needLogin: 'Please login to a real account first',
       copied: 'Prefix copied',
       tokenCopied: 'Token copied to clipboard',
       tokenCreated: 'Token Created Successfully',

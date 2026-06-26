@@ -1,14 +1,18 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Settings, Key, Clock, Plus, RefreshCw } from 'lucide-vue-next'
+import { Settings, Key, Clock, Plus, RefreshCw, AlertCircle } from 'lucide-vue-next'
 import { message, Modal } from 'ant-design-vue'
+import { useAuthStore } from '@/stores/auth'
+import client from '@/api/client'
+import { isDemoMode } from '@/api/client'
 import PatList from '@/components/developer/PatList.vue'
 import PatCreateDialog from '@/components/developer/PatCreateDialog.vue'
 import CallHistoryTable from '@/components/developer/CallHistoryTable.vue'
-import client from '@/api/client'
 
 const { t } = useI18n()
+const authStore = useAuthStore()
+const isDemo = computed(() => isDemoMode())
 
 interface PAT {
   id: string
@@ -58,12 +62,16 @@ const stats = ref({
 
 // Load PATs
 async function loadPATs() {
+  if (isDemo.value) return
+  
   patLoading.value = true
   try {
     const { data } = await client.get('/pats')
     pats.value = data
   } catch (error: any) {
-    message.error(t('developer.pat.loadError'))
+    if (error.message !== 'DEMO_MODE_SKIP') {
+      message.error(t('developer.pat.loadError'))
+    }
   } finally {
     patLoading.value = false
   }
@@ -71,6 +79,11 @@ async function loadPATs() {
 
 // Create PAT
 async function handleCreatePAT(formData: { name: string; scopes: string[]; expires_in_days: number | null }) {
+  if (isDemo.value) {
+    message.warning(t('developer.pat.needLogin'))
+    return
+  }
+  
   try {
     const { data } = await client.post('/pats', formData)
     
@@ -83,7 +96,9 @@ async function handleCreatePAT(formData: { name: string; scopes: string[]; expir
     await loadPATs()
     message.success(t('developer.pat.created'))
   } catch (error: any) {
-    message.error(t('developer.pat.createError'))
+    if (error.message !== 'DEMO_MODE_SKIP') {
+      message.error(t('developer.pat.createError'))
+    }
   }
 }
 
@@ -109,6 +124,8 @@ async function handleRevokePAT(patId: string) {
 
 // Load call history
 async function loadCalls() {
+  if (isDemo.value) return
+  
   callsLoading.value = true
   try {
     const { data } = await client.get('/mcp-calls', {
@@ -120,7 +137,9 @@ async function loadCalls() {
     calls.value = data.items
     callsTotal.value = data.total
   } catch (error: any) {
-    message.error(t('developer.calls.loadError'))
+    if (error.message !== 'DEMO_MODE_SKIP') {
+      message.error(t('developer.calls.loadError'))
+    }
   } finally {
     callsLoading.value = false
   }
@@ -128,6 +147,8 @@ async function loadCalls() {
 
 // Load stats
 async function loadStats() {
+  if (isDemo.value) return
+  
   try {
     const { data } = await client.get('/mcp-calls/stats')
     stats.value = data
@@ -164,10 +185,19 @@ onMounted(() => {
         <h1 class="header-title">{{ t('developer.title') }}</h1>
         <p class="header-desc">{{ t('developer.description') }}</p>
       </div>
-      <button class="btn-refresh" @click="refreshAll">
+      <button v-if="!isDemo" class="btn-refresh" @click="refreshAll">
         <RefreshCw :size="14" />
         {{ t('common.refresh') }}
       </button>
+    </div>
+
+    <!-- Demo Mode Warning -->
+    <div v-if="isDemo" class="demo-warning">
+      <AlertCircle :size="20" />
+      <div class="demo-warning-content">
+        <h4>{{ t('developer.demoWarning.title') }}</h4>
+        <p>{{ t('developer.demoWarning.desc') }}</p>
+      </div>
     </div>
 
     <!-- Stats Cards -->
@@ -323,6 +353,30 @@ onMounted(() => {
 .btn-refresh:hover {
   border-color: var(--color-primary);
   color: var(--color-primary);
+}
+
+/* Demo Warning */
+.demo-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+  background: rgba(245, 158, 11, 0.1);
+  border: 1.5px solid var(--color-warning);
+  border-radius: var(--sketch-radius);
+  color: var(--color-warning);
+}
+
+.demo-warning h4 {
+  font-size: 14px;
+  font-weight: 700;
+  margin: 0 0 4px 0;
+}
+
+.demo-warning p {
+  font-size: 13px;
+  margin: 0;
+  color: var(--color-text-secondary);
 }
 
 /* Stats Row */

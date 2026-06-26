@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -9,7 +9,8 @@ import { UserOutlined, LockOutlined, MailOutlined, EyeOutlined } from '@ant-desi
 const { t } = useI18n()
 const router = useRouter()
 const authStore = useAuthStore()
-const isLogin = ref(true)
+const activeTab = ref('login')
+const isLogin = computed(() => activeTab.value === 'login')
 const form = ref({ email: '', password: '', confirmPassword: '', displayName: '' })
 
 async function handleSubmit() {
@@ -47,9 +48,9 @@ function handleGuestLogin() {
         <p>{{ t('auth.subtitle') }}</p>
       </div>
       <a-card class="login-card">
-        <a-tabs v-model:activeKey="isLogin" centered>
-          <a-tab-pane :key="true" :tab="t('auth.tab.login')" />
-          <a-tab-pane :key="false" :tab="t('auth.tab.register')" />
+        <a-tabs v-model:activeKey="activeTab" centered>
+          <a-tab-pane key="login" :tab="t('auth.tab.login')" />
+          <a-tab-pane key="register" :tab="t('auth.tab.register')" />
         </a-tabs>
         <a-form @finish="handleSubmit" :model="form" layout="vertical">
           <a-form-item v-if="!isLogin">
@@ -63,12 +64,12 @@ function handleGuestLogin() {
             </a-input>
           </a-form-item>
           <a-form-item>
-            <a-input-password v-model:value="form.password" :placeholder="t('auth.placeholder.password')" size="large">
+            <a-input-password v-model:value="form.password" :placeholder="t('auth.placeholder.password')" size="large" :autocomplete="isLogin ? 'current-password' : 'new-password'">
               <template #prefix><LockOutlined /></template>
             </a-input-password>
           </a-form-item>
           <a-form-item v-if="!isLogin">
-            <a-input-password v-model:value="form.confirmPassword" :placeholder="t('auth.placeholder.confirmPassword')" size="large">
+            <a-input-password v-model:value="form.confirmPassword" :placeholder="t('auth.placeholder.confirmPassword')" size="large" autocomplete="new-password">
               <template #prefix><LockOutlined /></template>
             </a-input-password>
           </a-form-item>

@@ -414,6 +414,10 @@ export default {
   developer: {
     title: '开发者设置',
     description: '管理 API 令牌和查看 MCP 调用历史',
+    demoWarning: {
+      title: '游客模式下无法使用',
+      desc: '请先登录或注册真实账号，才能管理 API 令牌和查看调用历史',
+    },
     stats: {
       activeTokens: '活跃令牌',
       totalCalls: '总调用次数',
@@ -434,6 +438,7 @@ export default {
       revoked: '令牌已撤销',
       revokeError: '撤销令牌失败',
       empty: '还没有令牌，点击上方「新建令牌」开始',
+      needLogin: '请先登录真实账号',
       copied: '前缀已复制',
       tokenCopied: '令牌已复制到剪贴板',
       tokenCreated: '令牌创建成功',
