@@ -2,7 +2,18 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from .config import settings
 from .database import engine, Base
-from .api import auth, pets, weights, expenses, events, photos, ai, pats, mcp_calls
+from .api import (
+    auth,
+    pets,
+    weights,
+    expenses,
+    events,
+    photos,
+    ai,
+    pats,
+    mcp_calls,
+    devices,
+)
 from .mcp.server import app as mcp_app
 
 # Create tables
@@ -29,6 +40,7 @@ app.include_router(photos.router)
 app.include_router(ai.router)
 app.include_router(pats.router)
 app.include_router(mcp_calls.router)
+app.include_router(devices.router)
 
 
 @app.get("/")
