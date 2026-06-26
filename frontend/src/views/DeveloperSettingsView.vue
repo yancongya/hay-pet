@@ -66,8 +66,8 @@ async function loadPATs() {
   
   patLoading.value = true
   try {
-    const { data } = await client.get('/pats')
-    pats.value = data
+    const data = await client.get('/pats')
+    pats.value = data as PAT[]
   } catch (error: any) {
     if (error.message !== 'DEMO_MODE_SKIP') {
       message.error(t('developer.pat.loadError'))
@@ -85,7 +85,7 @@ async function handleCreatePAT(formData: { name: string; scopes: string[]; expir
   }
   
   try {
-    const { data } = await client.post('/pats', formData)
+    const data = await client.post('/pats', formData) as any
     
     // Show the token to the user
     if (createDialogRef.value) {
@@ -128,12 +128,12 @@ async function loadCalls() {
   
   callsLoading.value = true
   try {
-    const { data } = await client.get('/mcp-calls', {
+    const data = await client.get('/mcp-calls', {
       params: {
         page: callsPage.value,
         page_size: callsPageSize.value,
       },
-    })
+    }) as any
     calls.value = data.items
     callsTotal.value = data.total
   } catch (error: any) {
@@ -150,7 +150,7 @@ async function loadStats() {
   if (isDemo.value) return
   
   try {
-    const { data } = await client.get('/mcp-calls/stats')
+    const data = await client.get('/mcp-calls/stats') as any
     stats.value = data
   } catch (error: any) {
     // Stats are optional, don't show error
