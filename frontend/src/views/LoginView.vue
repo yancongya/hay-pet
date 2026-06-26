@@ -31,6 +31,27 @@ const activeTab = ref('login')
 const isLogin = computed(() => activeTab.value === 'login')
 const form = ref({ email: '', password: '', confirmPassword: '', displayName: '' })
 
+// 游客模式
+const showGuestInput = ref(false)
+const guestName = ref('')
+
+function handleGuestClick() {
+  showGuestInput.value = true
+  guestName.value = ''
+}
+
+function handleGuestConfirm() {
+  if (!guestName.value.trim()) return
+  authStore.enterDemoMode(guestName.value.trim())
+  message.success(t('auth.success.guestLogin'))
+  router.push('/')
+}
+
+function handleGuestCancel() {
+  showGuestInput.value = false
+  guestName.value = ''
+}
+
 async function handleSubmit() {
   try {
     if (isLogin.value) {
@@ -40,19 +61,13 @@ async function handleSubmit() {
         message.error(t('auth.error.passwordMismatch'))
         return
       }
-      await authStore.register(form.value.email, form.value.password, form.value.displayName)
+      await authStore.register(form.value.displayName, form.value.email, form.value.password)
     }
     message.success(isLogin.value ? t('auth.success.login') : t('auth.success.register'))
     router.push('/')
   } catch (error: any) {
     message.error(error.message || t('common.error.operationFailed'))
   }
-}
-
-function handleGuestLogin() {
-  authStore.enterDemoMode()
-  message.success(t('auth.success.guestLogin'))
-  router.push('/')
 }
 </script>
 
@@ -138,12 +153,33 @@ function handleGuestLogin() {
 
         <div class="guest-row">
           <span class="guest-line"></span>
-          <button class="guest-link" @click="handleGuestLogin">
+          <button class="guest-link" @click="handleGuestClick">
             <Eye :size="15" />
             <span>{{ t('auth.action.guestLogin') }}</span>
           </button>
           <span class="guest-line"></span>
         </div>
+
+        <Transition name="guest-expand">
+          <div v-if="showGuestInput" class="guest-input-row">
+            <a-input
+              v-model:value="guestName"
+              :placeholder="t('auth.placeholder.guestName')"
+              size="large"
+              @keyup.enter="handleGuestConfirm"
+            >
+              <template #prefix><User :size="16" /></template>
+            </a-input>
+            <div class="guest-input-actions">
+              <button class="guest-cancel-btn" @click="handleGuestCancel">
+                {{ t('common.action.cancel') }}
+              </button>
+              <a-button type="primary" @click="handleGuestConfirm" :disabled="!guestName.trim()">
+                {{ t('auth.action.enterDemo') }}
+              </a-button>
+            </div>
+          </div>
+        </Transition>
       </div>
     </div>
   </div>
@@ -497,6 +533,57 @@ function handleGuestLogin() {
 
 .guest-link:active {
   transform: scale(0.96);
+}
+
+/* ========== Guest input ========== */
+.guest-input-row {
+  margin-top: var(--space-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.guest-input-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-sm);
+}
+
+.guest-cancel-btn {
+  padding: 4px 12px;
+  border: none;
+  background: transparent;
+  color: var(--color-text-tertiary);
+  font-size: 13px;
+  font-family: var(--font-handwrite);
+  cursor: pointer;
+  border-radius: var(--sketch-radius-sm);
+  transition: all var(--duration-fast) var(--ease-out);
+  min-height: auto;
+}
+
+.guest-cancel-btn:hover {
+  color: var(--color-text);
+  background: var(--color-bg);
+}
+
+.guest-expand-enter-active,
+.guest-expand-leave-active {
+  transition: all 0.25s ease;
+  overflow: hidden;
+}
+
+.guest-expand-enter-from,
+.guest-expand-leave-to {
+  opacity: 0;
+  max-height: 0;
+  margin-top: 0;
+}
+
+.guest-expand-enter-to,
+.guest-expand-leave-from {
+  opacity: 1;
+  max-height: 120px;
 }
 
 /* ========== Extra fields expansion ========== */

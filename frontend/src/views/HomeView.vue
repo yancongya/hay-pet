@@ -4,7 +4,10 @@ import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { usePetStore } from '@/stores/pet'
 import { useEventsStore } from '@/stores/events'
+import { useWeightStore } from '@/stores/weight'
+import { useExpensesStore } from '@/stores/expenses'
 import { MOCK_PET_PROFILES } from '@/mock/data'
+import { isDemoMode } from '@/api/client'
 import {
   Scale,
   ClipboardList,
@@ -30,15 +33,33 @@ import { type Component } from 'vue'
 import { Modal, message } from 'ant-design-vue'
 import StatsCard from '@/components/common/StatsCard.vue'
 import StatsGrid from '@/components/common/StatsGrid.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
 
 const { t } = useI18n()
 const router = useRouter()
 const petStore = usePetStore()
 const eventsStore = useEventsStore()
+const weightStore = useWeightStore()
+const expensesStore = useExpensesStore()
 const currentPet = computed(() => petStore.currentPet)
 
 const profile = computed(() => {
-  return MOCK_PET_PROFILES[petStore.activePetId || ''] || null
+  // Demo 模式使用 mock profiles
+  if (isDemoMode()) {
+    return MOCK_PET_PROFILES[petStore.activePetId || ''] || null
+  }
+  // 真实模式使用宠物数据构建 profile
+  const pet = currentPet.value
+  if (!pet) return null
+  return {
+    name: pet.name,
+    type: pet.type,
+    species: pet.species,
+    gender: pet.gender,
+    birth_date: pet.birth_date,
+    contract_date: pet.created_at,
+    avatar_url: pet.avatar_url,
+  }
 })
 
 const age = computed(() => {
@@ -125,10 +146,26 @@ const stats = computed(() => {
     r.event_category === 'checkin_record' && new Date(r.date) >= monthStart
   ).length
 
+  if (isDemoMode()) {
+    const mock = petMockData[currentPet.value?.id || ''] || petMockData['pet-001']
+    return [
+      { icon: Scale, label: t('home.stats.weight'), value: mock.weight, color: '#10b981', change: mock.weightChange, changeUp: mock.weightUp, path: '/details', query: { type: 'weight' } },
+      { icon: ClipboardList, label: t('home.stats.events'), value: `${mock.events} ${t('home.stats.pieces')}`, color: '#3b82f6', change: t('home.stats.thisMonth'), changeUp: true, path: '/details', query: { type: 'event' } },
+      { icon: DollarSign, label: t('home.stats.expenses'), value: `¥${mock.expenses}`, color: '#8b5cf6', change: t('home.stats.thisMonth'), changeUp: true, path: '/details', query: { type: 'expense' } },
+      { icon: CalendarCheck, label: t('home.stats.checkin'), value: `${completedThisMonth} ${t('common.unit.times')}`, color: '#f59e0b', change: t('home.stats.thisMonth'), changeUp: true, path: '/details', query: { type: 'event' } },
+    ]
+  }
+
+  // 真实模式：从 stores 获取数据
+  const latestWeight = weightStore.latestWeight.value
+  const weightChange = weightStore.weightChange.value
+  const totalExpenses = expensesStore.totalAmount.value
+  const eventCount = eventsStore.currentRecords.value.length
+
   return [
-    { icon: Scale, label: t('home.stats.weight'), value: mockData.value.weight, color: '#10b981', change: mockData.value.weightChange, changeUp: mockData.value.weightUp, path: '/details', query: { type: 'weight' } },
-    { icon: ClipboardList, label: t('home.stats.events'), value: `${mockData.value.events} ${t('home.stats.pieces')}`, color: '#3b82f6', change: t('home.stats.thisMonth'), changeUp: true, path: '/details', query: { type: 'event' } },
-    { icon: DollarSign, label: t('home.stats.expenses'), value: `¥${mockData.value.expenses}`, color: '#8b5cf6', change: t('home.stats.thisMonth'), changeUp: true, path: '/details', query: { type: 'expense' } },
+    { icon: Scale, label: t('home.stats.weight'), value: latestWeight ? `${latestWeight} kg` : '-', color: '#10b981', change: weightChange ? `${weightChange.value > 0 ? '+' : ''}${weightChange.value.toFixed(1)}` : null, changeUp: weightChange?.isUp, path: '/details', query: { type: 'weight' } },
+    { icon: ClipboardList, label: t('home.stats.events'), value: `${eventCount} ${t('home.stats.pieces')}`, color: '#3b82f6', change: t('home.stats.thisMonth'), changeUp: true, path: '/details', query: { type: 'event' } },
+    { icon: DollarSign, label: t('home.stats.expenses'), value: `¥${totalExpenses}`, color: '#8b5cf6', change: t('home.stats.thisMonth'), changeUp: true, path: '/details', query: { type: 'expense' } },
     { icon: CalendarCheck, label: t('home.stats.checkin'), value: `${completedThisMonth} ${t('common.unit.times')}`, color: '#f59e0b', change: t('home.stats.thisMonth'), changeUp: true, path: '/details', query: { type: 'event' } },
   ]
 })
@@ -169,7 +206,18 @@ function confirmCheckin(task: any) {
       </div>
     </div>
 
-    <!-- 宠物档案摘要 -->
+    <!-- 无宠物时显示空状态 -->
+    <template v-if="!petStore.hasPets">
+      <EmptyState
+        :icon="PawPrint"
+        :text="t('common.empty.noPet')"
+        :description="t('common.empty.noPetDesc')"
+        :action-text="t('common.empty.addPet')"
+        action-path="/settings"
+      />
+    </template>
+
+    <template v-else>
     <div v-if="currentPet && profile" class="profile-card al-icon-wrapper" @click="router.push('/profile')">
       <div class="profile-avatar">
         <img v-if="currentPet.avatar_url" :src="currentPet.avatar_url" class="profile-avatar-img" />
@@ -186,12 +234,12 @@ function confirmCheckin(task: any) {
           <span v-if="age"> · {{ age }}</span>
           <span v-if="contractDuration"> · {{ t('home.profile.companionDuration') }} {{ contractDuration }}</span>
         </p>
-        <div class="profile-tags" v-if="profile.personality_tags.length > 0">
-          <a-tag v-for="tag in profile.personality_tags.slice(0, 3)" :key="tag" size="small" color="orange">
+        <div class="profile-tags" v-if="profile.personality_tags?.length > 0">
+          <a-tag v-for="tag in (profile.personality_tags || []).slice(0, 3)" :key="tag" size="small" color="orange">
             {{ tag }}
           </a-tag>
-          <span v-if="profile.personality_tags.length > 3" class="more-tags">
-            +{{ profile.personality_tags.length - 3 }}
+          <span v-if="(profile.personality_tags || []).length > 3" class="more-tags">
+            +{{ (profile.personality_tags || []).length - 3 }}
           </span>
         </div>
       </div>
@@ -257,6 +305,7 @@ function confirmCheckin(task: any) {
         </div>
       </div>
     </div>
+    </template>
   </div>
 </template>
 

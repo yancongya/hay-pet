@@ -14,6 +14,7 @@ import {
   Star,
   Check,
   X,
+  PawPrint,
 } from 'lucide-vue-next'
 import { message } from 'ant-design-vue'
 import StatsCard from '@/components/common/StatsCard.vue'
@@ -21,6 +22,7 @@ import StatsGrid from '@/components/common/StatsGrid.vue'
 import AvatarUpload from '@/components/common/AvatarUpload.vue'
 import DatePickerInput from '@/components/common/DatePickerInput.vue'
 import DatabaseStatsPanel from '@/components/common/DatabaseStatsPanel.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
 
 const petStore = usePetStore()
 const eventsStore = useEventsStore()
@@ -508,9 +510,14 @@ async function saveHealthField(_field: string) {
     <!-- 数据存储统计 -->
     <DatabaseStatsPanel />
   </div>
-  <div v-else class="empty-state">
-    <a-empty :description="t('profile.empty.addPetFirst')" />
-  </div>
+  <EmptyState
+    v-else
+    :icon="PawPrint"
+    :text="t('common.empty.noPet')"
+    :description="t('common.empty.noPetDesc')"
+    :action-text="t('common.empty.addPet')"
+    action-path="/settings"
+  />
 </template>
 
 <style scoped>

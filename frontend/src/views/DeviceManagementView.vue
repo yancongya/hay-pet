@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Monitor, Smartphone, Globe, Wifi, WifiOff, RefreshCw, Trash2, Clock } from 'lucide-vue-next'
+import { useRouter } from 'vue-router'
+import { Monitor, Smartphone, Globe, Wifi, WifiOff, RefreshCw, Trash2, Clock, ArrowLeft } from 'lucide-vue-next'
 import { message, Modal } from 'ant-design-vue'
 import client from '@/api/client'
 
 const { t } = useI18n()
+const router = useRouter()
 
 interface Device {
   id: string
@@ -97,6 +99,13 @@ onMounted(loadDevices)
 
 <template>
   <div class="device-management">
+    <!-- Back button -->
+    <div class="page-nav">
+      <button class="back-btn" @click="router.push('/settings')">
+        <ArrowLeft :size="18" /> {{ t('nav.settings') }}
+      </button>
+    </div>
+
     <!-- Header -->
     <div class="page-header">
       <div class="header-info">
@@ -213,6 +222,18 @@ onMounted(loadDevices)
   max-width: 960px;
   margin: 0 auto;
 }
+
+/* Back button */
+.page-nav { margin-bottom: -8px; }
+.back-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 12px; border: none; background: transparent;
+  cursor: pointer; color: var(--color-text-secondary);
+  font-size: 14px; font-family: var(--font-handwrite);
+  border-radius: var(--sketch-radius-sm); min-height: auto;
+  transition: all 0.2s;
+}
+.back-btn:hover { color: var(--color-primary); background: var(--color-primary-bg); }
 
 /* Page Header */
 .page-header {

@@ -1,4 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
+import { usePetStore } from '@/stores/pet'
 
 const routes = [
   {
@@ -20,6 +22,7 @@ const routes = [
       { path: 'settings', name: 'Settings', component: () => import('@/views/SettingsView.vue'), meta: { titleKey: 'nav.settings' } },
       { path: 'settings/developer', name: 'DeveloperSettings', component: () => import('@/views/DeveloperSettingsView.vue'), meta: { titleKey: 'nav.developer' } },
       { path: 'settings/devices', name: 'DeviceManagement', component: () => import('@/views/DeviceManagementView.vue'), meta: { titleKey: 'nav.devices' } },
+      { path: 'settings/members', name: 'MemberManagement', component: () => import('@/views/MemberManagementView.vue'), meta: { titleKey: 'account.memberManagement' } },
     ]
   },
 ]
@@ -29,12 +32,40 @@ const router = createRouter({
   routes,
 })
 
-router.beforeEach((_to, _from, next) => {
+// 加载数据标记，避免重复加载
+let dataLoaded = false
+
+router.beforeEach((to, _from, next) => {
+  const authStore = useAuthStore()
+
+  // 未登录且非独立页面 → 跳转登录
+  if (!authStore.isLoggedIn && !to.meta.standalone) {
+    next('/login')
+    return
+  }
+
+  // 已登录且访问登录页 → 跳转首页
+  if (authStore.isLoggedIn && to.name === 'Login') {
+    next('/')
+    return
+  }
+
+  // 已登录且是真实模式 → 加载数据（仅首次）
+  if (authStore.isReal && !dataLoaded) {
+    dataLoaded = true
+    const petStore = usePetStore()
+    petStore.refreshPets()
+  }
+
+  // 登出后重置标记
+  if (!authStore.isLoggedIn) {
+    dataLoaded = false
+  }
+
   next()
 })
 
 router.afterEach((to) => {
-  // Title is set by App.vue using i18n
   const titleKey = to.meta.titleKey as string
   if (!titleKey) {
     document.title = 'Hay!Pet'

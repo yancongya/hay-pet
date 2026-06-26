@@ -1,21 +1,13 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { authApi } from '@/api/auth'
+import type { UserResponse } from '@/api/auth'
 import { isDemoMode } from '@/api/client'
-
-// Demo 用户配置
-const DEMO_USER = {
-  id: 'demo-user-001',
-  email: 'demo@haypet.com',
-  username: '游客体验',
-  is_active: true,
-  created_at: new Date().toISOString(),
-}
 
 export type AuthMode = 'demo' | 'real' | 'none'
 
 export const useAuthStore = defineStore('auth', () => {
-  const user = ref<any>(null)
+  const user = ref<UserResponse | null>(null)
   const token = ref<string | null>(null)
   const loading = ref(false)
   const error = ref<string | null>(null)
@@ -24,50 +16,57 @@ export const useAuthStore = defineStore('auth', () => {
   const isLoggedIn = computed(() => !!token.value)
   const isDemo = computed(() => authMode.value === 'demo')
   const isReal = computed(() => authMode.value === 'real')
+  const isAdmin = computed(() => user.value?.is_admin === true)
 
-  // 初始化：恢复登录状态
   function init() {
     const storedToken = localStorage.getItem('access_token')
 
     if (!storedToken) {
-      // 未登录 → 显示登录页
       authMode.value = 'none'
       return
     }
 
     if (storedToken === 'demo-token') {
-      // Demo token → 恢复 Demo 模式
-      enterDemoMode()
+      const savedName = localStorage.getItem('demo_username') || undefined
+      enterDemoMode(savedName)
     } else {
-      // 真实 token → 尝试恢复
       token.value = storedToken
       authMode.value = 'real'
       fetchCurrentUser()
     }
   }
 
-  // 游客体验（Demo 模式）
-  function enterDemoMode() {
+  function enterDemoMode(displayName?: string) {
+    const name = displayName?.trim() || '游客体验'
     authMode.value = 'demo'
     token.value = 'demo-token'
-    user.value = { ...DEMO_USER }
+    user.value = {
+      id: `demo-${Date.now()}`,
+      email: `demo-${Date.now()}@haypet.local`,
+      username: name,
+      is_active: true,
+      is_admin: false,
+      is_enabled: true,
+      created_at: new Date().toISOString(),
+    }
     localStorage.setItem('access_token', 'demo-token')
+    localStorage.setItem('demo_username', name)
   }
 
-  // 获取当前用户信息（真实模式）
   async function fetchCurrentUser() {
     if (isDemoMode()) return
 
     try {
       const data = await authApi.getMe()
       user.value = data
-    } catch {
-      // token 无效，清除登录状态
-      logout()
+    } catch (err: any) {
+      // 只在 401 时登出，网络错误不清除登录状态
+      if (err.response?.status === 401) {
+        logout()
+      }
     }
   }
 
-  // 登录
   async function login(username: string, password: string) {
     loading.value = true
     error.value = null
@@ -75,19 +74,19 @@ export const useAuthStore = defineStore('auth', () => {
     try {
       const data = await authApi.login({ username, password })
       token.value = data.access_token
+      user.value = data.user
       authMode.value = 'real'
       localStorage.setItem('access_token', data.access_token)
-      await fetchCurrentUser()
       return data
     } catch (err: any) {
-      error.value = err.response?.data?.detail || '登录失败'
-      throw err
+      const msg = err.response?.data?.detail || 'Login failed'
+      error.value = msg
+      throw new Error(msg)
     } finally {
       loading.value = false
     }
   }
 
-  // 注册
   async function register(username: string, email: string, password: string) {
     loading.value = true
     error.value = null
@@ -95,33 +94,32 @@ export const useAuthStore = defineStore('auth', () => {
     try {
       const data = await authApi.register({ username, email, password })
       token.value = data.access_token
+      user.value = data.user
       authMode.value = 'real'
       localStorage.setItem('access_token', data.access_token)
-      await fetchCurrentUser()
       return data
     } catch (err: any) {
-      error.value = err.response?.data?.detail || '注册失败'
-      throw err
+      const msg = err.response?.data?.detail || 'Registration failed'
+      error.value = msg
+      throw new Error(msg)
     } finally {
       loading.value = false
     }
   }
 
-  // 登出
   function logout() {
     token.value = null
     user.value = null
     authMode.value = 'none'
     localStorage.removeItem('access_token')
     localStorage.removeItem('refresh_token')
+    localStorage.removeItem('demo_username')
   }
 
-  // 清除错误
   function clearError() {
     error.value = null
   }
 
-  // 初始化
   init()
 
   return {
@@ -133,6 +131,7 @@ export const useAuthStore = defineStore('auth', () => {
     isLoggedIn,
     isDemo,
     isReal,
+    isAdmin,
     login,
     register,
     logout,

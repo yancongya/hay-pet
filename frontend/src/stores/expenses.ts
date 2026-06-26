@@ -2,6 +2,7 @@ import { computed } from 'vue'
 import { useRecordStore } from '@/composables/useRecordStore'
 import type { BaseRecord } from '@/composables/useRecordStore'
 import { MOCK_EXPENSES } from '@/mock/data'
+import { expensesApi } from '@/api/expenses'
 
 export interface ExpenseRecord extends BaseRecord {
   category: string
@@ -14,6 +15,11 @@ export const useExpensesStore = () => {
     type: 'expense',
     mockData: MOCK_EXPENSES as any,
     idPrefix: 'x',
+    api: {
+      list: expensesApi.list,
+      create: expensesApi.create,
+      delete: expensesApi.delete,
+    },
   })
 
   // 总花费

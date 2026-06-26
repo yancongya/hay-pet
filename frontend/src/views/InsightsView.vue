@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Scale, DollarSign, ClipboardList, ChevronLeft, ChevronRight, TrendingUp, TrendingDown, CalendarCheck, Clock, CheckCircle, XCircle, Receipt, Tags } from 'lucide-vue-next'
+import { Scale, DollarSign, ClipboardList, ChevronLeft, ChevronRight, TrendingUp, TrendingDown, CalendarCheck, Clock, CheckCircle, XCircle, Receipt, Tags, PawPrint } from 'lucide-vue-next'
 import { useWeightStore } from '@/stores/weight'
 import { useExpensesStore } from '@/stores/expenses'
 import { useEventsStore } from '@/stores/events'
+import { usePetStore } from '@/stores/pet'
 import { EXPENSE_CATEGORIES, EVENT_TYPES } from '@/mock/data'
 import LineChart from '@/components/charts/LineChart.vue'
 import PieChart from '@/components/charts/PieChart.vue'
@@ -22,8 +23,10 @@ import WeightTrendCard from '@/components/insights/WeightTrendCard.vue'
 import WeightComparison from '@/components/insights/WeightComparison.vue'
 import WeightSafetyRange from '@/components/insights/WeightSafetyRange.vue'
 import WeightYearCurve from '@/components/insights/WeightYearCurve.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
 
 const { t } = useI18n()
+const petStore = usePetStore()
 const weightStore = useWeightStore()
 const expensesStore = useExpensesStore()
 const eventsStore = useEventsStore()
@@ -322,6 +325,18 @@ const yearHeatmapData = computed(() => {
 
 <template>
   <div class="insights">
+    <!-- 无宠物时显示空状态 -->
+    <template v-if="!petStore.hasPets">
+      <EmptyState
+        :icon="PawPrint"
+        :text="t('common.empty.noPet')"
+        :description="t('common.empty.noPetDesc')"
+        :action-text="t('common.empty.addPet')"
+        action-path="/settings"
+      />
+    </template>
+
+    <template v-else>
     <!-- Filter Bar: Type + Time -->
     <div class="filter-bar">
       <div class="type-filter">
@@ -595,6 +610,7 @@ const yearHeatmapData = computed(() => {
     <div v-if="filteredWeights.length === 0 && filteredExpenses.length === 0 && filteredEvents.length === 0" class="empty">
       <p>{{ t('insights.empty.noData') }}</p>
     </div>
+    </template>
   </div>
 </template>
 

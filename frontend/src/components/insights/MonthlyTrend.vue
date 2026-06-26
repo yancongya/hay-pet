@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, watch, watchEffect } from 'vue'
+import { ref, onMounted, nextTick, watch, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 import * as echarts from 'echarts'
 
@@ -150,7 +150,8 @@ watchEffect(() => {
   }
 })
 
-onMounted(() => {
+onMounted(async () => {
+  await nextTick()
   initChart()
   window.addEventListener('resize', () => chart?.resize())
 })

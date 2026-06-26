@@ -9,10 +9,12 @@ import { useAISettingsStore } from '@/stores/aiSettings'
 import { useRouter } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'
 import {
-  LogOut, Plus, Trash2, Mars, Venus, ChevronRight, Camera, Film,
-  Settings, Palette, Bot, Zap, Download, Upload, Trash,
+  LogOut, Plus, Trash2, Mars, Venus, ChevronRight,
+  Palette, Bot, Zap, Download, Upload, Trash,
   CheckCircle, XCircle, Edit3, Server, Key, Monitor,
+  Users, Lock,
 } from 'lucide-vue-next'
+import PasswordChangeDialog from '@/components/account/PasswordChangeDialog.vue'
 
 const { t } = useI18n()
 const settingsStore = useSettingsStore()
@@ -24,6 +26,7 @@ const router = useRouter()
 
 // AI 编辑状态
 const editingProvider = ref<string | null>(null)
+const showPasswordDialog = ref(false)
 
 function handleDeleteProvider(id: string) {
   Modal.confirm({
@@ -267,7 +270,7 @@ function handleClearData() {
       </a-form>
     </a-card>
 
-    <!-- 外观设置（主题 + 语言） -->
+    <!-- 外观设置 -->
     <a-card class="section-card">
       <template #title>
         <div class="card-title-row">
@@ -294,82 +297,6 @@ function handleClearData() {
       </div>
     </a-card>
 
-    <!-- 媒体设置 -->
-    <a-card class="section-card">
-      <template #title>
-        <div class="card-title-row">
-          <Settings :size="18" />
-          <span>{{ t('settings.section.media') }}</span>
-        </div>
-      </template>
-      <p class="section-desc">{{ t('settings.media.description') }}</p>
-
-      <a-form layout="vertical" class="media-form">
-        <div class="media-grid">
-          <a-form-item :label="t('settings.media.maxAvatarSize')">
-            <a-input-number
-              :value="settingsStore.mediaSettings.maxAvatarSize"
-              :min="1"
-              :max="20"
-              @change="(val: number) => settingsStore.setMediaSettings({ maxAvatarSize: val })"
-            />
-          </a-form-item>
-
-          <a-form-item :label="t('settings.media.maxCoverSize')">
-            <a-input-number
-              :value="settingsStore.mediaSettings.maxCoverSize"
-              :min="1"
-              :max="20"
-              @change="(val: number) => settingsStore.setMediaSettings({ maxCoverSize: val })"
-            />
-          </a-form-item>
-
-          <a-form-item :label="t('settings.media.maxRecordPhotoSize')">
-            <a-input-number
-              :value="settingsStore.mediaSettings.maxRecordPhotoSize"
-              :min="1"
-              :max="20"
-              @change="(val: number) => settingsStore.setMediaSettings({ maxRecordPhotoSize: val })"
-            />
-          </a-form-item>
-
-          <a-form-item :label="t('settings.media.maxAlbumSize')">
-            <a-input-number
-              :value="settingsStore.mediaSettings.maxAlbumSize"
-              :min="1"
-              :max="50"
-              @change="(val: number) => settingsStore.setMediaSettings({ maxAlbumSize: val })"
-            />
-          </a-form-item>
-        </div>
-
-        <a-form-item :label="t('settings.media.maxVideoSize')">
-          <a-input-number
-            :value="settingsStore.mediaSettings.maxVideoSize"
-            :min="10"
-            :max="200"
-            @change="(val: number) => settingsStore.setMediaSettings({ maxVideoSize: val })"
-          />
-        </a-form-item>
-
-        <a-form-item :label="t('settings.media.allowVideo')">
-          <a-switch
-            :checked="settingsStore.mediaSettings.allowVideo"
-            @change="(checked: boolean) => settingsStore.setMediaSettings({ allowVideo: checked })"
-          />
-        </a-form-item>
-
-        <div class="media-hint">
-          <Camera :size="14" />
-          <span>{{ t('settings.media.hint.photo') }}</span>
-        </div>
-        <div class="media-hint">
-          <Film :size="14" />
-          <span>{{ t('settings.media.hint.video') }}</span>
-        </div>
-      </a-form>
-    </a-card>
-
     <!-- AI 设置 -->
     <a-card class="section-card">
       <template #title>
@@ -380,7 +307,6 @@ function handleClearData() {
       </template>
       <p class="section-desc">{{ t('settings.ai.description') }}</p>
 
-      <!-- 服务商列表 -->
       <div class="provider-list">
         <div v-for="provider in aiStore.providers" :key="provider.id" class="provider-item">
           <div class="provider-header">
@@ -399,7 +325,6 @@ function handleClearData() {
             </div>
           </div>
 
-          <!-- 编辑表单 -->
           <div v-if="editingProvider === provider.id" class="provider-edit">
             <div class="edit-row">
               <label>{{ t('settings.ai.name') }}</label>
@@ -430,7 +355,6 @@ function handleClearData() {
               </button>
               <button class="btn-close" @click="editingProvider = null">{{ t('common.action.close') }}</button>
             </div>
-            <!-- 测试结果 -->
             <div v-if="aiStore.getTestState(provider.id, 'text').result" class="test-result" :class="aiStore.getTestState(provider.id, 'text').result?.success ? 'success' : 'error'">
               <CheckCircle v-if="aiStore.getTestState(provider.id, 'text').result?.success" :size="12" />
               <XCircle v-else :size="12" />
@@ -443,14 +367,12 @@ function handleClearData() {
             </div>
           </div>
 
-          <!-- 非编辑状态显示摘要 -->
           <div v-else class="provider-summary">
             <span class="summary-item">{{ provider.textModel || '-' }}</span>
             <span class="summary-key">{{ provider.apiKey ? 'sk-•••' + provider.apiKey.slice(-4) : t('settings.ai.noKey') }}</span>
           </div>
         </div>
 
-        <!-- 添加服务商 -->
         <div class="add-provider-row">
           <a-select :value="undefined" :placeholder="t('settings.ai.addProvider')" @change="(val: any) => { aiStore.addProvider(val); editingProvider = aiStore.providers[aiStore.providers.length - 1].id }">
             <a-select-option v-for="(_, type) in aiStore.providerPresets" :key="type" :value="type">
@@ -529,32 +451,6 @@ function handleClearData() {
       </div>
     </Teleport>
 
-    <!-- 开发者设置 -->
-    <a-card :title="t('settings.section.developer')" class="section-card">
-      <div class="developer-links">
-        <div class="developer-link" @click="router.push('/settings/developer')">
-          <div class="developer-icon">
-            <Key :size="16" />
-          </div>
-          <div class="developer-info">
-            <span class="developer-title">{{ t('settings.developer.patManagement') }}</span>
-            <span class="developer-desc">{{ t('settings.developer.patDesc') }}</span>
-          </div>
-          <ChevronRight :size="16" class="arrow-icon" />
-        </div>
-        <div class="developer-link" @click="router.push('/settings/devices')">
-          <div class="developer-icon">
-            <Monitor :size="16" />
-          </div>
-          <div class="developer-info">
-            <span class="developer-title">{{ t('settings.developer.deviceManagement') }}</span>
-            <span class="developer-desc">{{ t('settings.developer.deviceDesc') }}</span>
-          </div>
-          <ChevronRight :size="16" class="arrow-icon" />
-        </div>
-      </div>
-    </a-card>
-
     <!-- 宠物管理 -->
     <a-card :title="t('settings.section.petManagement')" class="section-card">
       <template #extra>
@@ -606,12 +502,63 @@ function handleClearData() {
       </div>
     </a-card>
 
+    <!-- 开发者设置 -->
+    <a-card :title="t('settings.section.developer')" class="section-card">
+      <div class="developer-links">
+        <div class="developer-link" @click="router.push('/settings/developer')">
+          <div class="developer-icon">
+            <Key :size="16" />
+          </div>
+          <div class="developer-info">
+            <span class="developer-title">{{ t('settings.developer.patManagement') }}</span>
+            <span class="developer-desc">{{ t('settings.developer.patDesc') }}</span>
+          </div>
+          <ChevronRight :size="16" class="arrow-icon" />
+        </div>
+        <div class="developer-link" @click="router.push('/settings/devices')">
+          <div class="developer-icon">
+            <Monitor :size="16" />
+          </div>
+          <div class="developer-info">
+            <span class="developer-title">{{ t('settings.developer.deviceManagement') }}</span>
+            <span class="developer-desc">{{ t('settings.developer.deviceDesc') }}</span>
+          </div>
+          <ChevronRight :size="16" class="arrow-icon" />
+        </div>
+      </div>
+    </a-card>
+
     <!-- 账号管理 -->
     <a-card :title="t('settings.section.account')" class="section-card">
-      <a-button type="primary" danger block @click="handleLogout">
+      <div class="developer-links">
+        <div class="developer-link" @click="showPasswordDialog = true">
+          <div class="developer-icon">
+            <Lock :size="16" />
+          </div>
+          <div class="developer-info">
+            <span class="developer-title">{{ t('account.changePassword') }}</span>
+            <span class="developer-desc">{{ t('account.changePasswordDesc') }}</span>
+          </div>
+          <ChevronRight :size="16" class="arrow-icon" />
+        </div>
+        <div v-if="authStore.isAdmin" class="developer-link" @click="router.push('/settings/members')">
+          <div class="developer-icon">
+            <Users :size="16" />
+          </div>
+          <div class="developer-info">
+            <span class="developer-title">{{ t('account.memberManagement') }}</span>
+            <span class="developer-desc">{{ t('account.memberManagementDesc') }}</span>
+          </div>
+          <ChevronRight :size="16" class="arrow-icon" />
+        </div>
+      </div>
+      <a-button type="primary" danger block @click="handleLogout" style="margin-top: 12px;">
         <LogOut :size="16" /> {{ t('settings.action.logout') }}
       </a-button>
     </a-card>
+
+    <!-- Password Change Dialog -->
+    <PasswordChangeDialog v-model:visible="showPasswordDialog" />
   </div>
 </template>
 
@@ -671,27 +618,6 @@ function handleClearData() {
   font-weight: 500;
   color: var(--color-text);
   white-space: nowrap;
-}
-
-.media-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 16px;
-}
-
-@media (max-width: 768px) {
-  .media-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.media-hint {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--color-text-tertiary);
-  margin-top: 4px;
 }
 
 /* AI 设置 - 服务商列表 */

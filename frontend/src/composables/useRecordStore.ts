@@ -21,6 +21,11 @@ export interface RecordStoreConfig<T extends BaseRecord> {
   type: string
   mockData: Record<string, T[]>
   idPrefix: string
+  api?: {
+    list: (petId: string) => Promise<T[]>
+    create: (data: any) => Promise<T>
+    delete: (id: string) => Promise<void>
+  }
 }
 
 function isDemoMode(): boolean {
@@ -48,7 +53,10 @@ export function useRecordStore<T extends BaseRecord>(config: RecordStoreConfig<T
     const petId = petStore.activePetId
     if (!petId) return []
 
-    const mockList = (config.mockData[petId] || []).map(r => ({ ...r, pet_id: petId }))
+    // 只在 demo 模式下合并 mock 数据
+    const mockList = isDemoMode()
+      ? (config.mockData[petId] || []).map(r => ({ ...r, pet_id: petId }))
+      : []
     const runtimeList = runtimeRecords.value.filter((r: any) => r.pet_id === petId)
 
     const map = new Map<string, T>()
@@ -77,22 +85,24 @@ export function useRecordStore<T extends BaseRecord>(config: RecordStoreConfig<T
     const petId = petStore.activePetId
     if (!petId) return null
 
-    const newRecord = {
-      ...record,
-      id: `${config.idPrefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      pet_id: petId,
-      created_at: new Date().toISOString(),
-    } as T
-
-    runtimeRecords.value.unshift(newRecord)
-
     if (isDemoMode()) {
+      const newRecord = {
+        ...record,
+        id: `${config.idPrefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        pet_id: petId,
+        created_at: new Date().toISOString(),
+      } as T
+      runtimeRecords.value.unshift(newRecord)
       return newRecord
     }
 
+    if (!config.api) return null
+
     loading.value = true
     try {
-      return newRecord
+      const data = await config.api.create({ ...record, pet_id: petId })
+      runtimeRecords.value.unshift(data)
+      return data
     } catch (err: any) {
       error.value = err.message
       return null
@@ -130,28 +140,36 @@ export function useRecordStore<T extends BaseRecord>(config: RecordStoreConfig<T
   }
 
   async function deleteRecord(id: string): Promise<boolean> {
+    // 先从本地删除
     const beforeCount = runtimeRecords.value.length
     runtimeRecords.value = runtimeRecords.value.filter((r: any) => r.id !== id) as any
-    if (runtimeRecords.value.length < beforeCount) return true
-
-    if (isDemoMode()) return true
-
-    loading.value = true
-    try {
+    if (runtimeRecords.value.length < beforeCount) {
+      // 如果是真实模式，也调用 API 删除
+      if (!isDemoMode() && config.api) {
+        try {
+          await config.api.delete(id)
+        } catch (err: any) {
+          error.value = err.message
+        }
+      }
       return true
-    } catch (err: any) {
-      error.value = err.message
-      return false
-    } finally {
-      loading.value = false
     }
+    return false
   }
 
   async function fetchRecords(): Promise<void> {
     if (isDemoMode()) return
+    if (!config.api) return
+
+    const petId = petStore.activePetId
+    if (!petId) return
+
     loading.value = true
     try {
-      //
+      const data = await config.api.list(petId)
+      // 替换 runtimeRecords 中该 pet 的记录
+      const otherRecords = runtimeRecords.value.filter((r: any) => r.pet_id !== petId)
+      runtimeRecords.value = [...otherRecords, ...data] as any
     } catch (err: any) {
       error.value = err.message
     } finally {

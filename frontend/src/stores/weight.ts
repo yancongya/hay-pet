@@ -2,6 +2,7 @@ import { computed } from 'vue'
 import { useRecordStore } from '@/composables/useRecordStore'
 import type { BaseRecord } from '@/composables/useRecordStore'
 import { MOCK_WEIGHTS } from '@/mock/data'
+import { weightApi } from '@/api/weight'
 
 export interface WeightRecord extends BaseRecord {
   weight: number
@@ -13,6 +14,11 @@ export const useWeightStore = () => {
     type: 'weight',
     mockData: MOCK_WEIGHTS as any,
     idPrefix: 'w',
+    api: {
+      list: weightApi.list,
+      create: weightApi.create,
+      delete: weightApi.delete,
+    },
   })
 
   // 最新体重

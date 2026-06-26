@@ -11,11 +11,22 @@ function isDemoMode(): boolean {
 
 export const usePetStore = defineStore('pet', () => {
   const pets = ref<Pet[]>(isDemoMode() ? MOCK_PETS : [])
-  const activePetId = ref<string | null>(
-    localStorage.getItem('activePetId') || (isDemoMode() ? MOCK_PETS[0]?.id : null)
-  )
+  const activePetId = ref<string | null>(null)
   const loading = ref(false)
   const error = ref<string | null>(null)
+
+  // 初始化 activePetId（延迟判断，避免 mock ID 残留）
+  function initActivePet() {
+    const stored = localStorage.getItem('activePetId')
+    if (stored && !stored.startsWith('pet-')) {
+      activePetId.value = stored
+    } else if (isDemoMode() && MOCK_PETS[0]) {
+      activePetId.value = MOCK_PETS[0].id
+    } else {
+      activePetId.value = null
+    }
+  }
+  initActivePet()
 
   const currentPet = computed(() =>
     pets.value.find((p) => p.id === activePetId.value) || null
@@ -34,8 +45,15 @@ export const usePetStore = defineStore('pet', () => {
     try {
       const data = await petsApi.list()
       pets.value = data
-      if (!activePetId.value && data.length > 0) {
-        setActivePet(data[0].id)
+      // 如果 activePetId 是 mock ID 或无效，重置为第一个真实宠物
+      if (data.length > 0) {
+        const isValid = data.some(p => p.id === activePetId.value)
+        if (!isValid) {
+          setActivePet(data[0].id)
+        }
+      } else {
+        activePetId.value = null
+        localStorage.removeItem('activePetId')
       }
     } catch (err: any) {
       error.value = err.message || '获取宠物列表失败'

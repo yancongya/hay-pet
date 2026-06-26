@@ -1,18 +1,26 @@
 <script setup lang="ts">
 import { type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 import { Inbox } from 'lucide-vue-next'
 
 const { t } = useI18n()
+const router = useRouter()
 
 interface Props {
   text?: string
   icon?: Component
+  description?: string
+  actionText?: string
+  actionPath?: string
 }
 
 withDefaults(defineProps<Props>(), {
   text: '',
   icon: Inbox,
+  description: '',
+  actionText: '',
+  actionPath: '',
 })
 </script>
 
@@ -22,7 +30,11 @@ withDefaults(defineProps<Props>(), {
       <component :is="icon" :size="56" :stroke-width="1.5" class="empty-icon" />
     </div>
     <p class="empty-text">{{ text || t('common.empty.noData') }}</p>
+    <p v-if="description" class="empty-desc">{{ description }}</p>
     <slot />
+    <button v-if="actionText && actionPath" class="empty-action" @click="router.push(actionPath)">
+      {{ actionText }}
+    </button>
   </div>
 </template>
 
@@ -61,5 +73,36 @@ withDefaults(defineProps<Props>(), {
   color: var(--color-text-secondary, #636e72);
   margin: 0;
   text-align: center;
+}
+
+.empty-desc {
+  font-size: 14px;
+  color: var(--color-text-tertiary);
+  margin: 4px 0 0;
+  text-align: center;
+  max-width: 280px;
+  line-height: 1.5;
+}
+
+.empty-action {
+  margin-top: 12px;
+  padding: 8px 20px;
+  border-radius: var(--sketch-radius);
+  border: 2px solid var(--color-primary);
+  background: var(--color-primary-bg);
+  color: var(--color-primary);
+  font-size: 14px;
+  font-weight: 600;
+  font-family: var(--font-handwrite);
+  cursor: pointer;
+  min-height: auto;
+  transition: all 0.2s;
+}
+
+.empty-action:hover {
+  background: var(--color-primary);
+  color: white;
+  transform: translateY(-1px);
+  box-shadow: var(--sketch-shadow);
 }
 </style>

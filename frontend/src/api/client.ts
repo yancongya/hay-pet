@@ -51,6 +51,12 @@ client.interceptors.response.use(
     }
 
     const originalRequest = error.config
+    const isAuthRequest = AUTH_WHITELIST.some(path => originalRequest.url?.includes(path))
+
+    // 登录/注册失败不跳转，直接抛出错误
+    if (isAuthRequest) {
+      return Promise.reject(error)
+    }
 
     if (error.response?.status === 401 && !originalRequest._retry) {
       originalRequest._retry = true
@@ -58,7 +64,6 @@ client.interceptors.response.use(
 
       if (refreshToken) {
         try {
-          // Single-flight pattern: 并发请求共享同一个刷新
           if (!refreshPromise) {
             refreshPromise = axios.post(`${API_BASE}/auth/refresh`, {
               refresh_token: refreshToken,
@@ -79,6 +84,7 @@ client.interceptors.response.use(
           window.location.href = '/login'
         }
       } else {
+        localStorage.removeItem('access_token')
         window.location.href = '/login'
       }
     }

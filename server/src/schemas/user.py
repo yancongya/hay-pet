@@ -9,7 +9,7 @@ class UserCreate(BaseModel):
 
 
 class UserLogin(BaseModel):
-    username: str
+    username: str  # accepts username or email
     password: str
 
 
@@ -18,6 +18,8 @@ class UserResponse(BaseModel):
     username: str
     email: str
     is_active: bool
+    is_admin: bool
+    is_enabled: bool
     created_at: datetime
 
     class Config:
@@ -27,3 +29,26 @@ class UserResponse(BaseModel):
 class Token(BaseModel):
     access_token: str
     token_type: str = "bearer"
+
+
+class AuthTokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user: UserResponse
+
+
+class PasswordChange(BaseModel):
+    old_password: str
+    new_password: str
+
+
+class MemberCreate(BaseModel):
+    username: str
+    email: str
+    password: str
+    is_admin: bool = False
+
+
+class MemberUpdate(BaseModel):
+    is_admin: bool | None = None
+    is_enabled: bool | None = None

@@ -2,7 +2,9 @@
 
 ## 当前阶段
 
-**Phase 7: 事件系统升级 + 打卡功能** - ✅ 已完成
+**真实数据加载 + 空状态页面** - ✅ 已完成
+
+下一步: Phase 15 (AI 助手页面)
 
 ## 路线图
 
@@ -30,10 +32,11 @@
 | Phase 10 | 前后端联调 | ✅ 已完成 | Demo/Guest/Real 混合模式+i18n/主题审计 |
 | Phase 11 | 同步与备份 | ⏳ 待执行 | WebSocket + rclone |
 | Phase 12 | AI 集成 | ✅ 已完成 | 宠物健康分析(LLM+规则兜底) |
-| Phase 12.5 | MCP Server | ✅ 已完成 | AI 工具协议(15工具+PAT认证+审计日志) |
+| Phase 12.5 | MCP Server | ✅ 已完成 | 15工具+PAT认证+SSE传输+审计日志+全量测试18/18 |
 | Phase 12.6 | 报告系统增强 | ✅ 已完成 | 品种标准+成就系统+异常检测+UI组件 |
-| Phase 13 | 开发者设置 (PAT 管理) | 🔄 执行中 | PAT CRUD + 审计日志 + 调用历史 |
-| Phase 14 | 设备管理 | ⏳ 待执行 | 设备列表 + 在线状态 + 会话管理 |
+| Phase 13 | 开发者设置 (PAT 管理) | ✅ 已完成 | PAT CRUD + 审计日志 + 调用历史 |
+| Phase 14 | 设备管理 | ✅ 已完成 | 设备列表 + 在线状态 + 撤销 |
+| Phase 14.5 | Auth 系统重构 + 设置页优化 | ✅ 已完成 | 注册登录修复+管理员角色+密码修改+成员管理+设置页UI重构+子页面导航+真实数据加载+空状态页面 |
 | Phase 15 | AI 助手页面 | ⏳ 待执行 | 前端 LLM 对话 + 工具调用 |
 | Phase 16 | 年度报告 | ⏳ 待执行 | 12页沉浸式轮播 + YoY 对比 |
 | Phase 17 | Insights 增强 | ⏳ 待执行 | 趋势分析 + 成就 + 异常检测 |
@@ -988,11 +991,32 @@ components/photo/
 
 ---
 
-### Phase 12.5: MCP Server (AI 工具协议) ⏳ 待执行
+### Phase 12.5: MCP Server (AI 工具协议) ✅ 已完成
 
 **目标**: 实现 MCP (Model Context Protocol) 服务器，让 AI 可以接管宠物数据管理
 
 **参考**: BeeCount MCP 实现（18 个工具 + PAT 认证 + 审计日志）
+
+#### 已完成
+
+- [x] FastMCP 服务器 (`server/src/mcp/server.py`) — 15 个工具
+- [x] PAT 认证中间件 (`server/src/mcp/auth.py`) — `hpmcp_` 前缀 + scope 检查
+- [x] 读取工具 8 个 (`server/src/mcp/tools/read_tools.py`)
+- [x] 写入工具 7 个 (`server/src/mcp/tools/write_tools.py`)
+- [x] SSE 传输 + DNS rebinding protection 关闭
+- [x] 审计日志 (`server/src/models/mcp_log.py`)
+- [x] MCP 调用历史 API (`server/src/api/mcp_calls.py`)
+- [x] 全量测试通过 (18/18)
+
+#### 修复记录
+
+| 问题 | 修复 |
+|------|------|
+| DNS rebinding protection | `transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False)` |
+| `create_event` 参数顺序 | 调整为 `(pet_id, description, event_type, date)` 匹配 write_tools 签名 |
+| `parse_and_create` 缺 pet_id | 补上 `pet_id` 参数 |
+| 读工具参数顺序 | `list_weights/list_expenses/list_events/list_photos` 从 `(user.id, pet_id)` 改为 `(pet_id, user.id)` |
+| `search` 缺 pet_id | 补上 `pet_id` 参数，修正参数顺序 |
 
 #### MCP 工具规划
 
@@ -1063,11 +1087,25 @@ components/photo/
 - "查看上个月的医疗花费"
 - "Luna 最近有什么待办事项？"
 
-### Phase 13: 开发者设置（PAT 管理）🔄 执行中
+### Phase 13: 开发者设置（PAT 管理）✅ 已完成
 
 **目标**: 对齐 BeeCount 的开发者设置页面
 
 **参考**: `reference/BeeCount-Cloud/src/routers/pats.py`, `reference/BeeCount-Cloud/src/models.py`
+
+#### 已完成
+
+- [x] PAT 模型完善 (`server/src/models/pat.py`)
+- [x] PAT CRUD API (`server/src/api/pats.py`) — POST/GET/PATCH/DELETE /api/v1/pats
+- [x] 审计日志增强 (`server/src/models/mcp_log.py`) — pat_prefix, pat_name, error_message, args_summary, called_at
+- [x] 调用历史 API (`server/src/api/mcp_calls.py`) — GET /api/v1/mcp-calls (分页+筛选+统计)
+- [x] 开发者设置页面 (`frontend/src/views/DeveloperSettingsView.vue`)
+- [x] PAT 列表组件 (`frontend/src/components/developer/PatList.vue`)
+- [x] PAT 创建对话框 (`frontend/src/components/developer/PatCreateDialog.vue`)
+- [x] 调用历史表格 (`frontend/src/components/developer/CallHistoryTable.vue`)
+- [x] 路由配置 (`frontend/src/router/index.ts`) — /settings/developer
+- [x] i18n 翻译 (zh-CN + en)
+- [x] Demo 模式处理（警告 + 跳过 API 调用）
 
 #### 后端任务
 
@@ -1125,11 +1163,20 @@ interface MCPCallLog {
 
 ---
 
-### Phase 14: 设备管理 ⏳ 待执行
+### Phase 14: 设备管理 ✅ 已完成
 
 **目标**: 对齐 BeeCount 的设备管理功能
 
 **参考**: `reference/BeeCount-Cloud/src/routers/devices.py`, `reference/BeeCount-Cloud/src/routers/admin.py`
+
+#### 已完成
+
+- [x] 设备模型 (`server/src/models/device.py`) — platform, os_version, device_model, last_ip, last_seen_at
+- [x] 设备 CRUD API (`server/src/api/devices.py`) — GET/POST/DELETE /api/v1/devices
+- [x] 设备管理页面 (`frontend/src/views/DeviceManagementView.vue`)
+- [x] 路由配置 (`frontend/src/router/index.ts`) — /settings/devices
+- [x] i18n 翻译 (zh-CN + en)
+- [x] 设置页「开发者」分区卡片 + 链接
 
 #### 后端任务
 
@@ -1162,6 +1209,70 @@ interface Device {
   last_ip?: string
   last_seen_at?: string
   revoked_at?: string
+  created_at: string
+}
+```
+
+---
+
+### Phase 14.5: Auth 系统重构 + 设置页优化 ✅ 已完成
+
+**目标**: 对齐 BeeCount 的认证与用户管理系统，优化设置页 UI
+
+**参考**: `reference/BeeCount-Cloud/src/routers/auth.py`, `reference/BeeCount-Cloud/src/models.py`
+
+#### 已完成
+
+- [x] 修复注册参数顺序 bug (LoginView.vue)
+- [x] 注册返回 AuthTokenResponse (含 token + user)，注册后自动登录
+- [x] 登录支持 username 或 email
+- [x] 后端错误信息改为中文
+- [x] User 模型加 is_admin / is_enabled 字段
+- [x] 第一个注册用户自动成为管理员
+- [x] 密码修改 API (`POST /auth/change-password`)
+- [x] 成员管理 API (`GET/POST/PATCH/DELETE /auth/members`) — 管理员专属
+- [x] 前端 PasswordChangeDialog 组件
+- [x] 前端 MemberManagementView 页面
+- [x] SettingsView 账号管理分区（修改密码 + 成员管理入口）
+- [x] 路由 `/settings/members`
+- [x] i18n 翻译 (zh-CN + en)
+- [x] API 客户端 401 处理优化（登录/注册不跳转）
+- [x] MCP SSE 工具调用全量测试通过 (18/18)
+- [x] 数据库迁移 + 测试账号清理
+- [x] 设置页 UI 重构（移除媒体设置，重新排序 sections）
+- [x] 子页面返回导航（Developer/Devices/Members 都有返回按钮）
+- [x] MemberManagementView 刷新后不再跳回设置页
+- [x] 修复登录后仍显示 mock 数据（6 个 bug 修复）
+- [x] pet store 初始化时清除 mock ID
+- [x] useRecordStore 只在 demo 模式合并 mock 数据
+- [x] useRecordStore.fetchRecords 实际调用 API
+- [x] 路由守卫登录后自动加载真实数据
+- [x] HomeView 真实模式使用 stores 数据
+- [x] 所有主页面添加空状态（Home/Profile/Details/Insights/Photos）
+
+#### API 端点
+
+| 端点 | 方法 | 说明 |
+|------|------|------|
+| `/api/v1/auth/register` | POST | 注册，返回 token + user |
+| `/api/v1/auth/login` | POST | 登录（支持 username/email） |
+| `/api/v1/auth/me` | GET | 获取当前用户 |
+| `/api/v1/auth/change-password` | POST | 修改密码 |
+| `/api/v1/auth/members` | GET | 列出成员（管理员） |
+| `/api/v1/auth/members` | POST | 创建成员（管理员） |
+| `/api/v1/auth/members/{id}` | PATCH | 修改成员角色/状态（管理员） |
+| `/api/v1/auth/members/{id}` | DELETE | 删除成员（管理员） |
+
+#### 数据模型
+
+```typescript
+interface User {
+  id: string
+  username: string
+  email: string
+  is_active: boolean
+  is_admin: boolean      // 管理员标志
+  is_enabled: boolean    // 启用/禁用
   created_at: string
 }
 ```

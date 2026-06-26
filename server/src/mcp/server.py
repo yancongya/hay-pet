@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable
 
 from mcp.server.fastmcp import Context, FastMCP
+from mcp.server.transport_security import TransportSecuritySettings
 from starlette.applications import Starlette
 from starlette.routing import Mount
 
@@ -31,7 +32,14 @@ from .tools import read_tools, write_tools
 logger = logging.getLogger(__name__)
 
 # Create MCP server
-mcp = FastMCP("Hay!Pet MCP Server")
+# Disable DNS rebinding protection — PAT auth middleware handles security.
+# Without this, FastMCP auto-enables protection and rejects non-localhost Host headers.
+mcp = FastMCP(
+    "Hay!Pet MCP Server",
+    transport_security=TransportSecuritySettings(
+        enable_dns_rebinding_protection=False,
+    ),
+)
 
 
 # ============================================================================
@@ -186,7 +194,7 @@ async def list_weights(
         scope=SCOPE_MCP_READ,
         call_args={"pet_id": pet_id, "limit": limit},
         body=lambda user: asyncio.to_thread(
-            read_tools.list_weights, user.id, pet_id, limit
+            read_tools.list_weights, pet_id, user.id, limit
         ),
     )
 
@@ -204,7 +212,7 @@ async def list_expenses(
         scope=SCOPE_MCP_READ,
         call_args={"pet_id": pet_id, "limit": limit},
         body=lambda user: asyncio.to_thread(
-            read_tools.list_expenses, user.id, pet_id, limit
+            read_tools.list_expenses, pet_id, user.id, limit
         ),
     )
 
@@ -222,7 +230,7 @@ async def list_events(
         scope=SCOPE_MCP_READ,
         call_args={"pet_id": pet_id, "limit": limit},
         body=lambda user: asyncio.to_thread(
-            read_tools.list_events, user.id, pet_id, limit
+            read_tools.list_events, pet_id, user.id, limit
         ),
     )
 
@@ -240,7 +248,7 @@ async def list_photos(
         scope=SCOPE_MCP_READ,
         call_args={"pet_id": pet_id, "limit": limit},
         body=lambda user: asyncio.to_thread(
-            read_tools.list_photos, user.id, pet_id, limit
+            read_tools.list_photos, pet_id, user.id, limit
         ),
     )
 
@@ -258,14 +266,14 @@ async def get_pet_stats(ctx: Context, pet_id: str) -> str:
 
 
 @mcp.tool()
-async def search(ctx: Context, q: str, limit: int = 20) -> str:
+async def search(ctx: Context, pet_id: str, q: str, limit: int = 20) -> str:
     """Search across all records (pets, weights, expenses, events, photos)."""
     return await _logged_call(
         ctx,
         name="search",
         scope=SCOPE_MCP_READ,
-        call_args={"q": q, "limit": limit},
-        body=lambda user: asyncio.to_thread(read_tools.search, user.id, q, limit),
+        call_args={"pet_id": pet_id, "q": q, "limit": limit},
+        body=lambda user: asyncio.to_thread(read_tools.search, pet_id, user.id, q),
     )
 
 
@@ -327,18 +335,16 @@ async def create_expense(
 async def create_event(
     ctx: Context,
     pet_id: str,
-    event_type: str,
     description: str,
+    event_type: str = "normal",
     date: str | None = None,
-    note: str | None = None,
 ) -> str:
     """Record an event for a pet (vaccination, checkup, etc)."""
     call_kwargs = {
         "pet_id": pet_id,
-        "event_type": event_type,
         "description": description,
+        "event_type": event_type,
         "date": date,
-        "note": note,
     }
     return await _logged_call(
         ctx,
@@ -349,10 +355,9 @@ async def create_event(
             write_tools.create_event,
             user.id,
             pet_id,
-            event_type,
             description,
+            event_type,
             date,
-            note,
         ),
     )
 
@@ -411,17 +416,17 @@ async def delete_record(ctx: Context, record_type: str, record_id: str) -> str:
 
 
 @mcp.tool()
-async def parse_and_create(ctx: Context, text: str) -> str:
+async def parse_and_create(ctx: Context, pet_id: str, text: str) -> str:
     """Parse natural language text and create appropriate records.
     Examples: 'Luna weight 4.5kg', 'bought cat food 120 yuan', 'vet visit tomorrow'"""
-    call_kwargs = {"text": text}
+    call_kwargs = {"pet_id": pet_id, "text": text}
     return await _logged_call(
         ctx,
         name="parse_and_create",
         scope=SCOPE_MCP_WRITE,
         call_args=call_kwargs,
         body=lambda user: asyncio.to_thread(
-            write_tools.parse_and_create, user.id, text
+            write_tools.parse_and_create, user.id, pet_id, text
         ),
     )
 

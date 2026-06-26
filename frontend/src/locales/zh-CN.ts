@@ -1,6 +1,11 @@
 export default {
   common: {
-    empty: { noData: '还没有记录，开始记录第一个瞬间吧' },
+    empty: {
+      noData: '还没有记录，开始记录第一个瞬间吧',
+      noPet: '还没有添加宠物',
+      noPetDesc: '添加你的第一只宠物，开始记录它的成长故事',
+      addPet: '添加宠物',
+    },
     unit: {
       items: '条',
       records: '条记录',
@@ -376,8 +381,8 @@ export default {
   auth: {
     subtitle: '记录宠物成长，感受生命温度',
     tab: { login: '登录', register: '注册' },
-    placeholder: { nickname: '昵称', email: '邮箱', password: '密码', confirmPassword: '确认密码' },
-    action: { login: '登录', register: '注册', guestLogin: '游客体验' },
+    placeholder: { nickname: '昵称', email: '邮箱', password: '密码', confirmPassword: '确认密码', guestName: '给自己取个名字吧' },
+    action: { login: '登录', register: '注册', guestLogin: '游客体验', enterDemo: '进入体验' },
     divider: { or: '或' },
     error: { passwordMismatch: '两次密码不太一样' },
     success: { login: '登录成功', register: '注册成功', guestLogin: '已进入游客模式' },
@@ -491,5 +496,59 @@ export default {
     revokeContent: '撤销后该设备将无法访问你的数据，确定要撤销吗？',
     revoked: '设备已撤销',
     revokeError: '撤销设备失败',
+  },
+
+  account: {
+    changePassword: '修改密码',
+    changePasswordDesc: '更改你的登录密码',
+    memberManagement: '成员管理',
+    memberManagementDesc: '管理团队成员和权限',
+    role: { admin: '管理员', member: '成员' },
+    status: { enabled: '已启用', disabled: '已禁用' },
+    field: {
+      username: '用户名',
+      email: '邮箱',
+      password: '密码',
+      oldPassword: '当前密码',
+      newPassword: '新密码',
+      confirmPassword: '确认新密码',
+      isAdmin: '设为管理员',
+    },
+    placeholder: {
+      username: '输入用户名',
+      email: '输入邮箱',
+      password: '输入密码',
+      oldPassword: '输入当前密码',
+      newPassword: '输入新密码（至少6位）',
+      confirmNewPassword: '再次输入新密码',
+    },
+    action: {
+      addMember: '添加成员',
+      changePassword: '修改密码',
+      grantAdmin: '设为管理员',
+      revokeAdmin: '撤销管理员',
+      enable: '启用',
+      disable: '禁用',
+    },
+    hint: {
+      changePasswordFor: '为 {name} 设置新密码',
+    },
+    success: {
+      passwordChanged: '密码已修改',
+      memberCreated: '成员已创建',
+      memberUpdated: '成员信息已更新',
+    },
+    error: {
+      oldPasswordRequired: '请输入当前密码',
+      passwordTooShort: '密码至少需要6个字符',
+      passwordMismatch: '两次输入的密码不一致',
+      fillAllFields: '请填写所有字段',
+    },
+    empty: {
+      noMembers: '还没有成员',
+    },
+    modal: {
+      deleteMemberConfirm: '确定要删除成员 {name} 吗？此操作不可撤销。',
+    },
   },
 }

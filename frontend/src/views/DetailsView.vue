@@ -5,6 +5,7 @@ import { useRoute } from 'vue-router'
 import { useWeightStore } from '@/stores/weight'
 import { useExpensesStore } from '@/stores/expenses'
 import { useEventsStore } from '@/stores/events'
+import { usePetStore } from '@/stores/pet'
 import { EXPENSE_CATEGORIES, EVENT_TYPES } from '@/mock/data'
 import { type Component } from 'vue'
 import {
@@ -24,6 +25,7 @@ import { useSettingsStore } from '@/stores/settings'
 import RecordList from '@/components/common/RecordList.vue'
 import RecordRow from '@/components/common/RecordRow.vue'
 import TimeScopeSelector from '@/components/common/TimeScopeSelector.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
 import { useRecordForm } from '@/composables/useRecordForm'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { Modal, message } from 'ant-design-vue'
@@ -31,6 +33,7 @@ import { Modal, message } from 'ant-design-vue'
 const { t, locale } = useI18n()
 const settingsStore = useSettingsStore()
 const route = useRoute()
+const petStore = usePetStore()
 const weightStore = useWeightStore()
 const expensesStore = useExpensesStore()
 const eventsStore = useEventsStore()
@@ -63,6 +66,7 @@ const showSystemLogs = ref(false)
 // 时间范围选择器
 const timeScope = ref<'month' | 'year' | 'all'>('month')
 const currentYear = ref(new Date().getFullYear())
+const currentMonth = ref(new Date().getMonth() + 1)
 
 function onSearchInput(value: string) {
   if (searchTimer) clearTimeout(searchTimer)
@@ -364,6 +368,18 @@ const stats = computed(() => {
 
 <template>
   <div class="details-page">
+    <!-- 无宠物时显示空状态 -->
+    <template v-if="!petStore.hasPets">
+      <EmptyState
+        :icon="PawPrint"
+        :text="t('common.empty.noPet')"
+        :description="t('common.empty.noPetDesc')"
+        :action-text="t('common.empty.addPet')"
+        action-path="/settings"
+      />
+    </template>
+
+    <template v-else>
     <!-- 顶部筛选栏（对齐洞察页） -->
     <div class="filter-bar">
       <div class="type-filter">
@@ -382,8 +398,10 @@ const stats = computed(() => {
         <TimeScopeSelector
           :scope="timeScope"
           :year="currentYear"
+          :month="currentMonth"
           @update:scope="timeScope = $event"
           @update:year="currentYear = $event"
+          @update:month="currentMonth = $event"
         />
         <button type="button" class="search-toggle" :class="{ active: showSearch }" @click="showSearch = !showSearch">
           <Search :size="14" />
@@ -491,6 +509,7 @@ const stats = computed(() => {
       </div>
     </div>
 
+    </template>
   </div>
 </template>
 

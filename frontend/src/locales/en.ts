@@ -1,6 +1,11 @@
 export default {
   common: {
-    empty: { noData: 'No records yet. Start your first one!' },
+    empty: {
+      noData: 'No records yet. Start your first one!',
+      noPet: 'No pets added yet',
+      noPetDesc: 'Add your first pet to start tracking their journey',
+      addPet: 'Add Pet',
+    },
     unit: {
       items: 'items',
       records: 'records',
@@ -376,8 +381,8 @@ export default {
   auth: {
     subtitle: 'Track pet growth, feel the warmth of life',
     tab: { login: 'Log In', register: 'Sign Up' },
-    placeholder: { nickname: 'Nickname', email: 'Email', password: 'Password', confirmPassword: 'Confirm Password' },
-    action: { login: 'Log In', register: 'Sign Up', guestLogin: 'Guest Experience' },
+    placeholder: { nickname: 'Nickname', email: 'Email', password: 'Password', confirmPassword: 'Confirm Password', guestName: 'Pick a name for yourself' },
+    action: { login: 'Log In', register: 'Sign Up', guestLogin: 'Guest Experience', enterDemo: 'Start Experience' },
     divider: { or: 'or' },
     error: { passwordMismatch: 'Passwords do not match' },
     success: { login: 'Logged in', register: 'Account created', guestLogin: 'Entered guest mode' },
@@ -491,5 +496,59 @@ export default {
     revokeContent: 'The device will lose access to your data. Are you sure?',
     revoked: 'Device revoked',
     revokeError: 'Failed to revoke device',
+  },
+
+  account: {
+    changePassword: 'Change Password',
+    changePasswordDesc: 'Update your login password',
+    memberManagement: 'Member Management',
+    memberManagementDesc: 'Manage team members and permissions',
+    role: { admin: 'Admin', member: 'Member' },
+    status: { enabled: 'Enabled', disabled: 'Disabled' },
+    field: {
+      username: 'Username',
+      email: 'Email',
+      password: 'Password',
+      oldPassword: 'Current Password',
+      newPassword: 'New Password',
+      confirmPassword: 'Confirm Password',
+      isAdmin: 'Set as Admin',
+    },
+    placeholder: {
+      username: 'Enter username',
+      email: 'Enter email',
+      password: 'Enter password',
+      oldPassword: 'Enter current password',
+      newPassword: 'Enter new password (min 6 chars)',
+      confirmNewPassword: 'Re-enter new password',
+    },
+    action: {
+      addMember: 'Add Member',
+      changePassword: 'Change Password',
+      grantAdmin: 'Grant Admin',
+      revokeAdmin: 'Revoke Admin',
+      enable: 'Enable',
+      disable: 'Disable',
+    },
+    hint: {
+      changePasswordFor: 'Set a new password for {name}',
+    },
+    success: {
+      passwordChanged: 'Password changed',
+      memberCreated: 'Member created',
+      memberUpdated: 'Member updated',
+    },
+    error: {
+      oldPasswordRequired: 'Please enter your current password',
+      passwordTooShort: 'Password must be at least 6 characters',
+      passwordMismatch: 'Passwords do not match',
+      fillAllFields: 'Please fill all fields',
+    },
+    empty: {
+      noMembers: 'No members yet',
+    },
+    modal: {
+      deleteMemberConfirm: 'Delete member {name}? This cannot be undone.',
+    },
   },
 }

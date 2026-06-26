@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Settings, Key, Clock, Plus, RefreshCw, AlertCircle } from 'lucide-vue-next'
+import { useRouter } from 'vue-router'
+import { Settings, Key, Clock, Plus, RefreshCw, AlertCircle, ArrowLeft } from 'lucide-vue-next'
 import { message, Modal } from 'ant-design-vue'
 import { useAuthStore } from '@/stores/auth'
 import client from '@/api/client'
@@ -11,6 +12,7 @@ import PatCreateDialog from '@/components/developer/PatCreateDialog.vue'
 import CallHistoryTable from '@/components/developer/CallHistoryTable.vue'
 
 const { t } = useI18n()
+const router = useRouter()
 const authStore = useAuthStore()
 const isDemo = computed(() => isDemoMode())
 
@@ -175,6 +177,13 @@ onMounted(() => {
 
 <template>
   <div class="developer-settings">
+    <!-- Back button -->
+    <div class="page-nav">
+      <button class="back-btn" @click="router.push('/settings')">
+        <ArrowLeft :size="18" /> {{ t('nav.settings') }}
+      </button>
+    </div>
+
     <!-- Header -->
     <div class="page-header">
       <div class="header-info">
@@ -293,6 +302,18 @@ onMounted(() => {
   max-width: 960px;
   margin: 0 auto;
 }
+
+/* Back button */
+.page-nav { margin-bottom: -8px; }
+.back-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 12px; border: none; background: transparent;
+  cursor: pointer; color: var(--color-text-secondary);
+  font-size: 14px; font-family: var(--font-handwrite);
+  border-radius: var(--sketch-radius-sm); min-height: auto;
+  transition: all 0.2s;
+}
+.back-btn:hover { color: var(--color-primary); background: var(--color-primary-bg); }
 
 /* Page Header */
 .page-header {

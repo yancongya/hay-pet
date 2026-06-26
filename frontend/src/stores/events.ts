@@ -2,6 +2,7 @@ import { computed } from 'vue'
 import { useRecordStore } from '@/composables/useRecordStore'
 import type { BaseRecord } from '@/composables/useRecordStore'
 import { MOCK_EVENTS, EVENT_TYPES } from '@/mock/data'
+import { eventsApi } from '@/api/events'
 
 // 事件分类
 export type EventCategory = 'normal' | 'system' | 'checkin_task' | 'checkin_record'
@@ -44,6 +45,11 @@ export const useEventsStore = () => {
     type: 'event',
     mockData: MOCK_EVENTS as any,
     idPrefix: 'e',
+    api: {
+      list: eventsApi.list,
+      create: eventsApi.create,
+      delete: eventsApi.delete,
+    },
   })
 
   // 事件类型列表
