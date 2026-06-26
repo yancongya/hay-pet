@@ -21,9 +21,10 @@ description: Hay!Pet 项目自动化检查技能。用于验证代码质量、�
 
 ```bash
 # 在 frontend/ 目录下
-npm run check        # 类型检查 + 导入文件检查
+npm run check        # 类型检查 + 导入文件检查 + API 调用模式检查
 npm run typecheck    # 仅类型检查
 npm run check:imports # 仅检查导入文件
+npm run check:api    # 仅检查 API 调用模式
 ```
 
 ### 后端检查
@@ -260,6 +261,7 @@ if __name__ == "__main__":
 1. TypeScript 类型检查
 2. 导入文件存在性检查
 3. 组件 props 一致性
+4. API 调用模式检查（避免解构已返回的 data）
 
 ### 后端检查
 1. 模块导入检查
@@ -301,9 +303,24 @@ python scripts/test-full.py  # 包含 MCP SSE 测试
 ```json
 {
   "scripts": {
-    "check": "npm run typecheck && node scripts/check-imports.cjs"
+    "check": "npm run typecheck && node scripts/check-imports.cjs && node scripts/check-api-calls.mjs",
+    "check:api": "node scripts/check-api-calls.mjs"
   }
 }
+```
+
+## API 调用模式
+
+**重要**：前端 API 客户端（`api/client.ts`）的响应拦截器返回 `response.data`，不需要再解构。
+
+```typescript
+// ❌ 错误写法 - 会导致 undefined
+const { data } = await client.get('/api/endpoint')
+pats.value = data  // data 是 undefined
+
+// ✅ 正确写法
+const data = await client.get('/api/endpoint')
+pats.value = data as PAT[]  // 直接赋值
 ```
 
 ## 注意事项
