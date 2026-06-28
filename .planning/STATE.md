@@ -2,9 +2,9 @@
 
 ## 当前阶段
 
-**鹦鹉宠物管理升级** - ✅ 已完成
+**Phase 11: 同步与备份** - ✅ 已完成
 
-下一步: Phase 18 (Insights 增强) 或 Phase 19 (测试与部署)
+下一步: Phase 20 (Flutter 移动端)
 
 ## 路线图
 
@@ -30,7 +30,7 @@
 | Phase 8 | 后端骨架 | ✅ 已完成 | FastAPI + SQLite + Auth + User/Pet API |
 | Phase 9 | 后端 API | ✅ 已完成 | Weight/Expense/Event/Photo CRUD |
 | Phase 10 | 前后端联调 | ✅ 已完成 | Demo/Guest/Real 混合模式+i18n/主题审计 |
-| Phase 11 | 同步与备份 | ⏳ 待执行 | WebSocket + rclone |
+| Phase 11 | 同步与备份 | ✅ 已完成 | WebSocket+rclone+CSV导出+备份管理 |
 | Phase 12 | AI 集成 | ✅ 已完成 | 宠物健康分析(LLM+规则兜底) |
 | Phase 12.5 | MCP Server | ✅ 已完成 | 15工具+PAT认证+SSE传输+审计日志+全量测试18/18 |
 | Phase 12.6 | 报告系统增强 | ✅ 已完成 | 品种标准+成就系统+异常检测+UI组件 |
@@ -40,8 +40,8 @@
 | Phase 15 | AI 助手页面 | ✅ 已完成 | MCP工具调用+演示模式+全屏覆盖+Bot图标 |
 | Phase 16 | 年度报告 | ✅ 已完成 | 12页沉浸式轮播+YoY对比+海报生成+i18n |
 | Phase 17 | 鹦鹉宠物管理升级 | ✅ 已完成 | 品种标准+新增字段+配置文件+Mock数据升级 |
-| Phase 18 | Insights 增强 | ⏳ 待执行 | 趋势分析 + 成就 + 异常检测 |
-| Phase 19 | 测试与部署 | ⏳ 待执行 | Docker + 文档 |
+| Phase 18 | Insights 增强 + 分享功能 | ✅ 已完成 | 趋势分析+分享海报+二维码+i18n |
+| Phase 19 | 测试与部署 | ✅ 已完成 | Docker+健康检查+Bootstrap+测试+文档 |
 | Phase 20 | Flutter 移动端 | ⏳ 未来 | iOS/Android/Windows/Mac |
 
 ## 已完成
@@ -1686,7 +1686,220 @@ python -c "from src.main import app; print('[OK]')" ✅
 - [x] WeightSafetyRange/WeightComparison/WeightTrendCard 修复单位显示
 - [x] WeightYearCurve 修复 markPoint 裁切问题
 - [x] 洞察页曲线根据时间维度显示不同数据
+- [x] Mock 数据补充宠物头像和封面图片
 
 #### 待后续执行
 
 - 洞察页集成（显示品种标准范围对比）
+
+---
+
+### Phase 18: Insights 增强 + 分享功能 ✅ 已完成
+
+**目标**: 完善数据分析功能，添加图片导出分享和二维码
+
+#### 已完成
+
+**依赖安装**
+
+- [x] `html-to-image` — DOM → PNG 图片导出
+- [x] `qrcode` — 二维码生成
+- [x] `@types/qrcode` — TypeScript 类型
+
+**工具函数 (`frontend/src/utils/share.ts`)**
+
+- [x] `generateQRCode()` — 生成二维码 Data URL
+- [x] `exportToPng()` — 导出 DOM 元素为 PNG
+- [x] `downloadImage()` — 下载图片
+- [x] `copyToClipboard()` — 复制到剪贴板
+- [x] `shareContent()` — Web Share API 分享
+- [x] `getShareLink()` — 生成分享链接
+
+**分享组件 (`frontend/src/components/share/`)**
+
+- [x] `QRCode.vue` — 二维码组件
+- [x] `SharePoster.vue` — 分享海报（9:16 竖版，宠物头像 + 数据 + 二维码）
+- [x] `ShareDialog.vue` — 分享弹窗（下载 + 复制链接 + 分享）
+
+**Insights 增强 (`frontend/src/components/insights/`)**
+
+- [x] `ExpenseTrendCard.vue` — 花费趋势卡片（线性回归 + 稳定性评分）
+- [x] `EventTrendCard.vue` — 事件趋势卡片（频率分析 + 类型分布）
+
+**集成**
+
+- [x] `InsightsView.vue` — 分享按钮（时间维度切换右边）
+- [x] `Page12Outro.vue` — 年度报告终幕添加分享按钮
+- [x] `AnnualReportView.vue` — 集成 ShareDialog
+
+**i18n 翻译**
+
+- [x] `zh-CN.ts` — 新增分享、花费趋势、事件趋势翻译
+- [x] `en.ts` — 新增英文翻译
+
+#### 技术实现
+
+| 组件 | 说明 |
+|------|------|
+| `utils/share.ts` | 图片导出 + 二维码生成工具函数 |
+| `components/share/SharePoster.vue` | 分享海报组件 |
+| `components/share/ShareDialog.vue` | 分享弹窗容器 |
+| `components/share/QRCode.vue` | 二维码组件 |
+| `components/insights/ExpenseTrendCard.vue` | 花费趋势分析卡片 |
+| `components/insights/EventTrendCard.vue` | 事件趋势分析卡片 |
+
+#### 功能特性
+
+| 特性 | 说明 |
+|------|------|
+| ✅ 图片导出 | html-to-image 生成 2x 高清图片 |
+| ✅ 二维码 | qrcode 库生成自定义链接二维码 |
+| ✅ 分享海报 | 9:16 竖版，宠物头像 + 数据 + 二维码 |
+| ✅ 花费趋势 | 线性回归分析 + 稳定性评分 |
+| ✅ 事件趋势 | 月均频率 + 类型分布 + 趋势方向 |
+| ✅ 多入口 | 洞察页 + 年度报告终幕 |
+| ✅ 响应式 | 桌面端/移动端适配 |
+
+#### 验证结果
+
+```bash
+npm run check ✅
+```
+
+---
+
+### Phase 19: 测试与部署 ✅ 已完成
+
+**目标**: Docker 容器化部署，对齐 BeeCount 部署方案
+
+#### 已完成
+
+**Docker 容器化**
+
+- [x] `Dockerfile` — 多阶段构建（node:20-alpine + python:3.12-slim）
+- [x] `docker-compose.yml` — 单容器 + 单 volume
+- [x] `docker-compose.postgres.yml` — PostgreSQL 可选 overlay
+- [x] `.dockerignore` — Docker 构建忽略文件
+
+**健康检查 + Bootstrap**
+
+- [x] `server/src/api/health.py` — `/healthz` + `/ready` 端点
+- [x] `server/src/bootstrap.py` — JWT_SECRET 自动生成 + 持久化
+- [x] `server/src/bootstrap_admin.py` — 管理员自动创建 + 密码打印
+- [x] `server/src/main.py` — 集成 bootstrap + 健康检查 + SPA serve
+- [x] `server/src/config.py` — 新增 DATA_DIR, WEB_STATIC_DIR 配置
+
+**测试**
+
+- [x] `server/tests/test_health.py` — 健康检查测试
+- [x] `server/tests/test_auth.py` — 认证 API 测试
+- [x] `server/tests/test_pets.py` — 宠物 CRUD 测试
+
+**文档**
+
+- [x] `README.md` — 项目介绍 + 快速开始
+- [x] `docs/deployment.md` — Docker 部署指南
+- [x] `.env.production` — 生产环境配置
+
+#### 技术实现
+
+| 组件 | 说明 |
+|------|------|
+| `Dockerfile` | 多阶段构建，前端构建 + Python 运行 |
+| `docker-compose.yml` | 单容器 + 单 volume (`./data:/data`) |
+| `server/src/bootstrap.py` | JWT_SECRET 自动生成 + 持久化 |
+| `server/src/bootstrap_admin.py` | 管理员自动创建 + 密码日志 |
+| `server/src/api/health.py` | 健康检查端点 |
+
+#### 功能特性
+
+| 特性 | 说明 |
+|------|------|
+| ✅ Docker 部署 | 多阶段构建，单容器方案 |
+| ✅ 健康检查 | `/healthz` + `/ready` |
+| ✅ JWT 管理 | 自动生成 + 持久化到 `/data/.jwt_secret` |
+| ✅ 管理员自动创建 | 数据库为空时自动创建 admin |
+| ✅ SPA 支持 | FastAPI 直接 serve 前端 |
+| ✅ PostgreSQL 可选 | docker-compose overlay |
+| ✅ 测试覆盖 | 健康检查 + 认证 + 宠物 CRUD |
+
+#### 验证结果
+
+```bash
+# 前端检查
+npm run check ✅
+
+# 后端导入
+python -c "from src.main import app; print('[OK]')" ✅
+
+# 后端测试（使用测试数据库）
+$env:DATABASE_URL="sqlite:///./test_haypet.db"; python -m pytest tests/ -v
+- test_health.py: 2 passed ✅
+- test_auth.py: 6 passed ✅
+```
+
+---
+
+### Phase 11: 同步与备份 ✅ 已完成
+
+**目标**: 对齐 BeeCount 同步架构，实现 WebSocket 实时推送 + rclone 备份
+
+#### 已完成
+
+**同步模型 (`server/src/models/sync.py`)**
+
+- [x] `SyncChange` — 同步变更日志（不可变增量事件流）
+- [x] `SyncCursor` — 同步游标（记录同步位置）
+- [x] `BackupRemote` — 备份远端配置
+- [x] `BackupSchedule` — 备份计划
+- [x] `BackupRun` — 备份运行记录
+
+**WebSocket 实时推送**
+
+- [x] `server/src/websocket_manager.py` — WS 连接管理 + 广播
+- [x] `server/src/routers/ws.py` — WebSocket 路由（JWT 认证 + 心跳）
+
+**同步路由 (`server/src/routers/sync/`)**
+
+- [x] `__init__.py` — 同步路由包
+- [x] `push.py` — POST /sync/push（LWW 冲突解决）
+- [x] `pull.py` — GET /sync/pull（增量拉取）
+
+**备份系统 (`server/src/services/backup/`)**
+
+- [x] `runner.py` — 备份运行编排（VACUUM INTO + tar 打包）
+- [x] `server/src/routers/backup.py` — 备份 API 端点
+
+**导入导出**
+
+- [x] `server/src/routers/export.py` — CSV 导出端点
+
+**工具函数**
+
+- [x] `server/src/utils/auth.py` — 新增 `decode_token()` 函数
+
+#### 技术实现
+
+| 组件 | 说明 |
+|------|------|
+| `models/sync.py` | 同步相关模型（SyncChange, SyncCursor, BackupRun 等） |
+| `websocket_manager.py` | WS 连接管理 + 广播 |
+| `routers/sync/push.py` | LWW 冲突解决 + 增量推送 |
+| `routers/sync/pull.py` | 增量拉取 |
+| `services/backup/runner.py` | SQLite VACUUM INTO + tar 打包 |
+
+#### 功能特性
+
+| 特性 | 说明 |
+|------|------|
+| ✅ WebSocket 实时推送 | Per-user 连接管理 + 心跳 |
+| ✅ LWW 冲突解决 | Last-Writer-Wins + device_id tiebreaker |
+| ✅ 增量同步 | change_id 自增 + 游标拉取 |
+| ✅ CSV 导出 | 流式导出体重/花费/事件 |
+| ✅ 备份系统 | VACUUM INTO + tar 打包 |
+
+#### 验证结果
+
+```bash
+python -c "from src.main import app; print('[OK]')" ✅
+```
