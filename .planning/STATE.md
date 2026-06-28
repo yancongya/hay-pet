@@ -2,9 +2,9 @@
 
 ## 当前阶段
 
-**真实数据加载 + 空状态页面** - ✅ 已完成
+**鹦鹉宠物管理升级** - ✅ 已完成
 
-下一步: Phase 15 (AI 助手页面)
+下一步: Phase 18 (Insights 增强) 或 Phase 19 (测试与部署)
 
 ## 路线图
 
@@ -37,11 +37,12 @@
 | Phase 13 | 开发者设置 (PAT 管理) | ✅ 已完成 | PAT CRUD + 审计日志 + 调用历史 |
 | Phase 14 | 设备管理 | ✅ 已完成 | 设备列表 + 在线状态 + 撤销 |
 | Phase 14.5 | Auth 系统重构 + 设置页优化 | ✅ 已完成 | 注册登录修复+管理员角色+密码修改+成员管理+设置页UI重构+子页面导航+真实数据加载+空状态页面 |
-| Phase 15 | AI 助手页面 | ⏳ 待执行 | 前端 LLM 对话 + 工具调用 |
-| Phase 16 | 年度报告 | ⏳ 待执行 | 12页沉浸式轮播 + YoY 对比 |
-| Phase 17 | Insights 增强 | ⏳ 待执行 | 趋势分析 + 成就 + 异常检测 |
-| Phase 18 | 测试与部署 | ⏳ 待执行 | Docker + 文档 |
-| Phase 19 | Flutter 移动端 | ⏳ 未来 | iOS/Android/Windows/Mac |
+| Phase 15 | AI 助手页面 | ✅ 已完成 | MCP工具调用+演示模式+全屏覆盖+Bot图标 |
+| Phase 16 | 年度报告 | ✅ 已完成 | 12页沉浸式轮播+YoY对比+海报生成+i18n |
+| Phase 17 | 鹦鹉宠物管理升级 | ✅ 已完成 | 品种标准+新增字段+配置文件+Mock数据升级 |
+| Phase 18 | Insights 增强 | ⏳ 待执行 | 趋势分析 + 成就 + 异常检测 |
+| Phase 19 | 测试与部署 | ⏳ 待执行 | Docker + 文档 |
+| Phase 20 | Flutter 移动端 | ⏳ 未来 | iOS/Android/Windows/Mac |
 
 ## 已完成
 
@@ -1415,3 +1416,277 @@ interface ReportData {
 - 检测体重异常波动、花费异常高/低、事件频率异常
 - 按分类归属（体重/花费/事件）
 - 置信度评分
+
+---
+
+### Phase 15: AI 助手页面 ✅ 已完成
+
+**目标**: 实现 AI 聊天助手，支持 MCP 工具调用，演示模式和登录模式都能使用
+
+#### 已完成
+
+**后端 (Python)**
+
+- [x] AI 聊天服务 (`server/src/services/ai_chat_service.py`)
+  - `AIChatService` — 真实模式，调用 LLM API + MCP 工具
+  - `MockAIChatService` — 演示模式，模拟 AI 回复 + MCP 工具调用
+  - 15 个 MCP 工具定义 (OpenAI Function Calling 格式)
+- [x] AI 聊天 API (`server/src/api/ai_chat.py`)
+  - `POST /api/v1/ai-chat/chat` — 发送消息，获取 AI 回复
+  - 支持访客模式（无认证）和登录模式
+- [x] Mock 数据 (`server/src/mock/data.py`)
+  - 宠物、体重、花费、事件、照片完整 mock 数据
+  - 与前端 `mock/data.ts` 保持一致
+- [x] 路由注册 (`server/src/main.py`)
+
+**前端 (TypeScript/Vue)**
+
+- [x] AI API 客户端 (`frontend/src/api/ai.ts`)
+  - `sendChatMessage()` — 发送聊天消息
+  - `checkAiHealth()` — 健康检查
+  - `generateMessageId()` — 生成消息ID
+  - `formatToolResult()` — 格式化工具调用结果
+- [x] AI 助手页面 (`frontend/src/views/AiAssistantView.vue`)
+  - 对话消息列表（用户蓝色，AI 白色）
+  - 工具调用可视化（可展开/折叠）
+  - 快捷问题按钮
+  - 加载状态动画
+  - 响应式布局
+- [x] AI 覆盖层 (`frontend/src/components/layout/AppHeader.vue`)
+  - 桌面端：顶部导航栏 Bot 图标按钮
+  - 移动端：顶部导航栏 Bot 图标按钮
+  - 全屏覆盖模式（z-index: 9999）
+  - 返回按钮关闭覆盖层
+  - 打开时隐藏底部导航栏
+- [x] 共享状态 (`frontend/src/composables/useAiOverlay.ts`)
+  - `isAiOverlayOpen` — 覆盖层开关状态
+  - `openAiOverlay()` / `closeAiOverlay()` — 控制函数
+- [x] 路由配置 (`frontend/src/router/index.ts`) — `/ai`
+- [x] i18n 翻译 (zh-CN + en) — `ai.*` 命名空间
+- [x] API 客户端白名单 (`frontend/src/api/client.ts`) — `/ai-chat/chat`
+
+#### 技术实现
+
+| 组件 | 说明 |
+|------|------|
+| `server/src/services/ai_chat_service.py` | AI 聊天服务 (LLM + MCP 工具) |
+| `server/src/api/ai_chat.py` | AI 聊天 API 端点 |
+| `server/src/mock/data.py` | 后端 mock 数据 |
+| `frontend/src/views/AiAssistantView.vue` | AI 助手页面 |
+| `frontend/src/api/ai.ts` | AI API 客户端 |
+| `frontend/src/composables/useAiOverlay.ts` | AI 覆盖层状态管理 |
+
+#### 功能特性
+
+| 特性 | 说明 |
+|------|------|
+| ✅ 访客模式 | 使用 Mock 数据，模拟 AI 回复 |
+| ✅ 登录模式 | 使用真实 LLM API + MCP 工具 |
+| ✅ MCP 工具可视化 | 显示调用的工具、参数、结果、耗时 |
+| ✅ 快捷问题 | 一键提问常见问题 |
+| ✅ 全屏覆盖 | 手机端全屏对话界面 |
+| ✅ 国际化 | 支持中文/英文 |
+| ✅ 响应式 | 桌面端和移动端适配 |
+
+#### 测试结果
+
+```bash
+# 后端测试
+Query: weight → Tool calls: 2 (list_pets, list_weights) ✅
+Query: expense → Tool calls: 2 (list_pets, list_expenses) ✅
+Query: events → Tool calls: 2 (list_pets, list_events) ✅
+Query: stats → Tool calls: 2 (list_pets, get_pet_stats) ✅
+
+# 前端测试
+npm run typecheck ✅
+npm run check ✅
+```
+
+---
+
+### Phase 16: 年度报告 ✅ 已完成
+
+**目标**: 实现 12 页沉浸式年度报告，对齐 BeeCount 的交互体验
+
+#### 已完成
+
+**数据层 (`frontend/src/utils/report/`)**
+
+- [x] `types.ts` — 类型定义 (AnnualReportData, MonthBucket, CategoryStat, HourBucket, Achievement 等)
+- [x] `aggregate.ts` — 数据聚合纯函数 (月度分布/分类统计/时段分布/工作日周末/成就计算)
+- [x] `fetch.ts` — 数据获取 (真实模式从 stores 获取, 演示模式用 mock 数据)
+- [x] `insights.ts` — 洞察句生成 (规则引擎, 每页一个洞察函数)
+- [x] `index.ts` — Barrel 导出
+
+**动画组件 (`frontend/src/components/report/`)**
+
+- [x] `BigNumber.vue` — 翻牌数字动画 (requestAnimationFrame + easeOutCubic)
+- [x] `AnimatedBar.vue` — 横向条形图动画 (IntersectionObserver + CSS transition)
+- [x] `ProgressDots.vue` — 进度指示器
+- [x] `InsightLine.vue` — 洞察句逐字动画 (stagger + blur, 支持 i18n)
+- [x] `PageContainer.vue` — 页面容器 (统一入场动画)
+
+**12 页组件 (`frontend/src/components/report/`) — 深色沉浸式设计**
+
+- [x] `Page1Welcome.vue` — 欢迎页 (深色背景 + 年份大字 + 宠物头像右下角)
+- [x] `Page2Overview.vue` — 总览 (左对齐统计卡片 + BigNumber)
+- [x] `Page3YoY.vue` — 同比对比 (深色条形图 + 变化百分比)
+- [x] `Page4MonthlyTrend.vue` — 月度趋势 (深色柱状图 + 峰值/低谷高亮)
+- [x] `Page5Categories.vue` — 分类排行 (排行列表样式)
+- [x] `Page6Hours.vue` — 时段分布 (4 列卡片 + PEAK 标签)
+- [x] `Page7Weekday.vue` — 工作日 vs 周末 (对比卡片 + 倍数高亮)
+- [x] `Page8Extremes.vue` — 极端时刻 (Timeline 时间轴)
+- [x] `Page9Habits.vue` — 习惯画像 (火苗条 + 统计卡片)
+- [x] `Page10Tags.vue` — 标签词云 (Flex wrap + 字号比例)
+- [x] `Page11Achievements.vue` — 成就墙 (2×3 Grid + Rare 金色光晕)
+- [x] `Page12Outro.vue` — 终幕 (致谢 + 操作按钮)
+
+**主容器 + 集成**
+
+- [x] `AnnualReportView.vue` — 主容器 (深色背景 + 滑动切换动画 + 导航按钮)
+- [x] `PosterDialog.vue` — 海报生成弹窗 (html-to-image + 下载)
+- [x] `YearPickerDialog.vue` — 年份选择弹窗 (动态年份范围 + 3列网格)
+- [x] 路由配置 — `/annual-report` 独立路由 (standalone: true)
+- [x] AppHeader — 桌面端/移动端年度报告入口按钮 (Sparkles 图标)
+- [x] HomeView — 添加年度报告入口按钮 (渐变背景 + 箭头)
+- [x] Page1Welcome — 使用宠物头像 (支持真实头像图片)
+
+**i18n 翻译**
+
+- [x] `zh-CN.ts` — 年度报告中文翻译 (report.* + home.annualReport.*)
+- [x] `en.ts` — 年度报告英文翻译
+- [x] 新增 `report.entry.*` — 入口相关翻译
+
+**Bug 修复 & 优化**
+
+- [x] 修复 i18n 键名显示问题 — InsightLine 组件使用 t() 函数翻译
+- [x] 修复 props 未定义问题 — defineProps 返回值赋值给 props 变量
+- [x] 修复图表裁切问题 — 移除 overflow: hidden, 增加 grid.top
+- [x] 修复 markPoint 裁切 — 增加 grid.top 到 40, 添加 symbolOffset
+- [x] 深色设计风格 — 参考 BeeCount 深棕黑背景 #1a1510
+- [x] Lucide 图标替换 — 所有 emoji 替换为 Lucide 图标
+- [x] 响应式适配 — 手机端/桌面端自适应布局
+
+#### 技术实现
+
+| 组件 | 说明 |
+|------|------|
+| `utils/report/types.ts` | 类型定义 |
+| `utils/report/aggregate.ts` | 数据聚合纯函数 |
+| `utils/report/fetch.ts` | 数据获取 (stores + mock) |
+| `utils/report/insights.ts` | 洞察句规则引擎 |
+| `components/report/*.vue` | 12 页组件 + 动画组件 |
+| `views/AnnualReportView.vue` | 主容器 |
+
+#### 功能特性
+
+| 特性 | 说明 |
+|------|------|
+| ✅ 12 页沉浸式轮播 | 键盘/触摸/滚轮导航 + 滑动切换动画 |
+| ✅ 深色设计风格 | 参考 BeeCount 深棕黑背景 |
+| ✅ 年份选择 | 动态计算可选年份, 3列网格弹窗 |
+| ✅ 多入口 | AppHeader 按钮 + HomeView 入口卡片 |
+| ✅ 宠物头像 | 欢迎页显示真实宠物头像 |
+| ✅ 响应式设计 | 手机端/桌面端自适应布局 |
+| ✅ Lucide 图标 | 全部使用 Lucide 图标，无 emoji |
+| ✅ 设计规范 | 遵循 haypet-design 设计系统 |
+| ✅ 数据聚合 | 纯函数离线计算, 复用 utils/stats.ts |
+| ✅ 动画效果 | BigNumber 翻牌/条形图生长/逐字动画 |
+| ✅ 同比对比 | 今年 vs 去年 |
+| ✅ 成就系统 | 复用 utils/achievements.ts |
+| ✅ 海报生成 | html-to-image 下载 |
+| ✅ 洞察句 | 规则引擎, 数据驱动, i18n 支持 |
+| ✅ 国际化 | 中文/英文 |
+| ✅ 演示模式 | Mock 数据支持 |
+| ✅ 图表优化 | markPoint/markLine 完整显示 |
+
+#### 验证结果
+
+```bash
+npm run typecheck ✅
+```
+
+---
+
+### Phase 17: 鹦鹉宠物管理升级 ✅ 已完成
+
+**目标**: 聚焦鹦鹉宠物管理，添加品种标准、新增字段、配置文件、Mock 数据升级
+
+#### 已完成
+
+**配置文件 (`frontend/src/config/`)**
+
+- [x] `parrot-standards.json` — 鹦鹉品种标准配置（12 种鹦鹉，含体重/花费/事件/年龄阶段）
+- [x] `pet-types.ts` — 宠物类型常量（鹦鹉品种列表 + 其他宠物类型）
+- [x] `parrot-categories.ts` — 鹦鹉花费分类 + 事件类型（i18n key，鹦鹉专用排前面）
+- [x] `breedLookup.ts` — 品种标准查询工具函数（年龄阶段、体重范围、健康指标）
+
+**后端升级**
+
+- [x] `server/src/models/pet.py` — 新增 `contract_date`、`band_number`、`birthplace`、`breeder` 字段，默认类型改为 `parrot`
+- [x] `server/src/schemas/pet.py` — 更新 PetCreate、PetUpdate、PetResponse
+- [x] `server/src/migrations/add_parrot_fields.py` — 数据库迁移脚本
+
+**前端 API/Store**
+
+- [x] `frontend/src/api/pets.ts` — 更新 Pet 接口，新增字段
+- [x] `frontend/src/stores/pet.ts` — 确认新字段处理
+
+**前端组件**
+
+- [x] `frontend/src/components/pet/PetEditDialog.vue` — 重写表单，新增字段（脚环号、出生地、繁殖者、开始饲养日期），默认选择 parrot 类型，支持鹦鹉品种搜索
+- [x] `frontend/src/views/PetProfileView.vue` — 新增字段展示/编辑（脚环号、出生地、繁殖者）
+
+**Mock 数据 & i18n**
+
+- [x] `frontend/src/mock/data.ts` — 升级为鹦鹉 Mock 数据（3 只鹦鹉：虎皮、小太阳、非洲灰），体重单位改为克
+- [x] `frontend/src/locales/zh-CN.ts` — 新增翻译（鹦鹉品种、花费分类、事件类型、新字段）
+- [x] `frontend/src/locales/en.ts` — 新增英文翻译
+
+#### 技术实现
+
+| 组件 | 说明 |
+|------|------|
+| `config/parrot-standards.json` | 12 种鹦鹉品种标准（体重/花费/事件/年龄阶段） |
+| `config/pet-types.ts` | 宠物类型常量（默认 parrot） |
+| `config/parrot-categories.ts` | 花费分类 + 事件类型（i18n key） |
+| `utils/breedLookup.ts` | 品种标准查询工具函数 |
+
+#### 功能特性
+
+| 特性 | 说明 |
+|------|------|
+| ✅ 12 种鹦鹉品种 | 虎皮、牡丹、玄凤、小太阳、和尚、非洲灰、亚马逊、凤头、金刚、折衷、环颈、锥尾 |
+| ✅ 年龄阶段 | baby(≤6月) / juvenile(≤12月) / adult(≤84月) / senior(>84月) |
+| ✅ 体重标准 | 根据品种和年龄阶段提供合理体重范围（单位：克） |
+| ✅ 新增字段 | 脚环号(band_number)、出生地(birthplace)、繁殖者(breeder) |
+| ✅ 配置文件管理 | 花费分类、事件类型通过配置文件管理，使用 i18n key |
+| ✅ 鹦鹉专用分类 | 笼子、栖杠、鸟粮、营养品、剪羽、洗澡、修甲、喙部护理、羽毛护理 |
+| ✅ Mock 数据 | 3 只鹦鹉的完整数据（体重、花费、事件、照片） |
+| ✅ 数据库迁移 | 支持旧数据迁移脚本 |
+
+#### 验证结果
+
+```bash
+npm run check ✅ (typecheck + imports + api calls)
+python -c "from src.main import app; print('[OK]')" ✅
+```
+
+#### 后续修复
+
+- [x] 添加鹦鹉颜色配置 (`config/parrot-colors.ts`)
+- [x] 后端 Pet 模型新增 `color` 字段
+- [x] PetEditDialog 添加颜色下拉选择器
+- [x] PetProfileView 添加颜色字段展示/编辑
+- [x] 修复 MOCK_REMINDERS 缺失错误
+- [x] 修复类型/品种/颜色显示英文问题（使用翻译函数）
+- [x] 修复体重单位默认值改为克(g)
+- [x] HomeView 添加体重单位转换函数
+- [x] InsightsView 添加体重单位转换函数
+- [x] WeightSafetyRange/WeightComparison/WeightTrendCard 修复单位显示
+- [x] WeightYearCurve 修复 markPoint 裁切问题
+- [x] 洞察页曲线根据时间维度显示不同数据
+
+#### 待后续执行
+
+- 洞察页集成（显示品种标准范围对比）

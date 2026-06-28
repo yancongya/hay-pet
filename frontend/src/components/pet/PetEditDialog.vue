@@ -5,6 +5,8 @@ import { useI18n } from 'vue-i18n'
 import { message } from 'ant-design-vue'
 import type { Pet } from '@/api/pets'
 import DatePickerInput from '@/components/common/DatePickerInput.vue'
+import { PET_TYPES, DEFAULT_PET_TYPE, PARROT_BREEDS, OTHER_PET_BREEDS } from '@/config/pet-types'
+import { getColorsForBreed } from '@/config/parrot-colors'
 
 interface Props {
   visible: boolean
@@ -27,40 +29,25 @@ const { t } = useI18n()
 const loading = ref(false)
 const formRef = ref()
 
-// 预设宠物类型
-const presetTypes = [
-  { value: 'cat', label: t('pet.type.cat'), emoji: '🐱' },
-  { value: 'dog', label: t('pet.type.dog'), emoji: '🐶' },
-  { value: 'bird', label: t('pet.type.bird'), emoji: '🐦' },
-  { value: 'fish', label: t('pet.type.fish'), emoji: '🐟' },
-  { value: 'rabbit', label: t('pet.type.rabbit'), emoji: '🐰' },
-  { value: 'hamster', label: t('pet.type.hamster'), emoji: '🐹' },
-  { value: 'other', label: t('pet.type.other'), emoji: '🐾' },
-]
-
-// 预设品种（按类型分组）
-const presetSpecies: Record<string, string[]> = {
-  cat: ['英国短毛猫', '美国短毛猫', '布偶猫', '暹罗猫', '波斯猫', '缅因猫', '苏格兰折耳猫', '中华田园猫'],
-  dog: ['金毛寻回犬', '拉布拉多', '德国牧羊犬', '法国斗牛犬', '柯基', '哈士奇', '泰迪', '中华田园犬'],
-  bird: ['鹦鹉', '金丝雀', '鸽子', '文鸟', '画眉'],
-  fish: ['金鱼', '锦鲤', '热带鱼', '斗鱼', '龙鱼'],
-  rabbit: ['荷兰垂耳兔', '荷兰侏儒兔', '安哥拉兔', '狮子兔'],
-  hamster: ['仓鼠', '金丝熊', '通心粉鼠'],
-  other: ['乌龟', '蛇', '蜥蜴', '刺猬', '龙猫'],
-}
-
-// 是否使用自定义类型
+// 是否使用自定义类型/品种/颜色
 const useCustomType = ref(false)
 const useCustomSpecies = ref(false)
+const useCustomColor = ref(false)
 
 const form = ref({
   name: '',
-  type: 'cat',
+  type: DEFAULT_PET_TYPE,
   customType: '',
   species: '',
   customSpecies: '',
+  color: '',
+  customColor: '',
   gender: 'unknown' as 'male' | 'female' | 'unknown',
   birth_date: '',
+  contract_date: '',
+  band_number: '',
+  birthplace: '',
+  breeder: '',
   notes: '',
 })
 
@@ -70,42 +57,80 @@ const rules = {
 
 // 当前类型的品种列表
 const currentSpeciesOptions = computed(() => {
-  return presetSpecies[form.value.type] || []
+  if (form.value.type === 'parrot') {
+    return PARROT_BREEDS.map(b => ({ value: b.value, label: t(b.labelKey) }))
+  }
+  return (OTHER_PET_BREEDS[form.value.type] || []).map(b => ({ value: b, label: b }))
+})
+
+// 当前品种的颜色列表
+const currentColorOptions = computed(() => {
+  if (form.value.type === 'parrot' && form.value.species) {
+    return getColorsForBreed(form.value.species).map(c => ({ value: c.value, label: t(c.labelKey) }))
+  }
+  return []
 })
 
 // 监听 visible 变化，初始化表单
 watch(() => props.visible, (newVal) => {
   if (newVal) {
     if (props.mode === 'edit' && props.pet) {
-      const isPresetType = presetTypes.some(t => t.value === props.pet!.type)
+      const isPresetType = PET_TYPES.some(t => t.value === props.pet!.type)
       useCustomType.value = !isPresetType
-      useCustomSpecies.value = !presetSpecies[props.pet!.type]?.includes(props.pet!.species || '')
+
+      const speciesOptions = currentSpeciesOptions.value
+      const isPresetSpecies = speciesOptions.some(s => s.value === props.pet!.species)
+      useCustomSpecies.value = !isPresetSpecies
+
+      const colorOptions = currentColorOptions.value
+      const isPresetColor = colorOptions.some(c => c.value === (props.pet as any).color)
+      useCustomColor.value = !isPresetColor
 
       form.value = {
         name: props.pet.name,
         type: isPresetType ? props.pet.type : 'other',
         customType: isPresetType ? '' : props.pet.type,
-        species: presetSpecies[props.pet!.type]?.includes(props.pet!.species || '') ? props.pet!.species || '' : '',
-        customSpecies: presetSpecies[props.pet!.type]?.includes(props.pet!.species || '') ? '' : props.pet!.species || '',
+        species: isPresetSpecies ? props.pet.species || '' : '',
+        customSpecies: isPresetSpecies ? '' : props.pet.species || '',
+        color: isPresetColor ? (props.pet as any).color || '' : '',
+        customColor: isPresetColor ? '' : (props.pet as any).color || '',
         gender: props.pet.gender || 'unknown',
         birth_date: props.pet.birth_date || '',
+        contract_date: (props.pet as any).contract_date || '',
+        band_number: (props.pet as any).band_number || '',
+        birthplace: (props.pet as any).birthplace || '',
+        breeder: (props.pet as any).breeder || '',
         notes: props.pet.notes || '',
       }
     } else {
       useCustomType.value = false
       useCustomSpecies.value = false
+      useCustomColor.value = false
       form.value = {
         name: '',
-        type: 'cat',
+        type: DEFAULT_PET_TYPE,
         customType: '',
         species: '',
         customSpecies: '',
+        color: '',
+        customColor: '',
         gender: 'unknown',
         birth_date: '',
+        contract_date: '',
+        band_number: '',
+        birthplace: '',
+        breeder: '',
         notes: '',
       }
     }
   }
+})
+
+// 监听品种变化，重置颜色
+watch(() => form.value.species, () => {
+  form.value.color = ''
+  form.value.customColor = ''
+  useCustomColor.value = false
 })
 
 const title = computed(() => props.mode === 'create' ? t('petEdit.title.add') : t('petEdit.title.edit'))
@@ -117,9 +142,10 @@ async function handleSubmit() {
     return
   }
 
-  // 确定最终的 type 和 species
+  // 确定最终的 type、species、color
   const finalType = useCustomType.value ? form.value.customType : form.value.type
   const finalSpecies = useCustomSpecies.value ? form.value.customSpecies : form.value.species
+  const finalColor = useCustomColor.value ? form.value.customColor : form.value.color
 
   if (!finalType) {
     message.error(t('petEdit.error.selectType'))
@@ -132,10 +158,14 @@ async function handleSubmit() {
       name: form.value.name,
       type: finalType,
       species: finalSpecies,
+      color: finalColor || undefined,
       gender: form.value.gender,
       birth_date: form.value.birth_date,
+      contract_date: form.value.contract_date,
+      band_number: form.value.band_number,
+      birthplace: form.value.birthplace,
+      breeder: form.value.breeder,
       notes: form.value.notes,
-      avatar_url: '',
     }
 
     let result: Pet | null = null
@@ -158,10 +188,6 @@ async function handleSubmit() {
 function handleClose() {
   emit('update:visible', false)
 }
-
-function getPetEmoji(type: string) {
-  return presetTypes.find(t => t.value === type)?.emoji || '🐾'
-}
 </script>
 
 <template>
@@ -179,11 +205,6 @@ function getPetEmoji(type: string) {
       layout="vertical"
       @finish="handleSubmit"
     >
-      <!-- 头像预览 -->
-      <div class="avatar-preview">
-        <span class="emoji">{{ useCustomType ? '🐾' : getPetEmoji(form.type) }}</span>
-      </div>
-
       <!-- 宠物名称 -->
       <a-form-item :label="t('petEdit.field.name')" name="name">
         <a-input
@@ -203,8 +224,8 @@ function getPetEmoji(type: string) {
             :placeholder="t('petEdit.placeholder.selectType')"
             style="flex: 1"
           >
-            <a-select-option v-for="t in presetTypes" :key="t.value" :value="t.value">
-              {{ t.emoji }} {{ t.label }}
+            <a-select-option v-for="pt in PET_TYPES" :key="pt.value" :value="pt.value">
+              {{ t(pt.labelKey) }}
             </a-select-option>
           </a-select>
           <a-input
@@ -228,9 +249,11 @@ function getPetEmoji(type: string) {
             :placeholder="t('petEdit.placeholder.selectSpecies')"
             style="flex: 1"
             allow-clear
+            show-search
+            :filter-option="(input: string, option: any) => option.label.toLowerCase().includes(input.toLowerCase())"
           >
-            <a-select-option v-for="s in currentSpeciesOptions" :key="s" :value="s">
-              {{ s }}
+            <a-select-option v-for="s in currentSpeciesOptions" :key="s.value" :value="s.value">
+              {{ s.label }}
             </a-select-option>
           </a-select>
           <a-input
@@ -250,6 +273,39 @@ function getPetEmoji(type: string) {
         </div>
       </a-form-item>
 
+      <!-- 颜色/毛色（鹦鹉专用） -->
+      <a-form-item v-if="form.type === 'parrot'" :label="t('petEdit.field.color')">
+        <div class="type-input-group">
+          <a-select
+            v-if="!useCustomColor && currentColorOptions.length > 0"
+            v-model:value="form.color"
+            :placeholder="t('petEdit.placeholder.selectColor')"
+            style="flex: 1"
+            allow-clear
+            show-search
+            :filter-option="(input: string, option: any) => option.label.toLowerCase().includes(input.toLowerCase())"
+          >
+            <a-select-option v-for="c in currentColorOptions" :key="c.value" :value="c.value">
+              {{ c.label }}
+            </a-select-option>
+          </a-select>
+          <a-input
+            v-else
+            v-model:value="form.customColor"
+            :placeholder="t('petEdit.placeholder.enterColor')"
+            style="flex: 1"
+          />
+          <a-button
+            v-if="currentColorOptions.length > 0"
+            type="link"
+            size="small"
+            @click="useCustomColor = !useCustomColor"
+          >
+            {{ useCustomColor ? t('petEdit.action.preset') : t('petEdit.action.custom') }}
+          </a-button>
+        </div>
+      </a-form-item>
+
       <!-- 性别 -->
       <a-form-item :label="t('petEdit.field.gender')">
         <a-radio-group v-model:value="form.gender">
@@ -264,6 +320,41 @@ function getPetEmoji(type: string) {
         <DatePickerInput
           v-model="form.birth_date"
           :placeholder="t('petEdit.placeholder.selectBirthDate')"
+        />
+      </a-form-item>
+
+      <!-- 开始饲养日期 -->
+      <a-form-item :label="t('petEdit.field.contractDate')">
+        <DatePickerInput
+          v-model="form.contract_date"
+          :placeholder="t('petEdit.placeholder.selectContractDate')"
+        />
+      </a-form-item>
+
+      <!-- 脚环号 -->
+      <a-form-item :label="t('petEdit.field.bandNumber')">
+        <a-input
+          v-model:value="form.band_number"
+          :placeholder="t('petEdit.placeholder.bandNumber')"
+          :maxlength="50"
+        />
+      </a-form-item>
+
+      <!-- 出生地 -->
+      <a-form-item :label="t('petEdit.field.birthplace')">
+        <a-input
+          v-model:value="form.birthplace"
+          :placeholder="t('petEdit.placeholder.birthplace')"
+          :maxlength="100"
+        />
+      </a-form-item>
+
+      <!-- 繁殖者 -->
+      <a-form-item :label="t('petEdit.field.breeder')">
+        <a-input
+          v-model:value="form.breeder"
+          :placeholder="t('petEdit.placeholder.breeder')"
+          :maxlength="100"
         />
       </a-form-item>
 
@@ -290,23 +381,6 @@ function getPetEmoji(type: string) {
 </template>
 
 <style scoped>
-.avatar-preview {
-  display: flex;
-  justify-content: center;
-  margin-bottom: var(--space-lg);
-}
-
-.avatar-preview .emoji {
-  font-size: 64px;
-  width: 100px;
-  height: 100px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--color-primary-bg);
-  border-radius: var(--radius-full);
-}
-
 .type-input-group {
   display: flex;
   gap: var(--space-sm);

@@ -6,6 +6,7 @@ import { useWeightStore } from '@/stores/weight'
 import { useExpensesStore } from '@/stores/expenses'
 import { useEventsStore } from '@/stores/events'
 import { usePetStore } from '@/stores/pet'
+import { useSettingsStore } from '@/stores/settings'
 import { EXPENSE_CATEGORIES, EVENT_TYPES } from '@/mock/data'
 import LineChart from '@/components/charts/LineChart.vue'
 import PieChart from '@/components/charts/PieChart.vue'
@@ -30,6 +31,36 @@ const petStore = usePetStore()
 const weightStore = useWeightStore()
 const expensesStore = useExpensesStore()
 const eventsStore = useEventsStore()
+const settingsStore = useSettingsStore()
+
+// 体重单位转换
+function convertWeight(weightInGrams: number, targetUnit: string): { value: number; unit: string } {
+  switch (targetUnit) {
+    case 'kg':
+      return { value: weightInGrams / 1000, unit: 'kg' }
+    case 'lb':
+      return { value: weightInGrams / 453.592, unit: 'lb' }
+    case 'g':
+    default:
+      return { value: weightInGrams, unit: 'g' }
+  }
+}
+
+// 格式化体重显示
+function formatWeight(weightInGrams: number): string {
+  const converted = convertWeight(weightInGrams, settingsStore.weightUnit)
+  if (converted.value < 1 && converted.unit === 'kg') {
+    return `${(converted.value * 1000).toFixed(0)}g`
+  }
+  return converted.value < 10
+    ? `${converted.value.toFixed(1)}${converted.unit}`
+    : `${converted.value.toFixed(0)}${converted.unit}`
+}
+
+// 获取体重单位标签
+function getWeightUnit(): string {
+  return settingsStore.weightUnit
+}
 
 // === Filters ===
 const selectedType = ref<'weight' | 'expense' | 'event'>('weight')
@@ -132,6 +163,31 @@ const weightMonthlyAverage = computed(() => {
     .sort(([a], [b]) => a.localeCompare(b))
     .slice(-12)
     .map(([month, d]) => ({ month: month.slice(5), weight: +(d.sum / d.cnt).toFixed(1) }))
+})
+
+// 根据时间维度生成曲线数据
+const weightChartData = computed(() => {
+  if (timeScope.value === 'month') {
+    // 月维度：显示当月每日数据
+    const now = new Date()
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1)
+    const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0)
+    const records = weightStore.sortedRecords.value.filter(r => {
+      const d = new Date(r.date)
+      return d >= monthStart && d <= monthEnd
+    }).sort((a, b) => a.date.localeCompare(b.date))
+
+    return records.map(r => ({
+      month: r.date.slice(8, 10) + '日',
+      weight: r.weight,
+    }))
+  } else if (timeScope.value === 'year') {
+    // 年维度：显示月度平均
+    return weightMonthlyAverage.value
+  } else {
+    // 全部：显示月度平均
+    return weightMonthlyAverage.value
+  }
 })
 
 // === Expense stats ===
@@ -363,21 +419,21 @@ const yearHeatmapData = computed(() => {
       <div class="hero-card">
         <div class="hero-left">
           <div class="hero-badge weight-badge"><Scale :size="14" /><span>{{ t('insights.weight.trend') }}</span></div>
-          <div class="hero-big" v-if="selectedType === 'weight'">{{ weightCurrent }} <small>kg</small></div>
-          <div class="hero-big" v-else>{{ weightCurrent }} <small>kg</small></div>
+          <div class="hero-big" v-if="selectedType === 'weight'">{{ formatWeight(weightCurrent) }}</div>
+          <div class="hero-big" v-else>{{ formatWeight(weightCurrent) }}</div>
           <div class="hero-change" v-if="Number(weightStats.change) !== 0">
             <component :is="Number(weightStats.change) > 0 ? TrendingUp : TrendingDown" :size="12" />
             <span :class="Number(weightStats.change) > 0 ? 'up' : 'down'">
-              {{ Number(weightStats.change) > 0 ? '+' : '' }}{{ weightStats.change }} kg
+              {{ Number(weightStats.change) > 0 ? '+' : '' }}{{ formatWeight(Number(weightStats.change)) }}
             </span>
             <span class="hero-period">{{ t('insights.weight.monthlyChange') }}</span>
           </div>
           <!-- Weight stat tiles -->
           <div class="hero-tiles">
-            <div class="tile"><span class="tile-label">{{ t('insights.weight.latest') }}</span><span class="tile-val">{{ weightStats.latest }} kg</span></div>
-            <div class="tile"><span class="tile-label">{{ t('insights.weight.highest') }}</span><span class="tile-val">{{ weightStats.max }} kg</span></div>
-            <div class="tile"><span class="tile-label">{{ t('insights.weight.lowest') }}</span><span class="tile-val">{{ weightStats.min }} kg</span></div>
-            <div class="tile"><span class="tile-label">{{ t('insights.weight.average') }}</span><span class="tile-val">{{ weightStats.avg }} kg</span></div>
+            <div class="tile"><span class="tile-label">{{ t('insights.weight.latest') }}</span><span class="tile-val">{{ formatWeight(weightStats.latest) }}</span></div>
+            <div class="tile"><span class="tile-label">{{ t('insights.weight.highest') }}</span><span class="tile-val">{{ formatWeight(weightStats.max) }}</span></div>
+            <div class="tile"><span class="tile-label">{{ t('insights.weight.lowest') }}</span><span class="tile-val">{{ formatWeight(weightStats.min) }}</span></div>
+            <div class="tile"><span class="tile-label">{{ t('insights.weight.average') }}</span><span class="tile-val">{{ formatWeight(Number(weightStats.avg)) }}</span></div>
           </div>
         </div>
         <div class="hero-spark" v-if="weightTrend.length > 1">
@@ -392,7 +448,7 @@ const yearHeatmapData = computed(() => {
       </div>
       <div class="grid-pair">
         <WeightSafetyRange :records="weightLast30Days" />
-        <WeightYearCurve :data="weightMonthlyAverage" />
+        <WeightYearCurve :data="weightChartData" />
       </div>
     </template>
     <template v-if="selectedType === 'expense'">
@@ -834,6 +890,7 @@ const yearHeatmapData = computed(() => {
   border: 1px solid var(--color-border);
   background: var(--color-bg-elevated);
   backdrop-filter: blur(4px);
+  overflow: visible;
 }
 @media (max-width: 768px) {
   .hero-spark { flex: none; min-width: 0; }
@@ -881,7 +938,6 @@ const yearHeatmapData = computed(() => {
   border-radius: var(--sketch-radius);
   border: 1.5px solid var(--color-border);
   background: var(--color-bg-elevated);
-  overflow: hidden;
   transition: all var(--duration-normal) var(--ease-bounce);
 }
 .card:hover {

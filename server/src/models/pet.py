@@ -11,10 +11,15 @@ class Pet(Base):
     id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
     user_id = Column(String, ForeignKey("users.id"), nullable=False, index=True)
     name = Column(String(50), nullable=False)
-    type = Column(String(20), default="cat")
+    type = Column(String(20), default="parrot")
     species = Column(String(50), default="")
+    color = Column(String(50), nullable=True)  # 颜色/毛色
     gender = Column(String(10), default="unknown")
     birth_date = Column(String, nullable=True)
+    contract_date = Column(String, nullable=True)  # 开始饲养日期
+    band_number = Column(String(50), nullable=True)  # 脚环号/编号
+    birthplace = Column(String(100), nullable=True)  # 出生地
+    breeder = Column(String(100), nullable=True)  # 繁殖者/卖家
     avatar_url = Column(String, nullable=True)
     cover_url = Column(String, nullable=True)
     notes = Column(String, nullable=True)

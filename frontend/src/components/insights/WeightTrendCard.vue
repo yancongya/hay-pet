@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { TrendingUp, TrendingDown, Minus, Star } from 'lucide-vue-next'
 import { linearRegression, coefficientOfVariation } from '@/utils/stats'
+import { useSettingsStore } from '@/stores/settings'
 
 interface Props {
   records: Array<{ date: string; weight: number }>
@@ -10,6 +11,36 @@ interface Props {
 
 const props = defineProps<Props>()
 const { t } = useI18n()
+const settingsStore = useSettingsStore()
+
+// 体重单位转换
+function convertWeight(weightInGrams: number, targetUnit: string): { value: number; unit: string } {
+  switch (targetUnit) {
+    case 'kg':
+      return { value: weightInGrams / 1000, unit: 'kg' }
+    case 'lb':
+      return { value: weightInGrams / 453.592, unit: 'lb' }
+    case 'g':
+    default:
+      return { value: weightInGrams, unit: 'g' }
+  }
+}
+
+// 格式化体重显示
+function formatWeight(weightInGrams: number): string {
+  const converted = convertWeight(weightInGrams, settingsStore.weightUnit)
+  if (converted.value < 1 && converted.unit === 'kg') {
+    return `${(converted.value * 1000).toFixed(0)}g`
+  }
+  return converted.value < 10
+    ? `${converted.value.toFixed(1)}${converted.unit}`
+    : `${converted.value.toFixed(0)}${converted.unit}`
+}
+
+// 获取体重单位
+function getWeightUnit(): string {
+  return settingsStore.weightUnit
+}
 
 const analysis = computed(() => {
   if (props.records.length < 2) {
@@ -75,7 +106,7 @@ const analysis = computed(() => {
     <div class="card-body">
       <div class="trend-row">
         <span class="trend-label">{{ t('insights.weight.latest') }}</span>
-        <span class="trend-value">{{ analysis.current.toFixed(1) }} kg</span>
+        <span class="trend-value">{{ formatWeight(analysis.current) }}</span>
       </div>
       <div class="trend-row">
         <span class="trend-label">{{ t('insights.weightAnalysis.trendAnalysis') }}</span>
@@ -85,9 +116,9 @@ const analysis = computed(() => {
         </span>
       </div>
       <div class="trend-row">
-        <span class="trend-label">{{ t('common.unit.kgPerMonth') }}</span>
+        <span class="trend-label">{{ t('insights.weightAnalysis.changeRate') }}</span>
         <span class="trend-value" :style="{ color: analysis.color }">
-          {{ analysis.rate > 0 ? '+' : '' }}{{ analysis.rate.toFixed(2) }} kg/月
+          {{ analysis.rate > 0 ? '+' : '' }}{{ formatWeight(Math.abs(analysis.rate)) }}/月
         </span>
       </div>
       <div class="trend-row">

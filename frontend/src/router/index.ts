@@ -10,6 +10,12 @@ const routes = [
     meta: { titleKey: 'nav.settings', standalone: true }
   },
   {
+    path: '/annual-report',
+    name: 'AnnualReport',
+    component: () => import('@/views/AnnualReportView.vue'),
+    meta: { titleKey: 'report.title', standalone: true }
+  },
+  {
     path: '/',
     component: () => import('@/components/layout/AppShell.vue'),
     children: [
@@ -19,6 +25,7 @@ const routes = [
       { path: 'details', name: 'Details', component: () => import('@/views/DetailsView.vue'), meta: { titleKey: 'nav.details' } },
       { path: 'insights', name: 'Insights', component: () => import('@/views/InsightsView.vue'), meta: { titleKey: 'nav.insights' } },
       { path: 'photos', name: 'Photos', component: () => import('@/views/PhotosView.vue'), meta: { titleKey: 'nav.photos' } },
+      { path: 'ai', name: 'AiAssistant', component: () => import('@/views/AiAssistantView.vue'), meta: { titleKey: 'ai.title' } },
       { path: 'settings', name: 'Settings', component: () => import('@/views/SettingsView.vue'), meta: { titleKey: 'nav.settings' } },
       { path: 'settings/developer', name: 'DeveloperSettings', component: () => import('@/views/DeveloperSettingsView.vue'), meta: { titleKey: 'nav.developer' } },
       { path: 'settings/devices', name: 'DeviceManagement', component: () => import('@/views/DeviceManagementView.vue'), meta: { titleKey: 'nav.devices' } },

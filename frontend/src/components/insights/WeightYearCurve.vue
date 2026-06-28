@@ -58,10 +58,11 @@ function buildChartOption() {
       textStyle: { color: text },
     },
     grid: {
-      top: 16,
-      right: 16,
+      top: 70,
+      right: 20,
       bottom: 30,
       left: 46,
+      containLabel: false,
     },
     xAxis: {
       type: 'category',
@@ -93,11 +94,18 @@ function buildChartOption() {
         },
         markPoint: {
           data: [
-            ...(minIdx >= 0 ? [{ type: 'min', name: 'Min', coord: [minIdx, minWeight], itemStyle: { color: error } }] : []),
-            ...(maxIdx >= 0 ? [{ type: 'max', name: 'Max', coord: [maxIdx, maxWeight], itemStyle: { color: primary } }] : []),
+            ...(minIdx >= 0 ? [{ type: 'min', name: 'Min', itemStyle: { color: error } }] : []),
+            ...(maxIdx >= 0 ? [{ type: 'max', name: 'Max', itemStyle: { color: primary } }] : []),
           ],
-          symbolSize: 36,
-          label: { fontSize: 10, fontWeight: 'bold' },
+          symbolSize: 24,
+          symbolOffset: [0, '-50%'],
+          label: {
+            fontSize: 10,
+            fontWeight: 'bold',
+            position: 'top',
+            distance: 8,
+            formatter: '{c}',
+          },
         },
         markLine: {
           silent: true,
@@ -153,8 +161,8 @@ onMounted(async () => {
   border-radius: var(--sketch-radius);
   border: 1.5px solid var(--color-border);
   background: var(--color-bg-elevated);
-  overflow: hidden;
   transition: all var(--duration-normal) var(--ease-bounce);
+  overflow: visible;
 }
 .card:hover {
   transform: translateY(-2px);
@@ -179,5 +187,6 @@ onMounted(async () => {
 }
 .card-body {
   padding: 12px 16px 16px;
+  overflow: visible;
 }
 </style>

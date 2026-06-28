@@ -1,0 +1,256 @@
+{
+  "version": "1.0.0",
+  "lastUpdated": "2026-06-28",
+  "units": {
+    "weight": "g",
+    "length": "cm"
+  },
+  "ageStages": {
+    "baby": { "maxMonths": 6, "labelKey": "parrot.stage.baby" },
+    "juvenile": { "maxMonths": 12, "labelKey": "parrot.stage.juvenile" },
+    "adult": { "maxMonths": 84, "labelKey": "parrot.stage.adult" },
+    "senior": { "maxMonths": null, "labelKey": "parrot.stage.senior" }
+  },
+  "breeds": {
+    "budgerigar": {
+      "nameKey": "parrot.breed.budgerigar",
+      "size": "small",
+      "lifespan": { "min": 5, "max": 10, "average": 7 },
+      "weight": {
+        "baby": { "min": 10, "max": 20, "average": 15 },
+        "juvenile": { "min": 25, "max": 35, "average": 30 },
+        "adult": { "min": 30, "max": 40, "average": 35 },
+        "senior": { "min": 28, "max": 38, "average": 33 }
+      },
+      "length": { "min": 18, "max": 20, "average": 19 },
+      "dailyFood": { "min": 5, "max": 10, "unit": "g" },
+      "monthlyExpense": { "min": 50, "max": 150, "average": 100, "currency": "CNY" },
+      "commonEvents": ["checkup", "deworming", "wing_clipping", "bathing"],
+      "healthIndicators": {
+        "weightLossAlert": 10,
+        "weightGainAlert": 15,
+        "stabilityThreshold": 5
+      }
+    },
+    "cockatiel": {
+      "nameKey": "parrot.breed.cockatiel",
+      "size": "small",
+      "lifespan": { "min": 15, "max": 25, "average": 20 },
+      "weight": {
+        "baby": { "min": 15, "max": 25, "average": 20 },
+        "juvenile": { "min": 60, "max": 80, "average": 70 },
+        "adult": { "min": 80, "max": 120, "average": 100 },
+        "senior": { "min": 75, "max": 110, "average": 90 }
+      },
+      "length": { "min": 30, "max": 33, "average": 32 },
+      "dailyFood": { "min": 15, "max": 25, "unit": "g" },
+      "monthlyExpense": { "min": 100, "max": 300, "average": 200, "currency": "CNY" },
+      "commonEvents": ["checkup", "deworming", "wing_clipping", "bathing"],
+      "healthIndicators": {
+        "weightLossAlert": 10,
+        "weightGainAlert": 15,
+        "stabilityThreshold": 5
+      }
+    },
+    "lovebird": {
+      "nameKey": "parrot.breed.lovebird",
+      "size": "small",
+      "lifespan": { "min": 15, "max": 20, "average": 18 },
+      "weight": {
+        "baby": { "min": 10, "max": 20, "average": 15 },
+        "juvenile": { "min": 50, "max": 70, "average": 60 },
+        "adult": { "min": 80, "max": 120, "average": 100 },
+        "senior": { "min": 70, "max": 110, "average": 90 }
+      },
+      "length": { "min": 30, "max": 33, "average": 32 },
+      "dailyFood": { "min": 15, "max": 25, "unit": "g" },
+      "monthlyExpense": { "min": 100, "max": 300, "average": 200, "currency": "CNY" },
+      "commonEvents": ["checkup", "deworming", "wing_clipping", "bathing"],
+      "healthIndicators": {
+        "weightLossAlert": 10,
+        "weightGainAlert": 15,
+        "stabilityThreshold": 5
+      }
+    },
+    "sun_conure": {
+      "nameKey": "parrot.breed.sunConure",
+      "size": "medium",
+      "lifespan": { "min": 20, "max": 30, "average": 25 },
+      "weight": {
+        "baby": { "min": 20, "max": 40, "average": 30 },
+        "juvenile": { "min": 80, "max": 110, "average": 95 },
+        "adult": { "min": 100, "max": 130, "average": 120 },
+        "senior": { "min": 90, "max": 120, "average": 110 }
+      },
+      "length": { "min": 30, "max": 33, "average": 32 },
+      "dailyFood": { "min": 20, "max": 35, "unit": "g" },
+      "monthlyExpense": { "min": 150, "max": 400, "average": 250, "currency": "CNY" },
+      "commonEvents": ["checkup", "deworming", "wing_clipping", "bathing"],
+      "healthIndicators": {
+        "weightLossAlert": 10,
+        "weightGainAlert": 15,
+        "stabilityThreshold": 5
+      }
+    },
+    "monk_parakeet": {
+      "nameKey": "parrot.breed.monkParakeet",
+      "size": "medium",
+      "lifespan": { "min": 20, "max": 30, "average": 25 },
+      "weight": {
+        "baby": { "min": 20, "max": 40, "average": 30 },
+        "juvenile": { "min": 80, "max": 110, "average": 95 },
+        "adult": { "min": 100, "max": 150, "average": 120 },
+        "senior": { "min": 90, "max": 140, "average": 110 }
+      },
+      "length": { "min": 28, "max": 33, "average": 30 },
+      "dailyFood": { "min": 20, "max": 35, "unit": "g" },
+      "monthlyExpense": { "min": 150, "max": 400, "average": 250, "currency": "CNY" },
+      "commonEvents": ["checkup", "deworming", "wing_clipping", "bathing"],
+      "healthIndicators": {
+        "weightLossAlert": 10,
+        "weightGainAlert": 15,
+        "stabilityThreshold": 5
+      }
+    },
+    "african_grey": {
+      "nameKey": "parrot.breed.africanGrey",
+      "size": "large",
+      "lifespan": { "min": 40, "max": 60, "average": 50 },
+      "weight": {
+        "baby": { "min": 50, "max": 100, "average": 75 },
+        "juvenile": { "min": 300, "max": 400, "average": 350 },
+        "adult": { "min": 400, "max": 500, "average": 450 },
+        "senior": { "min": 380, "max": 480, "average": 430 }
+      },
+      "length": { "min": 33, "max": 41, "average": 37 },
+      "dailyFood": { "min": 50, "max": 80, "unit": "g" },
+      "monthlyExpense": { "min": 300, "max": 800, "average": 500, "currency": "CNY" },
+      "commonEvents": ["checkup", "deworming", "wing_clipping", "bathing"],
+      "healthIndicators": {
+        "weightLossAlert": 10,
+        "weightGainAlert": 15,
+        "stabilityThreshold": 5
+      }
+    },
+    "amazon": {
+      "nameKey": "parrot.breed.amazon",
+      "size": "large",
+      "lifespan": { "min": 40, "max": 60, "average": 50 },
+      "weight": {
+        "baby": { "min": 50, "max": 100, "average": 75 },
+        "juvenile": { "min": 350, "max": 450, "average": 400 },
+        "adult": { "min": 400, "max": 600, "average": 500 },
+        "senior": { "min": 380, "max": 580, "average": 480 }
+      },
+      "length": { "min": 33, "max": 45, "average": 39 },
+      "dailyFood": { "min": 60, "max": 100, "unit": "g" },
+      "monthlyExpense": { "min": 400, "max": 1000, "average": 600, "currency": "CNY" },
+      "commonEvents": ["checkup", "deworming", "wing_clipping", "bathing"],
+      "healthIndicators": {
+        "weightLossAlert": 10,
+        "weightGainAlert": 15,
+        "stabilityThreshold": 5
+      }
+    },
+    "cockatoo": {
+      "nameKey": "parrot.breed.cockatoo",
+      "size": "large",
+      "lifespan": { "min": 40, "max": 60, "average": 50 },
+      "weight": {
+        "baby": { "min": 40, "max": 80, "average": 60 },
+        "juvenile": { "min": 250, "max": 350, "average": 300 },
+        "adult": { "min": 300, "max": 800, "average": 550 },
+        "senior": { "min": 280, "max": 750, "average": 520 }
+      },
+      "length": { "min": 30, "max": 50, "average": 40 },
+      "dailyFood": { "min": 50, "max": 100, "unit": "g" },
+      "monthlyExpense": { "min": 400, "max": 1200, "average": 700, "currency": "CNY" },
+      "commonEvents": ["checkup", "deworming", "wing_clipping", "bathing"],
+      "healthIndicators": {
+        "weightLossAlert": 10,
+        "weightGainAlert": 15,
+        "stabilityThreshold": 5
+      }
+    },
+    "macaw": {
+      "nameKey": "parrot.breed.macaw",
+      "size": "large",
+      "lifespan": { "min": 50, "max": 80, "average": 60 },
+      "weight": {
+        "baby": { "min": 100, "max": 200, "average": 150 },
+        "juvenile": { "min": 700, "max": 1000, "average": 850 },
+        "adult": { "min": 900, "max": 1500, "average": 1200 },
+        "senior": { "min": 850, "max": 1400, "average": 1100 }
+      },
+      "length": { "min": 70, "max": 100, "average": 85 },
+      "dailyFood": { "min": 100, "max": 200, "unit": "g" },
+      "monthlyExpense": { "min": 600, "max": 1500, "average": 1000, "currency": "CNY" },
+      "commonEvents": ["checkup", "deworming", "wing_clipping", "bathing"],
+      "healthIndicators": {
+        "weightLossAlert": 10,
+        "weightGainAlert": 15,
+        "stabilityThreshold": 5
+      }
+    },
+    "eclectus": {
+      "nameKey": "parrot.breed.eclectus",
+      "size": "medium",
+      "lifespan": { "min": 30, "max": 50, "average": 40 },
+      "weight": {
+        "baby": { "min": 50, "max": 100, "average": 75 },
+        "juvenile": { "min": 300, "max": 400, "average": 350 },
+        "adult": { "min": 400, "max": 600, "average": 500 },
+        "senior": { "min": 380, "max": 580, "average": 480 }
+      },
+      "length": { "min": 35, "max": 43, "average": 39 },
+      "dailyFood": { "min": 50, "max": 80, "unit": "g" },
+      "monthlyExpense": { "min": 300, "max": 800, "average": 500, "currency": "CNY" },
+      "commonEvents": ["checkup", "deworming", "wing_clipping", "bathing"],
+      "healthIndicators": {
+        "weightLossAlert": 10,
+        "weightGainAlert": 15,
+        "stabilityThreshold": 5
+      }
+    },
+    "ringneck": {
+      "nameKey": "parrot.breed.ringneck",
+      "size": "medium",
+      "lifespan": { "min": 25, "max": 30, "average": 28 },
+      "weight": {
+        "baby": { "min": 20, "max": 40, "average": 30 },
+        "juvenile": { "min": 80, "max": 120, "average": 100 },
+        "adult": { "min": 100, "max": 160, "average": 130 },
+        "senior": { "min": 90, "max": 150, "average": 120 }
+      },
+      "length": { "min": 37, "max": 43, "average": 40 },
+      "dailyFood": { "min": 25, "max": 40, "unit": "g" },
+      "monthlyExpense": { "min": 150, "max": 400, "average": 250, "currency": "CNY" },
+      "commonEvents": ["checkup", "deworming", "wing_clipping", "bathing"],
+      "healthIndicators": {
+        "weightLossAlert": 10,
+        "weightGainAlert": 15,
+        "stabilityThreshold": 5
+      }
+    },
+    "conure": {
+      "nameKey": "parrot.breed.conure",
+      "size": "medium",
+      "lifespan": { "min": 20, "max": 30, "average": 25 },
+      "weight": {
+        "baby": { "min": 15, "max": 30, "average": 22 },
+        "juvenile": { "min": 50, "max": 80, "average": 65 },
+        "adult": { "min": 60, "max": 120, "average": 90 },
+        "senior": { "min": 55, "max": 110, "average": 85 }
+      },
+      "length": { "min": 25, "max": 35, "average": 30 },
+      "dailyFood": { "min": 15, "max": 30, "unit": "g" },
+      "monthlyExpense": { "min": 100, "max": 300, "average": 200, "currency": "CNY" },
+      "commonEvents": ["checkup", "deworming", "wing_clipping", "bathing"],
+      "healthIndicators": {
+        "weightLossAlert": 10,
+        "weightGainAlert": 15,
+        "stabilityThreshold": 5
+      }
+    }
+  }
+}

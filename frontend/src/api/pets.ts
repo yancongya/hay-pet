@@ -5,9 +5,13 @@ export interface Pet {
   name: string
   type: string
   species?: string
+  color?: string
+  gender: 'male' | 'female' | 'unknown'
   birth_date?: string
   contract_date?: string
-  gender: 'male' | 'female' | 'unknown'
+  band_number?: string
+  birthplace?: string
+  breeder?: string
   avatar_url?: string
   cover_url?: string
   notes?: string
@@ -19,11 +23,13 @@ export interface CreatePetRequest {
   name: string
   type: string
   species?: string
+  color?: string
+  gender?: 'male' | 'female' | 'unknown'
   birth_date?: string
   contract_date?: string
-  gender?: 'male' | 'female' | 'unknown'
-  avatar_url?: string
-  cover_url?: string
+  band_number?: string
+  birthplace?: string
+  breeder?: string
   notes?: string
 }
 
@@ -31,9 +37,13 @@ export interface UpdatePetRequest {
   name?: string
   type?: string
   species?: string
+  color?: string
+  gender?: 'male' | 'female' | 'unknown'
   birth_date?: string
   contract_date?: string
-  gender?: 'male' | 'female' | 'unknown'
+  band_number?: string
+  birthplace?: string
+  breeder?: string
   avatar_url?: string
   cover_url?: string
   notes?: string

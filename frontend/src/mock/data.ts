@@ -2,34 +2,43 @@
  * 集中 Mock 数据 - 用于演示模式和开发测试
  * 
  * 所有 Mock 数据按宠物 ID 组织，切换宠物时自动显示对应数据
+ * 聚焦鹦鹉宠物管理
  */
 
 // ==================== 常量 ====================
 
-// 花费分类
+// 花费分类（鹦鹉专用 + 通用）
 export const EXPENSE_CATEGORIES = [
-  { value: 'food', label: '食物', color: '#f59e0b', icon: '🍖' },
-  { value: 'medical', label: '医疗', color: '#ef4444', icon: '💊' },
-  { value: 'grooming', label: '美容', color: '#ec4899', icon: '✂️' },
-  { value: 'toys', label: '玩具', color: '#8b5cf6', icon: '🧸' },
-  { value: 'supplies', label: '日用品', color: '#06b6d4', icon: '🧴' },
-  { value: 'other', label: '其他', color: '#6b7280', icon: '📦' },
+  // 鹦鹉专用
+  { value: 'cage', label: '笼子/鸟舍', color: '#8b5cf6', icon: 'Home' },
+  { value: 'perch', label: '栖杠', color: '#6366f1', icon: 'TreePine' },
+  { value: 'bird_food', label: '鸟粮', color: '#f59e0b', icon: 'Wheat' },
+  { value: 'supplement', label: '营养品', color: '#10b981', icon: 'Pill' },
+  { value: 'wing_clipping', label: '剪羽服务', color: '#ec4899', icon: 'Scissors' },
+  // 通用
+  { value: 'medical', label: '医疗', color: '#ef4444', icon: 'Stethoscope' },
+  { value: 'toy', label: '玩具', color: '#f59e0b', icon: 'ToyBrick' },
+  { value: 'supplies', label: '日用品', color: '#06b6d4', icon: 'Package' },
+  { value: 'other', label: '其他', color: '#6b7280', icon: 'MoreHorizontal' },
 ]
 
-// 事件类型
+// 事件类型（鹦鹉专用 + 通用）
 export const EVENT_TYPES = [
-  { value: 'vaccination', label: '疫苗接种', color: '#67C23A', icon: '💉' },
-  { value: 'deworming', label: '驱虫', color: '#E6A23C', icon: '🐛' },
-  { value: 'checkup', label: '体检', color: '#409EFF', icon: '🩺' },
-  { value: 'illness', label: '疾病就诊', color: '#F56C6C', icon: '🏥' },
-  { value: 'medication', label: '用药记录', color: '#909399', icon: '💊' },
-  { value: 'allergy', label: '过敏记录', color: '#FF5722', icon: '🤧' },
-  { value: 'surgery', label: '手术记录', color: '#9C27B0', icon: '🏥' },
-  { value: 'grooming', label: '美容护理', color: '#E91E63', icon: '✂️' },
-  { value: 'training', label: '训练', color: '#2196F3', icon: '🎯' },
-  { value: 'profile_change', label: '档案修改', color: '#607D8B', icon: '📝' },
-  { value: 'settings_change', label: '设置变更', color: '#78909C', icon: '⚙️' },
-  { value: 'other', label: '其他', color: '#607D8B', icon: '📋' },
+  // 鹦鹉专用
+  { value: 'wing_clipping', label: '剪羽', color: '#ec4899', icon: 'Scissors' },
+  { value: 'bathing', label: '洗澡', color: '#06b6d4', icon: 'Droplets' },
+  { value: 'nail_trimming', label: '修甲', color: '#8b5cf6', icon: 'Hand' },
+  { value: 'beak_care', label: '喙部护理', color: '#f59e0b', icon: 'Smile' },
+  { value: 'feather_care', label: '羽毛护理', color: '#10b981', icon: 'Feather' },
+  // 通用
+  { value: 'checkup', label: '体检', color: '#409EFF', icon: 'Stethoscope' },
+  { value: 'deworming', label: '驱虫', color: '#E6A23C', icon: 'Bug' },
+  { value: 'illness', label: '疾病就诊', color: '#F56C6C', icon: 'Hospital' },
+  { value: 'medication', label: '用药记录', color: '#909399', icon: 'Pill' },
+  { value: 'training', label: '训练', color: '#2196F3', icon: 'GraduationCap' },
+  { value: 'profile_change', label: '档案修改', color: '#607D8B', icon: 'FileEdit' },
+  { value: 'settings_change', label: '设置变更', color: '#78909C', icon: 'Settings' },
+  { value: 'other', label: '其他', color: '#607D8B', icon: 'MoreHorizontal' },
 ]
 
 // ==================== 宠物数据 ====================
@@ -37,45 +46,57 @@ export const EVENT_TYPES = [
 export const MOCK_PETS = [
   {
     id: 'pet-001',
-    name: '小白',
-    type: 'cat',
-    species: '英国短毛猫',
-    birth_date: '2022-03-15',
-    contract_date: '2022-05-01',
+    name: '小绿',
+    type: 'parrot',
+    species: 'budgerigar',
+    color: 'green',
+    birth_date: '2024-03-15',
+    contract_date: '2024-04-01',
     gender: 'male' as const,
-    avatar_url: '/defaults/cat-avatar.jpg',
-    cover_url: '/defaults/cat-cover.jpg',
-    notes: '很乖的蓝猫，喜欢睡觉',
-    created_at: '2024-01-01T00:00:00Z',
-    updated_at: '2024-01-15T10:30:00Z',
+    band_number: 'CN-2024-001',
+    birthplace: '北京',
+    breeder: '张氏鸟舍',
+    avatar_url: '',
+    cover_url: '',
+    notes: '活泼好动，会说几句话',
+    created_at: '2024-04-01T00:00:00Z',
+    updated_at: '2024-04-15T10:30:00Z',
   },
   {
     id: 'pet-002',
-    name: '旺财',
-    type: 'dog',
-    species: '金毛寻回犬',
-    birth_date: '2021-08-20',
-    contract_date: '2021-10-15',
-    gender: 'male' as const,
-    avatar_url: '/defaults/dog-avatar.jpg',
-    cover_url: '/defaults/dog-cover.jpg',
-    notes: '活泼好动，喜欢散步',
-    created_at: '2024-01-01T00:00:00Z',
-    updated_at: '2024-01-12T08:15:00Z',
+    name: '彩虹',
+    type: 'parrot',
+    species: 'sun_conure',
+    color: 'pineapple',
+    birth_date: '2023-06-20',
+    contract_date: '2023-08-15',
+    gender: 'female' as const,
+    band_number: 'CN-2023-058',
+    birthplace: '上海',
+    breeder: '阳光鹦鹉坊',
+    avatar_url: '',
+    cover_url: '',
+    notes: '颜色很漂亮，喜欢叫',
+    created_at: '2023-08-15T00:00:00Z',
+    updated_at: '2023-09-01T08:15:00Z',
   },
   {
     id: 'pet-003',
-    name: '小花',
-    type: 'cat',
-    species: '布偶猫',
-    birth_date: '2023-01-10',
-    contract_date: '2023-03-01',
-    gender: 'female' as const,
-    avatar_url: '/defaults/cat-avatar.jpg',
-    cover_url: '/defaults/cat-cover.jpg',
-    notes: '粘人的小公主',
-    created_at: '2024-01-01T00:00:00Z',
-    updated_at: '2024-01-10T14:20:00Z',
+    name: '灰灰',
+    type: 'parrot',
+    species: 'african_grey',
+    color: 'normalGrey',
+    birth_date: '2022-01-10',
+    contract_date: '2022-03-01',
+    gender: 'male' as const,
+    band_number: 'CN-2022-123',
+    birthplace: '广州',
+    breeder: '百鸟园',
+    avatar_url: '',
+    cover_url: '',
+    notes: '智商很高，会说很多话',
+    created_at: '2022-03-01T00:00:00Z',
+    updated_at: '2022-04-10T14:20:00Z',
   },
 ]
 
@@ -87,7 +108,7 @@ export const MOCK_USER = {
   display_name: '演示用户',
 }
 
-// ==================== 体重记录 ====================
+// ==================== 体重记录（单位：克）====================
 
 export const MOCK_WEIGHTS: Record<string, Array<{
   id: string
@@ -97,106 +118,38 @@ export const MOCK_WEIGHTS: Record<string, Array<{
   images?: string[]
 }>> = {
   'pet-001': [
-    { id: 'w1', weight: 4.8, date: '2026-06-20T09:30:00', notes: '比上次重了', images: ['https://picsum.photos/seed/w1-1/400/300', '/defaults/videos/cat-playing.mp4'] },
-    { id: 'w2', weight: 4.7, date: '2026-06-10T10:00:00' },
-    { id: 'w3', weight: 4.5, date: '2026-05-18T08:15:00' },
-    { id: 'w4', weight: 4.4, date: '2026-05-05T09:00:00' },
-    { id: 'w5', weight: 4.3, date: '2026-04-22T10:30:00' },
-    { id: 'w6', weight: 4.2, date: '2026-04-10T08:45:00' },
-    { id: 'w7', weight: 4.1, date: '2026-03-15T09:15:00' },
-    { id: 'w8', weight: 4.0, date: '2026-03-01T10:00:00' },
+    { id: 'w1', weight: 35, date: '2026-06-20T09:30:00', notes: '正常体重' },
+    { id: 'w2', weight: 33, date: '2026-06-15T09:30:00', notes: '比上次轻了' },
+    { id: 'w3', weight: 36, date: '2026-06-10T09:30:00' },
+    { id: 'w4', weight: 34, date: '2026-06-05T09:30:00' },
+    { id: 'w5', weight: 35, date: '2026-05-30T09:30:00' },
+    { id: 'w6', weight: 32, date: '2026-05-25T09:30:00', notes: '有点轻' },
+    { id: 'w7', weight: 34, date: '2026-05-20T09:30:00' },
+    { id: 'w8', weight: 35, date: '2026-05-15T09:30:00' },
+    { id: 'w9', weight: 36, date: '2026-05-10T09:30:00' },
+    { id: 'w10', weight: 34, date: '2026-05-05T09:30:00' },
   ],
   'pet-002': [
-    { id: 'w1', weight: 29.0, date: '2026-06-18T08:00:00', notes: '需要减肥', images: ['https://picsum.photos/seed/w2-1/400/300'] },
-    { id: 'w2', weight: 28.8, date: '2026-06-05T08:30:00' },
-    { id: 'w3', weight: 28.5, date: '2026-05-20T09:00:00' },
-    { id: 'w4', weight: 28.2, date: '2026-05-08T08:15:00' },
-    { id: 'w5', weight: 27.8, date: '2026-04-25T09:00:00' },
+    { id: 'w11', weight: 120, date: '2026-06-20T09:30:00', notes: '正常体重' },
+    { id: 'w12', weight: 118, date: '2026-06-15T09:30:00' },
+    { id: 'w13', weight: 122, date: '2026-06-10T09:30:00' },
+    { id: 'w14', weight: 119, date: '2026-06-05T09:30:00' },
+    { id: 'w15', weight: 121, date: '2026-05-30T09:30:00' },
+    { id: 'w16', weight: 117, date: '2026-05-25T09:30:00', notes: '有点轻' },
+    { id: 'w17', weight: 120, date: '2026-05-20T09:30:00' },
+    { id: 'w18', weight: 123, date: '2026-05-15T09:30:00' },
   ],
   'pet-003': [
-    { id: 'w1', weight: 3.9, date: '2026-06-22T10:00:00' },
-    { id: 'w2', weight: 4.0, date: '2026-06-08T09:30:00', notes: '绝育后体重回升' },
-    { id: 'w3', weight: 3.8, date: '2026-05-25T08:00:00' },
-    { id: 'w4', weight: 3.7, date: '2026-05-10T09:00:00' },
-  ],
-}
-
-// ==================== 健康事件 ====================
-
-export const MOCK_EVENTS: Record<string, Array<{
-  id: string
-  date: string
-  record_type: string
-  description: string
-  next_due_date?: string
-  notes?: string
-  images?: string[]
-  event_category?: 'normal' | 'system' | 'checkin_task' | 'checkin_record'
-  // 打卡任务字段
-  recurrence_type?: 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly'
-  recurrence_interval?: number
-  reminder_time?: string
-  total_checkins?: number
-  missed_count?: number
-  streak?: number
-  last_checkin_date?: string
-  // 打卡记录字段
-  parent_task_id?: string
-  checkin_date?: string
-}>> = {
-  'pet-001': [
-    // 普通事件
-    { id: 'e1', date: '2026-06-15T14:00:00', record_type: 'vaccination', description: '狂犬疫苗接种', next_due_date: '2027-06-15', notes: '在爱宠医院打的', images: ['https://picsum.photos/seed/e1-1/400/300'], event_category: 'normal' },
-    { id: 'e2', date: '2026-06-05T10:00:00', record_type: 'checkup', description: '年度体检，一切正常', event_category: 'normal' },
-    { id: 'e3', date: '2026-05-20T15:30:00', record_type: 'deworming', description: '体内驱虫', next_due_date: '2026-06-20', event_category: 'normal' },
-    { id: 'e4', date: '2026-05-10T11:00:00', record_type: 'grooming', description: '洗澡美容', event_category: 'normal' },
-    // 系统日志
-    { id: 'e5', date: '2026-04-28T09:00:00', record_type: 'profile_change', description: '修改了昵称', notes: '昵称: 小白白 → 小白', event_category: 'system' },
-    { id: 'e8', date: '2026-03-20T09:00:00', record_type: 'settings_change', description: '修改了系统设置: 体重单位', notes: '体重单位: g → kg', event_category: 'system' },
-    { id: 'e9', date: '2026-03-15T10:00:00', record_type: 'settings_change', description: '修改了系统设置: 媒体设置', notes: '媒体设置: 5MB头像 / 50MB视频 / 允许视频', event_category: 'system' },
-    // 普通事件
-    { id: 'e6', date: '2026-04-15T11:00:00', record_type: 'deworming', description: '体外驱虫', next_due_date: '2026-05-15', event_category: 'normal' },
-    { id: 'e7', date: '2026-04-05T14:00:00', record_type: 'training', description: '学会了握手', event_category: 'normal' },
-    // 打卡任务
-    { id: 'e10', date: '2026-01-01T00:00:00', record_type: 'deworming', description: '每月驱虫', event_category: 'checkin_task', recurrence_type: 'monthly', recurrence_interval: 1, reminder_time: '09:00', total_checkins: 5, missed_count: 0, streak: 5, last_checkin_date: '2026-06-01', next_due_date: '2026-07-01' },
-    { id: 'e11', date: '2026-01-01T00:00:00', record_type: 'grooming', description: '每月洗澡', event_category: 'checkin_task', recurrence_type: 'monthly', recurrence_interval: 1, reminder_time: '10:00', total_checkins: 6, missed_count: 1, streak: 3, last_checkin_date: '2026-06-10', next_due_date: '2026-06-25' },
-    { id: 'e12', date: '2026-03-01T00:00:00', record_type: 'training', description: '每天散步', event_category: 'checkin_task', recurrence_type: 'daily', recurrence_interval: 1, reminder_time: '18:00', total_checkins: 28, missed_count: 3, streak: 7, last_checkin_date: '2026-06-24', next_due_date: '2026-06-25' },
-    { id: 'e13', date: '2026-04-01T00:00:00', record_type: 'other', description: '每周剪指甲', event_category: 'checkin_task', recurrence_type: 'weekly', recurrence_interval: 1, reminder_time: '14:00', total_checkins: 10, missed_count: 1, streak: 4, last_checkin_date: '2026-06-18', next_due_date: '2026-06-22' },
-    { id: 'e14', date: '2026-05-01T00:00:00', record_type: 'checkup', description: '每季度体检', event_category: 'checkin_task', recurrence_type: 'monthly', recurrence_interval: 3, reminder_time: '09:00', total_checkins: 1, missed_count: 0, streak: 1, last_checkin_date: '2026-03-15', next_due_date: '2026-06-15' },
-    // 打卡记录
-    { id: 'cr1', date: '2026-06-01T09:00:00', record_type: 'deworming', description: '每月驱虫 - 第5次打卡', event_category: 'checkin_record', parent_task_id: 'e10', checkin_date: '2026-06-01' },
-    { id: 'cr2', date: '2026-06-10T10:00:00', record_type: 'grooming', description: '每月洗澡 - 第6次打卡', event_category: 'checkin_record', parent_task_id: 'e11', checkin_date: '2026-06-10' },
-    { id: 'cr3', date: '2026-06-15T18:00:00', record_type: 'training', description: '每天散步 - 第26次打卡', event_category: 'checkin_record', parent_task_id: 'e12', checkin_date: '2026-06-15' },
-    { id: 'cr4', date: '2026-06-20T18:00:00', record_type: 'training', description: '每天散步 - 第27次打卡', event_category: 'checkin_record', parent_task_id: 'e12', checkin_date: '2026-06-20' },
-    { id: 'cr5', date: '2026-06-24T18:00:00', record_type: 'training', description: '每天散步 - 第28次打卡', event_category: 'checkin_record', parent_task_id: 'e12', checkin_date: '2026-06-24' },
-  ],
-  'pet-002': [
-    // 普通事件
-    { id: 'e1', date: '2026-06-12T09:00:00', record_type: 'vaccination', description: '细小病毒疫苗', images: ['https://picsum.photos/seed/e2-1/400/300'], event_category: 'normal' },
-    { id: 'e2', date: '2026-06-08T14:30:00', record_type: 'checkup', description: '洗牙，发现轻微牙结石', event_category: 'normal' },
-    { id: 'e3', date: '2026-05-25T10:00:00', record_type: 'illness', description: '轻微拉肚子，开了益生菌', event_category: 'normal' },
-    { id: 'e4', date: '2026-05-15T16:00:00', record_type: 'training', description: '学会了接飞盘', event_category: 'normal' },
-    { id: 'e5', date: '2026-05-10T11:00:00', record_type: 'deworming', description: '体内外驱虫', event_category: 'normal' },
-    { id: 'e6', date: '2026-04-20T09:00:00', record_type: 'checkup', description: '常规体检', event_category: 'normal' },
-    // 系统日志
-    { id: 'e7', date: '2026-04-08T10:00:00', record_type: 'profile_change', description: '修改了备注', notes: '备注: 活泼好动 → 活泼好动，喜欢散步和捡球', event_category: 'system' },
-    { id: 'e8', date: '2026-03-25T09:00:00', record_type: 'settings_change', description: '修改了系统设置: 日期格式', notes: '日期格式: MM/DD/YYYY → YYYY-MM-DD', event_category: 'system' },
-    { id: 'e9', date: '2026-03-10T14:00:00', record_type: 'profile_change', description: '修改了品种', notes: '品种: 金毛 → 金毛寻回犬', event_category: 'system' },
-    // 打卡任务
-    { id: 'e10', date: '2026-01-01T00:00:00', record_type: 'vaccination', description: '每年疫苗', event_category: 'checkin_task', recurrence_type: 'yearly', recurrence_interval: 1, reminder_time: '09:00', total_checkins: 2, missed_count: 0, streak: 2, last_checkin_date: '2026-06-12', next_due_date: '2027-06-12' },
-    { id: 'e11', date: '2026-02-01T00:00:00', record_type: 'grooming', description: '每周美容', event_category: 'checkin_task', recurrence_type: 'weekly', recurrence_interval: 1, reminder_time: '10:00', total_checkins: 8, missed_count: 2, streak: 5, last_checkin_date: '2026-06-20', next_due_date: '2026-06-27' },
-    { id: 'e12', date: '2026-03-01T00:00:00', record_type: 'training', description: '每天跑步', event_category: 'checkin_task', recurrence_type: 'daily', recurrence_interval: 1, reminder_time: '07:00', total_checkins: 45, missed_count: 5, streak: 12, last_checkin_date: '2026-06-24', next_due_date: '2026-06-25' },
-    // 打卡记录
-    { id: 'cr1', date: '2026-06-20T10:00:00', record_type: 'grooming', description: '每周美容 - 第8次打卡', event_category: 'checkin_record', parent_task_id: 'e11', checkin_date: '2026-06-20' },
-    { id: 'cr2', date: '2026-06-24T07:00:00', record_type: 'training', description: '每天跑步 - 第45次打卡', event_category: 'checkin_record', parent_task_id: 'e12', checkin_date: '2026-06-24' },
-  ],
-  'pet-003': [
-    // 普通事件
-    { id: 'e1', date: '2026-06-18T10:00:00', record_type: 'surgery', description: '绝育手术', next_due_date: '2026-07-02', notes: '手术很成功', images: ['https://picsum.photos/seed/e3-1/400/300', 'https://picsum.photos/seed/e3-2/400/300'], event_category: 'normal' },
-    { id: 'e2', date: '2026-06-01T09:00:00', record_type: 'checkup', description: '术前检查', event_category: 'normal' },
-    // 系统日志
-    { id: 'e3', date: '2026-05-15T11:00:00', record_type: 'profile_change', description: '修改了性格标签', notes: '标签: 温柔 → 温柔, 爱撒娇', event_category: 'system' },
-    { id: 'e4', date: '2026-04-20T10:00:00', record_type: 'settings_change', description: '修改了系统设置: 允许视频上传', notes: '允许视频: 关 → 开', event_category: 'system' },
+    { id: 'w19', weight: 450, date: '2026-06-20T09:30:00', notes: '正常体重' },
+    { id: 'w20', weight: 445, date: '2026-06-15T09:30:00' },
+    { id: 'w21', weight: 455, date: '2026-06-10T09:30:00' },
+    { id: 'w22', weight: 448, date: '2026-06-05T09:30:00' },
+    { id: 'w23', weight: 452, date: '2026-05-30T09:30:00' },
+    { id: 'w24', weight: 440, date: '2026-05-25T09:30:00', notes: '有点轻' },
+    { id: 'w25', weight: 450, date: '2026-05-20T09:30:00' },
+    { id: 'w26', weight: 458, date: '2026-05-15T09:30:00' },
+    { id: 'w27', weight: 445, date: '2026-05-10T09:30:00' },
+    { id: 'w28', weight: 450, date: '2026-05-05T09:30:00' },
   ],
 }
 
@@ -204,67 +157,73 @@ export const MOCK_EVENTS: Record<string, Array<{
 
 export const MOCK_EXPENSES: Record<string, Array<{
   id: string
-  category: string
   amount: number
+  category: string
   date: string
   description?: string
-  notes?: string
   images?: string[]
 }>> = {
   'pet-001': [
-    { id: 'x1', category: 'medical', amount: 280, date: '2026-06-15T14:30:00', description: '疫苗接种', notes: '狂犬疫苗+猫三联', images: ['https://picsum.photos/seed/x1-1/400/300'] },
-    { id: 'x2', category: 'food', amount: 150, date: '2026-06-05T10:00:00', description: '猫粮' },
-    { id: 'x3', category: 'grooming', amount: 80, date: '2026-05-22T15:00:00', description: '洗澡美容' },
-    { id: 'x4', category: 'toys', amount: 45, date: '2026-05-10T11:00:00', description: '逗猫棒+猫爬架' },
-    { id: 'x5', category: 'medical', amount: 120, date: '2026-04-18T09:00:00', description: '驱虫药' },
-    { id: 'x6', category: 'supplies', amount: 65, date: '2026-04-05T10:00:00', description: '猫砂+猫碗' },
-    { id: 'x7', category: 'food', amount: 200, date: '2026-04-01T09:00:00', description: '猫罐头+冻干' },
+    { id: 'e1', amount: 50, category: 'bird_food', date: '2026-06-18T10:00:00', description: '进口鸟粮' },
+    { id: 'e2', amount: 120, category: 'cage', date: '2026-06-15T14:30:00', description: '新笼子' },
+    { id: 'e3', amount: 30, category: 'toy', date: '2026-06-10T09:00:00', description: '秋千玩具' },
+    { id: 'e4', amount: 80, category: 'medical', date: '2026-06-05T11:00:00', description: '体检费用' },
+    { id: 'e5', amount: 25, category: 'supplement', date: '2026-05-28T10:00:00', description: '钙粉' },
+    { id: 'e6', amount: 45, category: 'bird_food', date: '2026-05-20T10:00:00', description: '混合鸟粮' },
+    { id: 'e7', amount: 150, category: 'cage', date: '2026-05-15T14:30:00', description: '栖杠' },
   ],
   'pet-002': [
-    { id: 'x1', category: 'medical', amount: 500, date: '2026-06-12T10:00:00', description: '洗牙', notes: '全麻洗牙', images: ['https://picsum.photos/seed/x2-1/400/300'] },
-    { id: 'x2', category: 'food', amount: 280, date: '2026-06-08T09:00:00', description: '狗粮' },
-    { id: 'x3', category: 'grooming', amount: 120, date: '2026-05-28T14:00:00', description: '修毛' },
-    { id: 'x4', category: 'toys', amount: 65, date: '2026-05-15T11:00:00', description: '飞盘' },
-    { id: 'x5', category: 'medical', amount: 180, date: '2026-04-25T10:00:00', description: '益生菌' },
-    { id: 'x6', category: 'supplies', amount: 95, date: '2026-04-12T09:30:00', description: '牵引绳' },
+    { id: 'e8', amount: 80, category: 'bird_food', date: '2026-06-18T10:00:00', description: '中型鹦鹉粮' },
+    { id: 'e9', amount: 200, category: 'cage', date: '2026-06-15T14:30:00', description: '大笼子' },
+    { id: 'e10', amount: 50, category: 'toy', date: '2026-06-10T09:00:00', description: '铃铛玩具' },
+    { id: 'e11', amount: 150, category: 'medical', date: '2026-06-05T11:00:00', description: '体检费用' },
+    { id: 'e12', amount: 40, category: 'supplement', date: '2026-05-28T10:00:00', description: '维生素' },
   ],
   'pet-003': [
-    { id: 'x1', category: 'medical', amount: 800, date: '2026-06-18T10:30:00', description: '绝育手术', notes: '含术前检查+术后药物', images: ['https://picsum.photos/seed/x3-1/400/300'] },
-    { id: 'x2', category: 'food', amount: 120, date: '2026-06-02T09:00:00', description: '猫粮' },
-    { id: 'x3', category: 'medical', amount: 200, date: '2026-05-20T08:30:00', description: '术前检查' },
+    { id: 'e13', amount: 150, category: 'bird_food', date: '2026-06-18T10:00:00', description: '大型鹦鹉粮' },
+    { id: 'e14', amount: 500, category: 'cage', date: '2026-06-15T14:30:00', description: '大型鸟舍' },
+    { id: 'e15', amount: 100, category: 'toy', date: '2026-06-10T09:00:00', description: '木制玩具' },
+    { id: 'e16', amount: 300, category: 'medical', date: '2026-06-05T11:00:00', description: '年度体检' },
+    { id: 'e17', amount: 80, category: 'supplement', date: '2026-05-28T10:00:00', description: '钙块' },
+    { id: 'e18', amount: 120, category: 'bird_food', date: '2026-05-20T10:00:00', description: '坚果混合' },
   ],
 }
 
-// ==================== 提醒事项 ====================
+// ==================== 事件记录 ====================
 
-export const MOCK_REMINDERS: Record<string, Array<{
+export const MOCK_EVENTS: Record<string, Array<{
   id: string
-  title: string
+  record_type: string
+  description: string
+  date: string
   notes?: string
-  due_date: string
-  priority: 'low' | 'medium' | 'high'
-  is_completed: boolean
-  category?: string
-  repeat_type?: 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly'
+  images?: string[]
+  event_category?: string
 }>> = {
   'pet-001': [
-    { id: 'r1', title: '驱虫', notes: '体内驱虫', due_date: '2024-01-20', priority: 'high', is_completed: false, category: 'medical', repeat_type: 'monthly' },
-    { id: 'r2', title: '洗澡', due_date: '2024-01-25', priority: 'medium', is_completed: false, category: 'grooming' },
-    { id: 'r3', title: '剪指甲', due_date: '2024-01-30', priority: 'low', is_completed: false, category: 'grooming' },
-    { id: 'r4', title: '打疫苗', due_date: '2024-01-10', priority: 'high', is_completed: true, category: 'medical' },
+    { id: 'ev1', record_type: 'checkup', description: '年度体检', date: '2026-06-15T10:00:00', notes: '一切正常' },
+    { id: 'ev2', record_type: 'wing_clipping', description: '剪羽', date: '2026-06-10T14:00:00', notes: '修剪了飞羽' },
+    { id: 'ev3', record_type: 'bathing', description: '洗澡', date: '2026-06-05T09:00:00' },
+    { id: 'ev4', record_type: 'deworming', description: '驱虫', date: '2026-05-28T10:00:00' },
+    { id: 'ev5', record_type: 'nail_trimming', description: '修甲', date: '2026-05-20T14:00:00' },
+    { id: 'ev6', record_type: 'profile_change', description: '档案修改', date: '2026-05-15T10:00:00', notes: '修改了备注' },
   ],
   'pet-002': [
-    { id: 'r1', title: '打疫苗', notes: '细小病毒疫苗加强', due_date: '2024-01-22', priority: 'high', is_completed: false, category: 'medical' },
-    { id: 'r2', title: '修毛', due_date: '2024-01-28', priority: 'low', is_completed: false, category: 'grooming' },
-    { id: 'r3', title: '体检', due_date: '2024-02-15', priority: 'medium', is_completed: false, category: 'medical' },
+    { id: 'ev7', record_type: 'checkup', description: '年度体检', date: '2026-06-15T10:00:00', notes: '健康状况良好' },
+    { id: 'ev8', record_type: 'bathing', description: '洗澡', date: '2026-06-10T09:00:00' },
+    { id: 'ev9', record_type: 'feather_care', description: '羽毛护理', date: '2026-06-05T14:00:00' },
+    { id: 'ev10', record_type: 'deworming', description: '驱虫', date: '2026-05-28T10:00:00' },
   ],
   'pet-003': [
-    { id: 'r1', title: '复查', notes: '绝育手术后复查', due_date: '2024-01-30', priority: 'high', is_completed: false, category: 'medical' },
-    { id: 'r2', title: '拆线', due_date: '2024-01-25', priority: 'high', is_completed: false, category: 'medical' },
+    { id: 'ev11', record_type: 'checkup', description: '年度体检', date: '2026-06-15T10:00:00', notes: '需要关注体重' },
+    { id: 'ev12', record_type: 'beak_care', description: '喙部护理', date: '2026-06-10T14:00:00' },
+    { id: 'ev13', record_type: 'wing_clipping', description: '剪羽', date: '2026-06-05T10:00:00' },
+    { id: 'ev14', record_type: 'bathing', description: '洗澡', date: '2026-05-28T09:00:00' },
+    { id: 'ev15', record_type: 'training', description: '说话训练', date: '2026-05-20T15:00:00', notes: '学会了新词' },
   ],
 }
 
-// ==================== 照片 ====================
+// ==================== 照片数据 ====================
 
 export const MOCK_PHOTOS: Record<string, Array<{
   id: string
@@ -274,33 +233,24 @@ export const MOCK_PHOTOS: Record<string, Array<{
   created_at: string
   source: 'manual' | 'record'
   record_id?: string
-  record_type?: 'weight' | 'expense' | 'event'
-  category?: string
+  record_type?: string
+  category: string
   tags: string[]
   is_favorite: boolean
   taken_at?: string
 }>> = {
   'pet-001': [
-    { id: 'p1', name: '小白睡觉', url: 'https://picsum.photos/seed/cat1/400/300', type: 'image', created_at: '2024-01-15T10:00:00Z', source: 'manual', category: 'daily', tags: ['日常', '睡觉'], is_favorite: true, taken_at: '2024-01-15T09:50:00Z' },
-    { id: 'p2', name: '小白玩耍', url: 'https://picsum.photos/seed/cat2/400/300', type: 'image', created_at: '2024-01-10T14:30:00Z', source: 'manual', category: 'daily', tags: ['日常', '玩耍'], is_favorite: false },
-    { id: 'p3', name: '小白吃饭', url: 'https://picsum.photos/seed/cat3/400/300', type: 'image', created_at: '2024-01-05T08:15:00Z', source: 'manual', category: 'daily', tags: ['日常', '美食'], is_favorite: false },
-    { id: 'p6', name: '小白跑步', url: '/defaults/videos/cat-playing.mp4', type: 'video', created_at: '2024-01-12T16:00:00Z', source: 'manual', category: 'daily', tags: ['日常', '运动'], is_favorite: false },
-    { id: 'p4', name: '疫苗接种', url: 'https://picsum.photos/seed/w1-1/400/300', type: 'image', created_at: '2024-01-15T09:30:00Z', source: 'record', record_id: 'w1', record_type: 'weight', category: 'medical', tags: ['体重记录', '医疗', '疫苗'], is_favorite: false },
-    { id: 'p5', name: '疫苗接种记录', url: 'https://picsum.photos/seed/e1-1/400/300', type: 'image', created_at: '2024-01-10T14:00:00Z', source: 'record', record_id: 'e1', record_type: 'event', category: 'medical', tags: ['事件记录', '医疗', '疫苗'], is_favorite: true },
+    { id: 'p1', name: '小绿刚到家', url: 'https://picsum.photos/seed/parrot1/400/300', type: 'image', created_at: '2024-04-01T09:00:00Z', source: 'manual', category: 'daily', tags: ['日常', '纪念日'], is_favorite: true, taken_at: '2024-04-01T08:55:00Z' },
+    { id: 'p2', name: '小绿晒太阳', url: 'https://picsum.photos/seed/parrot2/400/300', type: 'image', created_at: '2024-04-10T13:00:00Z', source: 'manual', category: 'daily', tags: ['日常'], is_favorite: false },
+    { id: 'p3', name: '体检记录', url: 'https://picsum.photos/seed/parrot3/400/300', type: 'image', created_at: '2026-06-15T10:00:00Z', source: 'record', record_id: 'ev1', record_type: 'event', category: 'medical', tags: ['事件记录', '医疗', '体检'], is_favorite: false },
   ],
   'pet-002': [
-    { id: 'p1', name: '旺财散步', url: 'https://picsum.photos/seed/dog1/400/300', type: 'image', created_at: '2024-01-12T16:00:00Z', source: 'manual', category: 'daily', tags: ['日常', '散步', '旅行'], is_favorite: true, taken_at: '2024-01-12T15:45:00Z' },
-    { id: 'p2', name: '旺财洗澡', url: 'https://picsum.photos/seed/dog2/400/300', type: 'image', created_at: '2024-01-08T11:00:00Z', source: 'manual', category: 'daily', tags: ['日常', '洗护'], is_favorite: false },
-    { id: 'p3', name: '旺财玩飞盘', url: 'https://picsum.photos/seed/dog3/400/300', type: 'image', created_at: '2024-01-05T15:30:00Z', source: 'manual', category: 'daily', tags: ['日常', '玩耍', '运动'], is_favorite: false },
-    { id: 'p4', name: '旺财睡觉', url: 'https://picsum.photos/seed/dog4/400/300', type: 'image', created_at: '2023-12-28T20:00:00Z', source: 'manual', category: 'daily', tags: ['日常', '睡觉'], is_favorite: false },
-    { id: 'p6', name: '旺财散步视频', url: '/defaults/videos/dog-walking.mp4', type: 'video', created_at: '2024-01-14T10:00:00Z', source: 'manual', category: 'daily', tags: ['日常', '散步'], is_favorite: false },
-    { id: 'p5', name: '洗牙记录', url: 'https://picsum.photos/seed/x2-1/400/300', type: 'image', created_at: '2024-01-12T10:00:00Z', source: 'record', record_id: 'x1', record_type: 'expense', category: 'medical', tags: ['花费记录', '医疗', '洗护'], is_favorite: false },
+    { id: 'p4', name: '彩虹的漂亮羽毛', url: 'https://picsum.photos/seed/conure1/400/300', type: 'image', created_at: '2023-08-20T09:00:00Z', source: 'manual', category: 'daily', tags: ['日常', '纪念日'], is_favorite: true, taken_at: '2023-08-20T08:55:00Z' },
+    { id: 'p5', name: '彩虹玩耍', url: 'https://picsum.photos/seed/conure2/400/300', type: 'image', created_at: '2023-09-01T13:00:00Z', source: 'manual', category: 'daily', tags: ['日常'], is_favorite: false },
   ],
   'pet-003': [
-    { id: 'p1', name: '小花刚到家', url: 'https://picsum.photos/seed/kitten1/400/300', type: 'image', created_at: '2024-01-15T09:00:00Z', source: 'manual', category: 'daily', tags: ['日常', '纪念日'], is_favorite: true, taken_at: '2024-01-15T08:55:00Z' },
-    { id: 'p2', name: '小花晒太阳', url: 'https://picsum.photos/seed/kitten2/400/300', type: 'image', created_at: '2024-01-10T13:00:00Z', source: 'manual', category: 'daily', tags: ['日常'], is_favorite: false },
-    { id: 'p4', name: '小花睡觉', url: '/defaults/videos/pet-sleeping.mp4', type: 'video', created_at: '2024-01-18T20:00:00Z', source: 'manual', category: 'daily', tags: ['日常', '睡觉'], is_favorite: false },
-    { id: 'p3', name: '绝育手术', url: 'https://picsum.photos/seed/e3-1/400/300', type: 'image', created_at: '2024-01-15T10:00:00Z', source: 'record', record_id: 'e1', record_type: 'event', category: 'medical', tags: ['事件记录', '医疗', '手术'], is_favorite: false },
+    { id: 'p6', name: '灰灰说话', url: 'https://picsum.photos/seed/grey1/400/300', type: 'image', created_at: '2022-03-10T09:00:00Z', source: 'manual', category: 'daily', tags: ['日常', '说话'], is_favorite: true, taken_at: '2022-03-10T08:55:00Z' },
+    { id: 'p7', name: '灰灰体检', url: 'https://picsum.photos/seed/grey2/400/300', type: 'image', created_at: '2026-06-15T10:00:00Z', source: 'record', record_id: 'ev11', record_type: 'event', category: 'medical', tags: ['事件记录', '医疗', '体检'], is_favorite: false },
   ],
 }
 
@@ -317,39 +267,64 @@ export interface PetProfile {
 
 export const MOCK_PET_PROFILES: Record<string, PetProfile> = {
   'pet-001': {
-    neutered: true,
+    neutered: null,
     allergies: '无已知过敏',
-    medical_history: '2023年12月做过绝育手术，恢复良好',
-    personality_tags: ['粘人', '安静', '爱睡觉', '胆小'],
-    habit_tags: ['喜欢晒太阳', '怕生', '会抓沙发'],
-    contract_date: '2022-03-20',
+    medical_history: '健康状况良好',
+    personality_tags: ['活泼', '聪明', '好奇', '爱叫'],
+    habit_tags: ['喜欢唱歌', '会说你好', '怕生'],
+    contract_date: '2024-04-01',
   },
   'pet-002': {
-    neutered: false,
-    allergies: '对鸡肉过敏',
-    medical_history: '2023年12月轻微拉肚子，已治愈',
-    personality_tags: ['活泼', '友好', '爱运动', '聪明'],
-    habit_tags: ['喜欢散步', '爱捡球', '会握手'],
-    contract_date: '2021-09-01',
+    neutered: null,
+    allergies: '无已知过敏',
+    medical_history: '健康状况良好',
+    personality_tags: ['粘人', '活泼', '友好', '爱运动'],
+    habit_tags: ['喜欢站在肩上', '爱洗澡', '会模仿声音'],
+    contract_date: '2023-08-15',
   },
   'pet-003': {
-    neutered: true,
+    neutered: null,
     allergies: '无已知过敏',
-    medical_history: '2024年1月刚做绝育手术',
-    personality_tags: ['粘人', '温柔', '爱撒娇'],
-    habit_tags: ['喜欢蹭人', '怕冷', '爱钻被窝'],
-    contract_date: '2023-01-15',
+    medical_history: '2023年做过一次体检，发现轻度缺钙，已补充钙质',
+    personality_tags: ['聪明', '独立', '安静', '高智商'],
+    habit_tags: ['会说很多话', '喜欢听音乐', '认主人'],
+    contract_date: '2022-03-01',
   },
 }
 
 // ==================== 标签选项 ====================
 
 export const PERSONALITY_TAGS = [
-  '粘人', '独立', '活泼', '安静', '友好', '胆小', '勇敢', '聪明',
-  '调皮', '温柔', '高冷', '爱运动', '爱撒娇', '忠诚', '好奇',
+  '活泼', '安静', '粘人', '独立', '聪明', '好奇', '友好', '胆小',
+  '勇敢', '调皮', '温柔', '高冷', '爱叫', '爱运动', '爱撒娇',
 ]
 
 export const HABIT_TAGS = [
-  '喜欢晒太阳', '喜欢散步', '爱捡球', '会握手', '怕生', '怕冷',
-  '爱钻被窝', '喜欢蹭人', '会抓沙发', '爱叫', '不叫', '定点上厕所',
+  '喜欢唱歌', '会说话', '喜欢洗澡', '怕生', '怕冷',
+  '喜欢站在肩上', '爱咬东西', '会模仿声音', '喜欢听音乐', '认主人',
 ]
+
+// ==================== 提醒数据 ====================
+
+export const MOCK_REMINDERS: Record<string, Array<{
+  id: string
+  title: string
+  due_date: string
+  priority: 'low' | 'medium' | 'high'
+  is_completed: boolean
+  notes?: string
+}>> = {
+  'pet-001': [
+    { id: 'r1', title: '驱虫', due_date: '2026-07-01', priority: 'high', is_completed: false, notes: '每月一次' },
+    { id: 'r2', title: '体检', due_date: '2026-08-15', priority: 'medium', is_completed: false, notes: '年度体检' },
+    { id: 'r3', title: '剪羽', due_date: '2026-07-15', priority: 'medium', is_completed: false },
+  ],
+  'pet-002': [
+    { id: 'r4', title: '驱虫', due_date: '2026-07-01', priority: 'high', is_completed: false },
+    { id: 'r5', title: '洗澡', due_date: '2026-06-30', priority: 'low', is_completed: false },
+  ],
+  'pet-003': [
+    { id: 'r6', title: '体检', due_date: '2026-07-01', priority: 'high', is_completed: false, notes: '检查钙质水平' },
+    { id: 'r7', title: '驱虫', due_date: '2026-07-15', priority: 'medium', is_completed: false },
+  ],
+}

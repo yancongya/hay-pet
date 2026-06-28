@@ -23,6 +23,8 @@ import AvatarUpload from '@/components/common/AvatarUpload.vue'
 import DatePickerInput from '@/components/common/DatePickerInput.vue'
 import DatabaseStatsPanel from '@/components/common/DatabaseStatsPanel.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
+import { PARROT_BREEDS, OTHER_PET_BREEDS } from '@/config/pet-types'
+import { getColorsForBreed } from '@/config/parrot-colors'
 
 const petStore = usePetStore()
 const eventsStore = useEventsStore()
@@ -63,6 +65,7 @@ async function saveField(field: string) {
     name: t('profile.field.name'),
     type: t('profile.field.type'),
     species: t('profile.field.species'),
+    color: t('profile.field.color'),
     gender: t('profile.field.gender'),
     birth_date: t('profile.field.birthDate'),
     contract_date: t('profile.field.contractDate'),
@@ -96,6 +99,7 @@ const tagColors = [
 
 // 宠物类型选项
 const petTypes = [
+  { value: 'parrot', label: t('pet.type.parrot') },
   { value: 'cat', label: t('pet.type.cat') },
   { value: 'dog', label: t('pet.type.dog') },
   { value: 'bird', label: t('pet.type.bird') },
@@ -104,6 +108,57 @@ const petTypes = [
   { value: 'hamster', label: t('pet.type.hamster') },
   { value: 'other', label: t('pet.type.other') },
 ]
+
+// 获取品种显示名称
+function getSpeciesLabel(type: string, species: string): string {
+  if (!species) return t('profile.value.notFilled')
+  if (type === 'parrot') {
+    const key = `parrot.breed.${species}`
+    const translated = t(key)
+    return translated !== key ? translated : species
+  }
+  return species
+}
+
+// 获取颜色显示名称
+function getColorLabel(type: string, species: string, color: string): string {
+  if (!color) return t('profile.value.notFilled')
+  if (type === 'parrot') {
+    const key = `parrot.color.${color}`
+    const translated = t(key)
+    return translated !== key ? translated : color
+  }
+  return color
+}
+
+// 获取完整的宠物描述
+function getPetDescription(pet: any): string {
+  if (!pet) return ''
+  const parts = []
+  parts.push(getPetTypeLabel(pet.type))
+  if (pet.species) {
+    parts.push(getSpeciesLabel(pet.type, pet.species))
+  }
+  if (pet.color) {
+    parts.push(getColorLabel(pet.type, pet.species, pet.color))
+  }
+  return parts.join(' · ')
+}
+
+// 获取品种选项列表
+const currentSpeciesOptions = computed(() => {
+  if (!currentPet.value) return []
+  if (currentPet.value.type === 'parrot') {
+    return PARROT_BREEDS.map(b => ({ value: b.value, label: t(b.labelKey) }))
+  }
+  return (OTHER_PET_BREEDS[currentPet.value.type] || []).map(b => ({ value: b, label: b }))
+})
+
+// 获取颜色选项列表
+const currentColorOptions = computed(() => {
+  if (!currentPet.value || currentPet.value.type !== 'parrot') return []
+  return getColorsForBreed(currentPet.value.species || '').map(c => ({ value: c.value, label: t(c.labelKey) }))
+})
 
 // 当前宠物的档案数据
 const profile = computed<PetProfile>(() => {
@@ -263,7 +318,7 @@ async function saveHealthField(_field: string) {
       </div>
       <AvatarUpload v-model="avatarUrl" :size="100" style="margin-bottom: 12px;" />
       <h1 class="pet-name">{{ currentPet.name }}</h1>
-      <p class="pet-species">{{ currentPet.species || getPetTypeLabel(currentPet.type) }}</p>
+      <p class="pet-species">{{ getPetDescription(currentPet) }}</p>
     </div>
 
     <!-- 统计卡片 -->
@@ -325,14 +380,52 @@ async function saveHealthField(_field: string) {
         <div class="info-item">
           <span class="info-label">{{ t('profile.field.species') }}</span>
           <div v-if="editingField === 'species'" class="inline-edit">
-            <a-input v-model:value="editValue" :placeholder="t('profile.placeholder.species')" size="small" @press-enter="saveField('species')" />
+            <a-select
+              v-model:value="editValue"
+              size="small"
+              style="width: 100%;"
+              show-search
+              allow-clear
+              :filter-option="(input: string, option: any) => option.label.toLowerCase().includes(input.toLowerCase())"
+            >
+              <a-select-option v-for="s in currentSpeciesOptions" :key="s.value" :value="s.value" :label="s.label">
+                {{ s.label }}
+              </a-select-option>
+            </a-select>
             <div class="inline-edit-actions">
               <button type="button" class="inline-btn save" @click="saveField('species')"><Check :size="14" /></button>
               <button type="button" class="inline-btn cancel" @click="cancelEdit"><X :size="14" /></button>
             </div>
           </div>
           <div v-else class="info-value-row" @click="startEdit('species', currentPet.species)">
-            <span class="info-value">{{ currentPet.species || t('profile.value.notFilled') }}</span>
+            <span class="info-value">{{ getSpeciesLabel(currentPet.type, currentPet.species || '') }}</span>
+            <Pencil :size="12" class="edit-dot" />
+          </div>
+        </div>
+
+        <!-- 颜色/毛色 -->
+        <div class="info-item" v-if="currentPet.type === 'parrot'">
+          <span class="info-label">{{ t('profile.field.color') }}</span>
+          <div v-if="editingField === 'color'" class="inline-edit">
+            <a-select
+              v-model:value="editValue"
+              size="small"
+              style="width: 100%;"
+              show-search
+              allow-clear
+              :filter-option="(input: string, option: any) => option.label.toLowerCase().includes(input.toLowerCase())"
+            >
+              <a-select-option v-for="c in currentColorOptions" :key="c.value" :value="c.value" :label="c.label">
+                {{ c.label }}
+              </a-select-option>
+            </a-select>
+            <div class="inline-edit-actions">
+              <button type="button" class="inline-btn save" @click="saveField('color')"><Check :size="14" /></button>
+              <button type="button" class="inline-btn cancel" @click="cancelEdit"><X :size="14" /></button>
+            </div>
+          </div>
+          <div v-else class="info-value-row" @click="startEdit('color', (currentPet as any).color)">
+            <span class="info-value">{{ getColorLabel(currentPet.type, currentPet.species || '', (currentPet as any).color || '') }}</span>
             <Pencil :size="12" class="edit-dot" />
           </div>
         </div>
@@ -389,6 +482,54 @@ async function saveHealthField(_field: string) {
           </div>
           <div v-else class="info-value-row" @click="startEdit('contract_date', (currentPet as any).contract_date)">
             <span class="info-value">{{ (currentPet as any).contract_date || t('profile.value.notFilled') }}</span>
+            <Pencil :size="12" class="edit-dot" />
+          </div>
+        </div>
+
+        <!-- 脚环号 -->
+        <div class="info-item">
+          <span class="info-label">{{ t('profile.field.bandNumber') }}</span>
+          <div v-if="editingField === 'band_number'" class="inline-edit">
+            <a-input v-model:value="editValue" :placeholder="t('profile.placeholder.bandNumber')" size="small" @press-enter="saveField('band_number')" />
+            <div class="inline-edit-actions">
+              <button type="button" class="inline-btn save" @click="saveField('band_number')"><Check :size="14" /></button>
+              <button type="button" class="inline-btn cancel" @click="cancelEdit"><X :size="14" /></button>
+            </div>
+          </div>
+          <div v-else class="info-value-row" @click="startEdit('band_number', (currentPet as any).band_number)">
+            <span class="info-value">{{ (currentPet as any).band_number || t('profile.value.notFilled') }}</span>
+            <Pencil :size="12" class="edit-dot" />
+          </div>
+        </div>
+
+        <!-- 出生地 -->
+        <div class="info-item">
+          <span class="info-label">{{ t('profile.field.birthplace') }}</span>
+          <div v-if="editingField === 'birthplace'" class="inline-edit">
+            <a-input v-model:value="editValue" :placeholder="t('profile.placeholder.birthplace')" size="small" @press-enter="saveField('birthplace')" />
+            <div class="inline-edit-actions">
+              <button type="button" class="inline-btn save" @click="saveField('birthplace')"><Check :size="14" /></button>
+              <button type="button" class="inline-btn cancel" @click="cancelEdit"><X :size="14" /></button>
+            </div>
+          </div>
+          <div v-else class="info-value-row" @click="startEdit('birthplace', (currentPet as any).birthplace)">
+            <span class="info-value">{{ (currentPet as any).birthplace || t('profile.value.notFilled') }}</span>
+            <Pencil :size="12" class="edit-dot" />
+          </div>
+        </div>
+
+        <!-- 繁殖者 -->
+        <div class="info-item">
+          <span class="info-label">{{ t('profile.field.breeder') }}</span>
+          <div v-if="editingField === 'breeder'" class="inline-edit">
+            <a-input v-model:value="editValue" :placeholder="t('profile.placeholder.breeder')" size="small" @press-enter="saveField('breeder')" />
+            <div class="inline-edit-actions">
+              <button type="button" class="inline-btn save" @click="saveField('breeder')"><Check :size="14" /></button>
+              <button type="button" class="inline-btn cancel" @click="cancelEdit"><X :size="14" /></button>
+            </div>
+          </div>
+          <div v-else class="info-value-row" @click="startEdit('breeder', (currentPet as any).breeder)">
+            <span class="info-value">{{ (currentPet as any).breeder || t('profile.value.notFilled') }}</span>
             <Pencil :size="12" class="edit-dot" />
           </div>
         </div>

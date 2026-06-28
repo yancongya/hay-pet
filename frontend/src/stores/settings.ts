@@ -48,7 +48,7 @@ function detectSystemLanguage(): Language {
 }
 
 export const useSettingsStore = defineStore('settings', () => {
-  const weightUnit = ref<WeightUnit>((localStorage.getItem('weightUnit') as WeightUnit) || 'kg')
+  const weightUnit = ref<WeightUnit>((localStorage.getItem('weightUnit') as WeightUnit) || 'g')
   const dateFormat = ref<string>(localStorage.getItem('dateFormat') || 'YYYY-MM-DD')
   const theme = ref<ThemeMode>(detectSystemTheme())
   const language = ref<Language>(detectSystemLanguage())

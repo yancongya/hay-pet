@@ -1,0 +1,307 @@
+<script setup lang="ts">
+import { ref, computed, onMounted, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { X, Sparkles, Loader2 } from 'lucide-vue-next'
+import { useWeightStore } from '@/stores/weight'
+import { useExpensesStore } from '@/stores/expenses'
+import { useEventsStore } from '@/stores/events'
+
+const props = defineProps<{
+  visible: boolean
+}>()
+
+const emit = defineEmits<{
+  close: []
+  select: [year: number]
+}>()
+
+const { t } = useI18n()
+const weightStore = useWeightStore()
+const expensesStore = useExpensesStore()
+const eventsStore = useEventsStore()
+
+const selectedYear = ref<number | null>(null)
+const isLoading = ref(false)
+
+const currentYear = new Date().getFullYear()
+
+const firstRecordYear = computed(() => {
+  const allDates: string[] = []
+
+  const weights = weightStore.currentRecords?.value || []
+  const expenses = expensesStore.currentRecords?.value || []
+  const events = eventsStore.currentRecords?.value || []
+
+  weights.forEach(r => { if (r.date) allDates.push(r.date) })
+  expenses.forEach(r => { if (r.date) allDates.push(r.date) })
+  events.forEach(r => { if (r.date) allDates.push(r.date) })
+
+  if (allDates.length === 0) return currentYear
+
+  const sorted = allDates.sort()
+  return new Date(sorted[0]).getFullYear()
+})
+
+const yearOptions = computed(() => {
+  const years: number[] = []
+  for (let y = currentYear; y >= firstRecordYear.value; y--) {
+    years.push(y)
+  }
+  return years.length > 0 ? years : [currentYear]
+})
+
+function handleSelectYear(year: number) {
+  selectedYear.value = year
+  isLoading.value = true
+  setTimeout(() => {
+    emit('select', year)
+    isLoading.value = false
+  }, 500)
+}
+
+function handleClose() {
+  selectedYear.value = null
+  emit('close')
+}
+</script>
+
+<template>
+  <Teleport to="body">
+    <Transition name="fade">
+      <div v-if="visible" class="year-picker-overlay" @click.self="handleClose">
+        <div class="year-picker-dialog">
+          <div class="dialog-header">
+            <div class="header-icon">
+              <Sparkles :size="20" />
+            </div>
+            <div class="header-text">
+              <h3 class="dialog-title">{{ t('report.entry.title') }}</h3>
+              <p class="dialog-subtitle">{{ t('report.entry.subtitle') }}</p>
+            </div>
+            <button class="close-btn" @click="handleClose">
+              <X :size="18" />
+            </button>
+          </div>
+
+          <div class="year-grid">
+            <button
+              v-for="(year, index) in yearOptions"
+              :key="year"
+              class="year-btn"
+              :class="{ current: index === 0, selected: selectedYear === year }"
+              :disabled="isLoading"
+              @click="handleSelectYear(year)"
+            >
+              <span v-if="isLoading && selectedYear === year" class="loading-spinner" />
+              <span v-else class="year-number">{{ year }}</span>
+            </button>
+          </div>
+
+          <div class="dialog-footer">
+            <button class="cancel-btn" @click="handleClose" :disabled="isLoading">
+              {{ t('common.action.cancel') }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </Transition>
+  </Teleport>
+</template>
+
+<style scoped>
+.year-picker-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  backdrop-filter: blur(4px);
+  padding: 1rem;
+}
+
+.year-picker-dialog {
+  background: var(--color-bg-elevated, #ffffff);
+  border-radius: 20px;
+  width: 100%;
+  max-width: 360px;
+  padding: 1.5rem;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+}
+
+.dialog-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 1.5rem;
+}
+
+.header-icon {
+  width: 40px;
+  height: 40px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  flex-shrink: 0;
+}
+
+.header-text {
+  flex: 1;
+}
+
+.dialog-title {
+  font-size: 1rem;
+  font-weight: 700;
+  margin: 0 0 4px 0;
+  color: var(--color-text, #2d3436);
+}
+
+.dialog-subtitle {
+  font-size: 0.75rem;
+  color: var(--color-text-secondary, #636e72);
+  margin: 0;
+}
+
+.close-btn {
+  background: none;
+  border: none;
+  padding: 4px;
+  cursor: pointer;
+  color: var(--color-text-secondary, #636e72);
+  border-radius: 8px;
+  transition: background 0.2s;
+}
+
+.close-btn:hover {
+  background: var(--color-bg-secondary, #f5f5f5);
+}
+
+.year-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  max-height: 240px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.year-btn {
+  padding: 16px 12px;
+  border: 2px solid var(--color-border, #f0ebe3);
+  border-radius: 12px;
+  background: var(--color-bg, #ffffff);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 56px;
+}
+
+.year-btn:hover:not(:disabled) {
+  border-color: var(--color-primary, #ff8c42);
+  background: var(--color-primary-bg, #fff5eb);
+}
+
+.year-btn.current {
+  border-color: var(--color-primary, #ff8c42);
+  background: var(--color-primary-bg, #fff5eb);
+}
+
+.year-btn.selected {
+  border-color: var(--color-primary, #ff8c42);
+  background: var(--color-primary, #ff8c42);
+}
+
+.year-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.year-number {
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: var(--color-text, #2d3436);
+  font-variant-numeric: tabular-nums;
+}
+
+.year-btn.current .year-number {
+  color: var(--color-primary, #ff8c42);
+}
+
+.year-btn.selected .year-number {
+  color: white;
+}
+
+.loading-spinner {
+  width: 20px;
+  height: 20px;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  border-top-color: white;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.dialog-footer {
+  margin-top: 1.5rem;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.cancel-btn {
+  padding: 8px 20px;
+  background: none;
+  border: 1px solid var(--color-border, #f0ebe3);
+  border-radius: 8px;
+  font-size: 0.875rem;
+  color: var(--color-text-secondary, #636e72);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.cancel-btn:hover:not(:disabled) {
+  background: var(--color-bg-secondary, #f5f5f5);
+}
+
+.cancel-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.3s ease;
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+
+@media (max-width: 768px) {
+  .year-picker-dialog {
+    max-width: 100%;
+    border-radius: 16px;
+  }
+
+  .year-grid {
+    gap: 8px;
+  }
+
+  .year-btn {
+    padding: 12px 8px;
+    min-height: 48px;
+  }
+}
+</style>

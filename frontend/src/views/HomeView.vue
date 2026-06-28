@@ -6,6 +6,7 @@ import { usePetStore } from '@/stores/pet'
 import { useEventsStore } from '@/stores/events'
 import { useWeightStore } from '@/stores/weight'
 import { useExpensesStore } from '@/stores/expenses'
+import { useSettingsStore } from '@/stores/settings'
 import { MOCK_PET_PROFILES } from '@/mock/data'
 import { isDemoMode } from '@/api/client'
 import {
@@ -28,6 +29,7 @@ import {
   Mouse,
   CalendarCheck,
   Clock,
+  BarChart3,
 } from 'lucide-vue-next'
 import { type Component } from 'vue'
 import { Modal, message } from 'ant-design-vue'
@@ -41,7 +43,75 @@ const petStore = usePetStore()
 const eventsStore = useEventsStore()
 const weightStore = useWeightStore()
 const expensesStore = useExpensesStore()
+const settingsStore = useSettingsStore()
 const currentPet = computed(() => petStore.currentPet)
+
+// 体重单位转换
+function convertWeight(weightInGrams: number, targetUnit: string): { value: number; unit: string } {
+  switch (targetUnit) {
+    case 'kg':
+      return { value: weightInGrams / 1000, unit: 'kg' }
+    case 'lb':
+      return { value: weightInGrams / 453.592, unit: 'lb' }
+    case 'g':
+    default:
+      return { value: weightInGrams, unit: 'g' }
+  }
+}
+
+// 格式化体重显示
+function formatWeight(weightInGrams: number): string {
+  const converted = convertWeight(weightInGrams, settingsStore.weightUnit)
+  if (converted.value < 1 && converted.unit === 'kg') {
+    return `${(converted.value * 1000).toFixed(0)}g`
+  }
+  return converted.value < 10
+    ? `${converted.value.toFixed(1)}${converted.unit}`
+    : `${converted.value.toFixed(0)}${converted.unit}`
+}
+
+// 获取宠物类型翻译
+function getPetTypeLabel(type: string): string {
+  const key = `pet.type.${type}`
+  const translated = t(key)
+  return translated !== key ? translated : type
+}
+
+// 获取品种翻译
+function getSpeciesLabel(type: string, species: string): string {
+  if (!species) return ''
+  if (type === 'parrot') {
+    const key = `parrot.breed.${species}`
+    const translated = t(key)
+    return translated !== key ? translated : species
+  }
+  return species
+}
+
+// 获取颜色翻译
+function getColorLabel(type: string, species: string, color: string): string {
+  if (!color) return ''
+  if (type === 'parrot') {
+    const key = `parrot.color.${color}`
+    const translated = t(key)
+    return translated !== key ? translated : color
+  }
+  return color
+}
+
+// 获取完整的宠物描述
+function getPetDescription(pet: any): string {
+  if (!pet) return ''
+  const parts = []
+  parts.push(getPetTypeLabel(pet.type))
+  if (pet.species) {
+    parts.push(getSpeciesLabel(pet.type, pet.species))
+  }
+  if (pet.color) {
+    parts.push(getColorLabel(pet.type, pet.species, pet.color))
+  }
+  return parts.join(' · ')
+}
 
 const profile = computed(() => {
   // Demo 模式使用 mock profiles
@@ -100,37 +170,37 @@ function getPetIcon(type: string): Component {
 
 const petMockData: Record<string, any> = {
   'pet-001': {
-    weight: '4.2 kg', weightChange: '+0.2', weightUp: true,
+    weight: '35g', weightChange: '+2', weightUp: true,
     events: 3, expenses: 520, reminders: 2,
     recentEvents: [
-      { id: '1', title: '狂犬疫苗', date: '01-10', icon: Syringe },
-      { id: '2', title: '年度体检', date: '01-05', icon: Stethoscope },
+      { id: '1', title: '体检', date: '01-10', icon: Stethoscope },
+      { id: '2', title: '驱虫', date: '01-05', icon: Syringe },
     ],
     upcomingReminders: [
-      { id: '1', title: '驱虫', date: '01-20', priority: 'high', icon: Pill },
-      { id: '2', title: '洗澡', date: '01-25', priority: 'medium', icon: ShowerHead },
+      { id: '1', title: '剪羽', date: '01-20', priority: 'medium', icon: Scissors },
+      { id: '2', title: '洗澡', date: '01-25', priority: 'low', icon: ShowerHead },
     ],
   },
   'pet-002': {
-    weight: '28.5 kg', weightChange: '+1.0', weightUp: true,
+    weight: '120g', weightChange: '+5', weightUp: true,
     events: 5, expenses: 880, reminders: 3,
     recentEvents: [
-      { id: '1', title: '细小疫苗', date: '01-12', icon: Syringe },
-      { id: '2', title: '洗牙', date: '01-08', icon: Stethoscope },
+      { id: '1', title: '体检', date: '01-12', icon: Stethoscope },
+      { id: '2', title: '驱虫', date: '01-08', icon: Syringe },
     ],
     upcomingReminders: [
-      { id: '1', title: '打疫苗', date: '01-22', priority: 'high', icon: Syringe },
-      { id: '2', title: '修毛', date: '01-28', priority: 'low', icon: Scissors },
+      { id: '1', title: '剪羽', date: '01-22', priority: 'medium', icon: Scissors },
+      { id: '2', title: '洗澡', date: '01-28', priority: 'low', icon: ShowerHead },
     ],
   },
   'pet-003': {
-    weight: '3.8 kg', weightChange: '-0.1', weightUp: false,
+    weight: '450g', weightChange: '-10', weightUp: false,
     events: 2, expenses: 350, reminders: 1,
     recentEvents: [
-      { id: '1', title: '绝育手术', date: '01-15', icon: Hospital },
+      { id: '1', title: '体检', date: '01-15', icon: Stethoscope },
     ],
     upcomingReminders: [
-      { id: '1', title: '复查', date: '01-30', priority: 'high', icon: Stethoscope },
+      { id: '1', title: '驱虫', date: '01-30', priority: 'medium', icon: Syringe },
     ],
   },
 }
@@ -163,7 +233,7 @@ const stats = computed(() => {
   const eventCount = eventsStore.currentRecords.value.length
 
   return [
-    { icon: Scale, label: t('home.stats.weight'), value: latestWeight ? `${latestWeight} kg` : '-', color: '#10b981', change: weightChange ? `${weightChange.value > 0 ? '+' : ''}${weightChange.value.toFixed(1)}` : null, changeUp: weightChange?.isUp, path: '/details', query: { type: 'weight' } },
+    { icon: Scale, label: t('home.stats.weight'), value: latestWeight ? formatWeight(latestWeight) : '-', color: '#10b981', change: weightChange ? `${weightChange.value > 0 ? '+' : ''}${weightChange.value.toFixed(1)}` : null, changeUp: weightChange?.isUp, path: '/details', query: { type: 'weight' } },
     { icon: ClipboardList, label: t('home.stats.events'), value: `${eventCount} ${t('home.stats.pieces')}`, color: '#3b82f6', change: t('home.stats.thisMonth'), changeUp: true, path: '/details', query: { type: 'event' } },
     { icon: DollarSign, label: t('home.stats.expenses'), value: `¥${totalExpenses}`, color: '#8b5cf6', change: t('home.stats.thisMonth'), changeUp: true, path: '/details', query: { type: 'expense' } },
     { icon: CalendarCheck, label: t('home.stats.checkin'), value: `${completedThisMonth} ${t('common.unit.times')}`, color: '#f59e0b', change: t('home.stats.thisMonth'), changeUp: true, path: '/details', query: { type: 'event' } },
@@ -230,7 +300,7 @@ function confirmCheckin(task: any) {
           <a-tag v-else-if="currentPet.gender === 'female'" color="pink">{{ t('common.gender.female') }}</a-tag>
         </div>
         <p class="profile-meta">
-          {{ currentPet.species || currentPet.type }}
+          {{ getPetDescription(currentPet) }}
           <span v-if="age"> · {{ age }}</span>
           <span v-if="contractDuration"> · {{ t('home.profile.companionDuration') }} {{ contractDuration }}</span>
         </p>
@@ -261,6 +331,18 @@ function confirmCheckin(task: any) {
         :query="stat.query"
       />
     </StatsGrid>
+
+    <!-- 年度报告入口 -->
+    <div class="annual-report-entry" @click="router.push('/annual-report')">
+      <div class="entry-icon">
+        <BarChart3 :size="24" />
+      </div>
+      <div class="entry-content">
+        <h3 class="entry-title">{{ t('home.annualReport.title') }}</h3>
+        <p class="entry-desc">{{ t('home.annualReport.desc') }}</p>
+      </div>
+      <ArrowRight class="entry-arrow" :size="20" />
+    </div>
 
     <!-- 最近事件 -->
     <div class="section">
@@ -446,6 +528,61 @@ function confirmCheckin(task: any) {
 .profile-card:hover .profile-arrow {
   transform: translateX(4px);
   color: var(--color-primary, #ff8c42);
+}
+
+/* 年度报告入口 */
+.annual-report-entry {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border-radius: var(--sketch-radius, 14px 10px 16px 12px);
+  color: white;
+  cursor: pointer;
+  transition: all var(--duration-normal, 0.3s) var(--ease-bounce, cubic-bezier(0.68, -0.55, 0.265, 1.55));
+}
+
+.annual-report-entry:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(102, 126, 234, 0.4);
+}
+
+.entry-icon {
+  width: 48px;
+  height: 48px;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.entry-content {
+  flex: 1;
+}
+
+.entry-title {
+  font-size: 16px;
+  font-weight: 700;
+  margin: 0 0 4px 0;
+}
+
+.entry-desc {
+  font-size: 13px;
+  opacity: 0.8;
+  margin: 0;
+}
+
+.entry-arrow {
+  opacity: 0.6;
+  transition: transform var(--duration-fast, 0.2s);
+}
+
+.annual-report-entry:hover .entry-arrow {
+  transform: translateX(4px);
+  opacity: 1;
 }
 
 /* 区块 */

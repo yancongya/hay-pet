@@ -80,6 +80,10 @@ export default {
     section: { recentEvents: 'Recent Events', pendingTasks: 'Pending Tasks' },
     profile: { companionDuration: 'Companion' },
     task: { checkin: 'Check-in', makeCheckin: 'Make up' },
+    annualReport: {
+      title: 'Annual Report',
+      desc: 'Review your amazing year with your pet',
+    },
   },
 
   profile: {
@@ -158,6 +162,7 @@ export default {
       thisMonth: 'This Month',
       lastMonth: 'Last Month',
       change: 'Change',
+      changeRate: 'Change Rate',
     },
     expense: {
       overview: 'Expense Overview', dailyAvg: 'Daily Avg', perTransaction: 'Per Transaction',
@@ -346,22 +351,128 @@ export default {
 
   pet: {
     type: {
-      cat: 'Cat', dog: 'Dog', bird: 'Bird', fish: 'Fish',
+      parrot: 'Parrot', cat: 'Cat', dog: 'Dog', bird: 'Bird', fish: 'Fish',
       rabbit: 'Rabbit', hamster: 'Hamster', other: 'Other',
     },
     error: { fetchFailed: 'Could not load pet list' },
+  },
+
+  // Parrot breeds
+  parrot: {
+    breed: {
+      budgerigar: 'Budgerigar',
+      cockatiel: 'Cockatiel',
+      lovebird: 'Lovebird',
+      sunConure: 'Sun Conure',
+      monkParakeet: 'Monk Parakeet',
+      africanGrey: 'African Grey',
+      amazon: 'Amazon',
+      cockatoo: 'Cockatoo',
+      macaw: 'Macaw',
+      eclectus: 'Eclectus',
+      ringneck: 'Ringneck',
+      conure: 'Conure',
+    },
+    stage: {
+      baby: 'Baby',
+      juvenile: 'Juvenile',
+      adult: 'Adult',
+      senior: 'Senior',
+    },
+    size: {
+      small: 'Small',
+      medium: 'Medium',
+      large: 'Large',
+    },
+    color: {
+      green: 'Green',
+      blue: 'Blue',
+      yellow: 'Yellow',
+      white: 'White',
+      lutino: 'Lutino',
+      albino: 'Albino',
+      pied: 'Pied',
+      spangle: 'Spangle',
+      normal: 'Normal',
+      normalGrey: 'Normal Grey',
+      pearl: 'Pearl',
+      whiteface: 'Whiteface',
+      cinnamon: 'Cinnamon',
+      peachface: 'Peachface',
+      pineapple: 'Pineapple',
+      turquoise: 'Turquoise',
+      red: 'Red',
+      yellowHead: 'Yellow-headed',
+      blueFront: 'Blue-fronted',
+      doubleYellow: 'Double Yellow-headed',
+      pink: 'Pink',
+      sulfurCrested: 'Sulphur-crested',
+      roseBreasted: 'Rose-breasted',
+      blueGold: 'Blue and Gold',
+      scarlet: 'Scarlet',
+      greenWing: 'Green-winged',
+      hyacinth: 'Hyacinth',
+      military: 'Military',
+      greenMale: 'Green (Male)',
+      redFemale: 'Red (Female)',
+      yellowSided: 'Yellow-sided',
+    },
+  },
+
+  // Expense categories
+  expense: {
+    category: {
+      cage: 'Cage/Aviary',
+      perch: 'Perch',
+      birdFood: 'Bird Food',
+      supplement: 'Supplement',
+      wingClipping: 'Wing Clipping',
+      food: 'Food',
+      medical: 'Medical',
+      grooming: 'Grooming',
+      toy: 'Toy',
+      supplies: 'Supplies',
+      other: 'Other',
+    },
+  },
+
+  // Event types
+  event: {
+    type: {
+      wingClipping: 'Wing Clipping',
+      bathing: 'Bathing',
+      nailTrimming: 'Nail Trimming',
+      beakCare: 'Beak Care',
+      featherCare: 'Feather Care',
+      checkup: 'Checkup',
+      deworming: 'Deworming',
+      vaccination: 'Vaccination',
+      illness: 'Illness',
+      medication: 'Medication',
+      grooming: 'Grooming',
+      training: 'Training',
+      profileChange: 'Profile Change',
+      settingsChange: 'Settings Change',
+      other: 'Other',
+    },
   },
 
   petEdit: {
     title: { add: 'Add Pet', edit: 'Edit Pet' },
     field: {
       name: 'Pet Name', type: 'Pet Type', species: 'Breed',
-      gender: 'Gender', birthDate: 'Birthday', notes: 'Notes',
+      color: 'Color/Plumage',
+      gender: 'Gender', birthDate: 'Birthday', contractDate: 'Adoption Date',
+      bandNumber: 'Band Number', birthplace: 'Birthplace', breeder: 'Breeder',
+      notes: 'Notes',
     },
     placeholder: {
       name: 'Pet name', selectType: 'Pet type', enterType: 'Enter pet type',
-      selectSpecies: 'Breed', enterSpecies: 'Enter breed, e.g. British Shorthair',
-      selectBirthDate: 'Select birthday', notes: 'Any special info',
+      selectSpecies: 'Breed', enterSpecies: 'Enter breed',
+      selectColor: 'Select color', enterColor: 'Enter custom color',
+      selectBirthDate: 'Select birthday', selectContractDate: 'Select adoption date',
+      bandNumber: 'Enter band number', birthplace: 'Enter birthplace', breeder: 'Enter breeder name',
+      notes: 'Any special info',
     },
     action: { preset: 'Choose Preset', custom: 'Custom' },
     warning: { nameRequired: 'Enter a pet name' },
@@ -369,29 +480,31 @@ export default {
     success: { added: 'Pet added!', updated: 'Updated' },
   },
 
-  avatar: {
-    error: { imageOnly: 'Images only', imageTooLarge: 'Image max 5MB' },
-    action: { changeCover: 'Change Cover', changeAvatar: 'Change Avatar', reselect: 'Reselect' },
-    crop: {
-      title: 'Adjust Image', hint: 'Drag to reposition or scroll to zoom',
-      horizontal: 'Horizontal', vertical: 'Vertical', zoom: 'Zoom',
+  profile: {
+    field: {
+      name: 'Name', type: 'Type', species: 'Breed', color: 'Color/Plumage', gender: 'Gender',
+      birthDate: 'Birthday', contractDate: 'Adoption Date',
+      bandNumber: 'Band Number', birthplace: 'Birthplace', breeder: 'Breeder',
+      notes: 'Notes',
+      neutered: 'Spayed/Neutered', allergies: 'Allergies', medicalHistory: 'Medical History',
     },
-  },
-
-  auth: {
-    subtitle: 'Track pet growth, feel the warmth of life',
-    tab: { login: 'Log In', register: 'Sign Up' },
-    placeholder: { nickname: 'Nickname', email: 'Email', password: 'Password', confirmPassword: 'Confirm Password', guestName: 'Pick a name for yourself' },
-    action: { login: 'Log In', register: 'Sign Up', guestLogin: 'Guest Experience', enterDemo: 'Start Experience' },
-    divider: { or: 'or' },
-    error: { passwordMismatch: 'Passwords do not match' },
-    success: { login: 'Logged in', register: 'Account created', guestLogin: 'Entered guest mode' },
-  },
-
-  zodiac: {
-    capricorn: 'Capricorn', aquarius: 'Aquarius', pisces: 'Pisces', aries: 'Aries',
-    taurus: 'Taurus', gemini: 'Gemini', cancer: 'Cancer', leo: 'Leo',
-    virgo: 'Virgo', libra: 'Libra', scorpio: 'Scorpio', sagittarius: 'Sagittarius',
+    section: { basicInfo: 'Basic Info', tags: 'Tags', healthInfo: 'Health' },
+    placeholder: {
+      petName: 'Pet name', species: 'Select breed', color: 'Enter color',
+      selectBirthDate: 'Select birthday', selectContractDate: 'Select adoption date',
+      bandNumber: 'Enter band number', birthplace: 'Enter birthplace', breeder: 'Enter breeder name',
+      addNotes: 'Add notes', newTag: 'New tag',
+      allergies: 'e.g. Allergic to chicken', medicalHistory: 'Record important medical history',
+    },
+    value: { notFilled: 'Not filled' },
+    neutered: { yes: 'Spayed/Neutered', no: 'Not spayed/neutered', unknown: 'Unknown' },
+    action: { addTag: 'Add Tag' },
+    stats: { age: 'Age', companionDuration: 'Companion for', zodiac: 'Zodiac' },
+    warning: { nameRequired: 'Name is required', tagExists: 'Tag already exists' },
+    success: { saved: 'Saved', healthUpdated: 'Health info updated' },
+    event: { changedLabel: 'Changed {label}' },
+    cover: { clickToChange: 'Click to change cover', blur: 'Blur', opacity: 'Opacity' },
+    empty: { addPetFirst: 'Add a pet in Settings first' },
   },
 
   mock: {
@@ -549,6 +662,105 @@ export default {
     },
     modal: {
       deleteMemberConfirm: 'Delete member {name}? This cannot be undone.',
+    },
+  },
+
+  // AI Assistant Page
+  ai: {
+    title: 'AI Assistant',
+    ready: 'Ready',
+    demoMode: 'Demo Mode',
+    welcomeTitle: 'Hello, I\'m Hay!Pet AI Assistant',
+    welcomeDesc: 'I can help you query and analyze pet data, record new weight, expenses and events.',
+    inputPlaceholder: 'Ask about your pet...',
+    inputHint: 'Press Enter to send, Shift + Enter for new line',
+    thinking: 'Thinking...',
+    quickQuestions: {
+      weight: 'How is the recent weight?',
+      expense: 'Monthly expense summary',
+      events: 'Recent events?',
+      stats: 'Pet data statistics',
+    },
+    toolCall: {
+      title: 'Tool Call',
+      args: 'Arguments',
+      result: 'Result',
+      duration: 'Duration',
+      success: 'Success',
+      error: 'Error',
+    },
+    error: {
+      networkError: 'Network error, please check connection',
+      aiUnavailable: 'AI service temporarily unavailable',
+      unknownError: 'An unknown error occurred',
+    },
+  },
+
+  // Annual Report
+  report: {
+    title: 'Annual Report',
+    loading: 'Generating annual report...',
+    error: 'Failed to load report data',
+    back: 'Back',
+    restart: 'Watch Again',
+    close: 'Close',
+    downloadPoster: 'Download Poster',
+    generatingPoster: 'Generating...',
+    posterTitle: 'Annual Report Poster',
+    entry: {
+      title: 'Annual Report',
+      subtitle: 'Review your amazing year with your pet',
+      insufficientData: 'Insufficient Data',
+      insufficientDataDesc: 'At least 20 records are needed to generate a report',
+    },
+    pages: {
+      welcome: 'Welcome',
+      overview: 'Overview',
+      yoy: 'Year over Year',
+      monthlyTrend: 'Monthly Trend',
+      categories: 'Categories',
+      hours: 'Time Distribution',
+      weekday: 'Weekday vs Weekend',
+      extremes: 'Extreme Moments',
+      habits: 'Habits',
+      tags: 'Tag Cloud',
+      achievements: 'Achievements',
+      outro: 'Outro',
+    },
+    insight: {
+      overview: {
+        fullYear: 'Recorded all year round! {records} records across {days} days!',
+        halfYear: 'Half a year of dedication! {records} records across {days} days.',
+        normal: 'Recorded {records} entries across {days} days. Keep going!',
+      },
+      yoy: {
+        frugal: 'Saved {change}% compared to last year. What a frugal master!',
+        increase: 'Expenses increased {change}% compared to last year. Watch your budget.',
+        stable: 'Expenses changed {change}% compared to last year. Staying stable.',
+      },
+      categories: {
+        dominant: '{category} accounts for {percent}%. It\'s your biggest expense.',
+        balanced: '{category} is the top expense at {percent}%. Distribution is balanced.',
+        noData: 'No category data available.',
+      },
+      hours: {
+        peak: 'You prefer recording in the {time}, accounting for {percent}%.',
+      },
+      weekday: {
+        weekendHigher: 'Weekend spending is {boost}x of weekdays. Weekend spender!',
+        weekdayHigher: 'Weekday spending is higher than weekends.',
+        balanced: 'Weekday and weekend spending are similar.',
+      },
+      habits: {
+        legendary: '{days} consecutive days of recording. Legendary dedication!',
+        great: '{days} consecutive days. Amazing habit!',
+        normal: 'Longest streak: {days} days. Keep it up!',
+      },
+      achievements: {
+        master: 'Unlocked {unlocked}/{total} achievements. Achievement master!',
+        good: 'Unlocked {unlocked}/{total} achievements. Keep going!',
+        start: 'Unlocked {unlocked}/{total} achievements. More to explore.',
+      },
     },
   },
 }

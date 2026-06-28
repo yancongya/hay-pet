@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { TrendingUp, TrendingDown, Minus } from 'lucide-vue-next'
+import { useSettingsStore } from '@/stores/settings'
 
 interface Props {
   currentRecords: Array<{ weight: number }>
@@ -10,6 +11,31 @@ interface Props {
 
 const props = defineProps<Props>()
 const { t } = useI18n()
+const settingsStore = useSettingsStore()
+
+// 体重单位转换
+function convertWeight(weightInGrams: number, targetUnit: string): { value: number; unit: string } {
+  switch (targetUnit) {
+    case 'kg':
+      return { value: weightInGrams / 1000, unit: 'kg' }
+    case 'lb':
+      return { value: weightInGrams / 453.592, unit: 'lb' }
+    case 'g':
+    default:
+      return { value: weightInGrams, unit: 'g' }
+  }
+}
+
+// 格式化体重显示
+function formatWeight(weightInGrams: number): string {
+  const converted = convertWeight(weightInGrams, settingsStore.weightUnit)
+  if (converted.value < 1 && converted.unit === 'kg') {
+    return `${(converted.value * 1000).toFixed(0)}g`
+  }
+  return converted.value < 10
+    ? `${converted.value.toFixed(1)}${converted.unit}`
+    : `${converted.value.toFixed(0)}${converted.unit}`
+}
 
 const comparison = computed(() => {
   const currentAvg = props.currentRecords.length > 0
@@ -43,18 +69,18 @@ const comparison = computed(() => {
       <template v-else>
         <div class="cmp-row">
           <span class="cmp-label">{{ t('insights.weightAnalysis.thisMonth') }}</span>
-          <span class="cmp-value">{{ comparison.currentAvg }} kg</span>
+          <span class="cmp-value">{{ formatWeight(Number(comparison.currentAvg)) }}</span>
         </div>
         <div class="cmp-row">
           <span class="cmp-label">{{ t('insights.weightAnalysis.lastMonth') }}</span>
-          <span class="cmp-value">{{ comparison.previousAvg }} kg</span>
+          <span class="cmp-value">{{ formatWeight(Number(comparison.previousAvg)) }}</span>
         </div>
         <div class="cmp-divider" />
         <div class="cmp-row">
           <span class="cmp-label">{{ t('insights.weightAnalysis.change') }}</span>
           <span class="cmp-value" :class="{ up: comparison.isUp && !comparison.isFlat, down: !comparison.isUp && !comparison.isFlat }">
             <component :is="comparison.isUp ? TrendingUp : comparison.isFlat ? Minus : TrendingDown" :size="14" />
-            {{ comparison.isUp ? '+' : '' }}{{ comparison.change }} kg
+            {{ comparison.isUp ? '+' : '' }}{{ formatWeight(Number(comparison.change)) }}
             <span class="cmp-pct">({{ comparison.isUp ? '+' : '' }}{{ comparison.changePct }}%)</span>
           </span>
         </div>
