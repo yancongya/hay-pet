@@ -10,7 +10,7 @@ import { useRouter } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'
 import {
   LogOut, Plus, Trash2, Mars, Venus, ChevronRight,
-  Palette, Bot, Zap, Download, Upload, Trash,
+  Bot, Zap, Download, Upload, Trash,
   CheckCircle, XCircle, Edit3, Server, Key, Monitor,
   Users, Lock, HardDrive, RefreshCw, Clock, Cloud,
 } from 'lucide-vue-next'
@@ -645,7 +645,7 @@ function handleClearData() {
       <p>{{ t('settings.subtitle') }}</p>
     </div>
 
-    <!-- 通用设置 -->
+    <!-- 通用设置（含外观、语言） -->
     <a-card :title="t('settings.section.general')" class="section-card">
       <a-form layout="vertical">
         <a-form-item :label="t('settings.field.weightUnit')">
@@ -662,34 +662,25 @@ function handleClearData() {
             <a-select-option value="MM/DD/YYYY">MM/DD/YYYY</a-select-option>
           </a-select>
         </a-form-item>
+        <a-divider />
+        <div class="appearance-grid">
+          <div class="appearance-item">
+            <label class="appearance-label">{{ t('settings.section.theme') }}</label>
+            <a-segmented v-model:value="settingsStore.theme" :options="[
+              { value: 'light', label: t('settings.theme.light') },
+              { value: 'dark', label: t('settings.theme.dark') },
+              { value: 'system', label: t('settings.theme.system') },
+            ]" />
+          </div>
+          <div class="appearance-item">
+            <label class="appearance-label">{{ t('settings.section.language') }}</label>
+            <a-segmented v-model:value="settingsStore.language" :options="[
+              { value: 'zh-CN', label: t('settings.language.zhCN') },
+              { value: 'en', label: t('settings.language.en') },
+            ]" />
+          </div>
+        </div>
       </a-form>
-    </a-card>
-
-    <!-- 外观设置 -->
-    <a-card class="section-card">
-      <template #title>
-        <div class="card-title-row">
-          <Palette :size="18" />
-          <span>{{ t('settings.section.appearance') }}</span>
-        </div>
-      </template>
-      <div class="appearance-grid">
-        <div class="appearance-item">
-          <label class="appearance-label">{{ t('settings.section.theme') }}</label>
-          <a-segmented v-model:value="settingsStore.theme" :options="[
-            { value: 'light', label: t('settings.theme.light') },
-            { value: 'dark', label: t('settings.theme.dark') },
-            { value: 'system', label: t('settings.theme.system') },
-          ]" />
-        </div>
-        <div class="appearance-item">
-          <label class="appearance-label">{{ t('settings.section.language') }}</label>
-          <a-segmented v-model:value="settingsStore.language" :options="[
-            { value: 'zh-CN', label: t('settings.language.zhCN') },
-            { value: 'en', label: t('settings.language.en') },
-          ]" />
-        </div>
-      </div>
     </a-card>
 
     <!-- AI 设置 -->
