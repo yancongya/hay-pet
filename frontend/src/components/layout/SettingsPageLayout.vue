@@ -8,12 +8,14 @@ interface Props {
   description?: string
   backPath?: string
   icon?: any
+  badge?: string
 }
 
 const props = withDefaults(defineProps<Props>(), {
   description: '',
   backPath: '/settings',
   icon: null,
+  badge: '',
 })
 
 const router = useRouter()
@@ -36,8 +38,15 @@ const { t } = useI18n()
         <component :is="icon" :size="24" />
       </div>
       <div class="header-content">
+        <div v-if="badge" class="header-badge">
+          <component v-if="icon" :is="icon" :size="12" />
+          <span>{{ badge }}</span>
+        </div>
         <h1 class="page-title">{{ title }}</h1>
         <p v-if="description" class="page-desc">{{ description }}</p>
+      </div>
+      <div class="header-actions">
+        <slot name="actions" />
       </div>
     </header>
 
@@ -53,8 +62,8 @@ const { t } = useI18n()
   display: flex;
   flex-direction: column;
   gap: 24px;
-  padding: 24px;
-  max-width: 800px;
+  padding: 20px;
+  max-width: 960px;
   margin: 0 auto;
   min-height: 100vh;
 }
@@ -63,6 +72,7 @@ const { t } = useI18n()
 .page-nav {
   display: flex;
   align-items: center;
+  margin-bottom: -8px;
 }
 
 .back-btn {
@@ -90,6 +100,7 @@ const { t } = useI18n()
 .page-header {
   display: flex;
   align-items: flex-start;
+  justify-content: space-between;
   gap: 16px;
 }
 
@@ -107,6 +118,20 @@ const { t } = useI18n()
 
 .header-content {
   flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.header-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-primary);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
 }
 
 .page-title {
@@ -121,7 +146,13 @@ const { t } = useI18n()
 .page-desc {
   font-size: 14px;
   color: var(--color-text-secondary);
-  margin: 8px 0 0 0;
+  margin: 0;
+}
+
+.header-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
 /* 内容区 */
@@ -144,6 +175,14 @@ const { t } = useI18n()
   .header-icon {
     width: 40px;
     height: 40px;
+  }
+
+  .page-header {
+    flex-wrap: wrap;
+  }
+
+  .header-actions {
+    width: 100%;
   }
 }
 </style>
