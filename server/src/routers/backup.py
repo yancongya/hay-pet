@@ -3,7 +3,7 @@
 对齐 BeeCount: /api/v1/admin/backup
 """
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from ..database import get_db
 from ..utils.auth import get_current_user
@@ -16,6 +16,7 @@ router = APIRouter(prefix="/backup", tags=["backup"])
 
 @router.post("/run")
 async def run_backup(
+    include_attachments: bool = Query(True, description="是否包含附件"),
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
@@ -24,6 +25,7 @@ async def run_backup(
         run = backup_runner.run_backup(
             db=db,
             user_id=current_user.id,
+            include_attachments=include_attachments,
         )
         
         # WebSocket 通知
