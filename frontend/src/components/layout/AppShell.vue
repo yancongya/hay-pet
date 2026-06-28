@@ -4,9 +4,11 @@ import AppHeader from './AppHeader.vue'
 import MobileBottomNav from './MobileBottomNav.vue'
 import RecordForm from '@/components/record/RecordForm.vue'
 import { useRecordForm } from '@/composables/useRecordForm'
+import { useAiOverlay } from '@/composables/useAiOverlay'
 
 const isMobile = ref(false)
 const { isOpen: formOpen, editRecord, editType, defaultType: formDefaultType, closeForm } = useRecordForm()
+const { isAiOverlayOpen } = useAiOverlay()
 
 function checkMobile() {
   isMobile.value = window.innerWidth <= 768
@@ -23,7 +25,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="app-shell" :class="{ 'is-mobile': isMobile }">
+  <div class="app-shell" :class="{ 'is-mobile': isMobile, 'ai-overlay-open': isAiOverlayOpen }">
     <AppHeader />
     <main class="main-content">
       <router-view v-slot="{ Component }">
@@ -70,6 +72,15 @@ onUnmounted(() => {
     padding: 16px;
     padding-bottom: calc(90px + env(safe-area-inset-bottom));
   }
+}
+
+/* AI 覆盖层打开时移除底部内边距和隐藏底部导航 */
+.app-shell.ai-overlay-open .main-content {
+  padding-bottom: 0 !important;
+}
+
+.app-shell.ai-overlay-open .bottom-nav {
+  display: none !important;
 }
 
 /* 页面过渡动画 */

@@ -21,6 +21,7 @@ from .api import (
     devices,
     health,
 )
+from .routers import sync, ws, backup, export
 from .mcp.server import app as mcp_app
 
 # Bootstrap: 获取或创建 JWT_SECRET
@@ -61,6 +62,10 @@ app.include_router(ai_chat.router)
 app.include_router(pats.router)
 app.include_router(mcp_calls.router)
 app.include_router(devices.router)
+app.include_router(sync.router)
+app.include_router(ws.router)
+app.include_router(backup.router, prefix="/api/v1/admin")
+app.include_router(export.router)
 
 # Mount MCP server
 app.mount("/api/v1/mcp", mcp_app)

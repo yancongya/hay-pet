@@ -29,7 +29,6 @@ import {
   Mouse,
   CalendarCheck,
   Clock,
-  BarChart3,
 } from 'lucide-vue-next'
 import { type Component } from 'vue'
 import { Modal, message } from 'ant-design-vue'
@@ -70,13 +69,6 @@ function formatWeight(weightInGrams: number): string {
     : `${converted.value.toFixed(0)}${converted.unit}`
 }
 
-// 获取宠物类型翻译
-function getPetTypeLabel(type: string): string {
-  const key = `pet.type.${type}`
-  const translated = t(key)
-  return translated !== key ? translated : type
-}
-
 // 获取品种翻译
 function getSpeciesLabel(type: string, species: string): string {
   if (!species) return ''
@@ -99,19 +91,35 @@ function getColorLabel(type: string, species: string, color: string): string {
   return color
 }
 
-// 获取完整的宠物描述
-function getPetDescription(pet: any): string {
-  if (!pet) return ''
-  const parts = []
-  parts.push(getPetTypeLabel(pet.type))
-  if (pet.species) {
-    parts.push(getSpeciesLabel(pet.type, pet.species))
+// 获取完整的宠物描述（结构化，支持分段着色）
+const petDescriptionParts = computed(() => {
+  const pet = currentPet.value
+  if (!pet) return []
+  const parts: Array<{ text: string; color?: string }> = []
+
+  // 年龄(绿色)
+  if (age.value) {
+    parts.push({ text: age.value, color: 'var(--color-success)' })
   }
-  if (pet.color) {
-    parts.push(getColorLabel(pet.type, pet.species, pet.color))
+
+  // "的"+ 颜色品种(着色) + "一枚"
+  const breedParts: string[] = []
+  if (pet.color) breedParts.push(getColorLabel(pet.type, pet.species, pet.color))
+  if (pet.species) breedParts.push(getSpeciesLabel(pet.type, pet.species))
+  if (breedParts.length > 0) {
+    if (age.value) parts.push({ text: '的' })
+    parts.push({ text: breedParts.join(''), color: 'var(--color-primary)' })
+    parts.push({ text: '一枚，' })
   }
-  return parts.join(' · ')
-}
+
+  // "已签订契约" + 时长(橙色)
+  if (contractDuration.value) {
+    parts.push({ text: t('home.profile.companionDuration') })
+    parts.push({ text: contractDuration.value, color: 'var(--color-primary)' })
+  }
+
+  return parts
+})
 
 const profile = computed(() => {
   // Demo 模式使用 mock profiles
@@ -266,12 +274,16 @@ function confirmCheckin(task: any) {
 <template>
   <div class="home-page">
     <!-- 欢迎横幅 -->
-    <div class="welcome-banner">
+    <div class="welcome-banner" :class="{ 'has-cover': currentPet?.cover_url }">
+      <div v-if="currentPet?.cover_url" class="welcome-cover">
+        <img :src="currentPet.cover_url" alt="" />
+      </div>
+      <div class="welcome-overlay" />
       <div class="welcome-content">
         <h2 class="welcome-title">{{ t('home.welcome.greeting') }}</h2>
         <p class="welcome-subtitle">{{ t('home.welcome.subtitle', { pet: currentPet?.name || t('home.welcome.defaultPet') }) }}</p>
       </div>
-      <div class="welcome-decoration">
+      <div v-if="!currentPet?.cover_url" class="welcome-decoration">
         <PawPrint :size="80" :stroke-width="1" />
       </div>
     </div>
@@ -300,9 +312,9 @@ function confirmCheckin(task: any) {
           <a-tag v-else-if="currentPet.gender === 'female'" color="pink">{{ t('common.gender.female') }}</a-tag>
         </div>
         <p class="profile-meta">
-          {{ getPetDescription(currentPet) }}
-          <span v-if="age"> · {{ age }}</span>
-          <span v-if="contractDuration"> · {{ t('home.profile.companionDuration') }} {{ contractDuration }}</span>
+          <template v-for="(part, i) in petDescriptionParts" :key="i">
+            <span :style="{ color: part.color }">{{ part.text }}</span>
+          </template>
         </p>
         <div class="profile-tags" v-if="profile.personality_tags?.length > 0">
           <a-tag v-for="tag in (profile.personality_tags || []).slice(0, 3)" :key="tag" size="small" color="orange">
@@ -331,18 +343,6 @@ function confirmCheckin(task: any) {
         :query="stat.query"
       />
     </StatsGrid>
-
-    <!-- 年度报告入口 -->
-    <div class="annual-report-entry" @click="router.push('/annual-report')">
-      <div class="entry-icon">
-        <BarChart3 :size="24" />
-      </div>
-      <div class="entry-content">
-        <h3 class="entry-title">{{ t('home.annualReport.title') }}</h3>
-        <p class="entry-desc">{{ t('home.annualReport.desc') }}</p>
-      </div>
-      <ArrowRight class="entry-arrow" :size="20" />
-    </div>
 
     <!-- 最近事件 -->
     <div class="section">
@@ -407,11 +407,35 @@ function confirmCheckin(task: any) {
   color: white;
   position: relative;
   overflow: hidden;
+  min-height: 110px;
+}
+
+.welcome-banner.has-cover {
+  background: #1a1a1a;
+}
+
+.welcome-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+.welcome-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.welcome-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(135deg, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0.3) 100%);
 }
 
 .welcome-content {
   position: relative;
-  z-index: 1;
+  z-index: 2;
 }
 
 .welcome-title {
@@ -433,6 +457,7 @@ function confirmCheckin(task: any) {
   transform: translateY(-50%);
   opacity: 0.3;
   color: white;
+  z-index: 2;
 }
 
 /* 宠物档案卡片 */
@@ -459,7 +484,7 @@ function confirmCheckin(task: any) {
 .profile-avatar {
   width: 72px;
   height: 72px;
-  border-radius: var(--radius-lg, 20px);
+  border-radius: 50%;
   background: linear-gradient(135deg, var(--color-primary-bg, #fff5eb) 0%, var(--color-bg-warm, #fff8f0) 100%);
   display: flex;
   align-items: center;
@@ -508,6 +533,10 @@ function confirmCheckin(task: any) {
   margin: 0 0 10px 0;
 }
 
+.meta-sep {
+  color: var(--color-text-tertiary, #b2bec3);
+}
+
 .profile-tags {
   display: flex;
   align-items: center;
@@ -528,61 +557,6 @@ function confirmCheckin(task: any) {
 .profile-card:hover .profile-arrow {
   transform: translateX(4px);
   color: var(--color-primary, #ff8c42);
-}
-
-/* 年度报告入口 */
-.annual-report-entry {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 20px;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  border-radius: var(--sketch-radius, 14px 10px 16px 12px);
-  color: white;
-  cursor: pointer;
-  transition: all var(--duration-normal, 0.3s) var(--ease-bounce, cubic-bezier(0.68, -0.55, 0.265, 1.55));
-}
-
-.annual-report-entry:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(102, 126, 234, 0.4);
-}
-
-.entry-icon {
-  width: 48px;
-  height: 48px;
-  background: rgba(255, 255, 255, 0.2);
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.entry-content {
-  flex: 1;
-}
-
-.entry-title {
-  font-size: 16px;
-  font-weight: 700;
-  margin: 0 0 4px 0;
-}
-
-.entry-desc {
-  font-size: 13px;
-  opacity: 0.8;
-  margin: 0;
-}
-
-.entry-arrow {
-  opacity: 0.6;
-  transition: transform var(--duration-fast, 0.2s);
-}
-
-.annual-report-entry:hover .entry-arrow {
-  transform: translateX(4px);
-  opacity: 1;
 }
 
 /* 区块 */

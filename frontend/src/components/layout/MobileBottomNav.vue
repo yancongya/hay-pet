@@ -10,12 +10,14 @@ import {
   Image,
 } from 'lucide-vue-next'
 import { useRecordForm } from '@/composables/useRecordForm'
+import { useAiOverlay } from '@/composables/useAiOverlay'
 
 const { t } = useI18n()
 const router = useRouter()
 const route = useRoute()
 const currentPath = computed(() => route.path)
 const { openForm } = useRecordForm()
+const { isAiOverlayOpen } = useAiOverlay()
 
 const tabs = computed(() => [
   { path: '/home', label: t('nav.home'), icon: Home },
@@ -35,7 +37,7 @@ function handleTabClick(tab: { path: string; label: string; icon: any; isAction?
 </script>
 
 <template>
-  <nav class="bottom-nav">
+  <nav v-if="!isAiOverlayOpen" class="bottom-nav">
     <button
       v-for="tab in tabs"
       :key="tab.path"

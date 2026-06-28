@@ -106,7 +106,7 @@ export default {
     warning: { nameRequired: 'Name is required', tagExists: 'Tag already exists' },
     success: { saved: 'Saved', healthUpdated: 'Health info updated' },
     event: { changedLabel: 'Changed {label}' },
-    cover: { clickToChange: 'Click to change cover', blur: 'Blur', opacity: 'Opacity' },
+    cover: { clickToChange: 'Click to change cover', blur: 'Blur', position: 'Position' },
     empty: { addPetFirst: 'Add a pet in Settings first' },
   },
 
@@ -527,7 +527,7 @@ export default {
     warning: { nameRequired: 'Name is required', tagExists: 'Tag already exists' },
     success: { saved: 'Saved', healthUpdated: 'Health info updated' },
     event: { changedLabel: 'Changed {label}' },
-    cover: { clickToChange: 'Click to change cover', blur: 'Blur', opacity: 'Opacity' },
+    cover: { clickToChange: 'Click to change cover', blur: 'Blur', position: 'Position' },
     empty: { addPetFirst: 'Add a pet in Settings first' },
   },
 

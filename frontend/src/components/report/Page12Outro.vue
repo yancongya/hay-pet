@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Share2, RotateCcw, X } from 'lucide-vue-next'
+import { Share2, RotateCcw, X, PawPrint } from 'lucide-vue-next'
 
 defineProps<{
   petName: string
@@ -196,8 +196,6 @@ onMounted(() => {
   .btn {
     width: 100%;
     justify-content: center;
-  }
-}
   }
 }
 </style>

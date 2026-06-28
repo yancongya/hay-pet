@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, nextTick, watch, watchEffect } from 'vue'
+import { ref, onMounted, onBeforeUnmount, nextTick, watch, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 import * as echarts from 'echarts'
 
@@ -23,9 +23,11 @@ const { t } = useI18n()
 
 const chartRef = ref<HTMLElement>()
 let chart: echarts.ECharts | null = null
+let resizeObserver: ResizeObserver | null = null
 
 function initChart() {
   if (!chartRef.value) return
+  if (chartRef.value.clientWidth === 0 || chartRef.value.clientHeight === 0) return
   chart = echarts.init(chartRef.value)
   updateChart()
 }
@@ -152,8 +154,26 @@ watchEffect(() => {
 
 onMounted(async () => {
   await nextTick()
-  initChart()
+  if (chartRef.value && chartRef.value.clientWidth > 0 && chartRef.value.clientHeight > 0) {
+    initChart()
+  } else if (chartRef.value) {
+    resizeObserver = new ResizeObserver(() => {
+      if (chartRef.value && chartRef.value.clientWidth > 0 && chartRef.value.clientHeight > 0 && !chart) {
+        initChart()
+        resizeObserver?.disconnect()
+        resizeObserver = null
+      }
+    })
+    resizeObserver.observe(chartRef.value)
+  }
   window.addEventListener('resize', () => chart?.resize())
+})
+
+onBeforeUnmount(() => {
+  resizeObserver?.disconnect()
+  resizeObserver = null
+  chart?.dispose()
+  chart = null
 })
 </script>
 

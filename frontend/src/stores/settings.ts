@@ -5,6 +5,8 @@ export type WeightUnit = 'kg' | 'g' | 'lb'
 export type ThemeMode = 'light' | 'dark' | 'system'
 export type Language = 'zh-CN' | 'en'
 
+export type DetailTab = 'all' | 'weight' | 'expense' | 'event'
+
 export interface MediaSettings {
   maxAvatarSize: number      // MB
   maxCoverSize: number       // MB
@@ -53,6 +55,7 @@ export const useSettingsStore = defineStore('settings', () => {
   const theme = ref<ThemeMode>(detectSystemTheme())
   const language = ref<Language>(detectSystemLanguage())
   const mediaSettings = ref<MediaSettings>(loadMediaSettings())
+  const showSystemLogs = ref<boolean>(localStorage.getItem('showSystemLogs') !== 'false')
 
   function setWeightUnit(unit: WeightUnit) {
     weightUnit.value = unit
@@ -79,6 +82,11 @@ export const useSettingsStore = defineStore('settings', () => {
     localStorage.setItem('mediaSettings', JSON.stringify(mediaSettings.value))
   }
 
+  function setShowSystemLogs(value: boolean) {
+    showSystemLogs.value = value
+    localStorage.setItem('showSystemLogs', String(value))
+  }
+
   function getMaxFileSize(context: 'avatar' | 'cover' | 'record' | 'album' | 'video'): number {
     const sizes = {
       avatar: mediaSettings.value.maxAvatarSize,
@@ -96,11 +104,13 @@ export const useSettingsStore = defineStore('settings', () => {
     theme,
     language,
     mediaSettings,
+    showSystemLogs,
     setWeightUnit,
     setDateFormat,
     setTheme,
     setLanguage,
     setMediaSettings,
+    setShowSystemLogs,
     getMaxFileSize,
   }
 })

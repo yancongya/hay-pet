@@ -18,7 +18,7 @@ const client = axios.create({
 })
 
 // 不需要认证的白名单路径
-const AUTH_WHITELIST = ['/auth/login', '/auth/register', '/auth/refresh']
+const AUTH_WHITELIST = ['/auth/login', '/auth/register', '/auth/refresh', '/ai-chat/chat']
 
 // 请求拦截器：自动附加 token
 client.interceptors.request.use(

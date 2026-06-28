@@ -110,7 +110,7 @@ export default {
     warning: { nameRequired: '昵称需要填写', tagExists: '标签已存在' },
     success: { saved: '已保存', healthUpdated: '健康信息已更新' },
     event: { changedLabel: '修改了{label}' },
-    cover: { clickToChange: '点击更换封面', blur: '模糊', opacity: '透明度' },
+    cover: { clickToChange: '点击更换封面', blur: '模糊', position: '位移' },
     empty: { addPetFirst: '先去设置里添加一只宠物吧' },
   },
 
@@ -312,6 +312,24 @@ export default {
       patDesc: '管理 MCP 客户端连接令牌',
       deviceManagement: '设备管理',
       deviceDesc: '查看和管理连接的设备',
+    },
+
+    // 数据备份
+    backup: {
+      title: '数据备份',
+      createTitle: '创建备份',
+      createDesc: '备份当前所有数据',
+      createBtn: '创建备份',
+      backingUp: '备份中...',
+      success: '备份成功',
+      error: '备份失败',
+      empty: '暂无备份记录',
+      status: {
+        pending: '等待中',
+        running: '备份中',
+        completed: '已完成',
+        failed: '失败',
+      },
     },
   },
 
@@ -804,22 +822,6 @@ export default {
     scanToView: '扫码查看详情',
     achievements: '成就',
     share: '分享',
-    backup: {
-      title: '数据备份',
-      createTitle: '创建备份',
-      createDesc: '备份当前所有数据',
-      createBtn: '创建备份',
-      backingUp: '备份中...',
-      success: '备份成功',
-      error: '备份失败',
-      empty: '暂无备份记录',
-      status: {
-        pending: '等待中',
-        running: '备份中',
-        completed: '已完成',
-        failed: '失败',
-      },
-    },
   },
 
   // 同步

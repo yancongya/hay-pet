@@ -267,7 +267,7 @@ watch(coverUrl, async (val) => {
 })
 
 const coverBlur = ref(12)
-const coverOpacity = ref(0.75)
+const coverOffset = ref(0)
 
 // ========= 健康信息内联编辑 =========
 const healthEditingField = ref<string | null>(null)
@@ -299,7 +299,7 @@ async function saveHealthField(_field: string) {
       :style="{
         '--cover-bg': `url(${coverUrl || avatarUrl})`,
         '--cover-blur': coverBlur + 'px',
-        '--cover-opacity': coverOpacity,
+        '--cover-offset': coverOffset + '%',
       }"
     >
       <div class="cover-settings">
@@ -312,11 +312,11 @@ async function saveHealthField(_field: string) {
           <a-slider v-model:value="coverBlur" :min="0" :max="30" :step="1" class="cover-slider" />
         </div>
         <div class="cover-setting-row">
-          <span class="cover-setting-label">{{ t('profile.cover.opacity') }}</span>
-          <a-slider v-model:value="coverOpacity" :min="0.3" :max="1" :step="0.05" class="cover-slider" />
+          <span class="cover-setting-label">{{ t('profile.cover.position') }}</span>
+          <a-slider v-model:value="coverOffset" :min="-50" :max="50" :step="1" class="cover-slider" />
         </div>
       </div>
-      <AvatarUpload v-model="avatarUrl" :size="100" style="margin-bottom: 12px;" />
+      <AvatarUpload v-model="avatarUrl" :size="100" class="avatar-ring" />
       <h1 class="pet-name">{{ currentPet.name }}</h1>
       <p class="pet-species">{{ getPetDescription(currentPet) }}</p>
     </div>
@@ -672,14 +672,14 @@ async function saveHealthField(_field: string) {
 .avatar-section {
   --cover-bg: none;
   --cover-blur: 12px;
-  --cover-opacity: 0.75;
+  --cover-offset: 0%;
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 40px 20px 24px;
+  padding: 48px 20px 32px;
   border-radius: 16px;
-  border: 2px solid var(--color-border, #f0ebe3);
+  border: none;
   overflow: hidden;
   transition: all 0.3s ease;
 }
@@ -690,7 +690,7 @@ async function saveHealthField(_field: string) {
   inset: 0;
   background-image: var(--cover-bg);
   background-size: cover;
-  background-position: center;
+  background-position: center calc(50% + var(--cover-offset));
   filter: blur(var(--cover-blur)) brightness(1.05);
   transform: scale(1.15);
   z-index: 0;
@@ -700,7 +700,8 @@ async function saveHealthField(_field: string) {
   content: '';
   position: absolute;
   inset: 0;
-  background: rgba(0, 0, 0, calc(0.15 * (1 - var(--cover-opacity))));
+  background:
+    linear-gradient(to bottom, rgba(0,0,0,0.05) 0%, rgba(0,0,0,0.45) 100%);
   z-index: 1;
 }
 
@@ -769,14 +770,22 @@ async function saveHealthField(_field: string) {
 .pet-name {
   font-size: var(--font-size-xl);
   font-weight: 700;
-  color: var(--color-text);
+  color: #fff;
   margin: 0;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.4);
 }
 
 .pet-species {
   font-size: var(--font-size-sm);
-  color: var(--color-text-secondary);
+  color: rgba(255, 255, 255, 0.85);
   margin: 4px 0 0 0;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+.avatar-ring {
+  border: 3px solid rgba(255, 255, 255, 0.9);
+  border-radius: 50%;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.2);
 }
 
 /* 信息网格 */

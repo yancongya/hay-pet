@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Pencil, Trash2, X } from 'lucide-vue-next'
+import { Trash2, X } from 'lucide-vue-next'
 
 const { t } = useI18n()
 
@@ -12,14 +12,12 @@ interface Props {
   subtitle?: string
   value?: string | number
   valueColor?: string
-  editable?: boolean
   deletable?: boolean
   images?: string[]
 }
 
 withDefaults(defineProps<Props>(), {
   iconColor: '#ff8c42',
-  editable: true,
   deletable: true,
   images: () => [],
 })
@@ -46,7 +44,7 @@ function isVideo(url: string): boolean {
 </script>
 
 <template>
-  <div class="record-row al-icon-wrapper">
+  <div class="record-row al-icon-wrapper" @click="emit('edit')">
     <div class="record-icon" :style="{ '--icon-color': iconColor } as any">
       <component v-if="icon" :is="icon" :size="18" :stroke-width="2" class="icon-component" :style="{ color: iconColor }" />
     </div>
@@ -76,11 +74,8 @@ function isVideo(url: string): boolean {
       {{ value }}
     </div>
 
-    <div class="record-actions">
-      <button v-if="editable" type="button" class="action-btn edit-btn" @click.stop="emit('edit')">
-        <Pencil :size="12" />
-      </button>
-      <button v-if="deletable" type="button" class="action-btn delete-btn" @click.stop="emit('delete')">
+    <div v-if="deletable" class="record-actions">
+      <button type="button" class="action-btn delete-btn" @click.stop="emit('delete')">
         <Trash2 :size="12" />
       </button>
     </div>
@@ -247,15 +242,6 @@ function isVideo(url: string): boolean {
   border: 1px solid currentColor;
   background: transparent;
   cursor: pointer;
-}
-
-.edit-btn {
-  color: var(--color-info);
-}
-
-.edit-btn:hover {
-  background: var(--color-info-bg);
-  transform: scale(1.1) rotate(-3deg);
 }
 
 .delete-btn {

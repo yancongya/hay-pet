@@ -6,6 +6,7 @@ import { useWeightStore } from '@/stores/weight'
 import { useExpensesStore } from '@/stores/expenses'
 import { useEventsStore } from '@/stores/events'
 import { usePetStore } from '@/stores/pet'
+import { useSettingsStore } from '@/stores/settings'
 import { EXPENSE_CATEGORIES, EVENT_TYPES } from '@/mock/data'
 import { type Component } from 'vue'
 import {
@@ -21,7 +22,6 @@ import {
   Eye,
   EyeOff,
 } from 'lucide-vue-next'
-import { useSettingsStore } from '@/stores/settings'
 import RecordList from '@/components/common/RecordList.vue'
 import RecordRow from '@/components/common/RecordRow.vue'
 import TimeScopeSelector from '@/components/common/TimeScopeSelector.vue'
@@ -60,8 +60,11 @@ const searchQuery = ref('')
 const showSearch = ref(false)
 let searchTimer: ReturnType<typeof setTimeout> | null = null
 
-// 系统日志开关
-const showSystemLogs = ref(false)
+// 系统日志开关（持久化到 settingsStore）
+const showSystemLogs = computed({
+  get: () => settingsStore.showSystemLogs,
+  set: (val: boolean) => settingsStore.setShowSystemLogs(val),
+})
 
 // 时间范围选择器
 const timeScope = ref<'month' | 'year' | 'all'>('month')
@@ -426,8 +429,8 @@ const stats = computed(() => {
       </div>
     </Transition>
 
-    <!-- 系统日志开关 (事件 tab 选中时显示) -->
-    <div v-if="selectedType === 'event'" class="log-toggle-row">
+    <!-- 系统日志开关 -->
+    <div class="log-toggle-row">
       <button type="button" class="log-toggle-btn" @click="showSystemLogs = !showSystemLogs">
         <component :is="showSystemLogs ? Eye : EyeOff" :size="14" />
         <span>{{ showSystemLogs ? t('details.task.hideLogs') : t('details.task.showLogs') }}</span>
