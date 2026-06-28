@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Scale, DollarSign, ClipboardList, ChevronLeft, ChevronRight, TrendingUp, TrendingDown, CalendarCheck, Clock, CheckCircle, XCircle, Receipt, Tags, PawPrint } from 'lucide-vue-next'
+import { Scale, DollarSign, ClipboardList, ChevronLeft, ChevronRight, TrendingUp, TrendingDown, CalendarCheck, Clock, CheckCircle, XCircle, Receipt, Tags, PawPrint, Share2 } from 'lucide-vue-next'
 import { useWeightStore } from '@/stores/weight'
 import { useExpensesStore } from '@/stores/expenses'
 import { useEventsStore } from '@/stores/events'
@@ -24,7 +24,10 @@ import WeightTrendCard from '@/components/insights/WeightTrendCard.vue'
 import WeightComparison from '@/components/insights/WeightComparison.vue'
 import WeightSafetyRange from '@/components/insights/WeightSafetyRange.vue'
 import WeightYearCurve from '@/components/insights/WeightYearCurve.vue'
+import ExpenseTrendCard from '@/components/insights/ExpenseTrendCard.vue'
+import EventTrendCard from '@/components/insights/EventTrendCard.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
+import ShareDialog from '@/components/share/ShareDialog.vue'
 
 const { t } = useI18n()
 const petStore = usePetStore()
@@ -61,6 +64,35 @@ function formatWeight(weightInGrams: number): string {
 function getWeightUnit(): string {
   return settingsStore.weightUnit
 }
+
+// === 分享功能 ===
+const showShareDialog = ref(false)
+const shareLink = ref('https://github.com/haypet/haypet-2.0')
+
+const shareStats = computed(() => {
+  if (selectedType.value === 'weight') {
+    return [
+      { label: t('insights.weight.latest'), value: formatWeight(weightStats.value.latest) },
+      { label: t('insights.weight.highest'), value: formatWeight(weightStats.value.max) },
+      { label: t('insights.weight.lowest'), value: formatWeight(weightStats.value.min) },
+      { label: t('insights.weight.average'), value: formatWeight(Number(weightStats.value.avg)) },
+    ]
+  } else if (selectedType.value === 'expense') {
+    return [
+      { label: t('insights.expense.total'), value: `¥${expenseTotal.value.toLocaleString()}` },
+      { label: t('insights.expense.dailyAvg'), value: `¥${expenseDailyAvg.value}` },
+      { label: t('insights.expense.transactionCount'), value: `${filteredExpenses.value.length}` },
+      { label: t('insights.expense.categoryCount'), value: `${categoryRanking.value.length}` },
+    ]
+  } else {
+    return [
+      { label: t('insights.event.total'), value: `${filteredEvents.value.length} ${t('common.unit.times')}` },
+      { label: t('insights.event.typeCount'), value: `${eventRanking.value.length}` },
+      { label: t('insights.event.topType'), value: eventRanking.value[0]?.name || '-' },
+      { label: t('insights.event.frequency'), value: `${(filteredEvents.value.length / Math.max(1, Math.ceil((dateRange.value.end.getTime() - dateRange.value.start.getTime()) / 2592000000))).toFixed(1)}次/月` },
+    ]
+  }
+})
 
 // === Filters ===
 const selectedType = ref<'weight' | 'expense' | 'event'>('weight')
@@ -666,8 +698,29 @@ const yearHeatmapData = computed(() => {
     <div v-if="filteredWeights.length === 0 && filteredExpenses.length === 0 && filteredEvents.length === 0" class="empty">
       <p>{{ t('insights.empty.noData') }}</p>
     </div>
+
+    <!-- 分享按钮 -->
+    <div class="share-section">
+      <button class="share-btn" @click="showShareDialog = true">
+        <Share2 :size="16" />
+        <span>{{ t('share.generatePoster') }}</span>
+      </button>
+    </div>
+
     </template>
   </div>
+
+  <!-- 分享对话框 -->
+  <ShareDialog
+    v-model:visible="showShareDialog"
+    :year="currentYear"
+    :pet-name="currentPet?.name || ''"
+    :pet-avatar="currentPet?.avatar_url"
+    :pet-species="currentPet?.species"
+    :pet-color="(currentPet as any)?.color"
+    :stats="shareStats"
+    :share-link="shareLink"
+  />
 </template>
 
 <style scoped>
@@ -1087,5 +1140,36 @@ const yearHeatmapData = computed(() => {
 }
 .task-stat.streak {
   color: var(--color-primary);
+}
+
+/* 分享按钮 */
+.share-section {
+  display: flex;
+  justify-content: center;
+  padding: 16px 0;
+}
+
+.share-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 24px;
+  background: linear-gradient(135deg, var(--color-primary), var(--color-primary-hover));
+  color: white;
+  border: none;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.share-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(255, 140, 66, 0.4);
+}
+
+.share-btn:active {
+  transform: translateY(-1px);
 }
 </style>
