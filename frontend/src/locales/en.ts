@@ -802,6 +802,22 @@ export default {
     scanToView: 'Scan to view details',
     achievements: 'Achievements',
     share: 'Share',
+    backup: {
+      title: 'Data Backup',
+      createTitle: 'Create Backup',
+      createDesc: 'Backup all current data',
+      createBtn: 'Create Backup',
+      backingUp: 'Backing up...',
+      success: 'Backup successful',
+      error: 'Backup failed',
+      empty: 'No backups yet',
+      status: {
+        pending: 'Pending',
+        running: 'Running',
+        completed: 'Completed',
+        failed: 'Failed',
+      },
+    },
   },
 
   // Sync

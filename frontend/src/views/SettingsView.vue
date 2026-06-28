@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { ref, watch, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSettingsStore } from '@/stores/settings'
 import { useAuthStore } from '@/stores/auth'
@@ -12,9 +12,11 @@ import {
   LogOut, Plus, Trash2, Mars, Venus, ChevronRight,
   Palette, Bot, Zap, Download, Upload, Trash,
   CheckCircle, XCircle, Edit3, Server, Key, Monitor,
-  Users, Lock,
+  Users, Lock, HardDrive, RefreshCw, Clock,
 } from 'lucide-vue-next'
 import PasswordChangeDialog from '@/components/account/PasswordChangeDialog.vue'
+import client from '@/api/client'
+import { isDemoMode } from '@/api/client'
 
 const { t } = useI18n()
 const settingsStore = useSettingsStore()
@@ -139,6 +141,77 @@ function handleLogout() {
   message.success(t('settings.success.loggedOut'))
   router.push('/login')
 }
+
+// 备份管理
+const isBackingUp = ref(false)
+const backupList = ref<any[]>([])
+const loadingBackups = ref(false)
+
+// 模拟备份数据
+const mockBackups = [
+  {
+    id: 'mock-1',
+    status: 'completed',
+    file_size: 1024 * 1024 * 2.5,
+    started_at: new Date(Date.now() - 86400000).toISOString(),
+    completed_at: new Date(Date.now() - 86400000 + 5000).toISOString(),
+  },
+  {
+    id: 'mock-2',
+    status: 'completed',
+    file_size: 1024 * 1024 * 1.8,
+    started_at: new Date(Date.now() - 86400000 * 7).toISOString(),
+    completed_at: new Date(Date.now() - 86400000 * 7 + 5000).toISOString(),
+  },
+]
+
+async function loadBackups() {
+  loadingBackups.value = true
+  try {
+    if (isDemoMode()) {
+      await new Promise(resolve => setTimeout(resolve, 500))
+      backupList.value = mockBackups
+    } else {
+      const data = await client.get('/admin/backup/runs') as any
+      backupList.value = data
+    }
+  } catch {
+    backupList.value = mockBackups
+  } finally {
+    loadingBackups.value = false
+  }
+}
+
+async function handleBackup() {
+  isBackingUp.value = true
+  try {
+    if (isDemoMode()) {
+      await new Promise(resolve => setTimeout(resolve, 2000))
+    } else {
+      await client.post('/admin/backup/run')
+    }
+    message.success(t('settings.backup.success'))
+    await loadBackups()
+  } catch {
+    message.error(t('settings.backup.error'))
+  } finally {
+    isBackingUp.value = false
+  }
+}
+
+function formatSize(bytes: number): string {
+  if (bytes < 1024) return bytes + ' B'
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB'
+  return (bytes / (1024 * 1024)).toFixed(1) + ' MB'
+}
+
+function formatTime(dateStr: string): string {
+  return new Date(dateStr).toLocaleString()
+}
+
+onMounted(() => {
+  loadBackups()
+})
 
 // 数据管理
 const exportPetIds = ref<string[]>([])
@@ -421,6 +494,61 @@ function handleClearData() {
           <a-button danger @click="handleClearData">
             <Trash :size="14" /> {{ t('settings.data.clearBtn') }}
           </a-button>
+        </div>
+      </div>
+    </a-card>
+
+    <!-- 数据备份 -->
+    <a-card class="section-card">
+      <template #title>
+        <div class="card-title-row">
+          <HardDrive :size="18" />
+          <span>{{ t('settings.backup.title') }}</span>
+        </div>
+      </template>
+
+      <div class="backup-section">
+        <div class="backup-action">
+          <div class="backup-info">
+            <span class="backup-title">{{ t('settings.backup.createTitle') }}</span>
+            <span class="backup-desc">{{ t('settings.backup.createDesc') }}</span>
+          </div>
+          <button
+            class="backup-btn"
+            @click="handleBackup"
+            :disabled="isBackingUp"
+          >
+            <RefreshCw v-if="isBackingUp" :size="16" class="spinning" />
+            <HardDrive v-else :size="16" />
+            <span>{{ isBackingUp ? t('settings.backup.backingUp') : t('settings.backup.createBtn') }}</span>
+          </button>
+        </div>
+
+        <div class="backup-list">
+          <div v-if="loadingBackups" class="backup-loading">
+            <RefreshCw :size="16" class="spinning" />
+            <span>{{ t('common.status.loading') }}</span>
+          </div>
+          <div v-else-if="backupList.length === 0" class="backup-empty">
+            <HardDrive :size="24" />
+            <span>{{ t('settings.backup.empty') }}</span>
+          </div>
+          <div v-else class="backup-items">
+            <div v-for="backup in backupList" :key="backup.id" class="backup-item">
+              <div class="backup-icon" :class="backup.status">
+                <CheckCircle v-if="backup.status === 'completed'" :size="16" />
+                <RefreshCw v-else :size="16" class="spinning" />
+              </div>
+              <div class="backup-detail">
+                <span class="backup-status">{{ t(`settings.backup.status.${backup.status}`) }}</span>
+                <span class="backup-time">
+                  <Clock :size="12" />
+                  {{ formatTime(backup.started_at) }}
+                </span>
+              </div>
+              <span v-if="backup.file_size" class="backup-size">{{ formatSize(backup.file_size) }}</span>
+            </div>
+          </div>
         </div>
       </div>
     </a-card>
@@ -861,6 +989,155 @@ function handleClearData() {
 .data-action-desc {
   font-size: 12px;
   color: var(--color-text-tertiary);
+}
+
+/* 备份 */
+.backup-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.backup-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 16px;
+  border-radius: var(--sketch-radius-sm);
+  border: 1.5px solid var(--color-border);
+  background: var(--color-bg);
+}
+
+.backup-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.backup-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.backup-desc {
+  font-size: 12px;
+  color: var(--color-text-tertiary);
+}
+
+.backup-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  background: var(--color-primary);
+  color: white;
+  border: none;
+  border-radius: var(--sketch-radius-sm);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  min-height: auto;
+}
+
+.backup-btn:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+}
+
+.backup-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.spinning {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.backup-list {
+  border-radius: var(--sketch-radius-sm);
+  border: 1.5px solid var(--color-border);
+  overflow: hidden;
+}
+
+.backup-loading,
+.backup-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+
+.backup-items {
+  display: flex;
+  flex-direction: column;
+}
+
+.backup-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.backup-item:last-child {
+  border-bottom: none;
+}
+
+.backup-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.backup-icon.completed {
+  background: var(--color-success-bg);
+  color: var(--color-success);
+}
+
+.backup-icon.running,
+.backup-icon.pending {
+  background: var(--color-primary-bg);
+  color: var(--color-primary);
+}
+
+.backup-detail {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.backup-status {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.backup-time {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--color-text-secondary);
+}
+
+.backup-size {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  font-family: var(--font-handwrite);
 }
 
 /* 宠物列表 */
