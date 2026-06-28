@@ -12,7 +12,7 @@ import {
   LogOut, Plus, Trash2, Mars, Venus, ChevronRight,
   Palette, Bot, Zap, Download, Upload, Trash,
   CheckCircle, XCircle, Edit3, Server, Key, Monitor,
-  Users, Lock, HardDrive, RefreshCw, Clock,
+  Users, Lock, HardDrive, RefreshCw, Clock, Cloud,
 } from 'lucide-vue-next'
 import PasswordChangeDialog from '@/components/account/PasswordChangeDialog.vue'
 import client from '@/api/client'
@@ -147,7 +147,32 @@ const isBackingUp = ref(false)
 const backupList = ref<any[]>([])
 const loadingBackups = ref(false)
 const schedules = ref<any[]>([])
+const remotes = ref<any[]>([])
 const showScheduleDialog = ref(false)
+const showRemoteDialog = ref(false)
+
+// 新增计划表单
+const newSchedule = ref({
+  name: '',
+  cron_expression: '0 4 * * *',
+  retention_days: 30,
+})
+
+// 新增远端表单
+const newRemote = ref({
+  name: '',
+  provider: 's3',
+  config: {} as Record<string, string>,
+})
+
+// 远端提供商选项
+const remoteProviders = [
+  { value: 's3', label: 'S3 / MinIO', icon: '☁️' },
+  { value: 'r2', label: 'Cloudflare R2', icon: '☁️' },
+  { value: 'b2', label: 'Backblaze B2', icon: '☁️' },
+  { value: 'gdrive', label: 'Google Drive', icon: '📁' },
+  { value: 'webdav', label: 'WebDAV', icon: '📁' },
+]
 
 // 模拟备份数据
 const mockBackups = [
@@ -178,6 +203,16 @@ const mockSchedules = [
   },
 ]
 
+// 模拟远端数据
+const mockRemotes = [
+  {
+    id: 'remote-1',
+    name: '我的 S3',
+    provider: 's3',
+    is_enabled: true,
+  },
+]
+
 async function loadBackups() {
   loadingBackups.value = true
   try {
@@ -185,15 +220,19 @@ async function loadBackups() {
       await new Promise(resolve => setTimeout(resolve, 500))
       backupList.value = mockBackups
       schedules.value = mockSchedules
+      remotes.value = mockRemotes
     } else {
       const data = await client.get('/admin/backup/runs') as any
       backupList.value = data
       const scheduleData = await client.get('/admin/backup/schedules') as any
       schedules.value = scheduleData
+      const remoteData = await client.get('/admin/backup/remotes') as any
+      remotes.value = remoteData
     }
   } catch {
     backupList.value = mockBackups
     schedules.value = mockSchedules
+    remotes.value = mockRemotes
   } finally {
     loadingBackups.value = false
   }
@@ -235,6 +274,72 @@ async function handleDeleteSchedule(scheduleId: string) {
       await loadBackups()
     }
     message.success(t('settings.backup.scheduleDeleted'))
+  } catch {
+    message.error(t('settings.backup.error'))
+  }
+}
+
+// 添加定时备份
+async function handleAddSchedule() {
+  if (!newSchedule.value.name) {
+    message.warning(t('settings.backup.scheduleNameRequired'))
+    return
+  }
+  try {
+    if (isDemoMode()) {
+      schedules.value.push({
+        id: 'schedule-' + Date.now(),
+        ...newSchedule.value,
+        is_enabled: true,
+      })
+    } else {
+      await client.post('/admin/backup/schedules', newSchedule.value)
+      await loadBackups()
+    }
+    showScheduleDialog.value = false
+    newSchedule.value = { name: '', cron_expression: '0 4 * * *', retention_days: 30 }
+    message.success(t('settings.backup.scheduleAdded'))
+  } catch {
+    message.error(t('settings.backup.error'))
+  }
+}
+
+// 删除远端
+async function handleDeleteRemote(remoteId: string) {
+  try {
+    if (isDemoMode()) {
+      remotes.value = remotes.value.filter(r => r.id !== remoteId)
+    } else {
+      await client.delete(`/admin/backup/remotes/${remoteId}`)
+      await loadBackups()
+    }
+    message.success(t('settings.backup.remoteDeleted'))
+  } catch {
+    message.error(t('settings.backup.error'))
+  }
+}
+
+// 添加远端
+async function handleAddRemote() {
+  if (!newRemote.value.name) {
+    message.warning(t('settings.backup.remoteNameRequired'))
+    return
+  }
+  try {
+    if (isDemoMode()) {
+      remotes.value.push({
+        id: 'remote-' + Date.now(),
+        name: newRemote.value.name,
+        provider: newRemote.value.provider,
+        is_enabled: true,
+      })
+    } else {
+      await client.post('/admin/backup/remotes', newRemote.value)
+      await loadBackups()
+    }
+    showRemoteDialog.value = false
+    newRemote.value = { name: '', provider: 's3', config: {} }
+    message.success(t('settings.backup.remoteAdded'))
   } catch {
     message.error(t('settings.backup.error'))
   }
@@ -609,6 +714,35 @@ function handleClearData() {
             </div>
           </div>
         </div>
+
+        <!-- 远端存储 -->
+        <div class="backup-remotes">
+          <div class="remote-header">
+            <span class="remote-title">{{ t('settings.backup.remoteTitle') }}</span>
+            <button class="add-remote-btn" @click="showRemoteDialog = true">
+              <Plus :size="14" />
+              {{ t('settings.backup.addRemote') }}
+            </button>
+          </div>
+          <div v-if="remotes.length === 0" class="remote-empty">
+            <Cloud :size="20" />
+            <span>{{ t('settings.backup.noRemotes') }}</span>
+          </div>
+          <div v-else class="remote-list">
+            <div v-for="remote in remotes" :key="remote.id" class="remote-item">
+              <div class="remote-icon">
+                <Cloud :size="16" />
+              </div>
+              <div class="remote-info">
+                <span class="remote-name">{{ remote.name }}</span>
+                <span class="remote-provider">{{ remote.provider }}</span>
+              </div>
+              <button class="remote-delete" @click="handleDeleteRemote(remote.id)">
+                <Trash :size="14" />
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
     </a-card>
 
@@ -633,6 +767,67 @@ function handleClearData() {
           <div class="modal-footer">
             <button class="btn-secondary" @click="showExportDialog = false">{{ t('common.action.cancel') }}</button>
             <button class="btn-primary" @click="handleExportData">{{ t('settings.data.exportBtn') }} ({{ exportPetIds.length }})</button>
+          </div>
+        </div>
+      </div>
+    </Teleport>
+
+    <!-- 添加定时备份对话框 -->
+    <Teleport to="body">
+      <div v-if="showScheduleDialog" class="modal-overlay" @click.self="showScheduleDialog = false">
+        <div class="modal-dialog">
+          <div class="modal-header">
+            <span>{{ t('settings.backup.addSchedule') }}</span>
+            <button class="modal-close" @click="showScheduleDialog = false">×</button>
+          </div>
+          <div class="modal-body">
+            <div class="form-group">
+              <label>{{ t('settings.backup.scheduleName') }}</label>
+              <input v-model="newSchedule.name" :placeholder="t('settings.backup.scheduleNamePlaceholder')" />
+            </div>
+            <div class="form-group">
+              <label>{{ t('settings.backup.cronExpression') }}</label>
+              <input v-model="newSchedule.cron_expression" placeholder="0 4 * * *" />
+              <span class="form-hint">{{ t('settings.backup.cronHint') }}</span>
+            </div>
+            <div class="form-group">
+              <label>{{ t('settings.backup.retentionDays') }}</label>
+              <input v-model.number="newSchedule.retention_days" type="number" min="1" max="365" />
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn-secondary" @click="showScheduleDialog = false">{{ t('common.action.cancel') }}</button>
+            <button class="btn-primary" @click="handleAddSchedule">{{ t('common.action.add') }}</button>
+          </div>
+        </div>
+      </div>
+    </Teleport>
+
+    <!-- 添加远端存储对话框 -->
+    <Teleport to="body">
+      <div v-if="showRemoteDialog" class="modal-overlay" @click.self="showRemoteDialog = false">
+        <div class="modal-dialog">
+          <div class="modal-header">
+            <span>{{ t('settings.backup.addRemote') }}</span>
+            <button class="modal-close" @click="showRemoteDialog = false">×</button>
+          </div>
+          <div class="modal-body">
+            <div class="form-group">
+              <label>{{ t('settings.backup.remoteName') }}</label>
+              <input v-model="newRemote.name" :placeholder="t('settings.backup.remoteNamePlaceholder')" />
+            </div>
+            <div class="form-group">
+              <label>{{ t('settings.backup.provider') }}</label>
+              <select v-model="newRemote.provider">
+                <option v-for="p in remoteProviders" :key="p.value" :value="p.value">
+                  {{ p.icon }} {{ p.label }}
+                </option>
+              </select>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn-secondary" @click="showRemoteDialog = false">{{ t('common.action.cancel') }}</button>
+            <button class="btn-primary" @click="handleAddRemote">{{ t('common.action.add') }}</button>
           </div>
         </div>
       </div>
@@ -1579,5 +1774,155 @@ function handleClearData() {
 .developer-desc {
   font-size: 12px;
   color: var(--color-text-tertiary);
+}
+
+/* 表单样式 */
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.form-group label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.form-group input,
+.form-group select {
+  padding: 8px 12px;
+  border: 1.5px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: 14px;
+  transition: border-color 0.2s;
+}
+
+.form-group input:focus,
+.form-group select:focus {
+  outline: none;
+  border-color: var(--color-primary);
+}
+
+.form-hint {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+}
+
+/* 远端存储 */
+.backup-remotes {
+  border-radius: var(--sketch-radius-sm);
+  border: 1.5px solid var(--color-border);
+  overflow: hidden;
+}
+
+.remote-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  background: var(--color-bg);
+}
+
+.remote-title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.add-remote-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  background: var(--color-primary-bg);
+  color: var(--color-primary);
+  border: none;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  min-height: auto;
+}
+
+.add-remote-btn:hover {
+  background: var(--color-primary);
+  color: white;
+}
+
+.remote-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+
+.remote-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.remote-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--color-border);
+}
+
+.remote-icon {
+  width: 32px;
+  height: 32px;
+  background: var(--color-primary-bg);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-primary);
+  flex-shrink: 0;
+}
+
+.remote-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.remote-name {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.remote-provider {
+  font-size: 11px;
+  color: var(--color-text-secondary);
+  text-transform: uppercase;
+}
+
+.remote-delete {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: none;
+  background: var(--color-error-bg);
+  color: var(--color-error);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  min-height: auto;
+}
+
+.remote-delete:hover {
+  background: var(--color-error);
+  color: white;
 }
 </style>
