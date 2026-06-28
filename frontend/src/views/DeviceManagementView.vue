@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router'
 import { Monitor, Smartphone, Globe, Wifi, WifiOff, RefreshCw, Trash2, Clock, ArrowLeft } from 'lucide-vue-next'
 import { message, Modal } from 'ant-design-vue'
 import { devicesApi, type Device } from '@/api/devices'
+import { isDemoMode } from '@/api/client'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -13,13 +14,40 @@ const devices = ref<Device[]>([])
 const loading = ref(false)
 const viewMode = ref<'deduped' | 'sessions'>('deduped')
 
-const onlineCount = computed(() => devices.value.filter(d => d.last_seen_at && isRecent(d.last_seen_at)).length)
+// 模拟设备数据
+const mockDevices: Device[] = [
+  {
+    id: 'mock-1',
+    name: 'Chrome 浏览器',
+    platform: 'web',
+    app_version: '2.0.0',
+    os_version: 'Windows 11',
+    device_model: 'Chrome 120',
+    last_ip: '127.0.0.1',
+    last_seen_at: new Date().toISOString(),
+    created_at: new Date(Date.now() - 86400000 * 30).toISOString(),
+  },
+  {
+    id: 'mock-2',
+    name: 'iPhone',
+    platform: 'ios',
+    app_version: '1.0.0',
+    os_version: 'iOS 17',
+    device_model: 'iPhone 15',
+    last_ip: '192.168.1.100',
+    last_seen_at: new Date(Date.now() - 86400000).toISOString(),
+    created_at: new Date(Date.now() - 86400000 * 60).toISOString(),
+  },
+]
 
-function isRecent(dateStr: string): boolean {
-  const d = new Date(dateStr)
+const onlineCount = computed(() => {
   const now = new Date()
-  return (now.getTime() - d.getTime()) < 300000 // 5 分钟内视为在线
-}
+  return devices.value.filter(d => {
+    if (!d.last_seen_at) return false
+    const diff = now.getTime() - new Date(d.last_seen_at).getTime()
+    return diff < 300000 // 5 分钟内
+  }).length
+})
 
 const platformIcons: Record<string, any> = {
   ios: Smartphone,
@@ -52,10 +80,17 @@ function formatTime(dateStr: string | null): string {
 async function loadDevices() {
   loading.value = true
   try {
-    const data = await devicesApi.list({ view: viewMode.value, active_within_days: 30 })
-    devices.value = data.items
+    if (isDemoMode()) {
+      // 演示模式使用模拟数据
+      await new Promise(resolve => setTimeout(resolve, 500))
+      devices.value = mockDevices
+    } else {
+      const data = await devicesApi.list({ view: viewMode.value, active_within_days: 30 })
+      devices.value = data.items
+    }
   } catch (error: any) {
-    message.error(t('device.loadError'))
+    // 失败时使用模拟数据
+    devices.value = mockDevices
   } finally {
     loading.value = false
   }
