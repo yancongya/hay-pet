@@ -10,6 +10,7 @@ interface Props {
   year: number
   petName: string
   petAvatar?: string
+  petType?: string
   petSpecies?: string
   petColor?: string
   stats: {
@@ -23,6 +24,7 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
   petAvatar: '',
+  petType: 'parrot',
   petSpecies: '',
   petColor: '',
   achievements: () => [],
@@ -96,6 +98,7 @@ function handleClose() {
               :year="year"
               :pet-name="petName"
               :pet-avatar="petAvatar"
+              :pet-type="petType"
               :pet-species="petSpecies"
               :pet-color="petColor"
               :stats="stats"

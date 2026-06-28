@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { Share2, RotateCcw, X } from 'lucide-vue-next'
 
 defineProps<{
   petName: string
@@ -9,8 +11,10 @@ defineProps<{
 const emit = defineEmits<{
   restart: []
   close: []
+  share: []
 }>()
 
+const { t } = useI18n()
 const isVisible = ref(false)
 
 onMounted(() => {
@@ -25,16 +29,24 @@ onMounted(() => {
     <div class="glow-effect" />
 
     <div class="content">
-      <div class="pet-emoji">🐾</div>
-      <h2 class="title">感谢陪伴</h2>
-      <p class="subtitle">{{ petName }} 的 {{ year }} 年回顾</p>
+      <div class="pet-icon">
+        <PawPrint :size="48" />
+      </div>
+      <h2 class="title">{{ t('report.outro.thanks') }}</h2>
+      <p class="subtitle">{{ petName }} {{ year }}</p>
 
       <div class="buttons">
+        <button class="btn btn-share" @click="emit('share')">
+          <Share2 :size="18" />
+          <span>{{ t('share.generatePoster') }}</span>
+        </button>
         <button class="btn btn-primary" @click="emit('restart')">
-          重新观看
+          <RotateCcw :size="18" />
+          <span>{{ t('report.restart') }}</span>
         </button>
         <button class="btn btn-secondary" @click="emit('close')">
-          关闭
+          <X :size="18" />
+          <span>{{ t('report.close') }}</span>
         </button>
       </div>
     </div>
@@ -87,9 +99,15 @@ onMounted(() => {
   text-align: center;
 }
 
-.pet-emoji {
-  font-size: 4rem;
-  margin-bottom: 1.5rem;
+.pet-icon {
+  width: 80px;
+  height: 80px;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 1.5rem;
   animation: float 2s ease-in-out infinite;
 }
 
@@ -122,8 +140,11 @@ onMounted(() => {
 }
 
 .btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   padding: 0.75rem 1.5rem;
-  border-radius: 8px;
+  border-radius: 12px;
   font-size: 0.875rem;
   font-weight: 600;
   cursor: pointer;
@@ -133,6 +154,15 @@ onMounted(() => {
 
 .btn:hover {
   transform: translateY(-2px);
+}
+
+.btn-share {
+  background: linear-gradient(135deg, #ff8c42, #ffa366);
+  color: white;
+}
+
+.btn-share:hover {
+  box-shadow: 0 4px 12px rgba(255, 140, 66, 0.4);
 }
 
 .btn-primary {
@@ -165,6 +195,9 @@ onMounted(() => {
 
   .btn {
     width: 100%;
+    justify-content: center;
+  }
+}
   }
 }
 </style>

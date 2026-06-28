@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { PawPrint } from 'lucide-vue-next'
 import QRCode from './QRCode.vue'
 
 interface Props {
   year: number
   petName: string
   petAvatar?: string
+  petType?: string
   petSpecies?: string
   petColor?: string
   stats: {
@@ -20,6 +22,7 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
   petAvatar: '',
+  petType: 'parrot',
   petSpecies: '',
   petColor: '',
   achievements: () => [],
@@ -32,6 +35,41 @@ const posterRef = ref<HTMLElement>()
 
 defineExpose({
   posterRef,
+})
+
+// 翻译宠物类型
+function getTypeLabel(type: string): string {
+  const key = `pet.type.${type}`
+  return t(key) !== key ? t(key) : type
+}
+
+// 翻译品种
+function getSpeciesLabel(type: string, species: string): string {
+  if (!species) return ''
+  if (type === 'parrot') {
+    const key = `parrot.breed.${species}`
+    return t(key) !== key ? t(key) : species
+  }
+  return species
+}
+
+// 翻译颜色
+function getColorLabel(type: string, color: string): string {
+  if (!color) return ''
+  if (type === 'parrot') {
+    const key = `parrot.color.${color}`
+    return t(key) !== key ? t(key) : color
+  }
+  return color
+}
+
+// 获取完整的宠物描述
+const petDescription = computed(() => {
+  const parts = []
+  if (props.petType) parts.push(getTypeLabel(props.petType))
+  if (props.petSpecies) parts.push(getSpeciesLabel(props.petType, props.petSpecies))
+  if (props.petColor) parts.push(getColorLabel(props.petType, props.petColor))
+  return parts.join(' · ')
 })
 </script>
 
@@ -47,7 +85,9 @@ defineExpose({
     <div class="poster-content">
       <!-- Header -->
       <div class="poster-header">
-        <span class="logo-icon">🐾</span>
+        <div class="logo-icon">
+          <PawPrint :size="20" />
+        </div>
         <span class="logo-text">Hay!Pet</span>
       </div>
 
@@ -59,13 +99,13 @@ defineExpose({
         <div class="pet-avatar">
           <img v-if="petAvatar" :src="petAvatar" :alt="petName" />
           <div v-else class="avatar-placeholder">
-            {{ petName?.charAt(0) || '?' }}
+            <PawPrint :size="24" />
           </div>
         </div>
         <div class="pet-details">
           <div class="pet-name">{{ petName }}</div>
-          <div v-if="petSpecies || petColor" class="pet-meta">
-            {{ [petSpecies, petColor].filter(Boolean).join(' · ') }}
+          <div v-if="petDescription" class="pet-meta">
+            {{ petDescription }}
           </div>
         </div>
       </div>

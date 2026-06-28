@@ -20,6 +20,7 @@ import Page9Habits from '@/components/report/Page9Habits.vue'
 import Page10Tags from '@/components/report/Page10Tags.vue'
 import Page11Achievements from '@/components/report/Page11Achievements.vue'
 import Page12Outro from '@/components/report/Page12Outro.vue'
+import ShareDialog from '@/components/share/ShareDialog.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -29,6 +30,7 @@ const currentPage = ref(0)
 const direction = ref<1 | -1>(1)
 const isLoading = ref(true)
 const reportData = ref<AnnualReportData | null>(null)
+const showShareDialog = ref(false)
 const totalPages = 12
 
 const year = computed(() => {
@@ -107,6 +109,22 @@ function handleRestart() {
   direction.value = 1
   currentPage.value = 0
 }
+
+function handleShare() {
+  showShareDialog.value = true
+}
+
+const shareStats = computed(() => {
+  if (!reportData.value) return []
+  return [
+    { label: '总记录', value: `${reportData.value.totalRecords}` },
+    { label: '记录天数', value: `${reportData.value.recordingDays}` },
+    { label: '总花费', value: `${reportData.value.totalExpenses}` },
+    { label: '总事件', value: `${reportData.value.totalEvents}` },
+  ]
+})
+
+const shareLink = ref('https://github.com/haypet/haypet-2.0')
 </script>
 
 <template>
@@ -158,6 +176,7 @@ function handleRestart() {
               :year="reportData.year"
               @restart="handleRestart"
               @close="handleClose"
+              @share="handleShare"
             />
           </div>
         </Transition>
@@ -185,6 +204,18 @@ function handleRestart() {
       <p>无法加载报告数据</p>
       <button @click="handleClose">返回</button>
     </div>
+
+    <!-- 分享对话框 -->
+    <ShareDialog
+      v-if="reportData"
+      v-model:visible="showShareDialog"
+      :year="reportData.year"
+      :pet-name="reportData.petName"
+      :pet-avatar="reportData.petAvatar"
+      :pet-type="'parrot'"
+      :stats="shareStats"
+      :share-link="shareLink"
+    />
   </div>
 </template>
 

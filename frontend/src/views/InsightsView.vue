@@ -31,6 +31,7 @@ import ShareDialog from '@/components/share/ShareDialog.vue'
 
 const { t } = useI18n()
 const petStore = usePetStore()
+const currentPet = computed(() => petStore.currentPet)
 const weightStore = useWeightStore()
 const expensesStore = useExpensesStore()
 const eventsStore = useEventsStore()
@@ -442,6 +443,9 @@ const yearHeatmapData = computed(() => {
           <button class="st" :class="{ active: timeScope === 'year' }" @click="timeScope = 'year'">{{ t('insights.scope.year') }}</button>
           <button class="st" :class="{ active: timeScope === 'all' }" @click="timeScope = 'all'; goToCurrent()">{{ t('insights.scope.all') }}</button>
         </div>
+        <button class="share-btn-inline" @click="showShareDialog = true" :title="t('share.generatePoster')">
+          <Share2 :size="16" />
+        </button>
       </div>
     </div>
 
@@ -699,16 +703,7 @@ const yearHeatmapData = computed(() => {
       <p>{{ t('insights.empty.noData') }}</p>
     </div>
 
-    <!-- 分享按钮 -->
-    <div class="share-section">
-      <button class="share-btn" @click="showShareDialog = true">
-        <Share2 :size="16" />
-        <span>{{ t('share.generatePoster') }}</span>
-      </button>
-    </div>
-
     </template>
-  </div>
 
   <!-- 分享对话框 -->
   <ShareDialog
@@ -716,11 +711,13 @@ const yearHeatmapData = computed(() => {
     :year="currentYear"
     :pet-name="currentPet?.name || ''"
     :pet-avatar="currentPet?.avatar_url"
+    :pet-type="currentPet?.type || 'parrot'"
     :pet-species="currentPet?.species"
     :pet-color="(currentPet as any)?.color"
     :stats="shareStats"
     :share-link="shareLink"
   />
+  </div>
 </template>
 
 <style scoped>
@@ -820,6 +817,27 @@ const yearHeatmapData = computed(() => {
 .st.active {
   background: var(--color-primary);
   color: white;
+}
+
+/* 分享按钮（内联） */
+.share-btn-inline {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, var(--color-primary), var(--color-primary-hover));
+  color: white;
+  border: none;
+  cursor: pointer;
+  transition: all 0.2s;
+  flex-shrink: 0;
+}
+
+.share-btn-inline:hover {
+  transform: scale(1.05);
+  box-shadow: 0 2px 8px rgba(255, 140, 66, 0.4);
 }
 
 /* Hero Card (BeeCount HomeHero) */
@@ -1140,36 +1158,5 @@ const yearHeatmapData = computed(() => {
 }
 .task-stat.streak {
   color: var(--color-primary);
-}
-
-/* 分享按钮 */
-.share-section {
-  display: flex;
-  justify-content: center;
-  padding: 16px 0;
-}
-
-.share-btn {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 24px;
-  background: linear-gradient(135deg, var(--color-primary), var(--color-primary-hover));
-  color: white;
-  border: none;
-  border-radius: 12px;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.share-btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(255, 140, 66, 0.4);
-}
-
-.share-btn:active {
-  transform: translateY(-1px);
 }
 </style>
