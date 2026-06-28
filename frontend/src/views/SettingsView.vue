@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSettingsStore } from '@/stores/settings'
 import { useAuthStore } from '@/stores/auth'
@@ -15,6 +15,7 @@ import {
   Users, Lock, HardDrive, RefreshCw, Clock, Cloud,
 } from 'lucide-vue-next'
 import PasswordChangeDialog from '@/components/account/PasswordChangeDialog.vue'
+import PetAvatar from '@/components/common/PetAvatar.vue'
 import client from '@/api/client'
 import { isDemoMode } from '@/api/client'
 
@@ -99,6 +100,22 @@ function getAge(birthDate?: string) {
   return null
 }
 
+function getPetTypeLabel(type: string): string {
+  const key = `pet.type.${type}`
+  const translated = t(key)
+  return translated !== key ? translated : type
+}
+
+function getSpeciesLabel(type: string, species: string): string {
+  if (!species) return ''
+  if (type === 'parrot') {
+    const key = `parrot.breed.${species}`
+    const translated = t(key)
+    return translated !== key ? translated : species
+  }
+  return species
+}
+
 async function handleAddPet() {
   const newPet = await petStore.addPet({
     name: t('settings.pet.defaultName'),
@@ -150,6 +167,8 @@ const schedules = ref<any[]>([])
 const remotes = ref<any[]>([])
 const showScheduleDialog = ref(false)
 const showRemoteDialog = ref(false)
+const editingSchedule = ref<any>(null)
+const editingRemote = ref<any>(null)
 const testingRemoteId = ref<string | null>(null)
 
 // 新增计划表单
@@ -358,8 +377,77 @@ async function handleAddSchedule() {
       await loadBackups()
     }
     showScheduleDialog.value = false
-    newSchedule.value = { name: '', cron_expression: '0 4 * * *', retention_days: 30 }
+    newSchedule.value = { name: '', cron_expression: '0 4 * * *', retention_days: 30, include_attachments: true }
     message.success(t('settings.backup.scheduleAdded'))
+  } catch {
+    message.error(t('settings.backup.error'))
+  }
+}
+
+// 编辑定时备份
+function handleEditSchedule(schedule: any) {
+  editingSchedule.value = { ...schedule }
+  newSchedule.value = {
+    name: schedule.name,
+    cron_expression: schedule.cron_expression,
+    retention_days: schedule.retention_days,
+    include_attachments: schedule.include_attachments ?? true,
+  }
+  showScheduleDialog.value = true
+}
+
+// 更新定时备份
+async function handleUpdateSchedule() {
+  if (!editingSchedule.value) return
+  try {
+    if (isDemoMode()) {
+      const idx = schedules.value.findIndex(s => s.id === editingSchedule.value.id)
+      if (idx !== -1) {
+        schedules.value[idx] = { ...schedules.value[idx], ...newSchedule.value }
+      }
+    } else {
+      await client.patch(`/admin/backup/schedules/${editingSchedule.value.id}`, newSchedule.value)
+      await loadBackups()
+    }
+    showScheduleDialog.value = false
+    editingSchedule.value = null
+    newSchedule.value = { name: '', cron_expression: '0 4 * * *', retention_days: 30, include_attachments: true }
+    message.success(t('settings.backup.scheduleUpdated'))
+  } catch {
+    message.error(t('settings.backup.error'))
+  }
+}
+
+// 编辑远端
+function handleEditRemote(remote: any) {
+  editingRemote.value = { ...remote }
+  newRemote.value = {
+    name: remote.name,
+    provider: remote.provider,
+    config: remote.config ? JSON.parse(remote.config) : {},
+    encrypted: remote.encrypted ?? false,
+    encryption_password: '',
+  }
+  showRemoteDialog.value = true
+}
+
+// 更新远端
+async function handleUpdateRemote() {
+  if (!editingRemote.value) return
+  try {
+    if (isDemoMode()) {
+      const idx = remotes.value.findIndex(r => r.id === editingRemote.value.id)
+      if (idx !== -1) {
+        remotes.value[idx] = { ...remotes.value[idx], ...newRemote.value }
+      }
+    } else {
+      await client.patch(`/admin/backup/remotes/${editingRemote.value.id}`, newRemote.value)
+      await loadBackups()
+    }
+    showRemoteDialog.value = false
+    editingRemote.value = null
+    newRemote.value = { name: '', provider: 's3', config: {}, encrypted: false, encryption_password: '' }
+    message.success(t('settings.backup.remoteUpdated'))
   } catch {
     message.error(t('settings.backup.error'))
   }
@@ -792,9 +880,14 @@ function handleClearData() {
                 <span class="schedule-name">{{ schedule.name }}</span>
                 <span class="schedule-cron">{{ schedule.cron_expression }}</span>
               </div>
-              <button class="schedule-delete" @click="handleDeleteSchedule(schedule.id)">
-                <Trash :size="14" />
-              </button>
+              <div class="schedule-actions">
+                <button class="schedule-edit" @click="handleEditSchedule(schedule)">
+                  <Edit3 :size="14" />
+                </button>
+                <button class="schedule-delete" @click="handleDeleteSchedule(schedule.id)">
+                  <Trash :size="14" />
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -837,6 +930,9 @@ function handleClearData() {
                   <Zap v-else :size="14" />
                   {{ t('settings.backup.testRemote') }}
                 </button>
+                <button class="remote-edit" @click="handleEditRemote(remote)">
+                  <Edit3 :size="14" />
+                </button>
                 <button class="remote-delete" @click="handleDeleteRemote(remote.id)">
                   <Trash :size="14" />
                 </button>
@@ -859,8 +955,7 @@ function handleClearData() {
             <div class="pet-select-list">
               <label v-for="pet in petStore.pets" :key="pet.id" class="pet-select-item" :class="{ checked: exportPetIds.includes(pet.id) }">
                 <input type="checkbox" :checked="exportPetIds.includes(pet.id)" @change="toggleExportPet(pet.id)" />
-                <img v-if="pet.avatar_url" :src="pet.avatar_url" class="pet-select-avatar" />
-                <span v-else class="pet-select-emoji">{{ getPetEmoji(pet.type) }}</span>
+                <PetAvatar :pet="pet" :size="28" />
                 <span class="pet-select-name">{{ pet.name }}</span>
               </label>
             </div>
@@ -873,13 +968,13 @@ function handleClearData() {
       </div>
     </Teleport>
 
-    <!-- 添加定时备份对话框 -->
+    <!-- 定时备份对话框 -->
     <Teleport to="body">
       <div v-if="showScheduleDialog" class="modal-overlay" @click.self="showScheduleDialog = false">
         <div class="modal-dialog">
           <div class="modal-header">
-            <span>{{ t('settings.backup.addSchedule') }}</span>
-            <button class="modal-close" @click="showScheduleDialog = false">×</button>
+            <span>{{ editingSchedule ? t('settings.backup.editSchedule') : t('settings.backup.addSchedule') }}</span>
+            <button class="modal-close" @click="showScheduleDialog = false; editingSchedule = null">×</button>
           </div>
           <div class="modal-body">
             <div class="form-group">
@@ -913,29 +1008,31 @@ function handleClearData() {
             </div>
           </div>
           <div class="modal-footer">
-            <button class="btn-secondary" @click="showScheduleDialog = false">{{ t('common.action.cancel') }}</button>
-            <button class="btn-primary" @click="handleAddSchedule">{{ t('common.action.add') }}</button>
+            <button class="btn-secondary" @click="showScheduleDialog = false; editingSchedule = null">{{ t('common.action.cancel') }}</button>
+            <button class="btn-primary" @click="editingSchedule ? handleUpdateSchedule() : handleAddSchedule()">
+              {{ editingSchedule ? t('common.action.save') : t('common.action.add') }}
+            </button>
           </div>
         </div>
       </div>
     </Teleport>
 
-    <!-- 添加远端存储对话框 -->
+    <!-- 远端存储对话框 -->
     <Teleport to="body">
       <div v-if="showRemoteDialog" class="modal-overlay" @click.self="showRemoteDialog = false">
         <div class="modal-dialog modal-lg">
           <div class="modal-header">
-            <span>{{ t('settings.backup.addRemote') }}</span>
-            <button class="modal-close" @click="showRemoteDialog = false">×</button>
+            <span>{{ editingRemote ? t('settings.backup.editRemote') : t('settings.backup.addRemote') }}</span>
+            <button class="modal-close" @click="showRemoteDialog = false; editingRemote = null">×</button>
           </div>
           <div class="modal-body">
             <div class="form-group">
               <label>{{ t('settings.backup.remoteName') }}</label>
-              <input v-model="newRemote.name" :placeholder="t('settings.backup.remoteNamePlaceholder')" />
+              <input v-model="newRemote.name" :placeholder="t('settings.backup.remoteNamePlaceholder')" :disabled="!!editingRemote" />
             </div>
             <div class="form-group">
               <label>{{ t('settings.backup.provider') }}</label>
-              <select v-model="newRemote.provider">
+              <select v-model="newRemote.provider" :disabled="!!editingRemote">
                 <option v-for="p in remoteProviders" :key="p.value" :value="p.value">
                   {{ p.label }}
                 </option>
@@ -976,8 +1073,10 @@ function handleClearData() {
             </div>
           </div>
           <div class="modal-footer">
-            <button class="btn-secondary" @click="showRemoteDialog = false">{{ t('common.action.cancel') }}</button>
-            <button class="btn-primary" @click="handleAddRemote">{{ t('common.action.add') }}</button>
+            <button class="btn-secondary" @click="showRemoteDialog = false; editingRemote = null">{{ t('common.action.cancel') }}</button>
+            <button class="btn-primary" @click="editingRemote ? handleUpdateRemote() : handleAddRemote()">
+              {{ editingRemote ? t('common.action.save') : t('common.action.add') }}
+            </button>
           </div>
         </div>
       </div>
@@ -1000,8 +1099,7 @@ function handleClearData() {
           @click="handlePetClick(pet.id)"
         >
           <div class="pet-avatar">
-            <img v-if="pet.avatar_url" :src="pet.avatar_url" class="pet-avatar-img" />
-            <span v-else class="emoji">{{ getPetEmoji(pet.type) }}</span>
+            <PetAvatar :pet="pet" :size="48" />
           </div>
           <div class="pet-info">
             <div class="pet-header">
@@ -1014,7 +1112,7 @@ function handleClearData() {
               </a-tag>
             </div>
             <p class="pet-meta">
-              {{ pet.species || pet.type }}
+              {{ getSpeciesLabel(pet.type, pet.species || '') || getPetTypeLabel(pet.type) }}
               <span v-if="getAge(pet.birth_date)"> · {{ getAge(pet.birth_date) }}</span>
             </p>
           </div>
@@ -1626,6 +1724,31 @@ function handleClearData() {
   font-family: var(--font-handwrite);
 }
 
+.schedule-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.schedule-edit {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: none;
+  background: var(--color-primary-bg);
+  color: var(--color-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  min-height: auto;
+}
+
+.schedule-edit:hover {
+  background: var(--color-primary);
+  color: white;
+}
+
 .schedule-delete {
   width: 32px;
   height: 32px;
@@ -2105,6 +2228,26 @@ function handleClearData() {
 .remote-test:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.remote-edit {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: none;
+  background: var(--color-primary-bg);
+  color: var(--color-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  min-height: auto;
+}
+
+.remote-edit:hover {
+  background: var(--color-primary);
+  color: white;
 }
 
 .remote-status {
