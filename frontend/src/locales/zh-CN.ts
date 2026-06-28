@@ -829,4 +829,21 @@ export default {
     step3Title: '多端一致',
     step3Desc: '所有设备保持数据一致，实时更新',
   },
+
+  // 备份
+  backup: {
+    title: '数据备份',
+    subtitle: '备份你的宠物数据',
+    create: '创建备份',
+    backing_up: '备份中...',
+    success: '备份成功',
+    error: '备份失败',
+    empty: '暂无备份记录',
+    status: {
+      pending: '等待中',
+      running: '备份中',
+      completed: '已完成',
+      failed: '失败',
+    },
+  },
 }

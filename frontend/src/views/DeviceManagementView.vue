@@ -4,29 +4,22 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { Monitor, Smartphone, Globe, Wifi, WifiOff, RefreshCw, Trash2, Clock, ArrowLeft } from 'lucide-vue-next'
 import { message, Modal } from 'ant-design-vue'
-import client from '@/api/client'
+import { devicesApi, type Device } from '@/api/devices'
 
 const { t } = useI18n()
 const router = useRouter()
-
-interface Device {
-  id: string
-  name: string
-  platform: 'ios' | 'android' | 'web'
-  app_version: string | null
-  os_version: string | null
-  device_model: string | null
-  last_ip: string | null
-  last_seen_at: string | null
-  created_at: string
-  is_online: boolean
-}
 
 const devices = ref<Device[]>([])
 const loading = ref(false)
 const viewMode = ref<'deduped' | 'sessions'>('deduped')
 
-const onlineCount = computed(() => devices.value.filter(d => d.is_online).length)
+const onlineCount = computed(() => devices.value.filter(d => d.last_seen_at && isRecent(d.last_seen_at)).length)
+
+function isRecent(dateStr: string): boolean {
+  const d = new Date(dateStr)
+  const now = new Date()
+  return (now.getTime() - d.getTime()) < 300000 // 5 分钟内视为在线
+}
 
 const platformIcons: Record<string, any> = {
   ios: Smartphone,
@@ -59,9 +52,7 @@ function formatTime(dateStr: string | null): string {
 async function loadDevices() {
   loading.value = true
   try {
-    const data = await client.get('/devices', {
-      params: { view: viewMode.value, active_within_days: 30 }
-    }) as any
+    const data = await devicesApi.list({ view: viewMode.value, active_within_days: 30 })
     devices.value = data.items
   } catch (error: any) {
     message.error(t('device.loadError'))

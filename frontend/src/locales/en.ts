@@ -816,6 +816,7 @@ export default {
     syncSuccess: 'Sync successful',
     syncError: 'Sync failed',
     devices: 'My Devices',
+    noDevices: 'No devices yet',
     online: 'Online',
     offline: 'Offline',
     howItWorks: 'How It Works',
@@ -825,5 +826,22 @@ export default {
     step2Desc: 'Changes sync to server when online',
     step3Title: 'Multi-device',
     step3Desc: 'All devices stay consistent, real-time updates',
+  },
+
+  // Backup
+  backup: {
+    title: 'Data Backup',
+    subtitle: 'Backup your pet data',
+    create: 'Create Backup',
+    backing_up: 'Backing up...',
+    success: 'Backup successful',
+    error: 'Backup failed',
+    empty: 'No backups yet',
+    status: {
+      pending: 'Pending',
+      running: 'Running',
+      completed: 'Completed',
+      failed: 'Failed',
+    },
   },
 }
