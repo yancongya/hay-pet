@@ -291,6 +291,8 @@ export default {
 
     // Data Management
     data: {
+      description: 'Manage your pet data, including export, import and backup',
+      exportImport: 'Export / Import',
       export: 'Export Data', exportDesc: 'Export pet data and settings',
       exportBtn: 'Export', exportSuccess: 'Data exported successfully',
       selectPets: 'Select Pets to Export', selectPetWarning: 'Select at least one pet',

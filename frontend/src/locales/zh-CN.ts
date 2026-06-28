@@ -253,7 +253,7 @@ export default {
     section: {
       general: '通用', media: '媒体', petManagement: '宠物管理',
       account: '账号', appearance: '外观', theme: '主题', language: '语言',
-      ai: 'AI 助手', data: '数据', developer: '开发者',
+      ai: 'AI 助手', data: '数据管理', developer: '开发者',
     },
     weightUnit: { kg: '千克 (kg)', g: '克 (g)', lb: '磅 (lb)' },
     media: {
@@ -295,6 +295,8 @@ export default {
 
     // 数据管理
     data: {
+      description: '管理你的宠物数据，包括导出、导入和备份',
+      exportImport: '导出 / 导入',
       export: '导出数据', exportDesc: '导出宠物数据和设置',
       exportBtn: '导出', exportSuccess: '数据导出成功',
       selectPets: '选择要导出的宠物', selectPetWarning: '至少选择一只宠物',

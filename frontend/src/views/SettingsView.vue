@@ -170,6 +170,20 @@ const showRemoteDialog = ref(false)
 const editingSchedule = ref<any>(null)
 const editingRemote = ref<any>(null)
 const testingRemoteId = ref<string | null>(null)
+const testingNewRemote = ref(false)
+
+// 关闭对话框辅助函数
+function closeScheduleDialog() {
+  showScheduleDialog.value = false
+  editingSchedule.value = null
+  newSchedule.value = { name: '', cron_expression: '0 4 * * *', retention_days: 30, include_attachments: true }
+}
+
+function closeRemoteDialog() {
+  showRemoteDialog.value = false
+  editingRemote.value = null
+  newRemote.value = { name: '', provider: 's3', config: {}, encrypted: false, encryption_password: '' }
+}
 
 // 新增计划表单
 const newSchedule = ref({
@@ -970,116 +984,175 @@ function handleClearData() {
 
     <!-- 定时备份对话框 -->
     <Teleport to="body">
-      <div v-if="showScheduleDialog" class="modal-overlay" @click.self="showScheduleDialog = false">
-        <div class="modal-dialog">
-          <div class="modal-header">
-            <span>{{ editingSchedule ? t('settings.backup.editSchedule') : t('settings.backup.addSchedule') }}</span>
-            <button class="modal-close" @click="showScheduleDialog = false; editingSchedule = null">×</button>
-          </div>
-          <div class="modal-body">
-            <div class="form-group">
-              <label>{{ t('settings.backup.scheduleName') }}</label>
-              <input v-model="newSchedule.name" :placeholder="t('settings.backup.scheduleNamePlaceholder')" />
-            </div>
-            <div class="form-group">
-              <label>{{ t('settings.backup.cronExpression') }}</label>
-              <div class="cron-presets">
-                <button
-                  v-for="preset in cronPresets"
-                  :key="preset.value"
-                  class="cron-preset-btn"
-                  :class="{ active: newSchedule.cron_expression === preset.value }"
-                  @click="newSchedule.cron_expression = preset.value"
-                >
-                  {{ preset.label }}
-                </button>
+      <Transition name="modal">
+        <div v-if="showScheduleDialog" class="modal-overlay" @click.self="closeScheduleDialog">
+          <div class="modal-dialog">
+            <div class="modal-header">
+              <div class="modal-title-row">
+                <Clock :size="18" />
+                <span>{{ editingSchedule ? t('settings.backup.editSchedule') : t('settings.backup.addSchedule') }}</span>
               </div>
-              <input v-model="newSchedule.cron_expression" class="mono-input" placeholder="0 4 * * *" />
+              <button class="modal-close" @click="closeScheduleDialog">
+                <X :size="18" />
+              </button>
             </div>
-            <div class="form-group">
-              <label>{{ t('settings.backup.retentionDays') }}</label>
-              <input v-model.number="newSchedule.retention_days" type="number" min="1" max="365" />
+            <div class="modal-body">
+              <div class="form-group">
+                <label class="form-label">{{ t('settings.backup.scheduleName') }}</label>
+                <input
+                  v-model="newSchedule.name"
+                  :placeholder="t('settings.backup.scheduleNamePlaceholder')"
+                  class="form-input"
+                />
+              </div>
+              <div class="form-group">
+                <label class="form-label">{{ t('settings.backup.cronExpression') }}</label>
+                <div class="cron-presets">
+                  <button
+                    v-for="preset in cronPresets"
+                    :key="preset.value"
+                    class="cron-preset-btn"
+                    :class="{ active: newSchedule.cron_expression === preset.value }"
+                    @click="newSchedule.cron_expression = preset.value"
+                  >
+                    {{ preset.label }}
+                  </button>
+                </div>
+                <input
+                  v-model="newSchedule.cron_expression"
+                  class="form-input mono"
+                  placeholder="0 4 * * *"
+                />
+              </div>
+              <div class="form-group">
+                <label class="form-label">{{ t('settings.backup.retentionDays') }}</label>
+                <input
+                  v-model.number="newSchedule.retention_days"
+                  type="number"
+                  min="1"
+                  max="365"
+                  class="form-input"
+                />
+              </div>
+              <div class="form-group">
+                <label class="form-checkbox">
+                  <input type="checkbox" v-model="newSchedule.include_attachments" />
+                  <span class="checkmark"></span>
+                  <span>{{ t('settings.backup.includeAttachments') }}</span>
+                </label>
+              </div>
             </div>
-            <div class="form-group">
-              <label class="checkbox-label">
-                <input type="checkbox" v-model="newSchedule.include_attachments" />
-                {{ t('settings.backup.includeAttachments') }}
-              </label>
+            <div class="modal-footer">
+              <button class="btn-cancel" @click="closeScheduleDialog">
+                {{ t('common.action.cancel') }}
+              </button>
+              <button class="btn-save" @click="editingSchedule ? handleUpdateSchedule() : handleAddSchedule()">
+                {{ editingSchedule ? t('common.action.save') : t('common.action.add') }}
+              </button>
             </div>
-          </div>
-          <div class="modal-footer">
-            <button class="btn-secondary" @click="showScheduleDialog = false; editingSchedule = null">{{ t('common.action.cancel') }}</button>
-            <button class="btn-primary" @click="editingSchedule ? handleUpdateSchedule() : handleAddSchedule()">
-              {{ editingSchedule ? t('common.action.save') : t('common.action.add') }}
-            </button>
           </div>
         </div>
-      </div>
+      </Transition>
     </Teleport>
 
     <!-- 远端存储对话框 -->
     <Teleport to="body">
-      <div v-if="showRemoteDialog" class="modal-overlay" @click.self="showRemoteDialog = false">
-        <div class="modal-dialog modal-lg">
-          <div class="modal-header">
-            <span>{{ editingRemote ? t('settings.backup.editRemote') : t('settings.backup.addRemote') }}</span>
-            <button class="modal-close" @click="showRemoteDialog = false; editingRemote = null">×</button>
-          </div>
-          <div class="modal-body">
-            <div class="form-group">
-              <label>{{ t('settings.backup.remoteName') }}</label>
-              <input v-model="newRemote.name" :placeholder="t('settings.backup.remoteNamePlaceholder')" :disabled="!!editingRemote" />
+      <Transition name="modal">
+        <div v-if="showRemoteDialog" class="modal-overlay" @click.self="closeRemoteDialog">
+          <div class="modal-dialog modal-lg">
+            <div class="modal-header">
+              <div class="modal-title-row">
+                <Cloud :size="18" />
+                <span>{{ editingRemote ? t('settings.backup.editRemote') : t('settings.backup.addRemote') }}</span>
+              </div>
+              <button class="modal-close" @click="closeRemoteDialog">
+                <X :size="18" />
+              </button>
             </div>
-            <div class="form-group">
-              <label>{{ t('settings.backup.provider') }}</label>
-              <select v-model="newRemote.provider" :disabled="!!editingRemote">
-                <option v-for="p in remoteProviders" :key="p.value" :value="p.value">
-                  {{ p.label }}
-                </option>
-              </select>
-            </div>
+            <div class="modal-body">
+              <div class="form-group">
+                <label class="form-label">{{ t('settings.backup.remoteName') }}</label>
+                <input
+                  v-model="newRemote.name"
+                  :placeholder="t('settings.backup.remoteNamePlaceholder')"
+                  class="form-input"
+                  :disabled="!!editingRemote"
+                />
+              </div>
+              <div class="form-group">
+                <label class="form-label">{{ t('settings.backup.provider') }}</label>
+                <select
+                  v-model="newRemote.provider"
+                  class="form-select"
+                  :disabled="!!editingRemote"
+                >
+                  <option v-for="p in remoteProviders" :key="p.value" :value="p.value">
+                    {{ p.label }}
+                  </option>
+                </select>
+              </div>
 
-            <!-- 动态配置字段 -->
-            <div v-for="field in remoteConfigFields" :key="field.key" class="form-group">
-              <label>{{ field.label }}</label>
-              <select v-if="field.type === 'select'" v-model="newRemote.config[field.key]">
-                <option v-for="opt in field.options" :key="opt.value" :value="opt.value">
-                  {{ opt.label }}
-                </option>
-              </select>
-              <input
-                v-else
-                :type="field.type"
-                v-model="newRemote.config[field.key]"
-                :placeholder="field.placeholder"
-              />
-            </div>
+              <!-- 动态配置字段 -->
+              <div v-for="field in remoteConfigFields" :key="field.key" class="form-group">
+                <label class="form-label">{{ field.label }}</label>
+                <select
+                  v-if="field.type === 'select'"
+                  v-model="newRemote.config[field.key]"
+                  class="form-select"
+                >
+                  <option v-for="opt in field.options" :key="opt.value" :value="opt.value">
+                    {{ opt.label }}
+                  </option>
+                </select>
+                <input
+                  v-else
+                  :type="field.type"
+                  v-model="newRemote.config[field.key]"
+                  :placeholder="field.placeholder"
+                  class="form-input"
+                />
+              </div>
 
-            <!-- 加密选项 -->
-            <div class="form-group">
-              <label class="checkbox-label">
-                <input type="checkbox" v-model="newRemote.encrypted" />
-                {{ t('settings.backup.encryptBackup') }}
-              </label>
-              <span class="form-hint">{{ t('settings.backup.encryptHint') }}</span>
+              <!-- 加密选项 -->
+              <div class="form-group">
+                <label class="form-checkbox">
+                  <input type="checkbox" v-model="newRemote.encrypted" />
+                  <span class="checkmark"></span>
+                  <span>{{ t('settings.backup.encryptBackup') }}</span>
+                </label>
+                <span class="form-hint">{{ t('settings.backup.encryptHint') }}</span>
+              </div>
+              <div v-if="newRemote.encrypted" class="form-group">
+                <label class="form-label">{{ t('settings.backup.encryptionPassword') }}</label>
+                <input
+                  type="password"
+                  v-model="newRemote.encryption_password"
+                  :placeholder="t('settings.backup.encryptionPasswordPlaceholder')"
+                  class="form-input"
+                />
+              </div>
             </div>
-            <div v-if="newRemote.encrypted" class="form-group">
-              <label>{{ t('settings.backup.encryptionPassword') }}</label>
-              <input
-                type="password"
-                v-model="newRemote.encryption_password"
-                :placeholder="t('settings.backup.encryptionPasswordPlaceholder')"
-              />
+            <div class="modal-footer">
+              <button
+                v-if="!editingRemote"
+                class="btn-test"
+                @click="handleTestNewRemote"
+                :disabled="!newRemote.name || testingNewRemote"
+              >
+                <RefreshCw v-if="testingNewRemote" :size="16" class="spinning" />
+                <Zap v-else :size="16" />
+                {{ t('settings.backup.testRemote') }}
+              </button>
+              <button class="btn-cancel" @click="closeRemoteDialog">
+                {{ t('common.action.cancel') }}
+              </button>
+              <button class="btn-save" @click="editingRemote ? handleUpdateRemote() : handleAddRemote()">
+                {{ editingRemote ? t('common.action.save') : t('common.action.add') }}
+              </button>
             </div>
-          </div>
-          <div class="modal-footer">
-            <button class="btn-secondary" @click="showRemoteDialog = false; editingRemote = null">{{ t('common.action.cancel') }}</button>
-            <button class="btn-primary" @click="editingRemote ? handleUpdateRemote() : handleAddRemote()">
-              {{ editingRemote ? t('common.action.save') : t('common.action.add') }}
-            </button>
           </div>
         </div>
-      </div>
+      </Transition>
     </Teleport>
 
     <!-- 宠物管理 -->
@@ -1135,6 +1208,16 @@ function handleClearData() {
     <!-- 开发者设置 -->
     <a-card :title="t('settings.section.developer')" class="section-card">
       <div class="developer-links">
+        <div class="developer-link" @click="router.push('/settings/data')">
+          <div class="developer-icon">
+            <HardDrive :size="16" />
+          </div>
+          <div class="developer-info">
+            <span class="developer-title">{{ t('settings.section.data') }}</span>
+            <span class="developer-desc">{{ t('settings.data.description') }}</span>
+          </div>
+          <ChevronRight :size="16" class="arrow-icon" />
+        </div>
         <div class="developer-link" @click="router.push('/settings/developer')">
           <div class="developer-icon">
             <Key :size="16" />
