@@ -5,14 +5,14 @@ import { useSettingsStore } from '@/stores/settings'
 import { useAuthStore } from '@/stores/auth'
 import { usePetStore } from '@/stores/pet'
 import { useEventsStore } from '@/stores/events'
-import { useAISettingsStore } from '@/stores/aiSettings'
 import { useRouter } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'
 import {
   LogOut, Plus, Trash2, Mars, Venus, ChevronRight,
-  Bot, Zap, Download, Upload, Trash,
-  CheckCircle, XCircle, Edit3, Server, Key, Monitor,
+  Download, Upload, Trash,
+  CheckCircle, XCircle, Edit3, Key, Monitor,
   Users, Lock, HardDrive, RefreshCw, Clock, Cloud,
+  Zap,
 } from 'lucide-vue-next'
 import PasswordChangeDialog from '@/components/account/PasswordChangeDialog.vue'
 import PetAvatar from '@/components/common/PetAvatar.vue'
@@ -24,26 +24,9 @@ const settingsStore = useSettingsStore()
 const authStore = useAuthStore()
 const petStore = usePetStore()
 const eventsStore = useEventsStore()
-const aiStore = useAISettingsStore()
 const router = useRouter()
 
-// AI 编辑状态
-const editingProvider = ref<string | null>(null)
 const showPasswordDialog = ref(false)
-
-function handleDeleteProvider(id: string) {
-  Modal.confirm({
-    title: t('common.modal.confirmDelete'),
-    content: t('settings.ai.deleteProviderConfirm'),
-    okText: t('common.action.delete'),
-    okType: 'danger',
-    cancelText: t('common.action.cancel'),
-    onOk() {
-      aiStore.removeProvider(id)
-      message.success(t('common.success.deleted'))
-    },
-  })
-}
 
 // 记录设置变更事件
 async function logSettingChange(field: string, oldValue: any, newValue: any) {
@@ -109,7 +92,8 @@ function getPetTypeLabel(type: string): string {
 function getSpeciesLabel(type: string, species: string): string {
   if (!species) return ''
   if (type === 'parrot') {
-    const key = `parrot.breed.${species}`
+    const camelKey = species.replace(/_([a-z])/g, (_: string, c: string) => c.toUpperCase())
+    const key = `parrot.breed.${camelKey}`
     const translated = t(key)
     return translated !== key ? translated : species
   }
@@ -681,92 +665,6 @@ function handleClearData() {
           </div>
         </div>
       </a-form>
-    </a-card>
-
-    <!-- AI 设置 -->
-    <a-card class="section-card">
-      <template #title>
-        <div class="card-title-row">
-          <Bot :size="18" />
-          <span>{{ t('settings.section.ai') }}</span>
-        </div>
-      </template>
-      <p class="section-desc">{{ t('settings.ai.description') }}</p>
-
-      <div class="provider-list">
-        <div v-for="provider in aiStore.providers" :key="provider.id" class="provider-item">
-          <div class="provider-header">
-            <div class="provider-info">
-              <Server :size="16" class="provider-icon" />
-              <span class="provider-name">{{ provider.name }}</span>
-              <span class="provider-type">{{ provider.type }}</span>
-            </div>
-            <div class="provider-actions">
-              <button class="btn-icon-sm" :title="t('common.action.edit')" @click="editingProvider = provider.id">
-                <Edit3 :size="14" />
-              </button>
-              <button class="btn-icon-sm danger" :title="t('common.action.delete')" @click="handleDeleteProvider(provider.id)">
-                <Trash2 :size="14" />
-              </button>
-            </div>
-          </div>
-
-          <div v-if="editingProvider === provider.id" class="provider-edit">
-            <div class="edit-row">
-              <label>{{ t('settings.ai.name') }}</label>
-              <input :value="provider.name" @input="(e: any) => aiStore.updateProvider(provider.id, { name: e.target.value })" />
-            </div>
-            <div class="edit-row">
-              <label>{{ t('settings.ai.baseUrl') }}</label>
-              <input :value="provider.baseUrl" @input="(e: any) => aiStore.updateProvider(provider.id, { baseUrl: e.target.value })" />
-            </div>
-            <div class="edit-row">
-              <label>{{ t('settings.ai.apiKey') }}</label>
-              <input type="password" :value="provider.apiKey" @input="(e: any) => aiStore.updateProvider(provider.id, { apiKey: e.target.value })" />
-            </div>
-            <div class="edit-row">
-              <label>{{ t('settings.ai.textModel') }}</label>
-              <input :value="provider.textModel" @input="(e: any) => aiStore.updateProvider(provider.id, { textModel: e.target.value })" />
-            </div>
-            <div class="edit-row">
-              <label>{{ t('settings.ai.visionModel') }}</label>
-              <input :value="provider.visionModel" @input="(e: any) => aiStore.updateProvider(provider.id, { visionModel: e.target.value })" />
-            </div>
-            <div class="edit-actions">
-              <button class="btn-test" :disabled="!provider.apiKey" @click="aiStore.testProvider(provider.id, 'text')">
-                <Zap :size="12" /> {{ t('settings.ai.testText') }}
-              </button>
-              <button class="btn-test" :disabled="!provider.apiKey" @click="aiStore.testProvider(provider.id, 'vision')">
-                <Zap :size="12" /> {{ t('settings.ai.testVision') }}
-              </button>
-              <button class="btn-close" @click="editingProvider = null">{{ t('common.action.close') }}</button>
-            </div>
-            <div v-if="aiStore.getTestState(provider.id, 'text').result" class="test-result" :class="aiStore.getTestState(provider.id, 'text').result?.success ? 'success' : 'error'">
-              <CheckCircle v-if="aiStore.getTestState(provider.id, 'text').result?.success" :size="12" />
-              <XCircle v-else :size="12" />
-              <span>{{ t('settings.ai.textLabel') }}: {{ aiStore.getTestState(provider.id, 'text').result?.message }}</span>
-            </div>
-            <div v-if="aiStore.getTestState(provider.id, 'vision').result" class="test-result" :class="aiStore.getTestState(provider.id, 'vision').result?.success ? 'success' : 'error'">
-              <CheckCircle v-if="aiStore.getTestState(provider.id, 'vision').result?.success" :size="12" />
-              <XCircle v-else :size="12" />
-              <span>{{ t('settings.ai.visionLabel') }}: {{ aiStore.getTestState(provider.id, 'vision').result?.message }}</span>
-            </div>
-          </div>
-
-          <div v-else class="provider-summary">
-            <span class="summary-item">{{ provider.textModel || '-' }}</span>
-            <span class="summary-key">{{ provider.apiKey ? 'sk-•••' + provider.apiKey.slice(-4) : t('settings.ai.noKey') }}</span>
-          </div>
-        </div>
-
-        <div class="add-provider-row">
-          <a-select :value="undefined" :placeholder="t('settings.ai.addProvider')" @change="(val: any) => { aiStore.addProvider(val); editingProvider = aiStore.providers[aiStore.providers.length - 1].id }">
-            <a-select-option v-for="(_, type) in aiStore.providerPresets" :key="type" :value="type">
-              {{ aiStore.providerPresets[type].name }}
-            </a-select-option>
-          </a-select>
-        </div>
-      </div>
     </a-card>
 
     <!-- 宠物管理 -->
