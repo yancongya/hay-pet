@@ -818,6 +818,7 @@ export default {
     syncSuccess: '同步成功',
     syncError: '同步失败',
     devices: '我的设备',
+    noDevices: '暂无设备记录',
     online: '在线',
     offline: '离线',
     howItWorks: '同步原理',

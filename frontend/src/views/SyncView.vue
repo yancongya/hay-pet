@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
 import { useSyncSocket } from '@/composables/useSyncSocket'
 import { syncApi } from '@/api/sync'
+import { devicesApi, type Device } from '@/api/devices'
 import {
   Monitor,
   Smartphone,
@@ -20,25 +21,43 @@ const authStore = useAuthStore()
 const { isConnected, lastMessage, connect, disconnect } = useSyncSocket()
 
 const isSyncing = ref(false)
+const isLoadingDevices = ref(false)
 const lastSyncTime = ref<string | null>(null)
 const syncStatus = ref<'idle' | 'syncing' | 'success' | 'error'>('idle')
+const devices = ref<Device[]>([])
+const onlineCount = ref(0)
 
-// 设备列表（模拟）
-const devices = ref([
-  {
-    id: 'current',
-    name: '当前设备',
-    type: 'web' as const,
-    icon: Monitor,
-    lastSeen: new Date().toISOString(),
-    isOnline: true,
-  },
-])
+// 加载设备列表
+async function loadDevices() {
+  isLoadingDevices.value = true
+  try {
+    const response = await devicesApi.list({ view: 'deduped', active_within_days: 30 })
+    devices.value = response.items
+    onlineCount.value = response.online_count
+  } catch (error) {
+    console.error('Failed to load devices:', error)
+  } finally {
+    isLoadingDevices.value = false
+  }
+}
 
-// 连接 WebSocket
+// 获取设备图标
+function getDeviceIcon(platform: string) {
+  switch (platform) {
+    case 'ios':
+    case 'android':
+      return Smartphone
+    case 'web':
+    default:
+      return Monitor
+  }
+}
+
+// 连接 WebSocket 并加载设备
 onMounted(() => {
   if (authStore.isLoggedIn) {
     connect()
+    loadDevices()
   }
 })
 
@@ -50,16 +69,17 @@ async function handleSync() {
   syncStatus.value = 'syncing'
   
   try {
-    // 拉取服务器变更
     const response = await syncApi.pull()
     
     if (response.changes.length > 0) {
-      // 处理变更...
       console.log('Received changes:', response.changes)
     }
     
     lastSyncTime.value = new Date().toISOString()
     syncStatus.value = 'success'
+    
+    // 重新加载设备列表
+    await loadDevices()
   } catch (error) {
     console.error('Sync failed:', error)
     syncStatus.value = 'error'
@@ -71,7 +91,6 @@ async function handleSync() {
 // 监听 WebSocket 消息
 watch(lastMessage, (message) => {
   if (message?.type === 'sync_change') {
-    // 收到同步通知，自动拉取
     handleSync()
   }
 })
@@ -125,24 +144,27 @@ const connectionStatus = computed(() => ({
 
     <!-- 设备列表 -->
     <div class="section">
-      <h2 class="section-title">{{ t('sync.devices') }}</h2>
-      <div class="device-list">
+      <h2 class="section-title">{{ t('sync.devices') }} ({{ devices.length }})</h2>
+      <div v-if="isLoadingDevices" class="loading-devices">
+        <RefreshCw :size="16" class="spinning" />
+        <span>{{ t('common.status.loading') }}</span>
+      </div>
+      <div v-else-if="devices.length === 0" class="empty-devices">
+        <Monitor :size="32" />
+        <span>{{ t('sync.noDevices') }}</span>
+      </div>
+      <div v-else class="device-list">
         <div v-for="device in devices" :key="device.id" class="device-item">
           <div class="device-icon">
-            <component :is="device.icon" :size="20" />
+            <component :is="getDeviceIcon(device.platform)" :size="20" />
           </div>
           <div class="device-info">
-            <div class="device-name">{{ device.name }}</div>
+            <div class="device-name">{{ device.device_model || device.platform }}</div>
             <div class="device-meta">
-              <span v-if="device.isOnline" class="online-badge">
-                {{ t('sync.online') }}
-              </span>
-              <span v-else class="offline-badge">
-                {{ t('sync.offline') }}
-              </span>
-              <span class="last-seen">
+              <span class="device-platform">{{ device.platform }} {{ device.os_version }}</span>
+              <span v-if="device.last_seen_at" class="last-seen">
                 <Clock :size="12" />
-                {{ device.lastSeen }}
+                {{ new Date(device.last_seen_at).toLocaleDateString() }}
               </span>
             </div>
           </div>
@@ -315,6 +337,18 @@ const connectionStatus = computed(() => ({
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.loading-devices,
+.empty-devices {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 32px;
+  color: var(--color-text-secondary);
+  font-size: 14px;
 }
 
 .device-item {
