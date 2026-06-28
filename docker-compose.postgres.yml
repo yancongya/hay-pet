@@ -1,0 +1,28 @@
+# PostgreSQL 可选方案
+# 使用方法: docker compose -f docker-compose.yml -f docker-compose.postgres.yml up -d
+
+services:
+  haypet:
+    environment:
+      DATABASE_URL: postgresql+psycopg://haypet:haypet@db:5432/haypet
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    environment:
+      POSTGRES_USER: haypet
+      POSTGRES_PASSWORD: haypet
+      POSTGRES_DB: haypet
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U haypet"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  pg_data:

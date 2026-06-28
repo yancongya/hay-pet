@@ -1,0 +1,35 @@
+# Git
+.git
+.gitignore
+
+# IDE
+.vscode
+.idea
+*.swp
+*.swo
+
+# Node
+frontend/node_modules
+frontend/dist
+
+# Python
+server/__pycache__
+server/*.pyc
+server/.venv
+server/venv
+
+# Data
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# Docs
+reference/
+.planning/
+.mimocode/
+.ruff_cache/
+
+# OS
+.DS_Store
+Thumbs.db

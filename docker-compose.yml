@@ -1,0 +1,24 @@
+services:
+  haypet:
+    build: .
+    image: haypet/haypet:latest
+    restart: unless-stopped
+    ports:
+      - "5180:8080"
+    volumes:
+      - ./data:/data
+    environment:
+      # JWT secret（改成你自己的 32+ 字节强随机串）
+      JWT_SECRET: change-me-please-32-bytes-strong-random
+
+      # CORS 配置（生产环境改成你的域名）
+      # CORS_ORIGINS: "https://your-domain.com"
+
+      # 注册开关（默认关闭）
+      REGISTRATION_ENABLED: "true"
+
+      # 时区
+      TZ: Asia/Shanghai
+
+volumes:
+  haypet_data:

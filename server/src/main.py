@@ -1,7 +1,12 @@
-from fastapi import FastAPI
+import os
+from pathlib import Path
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse
 from .config import settings
-from .database import engine, Base
+from .database import engine, SessionLocal, Base
+from .bootstrap import get_or_create_jwt_secret
+from .bootstrap_admin import bootstrap_admin
 from .api import (
     auth,
     pets,
@@ -10,16 +15,29 @@ from .api import (
     events,
     photos,
     ai,
+    ai_chat,
     pats,
     mcp_calls,
     devices,
+    health,
 )
 from .mcp.server import app as mcp_app
+
+# Bootstrap: 获取或创建 JWT_SECRET
+jwt_secret = get_or_create_jwt_secret(settings.DATA_DIR)
+os.environ["JWT_SECRET"] = jwt_secret
 
 # Create tables
 Base.metadata.create_all(bind=engine)
 
-app = FastAPI(title="Hay!Pet API", version="1.0.0")
+# Bootstrap admin user
+db = SessionLocal()
+try:
+    bootstrap_admin(db, settings.DATA_DIR)
+finally:
+    db.close()
+
+app = FastAPI(title="Hay!Pet API", version="2.0.0")
 
 # CORS
 app.add_middleware(
@@ -31,6 +49,7 @@ app.add_middleware(
 )
 
 # Routes
+app.include_router(health.router)
 app.include_router(auth.router)
 app.include_router(pets.router)
 app.include_router(weights.router)
@@ -38,20 +57,43 @@ app.include_router(expenses.router)
 app.include_router(events.router)
 app.include_router(photos.router)
 app.include_router(ai.router)
+app.include_router(ai_chat.router)
 app.include_router(pats.router)
 app.include_router(mcp_calls.router)
 app.include_router(devices.router)
 
-
-@app.get("/")
-def root():
-    return {"message": "Hay!Pet API", "version": "1.0.0"}
-
-
-@app.get("/health")
-def health():
-    return {"status": "ok"}
-
-
 # Mount MCP server
 app.mount("/api/v1/mcp", mcp_app)
+
+# Static files & SPA
+static_dir = Path(settings.WEB_STATIC_DIR)
+
+
+@app.get("/", include_in_schema=False)
+def serve_root():
+    """Serve index.html for root"""
+    index_file = static_dir / "index.html"
+    if index_file.exists():
+        return FileResponse(index_file)
+    return JSONResponse({"message": "Hay!Pet API", "version": "2.0.0"})
+
+
+@app.get("/{full_path:path}", include_in_schema=False)
+def serve_spa(full_path: str):
+    """Serve SPA - 所有非 API 路径返回 index.html"""
+    # 保护路径：API、文档、健康检查
+    protected_prefixes = ("api/", "docs", "redoc", "openapi.json", "healthz", "ready", "ws")
+    if any(full_path.startswith(p) for p in protected_prefixes):
+        return JSONResponse({"detail": "Not Found"}, status_code=404)
+
+    # 尝试返回静态文件
+    file_path = static_dir / full_path
+    if file_path.is_file():
+        return FileResponse(file_path)
+
+    # Fallback 到 index.html（SPA 路由）
+    index_file = static_dir / "index.html"
+    if index_file.exists():
+        return FileResponse(index_file)
+
+    return JSONResponse({"detail": "Not Found"}, status_code=404)
