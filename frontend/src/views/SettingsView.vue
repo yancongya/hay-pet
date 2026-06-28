@@ -150,12 +150,14 @@ const schedules = ref<any[]>([])
 const remotes = ref<any[]>([])
 const showScheduleDialog = ref(false)
 const showRemoteDialog = ref(false)
+const testingRemoteId = ref<string | null>(null)
 
 // 新增计划表单
 const newSchedule = ref({
   name: '',
   cron_expression: '0 4 * * *',
   retention_days: 30,
+  include_attachments: true,
 })
 
 // 新增远端表单
@@ -163,16 +165,75 @@ const newRemote = ref({
   name: '',
   provider: 's3',
   config: {} as Record<string, string>,
+  encrypted: false,
+  encryption_password: '',
 })
 
-// 远端提供商选项
-const remoteProviders = [
-  { value: 's3', label: 'S3 / MinIO', icon: '☁️' },
-  { value: 'r2', label: 'Cloudflare R2', icon: '☁️' },
-  { value: 'b2', label: 'Backblaze B2', icon: '☁️' },
-  { value: 'gdrive', label: 'Google Drive', icon: '📁' },
-  { value: 'webdav', label: 'WebDAV', icon: '📁' },
+// Cron 预设
+const cronPresets = [
+  { value: '0 4 * * *', label: '每天凌晨4点' },
+  { value: '0 4 * * 1', label: '每周一凌晨4点' },
+  { value: '0 4 1 * *', label: '每月1号凌晨4点' },
+  { value: '0 4 * * 0', label: '每周日凌晨4点' },
 ]
+
+// 远端提供商选项（对齐 BeeCount）
+const remoteProviders = [
+  { value: 's3', label: 'S3 兼容 (AWS / R2 / OSS / MinIO)' },
+  { value: 'b2', label: 'Backblaze B2' },
+  { value: 'gdrive', label: 'Google Drive' },
+  { value: 'webdav', label: 'WebDAV (Nextcloud / 自建)' },
+  { value: 'local', label: '本地路径' },
+]
+
+// S3 Provider 选项
+const s3Providers = [
+  { value: 'AWS', label: 'AWS' },
+  { value: 'Cloudflare', label: 'Cloudflare R2' },
+  { value: 'Alibaba', label: '阿里云 OSS' },
+  { value: 'Tencent', label: '腾讯云 COS' },
+  { value: 'Minio', label: 'MinIO 自建' },
+  { value: 'Other', label: '其它' },
+]
+
+// 远端配置字段（根据 provider 动态显示）
+const remoteConfigFields = computed(() => {
+  switch (newRemote.value.provider) {
+    case 's3':
+      return [
+        { key: 'provider', label: 'S3 提供商', type: 'select', options: s3Providers },
+        { key: 'access_key_id', label: 'Access Key ID', type: 'text' },
+        { key: 'secret_access_key', label: 'Secret Access Key', type: 'password' },
+        { key: 'bucket', label: 'Bucket', type: 'text', placeholder: 'my-backup-bucket' },
+        { key: 'region', label: 'Region', type: 'text', placeholder: 'us-east-1' },
+        { key: 'endpoint', label: 'Endpoint (可选)', type: 'text', placeholder: 'https://...' },
+      ]
+    case 'b2':
+      return [
+        { key: 'account', label: 'Account ID', type: 'text' },
+        { key: 'key', label: 'Application Key', type: 'password' },
+        { key: 'bucket', label: 'Bucket', type: 'text' },
+      ]
+    case 'gdrive':
+      return [
+        { key: 'client_id', label: 'Client ID', type: 'text' },
+        { key: 'client_secret', label: 'Client Secret', type: 'password' },
+        { key: 'token', label: 'OAuth Token (JSON)', type: 'password' },
+      ]
+    case 'webdav':
+      return [
+        { key: 'url', label: 'URL', type: 'text', placeholder: 'https://example.com/dav' },
+        { key: 'user', label: '用户名', type: 'text' },
+        { key: 'pass', label: '密码', type: 'password' },
+      ]
+    case 'local':
+      return [
+        { key: 'path', label: '路径', type: 'text', placeholder: '/backup' },
+      ]
+    default:
+      return []
+  }
+})
 
 // 模拟备份数据
 const mockBackups = [
@@ -319,6 +380,28 @@ async function handleDeleteRemote(remoteId: string) {
   }
 }
 
+// 测试远端连接
+async function handleTestRemote(remoteId: string) {
+  testingRemoteId.value = remoteId
+  try {
+    if (isDemoMode()) {
+      await new Promise(resolve => setTimeout(resolve, 1500))
+      message.success(t('settings.backup.testSuccess'))
+    } else {
+      const result = await client.post(`/admin/backup/remotes/${remoteId}/test`) as any
+      if (result.ok) {
+        message.success(t('settings.backup.testSuccess'))
+      } else {
+        message.error(result.error || t('settings.backup.testFailed'))
+      }
+    }
+  } catch {
+    message.error(t('settings.backup.testFailed'))
+  } finally {
+    testingRemoteId.value = null
+  }
+}
+
 // 添加远端
 async function handleAddRemote() {
   if (!newRemote.value.name) {
@@ -332,13 +415,14 @@ async function handleAddRemote() {
         name: newRemote.value.name,
         provider: newRemote.value.provider,
         is_enabled: true,
+        last_test_ok: null,
       })
     } else {
       await client.post('/admin/backup/remotes', newRemote.value)
       await loadBackups()
     }
     showRemoteDialog.value = false
-    newRemote.value = { name: '', provider: 's3', config: {} }
+    newRemote.value = { name: '', provider: 's3', config: {}, encrypted: false, encryption_password: '' }
     message.success(t('settings.backup.remoteAdded'))
   } catch {
     message.error(t('settings.backup.error'))
@@ -736,10 +820,27 @@ function handleClearData() {
               <div class="remote-info">
                 <span class="remote-name">{{ remote.name }}</span>
                 <span class="remote-provider">{{ remote.provider }}</span>
+                <span v-if="remote.last_test_ok === true" class="remote-status success">
+                  <CheckCircle :size="12" /> {{ t('settings.backup.testOk') }}
+                </span>
+                <span v-else-if="remote.last_test_ok === false" class="remote-status error">
+                  <XCircle :size="12" /> {{ t('settings.backup.testFail') }}
+                </span>
               </div>
-              <button class="remote-delete" @click="handleDeleteRemote(remote.id)">
-                <Trash :size="14" />
-              </button>
+              <div class="remote-actions">
+                <button
+                  class="remote-test"
+                  @click="handleTestRemote(remote.id)"
+                  :disabled="testingRemoteId === remote.id"
+                >
+                  <RefreshCw v-if="testingRemoteId === remote.id" :size="14" class="spinning" />
+                  <Zap v-else :size="14" />
+                  {{ t('settings.backup.testRemote') }}
+                </button>
+                <button class="remote-delete" @click="handleDeleteRemote(remote.id)">
+                  <Trash :size="14" />
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -787,12 +888,28 @@ function handleClearData() {
             </div>
             <div class="form-group">
               <label>{{ t('settings.backup.cronExpression') }}</label>
-              <input v-model="newSchedule.cron_expression" placeholder="0 4 * * *" />
-              <span class="form-hint">{{ t('settings.backup.cronHint') }}</span>
+              <div class="cron-presets">
+                <button
+                  v-for="preset in cronPresets"
+                  :key="preset.value"
+                  class="cron-preset-btn"
+                  :class="{ active: newSchedule.cron_expression === preset.value }"
+                  @click="newSchedule.cron_expression = preset.value"
+                >
+                  {{ preset.label }}
+                </button>
+              </div>
+              <input v-model="newSchedule.cron_expression" class="mono-input" placeholder="0 4 * * *" />
             </div>
             <div class="form-group">
               <label>{{ t('settings.backup.retentionDays') }}</label>
               <input v-model.number="newSchedule.retention_days" type="number" min="1" max="365" />
+            </div>
+            <div class="form-group">
+              <label class="checkbox-label">
+                <input type="checkbox" v-model="newSchedule.include_attachments" />
+                {{ t('settings.backup.includeAttachments') }}
+              </label>
             </div>
           </div>
           <div class="modal-footer">
@@ -806,7 +923,7 @@ function handleClearData() {
     <!-- 添加远端存储对话框 -->
     <Teleport to="body">
       <div v-if="showRemoteDialog" class="modal-overlay" @click.self="showRemoteDialog = false">
-        <div class="modal-dialog">
+        <div class="modal-dialog modal-lg">
           <div class="modal-header">
             <span>{{ t('settings.backup.addRemote') }}</span>
             <button class="modal-close" @click="showRemoteDialog = false">×</button>
@@ -820,9 +937,42 @@ function handleClearData() {
               <label>{{ t('settings.backup.provider') }}</label>
               <select v-model="newRemote.provider">
                 <option v-for="p in remoteProviders" :key="p.value" :value="p.value">
-                  {{ p.icon }} {{ p.label }}
+                  {{ p.label }}
                 </option>
               </select>
+            </div>
+
+            <!-- 动态配置字段 -->
+            <div v-for="field in remoteConfigFields" :key="field.key" class="form-group">
+              <label>{{ field.label }}</label>
+              <select v-if="field.type === 'select'" v-model="newRemote.config[field.key]">
+                <option v-for="opt in field.options" :key="opt.value" :value="opt.value">
+                  {{ opt.label }}
+                </option>
+              </select>
+              <input
+                v-else
+                :type="field.type"
+                v-model="newRemote.config[field.key]"
+                :placeholder="field.placeholder"
+              />
+            </div>
+
+            <!-- 加密选项 -->
+            <div class="form-group">
+              <label class="checkbox-label">
+                <input type="checkbox" v-model="newRemote.encrypted" />
+                {{ t('settings.backup.encryptBackup') }}
+              </label>
+              <span class="form-hint">{{ t('settings.backup.encryptHint') }}</span>
+            </div>
+            <div v-if="newRemote.encrypted" class="form-group">
+              <label>{{ t('settings.backup.encryptionPassword') }}</label>
+              <input
+                type="password"
+                v-model="newRemote.encryption_password"
+                :placeholder="t('settings.backup.encryptionPasswordPlaceholder')"
+              />
             </div>
           </div>
           <div class="modal-footer">
@@ -1924,5 +2074,101 @@ function handleClearData() {
 .remote-delete:hover {
   background: var(--color-error);
   color: white;
+}
+
+.remote-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.remote-test {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  background: var(--color-primary-bg);
+  color: var(--color-primary);
+  border: none;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  min-height: auto;
+}
+
+.remote-test:hover:not(:disabled) {
+  background: var(--color-primary);
+  color: white;
+}
+
+.remote-test:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.remote-status {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.remote-status.success {
+  color: var(--color-success);
+}
+
+.remote-status.error {
+  color: var(--color-error);
+}
+
+.cron-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.cron-preset-btn {
+  padding: 6px 12px;
+  background: var(--color-bg);
+  border: 1.5px solid var(--color-border);
+  border-radius: 8px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.2s;
+  min-height: auto;
+}
+
+.cron-preset-btn:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.cron-preset-btn.active {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: white;
+}
+
+.mono-input {
+  font-family: var(--font-handwrite);
+}
+
+.checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.checkbox-label input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+}
+
+.modal-lg {
+  max-width: 500px;
 }
 </style>
