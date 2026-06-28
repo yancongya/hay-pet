@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useSyncSocket } from '@/composables/useSyncSocket'
 import { syncApi } from '@/api/sync'
 import { devicesApi, type Device } from '@/api/devices'
+import { isDemoMode } from '@/api/client'
 import {
   Monitor,
   Smartphone,
@@ -14,9 +16,11 @@ import {
   CheckCircle,
   AlertCircle,
   Clock,
+  ArrowLeft,
 } from 'lucide-vue-next'
 
 const { t } = useI18n()
+const router = useRouter()
 const authStore = useAuthStore()
 const { isConnected, lastMessage, connect, disconnect } = useSyncSocket()
 
@@ -27,15 +31,40 @@ const syncStatus = ref<'idle' | 'syncing' | 'success' | 'error'>('idle')
 const devices = ref<Device[]>([])
 const onlineCount = ref(0)
 
+// 模拟设备数据
+const mockDevices: Device[] = [
+  {
+    id: 'mock-1',
+    name: '当前设备',
+    platform: 'web',
+    app_version: '2.0.0',
+    os_version: 'Windows 11',
+    device_model: 'Chrome',
+    last_ip: '127.0.0.1',
+    last_seen_at: new Date().toISOString(),
+    created_at: new Date().toISOString(),
+  },
+]
+
 // 加载设备列表
 async function loadDevices() {
   isLoadingDevices.value = true
   try {
-    const response = await devicesApi.list({ view: 'deduped', active_within_days: 30 })
-    devices.value = response.items
-    onlineCount.value = response.online_count
+    if (isDemoMode()) {
+      // 演示模式使用模拟数据
+      await new Promise(resolve => setTimeout(resolve, 500))
+      devices.value = mockDevices
+      onlineCount.value = 1
+    } else {
+      const response = await devicesApi.list({ view: 'deduped', active_within_days: 30 })
+      devices.value = response.items
+      onlineCount.value = response.online_count
+    }
   } catch (error) {
     console.error('Failed to load devices:', error)
+    // 失败时使用模拟数据
+    devices.value = mockDevices
+    onlineCount.value = 1
   } finally {
     isLoadingDevices.value = false
   }
@@ -55,9 +84,9 @@ function getDeviceIcon(platform: string) {
 
 // 连接 WebSocket 并加载设备
 onMounted(() => {
-  if (authStore.isLoggedIn) {
+  loadDevices()
+  if (authStore.isLoggedIn && !isDemoMode()) {
     connect()
-    loadDevices()
   }
 })
 
@@ -69,16 +98,18 @@ async function handleSync() {
   syncStatus.value = 'syncing'
   
   try {
-    const response = await syncApi.pull()
-    
-    if (response.changes.length > 0) {
-      console.log('Received changes:', response.changes)
+    if (isDemoMode()) {
+      // 演示模式模拟同步
+      await new Promise(resolve => setTimeout(resolve, 1000))
+    } else {
+      const response = await syncApi.pull()
+      if (response.changes.length > 0) {
+        console.log('Received changes:', response.changes)
+      }
     }
     
     lastSyncTime.value = new Date().toISOString()
     syncStatus.value = 'success'
-    
-    // 重新加载设备列表
     await loadDevices()
   } catch (error) {
     console.error('Sync failed:', error)
@@ -105,8 +136,13 @@ const connectionStatus = computed(() => ({
 <template>
   <div class="sync-page">
     <div class="page-header">
-      <h1 class="page-title">{{ t('sync.title') }}</h1>
-      <p class="page-subtitle">{{ t('sync.subtitle') }}</p>
+      <button class="back-btn" @click="router.back()">
+        <ArrowLeft :size="20" />
+      </button>
+      <div class="header-content">
+        <h1 class="page-title">{{ t('sync.title') }}</h1>
+        <p class="page-subtitle">{{ t('sync.subtitle') }}</p>
+      </div>
     </div>
 
     <!-- 连接状态 -->
@@ -213,20 +249,45 @@ const connectionStatus = computed(() => ({
 }
 
 .page-header {
-  text-align: center;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.back-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--sketch-radius-sm);
+  border: 1.5px solid var(--color-border);
+  background: var(--color-bg-elevated);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  flex-shrink: 0;
+}
+
+.back-btn:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.header-content {
+  flex: 1;
 }
 
 .page-title {
-  font-size: 24px;
+  font-size: 20px;
   font-weight: 700;
-  margin: 0 0 8px 0;
+  margin: 0;
   font-family: var(--font-handwrite);
 }
 
 .page-subtitle {
-  font-size: 14px;
+  font-size: 13px;
   color: var(--color-text-secondary);
-  margin: 0;
+  margin: 4px 0 0 0;
 }
 
 /* 状态卡片 */

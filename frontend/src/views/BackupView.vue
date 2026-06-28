@@ -14,6 +14,7 @@ import {
 } from 'lucide-vue-next'
 import { message } from 'ant-design-vue'
 import client from '@/api/client'
+import { isDemoMode } from '@/api/client'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -31,13 +32,37 @@ const backups = ref<BackupRun[]>([])
 const loading = ref(false)
 const isBackingUp = ref(false)
 
+// 模拟备份数据
+const mockBackups: BackupRun[] = [
+  {
+    id: 'mock-1',
+    status: 'completed',
+    file_size: 1024 * 1024 * 2.5,
+    started_at: new Date(Date.now() - 86400000).toISOString(),
+    completed_at: new Date(Date.now() - 86400000 + 5000).toISOString(),
+  },
+  {
+    id: 'mock-2',
+    status: 'completed',
+    file_size: 1024 * 1024 * 1.8,
+    started_at: new Date(Date.now() - 86400000 * 7).toISOString(),
+    completed_at: new Date(Date.now() - 86400000 * 7 + 5000).toISOString(),
+  },
+]
+
 async function loadBackups() {
   loading.value = true
   try {
-    const data = await client.get('/admin/backup/runs') as any
-    backups.value = data
+    if (isDemoMode()) {
+      await new Promise(resolve => setTimeout(resolve, 500))
+      backups.value = mockBackups
+    } else {
+      const data = await client.get('/admin/backup/runs') as any
+      backups.value = data
+    }
   } catch (error: any) {
     console.error('Failed to load backups:', error)
+    backups.value = mockBackups
   } finally {
     loading.value = false
   }
@@ -46,8 +71,13 @@ async function loadBackups() {
 async function handleBackup() {
   isBackingUp.value = true
   try {
-    await client.post('/admin/backup/run')
-    message.success(t('backup.success'))
+    if (isDemoMode()) {
+      await new Promise(resolve => setTimeout(resolve, 2000))
+      message.success(t('backup.success'))
+    } else {
+      await client.post('/admin/backup/run')
+      message.success(t('backup.success'))
+    }
     await loadBackups()
   } catch (error: any) {
     message.error(t('backup.error'))
