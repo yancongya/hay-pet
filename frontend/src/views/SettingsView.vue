@@ -146,6 +146,8 @@ function handleLogout() {
 const isBackingUp = ref(false)
 const backupList = ref<any[]>([])
 const loadingBackups = ref(false)
+const schedules = ref<any[]>([])
+const showScheduleDialog = ref(false)
 
 // 模拟备份数据
 const mockBackups = [
@@ -165,18 +167,33 @@ const mockBackups = [
   },
 ]
 
+// 模拟定时备份数据
+const mockSchedules = [
+  {
+    id: 'schedule-1',
+    name: '每日备份',
+    cron_expression: '0 4 * * *',
+    retention_days: 30,
+    is_enabled: true,
+  },
+]
+
 async function loadBackups() {
   loadingBackups.value = true
   try {
     if (isDemoMode()) {
       await new Promise(resolve => setTimeout(resolve, 500))
       backupList.value = mockBackups
+      schedules.value = mockSchedules
     } else {
       const data = await client.get('/admin/backup/runs') as any
       backupList.value = data
+      const scheduleData = await client.get('/admin/backup/schedules') as any
+      schedules.value = scheduleData
     }
   } catch {
     backupList.value = mockBackups
+    schedules.value = mockSchedules
   } finally {
     loadingBackups.value = false
   }
@@ -207,6 +224,20 @@ function formatSize(bytes: number): string {
 
 function formatTime(dateStr: string): string {
   return new Date(dateStr).toLocaleString()
+}
+
+async function handleDeleteSchedule(scheduleId: string) {
+  try {
+    if (isDemoMode()) {
+      schedules.value = schedules.value.filter(s => s.id !== scheduleId)
+    } else {
+      await client.delete(`/admin/backup/schedules/${scheduleId}`)
+      await loadBackups()
+    }
+    message.success(t('settings.backup.scheduleDeleted'))
+  } catch {
+    message.error(t('settings.backup.error'))
+  }
 }
 
 onMounted(() => {
@@ -508,6 +539,7 @@ function handleClearData() {
       </template>
 
       <div class="backup-section">
+        <!-- 创建备份 -->
         <div class="backup-action">
           <div class="backup-info">
             <span class="backup-title">{{ t('settings.backup.createTitle') }}</span>
@@ -524,6 +556,7 @@ function handleClearData() {
           </button>
         </div>
 
+        <!-- 备份记录 -->
         <div class="backup-list">
           <div v-if="loadingBackups" class="backup-loading">
             <RefreshCw :size="16" class="spinning" />
@@ -547,6 +580,32 @@ function handleClearData() {
                 </span>
               </div>
               <span v-if="backup.file_size" class="backup-size">{{ formatSize(backup.file_size) }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 定时备份 -->
+        <div class="backup-schedule">
+          <div class="schedule-header">
+            <span class="schedule-title">{{ t('settings.backup.scheduleTitle') }}</span>
+            <button class="add-schedule-btn" @click="showScheduleDialog = true">
+              <Plus :size="14" />
+              {{ t('settings.backup.addSchedule') }}
+            </button>
+          </div>
+          <div v-if="schedules.length === 0" class="schedule-empty">
+            <Clock :size="20" />
+            <span>{{ t('settings.backup.noSchedules') }}</span>
+          </div>
+          <div v-else class="schedule-list">
+            <div v-for="schedule in schedules" :key="schedule.id" class="schedule-item">
+              <div class="schedule-info">
+                <span class="schedule-name">{{ schedule.name }}</span>
+                <span class="schedule-cron">{{ schedule.cron_expression }}</span>
+              </div>
+              <button class="schedule-delete" @click="handleDeleteSchedule(schedule.id)">
+                <Trash :size="14" />
+              </button>
             </div>
           </div>
         </div>
@@ -1138,6 +1197,108 @@ function handleClearData() {
   font-size: 12px;
   color: var(--color-text-secondary);
   font-family: var(--font-handwrite);
+}
+
+/* 定时备份 */
+.backup-schedule {
+  border-radius: var(--sketch-radius-sm);
+  border: 1.5px solid var(--color-border);
+  overflow: hidden;
+}
+
+.schedule-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  background: var(--color-bg);
+}
+
+.schedule-title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.add-schedule-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  background: var(--color-primary-bg);
+  color: var(--color-primary);
+  border: none;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  min-height: auto;
+}
+
+.add-schedule-btn:hover {
+  background: var(--color-primary);
+  color: white;
+}
+
+.schedule-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+
+.schedule-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.schedule-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--color-border);
+}
+
+.schedule-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.schedule-name {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.schedule-cron {
+  font-size: 11px;
+  color: var(--color-text-secondary);
+  font-family: var(--font-handwrite);
+}
+
+.schedule-delete {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: none;
+  background: var(--color-error-bg);
+  color: var(--color-error);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  min-height: auto;
+}
+
+.schedule-delete:hover {
+  background: var(--color-error);
+  color: white;
 }
 
 /* 宠物列表 */
