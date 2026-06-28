@@ -84,7 +84,7 @@ def test_update_pet(client, auth_headers):
     pet_id = create_response.json()["id"]
 
     # 更新宠物
-    response = client.patch(f"/api/v1/pets/{pet_id}", headers=auth_headers, json={
+    response = client.put(f"/api/v1/pets/{pet_id}", headers=auth_headers, json={
         "name": "大灰灰",
         "species": "african_grey",
     })
