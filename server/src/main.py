@@ -23,6 +23,7 @@ from .api import (
 )
 from .routers import sync, ws, backup, export
 from .mcp.server import app as mcp_app
+from .services.backup.scheduler import backup_scheduler
 
 # Bootstrap: 获取或创建 JWT_SECRET
 jwt_secret = get_or_create_jwt_secret(settings.DATA_DIR)
@@ -38,7 +39,15 @@ try:
 finally:
     db.close()
 
+# 启动备份调度器
+backup_scheduler.start()
+
 app = FastAPI(title="Hay!Pet API", version="2.0.0")
+
+# 关闭时停止调度器
+@app.on_event("shutdown")
+def shutdown_event():
+    backup_scheduler.stop()
 
 # CORS
 app.add_middleware(
