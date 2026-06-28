@@ -8,8 +8,8 @@ import { useAuthStore } from '@/stores/auth'
 import { message, Modal } from 'ant-design-vue'
 import { isDemoMode } from '@/api/client'
 import client from '@/api/client'
+import SettingsPageLayout from '@/components/layout/SettingsPageLayout.vue'
 import {
-  ArrowLeft,
   Download,
   Upload,
   Trash,
@@ -460,21 +460,11 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="data-management">
-    <!-- 顶部导航 -->
-    <div class="page-nav">
-      <button class="back-btn" @click="router.push('/settings')">
-        <ArrowLeft :size="18" />
-        <span>{{ t('nav.settings') }}</span>
-      </button>
-    </div>
-
-    <!-- 页面标题 -->
-    <div class="page-header">
-      <h1 class="page-title">{{ t('settings.section.data') }}</h1>
-      <p class="page-desc">{{ t('settings.data.description') }}</p>
-    </div>
-
+  <SettingsPageLayout
+    :title="t('settings.section.data')"
+    :description="t('settings.data.description')"
+    :icon="HardDrive"
+  >
     <!-- 数据导出导入 -->
     <div class="section-card">
       <div class="section-title">
@@ -777,27 +767,12 @@ onMounted(() => {
         </div>
       </Transition>
     </Teleport>
-  </div>
+  </SettingsPageLayout>
 </template>
 
 <style scoped>
-.data-management {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  padding: 24px;
-  max-width: 800px;
-  margin: 0 auto;
-}
-
-/* 导航 */
-.page-nav {
-  display: flex;
-  align-items: center;
-}
-
-.back-btn {
-  display: flex;
+/* 区块卡片 */
+.section-card {
   align-items: center;
   gap: 8px;
   padding: 8px 16px;

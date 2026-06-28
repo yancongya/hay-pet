@@ -9,7 +9,7 @@ import { useRouter } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'
 import {
   LogOut, Plus, Trash2, Mars, Venus, ChevronRight,
-  Download, Upload, Trash,
+  Download, Upload, Trash, Bot,
   CheckCircle, XCircle, Edit3, Key, Monitor,
   Users, Lock, HardDrive, RefreshCw, Clock, Cloud,
   Zap,
@@ -81,6 +81,29 @@ function getAge(birthDate?: string) {
   if (years > 0) return `${years}${t('common.unit.years')}${months > 0 ? months + t('common.unit.months') : ''}`
   if (months > 0) return `${months}${t('common.unit.months')}`
   return null
+}
+
+// 拖拽排序
+const dragIndex = ref(-1)
+const dragOverIndex = ref(-1)
+
+function dragStart(index: number, event: DragEvent) {
+  dragIndex.value = index
+  if (event.dataTransfer) {
+    event.dataTransfer.effectAllowed = 'move'
+  }
+}
+
+function dragOver(index: number) {
+  dragOverIndex.value = index
+}
+
+function dragDrop(index: number) {
+  if (dragIndex.value >= 0 && dragIndex.value !== index) {
+    petStore.reorderPets(dragIndex.value, index)
+  }
+  dragIndex.value = -1
+  dragOverIndex.value = -1
 }
 
 function getPetTypeLabel(type: string): string {
@@ -677,11 +700,16 @@ function handleClearData() {
 
       <div class="pet-list">
         <div
-          v-for="pet in petStore.pets"
+          v-for="(pet, index) in petStore.pets"
           :key="pet.id"
           class="pet-item al-icon-wrapper"
-          :class="{ active: pet.id === petStore.activePetId }"
+          :class="{ active: pet.id === petStore.activePetId, 'drag-over': dragOverIndex === index }"
+          draggable="true"
           @click="handlePetClick(pet.id)"
+          @dragstart="dragStart(index, $event)"
+          @dragover.prevent="dragOver(index)"
+          @dragleave="dragOverIndex = -1"
+          @drop.prevent="dragDrop(index)"
         >
           <div class="pet-avatar">
             <PetAvatar :pet="pet" :size="48" />
@@ -1401,10 +1429,22 @@ function handleClearData() {
   border-color: var(--color-primary);
 }
 
+.pet-item.drag-over {
+  border-top: 2px solid var(--color-primary);
+}
+
+.pet-item[draggable="true"] {
+  cursor: grab;
+}
+
+.pet-item[draggable="true"]:active {
+  cursor: grabbing;
+}
+
 .pet-avatar {
   width: 48px;
   height: 48px;
-  border-radius: 12px;
+  border-radius: 50%;
   background: var(--color-primary-bg);
   display: flex;
   align-items: center;
