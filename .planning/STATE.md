@@ -2,9 +2,43 @@
 
 ## 当前阶段
 
-**Phase 11: 同步与备份** - ✅ 已完成
+**Phase 20: Flutter 移动端 (对齐 BeeCount)** — 🔄 进行中
 
-下一步: Phase 20 (Flutter 移动端)
+下一步: Phase 20.1 (项目脚手架 + 导航)
+
+### 路线决策
+- **选定路线:** 路线 B — 独立 Flutter 原生 App
+- **对齐目标:** BeeCount Flutter (reference/BeeCount/)
+- **共享层:** 同一 FastAPI 后端 API
+- **技术栈:** Flutter + Riverpod + Drift (SQLite) + fl_chart
+
+### 已注册 Skills
+- haypet-dev, haypet-mobile, haypet-flutter (NEW), haypet-design, haypet-check, beecount-align
+
+### Phase 20 进度
+| Sub-phase | 内容 | 状态 |
+|-----------|------|------|
+| 20.1 | 项目脚手架 + 导航 | ✅ 已完成 |
+| 20.2 | 宠物档案 | ⏳ 待执行 |
+| 20.3 | 体重追踪 | ⏳ 待执行 |
+| 20.4 | 花费追踪 | ⏳ 待执行 |
+| 20.5 | 事件系统 + 打卡 | ⏳ 待执行 |
+| 20.6 | 相册 | ⏳ 待执行 |
+| 20.7 | 洞察 + 分享 | ⏳ 待执行 |
+| 20.8 | 设置 + 同步 | ⏳ 待执行 |
+| 20.9 | 认证 + 发布 | ⏳ 待执行 |
+
+#### 20.1 已完成内容
+- [x] 创建 Flutter 项目结构 (`flutter/`)
+- [x] 创建 `pubspec.yaml` 配置（依赖：flutter_riverpod, go_router, http, fl_chart, lucide_icons）
+- [x] 创建核心文件：
+  - `lib/main.dart` — 入口
+  - `lib/app.dart` — App 配置
+  - `lib/theme/theme.dart` — 主题配置（亮色/暗色）
+- [x] 创建 API 客户端 (`lib/api/client.dart`)
+- [x] 创建数据模型 (`lib/models/pet.dart`)
+- [x] 创建主屏幕 (`lib/screens/home/home_screen.dart`)
+- [x] 创建 README.md
 
 ## 路线图
 
