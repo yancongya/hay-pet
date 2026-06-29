@@ -117,6 +117,14 @@ export const usePetStore = defineStore('pet', () => {
     }
   }
 
+  function reorderPets(fromIndex: number, toIndex: number) {
+    const list = [...pets.value]
+    const [moved] = list.splice(fromIndex, 1)
+    list.splice(toIndex, 0, moved)
+    pets.value = list
+    localStorage.setItem('pets', JSON.stringify(list))
+  }
+
   return {
     pets,
     activePetId,
@@ -129,5 +137,6 @@ export const usePetStore = defineStore('pet', () => {
     addPet,
     updatePet,
     deletePet,
+    reorderPets,
   }
 })

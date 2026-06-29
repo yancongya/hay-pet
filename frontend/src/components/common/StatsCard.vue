@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { type Component } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowUp, ArrowDown } from 'lucide-vue-next'
@@ -60,25 +60,25 @@ function handleClick() {
   gap: 10px;
   padding: 14px 12px;
   background: linear-gradient(135deg, var(--color-bg-elevated) 0%, var(--color-bg-warm) 100%);
-  border-radius: var(--sketch-radius, 14px 10px 16px 12px);
-  border: 2px solid var(--color-border, #f0ebe3);
+  border-radius: var(--sketch-radius);
+  border: 2px solid var(--color-border);
   overflow: hidden;
-  transition: all var(--duration-normal, 0.3s) var(--ease-bounce, cubic-bezier(0.68, -0.55, 0.265, 1.55));
+  transition: all var(--duration-normal) var(--ease-bounce);
   cursor: pointer;
-  box-shadow: var(--sketch-shadow, 2px 2px 0 rgba(255, 140, 66, 0.12));
-  font-family: var(--font-handwrite, 'ZCOOL KuaiLe', cursive);
+  box-shadow: var(--sketch-shadow);
+  font-family: var(--font-handwrite);
   min-width: 0;
 }
 
 .stats-card:hover {
   border-color: var(--card-color);
   transform: translateY(-2px);
-  box-shadow: var(--sketch-shadow-lg, 2px 3px 0 rgba(255, 140, 66, 0.18));
+  box-shadow: var(--sketch-shadow);
 }
 
 .stats-card:active {
   transform: translateY(-1px);
-  box-shadow: var(--sketch-shadow, 2px 2px 0 rgba(255, 140, 66, 0.12));
+  box-shadow: var(--sketch-shadow);
 }
 
 .stats-icon {
@@ -107,7 +107,7 @@ function handleClick() {
 .stats-value {
   font-size: 20px;
   font-weight: 800;
-  color: var(--color-text, #2d3436);
+  color: var(--color-text$1);
   line-height: 1.1;
   white-space: nowrap;
   overflow: hidden;
@@ -117,7 +117,7 @@ function handleClick() {
 .stats-label {
   font-size: 12px;
   font-weight: 600;
-  color: var(--color-text-tertiary, #b2bec3);
+  color: var(--color-text$1);
   white-space: nowrap;
 }
 
@@ -136,13 +136,13 @@ function handleClick() {
 }
 
 .stats-change.up {
-  color: var(--color-error, #ff6b6b);
-  background: var(--color-error-bg, #fff0f0);
+  color: var(--color-error$1);
+  background: var(--color-error$1);
 }
 
 .stats-change.down {
-  color: var(--color-success, #7ec8a0);
-  background: var(--color-success-bg, #f0faf4);
+  color: var(--color-success$1);
+  background: var(--color-success$1);
 }
 
 .card-decoration {

@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, computed, watch, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Camera, X, Move, ZoomIn, Image as ImageIcon, User } from 'lucide-vue-next'
@@ -276,8 +276,8 @@ onUnmounted(() => stopDrag())
   border-radius: 50%;
   overflow: hidden;
   cursor: pointer;
-  border: 3px solid var(--color-primary, #ff8c42);
-  background: var(--color-bg-elevated, #fff);
+  border: 3px solid var(--color-primary);
+  background: var(--color-bg-elevated);
   position: relative;
 }
 
@@ -298,8 +298,8 @@ onUnmounted(() => stopDrag())
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--color-text-tertiary, #b2bec3);
-  background: var(--color-bg-warm, #fff8f0);
+  color: var(--color-text-tertiary);
+  background: var(--color-bg-warm);
 }
 
 .avatar-hover {
@@ -358,7 +358,7 @@ onUnmounted(() => stopDrag())
 
 /* 裁剪面板 */
 :deep(.ant-modal-content) {
-  border: 2px solid var(--color-border, #f0ebe3) !important;
+  border: 2px solid var(--color-border) !important;
 }
 
 .crop-panel {
@@ -379,7 +379,7 @@ onUnmounted(() => stopDrag())
   overflow: hidden;
   position: relative;
   background: var(--color-bg);
-  border: 2px solid var(--color-border, #f0ebe3);
+  border: 2px solid var(--color-border);
 }
 
 .crop-preview.is-cover {
@@ -409,7 +409,7 @@ onUnmounted(() => stopDrag())
 .crop-hint {
   text-align: center;
   font-size: 12px;
-  color: var(--color-text-tertiary, #b2bec3);
+  color: var(--color-text-tertiary);
   margin: -8px 0 0;
 }
 
@@ -451,6 +451,6 @@ onUnmounted(() => stopDrag())
   justify-content: flex-end;
   gap: 8px;
   padding-top: 8px;
-  border-top: 1px solid var(--color-border, #f0ebe3);
+  border-top: 1px solid var(--color-border);
 }
 </style>

@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { usePetStore } from '@/stores/pet'
 import { useEventsStore } from '@/stores/events'
@@ -113,7 +113,8 @@ const petTypes = [
 function getSpeciesLabel(type: string, species: string): string {
   if (!species) return t('profile.value.notFilled')
   if (type === 'parrot') {
-    const key = `parrot.breed.${species}`
+    const camelKey = species.replace(/_([a-z])/g, (_: string, c: string) => c.toUpperCase())
+    const key = `parrot.breed.${camelKey}`
     const translated = t(key)
     return translated !== key ? translated : species
   }
@@ -746,7 +747,7 @@ async function saveHealthField(_field: string) {
 .cover-settings-label {
   font-size: 12px;
   font-weight: 600;
-  color: var(--color-text-secondary, #636e72);
+  color: var(--color-text-secondary);
 }
 
 .cover-setting-row {
@@ -758,7 +759,7 @@ async function saveHealthField(_field: string) {
 .cover-setting-label {
   font-size: 12px;
   font-weight: 600;
-  color: var(--color-text-secondary, #636e72);
+  color: var(--color-text-secondary);
   width: 40px;
   flex-shrink: 0;
 }
@@ -790,7 +791,7 @@ async function saveHealthField(_field: string) {
 
 /* 信息网格 */
 .section-card {
-  border-radius: var(--radius-md);
+  border-radius: var(--sketch-radius);
 }
 
 .card-title {
@@ -848,8 +849,8 @@ async function saveHealthField(_field: string) {
 }
 
 .info-value-row:hover {
-  background: var(--color-primary-bg, #fff5eb);
-  border-color: var(--color-border, #f0ebe3);
+  background: var(--color-primary-bg);
+  border-color: var(--color-border);
 }
 
 .edit-dot {
@@ -891,12 +892,12 @@ async function saveHealthField(_field: string) {
 }
 
 .inline-btn.save {
-  color: var(--color-success, #10b981);
-  border-color: var(--color-success, #10b981);
+  color: var(--color-success);
+  border-color: var(--color-success);
 }
 
 .inline-btn.save:hover {
-  background: var(--color-success-bg, #f0faf4);
+  background: var(--color-success-bg);
 }
 
 .inline-btn.cancel {
@@ -960,15 +961,15 @@ async function saveHealthField(_field: string) {
 }
 
 .tag-add {
-  color: var(--color-text-tertiary, #b2bec3);
-  background: var(--color-bg-warm, #fff8f0);
-  border: 1.5px solid var(--color-border, #f0ebe3);
+  color: var(--color-text-tertiary);
+  background: var(--color-bg-warm);
+  border: 1.5px solid var(--color-border);
 }
 
 .tag-add:hover {
-  color: var(--color-primary, #ff8c42);
-  border-color: var(--color-primary, #ff8c42);
-  background: var(--color-primary-bg, #fff5eb);
+  color: var(--color-primary);
+  border-color: var(--color-primary);
+  background: var(--color-primary-bg);
   box-shadow: none;
 }
 

@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
@@ -53,13 +53,13 @@ withDefaults(defineProps<Props>(), {
   animation: float 3s ease-in-out infinite;
   padding: 20px;
   border-radius: var(--sketch-radius, 14px 10px 16px 12px);
-  border: 2px solid var(--color-border, #f0ebe3);
-  background: var(--color-primary-bg, #fff5eb);
+  border: 2px solid var(--color-border);
+  background: var(--color-primary-bg);
   box-shadow: var(--sketch-shadow, 2px 2px 0 rgba(255, 140, 66, 0.12));
 }
 
 .empty-icon {
-  color: var(--color-primary, #ff8c42);
+  color: var(--color-primary);
 }
 
 @keyframes float {
@@ -70,7 +70,7 @@ withDefaults(defineProps<Props>(), {
 .empty-text {
   font-size: 16px;
   font-weight: 600;
-  color: var(--color-text-secondary, #636e72);
+  color: var(--color-text-secondary);
   margin: 0;
   text-align: center;
 }

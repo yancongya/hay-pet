@@ -199,6 +199,13 @@ export const MOCK_EVENTS: Record<string, Array<{
   notes?: string
   images?: string[]
   event_category?: string
+  recurrence_type?: string
+  recurrence_interval?: number
+  total_checkins?: number
+  missed_count?: number
+  streak?: number
+  next_due_date?: string
+  last_checkin_date?: string
 }>> = {
   'pet-001': [
     { id: 'ev1', record_type: 'checkup', description: '年度体检', date: '2026-06-15T10:00:00', notes: '一切正常' },
@@ -207,6 +214,12 @@ export const MOCK_EVENTS: Record<string, Array<{
     { id: 'ev4', record_type: 'deworming', description: '驱虫', date: '2026-05-28T10:00:00' },
     { id: 'ev5', record_type: 'nail_trimming', description: '修甲', date: '2026-05-20T14:00:00' },
     { id: 'ev6', record_type: 'profile_change', description: '档案修改', date: '2026-05-15T10:00:00', notes: '修改了备注' },
+    // 打卡任务
+    { id: 'ct1', record_type: 'bathing', description: '每周洗澡', date: '2026-04-01T00:00:00', event_category: 'checkin_task', recurrence_type: 'weekly', recurrence_interval: 1, total_checkins: 12, missed_count: 1, streak: 5, next_due_date: '2026-06-28', last_checkin_date: '2026-06-25' },
+    { id: 'ct2', record_type: 'nail_trimming', description: '每月修甲', date: '2026-03-01T00:00:00', event_category: 'checkin_task', recurrence_type: 'monthly', recurrence_interval: 1, total_checkins: 3, missed_count: 0, streak: 3, next_due_date: '2026-07-01', last_checkin_date: '2026-06-01' },
+    // 打卡记录
+    { id: 'cr1', record_type: 'bathing', description: '每周洗澡 - 第12次打卡', date: '2026-06-25T18:30:00', event_category: 'checkin_record', parent_task_id: 'ct1', checkin_date: '2026-06-25' },
+    { id: 'cr2', record_type: 'bathing', description: '每周洗澡 - 第11次打卡', date: '2026-06-18T19:00:00', event_category: 'checkin_record', parent_task_id: 'ct1', checkin_date: '2026-06-18' },
   ],
   'pet-002': [
     { id: 'ev7', record_type: 'checkup', description: '年度体检', date: '2026-06-15T10:00:00', notes: '健康状况良好' },

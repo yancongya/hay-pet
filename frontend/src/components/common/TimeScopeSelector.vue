@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight, CalendarClock } from 'lucide-vue-next'
 
 const { t } = useI18n()
 
-export type TimeScope = 'month' | 'year' | 'all'
+export type TimeScope = 'month' | 'quarter' | 'year' | 'all'
 
 const props = defineProps<{
   scope: TimeScope
@@ -22,6 +22,7 @@ const emit = defineEmits<{
 
 const scopeOptions: { key: TimeScope; labelKey: string }[] = [
   { key: 'month', labelKey: 'insights.scope.month' },
+  { key: 'quarter', labelKey: 'insights.scope.quarter' },
   { key: 'year', labelKey: 'insights.scope.year' },
   { key: 'all', labelKey: 'insights.scope.all' },
 ]
@@ -29,6 +30,10 @@ const scopeOptions: { key: TimeScope; labelKey: string }[] = [
 const periodLabel = computed(() => {
   if (props.scope === 'month') {
     return t('insights.period.yearMonth', { year: props.year, month: props.month })
+  }
+  if (props.scope === 'quarter') {
+    const q = Math.ceil(props.month / 3)
+    return t('insights.period.quarter', { year: props.year, quarter: q })
   }
   if (props.scope === 'year') {
     return t('insights.period.year', { year: props.year })
@@ -39,15 +44,21 @@ const periodLabel = computed(() => {
 function handlePrev() {
   if (props.scope === 'all') return
   if (props.scope === 'month') {
-    // 上个月
     if (props.month === 1) {
       emit('update:year', props.year - 1)
       emit('update:month', 12)
     } else {
       emit('update:month', props.month - 1)
     }
+  } else if (props.scope === 'quarter') {
+    const q = Math.ceil(props.month / 3)
+    if (q === 1) {
+      emit('update:year', props.year - 1)
+      emit('update:month', 10)
+    } else {
+      emit('update:month', (q - 2) * 3 + 1)
+    }
   } else {
-    // 上一年
     emit('update:year', props.year - 1)
   }
 }
@@ -55,15 +66,21 @@ function handlePrev() {
 function handleNext() {
   if (props.scope === 'all') return
   if (props.scope === 'month') {
-    // 下个月
     if (props.month === 12) {
       emit('update:year', props.year + 1)
       emit('update:month', 1)
     } else {
       emit('update:month', props.month + 1)
     }
+  } else if (props.scope === 'quarter') {
+    const q = Math.ceil(props.month / 3)
+    if (q === 4) {
+      emit('update:year', props.year + 1)
+      emit('update:month', 1)
+    } else {
+      emit('update:month', q * 3 + 1)
+    }
   } else {
-    // 下一年
     emit('update:year', props.year + 1)
   }
 }

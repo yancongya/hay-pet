@@ -773,46 +773,8 @@ onMounted(() => {
 <style scoped>
 /* 区块卡片 */
 .section-card {
-  align-items: center;
-  gap: 8px;
-  padding: 8px 16px;
   background: var(--color-bg-elevated);
   border: 1.5px solid var(--color-border);
-  border-radius: var(--sketch-radius-sm);
-  color: var(--color-text);
-  font-size: 14px;
-  cursor: pointer;
-  transition: all 0.2s;
-  min-height: auto;
-}
-
-.back-btn:hover {
-  border-color: var(--color-primary);
-  color: var(--color-primary);
-}
-
-/* 页面标题 */
-.page-header {
-  text-align: center;
-}
-
-.page-title {
-  font-size: 24px;
-  font-weight: 700;
-  margin: 0;
-  font-family: var(--font-handwrite);
-}
-
-.page-desc {
-  font-size: 14px;
-  color: var(--color-text-secondary);
-  margin: 8px 0 0 0;
-}
-
-/* 区块卡片 */
-.section-card {
-  background: var(--color-bg-elevated);
-  border: 2px solid var(--color-border);
   border-radius: var(--sketch-radius);
   padding: 20px;
   display: flex;
@@ -829,11 +791,11 @@ onMounted(() => {
   color: var(--color-text);
 }
 
-/* 数据操作 */
+/* 数据操作行 */
 .data-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
 }
 
 .data-action-item {
@@ -841,7 +803,7 @@ onMounted(() => {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 12px 16px;
+  padding: 14px 16px;
   border-radius: var(--sketch-radius-sm);
   border: 1.5px solid var(--color-border);
   background: var(--color-bg);
@@ -861,6 +823,7 @@ onMounted(() => {
 .data-action-title {
   font-size: 14px;
   font-weight: 600;
+  color: var(--color-text);
 }
 
 .data-action-desc {
@@ -882,6 +845,7 @@ onMounted(() => {
   cursor: pointer;
   transition: all 0.2s;
   min-height: auto;
+  white-space: nowrap;
 }
 
 .btn-action:hover {
@@ -896,13 +860,13 @@ onMounted(() => {
   background: var(--color-error-hover);
 }
 
-/* 备份 */
+/* 创建备份行 */
 .backup-action {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 12px 16px;
+  padding: 14px 16px;
   border-radius: var(--sketch-radius-sm);
   border: 1.5px solid var(--color-border);
   background: var(--color-bg);
@@ -917,6 +881,7 @@ onMounted(() => {
 .backup-title {
   font-size: 14px;
   font-weight: 600;
+  color: var(--color-text);
 }
 
 .backup-desc {
@@ -938,6 +903,7 @@ onMounted(() => {
   cursor: pointer;
   transition: all 0.2s;
   min-height: auto;
+  white-space: nowrap;
 }
 
 .btn-backup:hover:not(:disabled) {
@@ -958,9 +924,10 @@ onMounted(() => {
   to { transform: rotate(360deg); }
 }
 
+/* 备份记录列表 */
 .backup-list {
-  border-radius: var(--sketch-radius-sm);
   border: 1.5px solid var(--color-border);
+  border-radius: var(--sketch-radius-sm);
   overflow: hidden;
 }
 
@@ -1023,6 +990,7 @@ onMounted(() => {
 .backup-status {
   font-size: 13px;
   font-weight: 600;
+  color: var(--color-text);
 }
 
 .backup-time {
@@ -1039,10 +1007,10 @@ onMounted(() => {
   font-family: var(--font-handwrite);
 }
 
-/* 子区块 */
+/* 子区块（定时备份 / 远端存储） */
 .sub-section {
-  border-radius: var(--sketch-radius-sm);
   border: 1.5px solid var(--color-border);
+  border-radius: var(--sketch-radius-sm);
   overflow: hidden;
 }
 
@@ -1052,11 +1020,13 @@ onMounted(() => {
   justify-content: space-between;
   padding: 12px 16px;
   background: var(--color-bg);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .sub-section-title {
   font-size: 13px;
   font-weight: 600;
+  color: var(--color-text);
 }
 
 .btn-add {
@@ -1100,7 +1070,11 @@ onMounted(() => {
   align-items: center;
   gap: 12px;
   padding: 12px 16px;
-  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.list-item:last-child {
+  border-bottom: none;
 }
 
 .item-icon {
@@ -1120,11 +1094,13 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
 }
 
 .item-name {
   font-size: 13px;
   font-weight: 600;
+  color: var(--color-text);
 }
 
 .item-meta {
@@ -1152,13 +1128,14 @@ onMounted(() => {
 .item-actions {
   display: flex;
   gap: 6px;
+  flex-shrink: 0;
 }
 
 .btn-icon {
   width: 32px;
   height: 32px;
   border-radius: 8px;
-  border: none;
+  border: 1.5px solid var(--color-border);
   background: var(--color-bg);
   color: var(--color-text-secondary);
   display: flex;
@@ -1171,11 +1148,13 @@ onMounted(() => {
 
 .btn-icon:hover {
   background: var(--color-primary-bg);
+  border-color: var(--color-primary);
   color: var(--color-primary);
 }
 
 .btn-icon.danger:hover {
   background: var(--color-error-bg);
+  border-color: var(--color-error);
   color: var(--color-error);
 }
 
@@ -1201,7 +1180,7 @@ onMounted(() => {
   max-width: 400px;
   background: var(--color-bg-elevated);
   border-radius: var(--sketch-radius);
-  border: 2px solid var(--color-border);
+  border: 1.5px solid var(--color-border);
   box-shadow: var(--sketch-shadow-lg);
 }
 
@@ -1217,16 +1196,17 @@ onMounted(() => {
   border-bottom: 1px solid var(--color-border);
 }
 
-.modal-header span {
+.modal-header > span {
   font-size: 16px;
   font-weight: 700;
+  color: var(--color-text);
 }
 
 .modal-close {
   width: 32px;
   height: 32px;
   border-radius: 8px;
-  border: none;
+  border: 1.5px solid transparent;
   background: none;
   color: var(--color-text-secondary);
   cursor: pointer;
@@ -1240,6 +1220,7 @@ onMounted(() => {
 .modal-close:hover {
   background: var(--color-bg-secondary);
   color: var(--color-text);
+  border-color: var(--color-border);
 }
 
 .modal-body {
@@ -1261,10 +1242,15 @@ onMounted(() => {
   margin-bottom: 16px;
 }
 
+.form-group:last-child {
+  margin-bottom: 0;
+}
+
 .form-label {
   display: block;
   font-size: 13px;
   font-weight: 600;
+  color: var(--color-text-secondary);
   margin-bottom: 6px;
 }
 
@@ -1284,6 +1270,7 @@ onMounted(() => {
 .form-select:focus {
   outline: none;
   border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-primary-bg);
 }
 
 .form-input:disabled,
@@ -1302,6 +1289,7 @@ onMounted(() => {
   gap: 8px;
   cursor: pointer;
   font-size: 14px;
+  color: var(--color-text);
 }
 
 .form-checkbox input[type="checkbox"] {
@@ -1322,6 +1310,7 @@ onMounted(() => {
   border: 1.5px solid var(--color-border);
   border-radius: 8px;
   font-size: 12px;
+  color: var(--color-text-secondary);
   cursor: pointer;
   transition: all 0.2s;
   min-height: auto;
@@ -1348,6 +1337,11 @@ onMounted(() => {
   cursor: pointer;
   transition: all 0.2s;
   margin-bottom: 8px;
+  color: var(--color-text);
+}
+
+.pet-select-item:last-child {
+  margin-bottom: 0;
 }
 
 .pet-select-item:hover {
@@ -1367,6 +1361,7 @@ onMounted(() => {
 .pet-select-name {
   font-size: 14px;
   font-weight: 600;
+  color: var(--color-text);
 }
 
 .btn-cancel {
@@ -1374,7 +1369,7 @@ onMounted(() => {
   background: var(--color-bg);
   border: 1.5px solid var(--color-border);
   border-radius: var(--sketch-radius-sm);
-  color: var(--color-text);
+  color: var(--color-text-secondary);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
@@ -1412,7 +1407,7 @@ onMounted(() => {
   background: var(--color-bg);
   border: 1.5px solid var(--color-border);
   border-radius: var(--sketch-radius-sm);
-  color: var(--color-text);
+  color: var(--color-text-secondary);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
@@ -1442,10 +1437,6 @@ onMounted(() => {
 }
 
 @media (max-width: 768px) {
-  .data-management {
-    padding: 16px;
-  }
-
   .data-action-item {
     flex-direction: column;
     align-items: flex-start;
@@ -1475,6 +1466,12 @@ onMounted(() => {
   .item-actions {
     width: 100%;
     justify-content: flex-end;
+  }
+
+  .sub-section-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
   }
 }
 </style>

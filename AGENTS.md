@@ -134,6 +134,7 @@ Hay!Pet 使用 honeycomb 风格的 skills 系统，skills 位于 `skills/` 目�
 | `haypet-design` | 设计系统规范 | "设计规范", "样式统一", "动画效果", "悬停效果" |
 | `beecount-align` | 强制对齐 BeeCount | "参考 BeeCount", "对齐实现", "复刻功能" |
 | `haypet-check` | 自动化检查 | "检查项目", "运行检查", "验证代码" |
+| `haypet-flutter` | Flutter 移动端开发 | "Flutter 移动端", "开发 App", "对齐 BeeCount Flutter" |
 
 ### Skill Structure
 

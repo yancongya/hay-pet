@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Scale, DollarSign, ClipboardList, ChevronLeft, ChevronRight, TrendingUp, TrendingDown, CalendarCheck, Clock, CheckCircle, XCircle, Receipt, Tags, PawPrint, Share2 } from 'lucide-vue-next'
+import { Scale, DollarSign, ClipboardList, TrendingUp, TrendingDown, CalendarCheck, Clock, CheckCircle, XCircle, Receipt, Tags, PawPrint, Share2 } from 'lucide-vue-next'
 import { useWeightStore } from '@/stores/weight'
 import { useExpensesStore } from '@/stores/expenses'
 import { useEventsStore } from '@/stores/events'
@@ -27,6 +27,7 @@ import WeightYearCurve from '@/components/insights/WeightYearCurve.vue'
 import ExpenseTrendCard from '@/components/insights/ExpenseTrendCard.vue'
 import EventTrendCard from '@/components/insights/EventTrendCard.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
+import TimeScopeSelector from '@/components/common/TimeScopeSelector.vue'
 import ShareDialog from '@/components/share/ShareDialog.vue'
 
 const { t } = useI18n()
@@ -97,8 +98,9 @@ const shareStats = computed(() => {
 
 // === Filters ===
 const selectedType = ref<'weight' | 'expense' | 'event'>('weight')
-const timeScope = ref<'month' | 'year' | 'all'>('month')
+const timeScope = ref<'month' | 'quarter' | 'year' | 'all'>('month')
 const currentYear = ref(new Date().getFullYear())
+const currentMonth = ref(new Date().getMonth() + 1)
 
 const typeTabs = computed(() => [
   { key: 'weight' as const, label: t('insights.tab.weight'), icon: Scale },
@@ -106,25 +108,22 @@ const typeTabs = computed(() => [
   { key: 'event' as const, label: t('insights.tab.event'), icon: ClipboardList },
 ])
 
-function prevPeriod() {
-  if (timeScope.value !== 'all') currentYear.value--
-}
-function nextPeriod() {
-  if (timeScope.value !== 'all') currentYear.value++
-}
-function goToCurrent() { currentYear.value = new Date().getFullYear() }
-
-const periodLabel = computed(() => {
+function goToLatest() {
   const now = new Date()
-  if (timeScope.value === 'month') return t('insights.period.yearMonth', { year: now.getFullYear(), month: now.getMonth() + 1 })
-  if (timeScope.value === 'year') return t('insights.period.year', { year: currentYear.value })
-  return t('insights.period.allTime')
-})
+  currentYear.value = now.getFullYear()
+  currentMonth.value = now.getMonth() + 1
+  timeScope.value = 'month'
+}
 
 // === Date range ===
 const dateRange = computed(() => {
   const now = new Date()
   if (timeScope.value === 'month') return { start: new Date(now.getFullYear(), now.getMonth(), 1), end: new Date(now.getFullYear(), now.getMonth() + 1, 1) }
+  if (timeScope.value === 'quarter') {
+    const q = Math.ceil(currentMonth.value / 3)
+    const startMonth = (q - 1) * 3
+    return { start: new Date(currentYear.value, startMonth, 1), end: new Date(currentYear.value, startMonth + 3, 1) }
+  }
   if (timeScope.value === 'year') return { start: new Date(currentYear.value, 0, 1), end: new Date(currentYear.value + 1, 0, 1) }
   return { start: new Date(2020, 0, 1), end: now }
 })
@@ -435,14 +434,15 @@ const yearHeatmapData = computed(() => {
         </button>
       </div>
       <div class="scope-nav">
-        <button class="scope-arrow" @click="prevPeriod"><ChevronLeft :size="14" /></button>
-        <span class="scope-label">{{ periodLabel }}</span>
-        <button class="scope-arrow" @click="nextPeriod"><ChevronRight :size="14" /></button>
-        <div class="scope-tabs">
-          <button class="st" :class="{ active: timeScope === 'month' }" @click="timeScope = 'month'">{{ t('insights.scope.month') }}</button>
-          <button class="st" :class="{ active: timeScope === 'year' }" @click="timeScope = 'year'">{{ t('insights.scope.year') }}</button>
-          <button class="st" :class="{ active: timeScope === 'all' }" @click="timeScope = 'all'; goToCurrent()">{{ t('insights.scope.all') }}</button>
-        </div>
+        <TimeScopeSelector
+          :scope="timeScope"
+          :year="currentYear"
+          :month="currentMonth"
+          @update:scope="timeScope = $event"
+          @update:year="currentYear = $event"
+          @update:month="currentMonth = $event"
+          @go-to-latest="goToLatest"
+        />
         <button class="share-btn-inline" @click="showShareDialog = true" :title="t('share.generatePoster')">
           <Share2 :size="16" />
         </button>
@@ -622,7 +622,7 @@ const yearHeatmapData = computed(() => {
             <div v-for="(r, i) in eventRanking" :key="r.name" class="rank-item">
               <span class="rank-idx" :class="{ top: i < 3 }">{{ i + 1 }}</span>
               <span class="rank-name">{{ r.name }}</span>
-              <div class="rank-bar-bg"><div class="rank-bar" :style="{ width: (filteredEvents.length > 0 ? r.count / filteredEvents.length * 100 : 0) + '%', background: '#3b82f6' }" /></div>
+              <div class="rank-bar-bg"><div class="rank-bar" :style="{ width: (filteredEvents.length > 0 ? r.count / filteredEvents.length * 100 : 0) + '%', background: 'var(--color-category-event)' }" /></div>
               <span class="rank-val">{{ r.count }}{{ t('common.unit.times') }}</span>
               <span class="rank-pct">{{ filteredEvents.length > 0 ? (r.count / filteredEvents.length * 100).toFixed(1) : 0 }}%</span>
             </div>
@@ -771,52 +771,6 @@ const yearHeatmapData = computed(() => {
   align-items: center;
   gap: 8px;
   justify-content: center;
-}
-.scope-arrow {
-  width: 30px;
-  height: 30px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 10px;
-  border: 1.5px solid var(--color-border);
-  background: var(--color-bg);
-  color: var(--color-text-secondary);
-  cursor: pointer;
-  transition: all 0.15s;
-}
-.scope-arrow:hover { border-color: var(--color-primary); color: var(--color-primary); }
-.scope-label {
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--color-text);
-  min-width: 90px;
-  text-align: center;
-  font-family: var(--font-handwrite);
-}
-.scope-tabs {
-  display: flex;
-  gap: 2px;
-  padding: 3px;
-  background: var(--color-bg);
-  border-radius: 10px;
-  border: 1.5px solid var(--color-border);
-}
-.st {
-  padding: 4px 12px;
-  border-radius: 8px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--color-text-secondary);
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  transition: all 0.15s;
-  font-family: var(--font-handwrite);
-}
-.st.active {
-  background: var(--color-primary);
-  color: white;
 }
 
 /* 分享按钮（内联） */

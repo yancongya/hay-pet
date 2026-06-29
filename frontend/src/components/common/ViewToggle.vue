@@ -49,7 +49,7 @@ const emit = defineEmits<{
 .view-toggle {
   display: flex;
   gap: 2px;
-  background: var(--color-bg-layout);
+  background: var(--color-bg-secondary);
   padding: 2px;
   border-radius: var(--radius-sm);
 }

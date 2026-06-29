@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSettingsStore } from '@/stores/settings'
@@ -848,7 +848,7 @@ function handleClearData() {
 }
 
 .section-card {
-  border-radius: var(--radius-md);
+  border-radius: var(--sketch-radius);
 }
 
 .card-title-row {
@@ -1414,7 +1414,7 @@ function handleClearData() {
   align-items: center;
   gap: var(--space-md);
   padding: var(--space-md);
-  border-radius: var(--radius-md);
+  border-radius: var(--sketch-radius);
   border: 1px solid var(--color-border);
   cursor: pointer;
   transition: all var(--duration-normal) var(--ease-out);

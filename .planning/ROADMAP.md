@@ -551,15 +551,67 @@
 
 ---
 
-## Phase 12: Flutter 移动端 ⏳ 未来
+## Phase 20: Flutter 移动端 (对齐 BeeCount) 🔄 当前
 
-**目标:** 使用 Flutter 开发移动端 App
+**目标:** 使用 Flutter 开发原生移动端 App，完全对齐 BeeCount Flutter 架构 (eference/BeeCount/)
 
-### 计划
-- [ ] 创建 Flutter 项目
-- [ ] 实现核心页面
-- [ ] 共享同一套后端 API
-- [ ] 发布 iOS/Android/Windows/Mac
+### Phase 20.1: 项目脚手架 + 导航 (2-3天)
+- [ ] 创建 Flutter 项目 haypet_mobile/
+- [ ] 配置 Riverpod + go_router
+- [ ] 定义主题 + Design Tokens (对齐 Web CSS Token)
+- [ ] 底部导航 (Home / Details / Settings)
+- [ ] API Service (JWT 认证 + FastAPI 后端)
+
+### Phase 20.2: 宠物档案 (2-3天)
+- [ ] Drift 数据模型 (Pet, WeightRecord, ExpenseRecord, EventRecord, Photo)
+- [ ] Pet CRUD + Repository 抽象
+- [ ] 宠物列表 + 头像 + 封面
+- [ ] 类型/品种/颜色选择器
+
+### Phase 20.3: 体重追踪 (2天)
+- [ ] 体重记录 CRUD
+- [ ] fl_chart 折线图 + 趋势卡片
+- [ ] 单位转换 (g/kg/lb)
+- [ ] 月度/年度/全部维度切换
+
+### Phase 20.4: 花费追踪 (2天)
+- [ ] 花费记录 CRUD
+- [ ] 饼图 + 分类排行
+- [ ] 月度趋势 + 热力图
+- [ ] 金额输入优化
+
+### Phase 20.5: 事件系统 + 打卡 (2-3天)
+- [ ] 事件记录 CRUD
+- [ ] 打卡任务创建 + 打卡流程
+- [ ] 连续打卡 + 统计
+- [ ] 事件类型图标 + 颜色
+
+### Phase 20.6: 相册 (2天)
+- [ ] 照片网格 + 标签筛选
+- [ ] 相机/相册选取
+- [ ] 照片预览 + 收藏
+- [ ] 图片压缩
+
+### Phase 20.7: 洞察 + 分享 (2天)
+- [ ] 洞察仪表盘 (体重/花费/事件 Tab)
+- [ ] 时间范围选择器 (月/季/年/全部)
+- [ ] 分享海报生成
+- [ ] 年度报告
+
+### Phase 20.8: 设置 + 同步 (2天)
+- [ ] 设置页面 (外观/数据/备份)
+- [ ] WebSocket 同步
+- [ ] 数据导入导出
+- [ ] 暗色模式 + 语言切换
+
+### Phase 20.9: 认证 + 发布 (2-3天)
+- [ ] 登录/注册流程
+- [ ] JWT Token 管理
+- [ ] 生物识别锁
+- [ ] Android/iOS 平台配置
+- [ ] App Store / Play Store 准备
+
+**预估总工时: 17-22 天**
 
 ---
 

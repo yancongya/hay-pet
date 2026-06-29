@@ -32,6 +32,7 @@ import { useRecordForm } from '@/composables/useRecordForm'
 import { useAiOverlay } from '@/composables/useAiOverlay'
 import AiAssistantView from '@/views/AiAssistantView.vue'
 import YearPickerDialog from '@/components/report/YearPickerDialog.vue'
+import PetAvatar from '@/components/common/PetAvatar.vue'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -54,7 +55,6 @@ function handleSelectYear(year: number) {
 
 function handleOpenAi() {
   openAiOverlay()
-  // Hide bottom nav on mobile
   const bottomNav = document.querySelector('.bottom-nav')
   if (bottomNav) {
     bottomNav.style.display = 'none'
@@ -63,19 +63,17 @@ function handleOpenAi() {
 
 function handleCloseAi() {
   closeAiOverlay()
-  // Show bottom nav on mobile
   const bottomNav = document.querySelector('.bottom-nav')
   if (bottomNav) {
     bottomNav.style.display = ''
   }
 }
 
-const themeIcons = { light: Sun, dark: Moon, system: Monitor }
+const themeIcons = { light: Sun, dark: Moon, system: Moon }
 
 function cycleTheme() {
-  const order: Array<'light' | 'dark' | 'system'> = ['light', 'dark', 'system']
-  const idx = order.indexOf(settingsStore.theme)
-  settingsStore.setTheme(order[(idx + 1) % 3])
+  const next = settingsStore.theme === 'light' ? 'dark' : 'light'
+  settingsStore.setTheme(next)
 }
 
 function toggleLanguage() {
@@ -100,15 +98,6 @@ const navItems = computed(() => [
   { path: '/photos', label: t('nav.photos'), icon: Image },
 ])
 
-const petIcons: Record<string, any> = {
-  cat: Cat, dog: Dog, bird: Bird, fish: Fish,
-  rabbit: Rabbit, hamster: Mouse, other: PawPrint,
-}
-
-function getPetIcon(type: string) {
-  return petIcons[type] || PawPrint
-}
-
 function handlePetChange(petId: string) {
   petStore.setActivePet(petId)
 }
@@ -121,18 +110,14 @@ function navigateTo(path: string) {
 <template>
   <header class="app-header">
     <div class="header-content">
-      <!-- 手机端左侧：宠物头像（点击展开宠物列表） -->
       <div class="m-left" v-if="petStore.hasPets" @click.stop="showMobilePetList = !showMobilePetList">
         <span class="m-avatar">
-          <img v-if="petStore.currentPet?.avatar_url" :src="petStore.currentPet.avatar_url" class="m-avatar-img" />
-          <component v-else :is="getPetIcon(petStore.currentPet?.type || '')" :size="20" />
+          <PetAvatar :pet="petStore.currentPet" :size="32" />
         </span>
       </div>
 
-      <!-- 手机端标题 -->
       <span class="m-title" @click="router.push('/home')">Hay!Pet</span>
 
-      <!-- 手机端右侧 -->
       <span class="m-right">
         <button class="m-icon-btn" @click="handleOpenAnnualReport" :title="t('report.title')">
           <Sparkles :size="20" />
@@ -145,15 +130,12 @@ function navigateTo(path: string) {
         </button>
       </span>
 
-      <!-- ========== 桌面端 ========== -->
-
-      <!-- Logo -->
+      <!-- Desktop -->
       <div class="d-logo" @click="router.push('/home')">
         <PawPrint class="logo-icon" :size="20" :stroke-width="2.5" />
         <span class="logo-text">Hay!Pet</span>
       </div>
 
-      <!-- 导航 -->
       <nav class="d-nav">
         <a v-for="item in navItems" :key="item.path" class="nav-item"
           :class="{ active: currentPath === item.path }" @click="navigateTo(item.path)">
@@ -162,33 +144,29 @@ function navigateTo(path: string) {
         </a>
       </nav>
 
-      <!-- 宠物选择器 -->
       <div class="d-pet" v-if="petStore.hasPets">
         <a-dropdown>
           <button class="d-pet-btn">
-            <img v-if="petStore.currentPet?.avatar_url" :src="petStore.currentPet.avatar_url" class="d-pet-avatar" />
-            <component v-else :is="getPetIcon(petStore.currentPet?.type || '')" :size="18" />
+            <PetAvatar :pet="petStore.currentPet" :size="28" />
             <span class="pet-name">{{ petStore.currentPet?.name || t('nav.pet.select') }}</span>
             <ChevronDown :size="14" />
           </button>
           <template #overlay>
             <a-menu>
-              <a-menu-item v-for="pet in petStore.pets" :key="pet.id" @click="handlePetChange(pet.id)">
-                <img v-if="pet.avatar_url" :src="pet.avatar_url" class="menu-avatar-img" />
-                <component v-else :is="getPetIcon(pet.type)" :size="16" />
-                <span style="margin-left: 8px">{{ pet.name }}</span>
+              <a-menu-item v-for="pet in petStore.pets" :key="pet.id" class="hay-pet-menu-item" @click="handlePetChange(pet.id)">
+                <PetAvatar :pet="pet" :size="24" />
+                <span>{{ pet.name }}</span>
               </a-menu-item>
               <a-menu-divider />
               <a-menu-item @click="router.push('/home')">
                 <Plus :size="16" />
-                <span style="margin-left: 8px">{{ t('nav.action.addPet') }}</span>
+                <span>{{ t('nav.action.addPet') }}</span>
               </a-menu-item>
             </a-menu>
           </template>
         </a-dropdown>
       </div>
 
-      <!-- 桌面端操作按钮 -->
       <div class="d-actions">
         <button class="d-action-btn d-report-btn" @click="handleOpenAnnualReport" :title="t('report.title')">
           <Sparkles :size="18" />
@@ -212,7 +190,7 @@ function navigateTo(path: string) {
     </div>
   </header>
 
-  <!-- 手机端宠物列表 -->
+  <!-- Mobile Pet List -->
   <Teleport to="body">
     <Transition name="pet-list">
       <div v-if="showMobilePetList" class="m-pet-overlay" @click="showMobilePetList = false">
@@ -231,10 +209,7 @@ function navigateTo(path: string) {
               :class="{ active: pet.id === petStore.activePetId }"
               @click="handleMobilePetClick(pet.id)"
             >
-              <span class="m-pet-item-avatar">
-                <img v-if="pet.avatar_url" :src="pet.avatar_url" class="m-pet-item-img" />
-                <component v-else :is="getPetIcon(pet.type)" :size="22" />
-              </span>
+              <PetAvatar :pet="pet" :size="36" class="m-pet-item-avatar" />
               <span class="m-pet-item-name">{{ pet.name }}</span>
             </button>
           </div>
@@ -247,7 +222,7 @@ function navigateTo(path: string) {
     </Transition>
   </Teleport>
 
-  <!-- AI Overlay (Mobile & Desktop) -->
+  <!-- AI Overlay -->
   <Teleport to="body">
     <Transition name="ai-overlay">
       <div v-if="isAiOverlayOpen" class="ai-overlay">
@@ -266,7 +241,6 @@ function navigateTo(path: string) {
     </Transition>
   </Teleport>
 
-  <!-- Year Picker Dialog -->
   <YearPickerDialog
     :visible="showYearPicker"
     @close="showYearPicker = false"
@@ -295,32 +269,21 @@ function navigateTo(path: string) {
   margin: 0 auto;
 }
 
-.m-avatar-img,
-.d-pet-avatar,
-.menu-avatar-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+:deep(.ant-dropdown-menu-item) {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  line-height: 1;
+  min-height: 36px;
 }
 
-.d-pet-avatar {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-}
-
-.menu-avatar-img {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-}
-
-/* ====== 手机端 ====== */
+/* Mobile */
 .m-left, .m-title, .m-right, .m-avatar, .m-icon-btn {
   display: none;
 }
 
-/* ====== 桌面端 ====== */
+/* Desktop */
 .d-logo {
   display: flex;
   align-items: center;
@@ -370,7 +333,7 @@ function navigateTo(path: string) {
 .d-pet-btn {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   height: 36px;
   min-height: 36px;
   padding: 0 14px;
@@ -452,28 +415,28 @@ function navigateTo(path: string) {
 }
 
 .d-report-btn {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: linear-gradient(135deg, var(--color-accent-purple) 0%, var(--color-primary-hover) 100%);
   color: white;
   border-color: transparent;
 }
 
 .d-report-btn:hover {
   transform: scale(1.08);
-  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+  box-shadow: var(--shadow-md);
 }
 
 .d-ai-btn {
-  background: linear-gradient(135deg, var(--color-primary), var(--color-accent-purple, #9b59b6));
+  background: linear-gradient(135deg, var(--color-primary), var(--color-accent-purple));
   color: white;
   border-color: transparent;
 }
 
 .d-ai-btn:hover {
   transform: scale(1.08);
-  box-shadow: 0 2px 8px rgba(155, 89, 182, 0.3);
+  box-shadow: var(--shadow-md);
 }
 
-/* ====== AI Overlay ====== */
+/* AI Overlay */
 .ai-overlay {
   position: fixed;
   top: 0;
@@ -532,7 +495,6 @@ function navigateTo(path: string) {
   overflow: hidden;
 }
 
-/* AI Overlay Transitions */
 .ai-overlay-enter-active,
 .ai-overlay-leave-active {
   transition: all 0.3s ease;
@@ -548,7 +510,7 @@ function navigateTo(path: string) {
   transform: translateY(20px);
 }
 
-/* ====== 手机端宠物列表 (遵循 haypet-design 规范) ====== */
+/* Mobile Pet List */
 .m-pet-overlay {
   position: fixed;
   inset: 0;
@@ -640,31 +602,6 @@ function navigateTo(path: string) {
   background: var(--color-primary-bg);
 }
 
-.m-pet-item-avatar {
-  width: 36px;
-  height: 36px;
-  min-width: 36px;
-  border-radius: var(--radius-full);
-  background: var(--color-bg-warm);
-  border: 2px solid var(--color-border);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  flex-shrink: 0;
-}
-
-.m-pet-item.active .m-pet-item-avatar {
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 2px var(--color-primary);
-}
-
-.m-pet-item-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
 .m-pet-item-name {
   font-size: 15px;
   font-weight: 600;
@@ -714,17 +651,15 @@ function navigateTo(path: string) {
   opacity: 0;
 }
 
-/* ====== 响应式 ====== */
+/* Responsive */
 @media (max-width: 768px) {
   .header-content {
     padding: 0 16px;
     height: 52px;
   }
 
-  /* 隐藏桌面端 */
   .d-logo, .d-nav, .d-pet, .d-actions { display: none !important; }
 
-  /* 显示手机端 */
   .m-left, .m-title, .m-right {
     display: flex;
     align-items: center;
@@ -778,5 +713,21 @@ function navigateTo(path: string) {
     flex-shrink: 0;
     line-height: 1;
   }
+}
+</style>
+
+<style>
+.hay-pet-menu-item {
+  display: flex !important;
+  align-items: center;
+  gap: 12px;
+  min-height: 36px;
+  line-height: 1;
+}
+.hay-pet-menu-item > a {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
 }
 </style>

@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useDatabaseStats } from '@/composables/useDatabaseStats'
@@ -71,7 +71,7 @@ function formatBytes(bytes: number): string {
   gap: 10px;
   padding: 14px;
   background: var(--color-bg-warm);
-  border-radius: var(--radius-md);
+  border-radius: var(--sketch-radius);
   border: 2px solid var(--color-border);
   box-shadow: var(--sketch-shadow);
 }

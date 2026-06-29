@@ -1,4 +1,5 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
+import { Heart, Play } from 'lucide-vue-next'
 import type { Photo } from '@/stores/photos'
 
 defineProps<{
@@ -23,10 +24,10 @@ const emit = defineEmits<{
       <img v-if="photo.type === 'image'" :src="photo.url" :alt="photo.name" loading="lazy" />
       <video v-else :src="photo.url" muted preload="metadata" />
       <div v-if="photo.type === 'video'" class="video-play">
-        <span>▶</span>
+        <Play :size="18" fill="currentColor" />
       </div>
       <div v-if="photo.is_favorite" class="fav-badge">
-        <span>♥</span>
+        <Heart :size="12" fill="currentColor" />
       </div>
     </div>
   </div>

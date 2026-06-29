@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -77,7 +77,7 @@ function handleTabClick(tab: { path: string; label: string; icon: any; isAction?
   border: none;
   background: none;
   cursor: pointer;
-  color: var(--color-text-tertiary, #b2bec3);
+  color: var(--color-text-tertiary);
   transition: all 0.2s ease;
   border-radius: 14px;
   padding: 0;
@@ -89,12 +89,12 @@ function handleTabClick(tab: { path: string; label: string; icon: any; isAction?
 }
 
 .tab-item.active {
-  color: var(--color-primary, #ff8c42);
-  background: var(--color-primary-bg, #fff5eb);
+  color: var(--color-primary);
+  background: var(--color-primary-bg);
 }
 
 .tab-item.is-record {
-  color: var(--color-primary, #ff8c42);
+  color: var(--color-primary);
   position: relative;
   top: -4px;
 }
@@ -102,7 +102,7 @@ function handleTabClick(tab: { path: string; label: string; icon: any; isAction?
 .tab-item.is-record .tab-icon {
   width: 40px;
   height: 40px;
-  background: var(--color-primary, #ff8c42);
+  background: var(--color-primary);
   color: var(--color-bg-elevated);
   border-radius: 50%;
   display: flex;

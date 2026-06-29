@@ -67,7 +67,7 @@ const showSystemLogs = computed({
 })
 
 // 时间范围选择器
-const timeScope = ref<'month' | 'year' | 'all'>('month')
+const timeScope = ref<'month' | 'quarter' | 'year' | 'all'>('month')
 const currentYear = ref(new Date().getFullYear())
 const currentMonth = ref(new Date().getMonth() + 1)
 
@@ -83,8 +83,7 @@ function clearSearch() {
   showSearch.value = false
 }
 
-// 月份筛选（参考 BeeCount 的 selectedMonthProvider）
-const selectedMonth = ref(new Date()) // 初始值先设当前月，后面会被修正
+// 是否已根据数据修正过月份
 const monthInitialized = ref(false) // 是否已根据数据修正过月份
 
 // 搜集所有记录中的最早/最晚日期，找到最近有数据的月份
@@ -118,7 +117,9 @@ function initMonthIfNeeded() {
   })
 
   if (!hasDataInCurrentMonth) {
-    selectedMonth.value = findLatestMonthWithData()
+    const latest = findLatestMonthWithData()
+    currentYear.value = latest.getFullYear()
+    currentMonth.value = latest.getMonth() + 1
   }
 }
 
@@ -126,12 +127,21 @@ function toggleType(type: string) {
   selectedType.value = selectedType.value === type ? null : type
 }
 
-// 计算当前月份的日期范围
+// 计算当前时间范围
 const currentMonthRange = computed(() => {
-  const d = selectedMonth.value
-  const start = new Date(d.getFullYear(), d.getMonth(), 1)
-  const end = new Date(d.getFullYear(), d.getMonth() + 1, 1)
-  return { start, end }
+  if (timeScope.value === 'all') {
+    return { start: new Date(2020, 0, 1), end: new Date() }
+  }
+  if (timeScope.value === 'year') {
+    return { start: new Date(currentYear.value, 0, 1), end: new Date(currentYear.value + 1, 0, 1) }
+  }
+  if (timeScope.value === 'quarter') {
+    const q = Math.ceil(currentMonth.value / 3)
+    const startMonth = (q - 1) * 3
+    return { start: new Date(currentYear.value, startMonth, 1), end: new Date(currentYear.value, startMonth + 3, 1) }
+  }
+  // month
+  return { start: new Date(currentYear.value, currentMonth.value - 1, 1), end: new Date(currentYear.value, currentMonth.value, 1) }
 })
 
 // 初始化：当月没数据就跳到最近有数据的月份
@@ -196,6 +206,7 @@ interface UnifiedRecord {
   value: string
   icon: Component
   iconColor: string
+  titleColor?: string
   raw: any
   images?: string[]
 }
@@ -222,7 +233,8 @@ const allRecords = computed<UnifiedRecord[]>(() => {
       subtitle: w.notes || '',
       value: `${w.weight} ${settingsStore.weightUnit}`,
       icon: Scale,
-      iconColor: 'var(--color-category-weight)',
+      iconColor: '#10b981',
+      titleColor: '#10b981',
       raw: w,
       images: w.images || [],
     })
@@ -238,25 +250,28 @@ const allRecords = computed<UnifiedRecord[]>(() => {
       subtitle: getCategoryLabel(e.category),
       value: `${locale.value === 'en' ? '$' : '¥'}${e.amount}`,
       icon: DollarSign,
-      iconColor: 'var(--color-category-expense)',
+      iconColor: '#f59e0b',
+      titleColor: '#f59e0b',
       raw: e,
       images: e.images || [],
     })
   })
 
-  // 事件记录（排除打卡任务，根据开关决定是否显示系统日志）
+  // 事件记录
   eventsStore.sortedRecords.value.forEach(e => {
     if (e.event_category === 'checkin_task') return
     if (e.event_category === 'system' && !showSystemLogs.value) return
+    const isCheckin = e.event_category === 'checkin_record'
     records.push({
       id: e.id,
       type: 'event',
       date: e.date,
       title: e.description,
-      subtitle: getEventLabel(e.record_type),
+      subtitle: isCheckin ? t('details.record.checkin') : getEventLabel(e.record_type),
       value: '',
       icon: ClipboardList,
-      iconColor: e.event_category === 'system' ? 'var(--color-text-secondary)' : 'var(--color-category-event)',
+      iconColor: isCheckin ? '#ef4444' : '#06b6d4',
+      titleColor: isCheckin ? '#ef4444' : '#06b6d4',
       raw: e,
       images: e.images || [],
     })
@@ -483,6 +498,7 @@ const stats = computed(() => {
             :title="record.title"
             :subtitle="record.subtitle"
             :value="record.value"
+            :title-color="record.titleColor"
             :images="record.images"
             @edit="openEdit(record.raw, record.type)"
             @delete="handleDelete(record.raw, record.type)"

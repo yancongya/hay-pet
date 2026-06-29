@@ -302,75 +302,13 @@ onMounted(() => {
   color: var(--color-primary);
 }
 
-/* Stats */
-.stats-row {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 12px;
-}
-  gap: 16px;
-}
-
-.header-info {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.header-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--color-primary);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.header-title {
-  font-size: 28px;
-  font-weight: 800;
-  color: var(--color-text);
-  font-family: var(--font-handwrite);
-  margin: 0;
-  line-height: 1.2;
-}
-
-.header-desc {
-  font-size: 14px;
-  color: var(--color-text-secondary);
-  margin: 0;
-}
-
-.btn-refresh {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 14px;
-  border: 1.5px solid var(--color-border);
-  border-radius: 10px;
-  background: transparent;
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all var(--duration-fast);
-  min-height: auto;
-}
-
-.btn-refresh:hover {
-  border-color: var(--color-primary);
-  color: var(--color-primary);
-}
-
 /* Demo Warning */
 .demo-warning {
   display: flex;
   align-items: flex-start;
   gap: 12px;
   padding: 16px;
-  background: rgba(245, 158, 11, 0.1);
+  background: var(--color-warning-bg);
   border: 1.5px solid var(--color-warning);
   border-radius: var(--sketch-radius);
   color: var(--color-warning);
@@ -428,18 +366,18 @@ onMounted(() => {
 }
 
 .stat-icon.call-icon {
-  background: rgba(59, 130, 246, 0.1);
-  color: #3b82f6;
+  background: var(--color-info-bg);
+  color: var(--color-info);
 }
 
 .stat-icon.recent-icon {
-  background: rgba(16, 185, 129, 0.1);
-  color: #10b981;
+  background: var(--color-success-bg);
+  color: var(--color-success);
 }
 
 .stat-icon.duration-icon {
-  background: rgba(245, 158, 11, 0.1);
-  color: #f59e0b;
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
 }
 
 .stat-info {

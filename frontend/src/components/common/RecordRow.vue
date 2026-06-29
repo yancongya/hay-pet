@@ -12,6 +12,7 @@ interface Props {
   subtitle?: string
   value?: string | number
   valueColor?: string
+  titleColor?: string
   deletable?: boolean
   images?: string[]
 }
@@ -50,7 +51,7 @@ function isVideo(url: string): boolean {
     </div>
 
     <div class="record-content">
-      <span class="record-title">{{ title }}</span>
+      <span class="record-title"><span :style="titleColor ? `color:${titleColor}` : undefined">{{ title }}</span></span>
       <span v-if="subtitle" class="record-subtitle">{{ subtitle }}</span>
     </div>
 
@@ -153,6 +154,10 @@ function isVideo(url: string): boolean {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.record-title--colored {
+  color: var(--tc) !important;
 }
 
 .record-subtitle {

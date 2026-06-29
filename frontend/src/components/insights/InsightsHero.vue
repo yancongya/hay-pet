@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { TrendingUp, TrendingDown, Scale, DollarSign, ClipboardList } from 'lucide-vue-next'
@@ -176,11 +176,11 @@ const visibleMetrics = computed(() => {
 }
 
 .hero-change .up {
-  color: var(--color-success, #10b981);
+  color: var(--color-success);
 }
 
 .hero-change .down {
-  color: var(--color-error, #ef4444);
+  color: var(--color-error);
 }
 
 .hero-sparkline {

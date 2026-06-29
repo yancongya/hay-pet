@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 interface Props {
   title: string
 }
@@ -22,8 +22,8 @@ defineProps<Props>()
 
 <style scoped>
 .chart-card {
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-border);
+  border-radius: var(--sketch-radius);
+  border: 1.5px solid var(--color-border);
 }
 
 .chart-title {

@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -7,7 +7,7 @@ import { useEventsStore } from '@/stores/events'
 import { useWeightStore } from '@/stores/weight'
 import { useExpensesStore } from '@/stores/expenses'
 import { useSettingsStore } from '@/stores/settings'
-import { MOCK_PET_PROFILES } from '@/mock/data'
+import { MOCK_PET_PROFILES, EVENT_TYPES, EXPENSE_CATEGORIES } from '@/mock/data'
 import { isDemoMode } from '@/api/client'
 import {
   Scale,
@@ -35,6 +35,7 @@ import { Modal, message } from 'ant-design-vue'
 import StatsCard from '@/components/common/StatsCard.vue'
 import StatsGrid from '@/components/common/StatsGrid.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
+import PetAvatar from '@/components/common/PetAvatar.vue'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -73,7 +74,8 @@ function formatWeight(weightInGrams: number): string {
 function getSpeciesLabel(type: string, species: string): string {
   if (!species) return ''
   if (type === 'parrot') {
-    const key = `parrot.breed.${species}`
+    const camelKey = species.replace(/_([a-z])/g, (_: string, c: string) => c.toUpperCase())
+    const key = `parrot.breed.${camelKey}`
     const translated = t(key)
     return translated !== key ? translated : species
   }
@@ -217,6 +219,52 @@ const mockData = computed(() => {
   return petMockData[currentPet.value?.id || ''] || petMockData['pet-001']
 })
 
+// 最近事件（合并体重、花费、事件，按时间排序）
+const recentEvents = computed(() => {
+  const items: { id: string; title: string; date: string; sortDate: string; icon: any; color: string }[] = []
+
+  // 体重记录
+  for (const r of weightStore.sortedRecords.value) {
+    const unit = r.unit || settingsStore.weightUnit || 'g'
+    items.push({
+      id: r.id,
+      title: `${r.weight}${unit}`,
+      date: new Date(r.date).toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit' }),
+      sortDate: r.date,
+      icon: Scale,
+      color: '#10b981',
+    })
+  }
+
+  // 花费记录
+  for (const r of expensesStore.sortedRecords.value) {
+    items.push({
+      id: r.id,
+      title: `¥${r.amount} ${r.description || r.category || ''}`,
+      date: new Date(r.date).toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit' }),
+      sortDate: r.date,
+      icon: DollarSign,
+      color: '#8b5cf6',
+    })
+  }
+
+  // 事件记录（排除打卡任务本身，只显示打卡记录和普通事件）
+  for (const e of eventsStore.sortedRecords.value) {
+    if (e.event_category === 'checkin_task') continue
+    const isCheckin = e.event_category === 'checkin_record'
+    items.push({
+      id: e.id,
+      title: e.description,
+      date: new Date(e.date).toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit' }),
+      sortDate: e.date,
+      icon: isCheckin ? CalendarCheck : ClipboardList,
+      color: isCheckin ? '#ef4444' : '#06b6d4',
+    })
+  }
+
+  return items.sort((a, b) => b.sortDate.localeCompare(a.sortDate)).slice(0, 5)
+})
+
 const stats = computed(() => {
   const now = new Date()
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1)
@@ -302,8 +350,7 @@ function confirmCheckin(task: any) {
     <template v-else>
     <div v-if="currentPet && profile" class="profile-card al-icon-wrapper" @click="router.push('/profile')">
       <div class="profile-avatar">
-        <img v-if="currentPet.avatar_url" :src="currentPet.avatar_url" class="profile-avatar-img" />
-        <component v-else :is="getPetIcon(currentPet.type)" :size="40" :stroke-width="1.5" class="avatar-icon" />
+        <PetAvatar :pet="currentPet" :size="72" />
       </div>
       <div class="profile-info">
         <div class="profile-header">
@@ -354,10 +401,15 @@ function confirmCheckin(task: any) {
         </a-button>
       </div>
       <div class="event-list">
-        <div v-for="event in mockData.recentEvents" :key="event.id" class="event-item">
-          <component :is="event.icon" :size="18" :stroke-width="2" class="event-icon icon-hover" />
-          <span class="event-title">{{ event.title }}</span>
+        <div v-for="event in recentEvents" :key="event.id" class="event-item">
+          <div class="event-icon-wrap" :style="{ background: (event.color || 'var(--color-primary)') + '18' }">
+            <component :is="event.icon" :size="18" :stroke-width="2" :style="{ color: event.color || 'var(--color-primary)' }" />
+          </div>
+          <span class="event-title" :style="{ color: event.color }">{{ event.title }}</span>
           <span class="event-date">{{ event.date }}</span>
+        </div>
+        <div v-if="recentEvents.length === 0" class="empty-hint">
+          {{ t('common.empty.noData') }}
         </div>
       </div>
     </div>
@@ -401,7 +453,7 @@ function confirmCheckin(task: any) {
 
 /* 欢迎横幅 */
 .welcome-banner {
-  background: linear-gradient(135deg, var(--color-primary, #ff8c42) 0%, var(--color-primary-hover, #ffa366) 100%);
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-hover) 100%);
   border-radius: var(--radius-xl, 28px);
   padding: 24px 28px;
   color: white;
@@ -411,7 +463,7 @@ function confirmCheckin(task: any) {
 }
 
 .welcome-banner.has-cover {
-  background: #1a1a1a;
+  background: var(--color-bg);
 }
 
 .welcome-cover {
@@ -466,32 +518,32 @@ function confirmCheckin(task: any) {
   align-items: center;
   gap: 16px;
   padding: 20px;
-  background: var(--color-bg-elevated, #ffffff);
-  border-radius: var(--sketch-radius, 14px 10px 16px 12px);
-  border: 2px solid var(--color-border, #f0ebe3);
-  box-shadow: var(--sketch-shadow, 2px 2px 0 rgba(255, 140, 66, 0.12));
+  background: var(--color-bg-elevated);
+  border-radius: var(--sketch-radius);
+  border: 2px solid var(--color-border);
+  box-shadow: var(--sketch-shadow);
   cursor: pointer;
   transition: all var(--duration-normal, 0.3s) var(--ease-bounce, cubic-bezier(0.68, -0.55, 0.265, 1.55));
-  font-family: var(--font-handwrite, 'ZCOOL KuaiLe', cursive);
+  font-family: var(--font-handwrite);
 }
 
 .profile-card:hover {
-  border-color: var(--color-primary, #ff8c42);
+  border-color: var(--color-primary);
   transform: translateY(-2px);
-  box-shadow: var(--sketch-shadow-lg, 2px 3px 0 rgba(255, 140, 66, 0.18));
+  box-shadow: var(--sketch-shadow-lg);
 }
 
 .profile-avatar {
   width: 72px;
   height: 72px;
   border-radius: 50%;
-  background: linear-gradient(135deg, var(--color-primary-bg, #fff5eb) 0%, var(--color-bg-warm, #fff8f0) 100%);
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-bg-warm) 100%);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
   overflow: hidden;
-  transition: transform var(--duration-fast, 0.2s) var(--ease-bounce, cubic-bezier(0.68, -0.55, 0.265, 1.55));
+  transition: transform var(--duration-fast) var(--ease-bounce, cubic-bezier(0.68, -0.55, 0.265, 1.55));
 }
 
 .profile-avatar-img {
@@ -505,7 +557,7 @@ function confirmCheckin(task: any) {
 }
 
 .avatar-icon {
-  color: var(--color-primary, #ff8c42);
+  color: var(--color-primary);
 }
 
 .profile-info {
@@ -523,18 +575,18 @@ function confirmCheckin(task: any) {
 .profile-name {
   font-size: 20px;
   font-weight: 800;
-  color: var(--color-text, #2d3436);
+  color: var(--color-text);
   margin: 0;
 }
 
 .profile-meta {
   font-size: 14px;
-  color: var(--color-text-secondary, #636e72);
+  color: var(--color-text-secondary);
   margin: 0 0 10px 0;
 }
 
 .meta-sep {
-  color: var(--color-text-tertiary, #b2bec3);
+  color: var(--color-text);
 }
 
 .profile-tags {
@@ -546,17 +598,17 @@ function confirmCheckin(task: any) {
 
 .more-tags {
   font-size: 12px;
-  color: var(--color-text-tertiary, #b2bec3);
+  color: var(--color-text);
 }
 
 .profile-arrow {
-  color: var(--color-text-tertiary, #b2bec3);
-  transition: all var(--duration-fast, 0.2s) var(--ease-out, cubic-bezier(0.34, 1.56, 0.64, 1));
+  color: var(--color-text);
+  transition: all var(--duration-fast) var(--ease-out, cubic-bezier(0.34, 1.56, 0.64, 1));
 }
 
 .profile-card:hover .profile-arrow {
   transform: translateX(4px);
-  color: var(--color-primary, #ff8c42);
+  color: var(--color-primary);
 }
 
 /* 区块 */
@@ -575,14 +627,14 @@ function confirmCheckin(task: any) {
 .section-title {
   font-size: 18px;
   font-weight: 700;
-  color: var(--color-text, #2d3436);
+  color: var(--color-text);
   margin: 0;
 }
 
 .view-all-btn {
   font-size: 13px;
   font-weight: 600;
-  color: var(--color-primary, #ff8c42);
+  color: var(--color-primary);
   display: flex;
   align-items: center;
   gap: 4px;
@@ -593,12 +645,12 @@ function confirmCheckin(task: any) {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  background: var(--color-bg-elevated, #ffffff);
-  border-radius: var(--sketch-radius, 14px 10px 16px 12px);
-  border: 2px solid var(--color-border, #f0ebe3);
-  box-shadow: var(--sketch-shadow, 2px 2px 0 rgba(255, 140, 66, 0.12));
+  background: var(--color-bg-elevated);
+  border-radius: var(--sketch-radius);
+  border: 2px solid var(--color-border);
+  box-shadow: var(--sketch-shadow);
   padding: 14px;
-  font-family: var(--font-handwrite, 'ZCOOL KuaiLe', cursive);
+  font-family: var(--font-handwrite);
 }
 
 .event-item {
@@ -607,32 +659,45 @@ function confirmCheckin(task: any) {
   gap: 12px;
   padding: 12px 14px;
   background: var(--color-bg-elevated);
-  border-radius: var(--radius-md, 14px);
-  transition: background var(--duration-fast, 0.2s);
+  border-radius: var(--sketch-radius);
+  transition: background var(--duration-fast);
 }
 
 .event-item:hover {
-  background: var(--color-primary-bg, #fff5eb);
+  background: var(--color-primary-bg);
 }
 
-.event-icon {
-  color: var(--color-primary, #ff8c42);
+.event-icon-wrap {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 .event-title {
   flex: 1;
   font-size: 14px;
   font-weight: 600;
-  color: var(--color-text, #2d3436);
+  color: var(--color-text);
+}
+
+.event-title {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text);
 }
 
 .event-date {
   font-size: 12px;
   font-weight: 600;
-  color: var(--color-text-tertiary, #b2bec3);
+  color: var(--color-text-tertiary);
   padding: 4px 10px;
-  background: var(--color-bg-warm, #fff8f0);
-  border-radius: var(--radius-full, 9999px);
+  background: var(--color-bg-warm);
+  border-radius: var(--radius-full);
 }
 
 /* 提醒列表 */
@@ -640,12 +705,12 @@ function confirmCheckin(task: any) {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  background: var(--color-bg-elevated, #ffffff);
-  border-radius: var(--sketch-radius, 14px 10px 16px 12px);
-  border: 2px solid var(--color-border, #f0ebe3);
-  box-shadow: var(--sketch-shadow, 2px 2px 0 rgba(255, 140, 66, 0.12));
+  background: var(--color-bg-elevated);
+  border-radius: var(--sketch-radius);
+  border: 2px solid var(--color-border);
+  box-shadow: var(--sketch-shadow);
   padding: 14px;
-  font-family: var(--font-handwrite, 'ZCOOL KuaiLe', cursive);
+  font-family: var(--font-handwrite);
 }
 
 .task-item {
@@ -654,13 +719,13 @@ function confirmCheckin(task: any) {
   gap: 12px;
   padding: 12px 14px;
   background: var(--color-bg-elevated);
-  border-radius: var(--radius-md, 14px);
+  border-radius: var(--sketch-radius);
   cursor: pointer;
-  transition: all var(--duration-fast, 0.2s);
+  transition: all var(--duration-fast);
 }
 
 .task-item:hover {
-  background: var(--color-primary-bg, #fff5eb);
+  background: var(--color-primary-bg);
 }
 
 .task-action {
@@ -668,18 +733,18 @@ function confirmCheckin(task: any) {
   font-weight: 700;
   color: var(--color-primary);
   padding: 4px 10px;
-  border-radius: var(--radius-full, 9999px);
-  background: var(--color-primary-bg, #fff5eb);
+  border-radius: var(--radius-full);
+  background: var(--color-primary-bg);
   margin-left: auto;
   white-space: nowrap;
 }
 .task-action.overdue {
-  color: var(--color-error, #ef4444);
-  background: var(--color-error-bg, #fff0f0);
+  color: var(--color-error);
+  background: var(--color-error-bg);
 }
 
 .task-icon {
-  color: var(--color-primary, #ff8c42);
+  color: var(--color-primary);
   flex-shrink: 0;
 }
 
@@ -693,7 +758,7 @@ function confirmCheckin(task: any) {
 .task-name {
   font-size: 14px;
   font-weight: 600;
-  color: var(--color-text, #2d3436);
+  color: var(--color-text);
 }
 
 .task-meta {
@@ -701,10 +766,10 @@ function confirmCheckin(task: any) {
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: var(--color-text-tertiary, #b2bec3);
+  color: var(--color-text-tertiary);
 }
 
-.task-meta .overdue { color: var(--color-error, #ef4444); font-weight: 600; }
+.task-meta .overdue { color: var(--color-error); font-weight: 600; }
 .task-meta .today { color: var(--color-primary); font-weight: 600; }
 
 /* 响应式 */

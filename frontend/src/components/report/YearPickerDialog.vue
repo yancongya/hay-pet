@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { X, Sparkles, Loader2 } from 'lucide-vue-next'
@@ -125,7 +125,7 @@ function handleClose() {
 }
 
 .year-picker-dialog {
-  background: var(--color-bg-elevated, #ffffff);
+  background: var(--color-bg-elevated);
   border-radius: 20px;
   width: 100%;
   max-width: 360px;
@@ -160,12 +160,12 @@ function handleClose() {
   font-size: 1rem;
   font-weight: 700;
   margin: 0 0 4px 0;
-  color: var(--color-text, #2d3436);
+  color: var(--color-text);
 }
 
 .dialog-subtitle {
   font-size: 0.75rem;
-  color: var(--color-text-secondary, #636e72);
+  color: var(--color-text-secondary);
   margin: 0;
 }
 
@@ -174,13 +174,13 @@ function handleClose() {
   border: none;
   padding: 4px;
   cursor: pointer;
-  color: var(--color-text-secondary, #636e72);
+  color: var(--color-text-secondary);
   border-radius: 8px;
   transition: background 0.2s;
 }
 
 .close-btn:hover {
-  background: var(--color-bg-secondary, #f5f5f5);
+  background: var(--color-bg-secondary);
 }
 
 .year-grid {
@@ -194,9 +194,9 @@ function handleClose() {
 
 .year-btn {
   padding: 16px 12px;
-  border: 2px solid var(--color-border, #f0ebe3);
+  border: 2px solid var(--color-border);
   border-radius: 12px;
-  background: var(--color-bg, #ffffff);
+  background: var(--color-bg);
   cursor: pointer;
   transition: all 0.2s ease;
   display: flex;
@@ -206,18 +206,18 @@ function handleClose() {
 }
 
 .year-btn:hover:not(:disabled) {
-  border-color: var(--color-primary, #ff8c42);
-  background: var(--color-primary-bg, #fff5eb);
+  border-color: var(--color-primary);
+  background: var(--color-primary-bg);
 }
 
 .year-btn.current {
-  border-color: var(--color-primary, #ff8c42);
-  background: var(--color-primary-bg, #fff5eb);
+  border-color: var(--color-primary);
+  background: var(--color-primary-bg);
 }
 
 .year-btn.selected {
-  border-color: var(--color-primary, #ff8c42);
-  background: var(--color-primary, #ff8c42);
+  border-color: var(--color-primary);
+  background: var(--color-primary);
 }
 
 .year-btn:disabled {
@@ -228,12 +228,12 @@ function handleClose() {
 .year-number {
   font-size: 1.125rem;
   font-weight: 700;
-  color: var(--color-text, #2d3436);
+  color: var(--color-text);
   font-variant-numeric: tabular-nums;
 }
 
 .year-btn.current .year-number {
-  color: var(--color-primary, #ff8c42);
+  color: var(--color-primary);
 }
 
 .year-btn.selected .year-number {
@@ -262,16 +262,16 @@ function handleClose() {
 .cancel-btn {
   padding: 8px 20px;
   background: none;
-  border: 1px solid var(--color-border, #f0ebe3);
+  border: 1px solid var(--color-border);
   border-radius: 8px;
   font-size: 0.875rem;
-  color: var(--color-text-secondary, #636e72);
+  color: var(--color-text-secondary);
   cursor: pointer;
   transition: all 0.2s;
 }
 
 .cancel-btn:hover:not(:disabled) {
-  background: var(--color-bg-secondary, #f5f5f5);
+  background: var(--color-bg-secondary);
 }
 
 .cancel-btn:disabled {

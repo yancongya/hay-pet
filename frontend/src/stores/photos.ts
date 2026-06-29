@@ -109,8 +109,8 @@ export const usePhotosStore = defineStore('photos', () => {
   const filterYear = ref<number | null>(null)
   const dateRange = ref<[string, string] | null>(null)
 
-  // Time scope: 'month' | 'year' | 'all'
-  const timeScope = ref<'month' | 'year' | 'all'>('all')
+  // Time scope: 'month' | 'quarter' | 'year' | 'all'
+  const timeScope = ref<'month' | 'quarter' | 'year' | 'all'>('all')
   // Current navigation month/year (1-12)
   const currentMonth = ref(new Date().getMonth() + 1)
   const currentYear = ref(new Date().getFullYear())
@@ -179,11 +179,15 @@ export const usePhotosStore = defineStore('photos', () => {
 
     // Time scope filtering
     if (timeScope.value === 'month') {
-      // Specific month
       const monthStr = `${currentYear.value}-${String(currentMonth.value).padStart(2, '0')}`
       result = result.filter(p => p.created_at.startsWith(monthStr))
+    } else if (timeScope.value === 'quarter') {
+      const q = Math.ceil(currentMonth.value / 3)
+      const startMonth = (q - 1) * 3
+      const startStr = `${currentYear.value}-${String(startMonth + 1).padStart(2, '0')}`
+      const endStr = `${currentYear.value}-${String(startMonth + 4).padStart(2, '0')}`
+      result = result.filter(p => p.created_at >= startStr && p.created_at < endStr)
     } else if (timeScope.value === 'year') {
-      // Specific year
       const yearStr = String(currentYear.value)
       result = result.filter(p => p.created_at.startsWith(yearStr))
     }
@@ -240,7 +244,7 @@ export const usePhotosStore = defineStore('photos', () => {
     filterMonth.value = null
   }
 
-  function setTimeScope(scope: 'month' | 'year' | 'all'): void {
+  function setTimeScope(scope: 'month' | 'quarter' | 'year' | 'all'): void {
     timeScope.value = scope
     // Reset month filter when changing scope
     if (scope !== 'all') {
