@@ -5,7 +5,10 @@ import '../models/pet.dart';
 import '../providers/pet_providers.dart';
 import '../providers/weight_providers.dart';
 import '../theme/theme.dart';
+import '../utils/pet_utils.dart';
 import '../utils/weight_units.dart';
+import '../widgets/common/app_empty.dart';
+import '../widgets/common/pet_avatar.dart';
 import '../widgets/recent_record_tile.dart';
 import '../widgets/stat_card.dart';
 import 'pet_profile/pet_profile_screen.dart';
@@ -35,10 +38,14 @@ class DetailsScreen extends ConsumerWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.pets_outlined, size: 48, color: HayPetColors.primary),
+              const Icon(
+                Icons.pets_outlined,
+                size: 48,
+                color: HayPetColors.primary,
+              ),
               const SizedBox(height: 12),
               Text(
-                '先选择一个宠物，再查看详情。',
+                '先选择一只宠物，再查看详情。',
                 style: Theme.of(context).textTheme.titleMedium,
                 textAlign: TextAlign.center,
               ),
@@ -89,7 +96,7 @@ class DetailsScreen extends ConsumerWidget {
                     value: latest == null
                         ? '--'
                         : formatWeight(latest, weightState.unit),
-                    icon: Icons.monitor_weight,
+                    icon: Icons.monitor_weight_outlined,
                     color: HayPetColors.success,
                   ),
                   StatCard(
@@ -128,7 +135,10 @@ class DetailsScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 10),
           if (records.isEmpty)
-            const _EmptyPanel(message: '还没有体重记录。')
+            const AppEmpty(
+              icon: Icons.monitor_weight_outlined,
+              title: '还没有体重记录。',
+            )
           else
             ...records.map(
               (record) => Padding(
@@ -167,7 +177,7 @@ class _ProfileCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          _PetAvatar(pet: pet, size: 68),
+          PetAvatar(pet: pet, size: 68),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
@@ -183,11 +193,18 @@ class _ProfileCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  _profileSubtitle(pet),
+                  petSubtitle(pet),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: HayPetColors.textSecondary,
+                      ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '点击右侧可编辑档案',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: HayPetColors.textTertiary,
                       ),
                 ),
               ],
@@ -222,7 +239,7 @@ class _SectionHeader extends StatelessWidget {
         Expanded(child: Container(height: 1, color: HayPetColors.border)),
         const SizedBox(width: 10),
         Text(
-          title.toUpperCase(),
+          title,
           style: Theme.of(context).textTheme.labelLarge?.copyWith(
                 letterSpacing: 0,
                 fontWeight: FontWeight.w800,
@@ -237,69 +254,6 @@ class _SectionHeader extends StatelessWidget {
   }
 }
 
-class _EmptyPanel extends StatelessWidget {
-  const _EmptyPanel({required this.message});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: HayPetColors.bgElevated,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: HayPetColors.border, width: 1.5),
-      ),
-      child: Text(
-        message,
-        style: const TextStyle(color: HayPetColors.textSecondary),
-      ),
-    );
-  }
-}
-
-class _PetAvatar extends StatelessWidget {
-  const _PetAvatar({
-    required this.pet,
-    required this.size,
-  });
-
-  final Pet pet;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: size,
-      height: size,
-      child: ClipOval(
-        child: pet.avatarUrl == null
-            ? Container(
-                color: HayPetColors.primaryBg,
-                child: Icon(
-                  _iconForPet(pet.type),
-                  size: size * 0.5,
-                  color: HayPetColors.primary,
-                ),
-              )
-            : Image.network(
-                pet.avatarUrl!,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Container(
-                  color: HayPetColors.primaryBg,
-                  child: Icon(
-                    _iconForPet(pet.type),
-                    size: size * 0.5,
-                    color: HayPetColors.primary,
-                  ),
-                ),
-              ),
-      ),
-    );
-  }
-}
-
 String _subtitle(String dateText, String? notes) {
   final date = DateTime.tryParse(dateText);
   final dateLabel = date == null
@@ -309,35 +263,4 @@ String _subtitle(String dateText, String? notes) {
     return '$dateLabel · ${notes.trim()}';
   }
   return dateLabel;
-}
-
-String _profileSubtitle(Pet pet) {
-  final parts = <String>[];
-  if (pet.species != null && pet.species!.trim().isNotEmpty) {
-    parts.add(pet.species!.trim());
-  }
-  if (pet.gender.trim().isNotEmpty) {
-    parts.add(pet.gender.trim());
-  }
-  if (pet.birthDate != null && pet.birthDate!.trim().isNotEmpty) {
-    parts.add(pet.birthDate!.trim());
-  }
-  return parts.isEmpty ? '档案待完善' : parts.join(' · ');
-}
-
-IconData _iconForPet(String? type) {
-  switch (type) {
-    case 'bird':
-      return Icons.flutter_dash;
-    case 'cat':
-      return Icons.pets;
-    case 'dog':
-      return Icons.fmd_good_outlined;
-    case 'fish':
-      return Icons.water_drop_outlined;
-    case 'rabbit':
-      return Icons.egg_alt_outlined;
-    default:
-      return Icons.pets_outlined;
-  }
 }

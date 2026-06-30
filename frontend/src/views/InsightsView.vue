@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
+import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { Scale, DollarSign, ClipboardList, TrendingUp, TrendingDown, CalendarCheck, Clock, CheckCircle, XCircle, Receipt, Tags, PawPrint, Share2 } from 'lucide-vue-next'
 import { useWeightStore } from '@/stores/weight'
@@ -31,6 +32,7 @@ import TimeScopeSelector from '@/components/common/TimeScopeSelector.vue'
 import ShareDialog from '@/components/share/ShareDialog.vue'
 
 const { t } = useI18n()
+const router = useRouter()
 const petStore = usePetStore()
 const currentPet = computed(() => petStore.currentPet)
 const weightStore = useWeightStore()
@@ -102,6 +104,15 @@ const timeScope = ref<'month' | 'quarter' | 'year' | 'all'>('month')
 const currentYear = ref(new Date().getFullYear())
 const currentMonth = ref(new Date().getMonth() + 1)
 
+const reportButtonTitle = computed(() => {
+  const titleMap = {
+    weight: '打开体重质检报告',
+    expense: '打开口粮财务报告',
+    event: '打开笔记事件画报',
+  }
+  return titleMap[selectedType.value]
+})
+
 const typeTabs = computed(() => [
   { key: 'weight' as const, label: t('insights.tab.weight'), icon: Scale },
   { key: 'expense' as const, label: t('insights.tab.expense'), icon: DollarSign },
@@ -113,6 +124,18 @@ function goToLatest() {
   currentYear.value = now.getFullYear()
   currentMonth.value = now.getMonth() + 1
   timeScope.value = 'month'
+}
+
+function openSelectedReport() {
+  router.push({
+    name: 'ReportDetail',
+    params: { type: selectedType.value },
+    query: {
+      scope: timeScope.value,
+      year: String(currentYear.value),
+      month: String(currentMonth.value),
+    },
+  })
 }
 
 // === Date range ===
@@ -427,10 +450,15 @@ const yearHeatmapData = computed(() => {
     <template v-else>
     <!-- Filter Bar: Type + Time -->
     <div class="filter-bar">
-      <div class="type-filter">
-        <button v-for="tab in typeTabs" :key="tab.key" class="tf-tab" :class="{ active: selectedType === tab.key }" @click="selectedType = tab.key">
-          <component :is="tab.icon" :size="14" :stroke-width="2" />
-          <span>{{ tab.label }}</span>
+      <div class="type-report-group">
+        <div class="type-filter">
+          <button v-for="tab in typeTabs" :key="tab.key" class="tf-tab" :class="{ active: selectedType === tab.key }" @click="selectedType = tab.key">
+            <component :is="tab.icon" :size="14" :stroke-width="2" />
+            <span>{{ tab.label }}</span>
+          </button>
+        </div>
+        <button class="report-entry-btn" type="button" :title="reportButtonTitle" @click="openSelectedReport">
+          <ClipboardList :size="16" />
         </button>
       </div>
       <div class="scope-nav">
@@ -731,13 +759,23 @@ const yearHeatmapData = computed(() => {
 .filter-bar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  justify-content: flex-start;
+  gap: 8px;
   flex-wrap: wrap;
+}
+
+.type-report-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 2;
 }
 
 .type-filter {
   display: flex;
+  align-items: center;
   gap: 2px;
   padding: 3px;
   background: var(--color-bg);
@@ -761,9 +799,41 @@ const yearHeatmapData = computed(() => {
 }
 .tf-tab.active {
   background: var(--color-primary);
-  color: white;
+  color: var(--color-bg-elevated);
 }
 .tf-tab:hover:not(.active) { color: var(--color-primary); }
+
+.report-entry-btn {
+  width: 38px;
+  height: 38px;
+  min-height: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-left: 0;
+  padding: 0;
+  border-radius: 12px;
+  border: 2px solid var(--color-primary);
+  background: linear-gradient(135deg, var(--color-primary), var(--color-primary-hover));
+  color: var(--color-bg-elevated);
+  box-shadow: var(--sketch-shadow-lg);
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-out);
+  opacity: 1;
+  visibility: visible;
+}
+
+.report-entry-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--sketch-shadow-lg);
+  background: var(--color-primary);
+  color: var(--color-bg-elevated);
+}
+
+.report-entry-btn:active {
+  transform: scale(0.97);
+}
 
 /* Scope Nav */
 .scope-nav {
@@ -771,6 +841,7 @@ const yearHeatmapData = computed(() => {
   align-items: center;
   gap: 8px;
   justify-content: center;
+  margin-left: auto;
 }
 
 /* 分享按钮（内联） */

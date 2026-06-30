@@ -16,6 +16,12 @@ const routes = [
     meta: { titleKey: 'report.title', standalone: true }
   },
   {
+    path: '/reports/:type(weight|expense|event)',
+    name: 'ReportDetail',
+    component: () => import('@/views/ReportDetailView.vue'),
+    meta: { titleKey: 'report.title', standalone: true }
+  },
+  {
     path: '/',
     component: () => import('@/components/layout/AppShell.vue'),
     children: [

@@ -1,0 +1,503 @@
+.poster-page {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 32px;
+  background:
+    radial-gradient(circle at 18% 14%, color-mix(in srgb, var(--color-primary) 14%, transparent), transparent 28%),
+    linear-gradient(135deg, var(--color-bg), var(--color-bg-warm));
+  color: var(--color-text);
+  font-family: var(--font-handwrite, var(--font-family, sans-serif));
+}
+
+.poster-actions {
+  position: fixed;
+  top: max(16px, env(safe-area-inset-top));
+  right: 16px;
+  z-index: 10;
+  display: flex;
+  gap: 8px;
+}
+
+.action-btn {
+  width: 42px;
+  height: 42px;
+  min-height: auto !important;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-bg-elevated);
+  color: var(--color-text-secondary);
+  box-shadow: var(--sketch-shadow);
+  cursor: pointer;
+  padding: 0;
+}
+
+.share-poster {
+  position: relative;
+  width: min(430px, calc(100vw - 32px));
+  aspect-ratio: 9 / 16 !important;
+  overflow: hidden;
+  border: 2px solid var(--color-border);
+  border-radius: 30px;
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--color-success) 10%, transparent) 1px, transparent 1px),
+    linear-gradient(0deg, color-mix(in srgb, var(--color-success) 10%, transparent) 1px, transparent 1px),
+    var(--color-bg-elevated);
+  background-size: 24px 24px;
+  box-shadow: var(--sketch-shadow-lg);
+  padding: 24px !important;
+}
+
+.share-poster.expense {
+  background:
+    radial-gradient(circle at 75% 20%, color-mix(in srgb, var(--color-warning) 28%, transparent), transparent 28%),
+    var(--color-bg-elevated);
+}
+
+.share-poster.event {
+  background:
+    radial-gradient(circle at 70% 18%, color-mix(in srgb, var(--color-info) 26%, transparent), transparent 28%),
+    var(--color-bg-elevated);
+}
+
+.poster-mark {
+  position: absolute;
+  right: -8px;
+  bottom: -24px;
+  color: color-mix(in srgb, var(--color-success) 12%, transparent);
+  font-size: 112px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.expense .poster-mark {
+  color: color-mix(in srgb, var(--color-warning) 18%, transparent);
+}
+
+.event .poster-mark {
+  color: color-mix(in srgb, var(--color-info) 18%, transparent);
+  font-size: 76px;
+}
+
+.poster-header {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.poster-kicker,
+.hero-number span,
+.spec-item span,
+.chart-title,
+.finance-number span,
+.note-highlight span {
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.share-poster h1 {
+  margin: 8px 0 0;
+  color: var(--color-text);
+  font-size: 34px;
+  line-height: 1.04;
+  letter-spacing: 0;
+}
+
+.grade-stamp {
+  width: 88px;
+  height: 88px;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  flex: 0 0 auto;
+  border: 3px solid var(--color-success);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-success) 12%, var(--color-bg-elevated));
+  color: var(--color-success);
+  transform: rotate(-7deg);
+}
+
+.grade-stamp strong {
+  font-size: 36px;
+  line-height: 0.9;
+}
+
+.grade-stamp span {
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.poster-main {
+  position: relative;
+  z-index: 1;
+  margin-top: 22px;
+  padding: 18px;
+  border: 2px solid var(--color-success);
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--color-success) 10%, var(--color-bg-elevated));
+}
+
+.hero-number {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.hero-number span {
+  flex: 0 0 100%;
+}
+
+.hero-number strong {
+  color: var(--color-text);
+  font-size: 82px;
+  line-height: 0.9;
+}
+
+.hero-number em {
+  color: var(--color-text-secondary);
+  font-size: 22px;
+  font-style: normal;
+  font-weight: 900;
+}
+
+.delta-chip {
+  width: fit-content;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 10px;
+  padding: 7px 10px;
+  border-radius: 999px;
+  background: var(--color-bg-elevated);
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.delta-chip.up {
+  color: var(--color-success);
+}
+
+.delta-chip.down {
+  color: var(--color-error);
+}
+
+.spec-grid {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  margin-top: 10px;
+}
+
+.spec-item {
+  min-width: 0;
+  min-height: 76px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 10px;
+  border: 2px solid var(--color-border);
+  border-radius: 16px;
+  background: var(--color-bg-elevated);
+  box-shadow: var(--sketch-shadow);
+}
+
+.spec-item svg {
+  color: var(--color-success);
+}
+
+.spec-item strong {
+  overflow-wrap: anywhere;
+  color: var(--color-text);
+  font-size: 20px;
+  line-height: 1.1;
+}
+
+.poster-chart {
+  position: relative;
+  z-index: 1;
+  height: 132px;
+  margin-top: 10px;
+  border: 2px solid var(--color-border);
+  border-radius: 18px;
+  background:
+    linear-gradient(0deg, color-mix(in srgb, var(--color-text) 8%, transparent) 1px, transparent 1px),
+    var(--color-bg);
+  background-size: 100% 25%;
+}
+
+.chart-title {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+}
+
+.chart-point {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border: 3px solid var(--color-success);
+  border-radius: 50%;
+  background: var(--color-bg-elevated);
+  transform: translate(-50%, -50%);
+}
+
+.chart-point i {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  color: var(--color-text);
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 900;
+}
+
+.empty-copy {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--color-text-tertiary);
+  font-weight: 900;
+}
+
+.poster-footer {
+  position: relative;
+  z-index: 1;
+  margin-top: 10px;
+}
+
+.verdict {
+  display: flex;
+  gap: 10px;
+  padding: 10px;
+  border: 2px solid var(--color-border);
+  border-radius: 16px;
+  background: var(--color-bg-elevated);
+}
+
+.verdict svg {
+  flex: 0 0 auto;
+  color: var(--color-success);
+}
+
+.verdict p {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.sample-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.sample-strip span {
+  padding: 5px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-success) 12%, var(--color-bg-elevated));
+  color: var(--color-success);
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.poster-symbol {
+  color: var(--color-text-secondary);
+}
+
+.finance-number,
+.note-highlight {
+  position: relative;
+  z-index: 1;
+  margin-top: 52px;
+  padding: 22px;
+  border: 2px solid var(--color-border);
+  border-radius: 22px;
+  background: var(--color-bg-elevated);
+}
+
+.finance-number strong {
+  display: block;
+  margin-top: 8px;
+  color: var(--color-text);
+  font-size: 72px;
+  line-height: 1;
+}
+
+.finance-ranks,
+.note-list {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 14px;
+  margin-top: 28px;
+}
+
+.rank-row {
+  display: grid;
+  grid-template-columns: 82px 1fr 64px;
+  gap: 10px;
+  align-items: center;
+}
+
+.rank-row span,
+.rank-row strong {
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.rank-row i {
+  height: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-bg);
+}
+
+.rank-row b {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-warning);
+}
+
+.note-highlight {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 40px;
+}
+
+.note-highlight strong {
+  color: var(--color-text);
+  font-size: 26px;
+  line-height: 1.15;
+}
+
+.note-row {
+  padding: 12px;
+  border: 2px solid var(--color-border);
+  border-radius: 16px;
+  background: var(--color-bg-elevated);
+}
+
+.note-row span {
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.note-row strong {
+  display: block;
+  margin-top: 4px;
+  color: var(--color-text);
+  font-size: 17px;
+}
+
+.note-row p {
+  margin: 4px 0 0;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
+@media (max-width: 520px) {
+  .poster-page {
+    padding: 12px !important;
+    align-items: start !important;
+  }
+
+  .poster-actions {
+    position: sticky !important;
+    top: 8px;
+    justify-self: end;
+    margin-bottom: 10px;
+  }
+
+  .share-poster {
+    width: min(430px, 100%) !important;
+    padding: 20px !important;
+    border-radius: 24px;
+  }
+
+  .share-poster h1 {
+    font-size: 27px !important;
+  }
+
+  .grade-stamp {
+    width: 72px !important;
+    height: 72px !important;
+  }
+
+  .grade-stamp strong {
+    font-size: 25px !important;
+  }
+
+  .hero-number strong {
+    font-size: 56px !important;
+  }
+
+  .poster-main {
+    margin-top: 16px !important;
+    padding: 14px !important;
+    border-radius: 18px !important;
+  }
+
+  .spec-grid {
+    gap: 8px !important;
+    margin-top: 8px !important;
+  }
+
+  .spec-item {
+    min-height: 62px !important;
+    padding: 8px !important;
+    border-radius: 14px !important;
+  }
+
+  .spec-item strong {
+    font-size: 17px !important;
+  }
+
+  .poster-chart {
+    height: 88px !important;
+    margin-top: 8px !important;
+    border-radius: 14px !important;
+  }
+
+  .chart-title {
+    top: 8px !important;
+    left: 10px !important;
+    font-size: 10px !important;
+  }
+
+  .poster-footer {
+    margin-top: 8px !important;
+  }
+
+  .verdict {
+    gap: 8px !important;
+    padding: 8px !important;
+    border-radius: 14px !important;
+  }
+
+  .verdict p {
+    font-size: 11px !important;
+    line-height: 1.35 !important;
+  }
+
+  .sample-strip {
+    display: none !important;
+  }
+}

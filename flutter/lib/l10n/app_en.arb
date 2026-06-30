@@ -1,0 +1,113 @@
+{
+  "appTitle": "Hay!Pet",
+  "tabHome": "Home",
+  "tabProfile": "Profile",
+  "tabInsights": "Insights",
+  "tabPhotos": "Photos",
+  "settings": "Settings",
+  "save": "Save",
+  "cancel": "Cancel",
+  "add": "Add",
+  "edit": "Edit",
+  "delete": "Delete",
+  "confirm": "Confirm",
+  "close": "Close",
+  "loading": "Loading...",
+  "error": "Error",
+  "retry": "Retry",
+  "empty": "No data",
+  "petSelect": "Select Pet",
+  "petAdd": "Add Pet",
+  "petEmpty": "No pets yet",
+  "petCreateHint": "Pet creation coming soon",
+  "petSelectHint": "Please select a pet",
+  "petAddFirst": "Add a pet first, then start recording",
+  "petProfileIncomplete": "Profile incomplete",
+  "profileEdit": "Edit Profile",
+  "profileName": "Name",
+  "profileType": "Type",
+  "profileSpecies": "Species",
+  "profileColor": "Color",
+  "profileGender": "Gender",
+  "profileBirthDate": "Birthday",
+  "profileContractDate": "Adoption Date",
+  "profileBandNumber": "Band Number",
+  "profileBirthplace": "Birthplace",
+  "profileBreeder": "Breeder",
+  "profileNotes": "Notes",
+  "profileBasicInfo": "Basic Info",
+  "profileNotFilled": "Not filled",
+  "typeParrot": "Parrot",
+  "typeCat": "Cat",
+  "typeDog": "Dog",
+  "typeOther": "Other",
+  "genderUnknown": "Unknown",
+  "genderMale": "Male",
+  "genderFemale": "Female",
+  "weightRecord": "Record Weight",
+  "weightInput": "Enter value",
+  "weightLabel": "Weight",
+  "weightSave": "Save Record",
+  "weightSaved": "Record saved",
+  "weightInvalid": "Please enter a valid weight",
+  "weightLatest": "Latest Weight",
+  "weightCount": "Count",
+  "weightAverage": "Average Weight",
+  "weightTrend": "Trend",
+  "weightEmpty": "No weight records yet.",
+  "weightFor": "Record weight for {name}",
+  "@weightFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recordAdd": "New Record",
+  "recordNotes": "Notes",
+  "recordOptional": "Optional",
+  "recentRecords": "Recent Records",
+  "viewDetails": "View Details",
+  "recentEmpty": "No records yet. Tap the record button to start.",
+  "insightsTitle": "Insights",
+  "insightsPlaceholder": "Analytics coming soon.",
+  "photosTitle": "Photos",
+  "photosPlaceholder": "Photo gallery coming soon.",
+  "annualReport": "Annual Report",
+  "aiAssistant": "AI Assistant",
+  "aiComingSoon": "AI assistant coming soon",
+  "reportComingSoon": "Annual report coming soon",
+  "settingsComingSoon": "Settings coming soon",
+  "ageLessThanMonth": "Less than 1 month",
+  "ageToday": "Today",
+  "companionDuration": "Companion",
+  "age": "Age",
+  "expenseTotal": "Total Expense",
+  "expenseCount": "Expense Count",
+  "eventCount": "Event Count",
+  "checkinCount": "Check-in Count",
+  "recentEvents": "Recent Events",
+  "pendingTasks": "Pending Tasks",
+  "taskOverdue": "Overdue {days} day(s)",
+  "@taskOverdue": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "taskToday": "Today",
+  "taskUpcoming": "In {days} day(s)",
+  "@taskUpcoming": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "taskCheckin": "Check-in",
+  "taskMakeCheckin": "Mark Done",
+  "detailsWeight": "Weight",
+  "detailsExpense": "Expense",
+  "detailsEvent": "Event"
+}

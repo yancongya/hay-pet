@@ -44,7 +44,48 @@ class WeightRows extends Table {
   Set<Column> get primaryKey => {id};
 }
 
-@DriftDatabase(tables: [PetRows, WeightRows])
+class ExpenseRows extends Table {
+  TextColumn get id => text()();
+  TextColumn get petId => text()();
+  RealColumn get amount => real()();
+  TextColumn get category => text()();
+  TextColumn get date => text()();
+  TextColumn get notes => text().nullable()();
+  TextColumn get imagesJson => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+class EventRows extends Table {
+  TextColumn get id => text()();
+  TextColumn get petId => text()();
+  TextColumn get recordType => text()();
+  TextColumn get description => text()();
+  TextColumn get date => text()();
+  TextColumn get notes => text().nullable()();
+  TextColumn get imagesJson => text().nullable()();
+  TextColumn get eventCategory => text().withDefault(const Constant('normal'))();
+  TextColumn get recurrenceType => text().withDefault(const Constant('none'))();
+  IntColumn get recurrenceInterval => integer().withDefault(const Constant(1))();
+  TextColumn get reminderTime => text().nullable()();
+  IntColumn get totalCheckins => integer().withDefault(const Constant(0))();
+  IntColumn get missedCount => integer().withDefault(const Constant(0))();
+  IntColumn get streak => integer().withDefault(const Constant(0))();
+  TextColumn get lastCheckinDate => text().nullable()();
+  TextColumn get parentTaskId => text().nullable()();
+  TextColumn get checkinDate => text().nullable()();
+  TextColumn get nextDueDate => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+@DriftDatabase(tables: [PetRows, WeightRows, ExpenseRows, EventRows])
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
@@ -61,5 +102,16 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onCreate: (m) => m.createAll(),
+        onUpgrade: (m, from, to) async {
+          if (from < 3) {
+            await m.createTable(expenseRows);
+            await m.createTable(eventRows);
+          }
+        },
+      );
 }

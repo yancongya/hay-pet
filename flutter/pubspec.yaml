@@ -9,6 +9,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
   
   # 状态管理
   flutter_riverpod: ^2.4.0
@@ -31,19 +33,20 @@ dependencies:
   fl_chart: ^0.65.0
   
   # 图标
-  lucide_icons: ^0.257.0
+  lucide_icons_flutter: ^3.1.14
   
   # 动画
   flutter_animate: ^4.3.0
   
   # 日期时间
-  intl: ^0.19.0
+  intl: ^0.20.2
   
   # JSON 序列化
   json_annotation: ^4.8.0
   
   # 图片
   cached_network_image: ^3.3.0
+  image_picker: ^1.0.0
 
 dev_dependencies:
   flutter_test:
@@ -58,8 +61,9 @@ dev_dependencies:
   flutter_lints: ^3.0.0
 
 flutter:
+  generate: true
   uses-material-design: true
-  
+
   assets:
     - assets/images/
     - assets/icons/

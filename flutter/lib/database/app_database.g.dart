@@ -1218,16 +1218,1436 @@ class WeightRowsCompanion extends UpdateCompanion<WeightRow> {
   }
 }
 
+class $ExpenseRowsTable extends ExpenseRows
+    with TableInfo<$ExpenseRowsTable, ExpenseRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ExpenseRowsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _petIdMeta = const VerificationMeta('petId');
+  @override
+  late final GeneratedColumn<String> petId = GeneratedColumn<String>(
+      'pet_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
+  @override
+  late final GeneratedColumn<double> amount = GeneratedColumn<double>(
+      'amount', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _categoryMeta =
+      const VerificationMeta('category');
+  @override
+  late final GeneratedColumn<String> category = GeneratedColumn<String>(
+      'category', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _dateMeta = const VerificationMeta('date');
+  @override
+  late final GeneratedColumn<String> date = GeneratedColumn<String>(
+      'date', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _notesMeta = const VerificationMeta('notes');
+  @override
+  late final GeneratedColumn<String> notes = GeneratedColumn<String>(
+      'notes', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _imagesJsonMeta =
+      const VerificationMeta('imagesJson');
+  @override
+  late final GeneratedColumn<String> imagesJson = GeneratedColumn<String>(
+      'images_json', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+      'created_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _updatedAtMeta =
+      const VerificationMeta('updatedAt');
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+      'updated_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        petId,
+        amount,
+        category,
+        date,
+        notes,
+        imagesJson,
+        createdAt,
+        updatedAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'expense_rows';
+  @override
+  VerificationContext validateIntegrity(Insertable<ExpenseRow> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('pet_id')) {
+      context.handle(
+          _petIdMeta, petId.isAcceptableOrUnknown(data['pet_id']!, _petIdMeta));
+    } else if (isInserting) {
+      context.missing(_petIdMeta);
+    }
+    if (data.containsKey('amount')) {
+      context.handle(_amountMeta,
+          amount.isAcceptableOrUnknown(data['amount']!, _amountMeta));
+    } else if (isInserting) {
+      context.missing(_amountMeta);
+    }
+    if (data.containsKey('category')) {
+      context.handle(_categoryMeta,
+          category.isAcceptableOrUnknown(data['category']!, _categoryMeta));
+    } else if (isInserting) {
+      context.missing(_categoryMeta);
+    }
+    if (data.containsKey('date')) {
+      context.handle(
+          _dateMeta, date.isAcceptableOrUnknown(data['date']!, _dateMeta));
+    } else if (isInserting) {
+      context.missing(_dateMeta);
+    }
+    if (data.containsKey('notes')) {
+      context.handle(
+          _notesMeta, notes.isAcceptableOrUnknown(data['notes']!, _notesMeta));
+    }
+    if (data.containsKey('images_json')) {
+      context.handle(
+          _imagesJsonMeta,
+          imagesJson.isAcceptableOrUnknown(
+              data['images_json']!, _imagesJsonMeta));
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(_updatedAtMeta,
+          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ExpenseRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ExpenseRow(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      petId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}pet_id'])!,
+      amount: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}amount'])!,
+      category: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}category'])!,
+      date: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}date'])!,
+      notes: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}notes']),
+      imagesJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}images_json']),
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+      updatedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
+    );
+  }
+
+  @override
+  $ExpenseRowsTable createAlias(String alias) {
+    return $ExpenseRowsTable(attachedDatabase, alias);
+  }
+}
+
+class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
+  final String id;
+  final String petId;
+  final double amount;
+  final String category;
+  final String date;
+  final String? notes;
+  final String? imagesJson;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  const ExpenseRow(
+      {required this.id,
+      required this.petId,
+      required this.amount,
+      required this.category,
+      required this.date,
+      this.notes,
+      this.imagesJson,
+      required this.createdAt,
+      required this.updatedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['pet_id'] = Variable<String>(petId);
+    map['amount'] = Variable<double>(amount);
+    map['category'] = Variable<String>(category);
+    map['date'] = Variable<String>(date);
+    if (!nullToAbsent || notes != null) {
+      map['notes'] = Variable<String>(notes);
+    }
+    if (!nullToAbsent || imagesJson != null) {
+      map['images_json'] = Variable<String>(imagesJson);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  ExpenseRowsCompanion toCompanion(bool nullToAbsent) {
+    return ExpenseRowsCompanion(
+      id: Value(id),
+      petId: Value(petId),
+      amount: Value(amount),
+      category: Value(category),
+      date: Value(date),
+      notes:
+          notes == null && nullToAbsent ? const Value.absent() : Value(notes),
+      imagesJson: imagesJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(imagesJson),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory ExpenseRow.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ExpenseRow(
+      id: serializer.fromJson<String>(json['id']),
+      petId: serializer.fromJson<String>(json['petId']),
+      amount: serializer.fromJson<double>(json['amount']),
+      category: serializer.fromJson<String>(json['category']),
+      date: serializer.fromJson<String>(json['date']),
+      notes: serializer.fromJson<String?>(json['notes']),
+      imagesJson: serializer.fromJson<String?>(json['imagesJson']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'petId': serializer.toJson<String>(petId),
+      'amount': serializer.toJson<double>(amount),
+      'category': serializer.toJson<String>(category),
+      'date': serializer.toJson<String>(date),
+      'notes': serializer.toJson<String?>(notes),
+      'imagesJson': serializer.toJson<String?>(imagesJson),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  ExpenseRow copyWith(
+          {String? id,
+          String? petId,
+          double? amount,
+          String? category,
+          String? date,
+          Value<String?> notes = const Value.absent(),
+          Value<String?> imagesJson = const Value.absent(),
+          DateTime? createdAt,
+          DateTime? updatedAt}) =>
+      ExpenseRow(
+        id: id ?? this.id,
+        petId: petId ?? this.petId,
+        amount: amount ?? this.amount,
+        category: category ?? this.category,
+        date: date ?? this.date,
+        notes: notes.present ? notes.value : this.notes,
+        imagesJson: imagesJson.present ? imagesJson.value : this.imagesJson,
+        createdAt: createdAt ?? this.createdAt,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
+  ExpenseRow copyWithCompanion(ExpenseRowsCompanion data) {
+    return ExpenseRow(
+      id: data.id.present ? data.id.value : this.id,
+      petId: data.petId.present ? data.petId.value : this.petId,
+      amount: data.amount.present ? data.amount.value : this.amount,
+      category: data.category.present ? data.category.value : this.category,
+      date: data.date.present ? data.date.value : this.date,
+      notes: data.notes.present ? data.notes.value : this.notes,
+      imagesJson:
+          data.imagesJson.present ? data.imagesJson.value : this.imagesJson,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ExpenseRow(')
+          ..write('id: $id, ')
+          ..write('petId: $petId, ')
+          ..write('amount: $amount, ')
+          ..write('category: $category, ')
+          ..write('date: $date, ')
+          ..write('notes: $notes, ')
+          ..write('imagesJson: $imagesJson, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, petId, amount, category, date, notes,
+      imagesJson, createdAt, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ExpenseRow &&
+          other.id == this.id &&
+          other.petId == this.petId &&
+          other.amount == this.amount &&
+          other.category == this.category &&
+          other.date == this.date &&
+          other.notes == this.notes &&
+          other.imagesJson == this.imagesJson &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class ExpenseRowsCompanion extends UpdateCompanion<ExpenseRow> {
+  final Value<String> id;
+  final Value<String> petId;
+  final Value<double> amount;
+  final Value<String> category;
+  final Value<String> date;
+  final Value<String?> notes;
+  final Value<String?> imagesJson;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const ExpenseRowsCompanion({
+    this.id = const Value.absent(),
+    this.petId = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.category = const Value.absent(),
+    this.date = const Value.absent(),
+    this.notes = const Value.absent(),
+    this.imagesJson = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ExpenseRowsCompanion.insert({
+    required String id,
+    required String petId,
+    required double amount,
+    required String category,
+    required String date,
+    this.notes = const Value.absent(),
+    this.imagesJson = const Value.absent(),
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        petId = Value(petId),
+        amount = Value(amount),
+        category = Value(category),
+        date = Value(date),
+        createdAt = Value(createdAt),
+        updatedAt = Value(updatedAt);
+  static Insertable<ExpenseRow> custom({
+    Expression<String>? id,
+    Expression<String>? petId,
+    Expression<double>? amount,
+    Expression<String>? category,
+    Expression<String>? date,
+    Expression<String>? notes,
+    Expression<String>? imagesJson,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (petId != null) 'pet_id': petId,
+      if (amount != null) 'amount': amount,
+      if (category != null) 'category': category,
+      if (date != null) 'date': date,
+      if (notes != null) 'notes': notes,
+      if (imagesJson != null) 'images_json': imagesJson,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ExpenseRowsCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? petId,
+      Value<double>? amount,
+      Value<String>? category,
+      Value<String>? date,
+      Value<String?>? notes,
+      Value<String?>? imagesJson,
+      Value<DateTime>? createdAt,
+      Value<DateTime>? updatedAt,
+      Value<int>? rowid}) {
+    return ExpenseRowsCompanion(
+      id: id ?? this.id,
+      petId: petId ?? this.petId,
+      amount: amount ?? this.amount,
+      category: category ?? this.category,
+      date: date ?? this.date,
+      notes: notes ?? this.notes,
+      imagesJson: imagesJson ?? this.imagesJson,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (petId.present) {
+      map['pet_id'] = Variable<String>(petId.value);
+    }
+    if (amount.present) {
+      map['amount'] = Variable<double>(amount.value);
+    }
+    if (category.present) {
+      map['category'] = Variable<String>(category.value);
+    }
+    if (date.present) {
+      map['date'] = Variable<String>(date.value);
+    }
+    if (notes.present) {
+      map['notes'] = Variable<String>(notes.value);
+    }
+    if (imagesJson.present) {
+      map['images_json'] = Variable<String>(imagesJson.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ExpenseRowsCompanion(')
+          ..write('id: $id, ')
+          ..write('petId: $petId, ')
+          ..write('amount: $amount, ')
+          ..write('category: $category, ')
+          ..write('date: $date, ')
+          ..write('notes: $notes, ')
+          ..write('imagesJson: $imagesJson, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $EventRowsTable extends EventRows
+    with TableInfo<$EventRowsTable, EventRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $EventRowsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _petIdMeta = const VerificationMeta('petId');
+  @override
+  late final GeneratedColumn<String> petId = GeneratedColumn<String>(
+      'pet_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _recordTypeMeta =
+      const VerificationMeta('recordType');
+  @override
+  late final GeneratedColumn<String> recordType = GeneratedColumn<String>(
+      'record_type', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _descriptionMeta =
+      const VerificationMeta('description');
+  @override
+  late final GeneratedColumn<String> description = GeneratedColumn<String>(
+      'description', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _dateMeta = const VerificationMeta('date');
+  @override
+  late final GeneratedColumn<String> date = GeneratedColumn<String>(
+      'date', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _notesMeta = const VerificationMeta('notes');
+  @override
+  late final GeneratedColumn<String> notes = GeneratedColumn<String>(
+      'notes', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _imagesJsonMeta =
+      const VerificationMeta('imagesJson');
+  @override
+  late final GeneratedColumn<String> imagesJson = GeneratedColumn<String>(
+      'images_json', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _eventCategoryMeta =
+      const VerificationMeta('eventCategory');
+  @override
+  late final GeneratedColumn<String> eventCategory = GeneratedColumn<String>(
+      'event_category', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('normal'));
+  static const VerificationMeta _recurrenceTypeMeta =
+      const VerificationMeta('recurrenceType');
+  @override
+  late final GeneratedColumn<String> recurrenceType = GeneratedColumn<String>(
+      'recurrence_type', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('none'));
+  static const VerificationMeta _recurrenceIntervalMeta =
+      const VerificationMeta('recurrenceInterval');
+  @override
+  late final GeneratedColumn<int> recurrenceInterval = GeneratedColumn<int>(
+      'recurrence_interval', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(1));
+  static const VerificationMeta _reminderTimeMeta =
+      const VerificationMeta('reminderTime');
+  @override
+  late final GeneratedColumn<String> reminderTime = GeneratedColumn<String>(
+      'reminder_time', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _totalCheckinsMeta =
+      const VerificationMeta('totalCheckins');
+  @override
+  late final GeneratedColumn<int> totalCheckins = GeneratedColumn<int>(
+      'total_checkins', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _missedCountMeta =
+      const VerificationMeta('missedCount');
+  @override
+  late final GeneratedColumn<int> missedCount = GeneratedColumn<int>(
+      'missed_count', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _streakMeta = const VerificationMeta('streak');
+  @override
+  late final GeneratedColumn<int> streak = GeneratedColumn<int>(
+      'streak', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _lastCheckinDateMeta =
+      const VerificationMeta('lastCheckinDate');
+  @override
+  late final GeneratedColumn<String> lastCheckinDate = GeneratedColumn<String>(
+      'last_checkin_date', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _parentTaskIdMeta =
+      const VerificationMeta('parentTaskId');
+  @override
+  late final GeneratedColumn<String> parentTaskId = GeneratedColumn<String>(
+      'parent_task_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _checkinDateMeta =
+      const VerificationMeta('checkinDate');
+  @override
+  late final GeneratedColumn<String> checkinDate = GeneratedColumn<String>(
+      'checkin_date', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _nextDueDateMeta =
+      const VerificationMeta('nextDueDate');
+  @override
+  late final GeneratedColumn<String> nextDueDate = GeneratedColumn<String>(
+      'next_due_date', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+      'created_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _updatedAtMeta =
+      const VerificationMeta('updatedAt');
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+      'updated_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        petId,
+        recordType,
+        description,
+        date,
+        notes,
+        imagesJson,
+        eventCategory,
+        recurrenceType,
+        recurrenceInterval,
+        reminderTime,
+        totalCheckins,
+        missedCount,
+        streak,
+        lastCheckinDate,
+        parentTaskId,
+        checkinDate,
+        nextDueDate,
+        createdAt,
+        updatedAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'event_rows';
+  @override
+  VerificationContext validateIntegrity(Insertable<EventRow> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('pet_id')) {
+      context.handle(
+          _petIdMeta, petId.isAcceptableOrUnknown(data['pet_id']!, _petIdMeta));
+    } else if (isInserting) {
+      context.missing(_petIdMeta);
+    }
+    if (data.containsKey('record_type')) {
+      context.handle(
+          _recordTypeMeta,
+          recordType.isAcceptableOrUnknown(
+              data['record_type']!, _recordTypeMeta));
+    } else if (isInserting) {
+      context.missing(_recordTypeMeta);
+    }
+    if (data.containsKey('description')) {
+      context.handle(
+          _descriptionMeta,
+          description.isAcceptableOrUnknown(
+              data['description']!, _descriptionMeta));
+    } else if (isInserting) {
+      context.missing(_descriptionMeta);
+    }
+    if (data.containsKey('date')) {
+      context.handle(
+          _dateMeta, date.isAcceptableOrUnknown(data['date']!, _dateMeta));
+    } else if (isInserting) {
+      context.missing(_dateMeta);
+    }
+    if (data.containsKey('notes')) {
+      context.handle(
+          _notesMeta, notes.isAcceptableOrUnknown(data['notes']!, _notesMeta));
+    }
+    if (data.containsKey('images_json')) {
+      context.handle(
+          _imagesJsonMeta,
+          imagesJson.isAcceptableOrUnknown(
+              data['images_json']!, _imagesJsonMeta));
+    }
+    if (data.containsKey('event_category')) {
+      context.handle(
+          _eventCategoryMeta,
+          eventCategory.isAcceptableOrUnknown(
+              data['event_category']!, _eventCategoryMeta));
+    }
+    if (data.containsKey('recurrence_type')) {
+      context.handle(
+          _recurrenceTypeMeta,
+          recurrenceType.isAcceptableOrUnknown(
+              data['recurrence_type']!, _recurrenceTypeMeta));
+    }
+    if (data.containsKey('recurrence_interval')) {
+      context.handle(
+          _recurrenceIntervalMeta,
+          recurrenceInterval.isAcceptableOrUnknown(
+              data['recurrence_interval']!, _recurrenceIntervalMeta));
+    }
+    if (data.containsKey('reminder_time')) {
+      context.handle(
+          _reminderTimeMeta,
+          reminderTime.isAcceptableOrUnknown(
+              data['reminder_time']!, _reminderTimeMeta));
+    }
+    if (data.containsKey('total_checkins')) {
+      context.handle(
+          _totalCheckinsMeta,
+          totalCheckins.isAcceptableOrUnknown(
+              data['total_checkins']!, _totalCheckinsMeta));
+    }
+    if (data.containsKey('missed_count')) {
+      context.handle(
+          _missedCountMeta,
+          missedCount.isAcceptableOrUnknown(
+              data['missed_count']!, _missedCountMeta));
+    }
+    if (data.containsKey('streak')) {
+      context.handle(_streakMeta,
+          streak.isAcceptableOrUnknown(data['streak']!, _streakMeta));
+    }
+    if (data.containsKey('last_checkin_date')) {
+      context.handle(
+          _lastCheckinDateMeta,
+          lastCheckinDate.isAcceptableOrUnknown(
+              data['last_checkin_date']!, _lastCheckinDateMeta));
+    }
+    if (data.containsKey('parent_task_id')) {
+      context.handle(
+          _parentTaskIdMeta,
+          parentTaskId.isAcceptableOrUnknown(
+              data['parent_task_id']!, _parentTaskIdMeta));
+    }
+    if (data.containsKey('checkin_date')) {
+      context.handle(
+          _checkinDateMeta,
+          checkinDate.isAcceptableOrUnknown(
+              data['checkin_date']!, _checkinDateMeta));
+    }
+    if (data.containsKey('next_due_date')) {
+      context.handle(
+          _nextDueDateMeta,
+          nextDueDate.isAcceptableOrUnknown(
+              data['next_due_date']!, _nextDueDateMeta));
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(_updatedAtMeta,
+          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  EventRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return EventRow(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      petId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}pet_id'])!,
+      recordType: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}record_type'])!,
+      description: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}description'])!,
+      date: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}date'])!,
+      notes: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}notes']),
+      imagesJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}images_json']),
+      eventCategory: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}event_category'])!,
+      recurrenceType: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}recurrence_type'])!,
+      recurrenceInterval: attachedDatabase.typeMapping.read(
+          DriftSqlType.int, data['${effectivePrefix}recurrence_interval'])!,
+      reminderTime: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}reminder_time']),
+      totalCheckins: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}total_checkins'])!,
+      missedCount: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}missed_count'])!,
+      streak: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}streak'])!,
+      lastCheckinDate: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}last_checkin_date']),
+      parentTaskId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}parent_task_id']),
+      checkinDate: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}checkin_date']),
+      nextDueDate: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}next_due_date']),
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+      updatedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
+    );
+  }
+
+  @override
+  $EventRowsTable createAlias(String alias) {
+    return $EventRowsTable(attachedDatabase, alias);
+  }
+}
+
+class EventRow extends DataClass implements Insertable<EventRow> {
+  final String id;
+  final String petId;
+  final String recordType;
+  final String description;
+  final String date;
+  final String? notes;
+  final String? imagesJson;
+  final String eventCategory;
+  final String recurrenceType;
+  final int recurrenceInterval;
+  final String? reminderTime;
+  final int totalCheckins;
+  final int missedCount;
+  final int streak;
+  final String? lastCheckinDate;
+  final String? parentTaskId;
+  final String? checkinDate;
+  final String? nextDueDate;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  const EventRow(
+      {required this.id,
+      required this.petId,
+      required this.recordType,
+      required this.description,
+      required this.date,
+      this.notes,
+      this.imagesJson,
+      required this.eventCategory,
+      required this.recurrenceType,
+      required this.recurrenceInterval,
+      this.reminderTime,
+      required this.totalCheckins,
+      required this.missedCount,
+      required this.streak,
+      this.lastCheckinDate,
+      this.parentTaskId,
+      this.checkinDate,
+      this.nextDueDate,
+      required this.createdAt,
+      required this.updatedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['pet_id'] = Variable<String>(petId);
+    map['record_type'] = Variable<String>(recordType);
+    map['description'] = Variable<String>(description);
+    map['date'] = Variable<String>(date);
+    if (!nullToAbsent || notes != null) {
+      map['notes'] = Variable<String>(notes);
+    }
+    if (!nullToAbsent || imagesJson != null) {
+      map['images_json'] = Variable<String>(imagesJson);
+    }
+    map['event_category'] = Variable<String>(eventCategory);
+    map['recurrence_type'] = Variable<String>(recurrenceType);
+    map['recurrence_interval'] = Variable<int>(recurrenceInterval);
+    if (!nullToAbsent || reminderTime != null) {
+      map['reminder_time'] = Variable<String>(reminderTime);
+    }
+    map['total_checkins'] = Variable<int>(totalCheckins);
+    map['missed_count'] = Variable<int>(missedCount);
+    map['streak'] = Variable<int>(streak);
+    if (!nullToAbsent || lastCheckinDate != null) {
+      map['last_checkin_date'] = Variable<String>(lastCheckinDate);
+    }
+    if (!nullToAbsent || parentTaskId != null) {
+      map['parent_task_id'] = Variable<String>(parentTaskId);
+    }
+    if (!nullToAbsent || checkinDate != null) {
+      map['checkin_date'] = Variable<String>(checkinDate);
+    }
+    if (!nullToAbsent || nextDueDate != null) {
+      map['next_due_date'] = Variable<String>(nextDueDate);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  EventRowsCompanion toCompanion(bool nullToAbsent) {
+    return EventRowsCompanion(
+      id: Value(id),
+      petId: Value(petId),
+      recordType: Value(recordType),
+      description: Value(description),
+      date: Value(date),
+      notes:
+          notes == null && nullToAbsent ? const Value.absent() : Value(notes),
+      imagesJson: imagesJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(imagesJson),
+      eventCategory: Value(eventCategory),
+      recurrenceType: Value(recurrenceType),
+      recurrenceInterval: Value(recurrenceInterval),
+      reminderTime: reminderTime == null && nullToAbsent
+          ? const Value.absent()
+          : Value(reminderTime),
+      totalCheckins: Value(totalCheckins),
+      missedCount: Value(missedCount),
+      streak: Value(streak),
+      lastCheckinDate: lastCheckinDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastCheckinDate),
+      parentTaskId: parentTaskId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(parentTaskId),
+      checkinDate: checkinDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(checkinDate),
+      nextDueDate: nextDueDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(nextDueDate),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory EventRow.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return EventRow(
+      id: serializer.fromJson<String>(json['id']),
+      petId: serializer.fromJson<String>(json['petId']),
+      recordType: serializer.fromJson<String>(json['recordType']),
+      description: serializer.fromJson<String>(json['description']),
+      date: serializer.fromJson<String>(json['date']),
+      notes: serializer.fromJson<String?>(json['notes']),
+      imagesJson: serializer.fromJson<String?>(json['imagesJson']),
+      eventCategory: serializer.fromJson<String>(json['eventCategory']),
+      recurrenceType: serializer.fromJson<String>(json['recurrenceType']),
+      recurrenceInterval: serializer.fromJson<int>(json['recurrenceInterval']),
+      reminderTime: serializer.fromJson<String?>(json['reminderTime']),
+      totalCheckins: serializer.fromJson<int>(json['totalCheckins']),
+      missedCount: serializer.fromJson<int>(json['missedCount']),
+      streak: serializer.fromJson<int>(json['streak']),
+      lastCheckinDate: serializer.fromJson<String?>(json['lastCheckinDate']),
+      parentTaskId: serializer.fromJson<String?>(json['parentTaskId']),
+      checkinDate: serializer.fromJson<String?>(json['checkinDate']),
+      nextDueDate: serializer.fromJson<String?>(json['nextDueDate']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'petId': serializer.toJson<String>(petId),
+      'recordType': serializer.toJson<String>(recordType),
+      'description': serializer.toJson<String>(description),
+      'date': serializer.toJson<String>(date),
+      'notes': serializer.toJson<String?>(notes),
+      'imagesJson': serializer.toJson<String?>(imagesJson),
+      'eventCategory': serializer.toJson<String>(eventCategory),
+      'recurrenceType': serializer.toJson<String>(recurrenceType),
+      'recurrenceInterval': serializer.toJson<int>(recurrenceInterval),
+      'reminderTime': serializer.toJson<String?>(reminderTime),
+      'totalCheckins': serializer.toJson<int>(totalCheckins),
+      'missedCount': serializer.toJson<int>(missedCount),
+      'streak': serializer.toJson<int>(streak),
+      'lastCheckinDate': serializer.toJson<String?>(lastCheckinDate),
+      'parentTaskId': serializer.toJson<String?>(parentTaskId),
+      'checkinDate': serializer.toJson<String?>(checkinDate),
+      'nextDueDate': serializer.toJson<String?>(nextDueDate),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  EventRow copyWith(
+          {String? id,
+          String? petId,
+          String? recordType,
+          String? description,
+          String? date,
+          Value<String?> notes = const Value.absent(),
+          Value<String?> imagesJson = const Value.absent(),
+          String? eventCategory,
+          String? recurrenceType,
+          int? recurrenceInterval,
+          Value<String?> reminderTime = const Value.absent(),
+          int? totalCheckins,
+          int? missedCount,
+          int? streak,
+          Value<String?> lastCheckinDate = const Value.absent(),
+          Value<String?> parentTaskId = const Value.absent(),
+          Value<String?> checkinDate = const Value.absent(),
+          Value<String?> nextDueDate = const Value.absent(),
+          DateTime? createdAt,
+          DateTime? updatedAt}) =>
+      EventRow(
+        id: id ?? this.id,
+        petId: petId ?? this.petId,
+        recordType: recordType ?? this.recordType,
+        description: description ?? this.description,
+        date: date ?? this.date,
+        notes: notes.present ? notes.value : this.notes,
+        imagesJson: imagesJson.present ? imagesJson.value : this.imagesJson,
+        eventCategory: eventCategory ?? this.eventCategory,
+        recurrenceType: recurrenceType ?? this.recurrenceType,
+        recurrenceInterval: recurrenceInterval ?? this.recurrenceInterval,
+        reminderTime:
+            reminderTime.present ? reminderTime.value : this.reminderTime,
+        totalCheckins: totalCheckins ?? this.totalCheckins,
+        missedCount: missedCount ?? this.missedCount,
+        streak: streak ?? this.streak,
+        lastCheckinDate: lastCheckinDate.present
+            ? lastCheckinDate.value
+            : this.lastCheckinDate,
+        parentTaskId:
+            parentTaskId.present ? parentTaskId.value : this.parentTaskId,
+        checkinDate: checkinDate.present ? checkinDate.value : this.checkinDate,
+        nextDueDate: nextDueDate.present ? nextDueDate.value : this.nextDueDate,
+        createdAt: createdAt ?? this.createdAt,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
+  EventRow copyWithCompanion(EventRowsCompanion data) {
+    return EventRow(
+      id: data.id.present ? data.id.value : this.id,
+      petId: data.petId.present ? data.petId.value : this.petId,
+      recordType:
+          data.recordType.present ? data.recordType.value : this.recordType,
+      description:
+          data.description.present ? data.description.value : this.description,
+      date: data.date.present ? data.date.value : this.date,
+      notes: data.notes.present ? data.notes.value : this.notes,
+      imagesJson:
+          data.imagesJson.present ? data.imagesJson.value : this.imagesJson,
+      eventCategory: data.eventCategory.present
+          ? data.eventCategory.value
+          : this.eventCategory,
+      recurrenceType: data.recurrenceType.present
+          ? data.recurrenceType.value
+          : this.recurrenceType,
+      recurrenceInterval: data.recurrenceInterval.present
+          ? data.recurrenceInterval.value
+          : this.recurrenceInterval,
+      reminderTime: data.reminderTime.present
+          ? data.reminderTime.value
+          : this.reminderTime,
+      totalCheckins: data.totalCheckins.present
+          ? data.totalCheckins.value
+          : this.totalCheckins,
+      missedCount:
+          data.missedCount.present ? data.missedCount.value : this.missedCount,
+      streak: data.streak.present ? data.streak.value : this.streak,
+      lastCheckinDate: data.lastCheckinDate.present
+          ? data.lastCheckinDate.value
+          : this.lastCheckinDate,
+      parentTaskId: data.parentTaskId.present
+          ? data.parentTaskId.value
+          : this.parentTaskId,
+      checkinDate:
+          data.checkinDate.present ? data.checkinDate.value : this.checkinDate,
+      nextDueDate:
+          data.nextDueDate.present ? data.nextDueDate.value : this.nextDueDate,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('EventRow(')
+          ..write('id: $id, ')
+          ..write('petId: $petId, ')
+          ..write('recordType: $recordType, ')
+          ..write('description: $description, ')
+          ..write('date: $date, ')
+          ..write('notes: $notes, ')
+          ..write('imagesJson: $imagesJson, ')
+          ..write('eventCategory: $eventCategory, ')
+          ..write('recurrenceType: $recurrenceType, ')
+          ..write('recurrenceInterval: $recurrenceInterval, ')
+          ..write('reminderTime: $reminderTime, ')
+          ..write('totalCheckins: $totalCheckins, ')
+          ..write('missedCount: $missedCount, ')
+          ..write('streak: $streak, ')
+          ..write('lastCheckinDate: $lastCheckinDate, ')
+          ..write('parentTaskId: $parentTaskId, ')
+          ..write('checkinDate: $checkinDate, ')
+          ..write('nextDueDate: $nextDueDate, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+      id,
+      petId,
+      recordType,
+      description,
+      date,
+      notes,
+      imagesJson,
+      eventCategory,
+      recurrenceType,
+      recurrenceInterval,
+      reminderTime,
+      totalCheckins,
+      missedCount,
+      streak,
+      lastCheckinDate,
+      parentTaskId,
+      checkinDate,
+      nextDueDate,
+      createdAt,
+      updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is EventRow &&
+          other.id == this.id &&
+          other.petId == this.petId &&
+          other.recordType == this.recordType &&
+          other.description == this.description &&
+          other.date == this.date &&
+          other.notes == this.notes &&
+          other.imagesJson == this.imagesJson &&
+          other.eventCategory == this.eventCategory &&
+          other.recurrenceType == this.recurrenceType &&
+          other.recurrenceInterval == this.recurrenceInterval &&
+          other.reminderTime == this.reminderTime &&
+          other.totalCheckins == this.totalCheckins &&
+          other.missedCount == this.missedCount &&
+          other.streak == this.streak &&
+          other.lastCheckinDate == this.lastCheckinDate &&
+          other.parentTaskId == this.parentTaskId &&
+          other.checkinDate == this.checkinDate &&
+          other.nextDueDate == this.nextDueDate &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class EventRowsCompanion extends UpdateCompanion<EventRow> {
+  final Value<String> id;
+  final Value<String> petId;
+  final Value<String> recordType;
+  final Value<String> description;
+  final Value<String> date;
+  final Value<String?> notes;
+  final Value<String?> imagesJson;
+  final Value<String> eventCategory;
+  final Value<String> recurrenceType;
+  final Value<int> recurrenceInterval;
+  final Value<String?> reminderTime;
+  final Value<int> totalCheckins;
+  final Value<int> missedCount;
+  final Value<int> streak;
+  final Value<String?> lastCheckinDate;
+  final Value<String?> parentTaskId;
+  final Value<String?> checkinDate;
+  final Value<String?> nextDueDate;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const EventRowsCompanion({
+    this.id = const Value.absent(),
+    this.petId = const Value.absent(),
+    this.recordType = const Value.absent(),
+    this.description = const Value.absent(),
+    this.date = const Value.absent(),
+    this.notes = const Value.absent(),
+    this.imagesJson = const Value.absent(),
+    this.eventCategory = const Value.absent(),
+    this.recurrenceType = const Value.absent(),
+    this.recurrenceInterval = const Value.absent(),
+    this.reminderTime = const Value.absent(),
+    this.totalCheckins = const Value.absent(),
+    this.missedCount = const Value.absent(),
+    this.streak = const Value.absent(),
+    this.lastCheckinDate = const Value.absent(),
+    this.parentTaskId = const Value.absent(),
+    this.checkinDate = const Value.absent(),
+    this.nextDueDate = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  EventRowsCompanion.insert({
+    required String id,
+    required String petId,
+    required String recordType,
+    required String description,
+    required String date,
+    this.notes = const Value.absent(),
+    this.imagesJson = const Value.absent(),
+    this.eventCategory = const Value.absent(),
+    this.recurrenceType = const Value.absent(),
+    this.recurrenceInterval = const Value.absent(),
+    this.reminderTime = const Value.absent(),
+    this.totalCheckins = const Value.absent(),
+    this.missedCount = const Value.absent(),
+    this.streak = const Value.absent(),
+    this.lastCheckinDate = const Value.absent(),
+    this.parentTaskId = const Value.absent(),
+    this.checkinDate = const Value.absent(),
+    this.nextDueDate = const Value.absent(),
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        petId = Value(petId),
+        recordType = Value(recordType),
+        description = Value(description),
+        date = Value(date),
+        createdAt = Value(createdAt),
+        updatedAt = Value(updatedAt);
+  static Insertable<EventRow> custom({
+    Expression<String>? id,
+    Expression<String>? petId,
+    Expression<String>? recordType,
+    Expression<String>? description,
+    Expression<String>? date,
+    Expression<String>? notes,
+    Expression<String>? imagesJson,
+    Expression<String>? eventCategory,
+    Expression<String>? recurrenceType,
+    Expression<int>? recurrenceInterval,
+    Expression<String>? reminderTime,
+    Expression<int>? totalCheckins,
+    Expression<int>? missedCount,
+    Expression<int>? streak,
+    Expression<String>? lastCheckinDate,
+    Expression<String>? parentTaskId,
+    Expression<String>? checkinDate,
+    Expression<String>? nextDueDate,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (petId != null) 'pet_id': petId,
+      if (recordType != null) 'record_type': recordType,
+      if (description != null) 'description': description,
+      if (date != null) 'date': date,
+      if (notes != null) 'notes': notes,
+      if (imagesJson != null) 'images_json': imagesJson,
+      if (eventCategory != null) 'event_category': eventCategory,
+      if (recurrenceType != null) 'recurrence_type': recurrenceType,
+      if (recurrenceInterval != null) 'recurrence_interval': recurrenceInterval,
+      if (reminderTime != null) 'reminder_time': reminderTime,
+      if (totalCheckins != null) 'total_checkins': totalCheckins,
+      if (missedCount != null) 'missed_count': missedCount,
+      if (streak != null) 'streak': streak,
+      if (lastCheckinDate != null) 'last_checkin_date': lastCheckinDate,
+      if (parentTaskId != null) 'parent_task_id': parentTaskId,
+      if (checkinDate != null) 'checkin_date': checkinDate,
+      if (nextDueDate != null) 'next_due_date': nextDueDate,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  EventRowsCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? petId,
+      Value<String>? recordType,
+      Value<String>? description,
+      Value<String>? date,
+      Value<String?>? notes,
+      Value<String?>? imagesJson,
+      Value<String>? eventCategory,
+      Value<String>? recurrenceType,
+      Value<int>? recurrenceInterval,
+      Value<String?>? reminderTime,
+      Value<int>? totalCheckins,
+      Value<int>? missedCount,
+      Value<int>? streak,
+      Value<String?>? lastCheckinDate,
+      Value<String?>? parentTaskId,
+      Value<String?>? checkinDate,
+      Value<String?>? nextDueDate,
+      Value<DateTime>? createdAt,
+      Value<DateTime>? updatedAt,
+      Value<int>? rowid}) {
+    return EventRowsCompanion(
+      id: id ?? this.id,
+      petId: petId ?? this.petId,
+      recordType: recordType ?? this.recordType,
+      description: description ?? this.description,
+      date: date ?? this.date,
+      notes: notes ?? this.notes,
+      imagesJson: imagesJson ?? this.imagesJson,
+      eventCategory: eventCategory ?? this.eventCategory,
+      recurrenceType: recurrenceType ?? this.recurrenceType,
+      recurrenceInterval: recurrenceInterval ?? this.recurrenceInterval,
+      reminderTime: reminderTime ?? this.reminderTime,
+      totalCheckins: totalCheckins ?? this.totalCheckins,
+      missedCount: missedCount ?? this.missedCount,
+      streak: streak ?? this.streak,
+      lastCheckinDate: lastCheckinDate ?? this.lastCheckinDate,
+      parentTaskId: parentTaskId ?? this.parentTaskId,
+      checkinDate: checkinDate ?? this.checkinDate,
+      nextDueDate: nextDueDate ?? this.nextDueDate,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (petId.present) {
+      map['pet_id'] = Variable<String>(petId.value);
+    }
+    if (recordType.present) {
+      map['record_type'] = Variable<String>(recordType.value);
+    }
+    if (description.present) {
+      map['description'] = Variable<String>(description.value);
+    }
+    if (date.present) {
+      map['date'] = Variable<String>(date.value);
+    }
+    if (notes.present) {
+      map['notes'] = Variable<String>(notes.value);
+    }
+    if (imagesJson.present) {
+      map['images_json'] = Variable<String>(imagesJson.value);
+    }
+    if (eventCategory.present) {
+      map['event_category'] = Variable<String>(eventCategory.value);
+    }
+    if (recurrenceType.present) {
+      map['recurrence_type'] = Variable<String>(recurrenceType.value);
+    }
+    if (recurrenceInterval.present) {
+      map['recurrence_interval'] = Variable<int>(recurrenceInterval.value);
+    }
+    if (reminderTime.present) {
+      map['reminder_time'] = Variable<String>(reminderTime.value);
+    }
+    if (totalCheckins.present) {
+      map['total_checkins'] = Variable<int>(totalCheckins.value);
+    }
+    if (missedCount.present) {
+      map['missed_count'] = Variable<int>(missedCount.value);
+    }
+    if (streak.present) {
+      map['streak'] = Variable<int>(streak.value);
+    }
+    if (lastCheckinDate.present) {
+      map['last_checkin_date'] = Variable<String>(lastCheckinDate.value);
+    }
+    if (parentTaskId.present) {
+      map['parent_task_id'] = Variable<String>(parentTaskId.value);
+    }
+    if (checkinDate.present) {
+      map['checkin_date'] = Variable<String>(checkinDate.value);
+    }
+    if (nextDueDate.present) {
+      map['next_due_date'] = Variable<String>(nextDueDate.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('EventRowsCompanion(')
+          ..write('id: $id, ')
+          ..write('petId: $petId, ')
+          ..write('recordType: $recordType, ')
+          ..write('description: $description, ')
+          ..write('date: $date, ')
+          ..write('notes: $notes, ')
+          ..write('imagesJson: $imagesJson, ')
+          ..write('eventCategory: $eventCategory, ')
+          ..write('recurrenceType: $recurrenceType, ')
+          ..write('recurrenceInterval: $recurrenceInterval, ')
+          ..write('reminderTime: $reminderTime, ')
+          ..write('totalCheckins: $totalCheckins, ')
+          ..write('missedCount: $missedCount, ')
+          ..write('streak: $streak, ')
+          ..write('lastCheckinDate: $lastCheckinDate, ')
+          ..write('parentTaskId: $parentTaskId, ')
+          ..write('checkinDate: $checkinDate, ')
+          ..write('nextDueDate: $nextDueDate, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $PetRowsTable petRows = $PetRowsTable(this);
   late final $WeightRowsTable weightRows = $WeightRowsTable(this);
+  late final $ExpenseRowsTable expenseRows = $ExpenseRowsTable(this);
+  late final $EventRowsTable eventRows = $EventRowsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
-  List<DatabaseSchemaEntity> get allSchemaEntities => [petRows, weightRows];
+  List<DatabaseSchemaEntity> get allSchemaEntities =>
+      [petRows, weightRows, expenseRows, eventRows];
 }
 
 typedef $$PetRowsTableCreateCompanionBuilder = PetRowsCompanion Function({
@@ -1786,6 +3206,633 @@ typedef $$WeightRowsTableProcessedTableManager = ProcessedTableManager<
     (WeightRow, BaseReferences<_$AppDatabase, $WeightRowsTable, WeightRow>),
     WeightRow,
     PrefetchHooks Function()>;
+typedef $$ExpenseRowsTableCreateCompanionBuilder = ExpenseRowsCompanion
+    Function({
+  required String id,
+  required String petId,
+  required double amount,
+  required String category,
+  required String date,
+  Value<String?> notes,
+  Value<String?> imagesJson,
+  required DateTime createdAt,
+  required DateTime updatedAt,
+  Value<int> rowid,
+});
+typedef $$ExpenseRowsTableUpdateCompanionBuilder = ExpenseRowsCompanion
+    Function({
+  Value<String> id,
+  Value<String> petId,
+  Value<double> amount,
+  Value<String> category,
+  Value<String> date,
+  Value<String?> notes,
+  Value<String?> imagesJson,
+  Value<DateTime> createdAt,
+  Value<DateTime> updatedAt,
+  Value<int> rowid,
+});
+
+class $$ExpenseRowsTableFilterComposer
+    extends Composer<_$AppDatabase, $ExpenseRowsTable> {
+  $$ExpenseRowsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get petId => $composableBuilder(
+      column: $table.petId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get amount => $composableBuilder(
+      column: $table.amount, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get category => $composableBuilder(
+      column: $table.category, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get date => $composableBuilder(
+      column: $table.date, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get notes => $composableBuilder(
+      column: $table.notes, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get imagesJson => $composableBuilder(
+      column: $table.imagesJson, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$ExpenseRowsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ExpenseRowsTable> {
+  $$ExpenseRowsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get petId => $composableBuilder(
+      column: $table.petId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get amount => $composableBuilder(
+      column: $table.amount, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get category => $composableBuilder(
+      column: $table.category, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get date => $composableBuilder(
+      column: $table.date, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get notes => $composableBuilder(
+      column: $table.notes, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get imagesJson => $composableBuilder(
+      column: $table.imagesJson, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$ExpenseRowsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ExpenseRowsTable> {
+  $$ExpenseRowsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get petId =>
+      $composableBuilder(column: $table.petId, builder: (column) => column);
+
+  GeneratedColumn<double> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
+
+  GeneratedColumn<String> get category =>
+      $composableBuilder(column: $table.category, builder: (column) => column);
+
+  GeneratedColumn<String> get date =>
+      $composableBuilder(column: $table.date, builder: (column) => column);
+
+  GeneratedColumn<String> get notes =>
+      $composableBuilder(column: $table.notes, builder: (column) => column);
+
+  GeneratedColumn<String> get imagesJson => $composableBuilder(
+      column: $table.imagesJson, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$ExpenseRowsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $ExpenseRowsTable,
+    ExpenseRow,
+    $$ExpenseRowsTableFilterComposer,
+    $$ExpenseRowsTableOrderingComposer,
+    $$ExpenseRowsTableAnnotationComposer,
+    $$ExpenseRowsTableCreateCompanionBuilder,
+    $$ExpenseRowsTableUpdateCompanionBuilder,
+    (ExpenseRow, BaseReferences<_$AppDatabase, $ExpenseRowsTable, ExpenseRow>),
+    ExpenseRow,
+    PrefetchHooks Function()> {
+  $$ExpenseRowsTableTableManager(_$AppDatabase db, $ExpenseRowsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ExpenseRowsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ExpenseRowsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ExpenseRowsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> petId = const Value.absent(),
+            Value<double> amount = const Value.absent(),
+            Value<String> category = const Value.absent(),
+            Value<String> date = const Value.absent(),
+            Value<String?> notes = const Value.absent(),
+            Value<String?> imagesJson = const Value.absent(),
+            Value<DateTime> createdAt = const Value.absent(),
+            Value<DateTime> updatedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              ExpenseRowsCompanion(
+            id: id,
+            petId: petId,
+            amount: amount,
+            category: category,
+            date: date,
+            notes: notes,
+            imagesJson: imagesJson,
+            createdAt: createdAt,
+            updatedAt: updatedAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String petId,
+            required double amount,
+            required String category,
+            required String date,
+            Value<String?> notes = const Value.absent(),
+            Value<String?> imagesJson = const Value.absent(),
+            required DateTime createdAt,
+            required DateTime updatedAt,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              ExpenseRowsCompanion.insert(
+            id: id,
+            petId: petId,
+            amount: amount,
+            category: category,
+            date: date,
+            notes: notes,
+            imagesJson: imagesJson,
+            createdAt: createdAt,
+            updatedAt: updatedAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$ExpenseRowsTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $ExpenseRowsTable,
+    ExpenseRow,
+    $$ExpenseRowsTableFilterComposer,
+    $$ExpenseRowsTableOrderingComposer,
+    $$ExpenseRowsTableAnnotationComposer,
+    $$ExpenseRowsTableCreateCompanionBuilder,
+    $$ExpenseRowsTableUpdateCompanionBuilder,
+    (ExpenseRow, BaseReferences<_$AppDatabase, $ExpenseRowsTable, ExpenseRow>),
+    ExpenseRow,
+    PrefetchHooks Function()>;
+typedef $$EventRowsTableCreateCompanionBuilder = EventRowsCompanion Function({
+  required String id,
+  required String petId,
+  required String recordType,
+  required String description,
+  required String date,
+  Value<String?> notes,
+  Value<String?> imagesJson,
+  Value<String> eventCategory,
+  Value<String> recurrenceType,
+  Value<int> recurrenceInterval,
+  Value<String?> reminderTime,
+  Value<int> totalCheckins,
+  Value<int> missedCount,
+  Value<int> streak,
+  Value<String?> lastCheckinDate,
+  Value<String?> parentTaskId,
+  Value<String?> checkinDate,
+  Value<String?> nextDueDate,
+  required DateTime createdAt,
+  required DateTime updatedAt,
+  Value<int> rowid,
+});
+typedef $$EventRowsTableUpdateCompanionBuilder = EventRowsCompanion Function({
+  Value<String> id,
+  Value<String> petId,
+  Value<String> recordType,
+  Value<String> description,
+  Value<String> date,
+  Value<String?> notes,
+  Value<String?> imagesJson,
+  Value<String> eventCategory,
+  Value<String> recurrenceType,
+  Value<int> recurrenceInterval,
+  Value<String?> reminderTime,
+  Value<int> totalCheckins,
+  Value<int> missedCount,
+  Value<int> streak,
+  Value<String?> lastCheckinDate,
+  Value<String?> parentTaskId,
+  Value<String?> checkinDate,
+  Value<String?> nextDueDate,
+  Value<DateTime> createdAt,
+  Value<DateTime> updatedAt,
+  Value<int> rowid,
+});
+
+class $$EventRowsTableFilterComposer
+    extends Composer<_$AppDatabase, $EventRowsTable> {
+  $$EventRowsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get petId => $composableBuilder(
+      column: $table.petId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get recordType => $composableBuilder(
+      column: $table.recordType, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get description => $composableBuilder(
+      column: $table.description, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get date => $composableBuilder(
+      column: $table.date, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get notes => $composableBuilder(
+      column: $table.notes, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get imagesJson => $composableBuilder(
+      column: $table.imagesJson, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get eventCategory => $composableBuilder(
+      column: $table.eventCategory, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get recurrenceType => $composableBuilder(
+      column: $table.recurrenceType,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get recurrenceInterval => $composableBuilder(
+      column: $table.recurrenceInterval,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get reminderTime => $composableBuilder(
+      column: $table.reminderTime, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get totalCheckins => $composableBuilder(
+      column: $table.totalCheckins, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get missedCount => $composableBuilder(
+      column: $table.missedCount, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get streak => $composableBuilder(
+      column: $table.streak, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get lastCheckinDate => $composableBuilder(
+      column: $table.lastCheckinDate,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get parentTaskId => $composableBuilder(
+      column: $table.parentTaskId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get checkinDate => $composableBuilder(
+      column: $table.checkinDate, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get nextDueDate => $composableBuilder(
+      column: $table.nextDueDate, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$EventRowsTableOrderingComposer
+    extends Composer<_$AppDatabase, $EventRowsTable> {
+  $$EventRowsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get petId => $composableBuilder(
+      column: $table.petId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get recordType => $composableBuilder(
+      column: $table.recordType, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get description => $composableBuilder(
+      column: $table.description, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get date => $composableBuilder(
+      column: $table.date, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get notes => $composableBuilder(
+      column: $table.notes, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get imagesJson => $composableBuilder(
+      column: $table.imagesJson, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get eventCategory => $composableBuilder(
+      column: $table.eventCategory,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get recurrenceType => $composableBuilder(
+      column: $table.recurrenceType,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get recurrenceInterval => $composableBuilder(
+      column: $table.recurrenceInterval,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get reminderTime => $composableBuilder(
+      column: $table.reminderTime,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get totalCheckins => $composableBuilder(
+      column: $table.totalCheckins,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get missedCount => $composableBuilder(
+      column: $table.missedCount, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get streak => $composableBuilder(
+      column: $table.streak, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get lastCheckinDate => $composableBuilder(
+      column: $table.lastCheckinDate,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get parentTaskId => $composableBuilder(
+      column: $table.parentTaskId,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get checkinDate => $composableBuilder(
+      column: $table.checkinDate, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get nextDueDate => $composableBuilder(
+      column: $table.nextDueDate, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$EventRowsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $EventRowsTable> {
+  $$EventRowsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get petId =>
+      $composableBuilder(column: $table.petId, builder: (column) => column);
+
+  GeneratedColumn<String> get recordType => $composableBuilder(
+      column: $table.recordType, builder: (column) => column);
+
+  GeneratedColumn<String> get description => $composableBuilder(
+      column: $table.description, builder: (column) => column);
+
+  GeneratedColumn<String> get date =>
+      $composableBuilder(column: $table.date, builder: (column) => column);
+
+  GeneratedColumn<String> get notes =>
+      $composableBuilder(column: $table.notes, builder: (column) => column);
+
+  GeneratedColumn<String> get imagesJson => $composableBuilder(
+      column: $table.imagesJson, builder: (column) => column);
+
+  GeneratedColumn<String> get eventCategory => $composableBuilder(
+      column: $table.eventCategory, builder: (column) => column);
+
+  GeneratedColumn<String> get recurrenceType => $composableBuilder(
+      column: $table.recurrenceType, builder: (column) => column);
+
+  GeneratedColumn<int> get recurrenceInterval => $composableBuilder(
+      column: $table.recurrenceInterval, builder: (column) => column);
+
+  GeneratedColumn<String> get reminderTime => $composableBuilder(
+      column: $table.reminderTime, builder: (column) => column);
+
+  GeneratedColumn<int> get totalCheckins => $composableBuilder(
+      column: $table.totalCheckins, builder: (column) => column);
+
+  GeneratedColumn<int> get missedCount => $composableBuilder(
+      column: $table.missedCount, builder: (column) => column);
+
+  GeneratedColumn<int> get streak =>
+      $composableBuilder(column: $table.streak, builder: (column) => column);
+
+  GeneratedColumn<String> get lastCheckinDate => $composableBuilder(
+      column: $table.lastCheckinDate, builder: (column) => column);
+
+  GeneratedColumn<String> get parentTaskId => $composableBuilder(
+      column: $table.parentTaskId, builder: (column) => column);
+
+  GeneratedColumn<String> get checkinDate => $composableBuilder(
+      column: $table.checkinDate, builder: (column) => column);
+
+  GeneratedColumn<String> get nextDueDate => $composableBuilder(
+      column: $table.nextDueDate, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$EventRowsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $EventRowsTable,
+    EventRow,
+    $$EventRowsTableFilterComposer,
+    $$EventRowsTableOrderingComposer,
+    $$EventRowsTableAnnotationComposer,
+    $$EventRowsTableCreateCompanionBuilder,
+    $$EventRowsTableUpdateCompanionBuilder,
+    (EventRow, BaseReferences<_$AppDatabase, $EventRowsTable, EventRow>),
+    EventRow,
+    PrefetchHooks Function()> {
+  $$EventRowsTableTableManager(_$AppDatabase db, $EventRowsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$EventRowsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$EventRowsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$EventRowsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> petId = const Value.absent(),
+            Value<String> recordType = const Value.absent(),
+            Value<String> description = const Value.absent(),
+            Value<String> date = const Value.absent(),
+            Value<String?> notes = const Value.absent(),
+            Value<String?> imagesJson = const Value.absent(),
+            Value<String> eventCategory = const Value.absent(),
+            Value<String> recurrenceType = const Value.absent(),
+            Value<int> recurrenceInterval = const Value.absent(),
+            Value<String?> reminderTime = const Value.absent(),
+            Value<int> totalCheckins = const Value.absent(),
+            Value<int> missedCount = const Value.absent(),
+            Value<int> streak = const Value.absent(),
+            Value<String?> lastCheckinDate = const Value.absent(),
+            Value<String?> parentTaskId = const Value.absent(),
+            Value<String?> checkinDate = const Value.absent(),
+            Value<String?> nextDueDate = const Value.absent(),
+            Value<DateTime> createdAt = const Value.absent(),
+            Value<DateTime> updatedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              EventRowsCompanion(
+            id: id,
+            petId: petId,
+            recordType: recordType,
+            description: description,
+            date: date,
+            notes: notes,
+            imagesJson: imagesJson,
+            eventCategory: eventCategory,
+            recurrenceType: recurrenceType,
+            recurrenceInterval: recurrenceInterval,
+            reminderTime: reminderTime,
+            totalCheckins: totalCheckins,
+            missedCount: missedCount,
+            streak: streak,
+            lastCheckinDate: lastCheckinDate,
+            parentTaskId: parentTaskId,
+            checkinDate: checkinDate,
+            nextDueDate: nextDueDate,
+            createdAt: createdAt,
+            updatedAt: updatedAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String petId,
+            required String recordType,
+            required String description,
+            required String date,
+            Value<String?> notes = const Value.absent(),
+            Value<String?> imagesJson = const Value.absent(),
+            Value<String> eventCategory = const Value.absent(),
+            Value<String> recurrenceType = const Value.absent(),
+            Value<int> recurrenceInterval = const Value.absent(),
+            Value<String?> reminderTime = const Value.absent(),
+            Value<int> totalCheckins = const Value.absent(),
+            Value<int> missedCount = const Value.absent(),
+            Value<int> streak = const Value.absent(),
+            Value<String?> lastCheckinDate = const Value.absent(),
+            Value<String?> parentTaskId = const Value.absent(),
+            Value<String?> checkinDate = const Value.absent(),
+            Value<String?> nextDueDate = const Value.absent(),
+            required DateTime createdAt,
+            required DateTime updatedAt,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              EventRowsCompanion.insert(
+            id: id,
+            petId: petId,
+            recordType: recordType,
+            description: description,
+            date: date,
+            notes: notes,
+            imagesJson: imagesJson,
+            eventCategory: eventCategory,
+            recurrenceType: recurrenceType,
+            recurrenceInterval: recurrenceInterval,
+            reminderTime: reminderTime,
+            totalCheckins: totalCheckins,
+            missedCount: missedCount,
+            streak: streak,
+            lastCheckinDate: lastCheckinDate,
+            parentTaskId: parentTaskId,
+            checkinDate: checkinDate,
+            nextDueDate: nextDueDate,
+            createdAt: createdAt,
+            updatedAt: updatedAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$EventRowsTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $EventRowsTable,
+    EventRow,
+    $$EventRowsTableFilterComposer,
+    $$EventRowsTableOrderingComposer,
+    $$EventRowsTableAnnotationComposer,
+    $$EventRowsTableCreateCompanionBuilder,
+    $$EventRowsTableUpdateCompanionBuilder,
+    (EventRow, BaseReferences<_$AppDatabase, $EventRowsTable, EventRow>),
+    EventRow,
+    PrefetchHooks Function()>;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -1794,4 +3841,8 @@ class $AppDatabaseManager {
       $$PetRowsTableTableManager(_db, _db.petRows);
   $$WeightRowsTableTableManager get weightRows =>
       $$WeightRowsTableTableManager(_db, _db.weightRows);
+  $$ExpenseRowsTableTableManager get expenseRows =>
+      $$ExpenseRowsTableTableManager(_db, _db.expenseRows);
+  $$EventRowsTableTableManager get eventRows =>
+      $$EventRowsTableTableManager(_db, _db.eventRows);
 }

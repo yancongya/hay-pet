@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useWeightStore } from '@/stores/weight'
 import { useExpensesStore } from '@/stores/expenses'
 import { useEventsStore } from '@/stores/events'
@@ -33,6 +33,7 @@ import { Modal, message } from 'ant-design-vue'
 const { t, locale } = useI18n()
 const settingsStore = useSettingsStore()
 const route = useRoute()
+const router = useRouter()
 const petStore = usePetStore()
 const weightStore = useWeightStore()
 const expensesStore = useExpensesStore()
@@ -125,6 +126,28 @@ function initMonthIfNeeded() {
 
 function toggleType(type: string) {
   selectedType.value = selectedType.value === type ? null : type
+}
+
+const reportButtonTitle = computed(() => {
+  const titleMap: Record<string, string> = {
+    weight: '打开体重质检报告',
+    expense: '打开口粮财务报告',
+    event: '打开笔记事件画报',
+  }
+  return selectedType.value ? titleMap[selectedType.value] : '先选择体重、口粮或笔记'
+})
+
+function openSelectedReport() {
+  if (!selectedType.value) return
+  router.push({
+    name: 'ReportDetail',
+    params: { type: selectedType.value },
+    query: {
+      scope: timeScope.value,
+      year: String(currentYear.value),
+      month: String(currentMonth.value),
+    },
+  })
 }
 
 // 计算当前时间范围
@@ -412,6 +435,16 @@ const stats = computed(() => {
           <span>{{ stat.label }}</span>
         </button>
       </div>
+      <button
+        type="button"
+        class="report-entry-btn"
+        :class="{ active: selectedType, disabled: !selectedType }"
+        :title="reportButtonTitle"
+        :disabled="!selectedType"
+        @click="openSelectedReport"
+      >
+        <ClipboardList :size="16" />
+      </button>
       <div class="scope-nav">
         <TimeScopeSelector
           :scope="timeScope"
@@ -543,7 +576,7 @@ const stats = computed(() => {
 .filter-bar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 12px;
   flex-wrap: wrap;
 }
@@ -582,10 +615,56 @@ const stats = computed(() => {
   color: var(--color-primary);
 }
 
+.report-entry-btn {
+  width: 36px;
+  height: 36px;
+  min-height: auto !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 10px;
+  border: 2px solid var(--color-primary);
+  background: var(--color-primary-bg);
+  color: var(--color-primary);
+  box-shadow: var(--sketch-shadow);
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-out);
+  padding: 0;
+}
+
+.report-entry-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--sketch-shadow-lg);
+  background: var(--color-primary);
+  color: var(--color-bg-elevated);
+}
+
+.report-entry-btn.disabled {
+  border-color: var(--color-border);
+  background: var(--color-bg-elevated);
+  color: var(--color-text-tertiary);
+  box-shadow: none;
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.report-entry-btn.disabled:hover {
+  transform: none;
+  box-shadow: none;
+  background: var(--color-bg-elevated);
+  color: var(--color-text-tertiary);
+}
+
+.report-entry-btn:active {
+  transform: scale(0.97);
+}
+
 .scope-nav {
   display: flex;
   align-items: center;
   gap: 6px;
+  margin-left: auto;
 }
 
 .search-toggle {
