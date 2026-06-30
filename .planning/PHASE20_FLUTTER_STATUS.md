@@ -4,6 +4,13 @@ Updated: 2026-06-29
 
 ## Current Status
 
+### Constraints
+
+- BeeCount is a layout and interaction reference only.
+- Flutter widgets must be native Flutter code and must bind to Hay!Pet backend APIs.
+- Do not copy BeeCount Vue/Web components or Vue state logic directly into Flutter.
+- Keep the current work focused on shell parity first, then feature depth.
+
 Phase 20.3 Weight + home shell alignment is complete for the current Flutter slice.
 
 Completed:
@@ -18,8 +25,8 @@ Completed:
 
 Verification:
 
-- `flutter analyze` passed for `home_screen.dart`, `weight_screen.dart`, and `widget_test.dart`.
-- `flutter test` still times out in this environment after the shell refactor, so I did not mark it as re-verified.
+- `flutter analyze` passed.
+- `flutter test` passed.
 - `frontend npm run check` passed.
 - `server python -m pytest` passed: 14 tests.
 

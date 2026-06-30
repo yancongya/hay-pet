@@ -556,17 +556,27 @@
 **目标:** 使用 Flutter 开发原生移动端 App，完全对齐 BeeCount Flutter 架构 (eference/BeeCount/)
 
 ### Phase 20.1: 项目脚手架 + 导航 (2-3天)
-- [ ] 创建 Flutter 项目 haypet_mobile/
-- [ ] 配置 Riverpod + go_router
-- [ ] 定义主题 + Design Tokens (对齐 Web CSS Token)
-- [ ] 底部导航 (Home / Details / Settings)
-- [ ] API Service (JWT 认证 + FastAPI 后端)
+- [x] 创建 Flutter 项目 `flutter/`
+- [x] 配置 Riverpod + go_router 依赖
+- [x] 定义主题 + Design Tokens (对齐 Web CSS Token)
+- [x] 底部导航基础 UI
+- [x] API Service (JWT 认证 + FastAPI 后端)
+- [x] Flutter SDK 3.44.4 / Dart 3.12.2 安装完成
+- [x] 项目迁移到纯英文路径 `F:\dev\haypet`
+- [x] Flutter SDK 固定到 `F:\dev\flutter-sdk\flutter`
+- [x] 添加 Flutter 一键启动/停止脚本：`scripts/flutter-dev.ps1`、`scripts/flutter-stop.ps1`
+- [x] `flutter pub get` / `flutter analyze` / `flutter test` 通过
+- [x] Web/Server 基线检查通过：`npm run check`、`python -m pytest`
 
 ### Phase 20.2: 宠物档案 (2-3天)
 - [ ] Drift 数据模型 (Pet, WeightRecord, ExpenseRecord, EventRecord, Photo)
-- [ ] Pet CRUD + Repository 抽象
-- [ ] 宠物列表 + 头像 + 封面
-- [ ] 类型/品种/颜色选择器
+- [x] Pet CRUD + Repository 抽象（当前为内存实现）
+- [x] 宠物列表/切换 + 头像占位 + 档案详情基础 UI
+- [x] 类型/品种/颜色基础表单
+- [x] Drift 本地实现
+- [x] FastAPI `/api/v1/pets` 联调
+- [x] 本地/远端同步策略：未登录使用 Drift，登录后优先 FastAPI 并写回本地缓存
+- [x] API/sync 测试覆盖，`flutter test` 7 passed
 
 ### Phase 20.3: 体重追踪 (2天)
 - [ ] 体重记录 CRUD

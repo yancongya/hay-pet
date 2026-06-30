@@ -14,6 +14,8 @@ class PetCreate(BaseModel):
     band_number: Optional[str] = None
     birthplace: Optional[str] = None
     breeder: Optional[str] = None
+    avatar_url: Optional[str] = None
+    cover_url: Optional[str] = None
     notes: Optional[str] = None
 
 
@@ -50,6 +52,7 @@ class PetResponse(BaseModel):
     cover_url: Optional[str]
     notes: Optional[str]
     created_at: datetime
+    updated_at: Optional[datetime] = None
 
     class Config:
         from_attributes = True

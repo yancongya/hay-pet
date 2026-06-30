@@ -136,6 +136,21 @@ Hay!Pet 使用 honeycomb 风格的 skills 系统，skills 位于 `skills/` 目�
 | `haypet-check` | 自动化检查 | "检查项目", "运行检查", "验证代码" |
 | `haypet-flutter` | Flutter 移动端开发 | "Flutter 移动端", "开发 App", "对齐 BeeCount Flutter" |
 
+### Default Skill Stack For Flutter UI Work
+
+当任务涉及 Flutter 前端、移动端壳层、底栏、Header、页面布局或视觉对齐时，默认按下面顺序执行：
+1. `beecount-align`
+2. `haypet-mobile`
+3. `haypet-design`
+4. `haypet-flutter`
+5. `haypet-check`
+
+硬规则：
+- 先看 BeeCount 对应实现，再改 Hay!Pet Flutter。
+- 先对齐移动端结构和交互，再细化视觉。
+- 最后必须跑检查或说明为什么没跑。
+- 任何底栏、Header、卡片、表单、页面壳层改动，都不能只凭 Flutter 直觉实现，必须受上述 skills 约束。
+
 ### Skill Structure
 
 ```

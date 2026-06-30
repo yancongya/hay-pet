@@ -1,0 +1,122 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:haypet_mobile/api/client.dart';
+import 'package:haypet_mobile/models/pet.dart';
+import 'package:haypet_mobile/repositories/api_pet_repository.dart';
+import 'package:http/http.dart' as http;
+
+void main() {
+  test('ApiPetRepository maps FastAPI pets and uses bearer token', () async {
+    final client = _FakeClient((request) async {
+      expect(request.method, 'GET');
+      expect(request.url.path, '/api/v1/pets');
+      expect(request.headers['Authorization'], 'Bearer test-token');
+      return http.Response(
+        jsonEncode([
+          {
+            'id': 'pet-api',
+            'user_id': 'user-1',
+            'name': 'Mango',
+            'type': 'parrot',
+            'species': 'budgerigar',
+            'color': 'green',
+            'gender': 'male',
+            'birth_date': '2024-04-12',
+            'contract_date': '2024-07-01',
+            'band_number': 'A001',
+            'birthplace': 'Home',
+            'breeder': 'Hay',
+            'avatar_url': null,
+            'cover_url': null,
+            'notes': 'Sings',
+            'created_at': '2026-06-29T10:00:00',
+          },
+        ]),
+        200,
+      );
+    });
+    final repository = ApiPetRepository(
+      ApiClient(
+        baseUrl: 'http://test.local/api/v1',
+        httpClient: client,
+        tokenProvider: () async => 'test-token',
+      ),
+    );
+
+    final pets = await repository.listPets();
+
+    expect(pets, hasLength(1));
+    expect(pets.single.id, 'pet-api');
+    expect(pets.single.updatedAt, pets.single.createdAt);
+  });
+
+  test('ApiPetRepository creates and updates pets with backend paths', () async {
+    final methods = <String>[];
+    final client = _FakeClient((request) async {
+      methods.add('${request.method} ${request.url.path}');
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      expect(body['name'], 'Mango');
+      expect(body['birth_date'], '2024-04-12');
+      return http.Response(
+        jsonEncode({
+          'id': 'pet-api',
+          'user_id': 'user-1',
+          'name': body['name'],
+          'type': body['type'],
+          'species': body['species'] ?? '',
+          'color': body['color'],
+          'gender': body['gender'],
+          'birth_date': body['birth_date'],
+          'contract_date': body['contract_date'],
+          'band_number': body['band_number'],
+          'birthplace': body['birthplace'],
+          'breeder': body['breeder'],
+          'avatar_url': body['avatar_url'],
+          'cover_url': body['cover_url'],
+          'notes': body['notes'],
+          'created_at': '2026-06-29T10:00:00',
+        }),
+        200,
+      );
+    });
+    final repository = ApiPetRepository(
+      ApiClient(
+        baseUrl: 'http://test.local/api/v1',
+        httpClient: client,
+        tokenProvider: () async => null,
+      ),
+    );
+    const draft = PetDraft(
+      name: 'Mango',
+      species: 'budgerigar',
+      birthDate: '2024-04-12',
+    );
+
+    await repository.createPet(draft);
+    await repository.updatePet('pet-api', draft);
+
+    expect(methods, ['POST /api/v1/pets', 'PUT /api/v1/pets/pet-api']);
+  });
+}
+
+class _FakeClient extends http.BaseClient {
+  _FakeClient(this._handler);
+
+  final Future<http.Response> Function(http.Request request) _handler;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final body = await request.finalize().bytesToString();
+    final copied = http.Request(request.method, request.url)
+      ..headers.addAll(request.headers)
+      ..body = body;
+    final response = await _handler(copied);
+    return http.StreamedResponse(
+      Stream.value(response.bodyBytes),
+      response.statusCode,
+      headers: response.headers,
+      reasonPhrase: response.reasonPhrase,
+    );
+  }
+}

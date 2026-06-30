@@ -1,0 +1,184 @@
+import 'package:drift/drift.dart';
+
+import '../database/app_database.dart';
+import '../models/pet.dart';
+import 'pet_repository.dart';
+
+class DriftPetRepository implements PetRepository {
+  DriftPetRepository(this._database);
+
+  final AppDatabase _database;
+
+  @override
+  Future<List<Pet>> listPets() async {
+    final rows = await (_database.select(_database.petRows)
+          ..orderBy([(row) => OrderingTerm.asc(row.createdAt)]))
+        .get();
+    if (rows.isEmpty) {
+      await _seedPets();
+      return listPets();
+    }
+    return rows.map(_fromRow).toList();
+  }
+
+  @override
+  Future<Pet?> getPet(String id) async {
+    final row = await (_database.select(_database.petRows)
+          ..where((row) => row.id.equals(id)))
+        .getSingleOrNull();
+    return row == null ? null : _fromRow(row);
+  }
+
+  @override
+  Future<Pet> createPet(PetDraft draft) async {
+    final now = DateTime.now();
+    final pet = Pet(
+      id: 'pet-${now.microsecondsSinceEpoch}',
+      name: draft.name,
+      type: draft.type,
+      species: draft.species,
+      color: draft.color,
+      gender: draft.gender,
+      birthDate: draft.birthDate,
+      contractDate: draft.contractDate,
+      bandNumber: draft.bandNumber,
+      birthplace: draft.birthplace,
+      breeder: draft.breeder,
+      avatarUrl: draft.avatarUrl,
+      coverUrl: draft.coverUrl,
+      notes: draft.notes,
+      createdAt: now,
+      updatedAt: now,
+    );
+    await _database.into(_database.petRows).insert(_toCompanion(pet));
+    return pet;
+  }
+
+  @override
+  Future<Pet> updatePet(String id, PetDraft draft) async {
+    final existing = await getPet(id);
+    if (existing == null) {
+      throw StateError('Pet not found: $id');
+    }
+    final updated = existing.copyWith(
+      name: draft.name,
+      type: draft.type,
+      species: draft.species,
+      color: draft.color,
+      gender: draft.gender,
+      birthDate: draft.birthDate,
+      contractDate: draft.contractDate,
+      bandNumber: draft.bandNumber,
+      birthplace: draft.birthplace,
+      breeder: draft.breeder,
+      avatarUrl: draft.avatarUrl,
+      coverUrl: draft.coverUrl,
+      notes: draft.notes,
+      updatedAt: DateTime.now(),
+    );
+    await (_database.update(_database.petRows)
+          ..where((row) => row.id.equals(id)))
+        .write(_toCompanion(updated));
+    return updated;
+  }
+
+  @override
+  Future<void> deletePet(String id) async {
+    await (_database.delete(_database.petRows)
+          ..where((row) => row.id.equals(id)))
+        .go();
+  }
+
+  Future<void> upsertPet(Pet pet) async {
+    await _database
+        .into(_database.petRows)
+        .insertOnConflictUpdate(_toCompanion(pet));
+  }
+
+  Future<void> replaceAll(List<Pet> pets) async {
+    await _database.transaction(() async {
+      await _database.delete(_database.petRows).go();
+      await _database.batch((batch) {
+        batch.insertAll(_database.petRows, pets.map(_toCompanion).toList());
+      });
+    });
+  }
+
+  Future<void> _seedPets() async {
+    final now = DateTime.now();
+    final pets = [
+      Pet(
+        id: 'pet-mango',
+        name: '芒果',
+        type: 'parrot',
+        species: 'budgerigar',
+        color: 'green',
+        gender: 'male',
+        birthDate: '2024-04-12',
+        contractDate: '2024-07-01',
+        notes: '活泼，喜欢早上唱歌。',
+        createdAt: now,
+        updatedAt: now,
+      ),
+      Pet(
+        id: 'pet-luna',
+        name: '露娜',
+        type: 'cat',
+        species: 'british_shorthair',
+        color: 'blue',
+        gender: 'female',
+        birthDate: '2023-10-03',
+        contractDate: '2024-01-20',
+        notes: '胆小但亲人，偏爱湿粮。',
+        createdAt: now,
+        updatedAt: now,
+      ),
+    ];
+    await _database.batch((batch) {
+      batch.insertAll(_database.petRows, pets.map(_toCompanion).toList(),
+          mode: InsertMode.insertOrIgnore);
+    });
+  }
+
+  Pet _fromRow(PetRow row) {
+    return Pet(
+      id: row.id,
+      name: row.name,
+      type: row.type,
+      species: row.species,
+      color: row.color,
+      gender: row.gender,
+      birthDate: row.birthDate,
+      contractDate: row.contractDate,
+      bandNumber: row.bandNumber,
+      birthplace: row.birthplace,
+      breeder: row.breeder,
+      avatarUrl: row.avatarUrl,
+      coverUrl: row.coverUrl,
+      notes: row.notes,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+    );
+  }
+
+  PetRowsCompanion _toCompanion(Pet pet) {
+    return PetRowsCompanion(
+      id: Value(pet.id),
+      name: Value(pet.name),
+      type: Value(pet.type),
+      species: Value(pet.species),
+      color: Value(pet.color),
+      gender: Value(pet.gender),
+      birthDate: Value(pet.birthDate),
+      contractDate: Value(pet.contractDate),
+      bandNumber: Value(pet.bandNumber),
+      birthplace: Value(pet.birthplace),
+      breeder: Value(pet.breeder),
+      avatarUrl: Value(pet.avatarUrl),
+      coverUrl: Value(pet.coverUrl),
+      notes: Value(pet.notes),
+      createdAt: Value(pet.createdAt),
+      updatedAt: Value(pet.updatedAt),
+    );
+  }
+}

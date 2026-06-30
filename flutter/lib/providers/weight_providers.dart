@@ -1,0 +1,160 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../models/weight_record.dart';
+import '../repositories/weight_repository.dart';
+import '../repositories/weight_repository_provider.dart'
+    if (dart.library.io) '../repositories/weight_repository_provider_io.dart';
+import '../utils/weight_units.dart';
+import 'pet_providers.dart';
+
+final weightRepositoryProvider = Provider<WeightRepository>((ref) {
+  return createWeightRepository(ref);
+});
+
+class WeightState {
+  final List<WeightRecord> records;
+  final WeightUnit unit;
+  final WeightRange range;
+  final bool loading;
+  final String? error;
+
+  const WeightState({
+    this.records = const [],
+    this.unit = WeightUnit.gram,
+    this.range = WeightRange.month,
+    this.loading = false,
+    this.error,
+  });
+
+  List<WeightRecord> get filteredRecords {
+    final cutoff = range.cutoff;
+    if (cutoff == null) return records;
+    return records.where((record) {
+      final date = DateTime.tryParse(record.date);
+      return date == null || !date.isBefore(cutoff);
+    }).toList();
+  }
+
+  WeightRecord? get latest => filteredRecords.firstOrNull;
+
+  double? get latestWeight => latest?.weight;
+
+  double get change {
+    final visible = filteredRecords;
+    if (visible.length < 2) return 0;
+    return visible[0].weight - visible[1].weight;
+  }
+
+  double get average {
+    final visible = filteredRecords;
+    if (visible.isEmpty) return 0;
+    final sum = visible.fold<double>(0, (total, record) => total + record.weight);
+    return sum / visible.length;
+  }
+
+  WeightState copyWith({
+    List<WeightRecord>? records,
+    WeightUnit? unit,
+    WeightRange? range,
+    bool? loading,
+    String? error,
+  }) {
+    return WeightState(
+      records: records ?? this.records,
+      unit: unit ?? this.unit,
+      range: range ?? this.range,
+      loading: loading ?? this.loading,
+      error: error,
+    );
+  }
+}
+
+enum WeightRange {
+  month('Month'),
+  year('Year'),
+  all('All');
+
+  const WeightRange(this.label);
+
+  final String label;
+
+  DateTime? get cutoff {
+    final now = DateTime.now();
+    return switch (this) {
+      WeightRange.month => now.subtract(const Duration(days: 31)),
+      WeightRange.year => DateTime(now.year - 1, now.month, now.day),
+      WeightRange.all => null,
+    };
+  }
+}
+
+class WeightNotifier extends StateNotifier<WeightState> {
+  WeightNotifier(this._repository, this._ref) : super(const WeightState()) {
+    loadWeights();
+  }
+
+  final WeightRepository _repository;
+  final Ref _ref;
+
+  String? get _activePetId => _ref.read(petStateProvider).activePet?.id;
+
+  Future<void> loadWeights() async {
+    final petId = _activePetId;
+    if (petId == null) {
+      state = const WeightState();
+      return;
+    }
+    state = state.copyWith(loading: true);
+    try {
+      final records = await _repository.listWeights(petId);
+      state = state.copyWith(records: records, loading: false);
+    } catch (error) {
+      state = state.copyWith(loading: false, error: error.toString());
+    }
+  }
+
+  Future<void> addWeight(WeightDraft draft) async {
+    final petId = _activePetId;
+    if (petId == null) return;
+    final record = await _repository.createWeight(petId, draft);
+    state = state.copyWith(records: [record, ...state.records]..sort(_sortDesc));
+  }
+
+  Future<void> updateWeight(String id, WeightDraft draft) async {
+    final petId = _activePetId;
+    if (petId == null) return;
+    final updated = await _repository.updateWeight(petId, id, draft);
+    state = state.copyWith(
+      records: [
+        for (final record in state.records) record.id == id ? updated : record,
+      ]..sort(_sortDesc),
+    );
+  }
+
+  Future<void> deleteWeight(String id) async {
+    final petId = _activePetId;
+    if (petId == null) return;
+    await _repository.deleteWeight(petId, id);
+    state = state.copyWith(
+      records: state.records.where((record) => record.id != id).toList(),
+    );
+  }
+
+  void setUnit(WeightUnit unit) {
+    state = state.copyWith(unit: unit);
+  }
+
+  void setRange(WeightRange range) {
+    state = state.copyWith(range: range);
+  }
+}
+
+int _sortDesc(WeightRecord a, WeightRecord b) => b.date.compareTo(a.date);
+
+final StateNotifierProvider<WeightNotifier, WeightState> weightStateProvider =
+    StateNotifierProvider<WeightNotifier, WeightState>((ref) {
+  ref.listen(petStateProvider.select((state) => state.activePet?.id), (_, __) {
+    ref.read(weightStateProvider.notifier).loadWeights();
+  });
+  return WeightNotifier(ref.watch(weightRepositoryProvider), ref);
+});

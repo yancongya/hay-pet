@@ -4,14 +4,29 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class ApiClient {
   final String baseUrl;
-  
-  ApiClient({this.baseUrl = 'http://localhost:8080/api/v1'});
-  
+  final http.Client _httpClient;
+  final Future<String?> Function()? _tokenProvider;
+
+  ApiClient({
+    this.baseUrl = 'http://localhost:8080/api/v1',
+    http.Client? httpClient,
+    Future<String?> Function()? tokenProvider,
+  })  : _httpClient = httpClient ?? http.Client(),
+        _tokenProvider = tokenProvider;
+
   Future<String?> _getToken() async {
+    if (_tokenProvider != null) {
+      return _tokenProvider();
+    }
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString('access_token');
   }
-  
+
+  Future<bool> hasToken() async {
+    final token = await _getToken();
+    return token != null && token.isNotEmpty;
+  }
+
   Future<Map<String, String>> _getHeaders() async {
     final token = await _getToken();
     return {
@@ -19,55 +34,55 @@ class ApiClient {
       if (token != null) 'Authorization': 'Bearer $token',
     };
   }
-  
+
   Future<dynamic> get(String path) async {
     final headers = await _getHeaders();
-    final response = await http.get(
+    final response = await _httpClient.get(
       Uri.parse('$baseUrl$path'),
       headers: headers,
     );
     return _handleResponse(response);
   }
-  
+
   Future<dynamic> post(String path, {Map<String, dynamic>? body}) async {
     final headers = await _getHeaders();
-    final response = await http.post(
+    final response = await _httpClient.post(
       Uri.parse('$baseUrl$path'),
       headers: headers,
       body: body != null ? jsonEncode(body) : null,
     );
     return _handleResponse(response);
   }
-  
+
   Future<dynamic> put(String path, {Map<String, dynamic>? body}) async {
     final headers = await _getHeaders();
-    final response = await http.put(
+    final response = await _httpClient.put(
       Uri.parse('$baseUrl$path'),
       headers: headers,
       body: body != null ? jsonEncode(body) : null,
     );
     return _handleResponse(response);
   }
-  
+
   Future<dynamic> patch(String path, {Map<String, dynamic>? body}) async {
     final headers = await _getHeaders();
-    final response = await http.patch(
+    final response = await _httpClient.patch(
       Uri.parse('$baseUrl$path'),
       headers: headers,
       body: body != null ? jsonEncode(body) : null,
     );
     return _handleResponse(response);
   }
-  
+
   Future<dynamic> delete(String path) async {
     final headers = await _getHeaders();
-    final response = await http.delete(
+    final response = await _httpClient.delete(
       Uri.parse('$baseUrl$path'),
       headers: headers,
     );
     return _handleResponse(response);
   }
-  
+
   dynamic _handleResponse(http.Response response) {
     if (response.statusCode >= 200 && response.statusCode < 300) {
       if (response.body.isEmpty) return null;
@@ -84,9 +99,9 @@ class ApiClient {
 class ApiException implements Exception {
   final int statusCode;
   final String message;
-  
+
   ApiException({required this.statusCode, required this.message});
-  
+
   @override
   String toString() => 'ApiException: $statusCode - $message';
 }

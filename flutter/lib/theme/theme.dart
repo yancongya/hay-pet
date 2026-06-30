@@ -5,14 +5,14 @@ class HayPetColors {
   static const Color primary = Color(0xFFFF8C42);
   static const Color primaryHover = Color(0xFFFFA366);
   static const Color primaryBg = Color(0xFFFFF5EB);
-  
+
   // 辅助色
   static const Color secondary = Color(0xFFFF6B9D);
   static const Color success = Color(0xFF7EC8A0);
   static const Color warning = Color(0xFFFFB347);
   static const Color error = Color(0xFFFF6B6B);
   static const Color info = Color(0xFF3B82F6);
-  
+
   // 中性色
   static const Color text = Color(0xFF2D3436);
   static const Color textSecondary = Color(0xFF636E72);
@@ -28,16 +28,14 @@ class HayPetTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
-      colorScheme: ColorScheme.light(
+      colorScheme: const ColorScheme.light(
         primary: HayPetColors.primary,
         secondary: HayPetColors.secondary,
         surface: HayPetColors.bg,
-        background: HayPetColors.bg,
         error: HayPetColors.error,
         onPrimary: Colors.white,
         onSecondary: Colors.white,
         onSurface: HayPetColors.text,
-        onBackground: HayPetColors.text,
       ),
       scaffoldBackgroundColor: HayPetColors.bg,
       appBarTheme: const AppBarTheme(
@@ -45,7 +43,7 @@ class HayPetTheme {
         foregroundColor: HayPetColors.text,
         elevation: 0,
       ),
-      cardTheme: CardTheme(
+      cardTheme: CardThemeData(
         color: HayPetColors.bgElevated,
         elevation: 0,
         shape: RoundedRectangleBorder(
@@ -84,16 +82,14 @@ class HayPetTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
-      colorScheme: ColorScheme.dark(
+      colorScheme: const ColorScheme.dark(
         primary: HayPetColors.primary,
         secondary: HayPetColors.secondary,
-        surface: const Color(0xFF1E1E1E),
-        background: const Color(0xFF121212),
+        surface: Color(0xFF1E1E1E),
         error: HayPetColors.error,
         onPrimary: Colors.white,
         onSecondary: Colors.white,
         onSurface: Colors.white,
-        onBackground: Colors.white,
       ),
       scaffoldBackgroundColor: const Color(0xFF121212),
       appBarTheme: const AppBarTheme(
@@ -101,7 +97,7 @@ class HayPetTheme {
         foregroundColor: Colors.white,
         elevation: 0,
       ),
-      cardTheme: CardTheme(
+      cardTheme: CardThemeData(
         color: const Color(0xFF1E1E1E),
         elevation: 0,
         shape: RoundedRectangleBorder(
