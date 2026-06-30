@@ -4,7 +4,7 @@
 
 **Phase 20: Flutter 移动端 (对齐 BeeCount)** — 🔄 进行中
 
-下一步: Phase 20.1 (项目脚手架 + 导航)
+下一步: Phase 20.4 (花费追踪)
 
 ### 路线决策
 - **选定路线:** 路线 B — 独立 Flutter 原生 App
@@ -19,8 +19,8 @@
 | Sub-phase | 内容 | 状态 |
 |-----------|------|------|
 | 20.1 | 项目脚手架 + 导航 | ✅ 已完成 |
-| 20.2 | 宠物档案 | ⏳ 待执行 |
-| 20.3 | 体重追踪 | ⏳ 待执行 |
+| 20.2 | 宠物档案 + 联调 | ✅ 已完成 |
+| 20.3 | 首页仪表盘 | ✅ 已完成 |
 | 20.4 | 花费追踪 | ⏳ 待执行 |
 | 20.5 | 事件系统 + 打卡 | ⏳ 待执行 |
 | 20.6 | 相册 | ⏳ 待执行 |
@@ -39,6 +39,65 @@
 - [x] 创建数据模型 (`lib/models/pet.dart`)
 - [x] 创建主屏幕 (`lib/screens/home/home_screen.dart`)
 - [x] 创建 README.md
+- [x] 迁移项目到纯英文路径：`F:\dev\haypet`
+- [x] 安装 Flutter SDK 3.44.4 / Dart 3.12.2 (`F:\dev\flutter-sdk\flutter`)
+- [x] 清理旧临时 Flutter SDK/Junction：`F:\tmp\flutter-sdk`、`F:\tmp\haypet_flutter`
+- [x] 修正 `lucide_icons` 版本为 `^0.257.0`
+- [x] 补齐 Flutter assets 目录 (`assets/images`, `assets/icons`)
+- [x] 移除缺失字体声明，避免 `pub get`/构建失败
+- [x] 适配 Flutter 3.44 Theme API (`CardThemeData`, 移除弃用字段)
+- [x] 新增 Flutter smoke test (`test/widget_test.dart`)
+
+#### 20.1 验证结果
+- [x] `flutter pub get` 通过
+- [x] `flutter analyze` 通过（从 `F:\dev\haypet\flutter` 执行）
+- [x] `flutter test` 通过
+- [x] `frontend: npm run check` 通过
+- [x] `server: python -m pytest` 通过（14 passed）
+
+#### 20.1 环境注意事项
+- 当前项目标准路径：`F:\dev\haypet`。后续不要再使用旧路径 `F:\插件脚本开发\hay!pet`。
+- Flutter SDK 路径：`F:\dev\flutter-sdk\flutter`。脚本会自动把 `bin` 加入本次进程 PATH。
+- Flutter dev server 使用端口 `5190`；`flutter run` 运行时会持有 Flutter 全局锁，不要并行跑 `flutter analyze/test`。
+- 一键脚本：
+  - 启动/复用：`powershell -ExecutionPolicy Bypass -File scripts\flutter-dev.ps1`
+  - 强制重启：`powershell -ExecutionPolicy Bypass -File scripts\flutter-dev.ps1 -Restart`
+  - 停止：`powershell -ExecutionPolicy Bypass -File scripts\flutter-stop.ps1`
+  - 检查：`powershell -ExecutionPolicy Bypass -File scripts\flutter-dev.ps1 -Check`
+- Android toolchain 仍缺 cmdline-tools/license，Visual Studio 缺 C++ 桌面组件；不阻塞当前 Phase 20.2 的代码开发、analyze 和 test。
+
+#### 20.2 下一步任务
+- [x] 阅读 BeeCount Flutter 对应实现：`reference/BeeCount/lib/pages/account/`、`data/repositories/`、`providers/`
+- [x] 阅读 Hay!Pet Web 宠物实现：`frontend/src/api/pets.ts`、`stores/pet.ts`、`views/PetProfileView.vue`
+- [x] 建立宠物档案数据层：`PetRepository` 抽象 + `InMemoryPetRepository`
+- [x] 建立 Riverpod provider：宠物列表、当前宠物、CRUD actions
+- [x] 实现宠物档案最小 UI：宠物切换、档案 Hero、统计卡片、基础字段、添加/编辑表单
+- [x] 首页底部导航接入“档案”
+- [x] 添加 Flutter widget smoke test 覆盖首页和档案入口
+- [x] 接入 Drift 本地数据库：`AppDatabase` + `PetRows`
+- [x] 实现 `DriftPetRepository` 并作为默认 `petRepositoryProvider`
+- [x] 添加 Drift repository 单元测试，覆盖 create/update/delete
+- [x] `flutter analyze` 通过
+- [x] `flutter test` 通过（3 passed）
+- [x] FastAPI `/api/v1/pets` 联调完成
+  - [x] 后端 `PetCreate` schema 添加 `avatar_url`/`cover_url` 字段
+  - [x] 后端 `PetResponse` schema 添加 `updated_at` 字段
+  - [x] Flutter `ApiPetRepository` 对齐后端 PUT `/pets/{id}` 端点
+  - [x] Flutter `SyncingPetRepository` 本地+远端同步逻辑验证
+  - [x] `flutter analyze` 通过
+  - [x] `flutter test` 通过 (12/12)
+  - [x] 后端 schema import 验证通过
+
+#### 20.3 已完成内容
+- [x] 创建 `StatCard` 可复用组件（`lib/widgets/stat_card.dart`）
+- [x] 创建 `RecentRecordTile` 可复用组件（`lib/widgets/recent_record_tile.dart`）
+- [x] 重写 `HomeScreen` 为完整仪表盘（宠物Hero + 4统计卡片 + 最近动态）
+- [x] 导航栏改为 Material 3 `NavigationBar`（中文标签：首页/档案/体重/洞察/相册）
+- [x] 更新 widget_test.dart 匹配新 UI
+- [x] `flutter analyze` 通过
+- [x] `flutter test` 通过（12/12）
+- [x] 继续对齐 Web 手机端壳子：顶部宠物头像/切换、header actions、浮动底部导航、dashboard hero
+- [x] `weight_screen.dart` 补充趋势分析卡与 `g/kg/lb` 单位换算
 
 ## 路线图
 
@@ -76,7 +135,7 @@
 | Phase 17 | 鹦鹉宠物管理升级 | ✅ 已完成 | 品种标准+新增字段+配置文件+Mock数据升级 |
 | Phase 18 | Insights 增强 + 分享功能 | ✅ 已完成 | 趋势分析+分享海报+二维码+i18n |
 | Phase 19 | 测试与部署 | ✅ 已完成 | Docker+健康检查+Bootstrap+测试+文档 |
-| Phase 20 | Flutter 移动端 | ⏳ 未来 | iOS/Android/Windows/Mac |
+| Phase 20 | Flutter 移动端 | 🔄 进行中 | 20.1-20.2 完成 |
 
 ## 已完成
 
