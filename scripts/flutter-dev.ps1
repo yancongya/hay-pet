@@ -1,19 +1,34 @@
 param(
   [int]$Port = 5190,
   [switch]$Restart,
-  [switch]$Check
+  [switch]$Check,
+  [switch]$RefreshDeps
 )
 
 $ErrorActionPreference = "Stop"
 
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $FlutterDir = Join-Path $RepoRoot "flutter"
-$FlutterBin = "F:\dev\flutter-sdk\flutter\bin"
+$FlutterBin = $env:HAYPET_FLUTTER_BIN
+if ([string]::IsNullOrWhiteSpace($FlutterBin)) {
+  $flutterCmd = Get-Command flutter -ErrorAction SilentlyContinue
+  if ($null -ne $flutterCmd) {
+    $FlutterBin = Split-Path -Parent $flutterCmd.Source
+  }
+  elseif (Test-Path 'F:\dev\flutter-sdk\flutter\bin\flutter.bat') {
+    $FlutterBin = 'F:\dev\flutter-sdk\flutter\bin'
+  }
+}
 $LogFile = Join-Path $FlutterDir "flutter-run.log"
 $ErrFile = Join-Path $FlutterDir "flutter-run.err.log"
 
-if (!(Test-Path (Join-Path $FlutterBin "flutter.bat"))) {
-  throw "Flutter SDK not found at $FlutterBin"
+New-Item -ItemType File -Path $LogFile -Force | Out-Null
+New-Item -ItemType File -Path $ErrFile -Force | Out-Null
+Add-Content -Path $LogFile -Value "launcher start: $(Get-Date -Format o)"
+
+if ([string]::IsNullOrWhiteSpace($FlutterBin) -or !(Test-Path (Join-Path $FlutterBin "flutter.bat"))) {
+  Add-Content -Path $ErrFile -Value "flutter sdk not found: $FlutterBin"
+  throw "Flutter SDK not found. Set HAYPET_FLUTTER_BIN or add flutter to PATH."
 }
 
 $env:Path = "$FlutterBin;$env:Path"
@@ -68,10 +83,18 @@ Remove-Item $LogFile, $ErrFile -Force -ErrorAction SilentlyContinue
 
 Push-Location $FlutterDir
 try {
-  flutter pub get
+  $PackageConfig = Join-Path $FlutterDir ".dart_tool\package_config.json"
+  if ($RefreshDeps -or !(Test-Path $PackageConfig)) {
+    Add-Content -Path $LogFile -Value "running pub get: $(Get-Date -Format o)"
+    flutter pub get
+  }
+  Add-Content -Path $LogFile -Value "starting flutter run: $(Get-Date -Format o)"
   Write-Host "Starting Flutter on Chrome at http://localhost:$Port ..."
   Write-Host "Logs: $LogFile"
   flutter run -d chrome --web-port $Port --web-hostname localhost 2>&1 | Tee-Object -FilePath $LogFile
+} catch {
+  Add-Content -Path $ErrFile -Value $_
+  throw
 } finally {
   Pop-Location
 }

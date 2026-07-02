@@ -75,7 +75,7 @@ class InMemoryWeightRepository implements WeightRepository {
         weight: 42,
         unit: 'g',
         date: '2026-06-29',
-        notes: 'Morning check',
+        notes: '早间称重',
         createdAt: now,
         updatedAt: now,
       ),

@@ -12,6 +12,8 @@ Updated: 2026-07-02
 - Keep the current work focused on shell parity first, then feature depth.
 
 Phase 20.3 Weight + home shell alignment is complete for the current Flutter slice.
+Phase 20.3.1 Details tab restoration is complete for the current Flutter slice.
+Current focus: continue refining the Details tab shell/content so it no longer exposes overview cards, then move into Phase 20.4 expenses.
 
 Completed:
 
@@ -68,4 +70,4 @@ Verification:
 
 Next:
 
-- Start Phase 20.4 expenses on top of the new web-like Flutter shell.
+- Continue with Phase 20.4 expenses.

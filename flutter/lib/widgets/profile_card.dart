@@ -20,6 +20,16 @@ class ProfileCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primary = Theme.of(context).colorScheme.primary;
+    final tags = petPersonalityTags(pet);
+    final visibleTags = tags.take(3).toList();
+    final moreCount = tags.length - visibleTags.length;
+    final age = ageText(pet.birthDate);
+    final color = displayColor(pet.color);
+    final species = displaySpecies(pet.species);
+    final contract = contractDurationText(pet.contractDate);
+    final breedText = [color, species]
+        .where((part) => part != '未填写' && part.trim().isNotEmpty)
+        .join('');
 
     return Material(
       color: Colors.transparent,
@@ -76,13 +86,6 @@ class ProfileCard extends StatelessWidget {
                         ),
                         const SizedBox(width: 8),
                         _Tag(
-                          text: displayPetType(pet.type),
-                          background: HayPetSemantic.info(context)
-                              .withValues(alpha: 0.12),
-                          foreground: HayPetSemantic.info(context),
-                        ),
-                        const SizedBox(width: 6),
-                        _Tag(
                           text: displayPetGender(pet.gender),
                           background: HayPetSemantic.warning(context)
                               .withValues(alpha: 0.12),
@@ -91,15 +94,93 @@ class ProfileCard extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 6),
-                    Text(
-                      petSubtitle(pet),
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          if (age != null && age.isNotEmpty)
+                            TextSpan(
+                              text: age,
+                              style: TextStyle(
+                                color: HayPetSemantic.success(context),
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          if (age != null && age.isNotEmpty)
+                            TextSpan(
+                              text: '的',
+                              style: TextStyle(
+                                color: HayPetText.secondary(context),
+                              ),
+                            ),
+                          if (breedText.isNotEmpty)
+                            TextSpan(
+                              text: breedText,
+                              style: TextStyle(
+                                color: primary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          if (breedText.isNotEmpty)
+                            TextSpan(
+                              text: '一枚',
+                              style: TextStyle(
+                                color: HayPetText.secondary(context),
+                              ),
+                            ),
+                          if (contract != null && contract.isNotEmpty) ...[
+                            TextSpan(
+                              text: '，已签订契约',
+                              style: TextStyle(
+                                color: HayPetText.secondary(context),
+                              ),
+                            ),
+                            TextSpan(
+                              text: contract,
+                              style: TextStyle(
+                                color: HayPetSemantic.info(context),
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
                       style: TextStyle(
                         fontSize: 14,
-                        color: HayPetText.secondary(context),
+                        height: 1.35,
                       ),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
+                    if (visibleTags.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          ...visibleTags.map(
+                            (tag) {
+                              final chipColor = Color(
+                                int.parse(
+                                  petTagColor(tag).replaceFirst('#', '0xFF'),
+                                ),
+                              );
+                              return _Tag(
+                                text: tag,
+                                background: chipColor.withValues(alpha: 0.12),
+                                foreground: chipColor,
+                              );
+                            },
+                          ),
+                          if (moreCount > 0)
+                            _Tag(
+                              text: '+$moreCount',
+                              background: HayPetText.tertiary(context)
+                                  .withValues(alpha: 0.12),
+                              foreground: HayPetText.secondary(context),
+                            ),
+                        ],
+                      ),
+                    ],
                     const SizedBox(height: 6),
                     Text(
                       '点击查看完整档案',

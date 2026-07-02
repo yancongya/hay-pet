@@ -659,20 +659,20 @@ class _TaskToggle extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _SectionLabel(label: 'TASK MODE'),
+          _SectionLabel(label: '任务模式'),
           const SizedBox(height: 8),
           Row(
             children: [
               _ToggleChip(
                 icon: LucideIcons.clipboardList,
-                label: 'Event',
+                label: '事件',
                 selected: !isCheckin,
                 onTap: () => onChanged(false),
               ),
               const SizedBox(width: 12),
               _ToggleChip(
                 icon: LucideIcons.repeat,
-                label: 'Check-in Task',
+                label: '打卡任务',
                 selected: isCheckin,
                 onTap: () => onChanged(true),
               ),

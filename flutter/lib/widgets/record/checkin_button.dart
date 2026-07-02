@@ -37,7 +37,7 @@ class CheckinButton extends ConsumerWidget {
             onCompleted?.call();
             if (context.mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(isOverdue ? 'Check-in caught up!' : 'Check-in done!')),
+                SnackBar(content: Text(isOverdue ? '已补卡' : '打卡成功')),
               );
             }
           }
@@ -47,7 +47,7 @@ class CheckinButton extends ConsumerWidget {
           size: 16,
         ),
         label: Text(
-          isOverdue ? 'Catch Up' : 'Check In',
+          isOverdue ? '补卡' : '打卡',
           style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
         ),
         style: FilledButton.styleFrom(

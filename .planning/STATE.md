@@ -1,10 +1,10 @@
-# Hay!Pet 2.0 项目状态
+﻿# Hay!Pet 2.0 项目状态
 
 ## 当前阶段
 
 **Phase 20: Flutter 移动端 (对齐 BeeCount)** — 🔄 进行中
 
-下一步: Phase 20.4 (花费追踪)
+下一步: 继续修改明细 tab，然后进入 Phase 20.4 (花费追踪)
 
 ### 路线决策
 - **选定路线:** 路线 B — 独立 Flutter 原生 App
@@ -1996,3 +1996,5 @@ $env:DATABASE_URL="sqlite:///./test_haypet.db"; python -m pytest tests/ -v
 ```bash
 python -c "from src.main import app; print('[OK]')" ✅
 ```
+
+

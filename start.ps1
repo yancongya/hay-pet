@@ -23,8 +23,8 @@ if (Test-Path $FlutterLauncher) {
     "-ExecutionPolicy", "Bypass",
     "-File", $FlutterLauncher,
     "-Port", $FlutterPort
-  ) -WorkingDirectory $RepoRoot -WindowStyle Normal
-  Write-Host "[OK] Flutter  -> http://localhost:$FlutterPort" -ForegroundColor Green
+  ) -WorkingDirectory $RepoRoot -WindowStyle Hidden
+  Write-Host "[OK] Flutter preview -> http://localhost:$FlutterPort" -ForegroundColor Green
 } else {
   Write-Host "[WARN] Flutter launcher missing: $FlutterLauncher" -ForegroundColor Yellow
 }
@@ -32,4 +32,4 @@ if (Test-Path $FlutterLauncher) {
 Start-Sleep -Seconds 3
 Write-Host "`nDone!" -ForegroundColor Yellow
 Write-Host "Web:     http://localhost:$WebPort" -ForegroundColor Yellow
-Write-Host "Flutter: http://localhost:$FlutterPort" -ForegroundColor Yellow
+Write-Host "Flutter preview: http://localhost:$FlutterPort" -ForegroundColor Yellow

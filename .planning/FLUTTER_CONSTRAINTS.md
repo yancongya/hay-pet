@@ -33,6 +33,19 @@ Rebuild the mobile client in Flutter while keeping Hay!Pet backend APIs as the s
 - Prefer native Flutter widgets and small composable widgets over large monolithic screens.
 - Keep the shell aligned with BeeCount mobile patterns first, then expand feature depth.
 
+## Preview Contract
+
+- Do not validate Flutter web UI against a stale `build/web` output.
+- For any visual or layout change, rebuild before review.
+- Required preview flow:
+  1. `flutter build web --debug --pwa-strategy=none`
+  2. serve the freshly built `flutter/build/web`
+  3. hard refresh or open an incognito window
+- If the browser shows old UI, assume cache or stale artifacts first.
+- Do not use `flutter run -d chrome` as the final proof of a UI change unless you are explicitly debugging hot reload.
+- When checking a preview, confirm the served `main.dart.js` timestamp matches the latest build.
+- Prefer fixed-port static preview for acceptance; keep hot reload only for local debugging.
+
 ## Required Validation
 
 - `flutter analyze`

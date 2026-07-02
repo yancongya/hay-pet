@@ -1,6 +1,42 @@
-import 'package:flutter/material.dart';
-
 import '../models/pet.dart';
+
+const List<String> _petTagPalette = [
+  '#FF5722',
+  '#E91E63',
+  '#9C27B0',
+  '#673AB7',
+  '#3F51B5',
+  '#2196F3',
+  '#03A9F4',
+  '#00BCD4',
+  '#009688',
+  '#4CAF50',
+  '#8BC34A',
+  '#CDDC39',
+  '#FFC107',
+  '#FF9800',
+  '#795548',
+  '#607D8B',
+  '#F44336',
+  '#00E676',
+  '#FF4081',
+  '#536DFE',
+];
+
+String petTagColor(String tag) {
+  final normalized = tag.trim().toLowerCase();
+  if (normalized.isEmpty) return _petTagPalette.first;
+  var hash = 0;
+  for (final codeUnit in normalized.codeUnits) {
+    hash = 0x1fffffff & (hash + codeUnit);
+    hash = 0x1fffffff & (hash + ((0x0007ffff & hash) << 10));
+    hash ^= (hash >> 6);
+  }
+  hash = 0x1fffffff & (hash + ((0x03ffffff & hash) << 3));
+  hash ^= (hash >> 11);
+  hash = 0x1fffffff & (hash + ((0x00003fff & hash) << 15));
+  return _petTagPalette[hash % _petTagPalette.length];
+}
 
 String displayPetType(String type) {
   return switch (type) {
@@ -57,7 +93,7 @@ String displayExpenseCategory(String? category) {
   final value = category?.trim();
   if (value == null || value.isEmpty) return '未填写';
   return switch (value) {
-    'food' => '食品',
+    'food' => '食物',
     'medical' => '医疗',
     'grooming' => '美容',
     'toys' => '玩具',
@@ -83,39 +119,43 @@ String displayEventType(String? type) {
 
 String feedingSummary(Pet pet) {
   final started = pet.contractDate?.trim();
-  final age = ageText(pet.contractDate);
+  final duration = contractDurationText(pet.contractDate);
   final parts = <String>[];
   if (started != null && started.isNotEmpty) {
     parts.add('开始饲养：$started');
   }
-  if (age != null && age.isNotEmpty) {
-    parts.add('已饲养 $age');
+  if (duration != null && duration.isNotEmpty) {
+    parts.add('已饲养 $duration');
   }
   return parts.isEmpty ? '饲养时间待补充' : parts.join(' · ');
 }
 
 String petSubtitle(Pet pet) {
-  final parts = <String>[
-    displayPetType(pet.type),
-  ];
-
-  final species = displaySpecies(pet.species);
-  if (species != '未填写') {
-    parts.add(species);
-  }
-
-  final color = displayColor(pet.color);
-  if (color != '未填写') {
-    parts.add(color);
-  }
-
   final age = ageText(pet.birthDate);
+  final color = displayColor(pet.color);
+  final species = displaySpecies(pet.species);
+  final contract = contractDurationText(pet.contractDate);
+
+  final breedText = [color, species]
+      .where((part) => part != '未填写' && part.trim().isNotEmpty)
+      .join('');
+
+  final parts = <String>[];
   if (age != null && age.isNotEmpty) {
     parts.add(age);
   }
+  if (breedText.isNotEmpty) {
+    parts.add('的$breedText一枚');
+  }
 
-  final text = parts.where((part) => part.trim().isNotEmpty).join(' · ');
-  return text.isEmpty ? '档案待补充' : text;
+  final sentence = parts.join('');
+  if (contract == null || contract.isEmpty) {
+    return sentence.isEmpty ? '档案待补充' : sentence;
+  }
+  if (sentence.isEmpty) {
+    return '已签订契约$contract';
+  }
+  return '$sentence，已签订契约$contract';
 }
 
 String? ageText(String? dateText) {
@@ -136,9 +176,46 @@ String? ageText(String? dateText) {
   }
 
   if (years <= 0 && months <= 0) return '不足1个月';
-  if (years <= 0) return '$months 个月';
-  if (months <= 0) return '$years 岁';
-  return '$years 岁 $months 个月';
+  if (years <= 0) return '$months个月';
+  if (months <= 0) return '$years岁';
+  return '$years岁$months个月';
+}
+
+String? contractDurationText(String? dateText) {
+  if (dateText == null || dateText.isEmpty) return null;
+
+  final date = DateTime.tryParse(dateText);
+  if (date == null) return dateText;
+
+  final now = DateTime.now();
+  var years = now.year - date.year;
+  var months = now.month - date.month;
+  if (now.day < date.day) {
+    months -= 1;
+  }
+  if (months < 0) {
+    years -= 1;
+    months += 12;
+  }
+
+  if (years <= 0 && months <= 0) return '不足1个月';
+  if (years <= 0) return '$months个月';
+  if (months <= 0) return '$years年';
+  return '$years年$months个月';
+}
+
+List<String> petPersonalityTags(Pet pet) {
+  final source = pet.notes?.trim();
+  if (source == null || source.isEmpty) return const [];
+
+  final tags = source
+      .split(RegExp(r'[，。；;、,\n\r\t ]+'))
+      .map((part) => part.trim())
+      .where((part) => part.isNotEmpty)
+      .toList();
+
+  if (tags.isEmpty) return const [];
+  return tags.take(3).toList();
 }
 
 String recordSubtitle(String dateText, String? notes) {

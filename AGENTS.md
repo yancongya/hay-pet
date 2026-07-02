@@ -151,6 +151,18 @@ Hay!Pet 使用 honeycomb 风格的 skills 系统，skills 位于 `skills/` 目�
 - 最后必须跑检查或说明为什么没跑。
 - 任何底栏、Header、卡片、表单、页面壳层改动，都不能只凭 Flutter 直觉实现，必须受上述 skills 约束。
 
+### Flutter Preview Rules
+
+Flutter web 预览默认使用固定端口热更新流程，不以静态 `build/web` 作为日常调试入口。
+
+- 默认启动脚本：`scripts/flutter-dev.ps1`
+- 默认入口脚本：`scripts/flutter-launch.ps1`
+- 默认预览端口：`5190`
+- 调试过程中可以用 `flutter run -d chrome --web-port 5190 --web-hostname localhost`
+- 做最终视觉确认时，不要把旧的静态产物当成最新结果
+- 如果需要静态验收，再单独走 `flutter build web --debug --pwa-strategy=none` + 重新服务产物
+- 启动失败时优先检查 Flutter SDK、`package_config.json`、端口占用和日志文件锁，不要先假设是页面代码问题
+
 ### Skill Structure
 
 ```

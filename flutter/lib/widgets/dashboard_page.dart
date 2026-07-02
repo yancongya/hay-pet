@@ -12,8 +12,8 @@ import 'common/app_empty.dart';
 import 'profile_card.dart';
 import 'record/pending_tasks_card.dart';
 import 'record_tile.dart';
-import 'welcome_banner.dart';
 import 'stat_card.dart';
+import 'welcome_banner.dart';
 
 class DashboardPage extends ConsumerWidget {
   const DashboardPage({
@@ -35,6 +35,7 @@ class DashboardPage extends ConsumerWidget {
     final weightState = ref.watch(weightStateProvider);
     final expenseState = ref.watch(expenseStateProvider);
     final eventState = ref.watch(eventStateProvider);
+
     final weightRecords = weightState.filteredRecords;
     final latest = weightState.latestWeight;
     final change = weightState.change;
@@ -46,6 +47,15 @@ class DashboardPage extends ConsumerWidget {
       expenseRecords: expenseState.sortedRecords,
       eventRecords: eventState.sortedRecords,
     );
+
+    final now = DateTime.now();
+    final monthStart = DateTime(now.year, now.month, 1);
+    final completedThisMonth = eventState.records.where((record) {
+      if (!record.isCheckinRecord) return false;
+      final date = DateTime.tryParse(record.date);
+      return date != null &&
+          !date.isBefore(DateTime(monthStart.year, monthStart.month, monthStart.day));
+    }).length;
 
     final content = currentPet == null
         ? <Widget>[
@@ -62,10 +72,10 @@ class DashboardPage extends ConsumerWidget {
             ),
           ]
         : <Widget>[
-          ProfileCard(
-            pet: currentPet!,
-            onTap: onViewProfile ?? onViewDetails,
-          ),
+            ProfileCard(
+              pet: currentPet,
+              onTap: onViewProfile ?? onViewDetails,
+            ),
             const SizedBox(height: HayPetSpacing.lg),
             LayoutBuilder(
               builder: (context, constraints) {
@@ -76,7 +86,7 @@ class DashboardPage extends ConsumerWidget {
                   physics: const NeverScrollableScrollPhysics(),
                   mainAxisSpacing: HayPetSpacing.sm,
                   crossAxisSpacing: HayPetSpacing.sm,
-                  childAspectRatio: columns == 4 ? 1.2 : 1.42,
+                  childAspectRatio: columns == 4 ? 1.18 : 1.42,
                   children: [
                     StatCard(
                       label: '最新体重',
@@ -92,33 +102,28 @@ class DashboardPage extends ConsumerWidget {
                       onTap: onViewDetails,
                     ),
                     StatCard(
-                      label: '体重记录',
-                      value: '${weightRecords.length}',
-                      icon: Icons.show_chart_outlined,
+                      label: '事件记录',
+                      value: '${eventState.records.where((r) => !r.isCheckinTask).length}',
+                      icon: Icons.list_alt_outlined,
                       color: const Color(0xFF3874D8),
-                      change: weightRecords.isEmpty
-                          ? null
-                          : '平均 ${formatWeight(weightState.average, weightState.unit)}',
+                      change: '本月',
                       changeUp: true,
                       onTap: onViewDetails,
                     ),
                     StatCard(
-                      label: '总花费',
+                      label: '花费总计',
                       value: expenseState.records.isEmpty
                           ? '--'
                           : '¥${expenseState.totalAmount.toStringAsFixed(0)}',
                       icon: Icons.payments_outlined,
-                      color: const Color(0xFFC45C84),
-                      change: expenseState.records.isEmpty
-                          ? null
-                          : '${expenseState.records.length} 笔',
+                      color: const Color(0xFF8B5CF6),
+                      change: expenseState.records.isEmpty ? null : '本月',
                       changeUp: true,
                       onTap: onViewDetails,
                     ),
                     StatCard(
-                      label: '打卡次数',
-                      value:
-                          '${eventState.records.where((r) => r.isCheckinRecord).length}',
+                      label: '本月打卡',
+                      value: '$completedThisMonth',
                       icon: Icons.check_circle_outline,
                       color: const Color(0xFFF28D34),
                       change: pendingTasks.isEmpty
@@ -193,15 +198,13 @@ class DashboardPage extends ConsumerWidget {
     required List expenseRecords,
     required List eventRecords,
   }) {
-    final items = <_RecentItem>[]; 
+    final items = <_RecentItem>[];
 
     for (final r in weightRecords) {
       items.add(_RecentItem(
         date: r.date,
         title: formatWeight(r.weight, weightUnit),
-        subtitle: r.notes?.trim().isNotEmpty == true
-            ? r.notes!.trim()
-            : '体重记录',
+        subtitle: r.notes?.trim().isNotEmpty == true ? r.notes!.trim() : '体重记录',
         icon: Icons.monitor_weight_outlined,
         color: const Color(0xFF21A67A),
       ));
@@ -214,7 +217,7 @@ class DashboardPage extends ConsumerWidget {
         title: '¥${r.amount.toStringAsFixed(0)}',
         subtitle: '${displayExpenseCategory(r.category)} · $note',
         icon: Icons.payments_outlined,
-        color: const Color(0xFFC45C84),
+        color: const Color(0xFF8B5CF6),
       ));
     }
 
@@ -223,7 +226,9 @@ class DashboardPage extends ConsumerWidget {
       final isCheckin = r.isCheckinRecord;
       final baseLabel = displayEventType(r.recordType);
       final note = r.notes?.trim().isNotEmpty == true ? ' · ${r.notes!.trim()}' : '';
-      final title = isCheckin ? '打卡记录' : (r.description.isNotEmpty ? r.description : '事件记录');
+      final title = isCheckin
+          ? '打卡记录'
+          : (r.description.isNotEmpty ? r.description : '事件记录');
       final subtitle = isCheckin
           ? '打卡项目：$baseLabel$note'
           : '$baseLabel$note';

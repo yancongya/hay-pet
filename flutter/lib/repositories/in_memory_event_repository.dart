@@ -6,7 +6,11 @@ class InMemoryEventRepository implements EventRepository {
 
   @override
   Future<List<EventRecord>> listEvents(String petId) async {
-    return _events.where((e) => e.petId == petId).toList();
+    if (_events.where((e) => e.petId == petId).isEmpty) {
+      _events.addAll(_seed(petId));
+    }
+    return _events.where((e) => e.petId == petId).toList()
+      ..sort((a, b) => b.date.compareTo(a.date));
   }
 
   @override
@@ -62,5 +66,57 @@ class InMemoryEventRepository implements EventRepository {
   @override
   Future<void> deleteEvent(String petId, String id) async {
     _events.removeWhere((e) => e.petId == petId && e.id == id);
+  }
+
+  List<EventRecord> _seed(String petId) {
+    final now = DateTime.now();
+    return [
+      EventRecord(
+        id: '$petId-event-1',
+        petId: petId,
+        recordType: 'vaccination',
+        description: '年度疫苗',
+        date: '2026-06-28',
+        notes: '状态正常',
+        createdAt: now,
+        updatedAt: now,
+      ),
+      EventRecord(
+        id: '$petId-event-2',
+        petId: petId,
+        recordType: 'checkin',
+        description: '早晨打卡',
+        date: '2026-06-30',
+        notes: '活力满满',
+        eventCategory: 'checkin_record',
+        parentTaskId: '$petId-task-1',
+        checkinDate: '2026-06-30',
+        createdAt: now,
+        updatedAt: now,
+      ),
+      EventRecord(
+        id: '$petId-event-3',
+        petId: petId,
+        recordType: 'checkup',
+        description: '常规体检',
+        date: '2026-06-15',
+        notes: '注意体重变化',
+        createdAt: now,
+        updatedAt: now,
+      ),
+      EventRecord(
+        id: '$petId-task-1',
+        petId: petId,
+        recordType: 'checkin',
+        description: '晨间打卡',
+        date: '2026-06-30',
+        eventCategory: 'checkin_task',
+        recurrenceType: 'daily',
+        recurrenceInterval: 1,
+        nextDueDate: '2026-07-01',
+        createdAt: now,
+        updatedAt: now,
+      ),
+    ];
   }
 }

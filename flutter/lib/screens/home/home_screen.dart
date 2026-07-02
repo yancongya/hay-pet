@@ -133,13 +133,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         bottom: false,
         child: Column(
           children: [
-            ShellHeader(
-              pet: activePet,
-              onPetTap: _openPetPicker,
-              onReportTap: () => _showComingSoon(l10n.reportComingSoon),
-              onAiTap: () => _showComingSoon(l10n.aiComingSoon),
-              onSettingsTap: () => _showComingSoon(l10n.settingsComingSoon),
-            ),
+            if (_currentIndex != 1)
+              ShellHeader(
+                pet: activePet,
+                onPetTap: _openPetPicker,
+                onReportTap: () => _showComingSoon(l10n.reportComingSoon),
+                onAiTap: () => _showComingSoon(l10n.aiComingSoon),
+                onSettingsTap: () => _showComingSoon(l10n.settingsComingSoon),
+              ),
             Expanded(
               child: IndexedStack(
                 index: _currentIndex,

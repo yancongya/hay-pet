@@ -114,6 +114,18 @@ Auth: JWT Bearer token
 
 Shared API endpoints with Vue web frontend. Reference: `server/src/routers/`
 
+## Preview Contract
+
+- Do not validate Flutter web UI against stale `build/web` output.
+- For any visual or layout change, rebuild before review.
+- Preferred acceptance flow:
+  1. `flutter build web --debug --pwa-strategy=none`
+  2. serve the freshly built `flutter/build/web`
+  3. hard refresh or open an incognito window
+- If the browser shows old UI, assume cache or stale artifacts first.
+- Do not use `flutter run -d chrome` as the final proof of a UI change unless you are explicitly debugging hot reload.
+- When a new preview is started, confirm the served `main.dart.js` timestamp matches the latest build.
+
 ## Development Phases
 
 ### Phase 12.1: Project Scaffold + Navigation

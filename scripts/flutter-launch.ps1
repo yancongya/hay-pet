@@ -5,18 +5,17 @@ param(
 $ErrorActionPreference = "Stop"
 
 $RepoRoot = Split-Path -Parent $PSScriptRoot
-$DevScript = Join-Path $PSScriptRoot "flutter-dev.ps1"
+$PreviewScript = Join-Path $PSScriptRoot "flutter-dev.ps1"
 
-if (!(Test-Path $DevScript)) {
-  throw "Missing launcher target: $DevScript"
+if (!(Test-Path $PreviewScript)) {
+  throw "Missing preview target: $PreviewScript"
 }
 
 Start-Process powershell.exe -WorkingDirectory $RepoRoot -ArgumentList @(
   '-NoExit',
   '-ExecutionPolicy', 'Bypass',
-  '-File', $DevScript,
-  '-Restart',
+  '-File', $PreviewScript,
   '-Port', $Port
-)
+) -WindowStyle Hidden
 
-Write-Host "Flutter launch window opened for http://localhost:$Port"
+Write-Host "Flutter preview window opened for http://localhost:$Port"

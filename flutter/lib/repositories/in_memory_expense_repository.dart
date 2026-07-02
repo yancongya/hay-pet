@@ -6,7 +6,11 @@ class InMemoryExpenseRepository implements ExpenseRepository {
 
   @override
   Future<List<ExpenseRecord>> listExpenses(String petId) async {
-    return _expenses.where((e) => e.petId == petId).toList();
+    if (_expenses.where((e) => e.petId == petId).isEmpty) {
+      _expenses.addAll(_seed(petId));
+    }
+    return _expenses.where((e) => e.petId == petId).toList()
+      ..sort((a, b) => b.date.compareTo(a.date));
   }
 
   @override
@@ -52,5 +56,41 @@ class InMemoryExpenseRepository implements ExpenseRepository {
   @override
   Future<void> deleteExpense(String petId, String id) async {
     _expenses.removeWhere((e) => e.petId == petId && e.id == id);
+  }
+
+  List<ExpenseRecord> _seed(String petId) {
+    final now = DateTime.now();
+    return [
+      ExpenseRecord(
+        id: '$petId-expense-1',
+        petId: petId,
+        amount: 88,
+        category: 'food',
+        date: '2026-06-29',
+        notes: '鸟粮补给',
+        createdAt: now,
+        updatedAt: now,
+      ),
+      ExpenseRecord(
+        id: '$petId-expense-2',
+        petId: petId,
+        amount: 36,
+        category: 'toys',
+        date: '2026-06-26',
+        notes: '铃铛玩具',
+        createdAt: now,
+        updatedAt: now,
+      ),
+      ExpenseRecord(
+        id: '$petId-expense-3',
+        petId: petId,
+        amount: 120,
+        category: 'medical',
+        date: '2026-06-15',
+        notes: '常规体检',
+        createdAt: now,
+        updatedAt: now,
+      ),
+    ];
   }
 }

@@ -26,25 +26,34 @@ class StatCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final indicatorColor = changeUp == false
-        ? HayPetSemantic.success(context)
+    final statusColor = changeUp == false
+        ? HayPetSemantic.warning(context)
         : HayPetSemantic.info(context);
 
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(HayPetRadius.lg),
+        borderRadius: BorderRadius.circular(HayPetRadius.xl),
         child: Ink(
           decoration: BoxDecoration(
-            color: isDark
-                ? HayPetSurface.elevated(context)
-                : color.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(HayPetRadius.lg),
+            borderRadius: BorderRadius.circular(HayPetRadius.xl),
             border: Border.all(
-              color: color.withValues(alpha: isDark ? 0.16 : 0.22),
+              color: color.withValues(alpha: isDark ? 0.18 : 0.24),
               width: 1.2,
             ),
+            gradient: isDark
+                ? null
+                : LinearGradient(
+                    colors: [
+                      color.withValues(alpha: 0.14),
+                      color.withValues(alpha: 0.04),
+                      Colors.white,
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+            color: isDark ? HayPetSurface.elevated(context) : null,
           ),
           child: Padding(
             padding: const EdgeInsets.all(HayPetSpacing.md),
@@ -55,11 +64,18 @@ class StatCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Container(
-                      width: 36,
-                      height: 36,
+                      width: 38,
+                      height: 38,
                       decoration: BoxDecoration(
                         color: color,
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(12),
+                        boxShadow: [
+                          BoxShadow(
+                            color: color.withValues(alpha: 0.22),
+                            blurRadius: 16,
+                            offset: const Offset(0, 6),
+                          ),
+                        ],
                       ),
                       child: Icon(icon, color: Colors.white, size: 20),
                     ),
@@ -71,9 +87,8 @@ class StatCard extends StatelessWidget {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: indicatorColor.withValues(alpha: 0.12),
-                          borderRadius:
-                              BorderRadius.circular(HayPetRadius.full),
+                          color: statusColor.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(HayPetRadius.full),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -83,7 +98,7 @@ class StatCard extends StatelessWidget {
                                   ? Icons.arrow_downward
                                   : Icons.arrow_upward,
                               size: 10,
-                              color: indicatorColor,
+                              color: statusColor,
                             ),
                             const SizedBox(width: 3),
                             Text(
@@ -91,7 +106,7 @@ class StatCard extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w700,
-                                color: indicatorColor,
+                                color: statusColor,
                               ),
                             ),
                           ],
@@ -116,7 +131,7 @@ class StatCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 12,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w700,
                     color: HayPetText.secondary(context),
                   ),
                 ),
