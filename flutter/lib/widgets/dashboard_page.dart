@@ -31,6 +31,7 @@ class DashboardPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final currentPet = pet;
     final weightState = ref.watch(weightStateProvider);
     final expenseState = ref.watch(expenseStateProvider);
     final eventState = ref.watch(eventStateProvider);
@@ -46,7 +47,7 @@ class DashboardPage extends ConsumerWidget {
       eventRecords: eventState.sortedRecords,
     );
 
-    final content = pet == null
+    final content = currentPet == null
         ? <Widget>[
             AppEmpty(
               icon: Icons.pets_outlined,
@@ -61,10 +62,10 @@ class DashboardPage extends ConsumerWidget {
             ),
           ]
         : <Widget>[
-            ProfileCard(
-              pet: pet,
-              onTap: onViewProfile ?? onViewDetails,
-            ),
+          ProfileCard(
+            pet: currentPet!,
+            onTap: onViewProfile ?? onViewDetails,
+          ),
             const SizedBox(height: HayPetSpacing.lg),
             LayoutBuilder(
               builder: (context, constraints) {

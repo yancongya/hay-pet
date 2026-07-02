@@ -111,30 +111,43 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       DashboardPage(
         pet: activePet,
         onCreatePet: () => _showComingSoon(l10n.petCreateHint),
-        onViewDetails: () => _setIndex(2),
-        onViewProfile: () => _setIndex(1),
+        onViewDetails: () => _setIndex(1),
+        onViewProfile: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => const PetProfileScreen(),
+            ),
+          );
+        },
       ),
-      const PetProfileScreen(),
       DetailsScreen(onAddWeight: _openWeightComposer),
       const InsightsPlaceholder(),
       const PhotosPlaceholder(),
     ];
 
     return Scaffold(
+      backgroundColor: HayPetSurface.scaffold(context),
       extendBody: true,
-      appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(64),
-        child: ShellHeader(
-          pet: activePet,
-          onPetTap: _openPetPicker,
-          onReportTap: () => _showComingSoon(l10n.reportComingSoon),
-          onAiTap: () => _showComingSoon(l10n.aiComingSoon),
-          onSettingsTap: () => _showComingSoon(l10n.settingsComingSoon),
+      body: SafeArea(
+        top: false,
+        bottom: false,
+        child: Column(
+          children: [
+            ShellHeader(
+              pet: activePet,
+              onPetTap: _openPetPicker,
+              onReportTap: () => _showComingSoon(l10n.reportComingSoon),
+              onAiTap: () => _showComingSoon(l10n.aiComingSoon),
+              onSettingsTap: () => _showComingSoon(l10n.settingsComingSoon),
+            ),
+            Expanded(
+              child: IndexedStack(
+                index: _currentIndex,
+                children: pages,
+              ),
+            ),
+          ],
         ),
-      ),
-      body: IndexedStack(
-        index: _currentIndex,
-        children: pages,
       ),
       bottomNavigationBar: HayPetBottomBar(
         currentIndex: _currentIndex,

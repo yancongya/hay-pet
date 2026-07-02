@@ -1,6 +1,6 @@
 # Phase 20 Flutter Status
 
-Updated: 2026-06-29
+Updated: 2026-07-02
 
 ## Current Status
 
@@ -30,8 +30,6 @@ Verification:
 - `frontend npm run check` passed.
 - `server python -m pytest` passed: 14 tests.
 
-Next:
-
 ## Phase 20.3 Progress
 
 Completed in the current slice:
@@ -52,6 +50,12 @@ Completed in the current slice:
   - header actions
   - floating bottom navigation
   - dashboard hero + stats grid + recent records
+- Continued the shell realignment to match the web mobile layout more closely:
+  - top `ShellHeader`
+  - central `IndexedStack`
+  - floating bottom bar with 5-entry structure
+  - removed the bottom-bar profile entry and kept profile access in the home card
+- Added a one-click launch flow for Flutter web on fixed port `5190` via `scripts/flutter-launch.ps1`
 - Updated the widget test to match the new shell labels and avoid settling on an infinite loading spinner.
 
 Verification:
@@ -60,7 +64,7 @@ Verification:
 - `flutter test` passed: 10 tests.
 - `frontend npm run check` passed.
 - `server python -m pytest` passed: 14 tests.
-- Flutter web preview remained available at `http://localhost:5190/` after UI connection.
+- Flutter web preview is launched from `scripts/flutter-launch.ps1` at `http://localhost:5190/`.
 
 Next:
 

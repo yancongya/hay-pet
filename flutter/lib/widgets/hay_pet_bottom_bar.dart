@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../l10n/app_localizations.dart';
 import '../theme/tokens.dart';
 
@@ -21,98 +22,71 @@ class HayPetBottomBar extends StatelessWidget {
     final primaryColor = Theme.of(context).colorScheme.primary;
     final inactiveColor = isDark ? Colors.white70 : Colors.black54;
     final bottomPadding = MediaQuery.of(context).padding.bottom;
+    final surfaceColor = HayPetSurface.card(context);
 
-    const barHeight = 56.0;
-
-    return SizedBox(
-      height: barHeight + bottomPadding + 12,
+    return SafeArea(
+      top: false,
       child: Padding(
-        padding: EdgeInsets.only(
-          left: 16,
-          right: 16,
-          bottom: bottomPadding + 12,
-        ),
+        padding: EdgeInsets.fromLTRB(16, 8, 16, 8 + bottomPadding),
         child: Container(
+          height: 68,
           decoration: BoxDecoration(
-            color: HayPetSurface.card(context),
-            borderRadius: BorderRadius.circular(28),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.08),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
+            color: surfaceColor,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: HayPetBorder.card(context)),
+            boxShadow: isDark ? null : HayPetShadows.card,
+          ),
+          child: Row(
+            children: [
+              _buildTabItem(
+                index: 0,
+                icon: Icons.home_outlined,
+                activeIcon: Icons.home,
+                label: l10n.tabHome,
+                isActive: currentIndex == 0,
+                primaryColor: primaryColor,
+                inactiveColor: inactiveColor,
+              ),
+              _buildTabItem(
+                index: 1,
+                icon: Icons.receipt_long_outlined,
+                activeIcon: Icons.receipt_long,
+                label: l10n.tabDetails,
+                isActive: currentIndex == 1,
+                primaryColor: primaryColor,
+                inactiveColor: inactiveColor,
+              ),
+              _buildCenterTabItem(
+                label: l10n.recordAdd,
+                primaryColor: primaryColor,
+                inactiveColor: inactiveColor,
+              ),
+              _buildTabItem(
+                index: 2,
+                icon: Icons.insights_outlined,
+                activeIcon: Icons.insights,
+                label: l10n.tabInsights,
+                isActive: currentIndex == 2,
+                primaryColor: primaryColor,
+                inactiveColor: inactiveColor,
+              ),
+              _buildTabItem(
+                index: 3,
+                icon: Icons.photo_library_outlined,
+                activeIcon: Icons.photo_library,
+                label: l10n.tabPhotos,
+                isActive: currentIndex == 3,
+                primaryColor: primaryColor,
+                inactiveColor: inactiveColor,
               ),
             ],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(28),
-            child: Row(
-              children: [
-                _buildTabItem(
-                  context,
-                  index: 0,
-                  icon: Icons.home_outlined,
-                  activeIcon: Icons.home,
-                  label: l10n.tabHome,
-                  isActive: currentIndex == 0,
-                  primaryColor: primaryColor,
-                  inactiveColor: inactiveColor,
-                ),
-                _buildTabItem(
-                  context,
-                  index: 1,
-                  icon: Icons.pets_outlined,
-                  activeIcon: Icons.pets,
-                  label: l10n.tabProfile,
-                  isActive: currentIndex == 1,
-                  primaryColor: primaryColor,
-                  inactiveColor: inactiveColor,
-                ),
-                _buildCenterTabItem(
-                  context,
-                  label: l10n.recordAdd,
-                  inactiveColor: inactiveColor,
-                ),
-                _buildTabItem(
-                  context,
-                  index: 2,
-                  icon: Icons.receipt_long_outlined,
-                  activeIcon: Icons.receipt_long,
-                  label: l10n.tabDetails,
-                  isActive: currentIndex == 2,
-                  primaryColor: primaryColor,
-                  inactiveColor: inactiveColor,
-                ),
-                _buildTabItem(
-                  context,
-                  index: 3,
-                  icon: Icons.insights_outlined,
-                  activeIcon: Icons.insights,
-                  label: l10n.tabInsights,
-                  isActive: currentIndex == 3,
-                  primaryColor: primaryColor,
-                  inactiveColor: inactiveColor,
-                ),
-                _buildTabItem(
-                  context,
-                  index: 4,
-                  icon: Icons.photo_library_outlined,
-                  activeIcon: Icons.photo_library,
-                  label: l10n.tabPhotos,
-                  isActive: currentIndex == 4,
-                  primaryColor: primaryColor,
-                  inactiveColor: inactiveColor,
-                ),
-              ],
-            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildTabItem(
-    BuildContext context, {
+  Widget _buildTabItem({
     required int index,
     required IconData icon,
     required IconData activeIcon,
@@ -127,57 +101,77 @@ class HayPetBottomBar extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => onTabTap(index),
-        child: Center(
-          child: AnimatedContainer(
-            duration: HayPetDuration.fast,
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
-            decoration: BoxDecoration(
-              color: isActive
-                  ? primaryColor.withValues(alpha: 0.12)
-                  : Colors.transparent,
-              borderRadius: BorderRadius.circular(22),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(isActive ? activeIcon : icon, color: iconColor, size: 22),
-                const SizedBox(height: 1),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  softWrap: false,
-                  textScaler: TextScaler.noScaling,
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: iconColor,
-                    fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
-                  ),
+        child: SizedBox(
+          height: double.infinity,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              AnimatedContainer(
+                duration: HayPetDuration.fast,
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: isActive
+                      ? primaryColor.withValues(alpha: 0.10)
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(16),
                 ),
-              ],
-            ),
+                child: Icon(
+                  isActive ? activeIcon : icon,
+                  color: iconColor,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(height: 1),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                softWrap: false,
+                textScaler: TextScaler.noScaling,
+                style: TextStyle(
+                  fontSize: 10,
+                  color: iconColor,
+                  fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
+                ),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
 
-  Widget _buildCenterTabItem(
-    BuildContext context, {
+  Widget _buildCenterTabItem({
     required String label,
+    required Color primaryColor,
     required Color inactiveColor,
   }) {
     return Expanded(
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onCenterTap,
-        child: Center(
+        child: SizedBox(
+          height: double.infinity,
           child: Column(
-            mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.add_circle_outline, color: inactiveColor, size: 22),
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: primaryColor,
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: primaryColor.withValues(alpha: 0.28),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
+                ),
+                child: const Icon(Icons.add, color: Colors.white, size: 22),
+              ),
               const SizedBox(height: 1),
               Text(
                 label,
@@ -188,7 +182,7 @@ class HayPetBottomBar extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 10,
                   color: inactiveColor,
-                  fontWeight: FontWeight.w400,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ],
