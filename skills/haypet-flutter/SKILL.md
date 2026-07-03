@@ -117,14 +117,40 @@ Shared API endpoints with Vue web frontend. Reference: `server/src/routers/`
 ## Preview Contract
 
 - Do not validate Flutter web UI against stale `build/web` output.
-- For any visual or layout change, rebuild before review.
-- Preferred acceptance flow:
+- Daily preview entrypoint: `scripts/flutter-dev.ps1` or `scripts/flutter-launch.ps1`.
+- Default daily preview mode is `web-server` on `http://localhost:5190/`.
+- Default daily preview passes `--dart-define=HAYPET_DEMO_PREVIEW=true` so visual checks have demo data.
+- Use `scripts/flutter-dev.ps1 -RealData` when verifying real account, visitor, API, or empty-local behavior.
+- Use `scripts/flutter-dev.ps1 -Mode chrome` only when Chrome debug/hot reload is specifically needed.
+- Static acceptance flow:
   1. `flutter build web --debug --pwa-strategy=none`
   2. serve the freshly built `flutter/build/web`
   3. hard refresh or open an incognito window
 - If the browser shows old UI, assume cache or stale artifacts first.
 - Do not use `flutter run -d chrome` as the final proof of a UI change unless you are explicitly debugging hot reload.
 - When a new preview is started, confirm the served `main.dart.js` timestamp matches the latest build.
+
+## Data Source Contract
+
+- Data source mode must be explicit:
+  - `visitor -> local` (Drift on IO, empty browser-safe local path on Web)
+  - `demo -> mock` (`InMemory*Repository(seedMock: true)`)
+  - `real -> remote/API` (API on Web, API + Drift cache on IO)
+- Flutter web visual previews default to demo mode through `HAYPET_DEMO_PREVIEW=true`; this is for visual checking, not final integration proof.
+- Mock repositories must only be used for deliberate demo scaffolding, offline placeholder work, or the explicit demo preview flag.
+- For feature work that is meant to survive integration, align repositories with the real backend contract first.
+- Web and mobile may use different storage layers, but they must share the same API shapes and record semantics.
+- If a screen has both mock and real paths, document which one the preview is exercising before changing the UI.
+- Do not let stale mock data hide missing integrations.
+
+## MD3 / Component Contract
+
+- If the app is being moved toward Material 3, keep the theme centralized in `ThemeData` and `ColorScheme`.
+- Use MD3 widgets intentionally, not piecemeal defaults.
+- Preserve BeeCount-aligned density and content order while updating the visual language.
+- Repeated taps on filter chips, tabs, or toggles should cancel the active filter when that matches the screen contract.
+- Screen headers and content shells should be removed when the target BeeCount screen does not include them.
+- If a page still shows stale shell content, inspect the actual widget tree and the active provider chain before assuming the UI failed to rebuild.
 
 ## Development Phases
 

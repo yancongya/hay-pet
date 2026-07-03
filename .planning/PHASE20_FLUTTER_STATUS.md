@@ -1,6 +1,6 @@
 # Phase 20 Flutter Status
 
-Updated: 2026-07-02
+Updated: 2026-07-03
 
 ## Current Status
 
@@ -20,10 +20,17 @@ Completed:
 - Flutter pet repository now supports FastAPI `/api/v1/pets` GET/POST/PUT/DELETE through `ApiPetRepository`.
 - Flutter pet model accepts the current backend response shape. If the backend omits `updated_at`, Flutter falls back to `created_at`.
 - IO builds now use `SyncingPetRepository`: no JWT means local Drift only; a JWT session means remote FastAPI first, with remote results cached into Drift.
-- Web builds still use `InMemoryPetRepository`, avoiding `dart:ffi` on Chrome.
+- Web builds use explicit data-source routing: demo uses seeded `InMemory*Repository`, real uses API repositories, visitor uses an empty browser-safe local path.
 - Added API and sync tests:
   - `flutter/test/api_pet_repository_test.dart`
   - `flutter/test/syncing_pet_repository_test.dart`
+- Added explicit Flutter session/data-source semantics:
+  - `visitor -> local`
+  - `demo -> mock`
+  - `real -> remote/API`
+- Added `HAYPET_DEMO_PREVIEW=true` for daily Flutter web visual preview.
+- Switched default Flutter preview script mode to `web-server` on fixed port `5190`.
+- Added `unifiedRecordsProvider` for Dashboard, Details, Insights, and Photos.
 
 Verification:
 
@@ -67,6 +74,7 @@ Verification:
 - `frontend npm run check` passed.
 - `server python -m pytest` passed: 14 tests.
 - Flutter web preview is launched from `scripts/flutter-launch.ps1` at `http://localhost:5190/`.
+- Default preview uses demo data. Use `scripts/flutter-dev.ps1 -RealData` for real account or visitor checks.
 
 Next:
 

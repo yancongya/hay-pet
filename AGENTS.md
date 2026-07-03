@@ -158,7 +158,10 @@ Flutter web 预览默认使用固定端口热更新流程，不以静态 `build/
 - 默认启动脚本：`scripts/flutter-dev.ps1`
 - 默认入口脚本：`scripts/flutter-launch.ps1`
 - 默认预览端口：`5190`
-- 调试过程中可以用 `flutter run -d chrome --web-port 5190 --web-hostname localhost`
+- 默认预览模式：`web-server`，访问 `http://localhost:5190/`
+- 日常视觉检查默认带 `--dart-define=HAYPET_DEMO_PREVIEW=true`，用于展示 demo/mock 数据
+- 真实账号/空访客数据检查使用：`scripts/flutter-dev.ps1 -RealData`
+- 需要 Chrome 调试/热重载时使用：`scripts/flutter-dev.ps1 -Mode chrome`
 - 做最终视觉确认时，不要把旧的静态产物当成最新结果
 - 如果需要静态验收，再单独走 `flutter build web --debug --pwa-strategy=none` + 重新服务产物
 - 启动失败时优先检查 Flutter SDK、`package_config.json`、端口占用和日志文件锁，不要先假设是页面代码问题

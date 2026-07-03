@@ -1,5 +1,8 @@
 param(
-  [int]$Port = 5190
+  [int]$Port = 5190,
+  [ValidateSet("web-server", "chrome")]
+  [string]$Mode = "web-server",
+  [switch]$RealData
 )
 
 $ErrorActionPreference = "Stop"
@@ -11,11 +14,9 @@ if (!(Test-Path $PreviewScript)) {
   throw "Missing preview target: $PreviewScript"
 }
 
-Start-Process powershell.exe -WorkingDirectory $RepoRoot -ArgumentList @(
-  '-NoExit',
-  '-ExecutionPolicy', 'Bypass',
-  '-File', $PreviewScript,
-  '-Port', $Port
-) -WindowStyle Hidden
-
-Write-Host "Flutter preview window opened for http://localhost:$Port"
+Push-Location $RepoRoot
+try {
+  & $PreviewScript -Port $Port -Mode $Mode -RealData:$RealData
+} finally {
+  Pop-Location
+}

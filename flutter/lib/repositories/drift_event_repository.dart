@@ -17,10 +17,6 @@ class DriftEventRepository implements EventRepository {
           ..where((row) => row.petId.equals(petId))
           ..orderBy([(row) => OrderingTerm.desc(row.date)]))
         .get();
-    if (rows.isEmpty) {
-      await _seedEvents(petId);
-      return listEvents(petId);
-    }
     return rows.map(_fromRow).toList();
   }
 
@@ -103,65 +99,6 @@ class DriftEventRepository implements EventRepository {
       await _database.batch((batch) {
         batch.insertAll(_database.eventRows, records.map(_toCompanion));
       });
-    });
-  }
-
-  Future<void> _seedEvents(String petId) async {
-    final now = DateTime.now();
-    final records = [
-      EventRecord(
-        id: '$petId-event-1',
-        petId: petId,
-        recordType: 'vaccination',
-        description: '年度疫苗',
-        date: '2026-06-28',
-        notes: '状态正常',
-        createdAt: now,
-        updatedAt: now,
-      ),
-      EventRecord(
-        id: '$petId-event-2',
-        petId: petId,
-        recordType: 'checkin',
-        description: '早晨打卡',
-        date: '2026-06-30',
-        notes: '活力满满',
-        eventCategory: 'checkin_record',
-        parentTaskId: '$petId-task-1',
-        checkinDate: '2026-06-30',
-        createdAt: now,
-        updatedAt: now,
-      ),
-      EventRecord(
-        id: '$petId-event-3',
-        petId: petId,
-        recordType: 'checkup',
-        description: '常规体检',
-        date: '2026-06-15',
-        notes: '注意体重变化',
-        createdAt: now,
-        updatedAt: now,
-      ),
-      EventRecord(
-        id: '$petId-task-1',
-        petId: petId,
-        recordType: 'checkin',
-        description: '晨间打卡',
-        date: '2026-06-30',
-        eventCategory: 'checkin_task',
-        recurrenceType: 'monthly',
-        recurrenceInterval: 1,
-        nextDueDate: '2026-07-01',
-        createdAt: now,
-        updatedAt: now,
-      ),
-    ];
-    await _database.batch((batch) {
-      batch.insertAll(
-        _database.eventRows,
-        records.map(_toCompanion).toList(),
-        mode: InsertMode.insertOrIgnore,
-      );
     });
   }
 

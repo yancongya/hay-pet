@@ -24,7 +24,10 @@ class ApiClient {
 
   Future<bool> hasToken() async {
     final token = await _getToken();
-    return token != null && token.isNotEmpty;
+    return token != null &&
+        token.isNotEmpty &&
+        token != 'demo-token' &&
+        !token.startsWith('dev-mock-');
   }
 
   Future<Map<String, String>> _getHeaders() async {

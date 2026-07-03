@@ -17,10 +17,6 @@ class DriftWeightRepository implements WeightRepository {
           ..where((row) => row.petId.equals(petId))
           ..orderBy([(row) => OrderingTerm.desc(row.date)]))
         .get();
-    if (rows.isEmpty) {
-      await _seedWeights(petId);
-      return listWeights(petId);
-    }
     return rows.map(_fromRow).toList();
   }
 
@@ -93,47 +89,6 @@ class DriftWeightRepository implements WeightRepository {
       await _database.batch((batch) {
         batch.insertAll(_database.weightRows, records.map(_toCompanion));
       });
-    });
-  }
-
-  Future<void> _seedWeights(String petId) async {
-    final now = DateTime.now();
-    final records = [
-      WeightRecord(
-        id: '$petId-weight-1',
-        petId: petId,
-        weight: 42,
-        unit: 'g',
-        date: '2026-06-29',
-        notes: '早间称重',
-        createdAt: now,
-        updatedAt: now,
-      ),
-      WeightRecord(
-        id: '$petId-weight-2',
-        petId: petId,
-        weight: 41,
-        unit: 'g',
-        date: '2026-06-20',
-        createdAt: now,
-        updatedAt: now,
-      ),
-      WeightRecord(
-        id: '$petId-weight-3',
-        petId: petId,
-        weight: 39,
-        unit: 'g',
-        date: '2026-06-10',
-        createdAt: now,
-        updatedAt: now,
-      ),
-    ];
-    await _database.batch((batch) {
-      batch.insertAll(
-        _database.weightRows,
-        records.map(_toCompanion).toList(),
-        mode: InsertMode.insertOrIgnore,
-      );
     });
   }
 

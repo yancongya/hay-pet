@@ -14,10 +14,6 @@ class DriftPetRepository implements PetRepository {
     final rows = await (_database.select(_database.petRows)
           ..orderBy([(row) => OrderingTerm.asc(row.createdAt)]))
         .get();
-    if (rows.isEmpty) {
-      await _seedPets();
-      return listPets();
-    }
     return rows.map(_fromRow).toList();
   }
 
@@ -101,42 +97,6 @@ class DriftPetRepository implements PetRepository {
       await _database.batch((batch) {
         batch.insertAll(_database.petRows, pets.map(_toCompanion).toList());
       });
-    });
-  }
-
-  Future<void> _seedPets() async {
-    final now = DateTime.now();
-    final pets = [
-      Pet(
-        id: 'pet-mango',
-        name: '芒果',
-        type: 'parrot',
-        species: 'budgerigar',
-        color: 'green',
-        gender: 'male',
-        birthDate: '2024-04-12',
-        contractDate: '2024-07-01',
-        notes: '活泼，喜欢早上唱歌。',
-        createdAt: now,
-        updatedAt: now,
-      ),
-      Pet(
-        id: 'pet-luna',
-        name: '露娜',
-        type: 'cat',
-        species: 'british_shorthair',
-        color: 'blue',
-        gender: 'female',
-        birthDate: '2023-10-03',
-        contractDate: '2024-01-20',
-        notes: '胆小但亲人，偏爱湿粮。',
-        createdAt: now,
-        updatedAt: now,
-      ),
-    ];
-    await _database.batch((batch) {
-      batch.insertAll(_database.petRows, pets.map(_toCompanion).toList(),
-          mode: InsertMode.insertOrIgnore);
     });
   }
 

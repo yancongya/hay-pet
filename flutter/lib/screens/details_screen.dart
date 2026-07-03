@@ -4,13 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/event_providers.dart';
 import '../providers/expense_providers.dart';
 import '../providers/pet_providers.dart';
+import '../providers/unified_records_provider.dart';
 import '../providers/weight_providers.dart';
-import '../models/pet.dart';
 import '../theme/theme.dart';
-import '../utils/pet_utils.dart';
-import '../utils/weight_units.dart';
+import '../utils/record_projection.dart';
 import '../widgets/common/app_empty.dart';
-import '../widgets/common/pet_avatar.dart';
 import '../widgets/record/pending_tasks_card.dart';
 
 class DetailsScreen extends ConsumerStatefulWidget {
@@ -26,18 +24,31 @@ class DetailsScreen extends ConsumerStatefulWidget {
 }
 
 class _DetailsScreenState extends ConsumerState<DetailsScreen> {
+  final ScrollController _scrollController = ScrollController();
+  final GlobalKey _listViewportKey = GlobalKey();
+  final Map<String, GlobalKey> _groupKeys = {};
   _RecordFilter _selectedFilter = _RecordFilter.all;
   _TimeScope _scope = _TimeScope.month;
   DateTime _focusDate = DateTime.now();
   bool _showSearch = false;
   bool _showSystemLogs = false;
   bool _didAutoAlignFocus = false;
+  bool _viewportSyncScheduled = false;
   String? _activePetId;
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
+  List<_GroupedRecords> _latestGroupedRecords = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_scheduleViewportSync);
+  }
 
   @override
   void dispose() {
+    _scrollController.removeListener(_scheduleViewportSync);
+    _scrollController.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -45,8 +56,6 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
   @override
   Widget build(BuildContext context) {
     final petState = ref.watch(petStateProvider);
-    final weightState = ref.watch(weightStateProvider);
-    final expenseState = ref.watch(expenseStateProvider);
     final eventState = ref.watch(eventStateProvider);
     final pet = petState.activePet;
 
@@ -62,95 +71,29 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
       );
     }
 
-    final records = _buildRecords(
-      weightState: weightState,
-      expenseState: expenseState,
-      eventState: eventState,
-    );
+    final records = ref.watch(unifiedRecordsProvider);
     if (_activePetId != pet.id) {
       _activePetId = pet.id;
       _didAutoAlignFocus = false;
     }
     _syncFocusToLatestData(records);
     final filteredRecords = records.where(_matchesSearch).toList()
-      ..sort((a, b) => b.date.compareTo(a.date));
+      ..sort((a, b) {
+        final dateCompare = b.date.compareTo(a.date);
+        if (dateCompare != 0) return dateCompare;
+        return _recordTypeOrder(a.type).compareTo(_recordTypeOrder(b.type));
+      });
     final groupedRecords = _groupByDate(filteredRecords);
+    _latestGroupedRecords = groupedRecords;
+    _trimUnusedGroupKeys(groupedRecords);
     final hasPendingTasks = eventState.pendingTasks.isNotEmpty &&
         (_selectedFilter == _RecordFilter.all ||
             _selectedFilter == _RecordFilter.event);
 
-    final children = <Widget>[
-      _SimplePageHeader(
-        pet: pet,
-        scopeLabel: _scopeLabel(),
-      ),
-      const SizedBox(height: 16),
-      _FilterPanel(
-        selectedFilter: _selectedFilter,
-        scope: _scope,
-        focusDate: _focusDate,
-        showSearch: _showSearch,
-        showSystemLogs: _showSystemLogs,
-        onFilterChanged: (filter) {
-          setState(() => _selectedFilter = filter);
-        },
-        onScopeChanged: (scope) {
-          setState(() => _scope = scope);
-        },
-        onPrevious: _scope == _TimeScope.all ? null : () => _shiftScope(-1),
-        onNext: _scope == _TimeScope.all ? null : () => _shiftScope(1),
-        onSearchToggle: () {
-          setState(() {
-            _showSearch = !_showSearch;
-            if (!_showSearch) {
-              _searchQuery = '';
-              _searchController.clear();
-            }
-          });
-        },
-        onSystemLogsToggle: () {
-          setState(() => _showSystemLogs = !_showSystemLogs);
-        },
-      ),
-      if (_showSearch) ...[
-        const SizedBox(height: 10),
-        _SearchBar(
-          controller: _searchController,
-          onChanged: (value) => setState(() => _searchQuery = value),
-          onClear: () {
-            setState(() {
-              _searchQuery = '';
-              _searchController.clear();
-            });
-          },
-        ),
-      ],
-      const SizedBox(height: 10),
-      if (hasPendingTasks) const PendingTasksCard(),
-      if (hasPendingTasks) const SizedBox(height: 8),
-      _SectionHeader(
-        title: '最近记录',
-        subtitle: _scopeLabel(),
-      ),
-      const SizedBox(height: 10),
-      if (filteredRecords.isEmpty)
-        AppEmpty(
-          icon: Icons.timeline_outlined,
-          title: _searchQuery.trim().isEmpty ? '暂无记录' : '没有匹配的记录',
-          description: _searchQuery.trim().isEmpty
-              ? '先添加体重、花费或事件记录，明细页会自动汇总在这里。'
-              : '换个关键词再试一次。',
-        )
-      else
-        for (final group in groupedRecords) ...[
-          _RecordGroup(
-            date: group.date,
-            records: group.records,
-          ),
-          const SizedBox(height: 12),
-        ],
-      const SizedBox(height: 12),
-    ];
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _scheduleViewportSync();
+    });
 
     return RefreshIndicator(
       onRefresh: () async {
@@ -160,15 +103,102 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
           ref.read(eventStateProvider.notifier).loadEvents(),
         ]);
       },
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-        children: children,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: _FilterPanel(
+              selectedFilter: _selectedFilter,
+              scope: _scope,
+              focusDate: _focusDate,
+              showSearch: _showSearch,
+              showSystemLogs: _showSystemLogs,
+              onFilterChanged: (filter) {
+                setState(() => _selectedFilter = filter);
+              },
+              onScopeChanged: (scope) {
+                setState(() => _scope = scope);
+              },
+              onPrevious: _scope == _TimeScope.all ? null : () => _shiftScope(-1),
+              onNext: _scope == _TimeScope.all ? null : () => _shiftScope(1),
+              onSearchToggle: () {
+                setState(() {
+                  _showSearch = !_showSearch;
+                  if (!_showSearch) {
+                    _searchQuery = '';
+                    _searchController.clear();
+                  }
+                });
+              },
+              onSystemLogsToggle: () {
+                setState(() => _showSystemLogs = !_showSystemLogs);
+              },
+            ),
+          ),
+          if (_showSearch) ...[
+            const SizedBox(height: 10),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: _SearchBar(
+                controller: _searchController,
+                onChanged: (value) => setState(() => _searchQuery = value),
+                onClear: () {
+                  setState(() {
+                    _searchQuery = '';
+                    _searchController.clear();
+                  });
+                },
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          Expanded(
+            child: Container(
+              key: _listViewportKey,
+              color: Colors.transparent,
+              child: ListView(
+                controller: _scrollController,
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+                children: [
+                  if (hasPendingTasks) const PendingTasksCard(),
+                  if (hasPendingTasks) const SizedBox(height: 8),
+                  _SectionHeader(
+                    title: '最近记录',
+                    subtitle: _scopeLabel(),
+                  ),
+                  const SizedBox(height: 10),
+                  if (filteredRecords.isEmpty)
+                    AppEmpty(
+                      icon: Icons.timeline_outlined,
+                      title: _searchQuery.trim().isEmpty ? '暂无记录' : '没有匹配的记录',
+                      description: _searchQuery.trim().isEmpty
+                          ? '先添加体重、花费或事件记录，明细页会自动汇总在这里。'
+                          : '换个关键词再试一次。',
+                    )
+                  else
+                    for (final group in groupedRecords) ...[
+                      _RecordGroup(
+                        key: _groupKeys.putIfAbsent(
+                          _groupKey(group.date),
+                          () => GlobalKey(),
+                        ),
+                        date: group.date,
+                        records: group.records,
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                  const SizedBox(height: 12),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 
-  void _syncFocusToLatestData(List<_UnifiedRecord> records) {
+  void _syncFocusToLatestData(List<UnifiedRecord> records) {
     if (_didAutoAlignFocus || _scope == _TimeScope.all || records.isEmpty) {
       return;
     }
@@ -212,10 +242,10 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
     };
   }
 
-  bool _matchesSearch(_UnifiedRecord record) {
+  bool _matchesSearch(UnifiedRecord record) {
     if (!_matchesScope(record.date)) return false;
     if (_selectedFilter != _RecordFilter.all &&
-        record.type != _selectedFilter) {
+        record.type != _selectedFilter.name) {
       return false;
     }
 
@@ -244,123 +274,8 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
     };
   }
 
-  List<_UnifiedRecord> _buildRecords({
-    required WeightState weightState,
-    required ExpenseState expenseState,
-    required EventState eventState,
-  }) {
-    final records = <_UnifiedRecord>[];
-
-    for (final record in weightState.records) {
-      final parsed = DateTime.tryParse(record.date);
-      if (parsed == null) continue;
-      records.add(
-        _UnifiedRecord(
-          id: record.id,
-          type: _RecordFilter.weight,
-          date: parsed,
-          title: formatWeight(record.weight, weightState.unit),
-          subtitle: _recordSubtitle(
-            parsed,
-            record.notes,
-            fallback: '体重记录',
-          ),
-          trailing: record.unit,
-          icon: Icons.monitor_weight_outlined,
-          iconColor: const Color(0xFF21A67A),
-          titleColor: const Color(0xFF21A67A),
-          raw: record,
-          searchIndex: [
-            record.weight.toString(),
-            record.unit,
-            record.notes ?? '',
-          ].join(' '),
-        ),
-      );
-    }
-
-    for (final record in expenseState.sortedRecords) {
-      final parsed = DateTime.tryParse(record.date);
-      if (parsed == null) continue;
-      final categoryLabel = displayExpenseCategory(record.category);
-      records.add(
-        _UnifiedRecord(
-          id: record.id,
-          type: _RecordFilter.expense,
-          date: parsed,
-          title: '￥${record.amount.toStringAsFixed(2)}',
-          subtitle: _recordSubtitle(
-            parsed,
-            record.notes,
-            fallback: categoryLabel,
-          ),
-          trailing: categoryLabel,
-          icon: Icons.payments_outlined,
-          iconColor: const Color(0xFF8B5CF6),
-          titleColor: const Color(0xFF8B5CF6),
-          raw: record,
-          searchIndex: [
-            record.amount.toString(),
-            categoryLabel,
-            record.notes ?? '',
-          ].join(' '),
-        ),
-      );
-    }
-
-    for (final record in eventState.sortedRecords) {
-      if (record.isCheckinTask) continue;
-      if (record.isSystem && !_showSystemLogs) continue;
-      final parsed = DateTime.tryParse(record.date);
-      if (parsed == null) continue;
-      final isCheckin = record.isCheckinRecord;
-      final typeLabel = displayEventType(record.recordType);
-      final title = record.description.trim().isEmpty
-          ? (isCheckin ? '打卡记录' : '事件记录')
-          : record.description.trim();
-      final subtitle = _recordSubtitle(
-        parsed,
-        record.notes,
-        fallback: isCheckin ? '打卡项目 · $typeLabel' : typeLabel,
-      );
-      records.add(
-        _UnifiedRecord(
-          id: record.id,
-          type: _RecordFilter.event,
-          date: parsed,
-          title: title,
-          subtitle: subtitle,
-          trailing: isCheckin ? '打卡' : typeLabel,
-          icon: isCheckin
-              ? Icons.check_circle_outline
-              : Icons.article_outlined,
-          iconColor:
-              isCheckin ? const Color(0xFFF28D34) : const Color(0xFF4B74C6),
-          titleColor:
-              isCheckin ? const Color(0xFFF28D34) : const Color(0xFF4B74C6),
-          raw: record,
-          isSystemLog: record.isSystem,
-          searchIndex: [
-            record.description,
-            record.recordType,
-            record.notes ?? '',
-            typeLabel,
-            isCheckin ? '打卡' : '',
-          ].join(' '),
-        ),
-      );
-    }
-
-    records.sort((a, b) {
-      final dateCompare = b.date.compareTo(a.date);
-      if (dateCompare != 0) return dateCompare;
-      return a.type.index.compareTo(b.type.index);
-    });
-    return records;
-  }
-
-  List<_GroupedRecords> _groupByDate(List<_UnifiedRecord> records) {
-    final groups = <String, List<_UnifiedRecord>>{};
+  List<_GroupedRecords> _groupByDate(List<UnifiedRecord> records) {
+    final groups = <String, List<UnifiedRecord>>{};
     for (final record in records) {
       final key = _dateKey(record.date);
       groups.putIfAbsent(key, () => []).add(record);
@@ -377,6 +292,70 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
         )
         .toList();
   }
+
+  void _scheduleViewportSync() {
+    if (_viewportSyncScheduled) return;
+    _viewportSyncScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _viewportSyncScheduled = false;
+      if (!mounted || !_scrollController.hasClients || _latestGroupedRecords.isEmpty) {
+        return;
+      }
+      _syncViewportFocus();
+    });
+  }
+
+  void _syncViewportFocus() {
+    final listContext = _listViewportKey.currentContext;
+    if (listContext == null) return;
+    final listBox = listContext.findRenderObject();
+    if (listBox is! RenderBox || !listBox.attached) return;
+
+    final listTop = listBox.localToGlobal(Offset.zero).dy;
+    final threshold = listTop + 8;
+    _GroupedRecords? candidate;
+    double candidateTop = double.infinity;
+
+    for (final group in _latestGroupedRecords) {
+      final key = _groupKeys[_groupKey(group.date)];
+      final context = key?.currentContext;
+      if (context == null) continue;
+      final renderObject = context.findRenderObject();
+      if (renderObject is! RenderBox || !renderObject.attached) continue;
+      final top = renderObject.localToGlobal(Offset.zero).dy;
+      if (top <= threshold && top < candidateTop) {
+        candidate = group;
+        candidateTop = top;
+      }
+    }
+
+    candidate ??= _latestGroupedRecords.first;
+    final nextFocus = candidate.date;
+    if (_focusDate.year == nextFocus.year &&
+        _focusDate.month == nextFocus.month &&
+        _focusDate.day == nextFocus.day) {
+      return;
+    }
+
+    setState(() {
+      _didAutoAlignFocus = true;
+      _focusDate = nextFocus;
+    });
+  }
+
+  void _trimUnusedGroupKeys(List<_GroupedRecords> groups) {
+    final activeKeys = groups.map((group) => _groupKey(group.date)).toSet();
+    _groupKeys.removeWhere((key, _) => !activeKeys.contains(key));
+  }
+}
+
+int _recordTypeOrder(String type) {
+  return switch (type) {
+    'weight' => 0,
+    'expense' => 1,
+    'event' => 2,
+    _ => 99,
+  };
 }
 
 Color _panelBg(BuildContext context) =>
@@ -408,142 +387,6 @@ Color _panelPrimaryBg(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark
         ? const Color(0x33FFA366)
         : HayPetColors.primaryBg;
-
-class _SimplePageHeader extends StatelessWidget {
-  const _SimplePageHeader({
-    required this.pet,
-    required this.scopeLabel,
-  });
-
-  final Pet pet;
-  final String scopeLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    final tags = petPersonalityTags(pet);
-
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: _panelBg(context),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: _panelBorder(context)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: _panelSurface(context),
-                  shape: BoxShape.circle,
-                  border: Border.all(color: _panelBorder(context)),
-                ),
-                child: PetAvatar(pet: pet, size: 44),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      pet.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      petSubtitle(pet),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: _panelTextTertiary(context),
-                          ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: _panelSurface(context),
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: _panelBorder(context)),
-                ),
-                child: Text(
-                  scopeLabel,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: _panelTextSecondary(context),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          if (tags.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final tag in tags.take(3))
-                  _TagChip(
-                    label: tag,
-                    color: Color(int.parse('FF${petTagColor(tag).replaceFirst('#', '')}', radix: 16)),
-                  ),
-                if (tags.length > 3)
-                  _TagChip(
-                    label: '+${tags.length - 3}',
-                    color: HayPetColors.primary,
-                  ),
-              ],
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _TagChip extends StatelessWidget {
-  const _TagChip({
-    required this.label,
-    required this.color,
-  });
-
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          color: color,
-        ),
-      ),
-    );
-  }
-}
 
 class _FilterPanel extends StatelessWidget {
   const _FilterPanel({
@@ -592,28 +435,34 @@ class _FilterPanel extends StatelessWidget {
                   runSpacing: 6,
                   children: [
                     _FilterChip(
-                      label: '全部',
-                      icon: Icons.dashboard_outlined,
-                      active: selectedFilter == _RecordFilter.all,
-                      onTap: () => onFilterChanged(_RecordFilter.all),
-                    ),
-                    _FilterChip(
                       label: '体重',
                       icon: Icons.monitor_weight_outlined,
                       active: selectedFilter == _RecordFilter.weight,
-                      onTap: () => onFilterChanged(_RecordFilter.weight),
+                      onTap: () => onFilterChanged(
+                        selectedFilter == _RecordFilter.weight
+                            ? _RecordFilter.all
+                            : _RecordFilter.weight,
+                      ),
                     ),
                     _FilterChip(
                       label: '花费',
                       icon: Icons.payments_outlined,
                       active: selectedFilter == _RecordFilter.expense,
-                      onTap: () => onFilterChanged(_RecordFilter.expense),
+                      onTap: () => onFilterChanged(
+                        selectedFilter == _RecordFilter.expense
+                            ? _RecordFilter.all
+                            : _RecordFilter.expense,
+                      ),
                     ),
                     _FilterChip(
                       label: '事件',
                       icon: Icons.article_outlined,
                       active: selectedFilter == _RecordFilter.event,
-                      onTap: () => onFilterChanged(_RecordFilter.event),
+                      onTap: () => onFilterChanged(
+                        selectedFilter == _RecordFilter.event
+                            ? _RecordFilter.all
+                            : _RecordFilter.event,
+                      ),
                     ),
                   ],
                 ),
@@ -783,12 +632,13 @@ class _SectionHeader extends StatelessWidget {
 
 class _RecordGroup extends StatelessWidget {
   const _RecordGroup({
+    super.key,
     required this.date,
     required this.records,
   });
 
   final DateTime date;
-  final List<_UnifiedRecord> records;
+  final List<UnifiedRecord> records;
 
   @override
   Widget build(BuildContext context) {
@@ -830,7 +680,7 @@ class _RecordGroup extends StatelessWidget {
 class _RecordRow extends StatelessWidget {
   const _RecordRow({required this.record});
 
-  final _UnifiedRecord record;
+  final UnifiedRecord record;
 
   @override
   Widget build(BuildContext context) {
@@ -842,6 +692,7 @@ class _RecordRow extends StatelessWidget {
         border: Border.all(color: _panelBorder(context)),
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
             width: 40,
@@ -856,6 +707,7 @@ class _RecordRow extends StatelessWidget {
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(
                   record.title,
@@ -880,55 +732,33 @@ class _RecordRow extends StatelessWidget {
           ),
           const SizedBox(width: 10),
           if (record.trailing.isNotEmpty)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: record.iconColor.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: Text(
-                record.trailing,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: record.iconColor,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  record.trailing,
+                  textAlign: TextAlign.end,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: record.titleColor,
+                      ),
                 ),
-              ),
+                if (record.trailingSuffix != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    record.trailingSuffix!,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: _panelTextTertiary(context),
+                          fontWeight: FontWeight.w600,
+                        ),
+                  ),
+                ],
+              ],
             ),
         ],
       ),
     );
   }
-}
-
-class _UnifiedRecord {
-  const _UnifiedRecord({
-    required this.id,
-    required this.type,
-    required this.date,
-    required this.title,
-    required this.subtitle,
-    required this.trailing,
-    required this.icon,
-    required this.iconColor,
-    required this.titleColor,
-    required this.raw,
-    required this.searchIndex,
-    this.isSystemLog = false,
-  });
-
-  final String id;
-  final _RecordFilter type;
-  final DateTime date;
-  final String title;
-  final String subtitle;
-  final String trailing;
-  final IconData icon;
-  final Color iconColor;
-  final Color titleColor;
-  final Object raw;
-  final String searchIndex;
-  final bool isSystemLog;
 }
 
 class _GroupedRecords {
@@ -938,12 +768,16 @@ class _GroupedRecords {
   });
 
   final DateTime date;
-  final List<_UnifiedRecord> records;
+  final List<UnifiedRecord> records;
 }
 
 enum _RecordFilter { all, weight, expense, event }
 
 enum _TimeScope { month, quarter, year, all }
+
+String _groupKey(DateTime date) {
+  return _dateKey(date);
+}
 
 class _FilterChip extends StatelessWidget {
   const _FilterChip({
@@ -1141,15 +975,6 @@ class _ScopeLabel extends StatelessWidget {
       ),
     );
   }
-}
-
-String _recordSubtitle(DateTime date, String? notes, {required String fallback}) {
-  final note = notes?.trim();
-  final dateLabel = _formatDateLabel(date);
-  if (note != null && note.isNotEmpty) {
-    return '$dateLabel · $note';
-  }
-  return '$dateLabel · $fallback';
 }
 
 String _dateKey(DateTime date) {

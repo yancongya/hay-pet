@@ -4,9 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/pet.dart';
 import '../providers/expense_providers.dart';
 import '../providers/event_providers.dart';
+import '../providers/unified_records_provider.dart';
 import '../providers/weight_providers.dart';
 import '../theme/tokens.dart';
-import '../utils/pet_utils.dart';
 import '../utils/weight_units.dart';
 import 'common/app_empty.dart';
 import 'profile_card.dart';
@@ -41,12 +41,7 @@ class DashboardPage extends ConsumerWidget {
     final change = weightState.change;
     final pendingTasks = eventState.pendingTasks;
 
-    final recentItems = _mergeRecent(
-      weightRecords: weightRecords,
-      weightUnit: weightState.unit,
-      expenseRecords: expenseState.sortedRecords,
-      eventRecords: eventState.sortedRecords,
-    );
+    final recentItems = ref.watch(unifiedRecordsProvider);
 
     final now = DateTime.now();
     final monthStart = DateTime(now.year, now.month, 1);
@@ -54,7 +49,9 @@ class DashboardPage extends ConsumerWidget {
       if (!record.isCheckinRecord) return false;
       final date = DateTime.tryParse(record.date);
       return date != null &&
-          !date.isBefore(DateTime(monthStart.year, monthStart.month, monthStart.day));
+          !date.isBefore(
+            DateTime(monthStart.year, monthStart.month, monthStart.day),
+          );
     }).length;
 
     final content = currentPet == null
@@ -168,10 +165,14 @@ class DashboardPage extends ConsumerWidget {
                 Padding(
                   padding: const EdgeInsets.only(bottom: HayPetSpacing.sm),
                   child: RecordTile(
-                    title: item.title,
-                    subtitle: item.subtitle,
+                    title: item.type == 'weight' ? item.trailing : item.title,
+                    subtitle: item.type == 'weight'
+                        ? item.subtitle
+                        : item.type == 'expense'
+                            ? '${item.title} · ${item.subtitle}'
+                            : item.subtitle,
                     icon: item.icon,
-                    iconColor: item.color,
+                    iconColor: item.iconColor,
                     onTap: onViewDetails,
                   ),
                 ),
@@ -192,73 +193,4 @@ class DashboardPage extends ConsumerWidget {
     );
   }
 
-  List<_RecentItem> _mergeRecent({
-    required List weightRecords,
-    required WeightUnit weightUnit,
-    required List expenseRecords,
-    required List eventRecords,
-  }) {
-    final items = <_RecentItem>[];
-
-    for (final r in weightRecords) {
-      items.add(_RecentItem(
-        date: r.date,
-        title: formatWeight(r.weight, weightUnit),
-        subtitle: r.notes?.trim().isNotEmpty == true ? r.notes!.trim() : '体重记录',
-        icon: Icons.monitor_weight_outlined,
-        color: const Color(0xFF21A67A),
-      ));
-    }
-
-    for (final r in expenseRecords) {
-      final note = r.notes?.trim().isNotEmpty == true ? r.notes!.trim() : '花费记录';
-      items.add(_RecentItem(
-        date: r.date,
-        title: '¥${r.amount.toStringAsFixed(0)}',
-        subtitle: '${displayExpenseCategory(r.category)} · $note',
-        icon: Icons.payments_outlined,
-        color: const Color(0xFF8B5CF6),
-      ));
-    }
-
-    for (final r in eventRecords) {
-      if (r.isCheckinTask) continue;
-      final isCheckin = r.isCheckinRecord;
-      final baseLabel = displayEventType(r.recordType);
-      final note = r.notes?.trim().isNotEmpty == true ? ' · ${r.notes!.trim()}' : '';
-      final title = isCheckin
-          ? '打卡记录'
-          : (r.description.isNotEmpty ? r.description : '事件记录');
-      final subtitle = isCheckin
-          ? '打卡项目：$baseLabel$note'
-          : '$baseLabel$note';
-
-      items.add(_RecentItem(
-        date: r.date,
-        title: title,
-        subtitle: subtitle,
-        icon: isCheckin ? Icons.check_circle_outline : Icons.article_outlined,
-        color: isCheckin ? const Color(0xFFF28D34) : const Color(0xFF4B74C6),
-      ));
-    }
-
-    items.sort((a, b) => b.date.compareTo(a.date));
-    return items;
-  }
-}
-
-class _RecentItem {
-  final String date;
-  final String title;
-  final String subtitle;
-  final IconData icon;
-  final Color color;
-
-  const _RecentItem({
-    required this.date,
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.color,
-  });
 }

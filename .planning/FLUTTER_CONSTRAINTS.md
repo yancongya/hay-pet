@@ -36,15 +36,18 @@ Rebuild the mobile client in Flutter while keeping Hay!Pet backend APIs as the s
 ## Preview Contract
 
 - Do not validate Flutter web UI against a stale `build/web` output.
-- For any visual or layout change, rebuild before review.
-- Required preview flow:
-  1. `flutter build web --debug --pwa-strategy=none`
-  2. serve the freshly built `flutter/build/web`
-  3. hard refresh or open an incognito window
+- Daily Flutter web preview uses `scripts/flutter-dev.ps1` or `scripts/flutter-launch.ps1` on fixed port `5190`.
+- Default preview mode is `web-server`, not Chrome debug, so visual checks are not blocked by stale DWDS websocket failures.
+- Daily visual preview defaults to demo data through `--dart-define=HAYPET_DEMO_PREVIEW=true`.
+- Real account, API, or empty visitor behavior must be checked explicitly with `scripts/flutter-dev.ps1 -RealData`.
+- For any visual or layout change, restart the preview or use the matching hot-reload flow before review.
 - If the browser shows old UI, assume cache or stale artifacts first.
 - Do not use `flutter run -d chrome` as the final proof of a UI change unless you are explicitly debugging hot reload.
 - When checking a preview, confirm the served `main.dart.js` timestamp matches the latest build.
-- Prefer fixed-port static preview for acceptance; keep hot reload only for local debugging.
+- Static acceptance flow remains:
+  1. `flutter build web --debug --pwa-strategy=none`
+  2. serve the freshly built `flutter/build/web`
+  3. hard refresh or open an incognito window
 
 ## Required Validation
 
@@ -59,3 +62,4 @@ Rebuild the mobile client in Flutter while keeping Hay!Pet backend APIs as the s
 2. Keep bottom navigation and record entry flow consistent.
 3. Add feature parity incrementally.
 4. Prefer stable patterns over experimental UI churn.
+5. Keep data source semantics explicit: `visitor -> local`, `demo -> mock`, `real -> remote/API`.

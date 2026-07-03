@@ -1,35 +1,12 @@
 import '../models/pet.dart';
+import 'mock_data.dart';
 import 'pet_repository.dart';
 
 class InMemoryPetRepository implements PetRepository {
-  final List<Pet> _pets = [
-    Pet(
-      id: 'pet-mango',
-      name: '芒果',
-      type: 'parrot',
-      species: 'budgerigar',
-      color: 'green',
-      gender: 'male',
-      birthDate: '2024-04-12',
-      contractDate: '2024-07-01',
-      notes: '活泼，喜欢早上唱歌。',
-      createdAt: DateTime.parse('2026-01-01T08:00:00Z'),
-      updatedAt: DateTime.parse('2026-06-01T08:00:00Z'),
-    ),
-    Pet(
-      id: 'pet-luna',
-      name: '露娜',
-      type: 'cat',
-      species: 'british_shorthair',
-      color: 'blue',
-      gender: 'female',
-      birthDate: '2023-10-03',
-      contractDate: '2024-01-20',
-      notes: '胆小但亲人，偏爱湿粮。',
-      createdAt: DateTime.parse('2026-01-02T08:00:00Z'),
-      updatedAt: DateTime.parse('2026-06-02T08:00:00Z'),
-    ),
-  ];
+  InMemoryPetRepository({bool seedMock = false})
+      : _pets = seedMock ? mockPets() : [];
+
+  final List<Pet> _pets;
 
   @override
   Future<List<Pet>> listPets() async {

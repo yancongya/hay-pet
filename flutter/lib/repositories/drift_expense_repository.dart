@@ -17,10 +17,6 @@ class DriftExpenseRepository implements ExpenseRepository {
           ..where((row) => row.petId.equals(petId))
           ..orderBy([(row) => OrderingTerm.desc(row.date)]))
         .get();
-    if (rows.isEmpty) {
-      await _seedExpenses(petId);
-      return listExpenses(petId);
-    }
     return rows.map(_fromRow).toList();
   }
 
@@ -93,49 +89,6 @@ class DriftExpenseRepository implements ExpenseRepository {
       await _database.batch((batch) {
         batch.insertAll(_database.expenseRows, records.map(_toCompanion));
       });
-    });
-  }
-
-  Future<void> _seedExpenses(String petId) async {
-    final now = DateTime.now();
-    final records = [
-      ExpenseRecord(
-        id: '$petId-expense-1',
-        petId: petId,
-        amount: 120,
-        category: 'food',
-        date: '2026-06-29',
-        notes: '鸟粮补给',
-        createdAt: now,
-        updatedAt: now,
-      ),
-      ExpenseRecord(
-        id: '$petId-expense-2',
-        petId: petId,
-        amount: 45,
-        category: 'toys',
-        date: '2026-06-25',
-        notes: '铃铛玩具',
-        createdAt: now,
-        updatedAt: now,
-      ),
-      ExpenseRecord(
-        id: '$petId-expense-3',
-        petId: petId,
-        amount: 200,
-        category: 'medical',
-        date: '2026-06-15',
-        notes: '常规体检',
-        createdAt: now,
-        updatedAt: now,
-      ),
-    ];
-    await _database.batch((batch) {
-      batch.insertAll(
-        _database.expenseRows,
-        records.map(_toCompanion).toList(),
-        mode: InsertMode.insertOrIgnore,
-      );
     });
   }
 

@@ -1,7 +1,11 @@
 import '../models/weight_record.dart';
+import 'mock_data.dart';
 import 'weight_repository.dart';
 
 class InMemoryWeightRepository implements WeightRepository {
+  InMemoryWeightRepository({bool seedMock = false}) : _seedMock = seedMock;
+
+  final bool _seedMock;
   final Map<String, List<WeightRecord>> _recordsByPet = {};
 
   @override
@@ -67,36 +71,6 @@ class InMemoryWeightRepository implements WeightRepository {
   }
 
   List<WeightRecord> _seed(String petId) {
-    final now = DateTime.now();
-    return [
-      WeightRecord(
-        id: '$petId-weight-1',
-        petId: petId,
-        weight: 42,
-        unit: 'g',
-        date: '2026-06-29',
-        notes: '早间称重',
-        createdAt: now,
-        updatedAt: now,
-      ),
-      WeightRecord(
-        id: '$petId-weight-2',
-        petId: petId,
-        weight: 41,
-        unit: 'g',
-        date: '2026-06-20',
-        createdAt: now,
-        updatedAt: now,
-      ),
-      WeightRecord(
-        id: '$petId-weight-3',
-        petId: petId,
-        weight: 39,
-        unit: 'g',
-        date: '2026-06-10',
-        createdAt: now,
-        updatedAt: now,
-      ),
-    ];
+    return _seedMock ? mockWeightRecords(petId) : [];
   }
 }

@@ -1,8 +1,11 @@
 param(
   [int]$Port = 5190,
+  [ValidateSet("web-server", "chrome")]
+  [string]$Mode = "web-server",
   [switch]$Restart,
   [switch]$Check,
-  [switch]$RefreshDeps
+  [switch]$RefreshDeps,
+  [switch]$RealData
 )
 
 $ErrorActionPreference = "Stop"
@@ -19,15 +22,10 @@ if ([string]::IsNullOrWhiteSpace($FlutterBin)) {
     $FlutterBin = 'F:\dev\flutter-sdk\flutter\bin'
   }
 }
-$LogFile = Join-Path $FlutterDir "flutter-run.log"
-$ErrFile = Join-Path $FlutterDir "flutter-run.err.log"
-
-New-Item -ItemType File -Path $LogFile -Force | Out-Null
-New-Item -ItemType File -Path $ErrFile -Force | Out-Null
-Add-Content -Path $LogFile -Value "launcher start: $(Get-Date -Format o)"
+$LogFile = Join-Path $env:TEMP "haypet-flutter-run.log"
+$ErrFile = Join-Path $env:TEMP "haypet-flutter-run.err.log"
 
 if ([string]::IsNullOrWhiteSpace($FlutterBin) -or !(Test-Path (Join-Path $FlutterBin "flutter.bat"))) {
-  Add-Content -Path $ErrFile -Value "flutter sdk not found: $FlutterBin"
   throw "Flutter SDK not found. Set HAYPET_FLUTTER_BIN or add flutter to PATH."
 }
 
@@ -35,7 +33,8 @@ $env:Path = "$FlutterBin;$env:Path"
 
 function Get-PortProcessIds {
   param([int]$TargetPort)
-  $lines = netstat -ano | Select-String ":$TargetPort\s"
+  $netstat = Join-Path $env:SystemRoot "System32\netstat.exe"
+  $lines = & $netstat -ano | Select-String ":$TargetPort\s"
   $ids = @()
   foreach ($line in $lines) {
     if ($line.Line -match "LISTENING\s+(\d+)$") {
@@ -80,6 +79,8 @@ if ($pids.Count -gt 0) {
 }
 
 Remove-Item $LogFile, $ErrFile -Force -ErrorAction SilentlyContinue
+New-Item -ItemType File -Path $LogFile -Force | Out-Null
+New-Item -ItemType File -Path $ErrFile -Force | Out-Null
 
 Push-Location $FlutterDir
 try {
@@ -88,10 +89,12 @@ try {
     Add-Content -Path $LogFile -Value "running pub get: $(Get-Date -Format o)"
     flutter pub get
   }
-  Add-Content -Path $LogFile -Value "starting flutter run: $(Get-Date -Format o)"
-  Write-Host "Starting Flutter on Chrome at http://localhost:$Port ..."
+  Add-Content -Path $LogFile -Value "starting flutter run ($Mode): $(Get-Date -Format o)"
+  Write-Host "Starting Flutter $Mode preview at http://localhost:$Port ..."
   Write-Host "Logs: $LogFile"
-  flutter run -d chrome --web-port $Port --web-hostname localhost 2>&1 | Tee-Object -FilePath $LogFile
+  $device = if ($Mode -eq "chrome") { "chrome" } else { "web-server" }
+  $demoPreview = if ($RealData) { "false" } else { "true" }
+  flutter run -d $device --web-port $Port --web-hostname localhost --dart-define=HAYPET_DEMO_PREVIEW=$demoPreview 2>&1 | Tee-Object -FilePath $LogFile
 } catch {
   Add-Content -Path $ErrFile -Value $_
   throw

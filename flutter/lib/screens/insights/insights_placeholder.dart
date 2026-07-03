@@ -4,9 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/expense_providers.dart';
 import '../../providers/event_providers.dart';
 import '../../providers/pet_providers.dart';
+import '../../providers/unified_records_provider.dart';
 import '../../providers/weight_providers.dart';
 import '../../theme/tokens.dart';
-import '../../utils/pet_utils.dart';
 import '../../utils/weight_units.dart';
 import '../../widgets/common/app_empty.dart';
 import '../../widgets/common/section_card.dart';
@@ -23,6 +23,7 @@ class InsightsPlaceholder extends ConsumerWidget {
     final weightState = ref.watch(weightStateProvider);
     final expenseState = ref.watch(expenseStateProvider);
     final eventState = ref.watch(eventStateProvider);
+    final records = ref.watch(unifiedRecordsProvider);
 
     if (pet == null) {
       return const AppEmpty(
@@ -32,10 +33,7 @@ class InsightsPlaceholder extends ConsumerWidget {
     }
 
     final weightRecords = weightState.filteredRecords;
-    final recentEvents = eventState.sortedRecords
-        .where((record) => !record.isCheckinTask)
-        .take(4)
-        .toList();
+    final recentRecords = records.take(4).toList();
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
@@ -77,7 +75,10 @@ class InsightsPlaceholder extends ConsumerWidget {
                         label: '平均体重',
                         value: weightRecords.isEmpty
                             ? '--'
-                            : formatWeight(weightState.average, weightState.unit),
+                            : formatWeight(
+                                weightState.average,
+                                weightState.unit,
+                              ),
                         icon: Icons.show_chart_outlined,
                         color: const Color(0xFF3874D8),
                       ),
@@ -115,24 +116,22 @@ class InsightsPlaceholder extends ConsumerWidget {
                     ),
               ),
               const SizedBox(height: 12),
-              if (recentEvents.isEmpty)
+              if (recentRecords.isEmpty)
                 const AppEmpty(
                   icon: Icons.auto_graph_outlined,
                   title: '还没有可分析的数据。',
                 )
               else
-                for (final event in recentEvents)
+                for (final record in recentRecords)
                   Padding(
                     padding: const EdgeInsets.only(bottom: HayPetSpacing.sm),
                     child: RecordTile(
-                      title: event.description,
-                      subtitle: event.recordType,
-                      icon: event.isCheckinRecord
-                          ? Icons.check_circle_outline
-                          : Icons.article_outlined,
-                      iconColor: event.isCheckinRecord
-                          ? const Color(0xFFF28D34)
-                          : const Color(0xFF4B74C6),
+                      title: record.type == 'weight'
+                          ? record.trailing
+                          : record.title,
+                      subtitle: record.subtitle,
+                      icon: record.icon,
+                      iconColor: record.iconColor,
                     ),
                   ),
             ],

@@ -20,7 +20,7 @@ void main() {
 
     final pets = await repository.listPets();
 
-    expect(pets.map((pet) => pet.id), contains('pet-mango'));
+    expect(pets, isEmpty);
     expect(pets.map((pet) => pet.id), isNot(contains('remote-pet')));
   });
 
