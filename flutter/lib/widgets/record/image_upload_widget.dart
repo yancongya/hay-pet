@@ -65,6 +65,20 @@ class _ImageUploadWidgetState extends State<ImageUploadWidget> {
     _emit([...widget.images, file.path]);
   }
 
+  Future<void> _pickVideo() async {
+    if (!widget.allowVideo) return;
+    final file = await _picker.pickVideo(source: ImageSource.gallery);
+    if (file == null) return;
+    _emit([...widget.images, file.path]);
+  }
+
+  Future<void> _recordVideo() async {
+    if (!widget.allowVideo) return;
+    final file = await _picker.pickVideo(source: ImageSource.camera);
+    if (file == null) return;
+    _emit([...widget.images, file.path]);
+  }
+
   void _deleteImage(int index) {
     showDialog(
       context: context,
@@ -129,6 +143,24 @@ class _ImageUploadWidgetState extends State<ImageUploadWidget> {
                   _pickImages();
                 },
               ),
+              if (widget.allowVideo) ...[
+                ListTile(
+                  leading: const Icon(LucideIcons.film),
+                  title: const Text('Choose Video'),
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    _pickVideo();
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(LucideIcons.video),
+                  title: const Text('Record Video'),
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    _recordVideo();
+                  },
+                ),
+              ],
             ],
           ),
         ),
@@ -218,9 +250,14 @@ class _ImageThumbnail extends StatelessWidget {
                   child: const Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(LucideIcons.film, size: 24, color: HayPetColors.textSecondary),
+                      Icon(LucideIcons.film,
+                          size: 24, color: HayPetColors.textSecondary),
                       SizedBox(height: 2),
-                      Text('Video', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: HayPetColors.textSecondary)),
+                      Text('Video',
+                          style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                              color: HayPetColors.textSecondary)),
                     ],
                   ),
                 )
@@ -230,7 +267,8 @@ class _ImageThumbnail extends StatelessWidget {
                   fit: BoxFit.cover,
                   errorBuilder: (_, __, ___) => Container(
                     color: HayPetColors.bgSecondary,
-                    child: const Icon(LucideIcons.image, color: HayPetColors.textTertiary),
+                    child: const Icon(LucideIcons.image,
+                        color: HayPetColors.textTertiary),
                   ),
                 ),
               Positioned(
@@ -245,7 +283,8 @@ class _ImageThumbnail extends StatelessWidget {
                       color: Colors.black45,
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(LucideIcons.x, size: 14, color: Colors.white),
+                    child: const Icon(LucideIcons.x,
+                        size: 14, color: Colors.white),
                   ),
                 ),
               ),
@@ -321,7 +360,8 @@ class _PreviewOverlay extends StatelessWidget {
               child: GestureDetector(
                 onTap: () {},
                 child: isVideo
-                    ? const Icon(LucideIcons.play, size: 64, color: Colors.white)
+                    ? const Icon(LucideIcons.play,
+                        size: 64, color: Colors.white)
                     : Image.file(
                         File(url),
                         fit: BoxFit.contain,
@@ -343,7 +383,7 @@ class _PreviewOverlay extends StatelessWidget {
             child: Container(
               width: 40,
               height: 40,
-              decoration:               BoxDecoration(
+              decoration: BoxDecoration(
                 color: Colors.white.withValues(alpha: 0.25),
                 shape: BoxShape.circle,
               ),

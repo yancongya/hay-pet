@@ -1,15 +1,18 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/event_providers.dart';
 import '../providers/expense_providers.dart';
 import '../providers/pet_providers.dart';
+import '../providers/record_form_provider.dart';
 import '../providers/unified_records_provider.dart';
 import '../providers/weight_providers.dart';
+import '../models/record_type.dart';
 import '../theme/theme.dart';
 import '../utils/record_projection.dart';
 import '../widgets/common/app_empty.dart';
 import '../widgets/record/pending_tasks_card.dart';
+import '../widgets/record/record_form_dialog.dart';
 
 class DetailsScreen extends ConsumerStatefulWidget {
   const DetailsScreen({
@@ -119,7 +122,8 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
               onScopeChanged: (scope) {
                 setState(() => _scope = scope);
               },
-              onPrevious: _scope == _TimeScope.all ? null : () => _shiftScope(-1),
+              onPrevious:
+                  _scope == _TimeScope.all ? null : () => _shiftScope(-1),
               onNext: _scope == _TimeScope.all ? null : () => _shiftScope(1),
               onSearchToggle: () {
                 setState(() {
@@ -185,6 +189,7 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
                         ),
                         date: group.date,
                         records: group.records,
+                        onRecordTap: _openRecordEditor,
                       ),
                       const SizedBox(height: 12),
                     ],
@@ -203,7 +208,8 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
       return;
     }
 
-    final hasVisibleRecords = records.any((record) => _matchesScope(record.date));
+    final hasVisibleRecords =
+        records.any((record) => _matchesScope(record.date));
     if (hasVisibleRecords) {
       _didAutoAlignFocus = true;
       return;
@@ -225,7 +231,8 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
       _focusDate = switch (_scope) {
         _TimeScope.month => _addMonths(_focusDate, direction),
         _TimeScope.quarter => _addMonths(_focusDate, direction * 3),
-        _TimeScope.year => DateTime(_focusDate.year + direction, _focusDate.month),
+        _TimeScope.year =>
+          DateTime(_focusDate.year + direction, _focusDate.month),
         _TimeScope.all => _focusDate,
       };
     });
@@ -266,9 +273,8 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
     return switch (_scope) {
       _TimeScope.month =>
         date.year == _focusDate.year && date.month == _focusDate.month,
-      _TimeScope.quarter =>
-        date.year == _focusDate.year &&
-            _quarterOf(date) == _quarterOf(_focusDate),
+      _TimeScope.quarter => date.year == _focusDate.year &&
+          _quarterOf(date) == _quarterOf(_focusDate),
       _TimeScope.year => date.year == _focusDate.year,
       _TimeScope.all => true,
     };
@@ -298,7 +304,9 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
     _viewportSyncScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _viewportSyncScheduled = false;
-      if (!mounted || !_scrollController.hasClients || _latestGroupedRecords.isEmpty) {
+      if (!mounted ||
+          !_scrollController.hasClients ||
+          _latestGroupedRecords.isEmpty) {
         return;
       }
       _syncViewportFocus();
@@ -346,6 +354,22 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
   void _trimUnusedGroupKeys(List<_GroupedRecords> groups) {
     final activeKeys = groups.map((group) => _groupKey(group.date)).toSet();
     _groupKeys.removeWhere((key, _) => !activeKeys.contains(key));
+  }
+
+  Future<void> _openRecordEditor(UnifiedRecord record) async {
+    final type = switch (record.type) {
+      'weight' => RecordType.weight,
+      'expense' => RecordType.expense,
+      'event' => RecordType.event,
+      _ => null,
+    };
+    if (type == null) return;
+    ref.read(recordFormProvider.notifier).openEdit(record.raw, type);
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const RecordFormDialog(),
+    );
   }
 }
 
@@ -635,10 +659,12 @@ class _RecordGroup extends StatelessWidget {
     super.key,
     required this.date,
     required this.records,
+    required this.onRecordTap,
   });
 
   final DateTime date;
   final List<UnifiedRecord> records;
+  final ValueChanged<UnifiedRecord> onRecordTap;
 
   @override
   Widget build(BuildContext context) {
@@ -668,7 +694,10 @@ class _RecordGroup extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           for (var index = 0; index < records.length; index++) ...[
-            _RecordRow(record: records[index]),
+            _RecordRow(
+              record: records[index],
+              onTap: () => onRecordTap(records[index]),
+            ),
             if (index != records.length - 1) const SizedBox(height: 10),
           ],
         ],
@@ -678,84 +707,89 @@ class _RecordGroup extends StatelessWidget {
 }
 
 class _RecordRow extends StatelessWidget {
-  const _RecordRow({required this.record});
+  const _RecordRow({required this.record, required this.onTap});
 
   final UnifiedRecord record;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: _panelSurface(context),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _panelBorder(context)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: record.iconColor.withValues(alpha: 0.12),
-              shape: BoxShape.circle,
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: _panelSurface(context),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: _panelBorder(context)),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: record.iconColor.withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(record.icon, color: record.iconColor, size: 20),
             ),
-            child: Icon(record.icon, color: record.iconColor, size: 20),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  record.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        color: record.titleColor,
-                      ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  record.subtitle,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: _panelTextSecondary(context),
-                      ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 10),
-          if (record.trailing.isNotEmpty)
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  record.trailing,
-                  textAlign: TextAlign.end,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        color: record.titleColor,
-                      ),
-                ),
-                if (record.trailingSuffix != null) ...[
-                  const SizedBox(height: 2),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
                   Text(
-                    record.trailingSuffix!,
+                    record.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: record.titleColor,
+                        ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    record.subtitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: _panelTextTertiary(context),
-                          fontWeight: FontWeight.w600,
+                          color: _panelTextSecondary(context),
                         ),
                   ),
                 ],
-              ],
+              ),
             ),
-        ],
+            const SizedBox(width: 10),
+            if (record.trailing.isNotEmpty)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    record.trailing,
+                    textAlign: TextAlign.end,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: record.titleColor,
+                        ),
+                  ),
+                  if (record.trailingSuffix != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      record.trailingSuffix!,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: _panelTextTertiary(context),
+                            fontWeight: FontWeight.w600,
+                          ),
+                    ),
+                  ],
+                ],
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -864,7 +898,8 @@ class _ScopePill extends StatelessWidget {
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w700,
-              color: active ? HayPetColors.primary : _panelTextSecondary(context),
+              color:
+                  active ? HayPetColors.primary : _panelTextSecondary(context),
             ),
           ),
         ),
@@ -932,7 +967,8 @@ class _StepperButton extends StatelessWidget {
           width: 32,
           height: 32,
           decoration: BoxDecoration(
-            color: onTap == null ? _panelSurface(context) : _panelSurface(context),
+            color:
+                onTap == null ? _panelSurface(context) : _panelSurface(context),
             borderRadius: BorderRadius.circular(10),
             border: Border.all(color: _panelBorder(context)),
           ),
@@ -997,15 +1033,8 @@ DateTime _addMonths(DateTime date, int months) {
 }
 
 int _daysInMonth(int year, int month) {
-  final nextMonth = month == 12 ? DateTime(year + 1, 1, 1) : DateTime(year, month + 1, 1);
+  final nextMonth =
+      month == 12 ? DateTime(year + 1, 1, 1) : DateTime(year, month + 1, 1);
   final currentMonth = DateTime(year, month, 1);
   return nextMonth.difference(currentMonth).inDays;
 }
-
-
-
-
-
-
-
-

@@ -76,7 +76,8 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
           .map((c) => _CategoryItem(c.$1, c.$2, c.$3, c.$4))
           .toList();
 
-  String get _selectedCategory => _activeType == RecordType.expense ? _category : _eventType;
+  String get _selectedCategory =>
+      _activeType == RecordType.expense ? _category : _eventType;
 
   @override
   void initState() {
@@ -97,28 +98,47 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
 
   void _initForm(RecordFormState state) {
     final now = DateTime.now();
-    _date = '${now.year}-${_pad(now.month)}-${_pad(now.day)}T${_pad(now.hour)}:${_pad(now.minute)}';
+    _date =
+        '${now.year}-${_pad(now.month)}-${_pad(now.day)}T${_pad(now.hour)}:${_pad(now.minute)}';
     if (!state.isEditing || state.editRecord == null) return;
     _activeType = state.editType ?? _activeType;
     if (state.editType == RecordType.weight) {
       final r = state.editRecord as WeightRecord;
-      _weightCtrl.text = r.weight.toString();
-      _weightUnit = WeightUnit.values.firstWhere((u) => u.label == r.unit, orElse: () => WeightUnit.kilogram);
+      _weightUnit = WeightUnit.values.firstWhere((u) => u.label == r.unit,
+          orElse: () => WeightUnit.kilogram);
+      _weightCtrl.text = gramsToWeight(r.weight, _weightUnit).toString();
+      _date = _normalizeDateTimeLocal(r.date);
+      _notesCtrl.text = r.notes ?? '';
+      _images = List.of(r.images);
     } else if (state.editType == RecordType.expense) {
       final r = state.editRecord as ExpenseRecord;
       _amountCtrl.text = r.amount.toStringAsFixed(2);
       _category = r.category;
+      _date = _normalizeDateTimeLocal(r.date);
+      _notesCtrl.text = r.notes ?? '';
+      _images = List.of(r.images);
     } else if (state.editType == RecordType.event) {
       final r = state.editRecord as EventRecord;
       _eventType = r.recordType;
       _isCheckinTask = r.isCheckinTask;
       _recurrence = r.recurrenceType;
       _recurrenceInterval = r.recurrenceInterval;
+      _intervalCtrl.text = _recurrenceInterval.toString();
       _reminderTime = r.reminderTime ?? '';
+      _date = _normalizeDateTimeLocal(r.date);
+      _notesCtrl.text = r.notes ?? r.description;
+      _images = List.of(r.images);
     }
   }
 
   String _pad(int n) => n.toString().padLeft(2, '0');
+
+  String _normalizeDateTimeLocal(String value) {
+    if (value.length >= 16) return value.substring(0, 16);
+    final parsed = DateTime.tryParse(value);
+    if (parsed == null) return _date;
+    return '${parsed.year}-${_pad(parsed.month)}-${_pad(parsed.day)}T${_pad(parsed.hour)}:${_pad(parsed.minute)}';
+  }
 
   bool _validate() {
     if (_date.isEmpty) {
@@ -165,12 +185,26 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
       if (_activeType == RecordType.weight) {
         final w = double.parse(_weightCtrl.text);
         final grams = weightToGrams(w, _weightUnit.label);
-        await ref.read(weightStateProvider.notifier).addWeight(
-              WeightDraft(weight: grams, unit: _weightUnit.label, date: _date, notes: _notesCtrl.text),
-            );
+        final draft = WeightDraft(
+          weight: grams,
+          unit: _weightUnit.label,
+          date: _date,
+          notes: _notesCtrl.text,
+          images: _images,
+        );
+        if (_editing) {
+          final r = ref.read(recordFormProvider).editRecord as WeightRecord;
+          await ref
+              .read(weightStateProvider.notifier)
+              .updateWeight(r.id, draft);
+        } else {
+          await ref.read(weightStateProvider.notifier).addWeight(draft);
+        }
       } else if (_editing && _activeType == RecordType.expense) {
         final r = ref.read(recordFormProvider).editRecord as ExpenseRecord;
-        await ref.read(expenseStateProvider.notifier).updateRecord(r.id, ExpenseDraft(
+        await ref.read(expenseStateProvider.notifier).updateRecord(
+            r.id,
+            ExpenseDraft(
               amount: double.parse(_amountCtrl.text),
               category: _category,
               date: _date,
@@ -179,7 +213,9 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
             ));
       } else if (_editing && _activeType == RecordType.event) {
         final r = ref.read(recordFormProvider).editRecord as EventRecord;
-        await ref.read(eventStateProvider.notifier).updateRecord(r.id, EventDraft(
+        await ref.read(eventStateProvider.notifier).updateRecord(
+            r.id,
+            EventDraft(
               recordType: _eventType,
               description: _notesCtrl.text,
               date: _date,
@@ -231,7 +267,8 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
     final maxH = MediaQuery.sizeOf(context).height * 0.85;
 
     return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(HayPetRadius.lg)),
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(HayPetRadius.lg)),
       backgroundColor: HayPetSurface.card(context),
       insetPadding: const EdgeInsets.all(16),
       child: ConstrainedBox(
@@ -239,14 +276,17 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _Header(title: _editing ? 'Edit Record' : 'New Record', onClose: _cancel),
+            _Header(
+                title: _editing ? 'Edit Record' : 'New Record',
+                onClose: _cancel),
             Divider(height: 1, color: HayPetBorder.divider(context)),
             if (_editing)
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
                 child: Text(
                   'Editing ${formState.editType?.name ?? ''} record',
-                  style: TextStyle(fontSize: 12, color: HayPetText.tertiary(context)),
+                  style: TextStyle(
+                      fontSize: 12, color: HayPetText.tertiary(context)),
                 ),
               ),
             _TabRow(
@@ -260,44 +300,61 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (_activeType != RecordType.event) _ValueInput(
-                      activeType: _activeType,
-                      weightCtrl: _weightCtrl,
-                      weightUnit: _weightUnit,
-                      amountCtrl: _amountCtrl,
-                      onWeightUnitChanged: (u) => setState(() => _weightUnit = u),
-                    ),
-                    if (_activeType != RecordType.weight) _CategoryGrid(
-                      items: _categories,
-                      selected: _selectedCategory,
-                      onSelected: (v) => setState(() {
-                        if (_activeType == RecordType.expense) _category = v; else _eventType = v;
-                      }),
-                      onCustom: () async {
-                        final result = await CustomCategoryDialog.show(context);
-                        if (result != null && mounted) {
-                          setState(() {
-                            if (_activeType == RecordType.expense) _category = result.name; else _eventType = result.name;
-                          });
-                        }
-                      },
-                    ),
-                    if (_activeType == RecordType.event) _TaskToggle(
-                      isCheckin: _isCheckinTask,
-                      onChanged: (v) => setState(() => _isCheckinTask = v),
-                    ),
-                    if (_activeType == RecordType.event && _isCheckinTask) _RecurrenceSettings(
-                      recurrence: _recurrence,
-                      interval: _recurrenceInterval,
-                      reminderTime: _reminderTime,
-                      intervalCtrl: _intervalCtrl,
-                      onRecurrenceChanged: (v) => setState(() => _recurrence = v),
-                      onIntervalChanged: (v) => setState(() => _recurrenceInterval = v),
-                      onReminderChanged: (v) => setState(() => _reminderTime = v),
-                    ),
+                    if (_activeType != RecordType.event)
+                      _ValueInput(
+                        activeType: _activeType,
+                        weightCtrl: _weightCtrl,
+                        weightUnit: _weightUnit,
+                        amountCtrl: _amountCtrl,
+                        onWeightUnitChanged: (u) =>
+                            setState(() => _weightUnit = u),
+                      ),
+                    if (_activeType != RecordType.weight)
+                      _CategoryGrid(
+                        items: _categories,
+                        selected: _selectedCategory,
+                        onSelected: (v) => setState(() {
+                          if (_activeType == RecordType.expense)
+                            _category = v;
+                          else
+                            _eventType = v;
+                        }),
+                        onCustom: () async {
+                          final result =
+                              await CustomCategoryDialog.show(context);
+                          if (result != null && mounted) {
+                            setState(() {
+                              if (_activeType == RecordType.expense)
+                                _category = result.name;
+                              else
+                                _eventType = result.name;
+                            });
+                          }
+                        },
+                      ),
+                    if (_activeType == RecordType.event)
+                      _TaskToggle(
+                        isCheckin: _isCheckinTask,
+                        onChanged: (v) => setState(() => _isCheckinTask = v),
+                      ),
+                    if (_activeType == RecordType.event && _isCheckinTask)
+                      _RecurrenceSettings(
+                        recurrence: _recurrence,
+                        interval: _recurrenceInterval,
+                        reminderTime: _reminderTime,
+                        intervalCtrl: _intervalCtrl,
+                        onRecurrenceChanged: (v) =>
+                            setState(() => _recurrence = v),
+                        onIntervalChanged: (v) =>
+                            setState(() => _recurrenceInterval = v),
+                        onReminderChanged: (v) =>
+                            setState(() => _reminderTime = v),
+                      ),
                     _SectionLabel(label: 'DATE & TIME'),
                     const SizedBox(height: 6),
-                    DateTimePickerWidget(value: _date, onChanged: (v) => setState(() => _date = v)),
+                    DateTimePickerWidget(
+                        value: _date,
+                        onChanged: (v) => setState(() => _date = v)),
                     const SizedBox(height: 16),
                     _SectionLabel(label: 'NOTES'),
                     const SizedBox(height: 6),
@@ -306,21 +363,30 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
                       maxLines: 3,
                       decoration: InputDecoration(
                         hintText: 'Optional',
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(HayPetRadius.sm)),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        border: OutlineInputBorder(
+                            borderRadius:
+                                BorderRadius.circular(HayPetRadius.sm)),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 10),
                       ),
                     ),
                     const SizedBox(height: 16),
                     _SectionLabel(label: 'IMAGES'),
                     const SizedBox(height: 6),
-                    ImageUploadWidget(images: _images, onChanged: (v) => setState(() => _images = v)),
+                    ImageUploadWidget(
+                        images: _images,
+                        onChanged: (v) => setState(() => _images = v)),
                     const SizedBox(height: 8),
                   ],
                 ),
               ),
             ),
             Divider(height: 1, color: HayPetBorder.divider(context)),
-            _Footer(saving: _saving, editing: _editing, onCancel: _cancel, onSave: _save),
+            _Footer(
+                saving: _saving,
+                editing: _editing,
+                onCancel: _cancel,
+                onSave: _save),
           ],
         ),
       ),
@@ -342,16 +408,22 @@ class _Header extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: HayPetColors.text)),
+            child: Text(title,
+                style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: HayPetColors.text)),
           ),
           SizedBox(
-            height: 36, width: 36,
+            height: 36,
+            width: 36,
             child: IconButton(
               onPressed: onClose,
               icon: const Icon(LucideIcons.x, size: 18),
               padding: EdgeInsets.zero,
               style: IconButton.styleFrom(
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
               ),
             ),
           ),
@@ -364,7 +436,10 @@ class _Header extends StatelessWidget {
 // ── Tab Row ──
 
 class _TabRow extends StatelessWidget {
-  const _TabRow({required this.activeType, required this.enabled, required this.onChanged});
+  const _TabRow(
+      {required this.activeType,
+      required this.enabled,
+      required this.onChanged});
   final RecordType activeType;
   final bool enabled;
   final ValueChanged<RecordType> onChanged;
@@ -405,7 +480,12 @@ class _TabRow extends StatelessWidget {
 }
 
 class _TabItem extends StatelessWidget {
-  const _TabItem({required this.icon, required this.label, required this.selected, this.enabled = true, this.onTap});
+  const _TabItem(
+      {required this.icon,
+      required this.label,
+      required this.selected,
+      this.enabled = true,
+      this.onTap});
   final IconData icon;
   final String label;
   final bool selected;
@@ -423,17 +503,26 @@ class _TabItem extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(HayPetRadius.sm),
             color: selected ? HayPetColors.primaryBg : Colors.transparent,
-            border: Border.all(color: selected ? HayPetColors.primary : Colors.transparent),
+            border: Border.all(
+                color: selected ? HayPetColors.primary : Colors.transparent),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 15, color: selected ? HayPetColors.primary : HayPetText.secondary(context)),
+              Icon(icon,
+                  size: 15,
+                  color: selected
+                      ? HayPetColors.primary
+                      : HayPetText.secondary(context)),
               const SizedBox(width: 4),
-              Text(label, style: TextStyle(
-                fontSize: 13, fontWeight: FontWeight.w600,
-                color: selected ? HayPetColors.primary : HayPetText.secondary(context),
-              )),
+              Text(label,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: selected
+                        ? HayPetColors.primary
+                        : HayPetText.secondary(context),
+                  )),
             ],
           ),
         ),
@@ -462,7 +551,9 @@ class _ValueInput extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
-      child: activeType == RecordType.weight ? _buildWeightInput(context) : _buildAmountInput(context),
+      child: activeType == RecordType.weight
+          ? _buildWeightInput(context)
+          : _buildAmountInput(context),
     );
   }
 
@@ -474,38 +565,64 @@ class _ValueInput extends StatelessWidget {
         const SizedBox(height: 6),
         Row(
           children: [
-            SizedBox(
-              width: 160,
+            Expanded(
               child: TextField(
                 controller: weightCtrl,
-                keyboardType: TextInputType.numberWithOptions(decimal: true),
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700, color: HayPetColors.text),
+                style: const TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.w700,
+                  color: HayPetColors.text,
+                ),
                 decoration: InputDecoration(
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(HayPetRadius.sm)),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(HayPetRadius.sm),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 12,
+                  ),
                 ),
               ),
             ),
-            const SizedBox(width: 12),
-            SegmentedButton<WeightUnit>(
-              segments: const [
-                ButtonSegment(value: WeightUnit.kilogram, label: Text('kg', style: TextStyle(fontSize: 13))),
-                ButtonSegment(value: WeightUnit.gram, label: Text('g', style: TextStyle(fontSize: 13))),
-                ButtonSegment(value: WeightUnit.pound, label: Text('lb', style: TextStyle(fontSize: 13))),
-              ],
-              selected: {weightUnit},
-              onSelectionChanged: (s) => onWeightUnitChanged(s.first),
-              style: ButtonStyle(
-                visualDensity: VisualDensity.compact,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                minimumSize: const WidgetStatePropertyAll(Size(0, 36)),
+            const SizedBox(width: 8),
+            Flexible(
+              flex: 0,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: SegmentedButton<WeightUnit>(
+                  segments: const [
+                    ButtonSegment(
+                      value: WeightUnit.kilogram,
+                      label: Text('kg', style: TextStyle(fontSize: 13)),
+                    ),
+                    ButtonSegment(
+                      value: WeightUnit.gram,
+                      label: Text('g', style: TextStyle(fontSize: 13)),
+                    ),
+                    ButtonSegment(
+                      value: WeightUnit.pound,
+                      label: Text('lb', style: TextStyle(fontSize: 13)),
+                    ),
+                  ],
+                  selected: {weightUnit},
+                  onSelectionChanged: (s) => onWeightUnitChanged(s.first),
+                  style: const ButtonStyle(
+                    visualDensity: VisualDensity.compact,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    minimumSize: WidgetStatePropertyAll(Size(0, 36)),
+                  ),
+                ),
               ),
             ),
           ],
         ),
         const SizedBox(height: 4),
-        Text('Enter weight in kg', style: TextStyle(fontSize: 12, color: HayPetText.tertiary(context))),
+        Text('Enter weight in kg',
+            style:
+                TextStyle(fontSize: 12, color: HayPetText.tertiary(context))),
       ],
     );
   }
@@ -518,25 +635,43 @@ class _ValueInput extends StatelessWidget {
         const SizedBox(height: 6),
         Row(
           children: [
-            Text('\u00a5', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: HayPetText.secondary(context))),
+            Text(
+              '\u00a5',
+              style: TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.w700,
+                color: HayPetText.secondary(context),
+              ),
+            ),
             const SizedBox(width: 8),
-            SizedBox(
-              width: 180,
+            Expanded(
               child: TextField(
                 controller: amountCtrl,
-                keyboardType: TextInputType.numberWithOptions(decimal: true),
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700, color: HayPetColors.text),
+                style: const TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.w700,
+                  color: HayPetColors.text,
+                ),
                 decoration: InputDecoration(
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(HayPetRadius.sm)),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(HayPetRadius.sm),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 12,
+                  ),
                 ),
               ),
             ),
           ],
         ),
         const SizedBox(height: 4),
-        Text('Enter amount', style: TextStyle(fontSize: 12, color: HayPetText.tertiary(context))),
+        Text('Enter amount',
+            style:
+                TextStyle(fontSize: 12, color: HayPetText.tertiary(context))),
       ],
     );
   }
@@ -626,17 +761,27 @@ class _CategoryCircle extends StatelessWidget {
             height: 56,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: selected ? color.withAlpha(40) : HayPetSurface.cardSecondary(context),
+              color: selected
+                  ? color.withAlpha(40)
+                  : HayPetSurface.cardSecondary(context),
               border: selected ? Border.all(color: color, width: 2) : null,
             ),
-            child: CategoryIconWidget(iconName: iconName, color: selected ? color : HayPetText.secondary(context)),
+            child: CategoryIconWidget(
+                iconName: iconName,
+                color: selected ? color : HayPetText.secondary(context)),
           ),
           const SizedBox(height: 6),
           SizedBox(
             width: 64,
-            child: Text(label, textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: HayPetText.secondary(context)),
-              maxLines: 1, overflow: TextOverflow.ellipsis,
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                  color: HayPetText.secondary(context)),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ),
         ],
@@ -685,7 +830,11 @@ class _TaskToggle extends StatelessWidget {
 }
 
 class _ToggleChip extends StatelessWidget {
-  const _ToggleChip({required this.icon, required this.label, required this.selected, required this.onTap});
+  const _ToggleChip(
+      {required this.icon,
+      required this.label,
+      required this.selected,
+      required this.onTap});
   final IconData icon;
   final String label;
   final bool selected;
@@ -700,18 +849,31 @@ class _ToggleChip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(HayPetRadius.sm),
-          color: selected ? HayPetColors.primaryBg : HayPetSurface.cardSecondary(context),
-          border: Border.all(color: selected ? HayPetColors.primary : HayPetBorder.divider(context)),
+          color: selected
+              ? HayPetColors.primaryBg
+              : HayPetSurface.cardSecondary(context),
+          border: Border.all(
+              color: selected
+                  ? HayPetColors.primary
+                  : HayPetBorder.divider(context)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 16, color: selected ? HayPetColors.primary : HayPetText.secondary(context)),
+            Icon(icon,
+                size: 16,
+                color: selected
+                    ? HayPetColors.primary
+                    : HayPetText.secondary(context)),
             const SizedBox(width: 6),
-            Text(label, style: TextStyle(
-              fontSize: 13, fontWeight: FontWeight.w600,
-              color: selected ? HayPetColors.primary : HayPetText.secondary(context),
-            )),
+            Text(label,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: selected
+                      ? HayPetColors.primary
+                      : HayPetText.secondary(context),
+                )),
           ],
         ),
       ),
@@ -764,10 +926,18 @@ class _RecurrenceSettings extends StatelessWidget {
           ),
           if (recurrence != 'none') ...[
             const SizedBox(height: 12),
-            Row(
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Text('Every', style: TextStyle(fontSize: 13, color: HayPetText.secondary(context))),
-                const SizedBox(width: 8),
+                Text(
+                  'Every',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: HayPetText.secondary(context),
+                  ),
+                ),
                 SizedBox(
                   width: 60,
                   child: TextField(
@@ -775,8 +945,13 @@ class _RecurrenceSettings extends StatelessWidget {
                     keyboardType: TextInputType.number,
                     textAlign: TextAlign.center,
                     decoration: InputDecoration(
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(HayPetRadius.sm)),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(HayPetRadius.sm),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 6,
+                      ),
                       isDense: true,
                     ),
                     onChanged: (v) {
@@ -785,18 +960,32 @@ class _RecurrenceSettings extends StatelessWidget {
                     },
                   ),
                 ),
-                const SizedBox(width: 8),
-                Text(_recurrenceUnit, style: TextStyle(fontSize: 13, color: HayPetText.secondary(context))),
-                const Spacer(),
-                Text('Remind', style: TextStyle(fontSize: 13, color: HayPetText.secondary(context))),
-                const SizedBox(width: 8),
+                Text(
+                  _recurrenceUnit,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: HayPetText.secondary(context),
+                  ),
+                ),
+                Text(
+                  'Remind',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: HayPetText.secondary(context),
+                  ),
+                ),
                 SizedBox(
                   width: 80,
                   child: TextField(
                     decoration: InputDecoration(
                       hintText: 'HH:mm',
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(HayPetRadius.sm)),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(HayPetRadius.sm),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 6,
+                      ),
                       isDense: true,
                     ),
                     controller: TextEditingController(text: reminderTime),
@@ -823,7 +1012,11 @@ class _RecurrenceSettings extends StatelessWidget {
 }
 
 class _RecurrenceChip extends StatelessWidget {
-  const _RecurrenceChip({required this.label, required this.icon, required this.selected, required this.onTap});
+  const _RecurrenceChip(
+      {required this.label,
+      required this.icon,
+      required this.selected,
+      required this.onTap});
   final String label;
   final IconData icon;
   final bool selected;
@@ -838,17 +1031,24 @@ class _RecurrenceChip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(HayPetRadius.full),
-          color: selected ? HayPetColors.primary : HayPetSurface.cardSecondary(context),
+          color: selected
+              ? HayPetColors.primary
+              : HayPetSurface.cardSecondary(context),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 14, color: selected ? Colors.white : HayPetText.secondary(context)),
+            Icon(icon,
+                size: 14,
+                color: selected ? Colors.white : HayPetText.secondary(context)),
             const SizedBox(width: 6),
-            Text(label, style: TextStyle(
-              fontSize: 12, fontWeight: FontWeight.w600,
-              color: selected ? Colors.white : HayPetText.secondary(context),
-            )),
+            Text(label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color:
+                      selected ? Colors.white : HayPetText.secondary(context),
+                )),
           ],
         ),
       ),
@@ -859,7 +1059,11 @@ class _RecurrenceChip extends StatelessWidget {
 // ── Footer ──
 
 class _Footer extends StatelessWidget {
-  const _Footer({required this.saving, required this.editing, required this.onCancel, required this.onSave});
+  const _Footer(
+      {required this.saving,
+      required this.editing,
+      required this.onCancel,
+      required this.onSave});
   final bool saving;
   final bool editing;
   final VoidCallback onCancel;
@@ -876,7 +1080,8 @@ class _Footer extends StatelessWidget {
             onPressed: saving ? null : onCancel,
             style: OutlinedButton.styleFrom(
               minimumSize: const Size(0, 40),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(HayPetRadius.sm)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(HayPetRadius.sm)),
             ),
             child: const Text('Cancel'),
           ),
@@ -885,10 +1090,14 @@ class _Footer extends StatelessWidget {
             onPressed: saving ? null : onSave,
             style: FilledButton.styleFrom(
               minimumSize: const Size(0, 40),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(HayPetRadius.sm)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(HayPetRadius.sm)),
             ),
             child: saving
-                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2))
                 : Text(editing ? 'Update' : 'Save'),
           ),
         ],
@@ -905,9 +1114,11 @@ class _SectionLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Text(label, style: TextStyle(
-      fontSize: 12, fontWeight: FontWeight.w600,
-      color: HayPetText.secondary(context),
-    ));
+    return Text(label,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: HayPetText.secondary(context),
+        ));
   }
 }
