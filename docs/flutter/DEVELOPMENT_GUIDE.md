@@ -69,3 +69,12 @@ Real data check:
 ```powershell
 scripts/flutter-dev.ps1 -Port 5190 -Mode web-server -Restart -RealData
 ```
+
+## Data Modes
+
+Read `docs/flutter/DATA_CONTRACT.md` before changing repositories, tab data, empty states, or mock/demo behavior.
+
+- Visual checks use demo mode by default.
+- Real visitor/login checks use `-RealData`.
+- Mixed timelines must flow through `unifiedRecordsProvider`.
+- API repositories must receive the active `sessionProvider.token`.

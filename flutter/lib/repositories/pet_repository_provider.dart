@@ -8,9 +8,14 @@ import 'pet_repository.dart';
 import 'repository_source.dart';
 
 PetRepository createPetRepository(Ref ref) {
-  final source = repositorySourceForSession(ref.watch(sessionProvider).mode);
+  final session = ref.watch(sessionProvider);
+  final source = repositorySourceForSession(session.mode);
   if (source == RepositorySource.remote) {
-    return ApiPetRepository(ApiClient());
+    return ApiPetRepository(_sessionApiClient(ref));
   }
   return InMemoryPetRepository(seedMock: source == RepositorySource.mock);
+}
+
+ApiClient _sessionApiClient(Ref ref) {
+  return ApiClient(tokenProvider: () async => ref.read(sessionProvider).token);
 }

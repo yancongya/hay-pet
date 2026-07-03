@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/event_providers.dart';
 import '../providers/expense_providers.dart';
+import '../providers/data_mode_provider.dart';
 import '../providers/pet_providers.dart';
 import '../providers/record_form_provider.dart';
 import '../providers/unified_records_provider.dart';
@@ -60,6 +61,7 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
   Widget build(BuildContext context) {
     final petState = ref.watch(petStateProvider);
     final eventState = ref.watch(eventStateProvider);
+    final dataMode = ref.watch(dataModeProvider);
     final pet = petState.activePet;
 
     if (petState.loading && petState.pets.isEmpty) {
@@ -177,7 +179,7 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
                       icon: Icons.timeline_outlined,
                       title: _searchQuery.trim().isEmpty ? '暂无记录' : '没有匹配的记录',
                       description: _searchQuery.trim().isEmpty
-                          ? '先添加体重、花费或事件记录，明细页会自动汇总在这里。'
+                          ? '${dataMode.description}\n先添加体重、花费或事件记录，明细页会自动汇总在这里。'
                           : '换个关键词再试一次。',
                     )
                   else

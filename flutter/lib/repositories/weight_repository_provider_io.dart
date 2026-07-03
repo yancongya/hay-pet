@@ -11,12 +11,13 @@ import 'syncing_weight_repository.dart';
 import 'weight_repository.dart';
 
 WeightRepository createWeightRepository(Ref ref) {
-  final source = repositorySourceForSession(ref.watch(sessionProvider).mode);
+  final session = ref.watch(sessionProvider);
+  final source = repositorySourceForSession(session.mode);
   if (source == RepositorySource.mock) {
     return InMemoryWeightRepository(seedMock: true);
   }
 
-  final apiClient = ApiClient();
+  final apiClient = _sessionApiClient(ref);
   final local = DriftWeightRepository(ref.watch(databaseProvider));
   if (source == RepositorySource.local) {
     return local;
@@ -27,4 +28,8 @@ WeightRepository createWeightRepository(Ref ref) {
     remote: ApiWeightRepository(apiClient),
     hasRemoteSession: () async => ref.read(sessionProvider).isReal,
   );
+}
+
+ApiClient _sessionApiClient(Ref ref) {
+  return ApiClient(tokenProvider: () async => ref.read(sessionProvider).token);
 }

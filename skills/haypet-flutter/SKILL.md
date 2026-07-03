@@ -147,6 +147,7 @@ Shared API endpoints with Vue web frontend. Reference: `server/src/routers/`
 
 ## Data Source Contract
 
+- Read `docs/flutter/DATA_CONTRACT.md` before changing repositories, tab data, empty states, or mock/demo behavior.
 - Data source mode must be explicit:
   - `visitor -> local` (Drift on IO, empty browser-safe local path on Web)
   - `demo -> mock` (`InMemory*Repository(seedMock: true)`)
@@ -157,6 +158,8 @@ Shared API endpoints with Vue web frontend. Reference: `server/src/routers/`
 - Web and mobile may use different storage layers, but they must share the same API shapes and record semantics.
 - If a screen has both mock and real paths, document which one the preview is exercising before changing the UI.
 - Do not let stale mock data hide missing integrations.
+- API repositories must receive the active `sessionProvider.token`; do not instantiate account-mode API clients without a session token provider.
+- Cross-tab timelines, recent records, attached-media previews, and insights summaries must use `unifiedRecordsProvider`.
 
 ## MD3 / Component Contract
 

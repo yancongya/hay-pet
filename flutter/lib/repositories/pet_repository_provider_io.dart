@@ -11,12 +11,13 @@ import 'repository_source.dart';
 import 'syncing_pet_repository.dart';
 
 PetRepository createPetRepository(Ref ref) {
-  final source = repositorySourceForSession(ref.watch(sessionProvider).mode);
+  final session = ref.watch(sessionProvider);
+  final source = repositorySourceForSession(session.mode);
   if (source == RepositorySource.mock) {
     return InMemoryPetRepository(seedMock: true);
   }
 
-  final apiClient = ApiClient();
+  final apiClient = _sessionApiClient(ref);
   final local = DriftPetRepository(ref.watch(databaseProvider));
   if (source == RepositorySource.local) {
     return local;
@@ -27,4 +28,8 @@ PetRepository createPetRepository(Ref ref) {
     remote: ApiPetRepository(apiClient),
     hasRemoteSession: () async => ref.read(sessionProvider).isReal,
   );
+}
+
+ApiClient _sessionApiClient(Ref ref) {
+  return ApiClient(tokenProvider: () async => ref.read(sessionProvider).token);
 }
