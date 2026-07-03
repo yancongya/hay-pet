@@ -238,6 +238,27 @@ Vue SFC 的 `<style scoped>` 无法直接影响子组件内部元素，必须使
 </style>
 ```
 
+### 7. Material 3 / MD3 Alignment
+
+When the Flutter client is updated toward Material 3, keep these rules:
+
+- Use `ThemeData(useMaterial3: true)` with a single source of truth in `ColorScheme`.
+- Prefer semantic tokens over per-widget hardcoded colors.
+- Cards, sheets, menus, dialogs, buttons, and navigation controls must inherit the same surface, border, and radius system.
+- MD3 styling must not erase BeeCount alignment. Keep layout density, tab order, and content hierarchy based on BeeCount, then express them with Flutter/MD3 widgets.
+- Avoid mixing legacy M2 defaults with MD3 widgets in the same surface unless a transition is explicitly planned.
+- For dashboard-style surfaces, keep panels restrained and readable; do not add decorative gradients or marketing-style whitespace.
+
+### 8. Flutter Design Review Checklist
+
+Before approving a Flutter visual change:
+
+1. Confirm the page content hierarchy matches the corresponding BeeCount screen.
+2. Confirm the page is not using stale mock layout as a proxy for final data.
+3. Confirm the theme reads correctly in light and dark modes.
+4. Confirm repeated taps on filter chips, tabs, or toggles produce the intended deselect behavior.
+5. Confirm the page can still be scanned quickly on a phone viewport.
+
 #### 6.3 暗色模式必须覆盖的属性
 
 每个页面/组件必须为以下元素设置 CSS 变量：

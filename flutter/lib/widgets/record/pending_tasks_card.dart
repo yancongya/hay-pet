@@ -13,7 +13,7 @@ class PendingTasksCard extends ConsumerWidget {
   const PendingTasksCard({super.key});
 
   String _countdownText(AppLocalizations l10n, int countdown) {
-    if (countdown < 0) return '${l10n.taskOverdue(-countdown)}';
+    if (countdown < 0) return l10n.taskOverdue(-countdown);
     if (countdown == 0) return l10n.taskToday;
     return l10n.taskUpcoming(countdown);
   }
@@ -40,7 +40,7 @@ class PendingTasksCard extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
             child: Row(
               children: [
-                Icon(
+                const Icon(
                   LucideIcons.calendarCheck,
                   size: 16,
                   color: HayPetColors.textSecondary,
@@ -48,7 +48,7 @@ class PendingTasksCard extends ConsumerWidget {
                 const SizedBox(width: 8),
                 Text(
                   l10n.pendingTasks,
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: HayPetColors.textSecondary,
@@ -64,7 +64,7 @@ class PendingTasksCard extends ConsumerWidget {
                   ),
                   child: Text(
                     '${pendingTasks.length}',
-                    style: TextStyle(
+                    style: const TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                       color: HayPetColors.primary,

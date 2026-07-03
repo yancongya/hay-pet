@@ -4,7 +4,8 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-$lines = netstat -ano | Select-String ":$Port\s"
+$netstat = Join-Path $env:SystemRoot "System32\netstat.exe"
+$lines = & $netstat -ano | Select-String ":$Port\s"
 $pids = @()
 foreach ($line in $lines) {
   if ($line.Line -match "LISTENING\s+(\d+)$") {

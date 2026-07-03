@@ -52,9 +52,38 @@ class ShellHeader extends StatelessWidget {
                 horizontal: HayPetSpacing.lg,
                 vertical: 10,
               ),
-              child: Row(
-                children: [
-                  GestureDetector(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final isCompact = constraints.maxWidth < 360;
+                  final headerTitle = GestureDetector(
+                    onTap: onPetTap,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Hay!Pet',
+                          style: TextStyle(
+                            color: HayPetText.primary(context),
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 1),
+                        Text(
+                          pet?.name ?? l10n.petSelectHint,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: HayPetText.secondary(context),
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+
+                  final avatar = GestureDetector(
                     onTap: onPetTap,
                     child: Container(
                       width: 40,
@@ -68,43 +97,45 @@ class ShellHeader extends StatelessWidget {
                       ),
                       child: PetAvatar(pet: pet, size: 36),
                     ),
-                  ),
-                  const SizedBox(width: HayPetSpacing.md),
-                  Expanded(
-                    child: GestureDetector(
-                      onTap: onPetTap,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            'Hay!Pet',
-                            style: TextStyle(
-                              color: HayPetText.primary(context),
-                              fontSize: 17,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          const SizedBox(height: 1),
-                          Text(
-                            pet?.name ?? l10n.petSelectHint,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: HayPetText.secondary(context),
-                              fontSize: 12,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  _HeaderIcon(icon: Icons.auto_awesome, onTap: onReportTap),
-                  const SizedBox(width: HayPetSpacing.sm),
-                  _HeaderIcon(icon: Icons.bolt_outlined, onTap: onAiTap),
-                  const SizedBox(width: HayPetSpacing.sm),
-                  _HeaderIcon(icon: Icons.settings_outlined, onTap: onSettingsTap),
-                ],
+                  );
+
+                  final actions = Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    alignment: WrapAlignment.end,
+                    children: [
+                      _HeaderIcon(icon: Icons.auto_awesome, onTap: onReportTap),
+                      _HeaderIcon(icon: Icons.bolt_outlined, onTap: onAiTap),
+                      _HeaderIcon(icon: Icons.settings_outlined, onTap: onSettingsTap),
+                    ],
+                  );
+
+                  if (isCompact) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            avatar,
+                            const SizedBox(width: HayPetSpacing.md),
+                            Expanded(child: headerTitle),
+                          ],
+                        ),
+                        const SizedBox(height: HayPetSpacing.sm),
+                        actions,
+                      ],
+                    );
+                  }
+
+                  return Row(
+                    children: [
+                      avatar,
+                      const SizedBox(width: HayPetSpacing.md),
+                      Expanded(child: headerTitle),
+                      actions,
+                    ],
+                  );
+                },
               ),
             ),
           ),

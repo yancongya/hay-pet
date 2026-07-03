@@ -10,7 +10,30 @@ $ServerDir = Join-Path $RepoRoot "server"
 $FrontendDir = Join-Path $RepoRoot "frontend"
 $FlutterLauncher = Join-Path $RepoRoot "scripts\flutter-launch.ps1"
 
+function Initialize-PathEnvironment {
+  $merged = @()
+  foreach ($name in @('Path', 'PATH')) {
+    $value = [Environment]::GetEnvironmentVariable($name, 'Process')
+    if ([string]::IsNullOrWhiteSpace($value)) {
+      continue
+    }
+    $merged += $value -split ';'
+  }
+
+  $deduped = $merged |
+    Where-Object { -not [string]::IsNullOrWhiteSpace($_) } |
+    Select-Object -Unique
+
+  $joined = ($deduped -join ';')
+  if (-not [string]::IsNullOrWhiteSpace($joined)) {
+    $env:Path = $joined
+    [Environment]::SetEnvironmentVariable('Path', $joined, 'Process')
+    [Environment]::SetEnvironmentVariable('PATH', $joined, 'Process')
+  }
+}
+
 Write-Host "Starting Hay!Pet..." -ForegroundColor Cyan
+Initialize-PathEnvironment
 
 Start-Process -FilePath "python" -ArgumentList "server.py" -WorkingDirectory $ServerDir -WindowStyle Minimized
 Write-Host "[OK] Backend  -> http://localhost:8080" -ForegroundColor Green
@@ -23,7 +46,7 @@ if (Test-Path $FlutterLauncher) {
     "-ExecutionPolicy", "Bypass",
     "-File", $FlutterLauncher,
     "-Port", $FlutterPort
-  ) -WorkingDirectory $RepoRoot -WindowStyle Hidden
+  ) -WorkingDirectory $RepoRoot -WindowStyle Normal
   Write-Host "[OK] Flutter preview -> http://localhost:$FlutterPort" -ForegroundColor Green
 } else {
   Write-Host "[WARN] Flutter launcher missing: $FlutterLauncher" -ForegroundColor Yellow

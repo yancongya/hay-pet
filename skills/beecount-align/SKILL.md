@@ -97,3 +97,14 @@ grep -r "关键词" reference/BeeCount-Cloud/src/mcp/
 3. 组件结构是否与 BeeCount 一致
 4. 错误处理是否与 BeeCount 一致
 5. 测试覆盖是否与 BeeCount 一致
+
+## Flutter / MD3 Special Case
+
+BeeCount alignment still applies when Hay!Pet is implemented in Flutter or MD3.
+
+- Keep the page hierarchy, tab order, and density aligned to BeeCount first.
+- Use Flutter/MD3 as the implementation vehicle, not as the design source.
+- Do not add shell elements that BeeCount does not have, such as extra overview cards on a detail/transaction screen.
+- Filter chips should follow BeeCount behavior: the active category can be cleared by tapping it again, and a separate "All" chip is optional only if the target screen uses one.
+- When a page has a mock/demo mode, verify the real target layout before using the demo data as a reference for structure.
+- If a screen still shows stale header content, inspect the widget tree and provider selection before assuming the code change failed.
