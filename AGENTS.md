@@ -166,6 +166,19 @@ Flutter web 预览默认使用固定端口热更新流程，不以静态 `build/
 - 如果需要静态验收，再单独走 `flutter build web --debug --pwa-strategy=none` + 重新服务产物
 - 启动失败时优先检查 Flutter SDK、`package_config.json`、端口占用和日志文件锁，不要先假设是页面代码问题
 
+### Flutter Record Entry Rules
+
+修改 Flutter 添加/编辑记录面板时必须遵守：
+
+- 先参考 `reference/BeeCount/lib/pages/transaction/transaction_editor_page.dart`、`reference/BeeCount/lib/widgets/biz/amount_editor_sheet.dart`、`reference/BeeCount/lib/widgets/category/category_selector.dart`。
+- 记录入口使用全屏编辑体验，不使用居中小弹窗。
+- 使用 MD3 页面结构：`Dialog.fullscreen` 或 route-level `Scaffold`、`AppBar` 关闭/保存、`SegmentedButton` 类型切换、Material surface 分组。
+- 信息顺序对齐 BeeCount：顶部类型切换 → 分类/图标网格 → 数值/详情 → 日期时间 → 备注 → 附件。
+- 体重记录没有分类网格；体重单位来自设置/provider，不在添加记录面板内切换 kg/g/lb。
+- 日期时间选择器必须中文化/本地化，禁止硬编码英文 `Select Date`、`Cancel`、`Next`、`OK`、`Select date & time`。
+- 附件入口对齐 BeeCount：无附件时显示一行添加入口，有附件后显示缩略图列表；支持照片、相册、视频选择/录制入口。
+- 修改后至少运行 `dart format`、`git diff --check`、`flutter analyze lib/widgets/record`，或说明未运行原因。
+
 ### Skill Structure
 
 ```

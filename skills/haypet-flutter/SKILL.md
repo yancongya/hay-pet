@@ -88,6 +88,21 @@ Before implementing any feature, MUST read the corresponding BeeCount file:
 | Providers | `reference/BeeCount/lib/providers/` |
 | Repositories | `reference/BeeCount/lib/repositories/` |
 
+### Scaffold Before Coding
+
+For every non-trivial Flutter feature, create or update a feature contract before implementation:
+
+```powershell
+scripts/scaffold-flutter-feature.ps1 -Name feature-name -Title "Feature Name"
+```
+
+Then fill:
+
+- `docs/flutter/features/feature-name.md`
+- `docs/flutter/COMPONENT_MAP.md`
+
+Do not start by manually recreating Web UI in Flutter. First map Web behavior, BeeCount Flutter hierarchy, data providers, localization requirements, and validation commands.
+
 ### Architecture Patterns to Copy
 
 1. **Repository Pattern**: Abstract interface + Drift local implementation
@@ -151,6 +166,21 @@ Shared API endpoints with Vue web frontend. Reference: `server/src/routers/`
 - Repeated taps on filter chips, tabs, or toggles should cancel the active filter when that matches the screen contract.
 - Screen headers and content shells should be removed when the target BeeCount screen does not include them.
 - If a page still shows stale shell content, inspect the actual widget tree and the active provider chain before assuming the UI failed to rebuild.
+
+## Record Entry Contract
+
+Flutter record creation/editing must follow the BeeCount Flutter transaction editor flow unless the user explicitly asks for a different interaction:
+
+- Use a fullscreen editor surface for record entry, not a small centered dialog.
+- Use MD3 page structure: `Dialog.fullscreen` or route-level `Scaffold`, `AppBar` with close/save actions, and scrollable content.
+- Keep the BeeCount order: top type switch, category/icon selection first for categorized records, then value/details, then date, notes, and attachments.
+- Category selection should be a grid of icon buttons, not a dropdown.
+- Weight records are the exception to category-first flow: show the weight value input first because there is no category.
+- Weight unit must come from settings/provider state. Do not put kg/g/lb switching inside the record entry panel.
+- Date/time controls must be localized. Do not hardcode English strings such as `Select Date`, `Cancel`, `Next`, `OK`, or `Select date & time`.
+- Attachment controls should follow BeeCount's pattern: an empty add row first, then thumbnail list after files exist. Support photo, gallery image, gallery video, and video recording when platform support is available.
+- Avoid mixing legacy hand-built tab chips and MD3 controls in the same editor. Prefer `SegmentedButton`, `AppBar`, `TextField`, `FilledButton`/`TextButton`, and Material surfaces.
+- After changing record entry UI, run at least `dart format`, `git diff --check`, and `flutter analyze lib/widgets/record` or explain why a check could not run.
 
 ## Development Phases
 

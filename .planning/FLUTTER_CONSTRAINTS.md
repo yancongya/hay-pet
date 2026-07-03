@@ -32,6 +32,11 @@ Rebuild the mobile client in Flutter while keeping Hay!Pet backend APIs as the s
 - Local-only data is allowed only as a fallback layer for unauthenticated or offline flow.
 - Prefer native Flutter widgets and small composable widgets over large monolithic screens.
 - Keep the shell aligned with BeeCount mobile patterns first, then expand feature depth.
+- For record creation/editing, follow BeeCount Flutter's transaction editor hierarchy: fullscreen editor, top type switch, category/icon selection first, then numeric/details input, date, notes, and attachments.
+- Record entry should use Material 3 page primitives (`Scaffold`, `AppBar`, `SegmentedButton`, Material surfaces) instead of a custom centered dialog.
+- Weight records do not use a category grid; the weight unit must come from settings/provider state, not an in-form unit selector.
+- Date/time pickers and display text must be localized to the app language. Do not hardcode English picker labels.
+- Attachment entry should use BeeCount's empty add-row pattern, then a thumbnail list after files are selected.
 
 ## Preview Contract
 
@@ -55,6 +60,12 @@ Rebuild the mobile client in Flutter while keeping Hay!Pet backend APIs as the s
 - `flutter test`
 - `npm run check`
 - `python -m pytest`
+
+For focused Flutter record-entry changes, the minimum validation is:
+
+- `dart format` on touched Flutter files
+- `git diff --check`
+- `flutter analyze lib/widgets/record`
 
 ## Current Direction
 
