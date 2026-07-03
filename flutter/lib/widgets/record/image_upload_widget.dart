@@ -83,12 +83,12 @@ class _ImageUploadWidgetState extends State<ImageUploadWidget> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete Image'),
-        content: const Text('Are you sure you want to delete this image?'),
+        title: const Text('删除附件'),
+        content: const Text('确定要删除这个照片或视频吗？'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
+            child: const Text('取消'),
           ),
           TextButton(
             onPressed: () {
@@ -98,7 +98,7 @@ class _ImageUploadWidgetState extends State<ImageUploadWidget> {
               _emit(updated);
             },
             style: TextButton.styleFrom(foregroundColor: HayPetColors.error),
-            child: const Text('Delete'),
+            child: const Text('删除'),
           ),
         ],
       ),
@@ -129,7 +129,7 @@ class _ImageUploadWidgetState extends State<ImageUploadWidget> {
             children: [
               ListTile(
                 leading: const Icon(LucideIcons.camera),
-                title: const Text('Take Photo'),
+                title: const Text('拍照'),
                 onTap: () {
                   Navigator.of(ctx).pop();
                   _takePhoto();
@@ -137,7 +137,7 @@ class _ImageUploadWidgetState extends State<ImageUploadWidget> {
               ),
               ListTile(
                 leading: const Icon(LucideIcons.image),
-                title: const Text('Choose from Gallery'),
+                title: const Text('从相册选择照片'),
                 onTap: () {
                   Navigator.of(ctx).pop();
                   _pickImages();
@@ -146,7 +146,7 @@ class _ImageUploadWidgetState extends State<ImageUploadWidget> {
               if (widget.allowVideo) ...[
                 ListTile(
                   leading: const Icon(LucideIcons.film),
-                  title: const Text('Choose Video'),
+                  title: const Text('选择视频'),
                   onTap: () {
                     Navigator.of(ctx).pop();
                     _pickVideo();
@@ -154,7 +154,7 @@ class _ImageUploadWidgetState extends State<ImageUploadWidget> {
                 ),
                 ListTile(
                   leading: const Icon(LucideIcons.video),
-                  title: const Text('Record Video'),
+                  title: const Text('录制视频'),
                   onTap: () {
                     Navigator.of(ctx).pop();
                     _recordVideo();
@@ -174,30 +174,33 @@ class _ImageUploadWidgetState extends State<ImageUploadWidget> {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Wrap(
-          spacing: HayPetSpacing.sm,
-          runSpacing: HayPetSpacing.sm,
-          children: [
-            ...List.generate(widget.images.length, (index) {
-              final path = widget.images[index];
-              final isVideo = _isVideo(path);
-              return _ImageThumbnail(
-                path: path,
-                isVideo: isVideo,
-                onTap: () => _showPreview(path),
-                onDelete: () => _deleteImage(index),
-              );
-            }),
-            if (_canAdd)
-              _AddButton(
-                remaining: _remaining,
-                onTap: _showSourcePicker,
-              ),
-          ],
-        ),
+        if (widget.images.isEmpty && _canAdd)
+          _EmptyAttachmentButton(onTap: _showSourcePicker)
+        else
+          Wrap(
+            spacing: HayPetSpacing.sm,
+            runSpacing: HayPetSpacing.sm,
+            children: [
+              ...List.generate(widget.images.length, (index) {
+                final path = widget.images[index];
+                final isVideo = _isVideo(path);
+                return _ImageThumbnail(
+                  path: path,
+                  isVideo: isVideo,
+                  onTap: () => _showPreview(path),
+                  onDelete: () => _deleteImage(index),
+                );
+              }),
+              if (_canAdd)
+                _AddButton(
+                  remaining: _remaining,
+                  onTap: _showSourcePicker,
+                ),
+            ],
+          ),
         const SizedBox(height: HayPetSpacing.xs),
         Text(
-          'Max ${widget.maxPhotoSize} MB per photo${widget.allowVideo ? ', ${widget.maxVideoSize} MB per video' : ''}',
+          '最多 ${widget.maxCount} 个附件，照片 ${widget.maxPhotoSize} MB 内${widget.allowVideo ? '，视频 ${widget.maxVideoSize} MB 内' : ''}',
           style: TextStyle(
             fontSize: 12,
             color: HayPetColors.textTertiary,
@@ -253,7 +256,7 @@ class _ImageThumbnail extends StatelessWidget {
                       Icon(LucideIcons.film,
                           size: 24, color: HayPetColors.textSecondary),
                       SizedBox(height: 2),
-                      Text('Video',
+                      Text('视频',
                           style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w600,
@@ -296,6 +299,52 @@ class _ImageThumbnail extends StatelessWidget {
   }
 }
 
+class _EmptyAttachmentButton extends StatelessWidget {
+  const _EmptyAttachmentButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(HayPetRadius.sm),
+          border: Border.all(color: HayPetColors.border),
+          color: HayPetColors.bgSecondary,
+        ),
+        child: Row(
+          children: [
+            Icon(
+              LucideIcons.imagePlus,
+              size: 18,
+              color: HayPetColors.textSecondary,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                '添加照片或视频',
+                style: TextStyle(
+                  fontSize: 14,
+                  color: HayPetColors.textSecondary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            Icon(
+              LucideIcons.plus,
+              size: 18,
+              color: HayPetColors.textTertiary,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _AddButton extends StatelessWidget {
   const _AddButton({
     required this.remaining,
@@ -323,7 +372,7 @@ class _AddButton extends StatelessWidget {
             Icon(LucideIcons.plus, size: 20, color: HayPetColors.textTertiary),
             const SizedBox(height: 4),
             Text(
-              '$remaining',
+              '还可 $remaining',
               style: TextStyle(
                 fontSize: 11,
                 color: HayPetColors.textTertiary,

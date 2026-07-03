@@ -19,7 +19,7 @@ class DateTimePickerWidget extends StatelessWidget {
     if (iso.isEmpty) return '';
     try {
       final dt = DateTime.parse(iso);
-      return DateFormat('yyyy-MM-dd HH:mm').format(dt);
+      return DateFormat('yyyy年MM月dd日 HH:mm', 'zh').format(dt);
     } catch (_) {
       return iso;
     }
@@ -36,24 +36,27 @@ class DateTimePickerWidget extends StatelessWidget {
           initialDate: now,
           firstDate: DateTime(2000),
           lastDate: DateTime(2100),
-          helpText: 'Select Date',
-          cancelText: 'Cancel',
-          confirmText: 'Next',
+          helpText: '选择日期',
+          cancelText: '取消',
+          confirmText: '下一步',
         );
         if (date == null || !context.mounted) return;
 
         final time = await showTimePicker(
           context: context,
           initialTime: TimeOfDay.fromDateTime(now),
-          helpText: 'Select Time',
-          cancelText: 'Cancel',
-          confirmText: 'OK',
+          helpText: '选择时间',
+          cancelText: '取消',
+          confirmText: '确定',
         );
         if (time == null || !context.mounted) return;
 
         final dt = DateTime(
-          date.year, date.month, date.day,
-          time.hour, time.minute,
+          date.year,
+          date.month,
+          date.day,
+          time.hour,
+          time.minute,
         );
         onChanged(DateFormat("yyyy-MM-dd'T'HH:mm").format(dt));
       },
@@ -69,15 +72,19 @@ class DateTimePickerWidget extends StatelessWidget {
             Icon(
               LucideIcons.clock,
               size: 16,
-              color: value.isEmpty ? HayPetColors.textTertiary : HayPetColors.textSecondary,
+              color: value.isEmpty
+                  ? HayPetColors.textTertiary
+                  : HayPetColors.textSecondary,
             ),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                display.isEmpty ? 'Select date & time' : display,
+                display.isEmpty ? '选择日期和时间' : display,
                 style: TextStyle(
                   fontSize: 14,
-                  color: display.isEmpty ? HayPetColors.textTertiary : HayPetColors.text,
+                  color: display.isEmpty
+                      ? HayPetColors.textTertiary
+                      : HayPetColors.text,
                 ),
               ),
             ),

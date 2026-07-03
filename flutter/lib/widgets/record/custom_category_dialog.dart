@@ -3,14 +3,15 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../theme/theme.dart';
 import '../../utils/lucide_icons.dart';
-import 'icon_picker_dialog.dart';
 import 'category_icon_widget.dart';
+import 'icon_picker_dialog.dart';
 
 class CustomCategoryDialog extends StatefulWidget {
   const CustomCategoryDialog({super.key});
 
   static Future<({String name, String iconName, Color color})?> show(
-      BuildContext context) {
+    BuildContext context,
+  ) {
     return showModalBottomSheet<({String name, String iconName, Color color})>(
       context: context,
       isScrollControlled: true,
@@ -26,6 +27,7 @@ class CustomCategoryDialog extends StatefulWidget {
 class _CustomCategoryDialogState extends State<CustomCategoryDialog> {
   final _nameController = TextEditingController();
   String _selectedIcon = 'Box';
+
   static const _autoColors = [
     Color(0xFFf59e0b),
     Color(0xFFef4444),
@@ -59,10 +61,12 @@ class _CustomCategoryDialogState extends State<CustomCategoryDialog> {
     final name = _nameController.text.trim();
     if (name.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a name')),
+        const SnackBar(
+            content: Text('\u8bf7\u8f93\u5165\u5206\u7c7b\u540d\u79f0')),
       );
       return;
     }
+
     final colorIndex = allIconNames.indexOf(_selectedIcon) % _autoColors.length;
     Navigator.of(context).pop((
       name: name,
@@ -92,7 +96,7 @@ class _CustomCategoryDialogState extends State<CustomCategoryDialog> {
           const Padding(
             padding: EdgeInsets.fromLTRB(20, 16, 20, 12),
             child: Text(
-              'Add Custom Category',
+              '\u6dfb\u52a0\u81ea\u5b9a\u4e49\u5206\u7c7b',
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
@@ -105,7 +109,7 @@ class _CustomCategoryDialogState extends State<CustomCategoryDialog> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'Name',
+                  '\u540d\u79f0',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -117,7 +121,7 @@ class _CustomCategoryDialogState extends State<CustomCategoryDialog> {
                   controller: _nameController,
                   maxLength: 10,
                   decoration: InputDecoration(
-                    hintText: 'Enter name',
+                    hintText: '\u8f93\u5165\u5206\u7c7b\u540d\u79f0',
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(10),
                       borderSide: BorderSide(color: HayPetColors.border),
@@ -132,7 +136,7 @@ class _CustomCategoryDialogState extends State<CustomCategoryDialog> {
                 ),
                 const SizedBox(height: 16),
                 const Text(
-                  'Icon',
+                  '\u56fe\u6807',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -179,7 +183,7 @@ class _CustomCategoryDialogState extends State<CustomCategoryDialog> {
                         borderRadius: BorderRadius.circular(10),
                       ),
                     ),
-                    child: const Text('Cancel'),
+                    child: const Text('\u53d6\u6d88'),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -192,7 +196,7 @@ class _CustomCategoryDialogState extends State<CustomCategoryDialog> {
                         borderRadius: BorderRadius.circular(10),
                       ),
                     ),
-                    child: const Text('Add'),
+                    child: const Text('\u6dfb\u52a0'),
                   ),
                 ),
               ],
