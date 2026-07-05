@@ -1,0 +1,9 @@
+[submodule "reference/BeeCount"]
+	path = reference/BeeCount
+	url = https://github.com/TNT-Likely/BeeCount
+[submodule "reference/BeeCount-Cloud"]
+	path = reference/BeeCount-Cloud
+	url = https://github.com/TNT-Likely/BeeCount-Cloud
+[submodule "reference/honeycomb"]
+	path = reference/honeycomb
+	url = https://github.com/TNT-Likely/honeycomb

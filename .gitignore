@@ -1,5 +1,9 @@
-# Reference code (read-only, not tracked)
-reference/
+# Reference code
+# BeeCount and BeeCount-Cloud are tracked as git submodules.
+# Small reference assets under reference/ may be tracked.
+reference/hay-pet-v1/
+reference/ui-design/*.html
+reference/ui-design/*.vue
 
 # 参考素材 (read-only, not tracked)
 参考/
@@ -7,8 +11,8 @@ reference/
 # Old frontend (locked directory, can be removed manually)
 hay-pet-front/
 
-# Old view screenshots
-1.0_view/
+# Old view screenshots at repository root
+/1.0_view/
 
 # IDE
 .vscode/*
