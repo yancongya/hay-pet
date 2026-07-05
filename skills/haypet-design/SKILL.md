@@ -258,6 +258,7 @@ Before approving a Flutter visual change:
 3. Confirm the theme reads correctly in light and dark modes.
 4. Confirm repeated taps on filter chips, tabs, or toggles produce the intended deselect behavior.
 5. Confirm the page can still be scanned quickly on a phone viewport.
+6. For details/timeline screens, confirm period controls stay visible, reflect the current scroll position, and do not hide continuous records behind hard month filters.
 
 #### 6.3 暗色模式必须覆盖的属性
 

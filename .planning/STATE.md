@@ -4,7 +4,7 @@
 
 **Phase 20: Flutter 移动端 (对齐 BeeCount)** — 🔄 进行中
 
-下一步: 继续修改明细 tab，然后进入 Phase 20.4 (花费追踪)
+下一步: 复核 Flutter 明细 tab 后进入 Phase 20.4 (花费追踪)
 
 ### 路线决策
 - **选定路线:** 路线 B — 独立 Flutter 原生 App
@@ -98,6 +98,15 @@
 - [x] `flutter test` 通过（12/12）
 - [x] 继续对齐 Web 手机端壳子：顶部宠物头像/切换、header actions、浮动底部导航、dashboard hero
 - [x] `weight_screen.dart` 补充趋势分析卡与 `g/kg/lb` 单位换算
+
+#### 20.3.1 明细 tab BeeCount 对齐
+- [x] 顶部统一使用 Flutter 主壳 `ShellHeader`
+- [x] 明细控制区固定为周期导航、类型过滤、列表/日历切换的一层结构
+- [x] 列表模式保留全量混合 timeline，不按月/季/年硬过滤
+- [x] 顶部月/季/年标签随可见日期分组同步，并作为跳转目标
+- [x] 日历模式按月显示记录点位，并展示选中日期记录
+- [x] 保留 Web 侧记录语义：体重、花费、事件、待办/系统记录统一来自 `unifiedRecordsProvider`
+- [x] 验证：`dart format`、`flutter analyze lib/screens/details_screen.dart`、`git diff --check`、Flutter web 5190 预览
 
 ## 路线图
 

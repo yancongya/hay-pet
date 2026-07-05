@@ -136,3 +136,18 @@ scripts/flutter-dev.ps1 -Port 5190 -Mode web-server -Restart
 - Do not add a new backend media model in this UI-only contract.
 - Do not change record API paths without a separate backend contract.
 - Do not copy BeeCount business logic for accounting-specific ledgers/accounts.
+
+## Related Details Timeline Contract
+
+Record entry must remain compatible with the Flutter details timeline:
+
+- Details uses `unifiedRecordsProvider` as the mixed source for weight,
+  expense, event, check-in, and system records.
+- List mode is a full timeline. The active month/quarter/year label is a
+  visible-position indicator and jump target, not a hard date filter.
+- Date group visibility updates the active period, following BeeCount
+  `TransactionList` + `DaySectionHeader` behavior.
+- Filter chips narrow record type and search/system-log visibility, but should
+  not break continuous cross-month scrolling in list mode.
+- Calendar mode is the scoped mode: it shows the selected month and the selected
+  day's records, following BeeCount `CalendarPage` behavior.

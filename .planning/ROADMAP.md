@@ -590,6 +590,8 @@
 - [x] 统一记录卡片的标题/副标题/颜色/图标语义，与 Web 记录口径对齐
 - [x] 还原最近记录、待办任务、月度筛选等核心交互
 - [x] 保持 Flutter 原生实现，不移植 Vue/Ant Design 逻辑
+- [x] 对齐 BeeCount `TransactionList`：列表模式保留全量 timeline，顶部月/季/年为当前视口周期指示和跳转控件，不作为硬过滤
+- [x] 对齐 BeeCount `CalendarPage`：新增列表/日历切换，日历模式按月显示记录点位并展示选中日期记录
 
 ### Phase 20.4: 花费追踪 (2天)
 - [ ] 花费记录 CRUD

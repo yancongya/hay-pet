@@ -186,6 +186,19 @@ Flutter record creation/editing must follow the BeeCount Flutter transaction edi
 - Avoid mixing legacy hand-built tab chips and MD3 controls in the same editor. Prefer `SegmentedButton`, `AppBar`, `TextField`, `FilledButton`/`TextButton`, and Material surfaces.
 - After changing record entry UI, run at least `dart format`, `git diff --check`, and `flutter analyze lib/widgets/record` or explain why a check could not run.
 
+## Details Timeline Contract
+
+Flutter details/timeline screens must preserve Hay!Pet Web record semantics while matching BeeCount list behavior:
+
+- Use `unifiedRecordsProvider` for mixed weight, expense, event, check-in, and system records.
+- List mode is a continuous full timeline. Do not hard-filter the list by month, quarter, or year.
+- The current month/quarter/year label comes from the visible date group while scrolling.
+- Period controls jump to the matching date group in list mode; they only become date scope filters in calendar mode.
+- Type, search, and system-log filters are allowed, but they must not break cross-period scrolling.
+- Calendar mode is the scoped month view and shows selected-day records.
+- Reference BeeCount before changing this UI: `widgets/biz/transaction_list.dart`, `widgets/biz/day_section_header.dart`, `pages/main/home_page.dart`, and `pages/calendar/calendar_page.dart`.
+- After changing details UI, run at least `dart format`, `git diff --check`, and `flutter analyze lib/screens/details_screen.dart`.
+
 ## Development Phases
 
 ### Phase 12.1: Project Scaffold + Navigation

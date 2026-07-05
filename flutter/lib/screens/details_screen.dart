@@ -34,6 +34,7 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
   final Map<String, GlobalKey> _groupKeys = {};
   _RecordFilter _selectedFilter = _RecordFilter.all;
   _TimeScope _scope = _TimeScope.month;
+  _DetailsViewMode _viewMode = _DetailsViewMode.list;
   DateTime _focusDate = DateTime.now();
   bool _showSearch = false;
   bool _showSystemLogs = false;
@@ -94,6 +95,9 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
         if (dateCompare != 0) return dateCompare;
         return _recordTypeOrder(a.type).compareTo(_recordTypeOrder(b.type));
       });
+    final calendarDayRecords = filteredRecords
+        .where((record) => _dateKey(record.date) == _dateKey(_focusDate))
+        .toList();
     final groupedRecords = _groupByDate(filteredRecords);
     _latestGroupedRecords = groupedRecords;
     _trimUnusedGroupKeys(groupedRecords);
@@ -121,6 +125,7 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
             child: _FilterPanel(
               selectedFilter: _selectedFilter,
               scope: _scope,
+              viewMode: _viewMode,
               focusDate: _focusDate,
               showSearch: _showSearch,
               showSystemLogs: _showSystemLogs,
@@ -128,7 +133,24 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
                 setState(() => _selectedFilter = filter);
               },
               onScopeChanged: (scope) {
-                setState(() => _scope = scope);
+                setState(() {
+                  _scope = scope;
+                  _didAutoAlignFocus = true;
+                });
+                if (_viewMode == _DetailsViewMode.list) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted) _scrollToFocusedPeriod();
+                  });
+                }
+              },
+              onViewModeChanged: (mode) {
+                setState(() {
+                  _viewMode = mode;
+                  if (mode == _DetailsViewMode.calendar &&
+                      _scope != _TimeScope.month) {
+                    _scope = _TimeScope.month;
+                  }
+                });
               },
               onPrevious:
                   _scope == _TimeScope.all ? null : () => _shiftScope(-1),
@@ -175,33 +197,66 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
                 children: [
                   if (hasPendingTasks) const PendingTasksCard(),
                   if (hasPendingTasks) const SizedBox(height: 8),
-                  _SectionHeader(
-                    title: '最近记录',
-                    subtitle: _scopeLabel(),
-                  ),
-                  const SizedBox(height: 10),
-                  if (filteredRecords.isEmpty)
-                    AppEmpty(
-                      icon: Icons.timeline_outlined,
-                      title: _searchQuery.trim().isEmpty ? '暂无记录' : '没有匹配的记录',
-                      description: _searchQuery.trim().isEmpty
-                          ? '${dataMode.description}\n先添加体重、花费或事件记录，明细页会自动汇总在这里。'
-                          : '换个关键词再试一次。',
-                    )
-                  else
-                    for (final group in groupedRecords) ...[
+                  if (_viewMode == _DetailsViewMode.calendar) ...[
+                    _RecordCalendar(
+                      focusDate: _focusDate,
+                      records: filteredRecords,
+                      onDateSelected: (date) {
+                        setState(() {
+                          _focusDate = date;
+                          _didAutoAlignFocus = true;
+                          _scope = _TimeScope.month;
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 14),
+                    _SectionHeader(
+                      title: '当天记录',
+                      subtitle: _dateScopeLabel(_focusDate),
+                    ),
+                    const SizedBox(height: 10),
+                    if (calendarDayRecords.isEmpty)
+                      const AppEmpty(
+                        icon: Icons.event_note_outlined,
+                        title: '当天暂无记录',
+                        description: '切换日期或点击底部按钮添加记录。',
+                      )
+                    else
                       _RecordGroup(
-                        key: _groupKeys.putIfAbsent(
-                          _groupKey(group.date),
-                          () => GlobalKey(),
-                        ),
-                        date: group.date,
-                        records: group.records,
+                        date: _focusDate,
+                        records: calendarDayRecords,
                         onRecordTap: _openRecordEditor,
                       ),
-                      const SizedBox(height: 12),
-                    ],
-                  const SizedBox(height: 12),
+                    const SizedBox(height: 12),
+                  ] else ...[
+                    _SectionHeader(
+                      title: '最近记录',
+                      subtitle: _scopeLabel(),
+                    ),
+                    const SizedBox(height: 10),
+                    if (filteredRecords.isEmpty)
+                      AppEmpty(
+                        icon: Icons.timeline_outlined,
+                        title: _searchQuery.trim().isEmpty ? '暂无记录' : '没有匹配的记录',
+                        description: _searchQuery.trim().isEmpty
+                            ? '${dataMode.description}\n先添加体重、花费或事件记录，明细页会自动汇总在这里。'
+                            : '换个关键词再试一次。',
+                      )
+                    else
+                      for (final group in groupedRecords) ...[
+                        _RecordGroup(
+                          key: _groupKeys.putIfAbsent(
+                            _groupKey(group.date),
+                            () => GlobalKey(),
+                          ),
+                          date: group.date,
+                          records: group.records,
+                          onRecordTap: _openRecordEditor,
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                    const SizedBox(height: 12),
+                  ],
                 ],
               ),
             ),
@@ -234,16 +289,22 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
   }
 
   void _shiftScope(int direction) {
+    final nextFocus = switch (_scope) {
+      _TimeScope.month => _addMonths(_focusDate, direction),
+      _TimeScope.quarter => _addMonths(_focusDate, direction * 3),
+      _TimeScope.year =>
+        DateTime(_focusDate.year + direction, _focusDate.month),
+      _TimeScope.all => _focusDate,
+    };
     setState(() {
       _didAutoAlignFocus = true;
-      _focusDate = switch (_scope) {
-        _TimeScope.month => _addMonths(_focusDate, direction),
-        _TimeScope.quarter => _addMonths(_focusDate, direction * 3),
-        _TimeScope.year =>
-          DateTime(_focusDate.year + direction, _focusDate.month),
-        _TimeScope.all => _focusDate,
-      };
+      _focusDate = nextFocus;
     });
+    if (_viewMode == _DetailsViewMode.list) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _scrollToFocusedPeriod();
+      });
+    }
   }
 
   String _scopeLabel() {
@@ -257,8 +318,14 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
     };
   }
 
+  String _dateScopeLabel(DateTime date) {
+    return '${date.year}年${date.month.toString().padLeft(2, '0')}月${date.day.toString().padLeft(2, '0')}日';
+  }
+
   bool _matchesSearch(UnifiedRecord record) {
-    if (!_matchesScope(record.date)) return false;
+    if (_viewMode == _DetailsViewMode.calendar && !_matchesScope(record.date)) {
+      return false;
+    }
     if (_selectedFilter != _RecordFilter.all &&
         record.type != _selectedFilter.name) {
       return false;
@@ -278,14 +345,42 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
   }
 
   bool _matchesScope(DateTime date) {
+    return _matchesScopeForFocus(date, _focusDate);
+  }
+
+  bool _matchesScopeForFocus(DateTime date, DateTime focus) {
     return switch (_scope) {
-      _TimeScope.month =>
-        date.year == _focusDate.year && date.month == _focusDate.month,
-      _TimeScope.quarter => date.year == _focusDate.year &&
-          _quarterOf(date) == _quarterOf(_focusDate),
-      _TimeScope.year => date.year == _focusDate.year,
+      _TimeScope.month => date.year == focus.year && date.month == focus.month,
+      _TimeScope.quarter =>
+        date.year == focus.year && _quarterOf(date) == _quarterOf(focus),
+      _TimeScope.year => date.year == focus.year,
       _TimeScope.all => true,
     };
+  }
+
+  void _scrollToFocusedPeriod() {
+    if (!_scrollController.hasClients || _latestGroupedRecords.isEmpty) {
+      return;
+    }
+    _GroupedRecords? target;
+    for (final group in _latestGroupedRecords) {
+      if (_matchesScopeForFocus(group.date, _focusDate)) {
+        target = group;
+        break;
+      }
+    }
+    if (target == null) return;
+
+    final key = _groupKeys[_groupKey(target.date)];
+    final context = key?.currentContext;
+    if (context == null) return;
+
+    Scrollable.ensureVisible(
+      context,
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      alignment: 0,
+    );
   }
 
   List<_GroupedRecords> _groupByDate(List<UnifiedRecord> records) {
@@ -330,7 +425,7 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
     final listTop = listBox.localToGlobal(Offset.zero).dy;
     final threshold = listTop + 8;
     _GroupedRecords? candidate;
-    double candidateTop = double.infinity;
+    double candidateTop = double.negativeInfinity;
 
     for (final group in _latestGroupedRecords) {
       final key = _groupKeys[_groupKey(group.date)];
@@ -339,7 +434,7 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
       final renderObject = context.findRenderObject();
       if (renderObject is! RenderBox || !renderObject.attached) continue;
       final top = renderObject.localToGlobal(Offset.zero).dy;
-      if (top <= threshold && top < candidateTop) {
+      if (top <= threshold && top > candidateTop) {
         candidate = group;
         candidateTop = top;
       }
@@ -424,11 +519,13 @@ class _FilterPanel extends StatelessWidget {
   const _FilterPanel({
     required this.selectedFilter,
     required this.scope,
+    required this.viewMode,
     required this.focusDate,
     required this.showSearch,
     required this.showSystemLogs,
     required this.onFilterChanged,
     required this.onScopeChanged,
+    required this.onViewModeChanged,
     required this.onPrevious,
     required this.onNext,
     required this.onSearchToggle,
@@ -437,11 +534,13 @@ class _FilterPanel extends StatelessWidget {
 
   final _RecordFilter selectedFilter;
   final _TimeScope scope;
+  final _DetailsViewMode viewMode;
   final DateTime focusDate;
   final bool showSearch;
   final bool showSystemLogs;
   final ValueChanged<_RecordFilter> onFilterChanged;
   final ValueChanged<_TimeScope> onScopeChanged;
+  final ValueChanged<_DetailsViewMode> onViewModeChanged;
   final VoidCallback? onPrevious;
   final VoidCallback? onNext;
   final VoidCallback onSearchToggle;
@@ -449,112 +548,115 @@ class _FilterPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: _panelBg(context),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: _panelBorder(context)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                '明细',
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0,
+                    ),
+              ),
+            ),
+            _IconToggle(
+              icon: Icons.search,
+              active: showSearch,
+              onTap: onSearchToggle,
+            ),
+            const SizedBox(width: 8),
+            _IconToggle(
+              icon: showSystemLogs ? Icons.visibility : Icons.visibility_off,
+              active: showSystemLogs,
+              onTap: onSystemLogsToggle,
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            _ScopePill(
+              label: '月',
+              active: scope == _TimeScope.month,
+              onTap: () => onScopeChanged(_TimeScope.month),
+            ),
+            const SizedBox(width: 6),
+            _ScopePill(
+              label: '季',
+              active: scope == _TimeScope.quarter,
+              onTap: () => onScopeChanged(_TimeScope.quarter),
+            ),
+            const SizedBox(width: 6),
+            _ScopePill(
+              label: '年',
+              active: scope == _TimeScope.year,
+              onTap: () => onScopeChanged(_TimeScope.year),
+            ),
+            const SizedBox(width: 6),
+            _ScopePill(
+              label: '全部',
+              active: scope == _TimeScope.all,
+              onTap: () => onScopeChanged(_TimeScope.all),
+            ),
+            const Spacer(),
+            _StepperButton(
+              icon: Icons.chevron_left,
+              onTap: onPrevious,
+            ),
+            const SizedBox(width: 6),
+            _ScopeLabel(label: _scopeLabel(scope, focusDate)),
+            const SizedBox(width: 6),
+            _StepperButton(
+              icon: Icons.chevron_right,
+              onTap: onNext,
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 42,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
             children: [
-              Expanded(
-                child: Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    _FilterChip(
-                      label: '体重',
-                      icon: Icons.monitor_weight_outlined,
-                      active: selectedFilter == _RecordFilter.weight,
-                      onTap: () => onFilterChanged(
-                        selectedFilter == _RecordFilter.weight
-                            ? _RecordFilter.all
-                            : _RecordFilter.weight,
-                      ),
-                    ),
-                    _FilterChip(
-                      label: '花费',
-                      icon: Icons.payments_outlined,
-                      active: selectedFilter == _RecordFilter.expense,
-                      onTap: () => onFilterChanged(
-                        selectedFilter == _RecordFilter.expense
-                            ? _RecordFilter.all
-                            : _RecordFilter.expense,
-                      ),
-                    ),
-                    _FilterChip(
-                      label: '事件',
-                      icon: Icons.article_outlined,
-                      active: selectedFilter == _RecordFilter.event,
-                      onTap: () => onFilterChanged(
-                        selectedFilter == _RecordFilter.event
-                            ? _RecordFilter.all
-                            : _RecordFilter.event,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              _IconToggle(
-                icon: Icons.search,
-                active: showSearch,
-                onTap: onSearchToggle,
-              ),
-              const SizedBox(width: 8),
-              _IconToggle(
-                icon: showSystemLogs ? Icons.visibility : Icons.visibility_off,
-                active: showSystemLogs,
-                onTap: onSystemLogsToggle,
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              _ScopePill(
-                label: '月',
-                active: scope == _TimeScope.month,
-                onTap: () => onScopeChanged(_TimeScope.month),
-              ),
-              const SizedBox(width: 6),
-              _ScopePill(
-                label: '季',
-                active: scope == _TimeScope.quarter,
-                onTap: () => onScopeChanged(_TimeScope.quarter),
-              ),
-              const SizedBox(width: 6),
-              _ScopePill(
-                label: '年',
-                active: scope == _TimeScope.year,
-                onTap: () => onScopeChanged(_TimeScope.year),
-              ),
-              const SizedBox(width: 6),
-              _ScopePill(
+              _FilterChip(
                 label: '全部',
-                active: scope == _TimeScope.all,
-                onTap: () => onScopeChanged(_TimeScope.all),
+                icon: Icons.all_inclusive,
+                active: selectedFilter == _RecordFilter.all,
+                onTap: () => onFilterChanged(_RecordFilter.all),
               ),
-              const Spacer(),
-              _StepperButton(
-                icon: Icons.chevron_left,
-                onTap: onPrevious,
+              const SizedBox(width: 8),
+              _FilterChip(
+                label: '体重',
+                icon: Icons.monitor_weight_outlined,
+                active: selectedFilter == _RecordFilter.weight,
+                onTap: () => onFilterChanged(_RecordFilter.weight),
               ),
-              const SizedBox(width: 6),
-              _ScopeLabel(label: _scopeLabel(scope, focusDate)),
-              const SizedBox(width: 6),
-              _StepperButton(
-                icon: Icons.chevron_right,
-                onTap: onNext,
+              const SizedBox(width: 8),
+              _FilterChip(
+                label: '花费',
+                icon: Icons.payments_outlined,
+                active: selectedFilter == _RecordFilter.expense,
+                onTap: () => onFilterChanged(_RecordFilter.expense),
+              ),
+              const SizedBox(width: 8),
+              _FilterChip(
+                label: '事件',
+                icon: Icons.article_outlined,
+                active: selectedFilter == _RecordFilter.event,
+                onTap: () => onFilterChanged(_RecordFilter.event),
+              ),
+              const SizedBox(width: 10),
+              _ViewModeSwitch(
+                value: viewMode,
+                onChanged: onViewModeChanged,
               ),
             ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -618,6 +720,95 @@ class _SearchBar extends StatelessWidget {
   }
 }
 
+class _ViewModeSwitch extends StatelessWidget {
+  const _ViewModeSwitch({
+    required this.value,
+    required this.onChanged,
+  });
+
+  final _DetailsViewMode value;
+  final ValueChanged<_DetailsViewMode> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: _panelSurface(context),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: _panelBorder(context)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _ViewModeSegment(
+            label: '列表',
+            icon: Icons.view_agenda_outlined,
+            selected: value == _DetailsViewMode.list,
+            onTap: () => onChanged(_DetailsViewMode.list),
+          ),
+          _ViewModeSegment(
+            label: '日历',
+            icon: Icons.calendar_month_outlined,
+            selected: value == _DetailsViewMode.calendar,
+            onTap: () => onChanged(_DetailsViewMode.calendar),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ViewModeSegment extends StatelessWidget {
+  const _ViewModeSegment({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final foreground =
+        selected ? HayPetColors.primary : _panelTextSecondary(context);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(9),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: selected ? _panelPrimaryBg(context) : Colors.transparent,
+            borderRadius: BorderRadius.circular(9),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 15, color: foreground),
+              const SizedBox(width: 5),
+              Text(
+                label,
+                style: TextStyle(
+                  color: foreground,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _SectionHeader extends StatelessWidget {
   const _SectionHeader({
     required this.title,
@@ -662,6 +853,175 @@ class _SectionHeader extends StatelessWidget {
   }
 }
 
+class _RecordCalendar extends StatelessWidget {
+  const _RecordCalendar({
+    required this.focusDate,
+    required this.records,
+    required this.onDateSelected,
+  });
+
+  final DateTime focusDate;
+  final List<UnifiedRecord> records;
+  final ValueChanged<DateTime> onDateSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final monthStart = DateTime(focusDate.year, focusDate.month, 1);
+    final firstWeekday = monthStart.weekday;
+    final days = _daysInMonth(focusDate.year, focusDate.month);
+    final leading = firstWeekday - 1;
+    final totalCells = ((leading + days + 6) ~/ 7) * 7;
+    final recordMap = <String, List<UnifiedRecord>>{};
+    for (final record in records) {
+      recordMap.putIfAbsent(_dateKey(record.date), () => []).add(record);
+    }
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
+      decoration: BoxDecoration(
+        color: _panelBg(context),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _panelBorder(context)),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: const ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
+                .map(
+                  (label) => Expanded(
+                    child: Center(
+                      child: Text(
+                        label,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: _panelTextTertiary(context),
+                        ),
+                      ),
+                    ),
+                  ),
+                )
+                .toList(),
+          ),
+          const SizedBox(height: 6),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: totalCells,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 7,
+              mainAxisExtent: 48,
+            ),
+            itemBuilder: (context, index) {
+              final day = index - leading + 1;
+              if (day < 1 || day > days) {
+                return const SizedBox.shrink();
+              }
+              final date = DateTime(focusDate.year, focusDate.month, day);
+              final key = _dateKey(date);
+              final dayRecords = recordMap[key] ?? const <UnifiedRecord>[];
+              final selected = _dateKey(focusDate) == key;
+              return _CalendarDayCell(
+                date: date,
+                records: dayRecords,
+                selected: selected,
+                onTap: () => onDateSelected(date),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CalendarDayCell extends StatelessWidget {
+  const _CalendarDayCell({
+    required this.date,
+    required this.records,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final DateTime date;
+  final List<UnifiedRecord> records;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasWeight = records.any((record) => record.type == 'weight');
+    final hasExpense = records.any((record) => record.type == 'expense');
+    final hasEvent = records.any((record) => record.type == 'event');
+    final textColor =
+        selected ? Colors.white : Theme.of(context).colorScheme.onSurface;
+
+    return Padding(
+      padding: const EdgeInsets.all(2),
+      child: Material(
+        color: selected ? HayPetColors.primary : Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                '${date.day}',
+                style: TextStyle(
+                  color: textColor,
+                  fontSize: 13,
+                  fontWeight: selected ? FontWeight.w900 : FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 5),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (hasWeight) const _CalendarDot(color: Color(0xFF21A67A)),
+                  if (hasExpense) const _CalendarDot(color: Color(0xFF8B5CF6)),
+                  if (hasEvent) const _CalendarDot(color: Color(0xFFF28D34)),
+                  if (records.isEmpty)
+                    Container(
+                      width: 4,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: selected
+                            ? Colors.white.withValues(alpha: 0.45)
+                            : Colors.transparent,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CalendarDot extends StatelessWidget {
+  const _CalendarDot({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 5,
+      height: 5,
+      margin: const EdgeInsets.symmetric(horizontal: 1.5),
+      decoration: BoxDecoration(
+        color: color,
+        shape: BoxShape.circle,
+      ),
+    );
+  }
+}
+
 class _RecordGroup extends StatelessWidget {
   const _RecordGroup({
     super.key,
@@ -676,40 +1036,62 @@ class _RecordGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: _panelBg(context),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: _panelBorder(context)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(2, 0, 2, 6),
+          child: Row(
             children: [
-              Icon(Icons.calendar_today_outlined,
-                  size: 14, color: _panelTextSecondary(context)),
-              const SizedBox(width: 6),
               Text(
                 _formatDateLabel(date),
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
                       color: _panelTextSecondary(context),
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0,
+                    ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                  child: Container(height: 1, color: _panelBorder(context))),
+              const SizedBox(width: 8),
+              Text(
+                '${records.length} 条',
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: _panelTextTertiary(context),
+                      fontWeight: FontWeight.w700,
                     ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          for (var index = 0; index < records.length; index++) ...[
-            _RecordRow(
-              record: records[index],
-              onTap: () => onRecordTap(records[index]),
-            ),
-            if (index != records.length - 1) const SizedBox(height: 10),
-          ],
-        ],
-      ),
+        ),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: _panelBg(context),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: _panelBorder(context)),
+          ),
+          child: Column(
+            children: [
+              for (var index = 0; index < records.length; index++) ...[
+                _RecordRow(
+                  record: records[index],
+                  onTap: () => onRecordTap(records[index]),
+                ),
+                if (index != records.length - 1)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 58),
+                    child: Divider(
+                      height: 1,
+                      thickness: 1,
+                      color: _panelBorder(context),
+                    ),
+                  ),
+              ],
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -724,25 +1106,20 @@ class _RecordRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: _panelSurface(context),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: _panelBorder(context)),
-        ),
+      borderRadius: BorderRadius.circular(16),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Container(
-              width: 40,
-              height: 40,
+              width: 34,
+              height: 34,
               decoration: BoxDecoration(
                 color: record.iconColor.withValues(alpha: 0.12),
                 shape: BoxShape.circle,
               ),
-              child: Icon(record.icon, color: record.iconColor, size: 20),
+              child: Icon(record.icon, color: record.iconColor, size: 18),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -754,20 +1131,22 @@ class _RecordRow extends StatelessWidget {
                     record.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                           fontWeight: FontWeight.w800,
                           color: record.titleColor,
                         ),
                   ),
-                  const SizedBox(height: 3),
-                  Text(
-                    record.subtitle,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: _panelTextSecondary(context),
-                        ),
-                  ),
+                  if (record.subtitle.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      record.subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: _panelTextTertiary(context),
+                          ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -779,7 +1158,7 @@ class _RecordRow extends StatelessWidget {
                   Text(
                     record.trailing,
                     textAlign: TextAlign.end,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                           fontWeight: FontWeight.w800,
                           color: record.titleColor,
                         ),
@@ -817,6 +1196,8 @@ enum _RecordFilter { all, weight, expense, event }
 
 enum _TimeScope { month, quarter, year, all }
 
+enum _DetailsViewMode { list, calendar }
+
 String _groupKey(DateTime date) {
   return _dateKey(date);
 }
@@ -845,7 +1226,7 @@ class _FilterChip extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(999),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
             color: background,
             borderRadius: BorderRadius.circular(999),

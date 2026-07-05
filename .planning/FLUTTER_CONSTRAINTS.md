@@ -37,6 +37,8 @@ Rebuild the mobile client in Flutter while keeping Hay!Pet backend APIs as the s
 - Weight records do not use a category grid; the weight unit must come from settings/provider state, not an in-form unit selector.
 - Date/time pickers and display text must be localized to the app language. Do not hardcode English picker labels.
 - Attachment entry should use BeeCount's empty add-row pattern, then a thumbnail list after files are selected.
+- Details/timeline list mode must follow BeeCount's transaction list pattern: render a continuous mixed timeline, derive the current month/quarter/year from visible date groups, and use period controls as jump targets rather than hard date filters.
+- Details calendar mode is the scoped month view: show month record markers and the selected day's records.
 
 ## Preview Contract
 
@@ -66,6 +68,12 @@ For focused Flutter record-entry changes, the minimum validation is:
 - `dart format` on touched Flutter files
 - `git diff --check`
 - `flutter analyze lib/widgets/record`
+
+For focused Flutter details/timeline changes, the minimum validation is:
+
+- `dart format` on touched Flutter files
+- `git diff --check`
+- `flutter analyze lib/screens/details_screen.dart`
 
 ## Current Direction
 
