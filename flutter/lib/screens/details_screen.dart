@@ -11,6 +11,7 @@ import '../providers/weight_providers.dart';
 import '../models/record_type.dart';
 import '../theme/theme.dart';
 import '../utils/record_projection.dart';
+import '../widgets/auth/demo_mode_button.dart';
 import '../widgets/common/app_empty.dart';
 import '../widgets/record/pending_tasks_card.dart';
 import '../widgets/record/record_form_dialog.dart';
@@ -73,6 +74,11 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
         icon: Icons.pets_outlined,
         title: '先选择一只宠物',
         description: '明细页会汇总这只宠物的体重、花费、事件和待办事项。',
+        actions: [
+          DemoModeButton(
+            variant: DemoModeButtonVariant.filled,
+          ),
+        ],
       );
     }
 

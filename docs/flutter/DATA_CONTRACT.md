@@ -14,6 +14,7 @@ Rules:
 
 - `HAYPET_DEMO_PREVIEW=true` forces `demo`.
 - `demo-token` and `dev-mock-*` force `demo`.
+- Demo guest login must match Web: save `access_token = demo-token` and `demo_username = <display name>`.
 - Empty or missing token is `visitor`.
 - Any other token is `real`.
 - Mock repositories are only valid in `demo`.
@@ -62,4 +63,5 @@ Before adding or changing a Flutter tab:
 2. Use repository providers instead of constructing repositories in widgets.
 3. Use `unifiedRecordsProvider` for mixed record lists.
 4. Keep empty states mode-aware.
-5. Run `flutter analyze` for the touched feature area.
+5. Offer the Web-aligned guest demo entry from empty visitor states when the user needs sample data.
+6. Run `flutter analyze` for the touched feature area.

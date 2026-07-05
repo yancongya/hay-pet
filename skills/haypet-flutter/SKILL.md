@@ -153,6 +153,7 @@ Shared API endpoints with Vue web frontend. Reference: `server/src/routers/`
   - `demo -> mock` (`InMemory*Repository(seedMock: true)`)
   - `real -> remote/API` (API on Web, API + Drift cache on IO)
 - Flutter web visual previews default to demo mode through `HAYPET_DEMO_PREVIEW=true`; this is for visual checking, not final integration proof.
+- Web-aligned guest demo login uses `access_token = demo-token` plus `demo_username`; Flutter must preserve that contract when offering a visitor-to-demo entry.
 - Mock repositories must only be used for deliberate demo scaffolding, offline placeholder work, or the explicit demo preview flag.
 - For feature work that is meant to survive integration, align repositories with the real backend contract first.
 - Web and mobile may use different storage layers, but they must share the same API shapes and record semantics.

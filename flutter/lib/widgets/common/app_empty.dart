@@ -8,11 +8,13 @@ class AppEmpty extends StatelessWidget {
     required this.icon,
     required this.title,
     this.description,
+    this.actions = const [],
   });
 
   final IconData icon;
   final String title;
   final String? description;
+  final List<Widget> actions;
 
   @override
   Widget build(BuildContext context) {
@@ -41,6 +43,15 @@ class AppEmpty extends StatelessWidget {
                   color: HayPetColors.textTertiary,
                 ),
                 textAlign: TextAlign.center,
+              ),
+            ],
+            if (actions.isNotEmpty) ...[
+              const SizedBox(height: HayPetSpacing.lg),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: HayPetSpacing.sm,
+                runSpacing: HayPetSpacing.sm,
+                children: actions,
               ),
             ],
           ],

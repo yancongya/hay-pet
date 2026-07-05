@@ -8,6 +8,7 @@ import '../providers/unified_records_provider.dart';
 import '../providers/weight_providers.dart';
 import '../theme/tokens.dart';
 import '../utils/weight_units.dart';
+import 'auth/demo_mode_button.dart';
 import 'common/app_empty.dart';
 import 'profile_card.dart';
 import 'record/pending_tasks_card.dart';
@@ -56,7 +57,9 @@ class DashboardPage extends ConsumerWidget {
 
     final content = currentPet == null
         ? <Widget>[
-            AppEmpty(
+            const DemoModeButton(),
+            const SizedBox(height: HayPetSpacing.md),
+            const AppEmpty(
               icon: Icons.pets_outlined,
               title: '还没有添加宠物',
               description: '先添加你的第一只宠物，首页会自动显示封面和档案。',
@@ -100,7 +103,8 @@ class DashboardPage extends ConsumerWidget {
                     ),
                     StatCard(
                       label: '事件记录',
-                      value: '${eventState.records.where((r) => !r.isCheckinTask).length}',
+                      value:
+                          '${eventState.records.where((r) => !r.isCheckinTask).length}',
                       icon: Icons.list_alt_outlined,
                       color: const Color(0xFF3874D8),
                       change: '本月',
@@ -135,7 +139,8 @@ class DashboardPage extends ConsumerWidget {
             ),
             const SizedBox(height: HayPetSpacing.xl),
             if (pendingTasks.isNotEmpty) const PendingTasksCard(),
-            if (pendingTasks.isNotEmpty) const SizedBox(height: HayPetSpacing.md),
+            if (pendingTasks.isNotEmpty)
+              const SizedBox(height: HayPetSpacing.md),
             Row(
               children: [
                 Expanded(
@@ -192,5 +197,4 @@ class DashboardPage extends ConsumerWidget {
       ],
     );
   }
-
 }
