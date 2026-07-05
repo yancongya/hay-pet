@@ -41,34 +41,56 @@ Create and edit Hay!Pet records in Flutter:
 
 ## UI Contract
 
-Record entry must use a fullscreen MD3 editor:
+Record entry uses a BeeCount-style fullscreen composer with a bottom detail
+panel:
 
-1. AppBar
-   - Close on the left.
-   - Save/update on the right.
-
-2. Type switch
-   - Use `SegmentedButton`.
+1. Header
+   - Top row contains `Weight / Expense / Event` tabs and cancel.
    - Editing locks the type.
+   - Header remains clickable when expense/event detail panels are open.
 
-3. Category section
-   - Expense and event use icon grid first.
-   - Weight skips category.
+2. Flow depth
+   - Keep record creation to two layers: type tab -> type-specific composer ->
+     final detail panel.
+   - Do not add secondary list pages for weight.
+   - Do not add a separate check-in task card that creates a third navigation
+     level.
 
-4. Value/details section
-   - Weight: large value input with provider/settings unit suffix.
-   - Expense: large amount input.
-   - Event: task mode and recurrence controls.
+3. Weight
+   - Selecting the Weight tab directly shows the bottom detail panel.
+   - Weight has no secondary entry tile.
+   - The panel includes value display, note, date/time, attachments, number pad,
+     and completion action.
 
-5. Shared metadata
+4. Expense
+   - Expense uses an icon category grid first.
+   - Selecting a category opens the bottom detail panel with amount, note,
+     date/time, attachments, number pad, and completion action.
+
+5. Event
+   - Event tab shows task mode and category in the same layer.
+   - `Normal Event / Check-in Task` is a first-level mode switch within the
+     Event tab.
+   - Check-in task recurrence controls expand in the same Event tab layer.
+   - Selecting an event category opens the final detail panel.
+   - The final event detail panel focuses on note, date/time, attachments, and
+     completion; it must not repeat task mode or recurrence controls.
+
+6. Shared metadata
    - Date/time picker.
    - Notes.
    - Attachments.
 
-6. Attachments
+7. Attachments
    - Empty state is one add row.
    - Existing media is a thumbnail list.
    - Include photo, gallery image, gallery video, and video recording entries.
+
+8. Localization and layout
+   - Date/time controls must use Chinese labels and compact mobile-friendly
+     layout.
+   - The composer must avoid overflow on a 412px wide mobile web viewport.
+   - Blank areas in category pages must not navigate to detail pages.
 
 ## Data Contract
 
