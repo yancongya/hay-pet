@@ -79,6 +79,7 @@ async function saveField(field: string) {
       record_type: 'profile_change',
       description: t('profile.event.changedLabel', { label }),
       notes: `${label}: ${oldVal || t('common.value.empty')} → ${val || t('common.value.empty')}`,
+      event_category: 'system',
     })
   }
 

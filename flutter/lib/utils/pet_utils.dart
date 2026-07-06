@@ -112,6 +112,10 @@ String displayEventType(String? type) {
     'deworming' => '驱虫',
     'illness' => '生病',
     'surgery' => '手术',
+    'checkin' => '打卡',
+    'profile_change' => '档案更新',
+    'settings_change' => '设置更新',
+    'system' => '系统日志',
     'other' => '其他',
     _ => value,
   };

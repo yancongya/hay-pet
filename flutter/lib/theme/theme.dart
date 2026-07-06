@@ -121,7 +121,15 @@ class HayPetTheme {
         selectedColor: HayPetColors.primaryBg,
         side: const BorderSide(color: HayPetColors.border),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
-        labelStyle: const TextStyle(fontWeight: FontWeight.w600),
+        labelStyle: const TextStyle(
+          color: HayPetColors.text,
+          fontWeight: FontWeight.w600,
+        ),
+        secondaryLabelStyle: const TextStyle(
+          color: HayPetColors.text,
+          fontWeight: FontWeight.w700,
+        ),
+        deleteIconColor: HayPetColors.textSecondary,
       ),
       dividerTheme: const DividerThemeData(
         color: HayPetColors.border,
@@ -256,7 +264,15 @@ class HayPetTheme {
         selectedColor: const Color(0x33FFA366),
         side: const BorderSide(color: Color(0xFF302820)),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
-        labelStyle: const TextStyle(fontWeight: FontWeight.w600),
+        labelStyle: const TextStyle(
+          color: Color(0xFFF5EDE5),
+          fontWeight: FontWeight.w600,
+        ),
+        secondaryLabelStyle: const TextStyle(
+          color: Color(0xFFFFE5D5),
+          fontWeight: FontWeight.w700,
+        ),
+        deleteIconColor: const Color(0xFFB5AAA0),
       ),
       dividerTheme: const DividerThemeData(
         color: Color(0xFF302820),

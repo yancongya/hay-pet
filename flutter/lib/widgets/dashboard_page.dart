@@ -184,12 +184,7 @@ class DashboardPage extends ConsumerWidget {
           ];
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(
-        HayPetSpacing.lg,
-        HayPetSpacing.lg,
-        HayPetSpacing.lg,
-        96,
-      ),
+      padding: HayPetTabLayout.scrollPadding,
       children: [
         WelcomeBanner(pet: pet),
         const SizedBox(height: HayPetSpacing.lg),

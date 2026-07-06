@@ -106,10 +106,29 @@ List<UnifiedRecord> buildUnifiedRecords({
     final parsed = DateTime.tryParse(record.date);
     if (parsed == null) continue;
     final isCheckin = record.isCheckinRecord;
+    final isSystem = record.isSystem;
     final typeLabel = displayEventType(record.recordType);
     final title = record.description.trim().isEmpty
         ? (isCheckin ? '打卡记录' : typeLabel)
         : record.description.trim();
+    final fallback = switch ((isCheckin, isSystem)) {
+      (true, _) => '打卡项目 · $typeLabel',
+      (_, true) => '系统日志 · $typeLabel',
+      _ => typeLabel,
+    };
+    final trailing = isCheckin ? '打卡' : typeLabel;
+    final icon = switch (record.recordType) {
+      'profile_change' => Icons.badge_outlined,
+      'settings_change' => Icons.settings_outlined,
+      'system' => Icons.history_outlined,
+      _ when isCheckin => Icons.check_circle_outline,
+      _ => Icons.article_outlined,
+    };
+    final color = switch ((isCheckin, isSystem)) {
+      (true, _) => const Color(0xFFF28D34),
+      (_, true) => const Color(0xFF64748B),
+      _ => const Color(0xFF4B74C6),
+    };
     records.add(
       UnifiedRecord(
         id: record.id,
@@ -118,25 +137,23 @@ List<UnifiedRecord> buildUnifiedRecords({
         title: title,
         subtitle: _recordRemark(
           record.notes,
-          fallback: isCheckin ? '打卡项目 · $typeLabel' : typeLabel,
+          fallback: fallback,
         ),
-        trailing: isCheckin ? '打卡' : typeLabel,
-        icon: isCheckin ? Icons.check_circle_outline : Icons.article_outlined,
-        iconColor: isCheckin
-            ? const Color(0xFFF28D34)
-            : const Color(0xFF4B74C6),
-        titleColor: isCheckin
-            ? const Color(0xFFF28D34)
-            : const Color(0xFF4B74C6),
+        trailing: trailing,
+        icon: icon,
+        iconColor: color,
+        titleColor: color,
         raw: record,
-        isSystemLog: record.isSystem,
+        isSystemLog: isSystem,
         images: record.images,
         searchIndex: [
           record.description,
           record.recordType,
+          record.eventCategory,
           record.notes ?? '',
           typeLabel,
           isCheckin ? '打卡' : '',
+          isSystem ? '系统日志' : '',
         ].join(' '),
       ),
     );

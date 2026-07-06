@@ -199,6 +199,34 @@ Flutter details/timeline screens must preserve Hay!Pet Web record semantics whil
 - Reference BeeCount before changing this UI: `widgets/biz/transaction_list.dart`, `widgets/biz/day_section_header.dart`, `pages/main/home_page.dart`, and `pages/calendar/calendar_page.dart`.
 - After changing details UI, run at least `dart format`, `git diff --check`, and `flutter analyze lib/screens/details_screen.dart`.
 
+## Insights Contract
+
+Flutter insights screens must preserve Hay!Pet Web analytics semantics while matching BeeCount analytics hierarchy:
+
+- Read `docs/flutter/features/insights.md` before changing the insights tab.
+- Use BeeCount `AnalyticsPage` as the layout source: compact top controls, summary, primary trend, then ranking/breakdown.
+- Keep Hay!Pet's business tabs: `体重 / 花费 / 事件`. Do not copy BeeCount income/expense/balance semantics.
+- Keep Hay!Pet's period scopes: `月 / 季 / 年 / 全部`; scope changes must filter all visible metrics consistently.
+- Use `unifiedRecordsProvider` for cross-type summaries and recent activity, plus type providers for detailed metrics.
+- Put derived insight metrics in a provider or pure utility; do not bury statistics calculations inside the screen build method.
+- First-pass mobile UI should prioritize one primary trend and one primary breakdown per tab. Web heatmaps, cross-type monthly charts, anomaly cards, and annual report flows can be secondary or deferred.
+- Do not reproduce the Web mobile issue where type tabs, report entry, time controls, and share controls wrap into many rows.
+- After changing insights UI, run at least `dart format`, `git diff --check`, and `flutter analyze lib/screens/insights lib/widgets/insights`.
+
+## Settings Contract
+
+Flutter settings screens must preserve Hay!Pet Web settings semantics while matching BeeCount mobile settings hierarchy:
+
+- Read `docs/flutter/features/settings.md` before changing settings providers, settings screens, app theme/locale, media limits, or system-log visibility.
+- Use BeeCount settings pages as the UI source: grouped mobile list sections, compact rows, switches, and bottom-sheet choices.
+- Do not copy the Web Settings card/form stack directly into Flutter.
+- Preserve Web settings fields: weight unit, date format, theme, language, media limits, allow video, and show system logs.
+- Settings changes must persist through `SharedPreferences` and write best-effort audit records with `recordType: settings_change` and `eventCategory: system`.
+- The Details tab must read the persisted system-log visibility setting, not a local page boolean.
+- Weight unit changes must update the shared weight provider; the record entry panel must not own a separate unit preference.
+- Placeholder rows for data, AI, and developer settings are allowed only until their Web behavior is implemented in Flutter.
+- After changing settings UI or providers, run at least `dart format`, `git diff --check`, and `flutter analyze lib/providers/settings_providers.dart lib/screens/settings lib/app.dart lib/screens/details_screen.dart`.
+
 ## Development Phases
 
 ### Phase 12.1: Project Scaffold + Navigation

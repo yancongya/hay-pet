@@ -107,5 +107,6 @@ BeeCount alignment still applies when Hay!Pet is implemented in Flutter or MD3.
 - Do not add shell elements that BeeCount does not have, such as extra overview cards on a detail/transaction screen.
 - Filter chips should follow BeeCount behavior: the active category can be cleared by tapping it again, and a separate "All" chip is optional only if the target screen uses one.
 - Details/timeline pages should follow BeeCount `TransactionList`: list mode renders the full mixed timeline, visible date headers drive the current period label, and month/quarter/year controls jump rather than hard-filter. Calendar mode may be scoped to the selected month like BeeCount `CalendarPage`.
+- Insights/analytics pages should follow BeeCount `AnalyticsPage` hierarchy: compact top controls, summary, primary trend, then ranking/breakdown. Copy the hierarchy and density, not BeeCount's income/expense/balance business semantics.
 - When a page has a mock/demo mode, verify the real target layout before using the demo data as a reference for structure.
 - If a screen still shows stale header content, inspect the widget tree and provider selection before assuming the code change failed.

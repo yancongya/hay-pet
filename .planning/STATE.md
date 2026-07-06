@@ -4,7 +4,7 @@
 
 **Phase 20: Flutter 移动端 (对齐 BeeCount)** — 🔄 进行中
 
-下一步: 复核 Flutter 明细 tab 后进入 Phase 20.4 (花费追踪)
+下一步: 继续补齐 Flutter 设置/相册的真实数据写入与同步深度，保持四个主 tab 壳层统一。
 
 ### 路线决策
 - **选定路线:** 路线 B — 独立 Flutter 原生 App
@@ -23,9 +23,9 @@
 | 20.3 | 首页仪表盘 | ✅ 已完成 |
 | 20.4 | 花费追踪 | ⏳ 待执行 |
 | 20.5 | 事件系统 + 打卡 | ⏳ 待执行 |
-| 20.6 | 相册 | ⏳ 待执行 |
-| 20.7 | 洞察 + 分享 | ⏳ 待执行 |
-| 20.8 | 设置 + 同步 | ⏳ 待执行 |
+| 20.6 | 相册 | 🔄 移动端首版已对齐 |
+| 20.7 | 洞察 + 分享 | 🔄 移动端首版已对齐 |
+| 20.8 | 设置 + 同步 | 🔄 设置页核心层级已对齐 |
 | 20.9 | 认证 + 发布 | ⏳ 待执行 |
 
 #### 20.1 已完成内容
@@ -107,6 +107,49 @@
 - [x] 日历模式按月显示记录点位，并展示选中日期记录
 - [x] 保留 Web 侧记录语义：体重、花费、事件、待办/系统记录统一来自 `unifiedRecordsProvider`
 - [x] 验证：`dart format`、`flutter analyze lib/screens/details_screen.dart`、`git diff --check`、Flutter web 5190 预览
+
+#### 20.7 洞察 tab BeeCount/Web 对齐
+- [x] 新增 `docs/flutter/features/insights.md` 功能契约
+- [x] 使用 Hay!Pet 体重、花费、事件业务指标，不复制 BeeCount 收支语义
+- [x] 采用 BeeCount AnalyticsPage 的移动端层级：紧凑控制区、摘要、主趋势、排行/拆分
+- [x] 保持 Web 的体重/花费/事件与月/季/年/全部口径
+- [x] 验证：`dart format`、`flutter analyze lib/screens/insights lib/widgets/insights lib/utils/insights_metrics.dart`、`git diff --check`、Flutter web build
+
+#### 20.6 相册 tab BeeCount/Web 对齐
+- [x] 新增 `docs/flutter/features/photos.md` 功能契约
+- [x] 新增 Flutter Photo 模型、Repository 抽象、API 仓库与 demo/visitor 内存仓库
+- [x] 新增 `photoStateProvider`，保留 Web 相册语义：来源筛选、标签筛选、搜索、时间范围、分页、收藏、删除、标签管理
+- [x] 使用 `unifiedRecordsProvider` 将体重、花费、事件记录附件投影为相册图片，固定展示“体重记录 / 花费记录 / 事件记录”标签
+- [x] 相册 UI 改为 MD3 移动端结构：统计 Hero、搜索/筛选、月/季/年/全部、网格/时间线/瀑布视图、全屏 lightbox
+- [x] demo mock 相册按当前 Flutter petId 生成，避免 Web mock id 与 Flutter mock id 不一致导致空相册
+- [x] 暗色主题修复：全局 ChipTheme 亮暗前景色、相册 lightbox 标签/输入框显式白色前景
+- [x] 验证：`dart format`、`flutter analyze`、`git diff --check`、Flutter web build/preview
+
+#### 20.6.1 四个主 tab 壳层统一
+- [x] 首页、明细、洞察、相册继续共用 `HomeScreen` 的 `ShellHeader + IndexedStack + HayPetBottomBar`
+- [x] 新增 `HayPetTabLayout`，统一主 tab 横向边距、顶部间距、底部安全距离
+- [x] 首页、洞察、相册使用统一 `HayPetTabLayout.scrollPadding`
+- [x] 明细列表使用同一底部安全距离，明细顶部控制区包入 `SectionCard`
+- [x] `SectionCard` 统一增加边框，暗色/亮色壳边界一致
+- [x] 明细、洞察、相册控制行均使用横向滚动，避免窄屏挤压/重叠
+- [x] 验证：`dart format`、`git diff --check`、`flutter analyze`、Flutter web build/preview
+
+#### 20.8 设置页 BeeCount/Web 对齐
+- [x] 新增 Flutter settings provider，持久化 Web `settingsStore` 对应字段
+- [x] Header 设置按钮进入 Flutter Settings 页面，不再显示 coming soon
+- [x] 设置页采用 BeeCount 手机端列表分组密度，不照搬 Web 卡片表单布局
+- [x] 体重单位、日期格式、主题、语言、媒体限制、视频开关、系统日志显示开关对齐 Web 功能
+- [x] 设置变更写入系统日志：`recordType: settings_change` + `eventCategory: system`
+- [x] 明细页系统日志开关读取持久化设置
+- [x] 数据管理二级页首版：导入/导出入口、本地数据摘要、同步备份入口、配置迁移、存储管理、清理入口
+- [x] 同步与备份页首版：BeeCount 式三段同步方式（离线/备份/云同步）、手动 `/sync/pull`、自动同步意图、备份记录
+- [x] 数据管理三级页首版：导出、导入、配置迁移、存储管理、数据清理均可进入独立页面，并展示当前本地摘要
+- [x] 数据管理可执行能力：完整 JSON 文件导出、含媒体清单 ZIP 导出、JSON/ZIP 导入预检、配置导出/导入写入、媒体索引复制、清理报告复制、空附件引用清理
+- [x] 设置二级页：设备管理接 `/devices` 列表/撤销，成员管理接 `/auth/members` 列表/创建/角色/启用/删除
+- [ ] 日志中心二级页：系统日志、同步错误、AI/MCP 调用日志
+- [ ] 数据管理文件保存/文件选择、记录写入式导入、真实媒体文件体积索引、孤儿媒体删除与清空数据执行逻辑
+- [ ] 完整 BeeCount 风格同步引擎：当前设备注册/心跳、本地变更跟踪、`/sync/push`、将 pull 变更落库、冲突处理、WebSocket 变更刷新
+- [ ] 验证：`dart format`、`git diff --check`、`flutter analyze`、Flutter web build/preview
 
 ## 路线图
 

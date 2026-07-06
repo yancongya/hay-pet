@@ -1,6 +1,6 @@
 # Phase 20 Flutter Status
 
-Updated: 2026-07-03
+Updated: 2026-07-06
 
 ## Current Status
 
@@ -13,7 +13,7 @@ Updated: 2026-07-03
 
 Phase 20.3 Weight + home shell alignment is complete for the current Flutter slice.
 Phase 20.3.1 Details tab restoration is complete for the current Flutter slice.
-Current focus: continue refining the Details tab shell/content so it no longer exposes overview cards, then move into Phase 20.4 expenses.
+Current focus: deepen Flutter mobile parity after the shell-level tabs have been normalized. Details, Insights, Photos, and Settings now use BeeCount-style mobile hierarchy while preserving Hay!Pet Web semantics; the next active slice is real data write/import/sync depth.
 
 Completed:
 
@@ -31,6 +31,34 @@ Completed:
 - Added `HAYPET_DEMO_PREVIEW=true` for daily Flutter web visual preview.
 - Switched default Flutter preview script mode to `web-server` on fixed port `5190`.
 - Added `unifiedRecordsProvider` for Dashboard, Details, Insights, and Photos.
+- Details tab now follows the BeeCount continuous timeline pattern:
+  - list mode shows the full mixed timeline instead of hard-filtering by month
+  - current period label tracks visible date groups
+  - calendar mode remains scoped
+  - system logs are hidden by default but can be toggled
+- Insights tab now uses Hay!Pet metrics with a BeeCount-style compact analytics hierarchy.
+- System log display now maps `profile_change`, `settings_change`, and `system` to Chinese labels instead of raw record types.
+- Flutter profile edits now create `eventCategory: system` audit records after successful profile updates.
+- Web profile/settings audit records now explicitly set `event_category: system`.
+- Settings page now uses BeeCount-style grouped mobile settings and persists Hay!Pet Web settings fields.
+- Data Management now has real third-level pages for data export, data import, config migration, storage management, and data cleanup. Attachment Preview is not a standalone Hay!Pet menu item; BeeCount only uses it inside attachment import/export preview flows.
+- Data Management actions now have executable local behavior: export full JSON files, export ZIP packages when media references exist, preflight `.json`/`.zip` imports, copy/apply config JSON, copy media-reference index, copy cleanup report, and remove empty attachment references through record providers.
+- Device Management and Member Management are Settings second-level pages, matching Hay!Pet Web routes. Device Management reads `/devices` and can revoke devices; Member Management reads `/auth/members` and supports create, role toggle, enable toggle, and delete.
+- Sync & Backup now presents three aligned paths: local JSON/ZIP file package, BeeCount-style backup sync targets, and account cloud sync. Backup Sync exposes WebDAV, S3, and Supabase configuration cards instead of treating backend backup runs as the main backup tab. The three backup targets support executable connection tests and current JSON/ZIP snapshot upload. Account cloud sync calls `/sync/pull` and reports pulled change count; it no longer nests device/member account administration.
+- Demo preview mode now simulates sync and backup actions, matching Web demo behavior; visitor mode remains explicitly local-only.
+- Pet Profile now supports Web-aligned avatar and cover editing from the Flutter profile hero: gallery selection, URL entry, clear actions, and media-field preservation across profile edits.
+- Photos tab now has a first mobile parity implementation:
+  - `PetPhoto` model, repository contract, API repository, demo/visitor in-memory repository
+  - `photoStateProvider` with Web-aligned source/tag/search/time filters, pagination, favorites, delete, and tag management
+  - record attachments projected from `unifiedRecordsProvider`
+  - fixed record tags for 体重记录 / 花费记录 / 事件记录
+  - MD3 mobile UI with stats hero, grid/timeline/waterfall views, and full-screen lightbox
+- Main tab shell is normalized:
+  - all four primary tabs share the same `ShellHeader + IndexedStack + HayPetBottomBar`
+  - `HayPetTabLayout` centralizes tab padding and bottom safe area
+  - `SectionCard` provides a consistent card border/surface for tab control panels
+  - Details, Insights, and Photos control rows use horizontal scrolling to avoid narrow-screen overflow
+- Dark-mode text consistency was tightened globally through `ChipThemeData` label/delete colors and local full-screen lightbox overrides.
 
 Verification:
 
@@ -78,4 +106,24 @@ Verification:
 
 Next:
 
-- Continue with Phase 20.4 expenses.
+- Upgrade Settings subpages:
+  - Implement record-writing import with conflict policy after JSON/ZIP preflight.
+  - Add real media file indexing so storage management can show actual photo/video sizes instead of attachment-reference counts.
+  - Add orphan media deletion and clear-data execution after backup/restore is complete.
+  - Complete Sync & Backup reconciliation: current device registration/heartbeat, local change tracking, `/sync/push`, applying pulled changes into repositories, conflict handling, and WebSocket refresh.
+- Upgrade Photos data depth:
+  - Replace Web preview data-URL storage with a real media upload/storage path for real accounts.
+  - Apply record attachment writes into the photo API/storage model when backend media upload is available.
+  - Add video preview support in the Flutter lightbox when record/gallery video paths are present.
+
+## Open Alignment Backlog
+
+- Insights/report-like summaries should exclude `eventCategory: system` from business event analytics unless explicitly showing audit activity.
+- Web and Flutter should share the system-log contract:
+  - `record_type: profile_change` => 档案更新
+  - `record_type: settings_change` => 设置更新
+  - `event_category: system` controls system-log filtering
+- Settings subpage backlog:
+  - Data Management: file save/picker, record-writing import, actual media size index, orphan media deletion, clear-data execution.
+  - Sync & Backup: local change tracking, `/sync/push`, applying pulled changes, restore/download entry after import conflict policy, current device registration/heartbeat.
+  - Log Center: system logs, sync errors, AI/MCP call logs.

@@ -1,8 +1,13 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../models/event_record.dart';
 import '../../models/pet.dart';
+import '../../providers/event_providers.dart';
 import '../../providers/pet_providers.dart';
 import '../../theme/theme.dart';
 import '../../theme/tokens.dart';
@@ -16,37 +21,47 @@ class PetProfileScreen extends ConsumerWidget {
     final activePet = state.activePet;
 
     if (state.loading && state.pets.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
-    }
-
-    if (activePet == null) {
-      return _EmptyPets(
-        onCreate: () => _showPetForm(context, ref),
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
       );
     }
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(
-          HayPetSpacing.lg, HayPetSpacing.lg, HayPetSpacing.lg, 96),
-      children: [
-        _PetSwitcher(
-          pets: state.pets,
-          activePetId: activePet.id,
-          onSelected: (id) =>
-              ref.read(petStateProvider.notifier).setActivePet(id),
+    if (activePet == null) {
+      return Scaffold(
+        backgroundColor: HayPetSurface.scaffold(context),
+        appBar: AppBar(title: const Text('宠物档案')),
+        body: _EmptyPets(
           onCreate: () => _showPetForm(context, ref),
         ),
-        const SizedBox(height: HayPetSpacing.lg),
-        _ProfileHero(pet: activePet),
-        const SizedBox(height: HayPetSpacing.lg),
-        _StatsRow(pet: activePet),
-        const SizedBox(height: HayPetSpacing.lg),
-        _BasicInfoSection(pet: activePet),
-        const SizedBox(height: HayPetSpacing.lg),
-        _TagsSection(pet: activePet),
-        const SizedBox(height: HayPetSpacing.lg),
-        _HealthSection(pet: activePet),
-      ],
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: HayPetSurface.scaffold(context),
+      appBar: AppBar(title: const Text('宠物档案')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(
+            HayPetSpacing.lg, HayPetSpacing.lg, HayPetSpacing.lg, 96),
+        children: [
+          _PetSwitcher(
+            pets: state.pets,
+            activePetId: activePet.id,
+            onSelected: (id) =>
+                ref.read(petStateProvider.notifier).setActivePet(id),
+            onCreate: () => _showPetForm(context, ref),
+          ),
+          const SizedBox(height: HayPetSpacing.lg),
+          _ProfileHero(pet: activePet),
+          const SizedBox(height: HayPetSpacing.lg),
+          _StatsRow(pet: activePet),
+          const SizedBox(height: HayPetSpacing.lg),
+          _BasicInfoSection(pet: activePet),
+          const SizedBox(height: HayPetSpacing.lg),
+          _TagsSection(pet: activePet),
+          const SizedBox(height: HayPetSpacing.lg),
+          _HealthSection(pet: activePet),
+        ],
+      ),
     );
   }
 
@@ -86,8 +101,17 @@ class _PetSwitcher extends StatelessWidget {
         itemBuilder: (context, index) {
           if (index == pets.length) {
             return ActionChip(
-              avatar: const Icon(Icons.add, size: 18),
+              avatar: Icon(
+                Icons.add,
+                size: 18,
+                color: Theme.of(context).colorScheme.primary,
+              ),
               label: const Text('添加'),
+              labelStyle: TextStyle(
+                color: Theme.of(context).colorScheme.primary,
+                fontWeight: FontWeight.w700,
+              ),
+              backgroundColor: Theme.of(context).colorScheme.primaryContainer,
               onPressed: onCreate,
             );
           }
@@ -96,6 +120,14 @@ class _PetSwitcher extends StatelessWidget {
           return ChoiceChip(
             selected: selected,
             label: Text(pet.name),
+            labelStyle: TextStyle(
+              color: selected
+                  ? Theme.of(context).colorScheme.onPrimary
+                  : HayPetText.primary(context),
+              fontWeight: FontWeight.w700,
+            ),
+            backgroundColor: HayPetSurface.elevated(context),
+            selectedColor: Theme.of(context).colorScheme.primary,
             avatar: CircleAvatar(
               radius: 14,
               backgroundColor:
@@ -122,43 +154,436 @@ class _ProfileHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(HayPetSpacing.lg),
-        child: Row(
-          children: [
-            CircleAvatar(
-              radius: 36,
-              backgroundColor: HayPetColors.primaryBg,
-              child: Icon(_iconForPet(pet.type),
-                  color: HayPetColors.primary, size: 34),
-            ),
-            const SizedBox(width: HayPetSpacing.lg),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    pet.name,
-                    style: const TextStyle(
-                        fontSize: 20, fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    _descriptionForPet(pet),
-                    style: TextStyle(
-                      color: HayPetText.secondary(context),
-                      fontSize: 14,
+    final coverUrl = _mediaUrl(pet.coverUrl) ?? _mediaUrl(pet.avatarUrl);
+    return Consumer(
+      builder: (context, ref, _) {
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(HayPetRadius.lg),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Positioned.fill(
+                child: coverUrl == null
+                    ? DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              Theme.of(context)
+                                  .colorScheme
+                                  .primary
+                                  .withValues(alpha: 0.28),
+                              HayPetSurface.elevated(context),
+                            ],
+                          ),
+                        ),
+                      )
+                    : Image.network(
+                        coverUrl,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: HayPetSurface.elevated(context),
+                          ),
+                        ),
+                      ),
+              ),
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.black.withValues(alpha: 0.10),
+                        Colors.black.withValues(alpha: 0.54),
+                      ],
                     ),
                   ),
-                ],
+                ),
               ),
-            ),
-          ],
+              Positioned(
+                top: HayPetSpacing.sm,
+                right: HayPetSpacing.sm,
+                child: _HeroMediaButton(
+                  icon: Icons.image_outlined,
+                  label: '设置封面',
+                  onTap: () => _showPetMediaSheet(
+                    context,
+                    ref,
+                    pet,
+                    target: _PetMediaTarget.cover,
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 48, 20, 28),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        _PetAvatar(
+                          pet: pet,
+                          radius: 50,
+                          borderColor: Colors.white.withValues(alpha: 0.92),
+                        ),
+                        Positioned(
+                          right: -4,
+                          bottom: -4,
+                          child: _RoundMediaButton(
+                            icon: Icons.photo_camera_outlined,
+                            onTap: () => _showPetMediaSheet(
+                              context,
+                              ref,
+                              pet,
+                              target: _PetMediaTarget.avatar,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: HayPetSpacing.md),
+                    Text(
+                      pet.name,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        shadows: [
+                          Shadow(
+                            color: Colors.black45,
+                            offset: Offset(0, 1),
+                            blurRadius: 8,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      _descriptionForPet(pet),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.86),
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        shadows: const [
+                          Shadow(
+                            color: Colors.black38,
+                            offset: Offset(0, 1),
+                            blurRadius: 6,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _PetAvatar extends StatelessWidget {
+  const _PetAvatar({
+    required this.pet,
+    required this.radius,
+    this.borderColor,
+  });
+
+  final Pet pet;
+  final double radius;
+  final Color? borderColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final avatarUrl = _mediaUrl(pet.avatarUrl);
+    return Container(
+      width: radius * 2,
+      height: radius * 2,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: borderColor ?? HayPetSurface.elevated(context),
+          width: 3,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.22),
+            blurRadius: 16,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: ClipOval(
+        child: avatarUrl == null
+            ? DecoratedBox(
+                decoration: const BoxDecoration(color: HayPetColors.primaryBg),
+                child: Icon(
+                  _iconForPet(pet.type),
+                  color: HayPetColors.primary,
+                  size: radius * 0.86,
+                ),
+              )
+            : Image.network(
+                avatarUrl,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => DecoratedBox(
+                  decoration:
+                      const BoxDecoration(color: HayPetColors.primaryBg),
+                  child: Icon(
+                    _iconForPet(pet.type),
+                    color: HayPetColors.primary,
+                    size: radius * 0.86,
+                  ),
+                ),
+              ),
+      ),
+    );
+  }
+}
+
+class _HeroMediaButton extends StatelessWidget {
+  const _HeroMediaButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.black.withValues(alpha: 0.36),
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(999),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 16, color: Colors.white),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
+}
+
+class _RoundMediaButton extends StatelessWidget {
+  const _RoundMediaButton({required this.icon, required this.onTap});
+
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Theme.of(context).colorScheme.primary,
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: SizedBox(
+          width: 34,
+          height: 34,
+          child: Icon(icon, size: 18, color: Colors.white),
+        ),
+      ),
+    );
+  }
+}
+
+enum _PetMediaTarget { avatar, cover }
+
+extension on _PetMediaTarget {
+  String get label => this == _PetMediaTarget.avatar ? '头像' : '封面';
+  String get field => this == _PetMediaTarget.avatar ? 'avatarUrl' : 'coverUrl';
+}
+
+void _showPetMediaSheet(
+  BuildContext context,
+  WidgetRef ref,
+  Pet pet, {
+  required _PetMediaTarget target,
+}) {
+  showModalBottomSheet<void>(
+    context: context,
+    useSafeArea: true,
+    builder: (sheetContext) {
+      return SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: HayPetSpacing.sm),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.photo_library_outlined),
+                title: Text('从相册选择${target.label}'),
+                onTap: () async {
+                  Navigator.of(sheetContext).pop();
+                  await _pickPetMedia(context, ref, pet, target);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.link_outlined),
+                title: Text('输入${target.label} URL'),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  _showPetMediaUrlDialog(context, ref, pet, target);
+                },
+              ),
+              if ((_targetMediaValue(pet, target) ?? '').trim().isNotEmpty)
+                ListTile(
+                  leading: Icon(
+                    Icons.delete_outline,
+                    color: HayPetSemantic.error(context),
+                  ),
+                  title: Text('清除${target.label}'),
+                  textColor: HayPetSemantic.error(context),
+                  onTap: () async {
+                    Navigator.of(sheetContext).pop();
+                    await _savePetMedia(context, ref, pet, target, '');
+                  },
+                ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
+Future<void> _pickPetMedia(
+  BuildContext context,
+  WidgetRef ref,
+  Pet pet,
+  _PetMediaTarget target,
+) async {
+  final picker = ImagePicker();
+  final file = await picker.pickImage(
+    source: ImageSource.gallery,
+    imageQuality: target == _PetMediaTarget.cover ? 88 : 86,
+    maxWidth: target == _PetMediaTarget.cover ? 1600 : 800,
+  );
+  if (file == null) return;
+  final bytes = await file.readAsBytes();
+  final mime = file.mimeType ?? 'image/jpeg';
+  final dataUrl = 'data:$mime;base64,${base64Encode(bytes)}';
+  if (!context.mounted) return;
+  await _savePetMedia(context, ref, pet, target, dataUrl);
+}
+
+void _showPetMediaUrlDialog(
+  BuildContext context,
+  WidgetRef ref,
+  Pet pet,
+  _PetMediaTarget target,
+) {
+  final controller =
+      TextEditingController(text: _targetMediaValue(pet, target));
+  showDialog<void>(
+    context: context,
+    builder: (dialogContext) {
+      return AlertDialog(
+        title: Text('设置${target.label} URL'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          keyboardType: TextInputType.url,
+          decoration: const InputDecoration(
+            hintText: 'https://...',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              final value = controller.text.trim();
+              Navigator.of(dialogContext).pop();
+              await _savePetMedia(context, ref, pet, target, value);
+            },
+            child: const Text('保存'),
+          ),
+        ],
+      );
+    },
+  );
+}
+
+Future<void> _savePetMedia(
+  BuildContext context,
+  WidgetRef ref,
+  Pet pet,
+  _PetMediaTarget target,
+  String value,
+) async {
+  final oldValue = _targetMediaValue(pet, target);
+  await ref.read(petStateProvider.notifier).updatePet(
+        pet.id,
+        PetDraft(
+          name: pet.name,
+          type: pet.type,
+          species: pet.species,
+          color: pet.color,
+          gender: pet.gender,
+          birthDate: pet.birthDate,
+          contractDate: pet.contractDate,
+          bandNumber: pet.bandNumber,
+          birthplace: pet.birthplace,
+          breeder: pet.breeder,
+          avatarUrl: target == _PetMediaTarget.avatar ? value : pet.avatarUrl,
+          coverUrl: target == _PetMediaTarget.cover ? value : pet.coverUrl,
+          notes: pet.notes,
+        ),
+      );
+  await _logProfileChange(
+    ref,
+    field: target.field,
+    oldValue: oldValue,
+    newValue: value,
+  );
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text('${target.label}已保存'),
+      duration: const Duration(seconds: 1),
+    ),
+  );
+}
+
+String? _targetMediaValue(Pet pet, _PetMediaTarget target) {
+  return target == _PetMediaTarget.avatar ? pet.avatarUrl : pet.coverUrl;
+}
+
+String? _mediaUrl(String? value) {
+  final url = value?.trim();
+  if (url == null || url.isEmpty) return null;
+  return url;
 }
 
 // ============ Stats Row ============
@@ -221,7 +646,8 @@ class _MiniStat extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(HayPetSpacing.md),
       decoration: BoxDecoration(
-        color: isDark ? HayPetSurface.elevated(context) : const Color(0xFFFFFDF9),
+        color:
+            isDark ? HayPetSurface.elevated(context) : const Color(0xFFFFFDF9),
         borderRadius: BorderRadius.circular(HayPetRadius.md),
         boxShadow: isDark ? null : HayPetShadows.card,
       ),
@@ -230,10 +656,18 @@ class _MiniStat extends StatelessWidget {
         children: [
           Icon(icon, color: color, size: 20),
           const SizedBox(height: HayPetSpacing.sm),
-          Text(label, style: TextStyle(fontSize: 11, color: HayPetText.secondary(context))),
+          Text(label,
+              style: TextStyle(
+                  fontSize: 11, color: HayPetText.secondary(context))),
           const SizedBox(height: 2),
-          Text(value, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+          Text(value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: HayPetText.primary(context),
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+              )),
         ],
       ),
     );
@@ -271,21 +705,30 @@ class _BasicInfoSectionState extends ConsumerState<_BasicInfoSection> {
   Future<void> _saveField(String field) async {
     final pet = widget.pet;
     final val = _editValue;
+    final oldVal = _profileFieldValue(pet, field);
     await ref.read(petStateProvider.notifier).updatePet(
-      pet.id,
-      PetDraft(
-        name: field == 'name' ? val : pet.name,
-        type: field == 'type' ? val : pet.type,
-        species: field == 'species' ? val : pet.species,
-        color: field == 'color' ? val : pet.color,
-        gender: field == 'gender' ? val : pet.gender,
-        birthDate: field == 'birthDate' ? val : pet.birthDate,
-        contractDate: field == 'contractDate' ? val : pet.contractDate,
-        bandNumber: field == 'bandNumber' ? val : pet.bandNumber,
-        birthplace: field == 'birthplace' ? val : pet.birthplace,
-        breeder: field == 'breeder' ? val : pet.breeder,
-        notes: field == 'notes' ? val : pet.notes,
-      ),
+          pet.id,
+          PetDraft(
+            name: field == 'name' ? val : pet.name,
+            type: field == 'type' ? val : pet.type,
+            species: field == 'species' ? val : pet.species,
+            color: field == 'color' ? val : pet.color,
+            gender: field == 'gender' ? val : pet.gender,
+            birthDate: field == 'birthDate' ? val : pet.birthDate,
+            contractDate: field == 'contractDate' ? val : pet.contractDate,
+            bandNumber: field == 'bandNumber' ? val : pet.bandNumber,
+            birthplace: field == 'birthplace' ? val : pet.birthplace,
+            breeder: field == 'breeder' ? val : pet.breeder,
+            avatarUrl: pet.avatarUrl,
+            coverUrl: pet.coverUrl,
+            notes: field == 'notes' ? val : pet.notes,
+          ),
+        );
+    await _logProfileChange(
+      ref,
+      field: field,
+      oldValue: oldVal,
+      newValue: val,
     );
     setState(() {
       _editingField = null;
@@ -304,17 +747,28 @@ class _BasicInfoSectionState extends ConsumerState<_BasicInfoSection> {
     final l10n = AppLocalizations.of(context);
 
     final fields = [
-      _FieldDef('name', l10n.profileName, pet.name, _FieldKind.text, null, pet.name),
-      _FieldDef('type', l10n.profileType, _typeLabel(pet.type), _FieldKind.dropdown, _typeOptions(), pet.type),
-      _FieldDef('species', l10n.profileSpecies, pet.species ?? '', _FieldKind.text, null, pet.species),
-      _FieldDef('color', l10n.profileColor, pet.color ?? '', _FieldKind.text, null, pet.color),
-      _FieldDef('gender', l10n.profileGender, _genderLabel(pet.gender), _FieldKind.radio, ['male', 'female', 'unknown'], pet.gender),
-      _FieldDef('birthDate', l10n.profileBirthDate, pet.birthDate ?? '', _FieldKind.date, null, pet.birthDate),
-      _FieldDef('contractDate', l10n.profileContractDate, pet.contractDate ?? '', _FieldKind.date, null, pet.contractDate),
-      _FieldDef('bandNumber', l10n.profileBandNumber, pet.bandNumber ?? '', _FieldKind.text, null, pet.bandNumber),
-      _FieldDef('birthplace', l10n.profileBirthplace, pet.birthplace ?? '', _FieldKind.text, null, pet.birthplace),
-      _FieldDef('breeder', l10n.profileBreeder, pet.breeder ?? '', _FieldKind.text, null, pet.breeder),
-      _FieldDef('notes', l10n.profileNotes, pet.notes ?? '', _FieldKind.textarea, null, pet.notes),
+      _FieldDef(
+          'name', l10n.profileName, pet.name, _FieldKind.text, null, pet.name),
+      _FieldDef('type', l10n.profileType, _typeLabel(pet.type),
+          _FieldKind.dropdown, _typeOptions(), pet.type),
+      _FieldDef('species', l10n.profileSpecies, pet.species ?? '',
+          _FieldKind.text, null, pet.species),
+      _FieldDef('color', l10n.profileColor, pet.color ?? '', _FieldKind.text,
+          null, pet.color),
+      _FieldDef('gender', l10n.profileGender, _genderLabel(pet.gender),
+          _FieldKind.radio, ['male', 'female', 'unknown'], pet.gender),
+      _FieldDef('birthDate', l10n.profileBirthDate, pet.birthDate ?? '',
+          _FieldKind.date, null, pet.birthDate),
+      _FieldDef('contractDate', l10n.profileContractDate,
+          pet.contractDate ?? '', _FieldKind.date, null, pet.contractDate),
+      _FieldDef('bandNumber', l10n.profileBandNumber, pet.bandNumber ?? '',
+          _FieldKind.text, null, pet.bandNumber),
+      _FieldDef('birthplace', l10n.profileBirthplace, pet.birthplace ?? '',
+          _FieldKind.text, null, pet.birthplace),
+      _FieldDef('breeder', l10n.profileBreeder, pet.breeder ?? '',
+          _FieldKind.text, null, pet.breeder),
+      _FieldDef('notes', l10n.profileNotes, pet.notes ?? '',
+          _FieldKind.textarea, null, pet.notes),
     ];
 
     return Card(
@@ -328,7 +782,9 @@ class _BasicInfoSectionState extends ConsumerState<_BasicInfoSection> {
             for (final field in fields)
               _InlineEditRow(
                 label: field.label,
-                value: field.displayValue.isEmpty ? l10n.profileNotFilled : field.displayValue,
+                value: field.displayValue.isEmpty
+                    ? l10n.profileNotFilled
+                    : field.displayValue,
                 isEditing: _editingField == field.key,
                 editValue: _editValue,
                 kind: field.kind,
@@ -344,12 +800,19 @@ class _BasicInfoSectionState extends ConsumerState<_BasicInfoSection> {
     );
   }
 
-  static List<String> _typeOptions() => ['parrot', 'cat', 'dog', 'bird', 'fish', 'rabbit', 'hamster', 'other'];
+  static List<String> _typeOptions() =>
+      ['parrot', 'cat', 'dog', 'bird', 'fish', 'rabbit', 'hamster', 'other'];
 
   static String _typeLabel(String type) {
     return switch (type) {
-      'parrot' => '鹦鹉', 'cat' => '猫', 'dog' => '狗', 'bird' => '鸟',
-      'fish' => '鱼', 'rabbit' => '兔', 'hamster' => '仓鼠', _ => '其他',
+      'parrot' => '鹦鹉',
+      'cat' => '猫',
+      'dog' => '狗',
+      'bird' => '鸟',
+      'fish' => '鱼',
+      'rabbit' => '兔',
+      'hamster' => '仓鼠',
+      _ => '其他',
     };
   }
 }
@@ -363,7 +826,8 @@ class _FieldDef {
   final dynamic rawValue;
   final _FieldKind kind;
   final List<String>? options;
-  _FieldDef(this.key, this.label, this.displayValue, this.kind, [this.options, this.rawValue]);
+  _FieldDef(this.key, this.label, this.displayValue, this.kind,
+      [this.options, this.rawValue]);
 }
 
 class _InlineEditRow extends StatelessWidget {
@@ -398,7 +862,9 @@ class _InlineEditRow extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: TextStyle(fontSize: 12, color: HayPetText.secondary(context))),
+          Text(label,
+              style: TextStyle(
+                  fontSize: 12, color: HayPetText.secondary(context))),
           const SizedBox(height: 4),
           if (isEditing) _buildEditor(context) else _buildDisplay(context),
         ],
@@ -415,9 +881,16 @@ class _InlineEditRow extends StatelessWidget {
         child: Row(
           children: [
             Expanded(
-              child: Text(value, style: const TextStyle(fontSize: 14)),
+              child: Text(
+                value,
+                style: TextStyle(
+                  color: HayPetText.primary(context),
+                  fontSize: 14,
+                ),
+              ),
             ),
-            Icon(Icons.edit_outlined, size: 14, color: HayPetText.tertiary(context)),
+            Icon(Icons.edit_outlined,
+                size: 14, color: HayPetText.tertiary(context)),
           ],
         ),
       ),
@@ -430,42 +903,53 @@ class _InlineEditRow extends StatelessWidget {
       children: [
         if (kind == _FieldKind.text || kind == _FieldKind.textarea)
           TextField(
-            controller: TextEditingController(text: editValue?.toString() ?? ''),
+            controller:
+                TextEditingController(text: editValue?.toString() ?? ''),
             onChanged: onChanged,
             maxLines: kind == _FieldKind.textarea ? 3 : 1,
             autofocus: true,
             decoration: InputDecoration(
               isDense: true,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+              border:
+                  OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
             ),
           )
         else if (kind == _FieldKind.dropdown && options != null)
           DropdownButton<String>(
             value: editValue?.toString(),
             isExpanded: true,
-            items: options!.map((o) => DropdownMenuItem(value: o, child: Text(_typeLabel(o)))).toList(),
+            items: options!
+                .map((o) =>
+                    DropdownMenuItem(value: o, child: Text(_typeLabel(o))))
+                .toList(),
             onChanged: onChanged,
           )
         else if (kind == _FieldKind.radio && options != null)
           Wrap(
             spacing: 8,
-            children: options!.map((o) => ChoiceChip(
-              label: Text(_genderLabel(o)),
-              selected: editValue == o,
-              onSelected: (_) => onChanged?.call(o),
-            )).toList(),
+            children: options!
+                .map((o) => ChoiceChip(
+                      label: Text(_genderLabel(o)),
+                      selected: editValue == o,
+                      onSelected: (_) => onChanged?.call(o),
+                    ))
+                .toList(),
           )
         else if (kind == _FieldKind.date)
           TextField(
-            controller: TextEditingController(text: editValue?.toString() ?? ''),
+            controller:
+                TextEditingController(text: editValue?.toString() ?? ''),
             onChanged: onChanged,
             autofocus: true,
             decoration: InputDecoration(
               hintText: 'YYYY-MM-DD',
               isDense: true,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+              border:
+                  OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
             ),
           ),
         const SizedBox(height: 6),
@@ -474,7 +958,9 @@ class _InlineEditRow extends StatelessWidget {
             IconButton(
               onPressed: onSave,
               icon: const Icon(Icons.check, size: 18),
-              style: IconButton.styleFrom(backgroundColor: HayPetSemantic.success(context).withValues(alpha: 0.12)),
+              style: IconButton.styleFrom(
+                  backgroundColor:
+                      HayPetSemantic.success(context).withValues(alpha: 0.12)),
               visualDensity: VisualDensity.compact,
             ),
             const SizedBox(width: 8),
@@ -506,8 +992,12 @@ class _TagsSectionState extends State<_TagsSection> {
   final _inputController = TextEditingController();
 
   static const _colors = [
-    Color(0xFFFF8C42), Color(0xFF10B981), Color(0xFF3B82F6),
-    Color(0xFF8B5CF6), Color(0xFFF59E0B), Color(0xFFEC4899),
+    Color(0xFFFF8C42),
+    Color(0xFF10B981),
+    Color(0xFF3B82F6),
+    Color(0xFF8B5CF6),
+    Color(0xFFF59E0B),
+    Color(0xFFEC4899),
   ];
 
   @override
@@ -534,7 +1024,14 @@ class _TagsSectionState extends State<_TagsSection> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('标签', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            Text(
+              '标签',
+              style: TextStyle(
+                color: HayPetText.primary(context),
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
             const SizedBox(height: HayPetSpacing.md),
             Wrap(
               spacing: 8,
@@ -543,8 +1040,12 @@ class _TagsSectionState extends State<_TagsSection> {
                 for (var i = 0; i < _tags.length; i++)
                   Chip(
                     label: Text(_tags[i]),
-                    backgroundColor: _colors[i % _colors.length].withValues(alpha: 0.12),
-                    labelStyle: TextStyle(color: _colors[i % _colors.length], fontWeight: FontWeight.w600, fontSize: 12),
+                    backgroundColor:
+                        _colors[i % _colors.length].withValues(alpha: 0.12),
+                    labelStyle: TextStyle(
+                        color: _colors[i % _colors.length],
+                        fontWeight: FontWeight.w600,
+                        fontSize: 12),
                     deleteIcon: const Icon(Icons.close, size: 14),
                     onDeleted: () => setState(() => _tags.removeAt(i)),
                     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -560,16 +1061,31 @@ class _TagsSectionState extends State<_TagsSection> {
                       decoration: InputDecoration(
                         hintText: '新标签',
                         isDense: true,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 6),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
-                      style: const TextStyle(fontSize: 12),
+                      style: TextStyle(
+                        color: HayPetText.primary(context),
+                        fontSize: 12,
+                      ),
                     ),
                   )
                 else
                   ActionChip(
-                    avatar: const Icon(Icons.add, size: 14),
+                    avatar: Icon(
+                      Icons.add,
+                      size: 14,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
                     label: const Text('添加'),
+                    labelStyle: TextStyle(
+                      color: Theme.of(context).colorScheme.primary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                    backgroundColor:
+                        Theme.of(context).colorScheme.primaryContainer,
                     onPressed: () => setState(() => _showInput = true),
                     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
@@ -624,7 +1140,9 @@ class _HealthSectionState extends State<_HealthSection> {
         children: [
           SizedBox(
             width: 72,
-            child: Text(label, style: TextStyle(fontSize: 12, color: HayPetText.secondary(context))),
+            child: Text(label,
+                style: TextStyle(
+                    fontSize: 12, color: HayPetText.secondary(context))),
           ),
           Expanded(
             child: _editingField == field
@@ -632,29 +1150,46 @@ class _HealthSectionState extends State<_HealthSection> {
                     children: [
                       Expanded(
                         child: TextField(
-                          controller: TextEditingController(text: _editValue?.toString() ?? ''),
+                          controller: TextEditingController(
+                              text: _editValue?.toString() ?? ''),
                           onChanged: (v) => setState(() => _editValue = v),
                           autofocus: true,
                           decoration: InputDecoration(
                             isDense: true,
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                            contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 8),
+                            border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8)),
                           ),
                         ),
                       ),
                       IconButton(
-                        onPressed: () => setState(() { _editingField = null; _editValue = null; }),
+                        onPressed: () => setState(() {
+                          _editingField = null;
+                          _editValue = null;
+                        }),
                         icon: const Icon(Icons.check, size: 18),
                         visualDensity: VisualDensity.compact,
                       ),
                     ],
                   )
                 : InkWell(
-                    onTap: () => setState(() { _editingField = field; _editValue = value; }),
+                    onTap: () => setState(() {
+                      _editingField = field;
+                      _editValue = value;
+                    }),
                     child: Row(
                       children: [
-                        Expanded(child: Text(value)),
-                        Icon(Icons.edit_outlined, size: 14, color: HayPetText.tertiary(context)),
+                        Expanded(
+                          child: Text(
+                            value,
+                            style: TextStyle(
+                              color: HayPetText.primary(context),
+                            ),
+                          ),
+                        ),
+                        Icon(Icons.edit_outlined,
+                            size: 14, color: HayPetText.tertiary(context)),
                       ],
                     ),
                   ),
@@ -681,7 +1216,13 @@ class _EmptyPets extends StatelessWidget {
           children: [
             const Icon(Icons.pets, size: 64, color: HayPetColors.primary),
             const SizedBox(height: HayPetSpacing.md),
-            const Text('还没有宠物档案', style: TextStyle(fontSize: 18)),
+            Text(
+              '还没有宠物档案',
+              style: TextStyle(
+                color: HayPetText.primary(context),
+                fontSize: 18,
+              ),
+            ),
             const SizedBox(height: HayPetSpacing.md),
             ElevatedButton.icon(
               onPressed: onCreate,
@@ -726,7 +1267,8 @@ class _PetFormSheetState extends ConsumerState<_PetFormSheet> {
     _speciesController = TextEditingController(text: pet?.species ?? '');
     _colorController = TextEditingController(text: pet?.color ?? '');
     _birthDateController = TextEditingController(text: pet?.birthDate ?? '');
-    _contractDateController = TextEditingController(text: pet?.contractDate ?? '');
+    _contractDateController =
+        TextEditingController(text: pet?.contractDate ?? '');
     _bandNumberController = TextEditingController(text: pet?.bandNumber ?? '');
     _birthplaceController = TextEditingController(text: pet?.birthplace ?? '');
     _breederController = TextEditingController(text: pet?.breeder ?? '');
@@ -760,9 +1302,15 @@ class _PetFormSheetState extends ConsumerState<_PetFormSheet> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(widget.pet == null ? '添加宠物' : '编辑档案',
-                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                style: TextStyle(
+                  color: HayPetText.primary(context),
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                )),
             const SizedBox(height: 16),
-            TextField(controller: _nameController, decoration: const InputDecoration(labelText: '名字')),
+            TextField(
+                controller: _nameController,
+                decoration: const InputDecoration(labelText: '名字')),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               initialValue: _type,
@@ -777,9 +1325,13 @@ class _PetFormSheetState extends ConsumerState<_PetFormSheet> {
               onChanged: (v) => setState(() => _type = v ?? 'parrot'),
             ),
             const SizedBox(height: 12),
-            TextField(controller: _speciesController, decoration: const InputDecoration(labelText: '品种')),
+            TextField(
+                controller: _speciesController,
+                decoration: const InputDecoration(labelText: '品种')),
             const SizedBox(height: 12),
-            TextField(controller: _colorController, decoration: const InputDecoration(labelText: '颜色')),
+            TextField(
+                controller: _colorController,
+                decoration: const InputDecoration(labelText: '颜色')),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               initialValue: _gender,
@@ -792,17 +1344,31 @@ class _PetFormSheetState extends ConsumerState<_PetFormSheet> {
               onChanged: (v) => setState(() => _gender = v ?? 'unknown'),
             ),
             const SizedBox(height: 12),
-            TextField(controller: _birthDateController, decoration: const InputDecoration(labelText: '生日 YYYY-MM-DD')),
+            TextField(
+                controller: _birthDateController,
+                decoration: const InputDecoration(labelText: '生日 YYYY-MM-DD')),
             const SizedBox(height: 12),
-            TextField(controller: _contractDateController, decoration: const InputDecoration(labelText: '开始饲养 YYYY-MM-DD')),
+            TextField(
+                controller: _contractDateController,
+                decoration:
+                    const InputDecoration(labelText: '开始饲养 YYYY-MM-DD')),
             const SizedBox(height: 12),
-            TextField(controller: _bandNumberController, decoration: const InputDecoration(labelText: '脚环号')),
+            TextField(
+                controller: _bandNumberController,
+                decoration: const InputDecoration(labelText: '脚环号')),
             const SizedBox(height: 12),
-            TextField(controller: _birthplaceController, decoration: const InputDecoration(labelText: '出生地')),
+            TextField(
+                controller: _birthplaceController,
+                decoration: const InputDecoration(labelText: '出生地')),
             const SizedBox(height: 12),
-            TextField(controller: _breederController, decoration: const InputDecoration(labelText: '繁育人')),
+            TextField(
+                controller: _breederController,
+                decoration: const InputDecoration(labelText: '繁育人')),
             const SizedBox(height: 12),
-            TextField(controller: _notesController, maxLines: 3, decoration: const InputDecoration(labelText: '备注')),
+            TextField(
+                controller: _notesController,
+                maxLines: 3,
+                decoration: const InputDecoration(labelText: '备注')),
             const SizedBox(height: 16),
             Row(
               children: [
@@ -841,6 +1407,8 @@ class _PetFormSheetState extends ConsumerState<_PetFormSheet> {
       bandNumber: _emptyToNull(_bandNumberController.text),
       birthplace: _emptyToNull(_birthplaceController.text),
       breeder: _emptyToNull(_breederController.text),
+      avatarUrl: widget.pet?.avatarUrl,
+      coverUrl: widget.pet?.coverUrl,
       notes: _emptyToNull(_notesController.text),
     );
     final notifier = ref.read(petStateProvider.notifier);
@@ -848,6 +1416,7 @@ class _PetFormSheetState extends ConsumerState<_PetFormSheet> {
       await notifier.addPet(draft);
     } else {
       await notifier.updatePet(widget.pet!.id, draft);
+      await _logProfileChanges(ref, widget.pet!, draft);
     }
     if (mounted) Navigator.of(context).pop();
   }
@@ -875,18 +1444,171 @@ String _descriptionForPet(Pet pet) {
 
 String _typeLabel(String type) {
   return switch (type) {
-    'parrot' => '鹦鹉', 'cat' => '猫', 'dog' => '狗', 'bird' => '鸟',
-    'fish' => '鱼', 'rabbit' => '兔', 'hamster' => '仓鼠', _ => '其他',
+    'parrot' => '鹦鹉',
+    'cat' => '猫',
+    'dog' => '狗',
+    'bird' => '鸟',
+    'fish' => '鱼',
+    'rabbit' => '兔',
+    'hamster' => '仓鼠',
+    _ => '其他',
   };
 }
 
 String _genderLabel(String gender) {
   return switch (gender) {
-    'male' => '男孩', 'female' => '女孩', _ => '未知',
+    'male' => '男孩',
+    'female' => '女孩',
+    _ => '未知',
   };
 }
 
 String? _emptyToNull(String v) => v.trim().isEmpty ? null : v.trim();
+
+dynamic _profileFieldValue(Pet pet, String field) {
+  return switch (field) {
+    'name' => pet.name,
+    'type' => pet.type,
+    'species' => pet.species,
+    'color' => pet.color,
+    'gender' => pet.gender,
+    'birthDate' => pet.birthDate,
+    'contractDate' => pet.contractDate,
+    'bandNumber' => pet.bandNumber,
+    'birthplace' => pet.birthplace,
+    'breeder' => pet.breeder,
+    'avatarUrl' => pet.avatarUrl,
+    'coverUrl' => pet.coverUrl,
+    'notes' => pet.notes,
+    _ => null,
+  };
+}
+
+dynamic _draftFieldValue(PetDraft draft, String field) {
+  return switch (field) {
+    'name' => draft.name,
+    'type' => draft.type,
+    'species' => draft.species,
+    'color' => draft.color,
+    'gender' => draft.gender,
+    'birthDate' => draft.birthDate,
+    'contractDate' => draft.contractDate,
+    'bandNumber' => draft.bandNumber,
+    'birthplace' => draft.birthplace,
+    'breeder' => draft.breeder,
+    'avatarUrl' => draft.avatarUrl,
+    'coverUrl' => draft.coverUrl,
+    'notes' => draft.notes,
+    _ => null,
+  };
+}
+
+String _profileFieldLabel(String field) {
+  return switch (field) {
+    'name' => '名字',
+    'type' => '类型',
+    'species' => '品种',
+    'color' => '颜色',
+    'gender' => '性别',
+    'birthDate' => '生日',
+    'contractDate' => '开始饲养',
+    'bandNumber' => '脚环号',
+    'birthplace' => '出生地',
+    'breeder' => '繁育人',
+    'avatarUrl' => '头像',
+    'coverUrl' => '封面',
+    'notes' => '备注',
+    _ => field,
+  };
+}
+
+String _auditValue(String field, dynamic value) {
+  final text = value?.toString().trim() ?? '';
+  if (field == 'avatarUrl' || field == 'coverUrl') {
+    return text.isEmpty ? '未设置' : '已设置';
+  }
+  if (text.isEmpty) return '空';
+  return switch (field) {
+    'type' => _typeLabel(text),
+    'gender' => _genderLabel(text),
+    _ => text,
+  };
+}
+
+bool _auditEqual(dynamic oldValue, dynamic newValue) {
+  return (oldValue?.toString().trim() ?? '') ==
+      (newValue?.toString().trim() ?? '');
+}
+
+Future<void> _logProfileChange(
+  WidgetRef ref, {
+  required String field,
+  required dynamic oldValue,
+  required dynamic newValue,
+}) async {
+  if (_auditEqual(oldValue, newValue)) return;
+  final label = _profileFieldLabel(field);
+  try {
+    await ref.read(eventStateProvider.notifier).addRecord(
+          EventDraft(
+            recordType: 'profile_change',
+            description: '更新$label',
+            date: DateTime.now().toIso8601String(),
+            notes:
+                '$label: ${_auditValue(field, oldValue)} → ${_auditValue(field, newValue)}',
+            eventCategory: 'system',
+          ),
+        );
+  } catch (_) {
+    // 审计日志失败不应阻断档案保存。
+  }
+}
+
+Future<void> _logProfileChanges(
+  WidgetRef ref,
+  Pet oldPet,
+  PetDraft draft,
+) async {
+  const fields = [
+    'name',
+    'type',
+    'species',
+    'color',
+    'gender',
+    'birthDate',
+    'contractDate',
+    'bandNumber',
+    'birthplace',
+    'breeder',
+    'avatarUrl',
+    'coverUrl',
+    'notes',
+  ];
+  final changes = <String>[];
+  for (final field in fields) {
+    final oldValue = _profileFieldValue(oldPet, field);
+    final newValue = _draftFieldValue(draft, field);
+    if (_auditEqual(oldValue, newValue)) continue;
+    final label = _profileFieldLabel(field);
+    changes.add(
+      '$label: ${_auditValue(field, oldValue)} → ${_auditValue(field, newValue)}',
+    );
+  }
+  if (changes.isEmpty) return;
+  try {
+    await ref.read(eventStateProvider.notifier).addRecord(
+          EventDraft(
+            recordType: 'profile_change',
+            description: changes.length == 1 ? '更新档案' : '批量更新档案',
+            date: DateTime.now().toIso8601String(),
+            notes: changes.join('\n'),
+            eventCategory: 'system',
+          ),
+        );
+  } catch (_) {
+    // 审计日志失败不应阻断档案保存。
+  }
+}
 
 String _ageLabel(String? dateText) {
   if (dateText == null || dateText.isEmpty) return '未知';
@@ -894,7 +1616,11 @@ String _ageLabel(String? dateText) {
   if (date == null) return dateText;
   final now = DateTime.now();
   final m = (now.year - date.year) * 12 + now.month - date.month;
-  if (m >= 12) { final y = m ~/ 12; final rem = m % 12; return rem > 0 ? '$y年$rem个月' : '$y年'; }
+  if (m >= 12) {
+    final y = m ~/ 12;
+    final rem = m % 12;
+    return rem > 0 ? '$y年$rem个月' : '$y年';
+  }
   if (m > 0) return '$m个月';
   final d = now.difference(date).inDays;
   return d > 0 ? '$d天' : '今天';

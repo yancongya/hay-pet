@@ -37,6 +37,7 @@ async function logSettingChange(field: string, oldValue: any, newValue: any) {
       record_type: 'settings_change',
       description: t('settings.event.changedSetting', { field }),
       notes: `${field}: ${oldValue} → ${newValue}`,
+      event_category: 'system',
     })
   } catch {
     // 静默失败，不影响设置操作

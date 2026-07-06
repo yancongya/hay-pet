@@ -9,7 +9,8 @@ import '../../theme/tokens.dart';
 import '../details_screen.dart';
 import '../insights/insights_placeholder.dart';
 import '../pet_profile/pet_profile_screen.dart';
-import '../photos/photos_placeholder.dart';
+import '../photos/photos_screen.dart';
+import '../settings/settings_screen.dart';
 import '../../widgets/shell_header.dart';
 import '../../widgets/dashboard_page.dart';
 import '../../widgets/hay_pet_bottom_bar.dart';
@@ -122,7 +123,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ),
       DetailsScreen(onAddWeight: _openWeightComposer),
       const InsightsPlaceholder(),
-      const PhotosPlaceholder(),
+      const PhotosScreen(),
     ];
 
     return Scaffold(
@@ -138,7 +139,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               onPetTap: _openPetPicker,
               onReportTap: () => _showComingSoon(l10n.reportComingSoon),
               onAiTap: () => _showComingSoon(l10n.aiComingSoon),
-              onSettingsTap: () => _showComingSoon(l10n.settingsComingSoon),
+              onSettingsTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const SettingsScreen(),
+                  ),
+                );
+              },
             ),
             Expanded(
               child: IndexedStack(

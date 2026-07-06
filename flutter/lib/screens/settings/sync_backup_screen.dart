@@ -1,0 +1,775 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../providers/data_mode_provider.dart';
+import '../../providers/sync_backup_provider.dart';
+import '../../theme/tokens.dart';
+import 'data_management_screen.dart';
+import 'settings_subpage_widgets.dart';
+
+class SyncBackupScreen extends ConsumerWidget {
+  const SyncBackupScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final dataMode = ref.watch(dataModeProvider);
+    final sync = ref.watch(syncBackupProvider);
+    final canUseRemote = dataMode.isReal || dataMode.isDemo;
+
+    return SettingsSubpageScaffold(
+      title: '同步与备份',
+      subtitle: '离线文件包、备份同步和账号云同步',
+      children: [
+        SummaryCard(
+          icon: dataMode.isReal
+              ? Icons.cloud_done_outlined
+              : dataMode.isDemo
+                  ? Icons.science_outlined
+                  : Icons.person_outline,
+          title: '当前数据模式',
+          value: dataMode.displayLabel,
+          subtitle: dataMode.description,
+        ),
+        const SizedBox(height: 12),
+        _SyncModeSelector(selected: sync.serviceMode),
+        const SizedBox(height: 12),
+        _SyncModeSection(
+          mode: sync.serviceMode,
+          dataMode: dataMode,
+          sync: sync,
+          canUseRemote: canUseRemote,
+        ),
+        const SizedBox(height: 12),
+        if (sync.error != null) ...[
+          const SizedBox(height: 12),
+          _ErrorPanel(message: sync.error!),
+        ],
+      ],
+    );
+  }
+}
+
+class _SyncModeSelector extends ConsumerWidget {
+  const _SyncModeSelector({required this.selected});
+
+  final SyncServiceMode selected;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return SegmentedButton<SyncServiceMode>(
+      showSelectedIcon: false,
+      segments: const [
+        ButtonSegment(
+          value: SyncServiceMode.local,
+          icon: Icon(Icons.phone_android_outlined, size: 18),
+          label: Text('离线'),
+        ),
+        ButtonSegment(
+          value: SyncServiceMode.backup,
+          icon: Icon(Icons.backup_outlined, size: 18),
+          label: Text('备份'),
+        ),
+        ButtonSegment(
+          value: SyncServiceMode.cloud,
+          icon: Icon(Icons.cloud_sync_outlined, size: 18),
+          label: Text('云同步'),
+        ),
+      ],
+      selected: {selected},
+      onSelectionChanged: (values) {
+        ref.read(syncBackupProvider.notifier).setServiceMode(values.first);
+      },
+    );
+  }
+}
+
+class _SyncModeSection extends ConsumerWidget {
+  const _SyncModeSection({
+    required this.mode,
+    required this.dataMode,
+    required this.sync,
+    required this.canUseRemote,
+  });
+
+  final SyncServiceMode mode;
+  final DataModeInfo dataMode;
+  final SyncBackupState sync;
+  final bool canUseRemote;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return switch (mode) {
+      SyncServiceMode.local => SettingsSection(
+          children: [
+            SettingsInfoTile(
+              icon: Icons.inventory_2_outlined,
+              title: '离线本地文件包',
+              subtitle: '导出完整 JSON；有媒体引用时导出 ZIP 包',
+              trailing: Icon(
+                Icons.chevron_right,
+                color: HayPetText.tertiary(context),
+              ),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const DataManagementScreen()),
+              ),
+            ),
+            const SettingsDivider(),
+            const SettingsInfoTile(
+              icon: Icons.check_circle_outline,
+              title: '当前可用',
+              subtitle: '不依赖登录和后端服务，适合手动迁移或备份',
+              trailing: _ModeTag(label: '离线'),
+            ),
+          ],
+        ),
+      SyncServiceMode.backup => _BackupServiceSection(sync: sync),
+      SyncServiceMode.cloud => SettingsSection(
+          children: [
+            SettingsInfoTile(
+              icon: Icons.sync_outlined,
+              title: '自动同步',
+              subtitle: dataMode.isReal
+                  ? '保存自动同步意图；变更捕获接入后自动触发'
+                  : dataMode.isDemo
+                      ? '演示模式保存开关并模拟同步状态'
+                      : '本地模式不连接云同步',
+              trailing: Switch.adaptive(
+                value: sync.autoSync,
+                onChanged: canUseRemote
+                    ? ref.read(syncBackupProvider.notifier).setAutoSync
+                    : null,
+              ),
+              onTap: canUseRemote
+                  ? () => ref
+                      .read(syncBackupProvider.notifier)
+                      .setAutoSync(!sync.autoSync)
+                  : null,
+            ),
+            const SettingsDivider(),
+            SettingsInfoTile(
+              icon: Icons.cloud_sync_outlined,
+              title: '手动同步',
+              subtitle: dataMode.isVisitor
+                  ? '本地模式不连接云同步'
+                  : _syncSubtitle(sync, demo: dataMode.isDemo),
+              trailing: sync.syncing
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const _ModeTag(label: '拉取'),
+              onTap: canUseRemote && !sync.syncing
+                  ? () => _runManualSync(context, ref)
+                  : null,
+            ),
+          ],
+        ),
+    };
+  }
+}
+
+class _BackupServiceSection extends ConsumerWidget {
+  const _BackupServiceSection({required this.sync});
+
+  final SyncBackupState sync;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final selectedConfigured =
+        sync.backupConfig.isConfigured(sync.backupServiceMode);
+    return Column(
+      children: [
+        SettingsSection(
+          children: [
+            _BackupServiceTile(
+              mode: BackupServiceMode.webdav,
+              icon: Icons.folder_shared_outlined,
+              title: 'WebDAV',
+              subtitle: sync.backupConfig.summary(BackupServiceMode.webdav),
+              selected: sync.backupServiceMode == BackupServiceMode.webdav,
+              configured: sync.backupConfig.webdavConfigured,
+              onTap: () => _handleBackupServiceTap(
+                context,
+                ref,
+                BackupServiceMode.webdav,
+                sync.backupConfig,
+              ),
+              onConfigure: () => _showWebDavConfigDialog(
+                context,
+                ref,
+                sync.backupConfig,
+              ),
+            ),
+            const SettingsDivider(),
+            _BackupServiceTile(
+              mode: BackupServiceMode.s3,
+              icon: Icons.storage_outlined,
+              title: 'S3',
+              subtitle: sync.backupConfig.summary(BackupServiceMode.s3),
+              selected: sync.backupServiceMode == BackupServiceMode.s3,
+              configured: sync.backupConfig.s3Configured,
+              onTap: () => _handleBackupServiceTap(
+                context,
+                ref,
+                BackupServiceMode.s3,
+                sync.backupConfig,
+              ),
+              onConfigure: () => _showS3ConfigDialog(
+                context,
+                ref,
+                sync.backupConfig,
+              ),
+            ),
+            const SettingsDivider(),
+            _BackupServiceTile(
+              mode: BackupServiceMode.supabase,
+              icon: Icons.cloud_outlined,
+              title: 'Supabase',
+              subtitle: sync.backupConfig.summary(BackupServiceMode.supabase),
+              selected: sync.backupServiceMode == BackupServiceMode.supabase,
+              configured: sync.backupConfig.supabaseConfigured,
+              onTap: () => _handleBackupServiceTap(
+                context,
+                ref,
+                BackupServiceMode.supabase,
+                sync.backupConfig,
+              ),
+              onConfigure: () => _showSupabaseConfigDialog(
+                context,
+                ref,
+                sync.backupConfig,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        SettingsSection(
+          children: [
+            SettingsInfoTile(
+              icon: selectedConfigured
+                  ? Icons.check_circle_outline
+                  : Icons.info_outline,
+              title: '当前备份方式',
+              subtitle: selectedConfigured
+                  ? '${_backupServiceTitle(sync.backupServiceMode)} 已配置，可作为备份同步目标'
+                  : '先配置 ${_backupServiceTitle(sync.backupServiceMode)} 后再启用备份同步',
+              trailing: _ModeTag(label: selectedConfigured ? '已配置' : '未配置'),
+              onTap: () => _openBackupConfigForMode(
+                context,
+                ref,
+                sync.backupServiceMode,
+                sync.backupConfig,
+              ),
+            ),
+            const SettingsDivider(),
+            SettingsInfoTile(
+              icon: Icons.wifi_find_outlined,
+              title: '测试连接',
+              subtitle: selectedConfigured
+                  ? '按当前 ${_backupServiceTitle(sync.backupServiceMode)} 配置访问远端服务'
+                  : '配置完整后可进行连接测试',
+              trailing: sync.testingBackup
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const _ModeTag(label: '测试'),
+              onTap: selectedConfigured && !sync.testingBackup
+                  ? () => _testBackupConnection(context, ref)
+                  : null,
+            ),
+            const SettingsDivider(),
+            SettingsInfoTile(
+              icon: Icons.cloud_upload_outlined,
+              title: sync.uploadingBackup ? '正在上传备份' : '上传当前备份',
+              subtitle: selectedConfigured
+                  ? _backupUploadSubtitle(sync)
+                  : '配置完整后可上传当前 JSON/ZIP 快照',
+              trailing: sync.uploadingBackup
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const _ModeTag(label: '上传'),
+              onTap: selectedConfigured && !sync.uploadingBackup
+                  ? () => _uploadBackupSnapshot(context, ref)
+                  : null,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _BackupServiceTile extends StatelessWidget {
+  const _BackupServiceTile({
+    required this.mode,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.selected,
+    required this.configured,
+    required this.onTap,
+    required this.onConfigure,
+  });
+
+  final BackupServiceMode mode;
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool selected;
+  final bool configured;
+  final VoidCallback onTap;
+  final VoidCallback onConfigure;
+
+  @override
+  Widget build(BuildContext context) {
+    return SettingsInfoTile(
+      icon: icon,
+      title: title,
+      subtitle: subtitle,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _ModeTag(
+              label: selected
+                  ? '当前'
+                  : configured
+                      ? '已配置'
+                      : '配置'),
+          const SizedBox(width: 8),
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            tooltip: '配置 $title',
+            icon: Icon(
+              Icons.settings_outlined,
+              size: 18,
+              color: HayPetText.tertiary(context),
+            ),
+            onPressed: onConfigure,
+          ),
+        ],
+      ),
+      onTap: onTap,
+    );
+  }
+}
+
+Future<void> _handleBackupServiceTap(
+  BuildContext context,
+  WidgetRef ref,
+  BackupServiceMode mode,
+  BackupServiceConfig config,
+) async {
+  if (!config.isConfigured(mode)) {
+    await _openBackupConfigForMode(context, ref, mode, config);
+    return;
+  }
+  await ref.read(syncBackupProvider.notifier).setBackupServiceMode(mode);
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text('已切换到 ${_backupServiceTitle(mode)}')),
+  );
+}
+
+Future<void> _openBackupConfigForMode(
+  BuildContext context,
+  WidgetRef ref,
+  BackupServiceMode mode,
+  BackupServiceConfig config,
+) {
+  return switch (mode) {
+    BackupServiceMode.webdav => _showWebDavConfigDialog(context, ref, config),
+    BackupServiceMode.s3 => _showS3ConfigDialog(context, ref, config),
+    BackupServiceMode.supabase =>
+      _showSupabaseConfigDialog(context, ref, config),
+  };
+}
+
+Future<void> _showWebDavConfigDialog(
+  BuildContext context,
+  WidgetRef ref,
+  BackupServiceConfig config,
+) async {
+  final url = TextEditingController(text: config.webdavUrl);
+  final username = TextEditingController(text: config.webdavUsername);
+  final password = TextEditingController(text: config.webdavPassword);
+  final remotePath = TextEditingController(text: config.webdavRemotePath);
+  try {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('配置 WebDAV'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: url,
+                decoration: const InputDecoration(
+                  labelText: '服务器地址',
+                  hintText: 'https://dav.example.com/remote.php/dav/files/me',
+                ),
+                keyboardType: TextInputType.url,
+              ),
+              TextField(
+                controller: username,
+                decoration: const InputDecoration(labelText: '用户名'),
+              ),
+              TextField(
+                controller: password,
+                decoration: const InputDecoration(labelText: '密码'),
+                obscureText: true,
+              ),
+              TextField(
+                controller: remotePath,
+                decoration: const InputDecoration(
+                  labelText: '远端路径',
+                  hintText: '/HayPet',
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              if (url.text.trim().isEmpty ||
+                  username.text.trim().isEmpty ||
+                  password.text.trim().isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('请填写服务器地址、用户名和密码')),
+                );
+                return;
+              }
+              await ref.read(syncBackupProvider.notifier).saveWebDavConfig(
+                    url: url.text,
+                    username: username.text,
+                    password: password.text,
+                    remotePath: remotePath.text,
+                  );
+              if (!dialogContext.mounted) return;
+              Navigator.of(dialogContext).pop();
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('WebDAV 配置已保存')),
+              );
+            },
+            child: const Text('保存'),
+          ),
+        ],
+      ),
+    );
+  } finally {
+    url.dispose();
+    username.dispose();
+    password.dispose();
+    remotePath.dispose();
+  }
+}
+
+Future<void> _showS3ConfigDialog(
+  BuildContext context,
+  WidgetRef ref,
+  BackupServiceConfig config,
+) async {
+  final endpoint = TextEditingController(text: config.s3Endpoint);
+  final region = TextEditingController(text: config.s3Region);
+  final bucket = TextEditingController(text: config.s3Bucket);
+  final accessKey = TextEditingController(text: config.s3AccessKey);
+  final secretKey = TextEditingController(text: config.s3SecretKey);
+  try {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('配置 S3'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: endpoint,
+                decoration: const InputDecoration(
+                  labelText: 'Endpoint',
+                  hintText: 'https://s3.amazonaws.com',
+                ),
+                keyboardType: TextInputType.url,
+              ),
+              TextField(
+                controller: region,
+                decoration: const InputDecoration(
+                  labelText: 'Region',
+                  hintText: 'auto / us-east-1',
+                ),
+              ),
+              TextField(
+                controller: bucket,
+                decoration: const InputDecoration(labelText: 'Bucket'),
+              ),
+              TextField(
+                controller: accessKey,
+                decoration: const InputDecoration(labelText: 'Access Key'),
+              ),
+              TextField(
+                controller: secretKey,
+                decoration: const InputDecoration(labelText: 'Secret Key'),
+                obscureText: true,
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              if (endpoint.text.trim().isEmpty ||
+                  bucket.text.trim().isEmpty ||
+                  accessKey.text.trim().isEmpty ||
+                  secretKey.text.trim().isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('请填写 Endpoint、Bucket 和访问密钥'),
+                  ),
+                );
+                return;
+              }
+              await ref.read(syncBackupProvider.notifier).saveS3Config(
+                    endpoint: endpoint.text,
+                    region: region.text,
+                    bucket: bucket.text,
+                    accessKey: accessKey.text,
+                    secretKey: secretKey.text,
+                  );
+              if (!dialogContext.mounted) return;
+              Navigator.of(dialogContext).pop();
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('S3 配置已保存')),
+              );
+            },
+            child: const Text('保存'),
+          ),
+        ],
+      ),
+    );
+  } finally {
+    endpoint.dispose();
+    region.dispose();
+    bucket.dispose();
+    accessKey.dispose();
+    secretKey.dispose();
+  }
+}
+
+Future<void> _showSupabaseConfigDialog(
+  BuildContext context,
+  WidgetRef ref,
+  BackupServiceConfig config,
+) async {
+  final url = TextEditingController(text: config.supabaseUrl);
+  final anonKey = TextEditingController(text: config.supabaseAnonKey);
+  final bucket = TextEditingController(text: config.supabaseBucket);
+  try {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('配置 Supabase'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: url,
+                decoration: const InputDecoration(
+                  labelText: 'Project URL',
+                  hintText: 'https://xxxx.supabase.co',
+                ),
+                keyboardType: TextInputType.url,
+              ),
+              TextField(
+                controller: anonKey,
+                decoration: const InputDecoration(labelText: 'Anon Key'),
+                obscureText: true,
+              ),
+              TextField(
+                controller: bucket,
+                decoration: const InputDecoration(
+                  labelText: 'Bucket',
+                  hintText: 'haypet-backups',
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              if (url.text.trim().isEmpty ||
+                  anonKey.text.trim().isEmpty ||
+                  bucket.text.trim().isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('请填写 Project URL、Anon Key 和 Bucket'),
+                  ),
+                );
+                return;
+              }
+              await ref.read(syncBackupProvider.notifier).saveSupabaseConfig(
+                    url: url.text,
+                    anonKey: anonKey.text,
+                    bucket: bucket.text,
+                  );
+              if (!dialogContext.mounted) return;
+              Navigator.of(dialogContext).pop();
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Supabase 配置已保存')),
+              );
+            },
+            child: const Text('保存'),
+          ),
+        ],
+      ),
+    );
+  } finally {
+    url.dispose();
+    anonKey.dispose();
+    bucket.dispose();
+  }
+}
+
+Future<void> _runManualSync(BuildContext context, WidgetRef ref) async {
+  final ok = await ref.read(syncBackupProvider.notifier).pullChanges();
+  if (!context.mounted) return;
+  final state = ref.read(syncBackupProvider);
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(
+        ok ? '同步完成，拉取 ${state.lastPulledChanges ?? 0} 条变更' : '同步失败',
+      ),
+    ),
+  );
+}
+
+Future<void> _testBackupConnection(BuildContext context, WidgetRef ref) async {
+  final ok = await ref.read(syncBackupProvider.notifier).testBackupConnection();
+  if (!context.mounted) return;
+  final state = ref.read(syncBackupProvider);
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(ok ? '连接测试成功' : state.error ?? '连接测试失败'),
+    ),
+  );
+}
+
+Future<void> _uploadBackupSnapshot(BuildContext context, WidgetRef ref) async {
+  final ok = await ref.read(syncBackupProvider.notifier).uploadBackupSnapshot();
+  if (!context.mounted) return;
+  final state = ref.read(syncBackupProvider);
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(
+        ok
+            ? '已上传 ${state.lastBackupFileName ?? '备份文件'}'
+            : state.error ?? '上传失败',
+      ),
+    ),
+  );
+}
+
+String _syncSubtitle(SyncBackupState sync, {required bool demo}) {
+  if (sync.syncing) return demo ? '正在模拟拉取变更' : '正在从后端拉取变更';
+  if (sync.lastSyncAt == null) {
+    return demo ? '演示云同步，可模拟拉取流程' : '可手动拉取后端增量变更';
+  }
+  final count = sync.lastPulledChanges ?? 0;
+  final suffix = sync.lastSyncHasMore ? '，还有更多变更' : '';
+  return '${_formatTime(sync.lastSyncAt)} · 拉取 $count 条$suffix';
+}
+
+String _backupUploadSubtitle(SyncBackupState sync) {
+  if (sync.lastBackupAt == null) {
+    return '生成当前 Hay!Pet JSON/ZIP 快照并上传到远端';
+  }
+  return '${_formatTime(sync.lastBackupAt)} · ${sync.lastBackupFileName ?? '备份文件'}';
+}
+
+String _backupServiceTitle(BackupServiceMode mode) {
+  return switch (mode) {
+    BackupServiceMode.webdav => 'WebDAV',
+    BackupServiceMode.s3 => 'S3',
+    BackupServiceMode.supabase => 'Supabase',
+  };
+}
+
+class _ErrorPanel extends StatelessWidget {
+  const _ErrorPanel({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: HayPetSemantic.error(context).withValues(alpha: 0.08),
+        borderRadius: HayPetRadius.lgAll,
+        border: Border.all(
+          color: HayPetSemantic.error(context).withValues(alpha: 0.24),
+        ),
+      ),
+      child: Text(
+        message,
+        style: TextStyle(
+          color: HayPetSemantic.error(context),
+          fontSize: 12,
+        ),
+      ),
+    );
+  }
+}
+
+class _ModeTag extends StatelessWidget {
+  const _ModeTag({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.primaryContainer,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: Theme.of(context).colorScheme.primary,
+          fontSize: 11,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+  }
+}
+
+String _formatTime(DateTime? time) {
+  if (time == null) return '时间未知';
+  return '${time.year}-${time.month.toString().padLeft(2, '0')}-${time.day.toString().padLeft(2, '0')} ${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+}

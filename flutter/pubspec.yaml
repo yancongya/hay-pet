@@ -28,6 +28,8 @@ dependencies:
   sqlite3_flutter_libs: ^0.5.40
   path: ^1.9.1
   path_provider: ^2.1.5
+  archive: ^3.6.1
+  file_picker: ^8.1.7
   
   # 图表
   fl_chart: ^0.65.0
@@ -42,6 +44,7 @@ dependencies:
   intl: ^0.20.2
   
   # JSON 序列化
+  crypto: ^3.0.3
   json_annotation: ^4.8.0
   
   # 图片

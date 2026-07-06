@@ -16,6 +16,26 @@ class HayPetSpacing {
       EdgeInsets.symmetric(horizontal: lg, vertical: sm);
 }
 
+class HayPetTabLayout {
+  static const double horizontal = HayPetSpacing.lg;
+  static const double top = HayPetSpacing.md;
+  static const double bottom = 96;
+
+  static const EdgeInsets scrollPadding = EdgeInsets.fromLTRB(
+    horizontal,
+    top,
+    horizontal,
+    bottom,
+  );
+
+  static const EdgeInsets topPanelPadding = EdgeInsets.fromLTRB(
+    horizontal,
+    top,
+    horizontal,
+    0,
+  );
+}
+
 /// 圆角 Token
 class HayPetRadius {
   static const double sm = 8;
@@ -161,17 +181,11 @@ class HayPetText {
 /// 语义化 Border Token
 class HayPetBorder {
   static Color divider(BuildContext context) =>
-      _isDark(context)
-          ? const Color(0xFF3A3530)
-          : HayPetColors.border;
+      _isDark(context) ? const Color(0xFF3A3530) : HayPetColors.border;
 
   static Color card(BuildContext context) =>
-      _isDark(context)
-          ? const Color(0xFF3A3530)
-          : HayPetColors.border;
+      _isDark(context) ? const Color(0xFF3A3530) : HayPetColors.border;
 
   static Color input(BuildContext context) =>
-      _isDark(context)
-          ? const Color(0xFF4A4540)
-          : const Color(0xFFD8CCC0);
+      _isDark(context) ? const Color(0xFF4A4540) : const Color(0xFFD8CCC0);
 }

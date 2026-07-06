@@ -6,13 +6,16 @@ import '../providers/expense_providers.dart';
 import '../providers/data_mode_provider.dart';
 import '../providers/pet_providers.dart';
 import '../providers/record_form_provider.dart';
+import '../providers/settings_providers.dart';
 import '../providers/unified_records_provider.dart';
 import '../providers/weight_providers.dart';
 import '../models/record_type.dart';
 import '../theme/theme.dart';
+import '../theme/tokens.dart';
 import '../utils/record_projection.dart';
 import '../widgets/auth/demo_mode_button.dart';
 import '../widgets/common/app_empty.dart';
+import '../widgets/common/section_card.dart';
 import '../widgets/record/pending_tasks_card.dart';
 import '../widgets/record/record_form_dialog.dart';
 
@@ -37,7 +40,6 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
   _DetailsViewMode _viewMode = _DetailsViewMode.list;
   DateTime _focusDate = DateTime.now();
   bool _showSearch = false;
-  bool _showSystemLogs = false;
   bool _didAutoAlignFocus = false;
   bool _viewportSyncScheduled = false;
   String? _activePetId;
@@ -64,6 +66,8 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
     final petState = ref.watch(petStateProvider);
     final eventState = ref.watch(eventStateProvider);
     final dataMode = ref.watch(dataModeProvider);
+    final showSystemLogs =
+        ref.watch(settingsProvider.select((state) => state.showSystemLogs));
     final pet = petState.activePet;
 
     if (petState.loading && petState.pets.isEmpty) {
@@ -121,52 +125,56 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: _FilterPanel(
-              selectedFilter: _selectedFilter,
-              scope: _scope,
-              viewMode: _viewMode,
-              focusDate: _focusDate,
-              showSearch: _showSearch,
-              showSystemLogs: _showSystemLogs,
-              onFilterChanged: (filter) {
-                setState(() => _selectedFilter = filter);
-              },
-              onScopeChanged: (scope) {
-                setState(() {
-                  _scope = scope;
-                  _didAutoAlignFocus = true;
-                });
-                if (_viewMode == _DetailsViewMode.list) {
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (mounted) _scrollToFocusedPeriod();
+            padding: HayPetTabLayout.topPanelPadding,
+            child: SectionCard(
+              margin: EdgeInsets.zero,
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+              child: _FilterPanel(
+                selectedFilter: _selectedFilter,
+                scope: _scope,
+                viewMode: _viewMode,
+                focusDate: _focusDate,
+                showSearch: _showSearch,
+                showSystemLogs: showSystemLogs,
+                onFilterChanged: (filter) {
+                  setState(() => _selectedFilter = filter);
+                },
+                onScopeChanged: (scope) {
+                  setState(() {
+                    _scope = scope;
+                    _didAutoAlignFocus = true;
                   });
-                }
-              },
-              onViewModeChanged: (mode) {
-                setState(() {
-                  _viewMode = mode;
-                  if (mode == _DetailsViewMode.calendar &&
-                      _scope != _TimeScope.month) {
-                    _scope = _TimeScope.month;
+                  if (_viewMode == _DetailsViewMode.list) {
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (mounted) _scrollToFocusedPeriod();
+                    });
                   }
-                });
-              },
-              onPrevious:
-                  _scope == _TimeScope.all ? null : () => _shiftScope(-1),
-              onNext: _scope == _TimeScope.all ? null : () => _shiftScope(1),
-              onSearchToggle: () {
-                setState(() {
-                  _showSearch = !_showSearch;
-                  if (!_showSearch) {
-                    _searchQuery = '';
-                    _searchController.clear();
-                  }
-                });
-              },
-              onSystemLogsToggle: () {
-                setState(() => _showSystemLogs = !_showSystemLogs);
-              },
+                },
+                onViewModeChanged: (mode) {
+                  setState(() {
+                    _viewMode = mode;
+                    if (mode == _DetailsViewMode.calendar &&
+                        _scope != _TimeScope.month) {
+                      _scope = _TimeScope.month;
+                    }
+                  });
+                },
+                onPrevious:
+                    _scope == _TimeScope.all ? null : () => _shiftScope(-1),
+                onNext: _scope == _TimeScope.all ? null : () => _shiftScope(1),
+                onSearchToggle: () {
+                  setState(() {
+                    _showSearch = !_showSearch;
+                    if (!_showSearch) {
+                      _searchQuery = '';
+                      _searchController.clear();
+                    }
+                  });
+                },
+                onSystemLogsToggle: () => ref
+                    .read(settingsProvider.notifier)
+                    .setShowSystemLogs(!showSystemLogs),
+              ),
             ),
           ),
           if (_showSearch) ...[
@@ -193,7 +201,12 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
               child: ListView(
                 controller: _scrollController,
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+                padding: const EdgeInsets.fromLTRB(
+                  HayPetTabLayout.horizontal,
+                  0,
+                  HayPetTabLayout.horizontal,
+                  HayPetTabLayout.bottom,
+                ),
                 children: [
                   if (hasPendingTasks) const PendingTasksCard(),
                   if (hasPendingTasks) const SizedBox(height: 8),
@@ -331,7 +344,7 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
       return false;
     }
 
-    if (!_showSystemLogs && record.isSystemLog) {
+    if (!ref.read(settingsProvider).showSystemLogs && record.isSystemLog) {
       return false;
     }
 
@@ -576,44 +589,47 @@ class _FilterPanel extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
-        Row(
-          children: [
-            _ScopePill(
-              label: '月',
-              active: scope == _TimeScope.month,
-              onTap: () => onScopeChanged(_TimeScope.month),
-            ),
-            const SizedBox(width: 6),
-            _ScopePill(
-              label: '季',
-              active: scope == _TimeScope.quarter,
-              onTap: () => onScopeChanged(_TimeScope.quarter),
-            ),
-            const SizedBox(width: 6),
-            _ScopePill(
-              label: '年',
-              active: scope == _TimeScope.year,
-              onTap: () => onScopeChanged(_TimeScope.year),
-            ),
-            const SizedBox(width: 6),
-            _ScopePill(
-              label: '全部',
-              active: scope == _TimeScope.all,
-              onTap: () => onScopeChanged(_TimeScope.all),
-            ),
-            const Spacer(),
-            _StepperButton(
-              icon: Icons.chevron_left,
-              onTap: onPrevious,
-            ),
-            const SizedBox(width: 6),
-            _ScopeLabel(label: _scopeLabel(scope, focusDate)),
-            const SizedBox(width: 6),
-            _StepperButton(
-              icon: Icons.chevron_right,
-              onTap: onNext,
-            ),
-          ],
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              _ScopePill(
+                label: '月',
+                active: scope == _TimeScope.month,
+                onTap: () => onScopeChanged(_TimeScope.month),
+              ),
+              const SizedBox(width: 6),
+              _ScopePill(
+                label: '季',
+                active: scope == _TimeScope.quarter,
+                onTap: () => onScopeChanged(_TimeScope.quarter),
+              ),
+              const SizedBox(width: 6),
+              _ScopePill(
+                label: '年',
+                active: scope == _TimeScope.year,
+                onTap: () => onScopeChanged(_TimeScope.year),
+              ),
+              const SizedBox(width: 6),
+              _ScopePill(
+                label: '全部',
+                active: scope == _TimeScope.all,
+                onTap: () => onScopeChanged(_TimeScope.all),
+              ),
+              const SizedBox(width: 12),
+              _StepperButton(
+                icon: Icons.chevron_left,
+                onTap: onPrevious,
+              ),
+              const SizedBox(width: 6),
+              _ScopeLabel(label: _scopeLabel(scope, focusDate)),
+              const SizedBox(width: 6),
+              _StepperButton(
+                icon: Icons.chevron_right,
+                onTap: onNext,
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 10),
         SizedBox(

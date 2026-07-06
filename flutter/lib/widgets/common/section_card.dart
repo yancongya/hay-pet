@@ -22,6 +22,7 @@ class SectionCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: HayPetSurface.card(context),
         borderRadius: BorderRadius.circular(HayPetRadius.md),
+        border: Border.all(color: HayPetBorder.card(context)),
         boxShadow: isDark ? null : HayPetShadows.card,
       ),
       child: Padding(
