@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../providers/data_mode_provider.dart';
 import '../../providers/sync_backup_provider.dart';
+import '../../services/sync_realtime_service.dart';
 import '../../theme/tokens.dart';
 import 'data_management_screen.dart';
 import 'settings_subpage_widgets.dart';
+import 'sync_detail_screen.dart';
 
 class SyncBackupScreen extends ConsumerWidget {
   const SyncBackupScreen({super.key});
@@ -129,7 +131,7 @@ class _SyncModeSection extends ConsumerWidget {
               icon: Icons.sync_outlined,
               title: '自动同步',
               subtitle: dataMode.isReal
-                  ? '保存自动同步意图；变更捕获接入后自动触发'
+                  ? '保存自动同步意图；本地变更捕获接入后自动 push/pull'
                   : dataMode.isDemo
                       ? '演示模式保存开关并模拟同步状态'
                       : '本地模式不连接云同步',
@@ -152,16 +154,60 @@ class _SyncModeSection extends ConsumerWidget {
               subtitle: dataMode.isVisitor
                   ? '本地模式不连接云同步'
                   : _syncSubtitle(sync, demo: dataMode.isDemo),
-              trailing: sync.syncing
+              trailing: sync.syncing || sync.pushing
                   ? const SizedBox(
                       width: 18,
                       height: 18,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const _ModeTag(label: '拉取'),
-              onTap: canUseRemote && !sync.syncing
+                  : const _ModeTag(label: '同步'),
+              onTap: canUseRemote && !sync.syncing && !sync.pushing
                   ? () => _runManualSync(context, ref)
                   : null,
+            ),
+            const SettingsDivider(),
+            SettingsInfoTile(
+              icon: Icons.sensors_outlined,
+              title: '实时同步',
+              subtitle: _realtimeSubtitle(sync),
+              trailing: _ModeTag(label: _realtimeLabel(sync)),
+              onTap: dataMode.isReal
+                  ? ref.read(syncBackupProvider.notifier).configureRealtime
+                  : null,
+            ),
+            const SettingsDivider(),
+            SettingsInfoTile(
+              icon: Icons.list_alt_outlined,
+              title: '同步详情',
+              subtitle: '查看 pending queue、最近结果和实时连接',
+              trailing: Icon(
+                Icons.chevron_right,
+                color: HayPetText.tertiary(context),
+              ),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const SyncDetailScreen()),
+              ),
+            ),
+            const SettingsDivider(),
+            SettingsInfoTile(
+              icon: Icons.pending_actions_outlined,
+              title: '本地待同步',
+              subtitle: '下一阶段会接入宠物、记录、相册和设置的本地变更队列',
+              trailing: _ModeTag(label: '${sync.pendingLocalChanges} 条'),
+            ),
+            const SettingsDivider(),
+            SettingsInfoTile(
+              icon: Icons.cloud_upload_outlined,
+              title: '最近上传',
+              subtitle: _pushSubtitle(sync),
+              trailing: const _ModeTag(label: 'push'),
+            ),
+            const SettingsDivider(),
+            SettingsInfoTile(
+              icon: Icons.cloud_download_outlined,
+              title: '最近应用',
+              subtitle: _applySubtitle(sync, dataMode: dataMode),
+              trailing: const _ModeTag(label: 'pull'),
             ),
           ],
         ),
@@ -654,13 +700,15 @@ Future<void> _showSupabaseConfigDialog(
 }
 
 Future<void> _runManualSync(BuildContext context, WidgetRef ref) async {
-  final ok = await ref.read(syncBackupProvider.notifier).pullChanges();
+  final ok = await ref.read(syncBackupProvider.notifier).syncNow();
   if (!context.mounted) return;
   final state = ref.read(syncBackupProvider);
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(
       content: Text(
-        ok ? '同步完成，拉取 ${state.lastPulledChanges ?? 0} 条变更' : '同步失败',
+        ok
+            ? '同步完成：上传 ${state.lastPushAccepted ?? 0} 条，拉取 ${state.lastPulledChanges ?? 0} 条'
+            : '同步失败',
       ),
     ),
   );
@@ -693,13 +741,54 @@ Future<void> _uploadBackupSnapshot(BuildContext context, WidgetRef ref) async {
 }
 
 String _syncSubtitle(SyncBackupState sync, {required bool demo}) {
+  if (sync.pushing) return demo ? '正在模拟上传变更' : '正在上传本地变更';
   if (sync.syncing) return demo ? '正在模拟拉取变更' : '正在从后端拉取变更';
   if (sync.lastSyncAt == null) {
-    return demo ? '演示云同步，可模拟拉取流程' : '可手动拉取后端增量变更';
+    return demo ? '演示云同步，可模拟 push/pull 流程' : '可手动执行 push + pull 增量同步';
   }
   final count = sync.lastPulledChanges ?? 0;
   final suffix = sync.lastSyncHasMore ? '，还有更多变更' : '';
   return '${_formatTime(sync.lastSyncAt)} · 拉取 $count 条$suffix';
+}
+
+String _pushSubtitle(SyncBackupState sync) {
+  if (sync.lastPushAt == null) {
+    return '尚未上传本地变更';
+  }
+  return '${_formatTime(sync.lastPushAt)} · 接受 ${sync.lastPushAccepted ?? 0} · 拒绝 ${sync.lastPushRejected ?? 0} · 跳过 ${sync.lastPushSkipped ?? 0}';
+}
+
+String _applySubtitle(SyncBackupState sync, {required DataModeInfo dataMode}) {
+  if (sync.lastSyncAt == null) {
+    return dataMode.isReal ? '尚未拉取并应用远端变更' : '演示/访客模式不写入本地缓存';
+  }
+  final applied = sync.lastAppliedChanges ?? 0;
+  final skipped = sync.lastApplySkipped ?? 0;
+  return '${_formatTime(sync.lastSyncAt)} · 应用 $applied · 跳过 $skipped';
+}
+
+String _realtimeSubtitle(SyncBackupState sync) {
+  final last = sync.realtime.lastEventAt;
+  final suffix = last == null ? '' : ' · 最近事件 ${_formatTime(last)}';
+  final reconnect = sync.realtime.reconnectAttempts > 0
+      ? ' · 重连 ${sync.realtime.reconnectAttempts} 次'
+      : '';
+  if (sync.realtime.error != null) return sync.realtime.error!;
+  return switch (sync.realtime.status) {
+    SyncRealtimeStatus.connected => '已准备接收远端变更$suffix$reconnect',
+    SyncRealtimeStatus.connecting => '正在连接实时通道$reconnect',
+    SyncRealtimeStatus.error => '实时通道连接失败$suffix$reconnect',
+    SyncRealtimeStatus.disconnected => '开启自动同步后连接实时通道',
+  };
+}
+
+String _realtimeLabel(SyncBackupState sync) {
+  return switch (sync.realtime.status) {
+    SyncRealtimeStatus.connected => '在线',
+    SyncRealtimeStatus.connecting => '连接中',
+    SyncRealtimeStatus.error => '错误',
+    SyncRealtimeStatus.disconnected => '离线',
+  };
 }
 
 String _backupUploadSubtitle(SyncBackupState sync) {

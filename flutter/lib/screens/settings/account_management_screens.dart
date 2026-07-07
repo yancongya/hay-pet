@@ -23,7 +23,7 @@ class DeviceManagementScreen extends ConsumerWidget {
           title: '连接设备',
           value: dataMode.isReal ? '${state.total} 台' : '未连接',
           subtitle: dataMode.isReal
-              ? '${state.onlineCount} 台在线 · 最近 30 天活跃'
+              ? '${state.onlineCount} 台在线 · ${state.viewMode.label}'
               : '访客/演示模式不连接设备服务',
         ),
         const SizedBox(height: 12),
@@ -38,27 +38,7 @@ class DeviceManagementScreen extends ConsumerWidget {
             ],
           )
         else ...[
-          SettingsSection(
-            children: [
-              SettingsInfoTile(
-                icon: Icons.refresh_outlined,
-                title: '刷新设备列表',
-                subtitle: state.loading ? '正在加载' : '从 /devices 读取最新设备',
-                trailing: state.loading
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Icon(
-                        Icons.refresh,
-                        color: HayPetText.tertiary(context),
-                        size: 18,
-                      ),
-                onTap: ref.read(deviceManagementProvider.notifier).refresh,
-              ),
-            ],
-          ),
+          _DeviceControlsSection(state: state),
           if (state.error != null) ...[
             const SizedBox(height: 12),
             _ErrorPanel(message: state.error!),
@@ -155,6 +135,110 @@ class MemberManagementScreen extends ConsumerWidget {
   }
 }
 
+class _DeviceControlsSection extends ConsumerWidget {
+  const _DeviceControlsSection({required this.state});
+
+  final DeviceManagementState state;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return SettingsSection(
+      children: [
+        SettingsInfoTile(
+          icon: Icons.verified_user_outlined,
+          title: '当前设备',
+          subtitle: state.currentDeviceId == null
+              ? '刷新后会注册当前 Flutter/Web 预览设备'
+              : 'ID ${_formatDeviceId(state.currentDeviceId!)}',
+          trailing: _StatusPill(
+            label: state.lastHeartbeatAt == null
+                ? '未心跳'
+                : '已心跳 ${_formatTime(state.lastHeartbeatAt)}',
+            active: state.lastHeartbeatAt != null,
+          ),
+        ),
+        const SettingsDivider(),
+        SettingsInfoTile(
+          icon: Icons.favorite_border,
+          title: '发送 heartbeat',
+          subtitle: state.heartbeating
+              ? '正在更新当前设备在线状态'
+              : 'POST /devices/{device_id}/heartbeat',
+          trailing: state.heartbeating
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Icon(
+                  Icons.chevron_right,
+                  color: HayPetText.tertiary(context),
+                ),
+          onTap: state.heartbeating
+              ? null
+              : () async {
+                  final messenger = ScaffoldMessenger.of(context);
+                  final ok = await ref
+                      .read(deviceManagementProvider.notifier)
+                      .heartbeatCurrentDevice();
+                  messenger.showSnackBar(
+                    SnackBar(
+                        content: Text(ok ? 'heartbeat 已发送' : 'heartbeat 失败')),
+                  );
+                },
+        ),
+        const SettingsDivider(),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          child: SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<DeviceViewMode>(
+              segments: const [
+                ButtonSegment(
+                  value: DeviceViewMode.deduped,
+                  icon: Icon(Icons.devices_other_outlined),
+                  label: Text('去重'),
+                ),
+                ButtonSegment(
+                  value: DeviceViewMode.sessions,
+                  icon: Icon(Icons.history_outlined),
+                  label: Text('会话'),
+                ),
+              ],
+              selected: {state.viewMode},
+              onSelectionChanged: state.loading
+                  ? null
+                  : (selection) {
+                      ref
+                          .read(deviceManagementProvider.notifier)
+                          .setViewMode(selection.first);
+                    },
+            ),
+          ),
+        ),
+        const SettingsDivider(),
+        SettingsInfoTile(
+          icon: Icons.refresh_outlined,
+          title: '刷新设备列表',
+          subtitle: state.loading ? '正在加载' : '从 /devices 读取最新设备',
+          trailing: state.loading
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Icon(
+                  Icons.refresh,
+                  color: HayPetText.tertiary(context),
+                  size: 18,
+                ),
+          onTap: ref.read(deviceManagementProvider.notifier).refresh,
+        ),
+      ],
+    );
+  }
+}
+
 class _DeviceListSection extends ConsumerWidget {
   const _DeviceListSection({required this.state});
 
@@ -187,7 +271,10 @@ class _DeviceListSection extends ConsumerWidget {
     return SettingsSection(
       children: [
         for (var i = 0; i < state.devices.length; i++) ...[
-          _DeviceTile(device: state.devices[i]),
+          _DeviceTile(
+            device: state.devices[i],
+            isCurrent: state.devices[i].id == state.currentDeviceId,
+          ),
           if (i != state.devices.length - 1) const SettingsDivider(),
         ],
       ],
@@ -196,9 +283,10 @@ class _DeviceListSection extends ConsumerWidget {
 }
 
 class _DeviceTile extends ConsumerWidget {
-  const _DeviceTile({required this.device});
+  const _DeviceTile({required this.device, required this.isCurrent});
 
   final ManagedDevice device;
+  final bool isCurrent;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -212,11 +300,15 @@ class _DeviceTile extends ConsumerWidget {
 
     return SettingsInfoTile(
       icon: _deviceIcon(device.platform),
-      title: device.name,
+      title: isCurrent ? '${device.name}（当前）' : device.name,
       subtitle: meta.isEmpty ? _platformLabel(device.platform) : meta,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (isCurrent) ...[
+            const _StatusPill(label: '本机', active: true),
+            const SizedBox(width: 8),
+          ],
           _StatusPill(
             label: device.isOnline ? '在线' : '离线',
             active: device.isOnline,
@@ -644,6 +736,11 @@ String _platformLabel(String platform) {
   if (value == 'android') return 'Android';
   if (value == 'web') return 'Web';
   return platform;
+}
+
+String _formatDeviceId(String id) {
+  if (id.length <= 12) return id;
+  return '${id.substring(0, 8)}…${id.substring(id.length - 4)}';
 }
 
 String _formatTime(DateTime? time) {

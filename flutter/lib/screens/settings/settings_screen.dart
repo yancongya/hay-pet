@@ -8,7 +8,10 @@ import '../../theme/tokens.dart';
 import '../../utils/weight_units.dart';
 import '../pet_profile/pet_profile_screen.dart';
 import 'account_management_screens.dart';
+import 'ai_settings_screen.dart';
 import 'data_management_screen.dart';
+import 'developer_settings_screen.dart';
+import 'log_center_screen.dart';
 import 'sync_backup_screen.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -82,8 +85,11 @@ class SettingsScreen extends ConsumerWidget {
                       _OptionTile(
                         icon: Icons.auto_awesome_outlined,
                         title: 'AI 设置',
-                        subtitle: '服务商、模型和识别策略后续接入',
-                        onTap: () => _showTodo(context, 'AI 设置后续接入'),
+                        subtitle: '服务商、模型和识别策略',
+                        onTap: () => _push(
+                          context,
+                          const AISettingsScreen(),
+                        ),
                       ),
                     ],
                   ),
@@ -105,8 +111,21 @@ class SettingsScreen extends ConsumerWidget {
                       _OptionTile(
                         icon: Icons.key_outlined,
                         title: '开发者设置',
-                        subtitle: 'PAT 和调用日志后续接入',
-                        onTap: () => _showTodo(context, '开发者设置后续接入'),
+                        subtitle: 'PAT、MCP 调用日志和外部客户端接入',
+                        onTap: () => _push(
+                          context,
+                          const DeveloperSettingsScreen(),
+                        ),
+                      ),
+                      const _SettingsDivider(),
+                      _OptionTile(
+                        icon: Icons.history_outlined,
+                        title: '日志中心',
+                        subtitle: '系统审计、同步状态和 AI/MCP 调用日志',
+                        onTap: () => _push(
+                          context,
+                          const LogCenterScreen(),
+                        ),
                       ),
                       const _SettingsDivider(),
                       _OptionTile(

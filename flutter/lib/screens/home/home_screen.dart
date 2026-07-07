@@ -6,6 +6,7 @@ import '../../providers/pet_providers.dart';
 import '../../providers/record_form_provider.dart';
 import '../../models/record_type.dart';
 import '../../theme/tokens.dart';
+import '../ai/ai_chat_screen.dart';
 import '../details_screen.dart';
 import '../insights/insights_placeholder.dart';
 import '../pet_profile/pet_profile_screen.dart';
@@ -138,7 +139,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               pet: activePet,
               onPetTap: _openPetPicker,
               onReportTap: () => _showComingSoon(l10n.reportComingSoon),
-              onAiTap: () => _showComingSoon(l10n.aiComingSoon),
+              onAiTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const AIChatScreen()),
+                );
+              },
               onSettingsTap: () {
                 Navigator.of(context).push(
                   MaterialPageRoute(

@@ -51,13 +51,21 @@ class WSConnectionManager:
         if not self._connections[user_id]:
             del self._connections[user_id]
     
-    async def broadcast_sync_change(self, user_id: str, entity_type: str, entity_id: str, action: str):
+    async def broadcast_sync_change(
+        self,
+        user_id: str,
+        entity_type: str,
+        entity_id: str,
+        action: str,
+        device_id: Optional[str] = None,
+    ):
         """广播同步变更"""
         message = {
             "type": "sync_change",
             "entity_type": entity_type,
             "entity_id": entity_id,
             "action": action,
+            "device_id": device_id,
             "timestamp": datetime.utcnow().isoformat(),
         }
         await self.send_to_user(user_id, message)

@@ -1,4 +1,6 @@
 import '../models/expense_record.dart';
+import '../services/sync_change_builder.dart';
+import '../services/sync_change_store.dart';
 import 'drift_expense_repository.dart';
 import 'expense_repository.dart';
 
@@ -7,13 +9,16 @@ class SyncingExpenseRepository implements ExpenseRepository {
     required DriftExpenseRepository local,
     required ExpenseRepository remote,
     required Future<bool> Function() hasRemoteSession,
+    SyncChangeStore changeStore = const SyncChangeStore(),
   })  : _local = local,
         _remote = remote,
-        _hasRemoteSession = hasRemoteSession;
+        _hasRemoteSession = hasRemoteSession,
+        _changeStore = changeStore;
 
   final DriftExpenseRepository _local;
   final ExpenseRepository _remote;
   final Future<bool> Function() _hasRemoteSession;
+  final SyncChangeStore _changeStore;
 
   @override
   Future<List<ExpenseRecord>> listExpenses(String petId) async {
@@ -50,7 +55,11 @@ class SyncingExpenseRepository implements ExpenseRepository {
         await _local.upsertExpense(remoteRecord);
         return remoteRecord;
       } catch (_) {
-        return _local.createExpense(petId, draft);
+        final localRecord = await _local.createExpense(petId, draft);
+        await _changeStore.enqueue(
+          expenseSyncChange(record: localRecord, action: 'create'),
+        );
+        return localRecord;
       }
     }
     return _local.createExpense(petId, draft);
@@ -68,7 +77,11 @@ class SyncingExpenseRepository implements ExpenseRepository {
         await _local.upsertExpense(remoteRecord);
         return remoteRecord;
       } catch (_) {
-        return _local.updateExpense(petId, id, draft);
+        final localRecord = await _local.updateExpense(petId, id, draft);
+        await _changeStore.enqueue(
+          expenseSyncChange(record: localRecord, action: 'update'),
+        );
+        return localRecord;
       }
     }
     return _local.updateExpense(petId, id, draft);
@@ -81,6 +94,9 @@ class SyncingExpenseRepository implements ExpenseRepository {
         await _remote.deleteExpense(petId, id);
       } catch (_) {
         await _local.deleteExpense(petId, id);
+        await _changeStore.enqueue(
+          tombstoneSyncChange(entityType: 'expense', entityId: id),
+        );
         return;
       }
     }

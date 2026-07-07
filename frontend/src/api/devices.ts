@@ -41,7 +41,7 @@ export const devicesApi = {
   /**
    * 撤销设备
    */
-  revoke(deviceId: string): Promise<void> {
-    return client.delete(`/devices/${deviceId}`)
+  revoke(deviceId: string): Promise<{ status: string; device_id: string }> {
+    return client.post(`/devices/${deviceId}/revoke`)
   },
 }

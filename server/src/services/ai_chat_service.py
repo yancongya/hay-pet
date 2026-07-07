@@ -544,7 +544,42 @@ class MockAIChatService:
         last_message = messages[-1]["content"].lower()
 
         # Simulate tool calls based on user input
-        if "体重" in last_message or "weight" in last_message:
+        if "健康" in last_message or "health" in last_message:
+            pets_result = self._execute_tool("list_pets", {})
+            pets = json.loads(pets_result)
+            if pets:
+                pet_id = pets[0]["id"]
+                pet_result = self._execute_tool("get_pet", {"pet_id": pet_id})
+                pet = json.loads(pet_result)
+                weights_result = self._execute_tool(
+                    "list_weights", {"pet_id": pet_id, "limit": 5}
+                )
+                weights = json.loads(weights_result)
+                events_result = self._execute_tool(
+                    "list_events", {"pet_id": pet_id, "limit": 5}
+                )
+                events = json.loads(events_result)
+                stats_result = self._execute_tool("get_pet_stats", {"pet_id": pet_id})
+                stats = json.loads(stats_result)
+                latest_weight = weights[0] if weights else None
+                recent_events = "、".join(
+                    [e.get("description", "") for e in events[:3] if e.get("description")]
+                )
+                content = (
+                    f"这是 {pet.get('name', pets[0]['name'])} 的健康总结：\n\n"
+                    f"- 档案基准：{pet.get('species') or pet.get('type') or '未设置品种'}，"
+                    f"性别 {pet.get('gender') or '未设置'}，生日 {pet.get('birth_date') or '未设置'}。\n"
+                    f"- 最新体重：{latest_weight['weight']}{latest_weight.get('unit', '')}"
+                    f"（{latest_weight['date'][:10]}）。\n"
+                    f"- 近期事件：{recent_events or '暂无事件记录'}。\n"
+                    f"- 记录完整度：体重 {stats.get('weight_records', 0)} 条，"
+                    f"事件 {stats.get('event_records', 0)} 条，照片 {stats.get('photos', 0)} 张。\n\n"
+                    "建议继续保持体重、体检/疫苗/驱虫事件和异常状态备注的连续记录。"
+                )
+            else:
+                content = "你还没有添加宠物哦，先去添加一只宠物吧！"
+
+        elif "体重" in last_message or "weight" in last_message:
             pets_result = self._execute_tool("list_pets", {})
             pets = json.loads(pets_result)
             if pets:

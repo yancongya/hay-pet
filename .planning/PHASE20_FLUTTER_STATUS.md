@@ -13,7 +13,7 @@ Updated: 2026-07-06
 
 Phase 20.3 Weight + home shell alignment is complete for the current Flutter slice.
 Phase 20.3.1 Details tab restoration is complete for the current Flutter slice.
-Current focus: deepen Flutter mobile parity after the shell-level tabs have been normalized. Details, Insights, Photos, and Settings now use BeeCount-style mobile hierarchy while preserving Hay!Pet Web semantics; the next active slice is real data write/import/sync depth.
+Current focus: deepen Flutter mobile parity after the shell-level tabs have been normalized. Details, Insights, Photos, and Settings now use BeeCount-style mobile hierarchy while preserving Hay!Pet Web semantics; the next active slice is Settings real functionality and account cloud sync parity.
 
 Completed:
 
@@ -46,6 +46,13 @@ Completed:
 - Device Management and Member Management are Settings second-level pages, matching Hay!Pet Web routes. Device Management reads `/devices` and can revoke devices; Member Management reads `/auth/members` and supports create, role toggle, enable toggle, and delete.
 - Sync & Backup now presents three aligned paths: local JSON/ZIP file package, BeeCount-style backup sync targets, and account cloud sync. Backup Sync exposes WebDAV, S3, and Supabase configuration cards instead of treating backend backup runs as the main backup tab. The three backup targets support executable connection tests and current JSON/ZIP snapshot upload. Account cloud sync calls `/sync/pull` and reports pulled change count; it no longer nests device/member account administration.
 - Demo preview mode now simulates sync and backup actions, matching Web demo behavior; visitor mode remains explicitly local-only.
+- Account cloud sync parity is now promoted from backlog to active planning:
+  - login account mode must register the current Flutter device through `/api/v1/devices`
+  - Flutter must heartbeat with the saved `device_id`
+  - local writes must be tracked before `/api/v1/sync/push`
+  - `/api/v1/sync/pull` results must be applied into repositories, not only counted
+  - `/ws?token=...` must trigger debounced pulls for cross-device realtime refresh
+  - Settings must show current device, realtime connection, pending changes, and last push/pull results
 - Pet Profile now supports Web-aligned avatar and cover editing from the Flutter profile hero: gallery selection, URL entry, clear actions, and media-field preservation across profile edits.
 - Photos tab now has a first mobile parity implementation:
   - `PetPhoto` model, repository contract, API repository, demo/visitor in-memory repository
@@ -107,6 +114,9 @@ Verification:
 Next:
 
 - Upgrade Settings subpages:
+  - Replace AI Settings placeholder with a real Flutter page aligned with Web provider semantics and BeeCount mobile hierarchy.
+  - Add current-device registration and heartbeat to real account mode.
+  - Add BeeCount-style account sync status: current device, websocket state, pending changes, last push/pull, and conflict result summary.
   - Implement record-writing import with conflict policy after JSON/ZIP preflight.
   - Add real media file indexing so storage management can show actual photo/video sizes instead of attachment-reference counts.
   - Add orphan media deletion and clear-data execution after backup/restore is complete.
@@ -124,6 +134,143 @@ Next:
   - `record_type: settings_change` => 设置更新
   - `event_category: system` controls system-log filtering
 - Settings subpage backlog:
+  - AI Settings: provider management, text/vision model testing, capability binding, prompt/strategy settings, backend test proxy decision.
   - Data Management: file save/picker, record-writing import, actual media size index, orphan media deletion, clear-data execution.
-  - Sync & Backup: local change tracking, `/sync/push`, applying pulled changes, restore/download entry after import conflict policy, current device registration/heartbeat.
+  - Sync & Backup: current device registration/heartbeat, local change tracking, `/sync/push`, applying pulled changes, websocket realtime refresh, restore/download entry after import conflict policy.
   - Log Center: system logs, sync errors, AI/MCP call logs.
+
+## Account Cloud Sync Implementation Plan
+
+BeeCount behavior to reproduce:
+
+- User signs in once, then cloud sync can reconcile the same account across devices.
+- The cloud-service page separates snapshot backup targets from realtime account sync.
+- Sync status is visible and refreshable; realtime changes trigger pull/reconcile.
+
+Hay!Pet implementation target:
+
+1. Device identity
+   - Register Flutter real-account sessions with `/api/v1/devices`.
+   - Persist returned `device_id`.
+   - Heartbeat periodically and after foreground/resume.
+2. Change tracking
+   - Capture local mutations for pet, weight, expense, event, photo, settings/system audit.
+   - Store pending changes until server accepts them.
+3. Push/pull engine
+   - Push pending changes to `/api/v1/sync/push`.
+   - Pull changes from `/api/v1/sync/pull` using saved cursor.
+   - Apply remote changes into the active repositories.
+   - Surface accepted/rejected/skipped results in Settings.
+4. Realtime
+   - Connect `/ws?token=...` in real account mode.
+   - Ping heartbeat.
+   - On `sync_change`, debounce and run pull.
+5. Settings UI
+   - Keep BeeCount-style mobile grouping.
+   - Show current device, websocket connection, pending local changes, last push, last pull, and conflict count.
+   - Keep WebDAV/S3/Supabase as snapshot backup targets, separate from account cloud sync.
+
+Subagent execution:
+
+- Explorer phase is required before coding because sync spans Flutter repositories, backend routers, Web parity, and BeeCount reference behavior.
+- BeeCount reference explorer finding:
+  - WebDAV/S3/Supabase/iCloud are snapshot backup/restore paths, not realtime multi-device sync.
+  - BeeCount Cloud is the realtime account sync path and uses a dedicated `SyncEngine`.
+  - Hay!Pet must mirror this separation: WebDAV/S3/Supabase stay under Backup & Restore; Hay!Pet Cloud owns device identity, change tracking, push/pull, websocket refresh, and sync health.
+  - Sync health wording must use pet-domain entities: pets, records, reminders, attachments, profile/settings, pending changes. Do not copy BeeCount ledger/transaction/budget vocabulary.
+- Backend/Web contract explorer finding:
+  - Backend device APIs already exist: `GET /api/v1/devices`, `POST /api/v1/devices`, `POST /api/v1/devices/{id}/heartbeat`, `POST /api/v1/devices/{id}/revoke`, `GET /api/v1/devices/online`.
+  - Backend member APIs already exist under `/api/v1/auth/members`, but there is no admin reset-password endpoint for a target member.
+  - Backend sync router is currently mounted at `/sync/push` and `/sync/pull`, while Web and Flutter expect `/api/v1/sync/push` and `/api/v1/sync/pull`; this contract mismatch must be fixed before realtime sync work is considered usable.
+  - Web device revoke currently calls `DELETE /devices/{id}`, while backend exposes `POST /devices/{id}/revoke`; Web and Flutter should converge on the backend contract or the backend should add a compatible DELETE route.
+  - Web sync page pulls changes and logs them but does not apply changes into stores.
+  - AI settings are Web-local (`localStorage`) and are not used by backend `/api/v1/ai/analyze` or `/api/v1/ai-chat/chat`.
+- Flutter explorer finding:
+  - `visitor -> local`, `demo -> mock`, `real -> remote/API`.
+  - IO real-mode repositories are already local-first wrappers for pet/weight/expense/event, but fallback local writes are not queued for later push.
+  - Photo repository lacks Drift + syncing wrapper.
+  - `SyncBackupProvider` can call pull and custom backup targets, but pull only counts changes and does not apply them.
+  - Required Flutter additions: device registration service, pending-change repository, sync engine, sync entity mapper, sync change applier, realtime sync service, cloud sync provider.
+- Worker tasks should use disjoint write scopes:
+  - AI settings page/provider
+  - device identity/heartbeat and device UI
+  - sync engine/realtime client
+  - backend AI/sync supplemental endpoints if required
+  - integration verification
+
+First implementation batch status:
+
+- Flutter AI Settings: completed first real page/provider slice. The Settings AI row now opens a real AI settings page with provider presets, local provider persistence, text/vision model fields, capability binding, and connection test result states.
+- Flutter Device Identity: completed first device registration/heartbeat slice. Real account mode can register the current Flutter/Web preview device, persist `device_id`, heartbeat, switch deduped/sessions list mode, and mark the current device.
+- Backend/Web Sync Contract: completed first contract fix. Backend now exposes sync under `/api/v1/sync/*` while retaining old `/sync/*`; Web device revoke calls `POST /devices/{id}/revoke`.
+- Verification so far:
+  - Flutter focused analyze passed.
+  - Flutter web debug build passed.
+  - frontend `npm run check` passed.
+  - `git diff --check` passed.
+  - server contract pytest is still blocked in this local environment by existing MCP import/dependency setup; worker verified the same contract with an isolated FastAPI smoke flow.
+
+Second implementation batch:
+
+- Developer Settings: completed first real page/provider slice. Flutter now lists PATs, creates PATs with scopes/expiry, revokes PATs, shows the one-time token, and displays recent MCP call logs/stats in real account mode.
+- Log Center: completed first real page/provider slice. Flutter now shows system audit records, sync status entries, AI/MCP call logs, filters by category, and explains cleanup policy.
+- Sync Engine Foundation: first non-destructive sync-health and queue slice is implemented.
+  - Sync & Backup models manual sync as push + pull.
+  - Added `PendingSyncChange`, `SyncChangeStore`, `SyncEngine`, and sync payload builders.
+  - Pending queue persists in SharedPreferences and survives app restart.
+  - `/api/v1/sync/push` now sends queued changes instead of an empty placeholder.
+  - Accepted/skipped changes are removed from the queue; rejected changes remain with retry/error metadata.
+  - Real-account remote-write fallback paths for pets, weight, expense, and event records enqueue local changes after successful local save.
+  - Photo create/update/delete/favorite/tag changes now enqueue sync changes in real account mode; record attachments remain read-only projections.
+  - Settings changes now enqueue a settings snapshot change in real account mode after local persistence.
+  - Added conditional `SyncPullApplier`: IO builds apply pulled pet/weight/expense/event changes into Drift cache; Web preview safely skips apply while still reporting skipped count.
+  - Added realtime sync state service and Settings UI status row.
+  - Realtime service now uses `web_socket_channel` to connect the backend root `/ws?token=...`, sends periodic ping, listens for `sync_change`, and triggers debounced pull.
+  - Backend sync websocket broadcast now includes source `device_id`.
+  - Flutter realtime service filters same-device `sync_change` events and reconnects with capped exponential backoff.
+  - Added Sync Detail screen for pending queue, push/pull results, realtime status, and manual retry.
+  - Sync & Backup displays pending local changes, last push accepted/rejected/skipped, and last pull count/cursor.
+
+## Next Active Slice: Full Sync Engine
+
+Goal: turn the current sync-health shell into a working multi-device account sync engine without confusing it with WebDAV/S3/Supabase snapshot backup.
+
+## Flutter AI Chat Slice
+
+Status: first functional Flutter AI chat page is implemented.
+
+Completed:
+
+- The top shell AI action now opens a real Flutter `AIChatScreen` instead of a coming-soon snackbar.
+- Added local chat message model and persisted message history in SharedPreferences.
+- Added BeeCount/Web-style quick prompts for health summary, weight trend, expense analysis, check-in reminders, and album summary.
+- Flutter now prefers the existing Web/backend AI contract: `POST /api/v1/ai-chat/chat` with message history and active pet context.
+- Backend `tool_calls` are preserved on assistant messages and rendered as compact tool-call chips.
+- If the backend is unavailable, Flutter falls back to configured OpenAI-compatible text provider settings; if no provider is usable, it generates a local Hay!Pet data summary from current pet, weight, expense, event, and photo state.
+- Added `flutter/test/ai_chat_provider_test.dart` to verify the no-model fallback path still produces a data-based answer.
+
+Remaining for full Web/BeeCount parity:
+
+- Add an expanded tool-call detail view like Web `AiAssistantView.vue` so MCP arguments/results can be inspected.
+- Add streaming response support when `/api/v1/ai-chat/chat/stream` becomes real.
+- Decide whether mobile real-mode AI secrets should stay server-side only; current backend uses environment variables for real mode, while Flutter provider direct call is only a fallback.
+- Add an end-to-end demo/real backend smoke test once the FastAPI MCP dependency issue is resolved in the test environment.
+
+Must become true:
+
+- Local writes for pets, weight records, expense records, event/check-in records, photos, settings, and system audit logs create durable pending changes.
+- Pending changes survive app restart until `/api/v1/sync/push` accepts them.
+- `/api/v1/sync/pull` results are applied into the correct Flutter repositories, not only counted.
+- Pull apply is non-destructive by default and uses backend change metadata plus entity timestamps to avoid overwriting newer local data.
+- `/ws?token=...` connects in real account mode, shows connection state, and triggers debounced pull on remote sync events.
+- Settings Sync & Backup shows current device, websocket state, pending queue count, last push accepted/rejected/skipped, last pull count/cursor, conflict/skipped counts, and clear error messages.
+
+Recommended execution order:
+
+1. ✅ Add a Flutter pending-change store and change model.
+2. 🔄 Wrap pet/weight/expense/event/photo/settings mutations so successful local writes enqueue sync changes. Current coverage: remote-write fallback for pet/weight/expense/event; photo manual changes; settings snapshots.
+3. 🔄 Implement sync payload mappers for pet/weight/expense/event/photo/settings.
+4. ✅ Replace the current empty `/sync/push` body with real queued changes and remove accepted/skipped changes from the queue.
+5. 🔄 Implement pull appliers for pets, weight, expense, event, photos, settings/system audit. Current coverage: IO pet/weight/expense/event Drift cache apply; Web preview reports skipped; photo/settings/system audit still pending.
+6. 🔄 Add websocket realtime client and auto-sync debounce. Current coverage: real `/ws?token=...` transport, ping, `sync_change` debounce pull, Settings status row, reconnect backoff, and self-device event filtering. Remaining: real two-device end-to-end test with backend auth/session fixtures.
+7. Add tests/smoke flows for visitor, demo, and real account modes.

@@ -5,7 +5,8 @@ POST /sync/push - 同步推送
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from datetime import datetime, timedelta
+from sqlalchemy import func
+from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 from pydantic import BaseModel
 from src.database import get_db
@@ -39,11 +40,14 @@ async def sync_push(
     user_id = current_user.id
     now = datetime.utcnow()
     results = []
+    next_change_id = (db.query(func.max(SyncChange.change_id)).scalar() or 0) + 1
     
     for change in request.changes:
         # 解析时间戳
         try:
             updated_at = datetime.fromisoformat(change.updated_at.replace('Z', '+00:00'))
+            if updated_at.tzinfo is not None:
+                updated_at = updated_at.astimezone(timezone.utc).replace(tzinfo=None)
         except ValueError:
             updated_at = now
         
@@ -81,6 +85,7 @@ async def sync_push(
         # 接受变更
         import json
         sync_change = SyncChange(
+            change_id=next_change_id,
             user_id=user_id,
             entity_type=change.entity_type,
             entity_id=change.entity_id,
@@ -89,6 +94,7 @@ async def sync_push(
             device_id=change.device_id,
             updated_at=incoming_updated_at,
         )
+        next_change_id += 1
         db.add(sync_change)
         
         results.append({
@@ -103,6 +109,7 @@ async def sync_push(
             entity_type=change.entity_type,
             entity_id=change.entity_id,
             action=change.action,
+            device_id=change.device_id,
         )
     
     # 更新游标

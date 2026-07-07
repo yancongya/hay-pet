@@ -3,8 +3,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api/client.dart';
 import '../services/cloud_backup_service.dart';
+import '../services/device_registration_service.dart';
+import '../services/sync_change_store.dart';
+import '../services/sync_engine.dart';
+import '../services/sync_pull_applier.dart';
+import '../services/sync_realtime_service.dart';
 import '../utils/backup_export_package.dart';
 import 'data_mode_provider.dart';
+import 'session_providers.dart';
 
 enum SyncServiceMode { local, backup, cloud }
 
@@ -113,6 +119,7 @@ class SyncBackupState {
     this.autoSync = false,
     this.loading = true,
     this.syncing = false,
+    this.pushing = false,
     this.runningBackup = false,
     this.testingBackup = false,
     this.uploadingBackup = false,
@@ -121,8 +128,16 @@ class SyncBackupState {
     this.lastBackupAt,
     this.lastBackupFileName,
     this.lastPulledChanges,
+    this.lastAppliedChanges,
+    this.lastApplySkipped,
     this.lastSyncHasMore = false,
     this.lastSyncCursor,
+    this.pendingLocalChanges = 0,
+    this.lastPushAt,
+    this.lastPushAccepted,
+    this.lastPushRejected,
+    this.lastPushSkipped,
+    this.realtime = const SyncRealtimeState(),
     this.backups = const [],
   });
 
@@ -132,6 +147,7 @@ class SyncBackupState {
   final bool autoSync;
   final bool loading;
   final bool syncing;
+  final bool pushing;
   final bool runningBackup;
   final bool testingBackup;
   final bool uploadingBackup;
@@ -140,8 +156,16 @@ class SyncBackupState {
   final DateTime? lastBackupAt;
   final String? lastBackupFileName;
   final int? lastPulledChanges;
+  final int? lastAppliedChanges;
+  final int? lastApplySkipped;
   final bool lastSyncHasMore;
   final int? lastSyncCursor;
+  final int pendingLocalChanges;
+  final DateTime? lastPushAt;
+  final int? lastPushAccepted;
+  final int? lastPushRejected;
+  final int? lastPushSkipped;
+  final SyncRealtimeState realtime;
   final List<BackupRunSummary> backups;
 
   SyncBackupState copyWith({
@@ -151,6 +175,7 @@ class SyncBackupState {
     bool? autoSync,
     bool? loading,
     bool? syncing,
+    bool? pushing,
     bool? runningBackup,
     bool? testingBackup,
     bool? uploadingBackup,
@@ -159,8 +184,16 @@ class SyncBackupState {
     DateTime? lastBackupAt,
     String? lastBackupFileName,
     int? lastPulledChanges,
+    int? lastAppliedChanges,
+    int? lastApplySkipped,
     bool? lastSyncHasMore,
     int? lastSyncCursor,
+    int? pendingLocalChanges,
+    DateTime? lastPushAt,
+    int? lastPushAccepted,
+    int? lastPushRejected,
+    int? lastPushSkipped,
+    SyncRealtimeState? realtime,
     List<BackupRunSummary>? backups,
   }) {
     return SyncBackupState(
@@ -170,6 +203,7 @@ class SyncBackupState {
       autoSync: autoSync ?? this.autoSync,
       loading: loading ?? this.loading,
       syncing: syncing ?? this.syncing,
+      pushing: pushing ?? this.pushing,
       runningBackup: runningBackup ?? this.runningBackup,
       testingBackup: testingBackup ?? this.testingBackup,
       uploadingBackup: uploadingBackup ?? this.uploadingBackup,
@@ -178,8 +212,16 @@ class SyncBackupState {
       lastBackupAt: lastBackupAt ?? this.lastBackupAt,
       lastBackupFileName: lastBackupFileName ?? this.lastBackupFileName,
       lastPulledChanges: lastPulledChanges ?? this.lastPulledChanges,
+      lastAppliedChanges: lastAppliedChanges ?? this.lastAppliedChanges,
+      lastApplySkipped: lastApplySkipped ?? this.lastApplySkipped,
       lastSyncHasMore: lastSyncHasMore ?? this.lastSyncHasMore,
       lastSyncCursor: lastSyncCursor ?? this.lastSyncCursor,
+      pendingLocalChanges: pendingLocalChanges ?? this.pendingLocalChanges,
+      lastPushAt: lastPushAt ?? this.lastPushAt,
+      lastPushAccepted: lastPushAccepted ?? this.lastPushAccepted,
+      lastPushRejected: lastPushRejected ?? this.lastPushRejected,
+      lastPushSkipped: lastPushSkipped ?? this.lastPushSkipped,
+      realtime: realtime ?? this.realtime,
       backups: backups ?? this.backups,
     );
   }
@@ -192,10 +234,25 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
 
   final Ref _ref;
   final CloudBackupService _cloudBackupService = const CloudBackupService();
+  final SyncChangeStore _syncChangeStore = const SyncChangeStore();
+  final DeviceRegistrationService _deviceRegistrationService =
+      DeviceRegistrationService();
+  late final SyncRealtimeService _realtimeService = SyncRealtimeService(
+    onRemoteChange: () async {
+      await pullChanges();
+    },
+  );
+
+  @override
+  void dispose() {
+    _realtimeService.dispose();
+    super.dispose();
+  }
 
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
     final autoSync = prefs.getBool('auto_sync') ?? false;
+    final pendingLocalChanges = await _syncChangeStore.countPending();
     final mode = _modeFromValue(prefs.getString('sync_service_mode'));
     final backupMode =
         _backupModeFromValue(prefs.getString('backup_service_mode'));
@@ -219,6 +276,7 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
       backupServiceMode: backupMode,
       backupConfig: backupConfig,
       autoSync: autoSync,
+      pendingLocalChanges: pendingLocalChanges,
       loading: true,
     );
     await refreshBackups();
@@ -346,6 +404,26 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('auto_sync', value);
     state = state.copyWith(autoSync: value, error: null);
+    await configureRealtime();
+  }
+
+  Future<void> configureRealtime() async {
+    final dataMode = _ref.read(dataModeProvider);
+    final session = _ref.read(sessionProvider);
+    final deviceId = dataMode.isReal
+        ? await _deviceRegistrationService.ensureRegistered()
+        : null;
+    final realtime = await _realtimeService.connect(
+      enabled: state.autoSync && dataMode.isReal,
+      token: session.token,
+      deviceId: deviceId,
+    );
+    state = state.copyWith(realtime: realtime, error: null);
+  }
+
+  Future<void> simulateRealtimeEvent() async {
+    _realtimeService.notifyRemoteChange();
+    state = state.copyWith(realtime: _realtimeService.state, error: null);
   }
 
   Future<bool> testBackupConnection() async {
@@ -431,10 +509,13 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
       final changes = data is Map<String, dynamic> && data['changes'] is List
           ? data['changes'] as List
           : const [];
+      final applySummary = await const SyncPullApplier().applyChanges(changes);
       state = state.copyWith(
         syncing: false,
         lastSyncAt: DateTime.now(),
         lastPulledChanges: changes.length,
+        lastAppliedChanges: applySummary.applied,
+        lastApplySkipped: applySummary.skipped,
         lastSyncHasMore:
             data is Map<String, dynamic> ? data['has_more'] == true : false,
         lastSyncCursor: data is Map<String, dynamic>
@@ -447,6 +528,55 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
       state = state.copyWith(syncing: false, error: error.toString());
       return false;
     }
+  }
+
+  Future<bool> pushChanges() async {
+    final dataMode = _ref.read(dataModeProvider);
+    if (dataMode.isDemo) {
+      state = state.copyWith(pushing: true, error: null);
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      state = state.copyWith(
+        pushing: false,
+        pendingLocalChanges: 0,
+        lastPushAt: DateTime.now(),
+        lastPushAccepted: 0,
+        lastPushRejected: 0,
+        lastPushSkipped: 0,
+        error: null,
+      );
+      return true;
+    }
+    if (!dataMode.isReal) {
+      state = state.copyWith(error: '当前模式不连接后端同步服务');
+      return false;
+    }
+    state = state.copyWith(pushing: true, error: null);
+    try {
+      final summary = await SyncEngine(
+        apiClient: apiClient,
+        store: _syncChangeStore,
+      ).pushPending();
+      final pendingLocalChanges = await _syncChangeStore.countPending();
+      state = state.copyWith(
+        pushing: false,
+        pendingLocalChanges: pendingLocalChanges,
+        lastPushAt: DateTime.now(),
+        lastPushAccepted: summary.accepted,
+        lastPushRejected: summary.rejected,
+        lastPushSkipped: summary.skipped,
+        error: null,
+      );
+      return true;
+    } catch (error) {
+      state = state.copyWith(pushing: false, error: error.toString());
+      return false;
+    }
+  }
+
+  Future<bool> syncNow() async {
+    final pushed = await pushChanges();
+    if (!pushed) return false;
+    return pullChanges();
   }
 
   Future<void> refreshBackups() async {
@@ -547,7 +677,9 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
 
 final syncBackupProvider =
     StateNotifierProvider<SyncBackupNotifier, SyncBackupState>((ref) {
-  return SyncBackupNotifier(ref);
+  final notifier = SyncBackupNotifier(ref);
+  ref.onDispose(notifier.dispose);
+  return notifier;
 });
 
 SyncServiceMode _modeFromValue(String? value) {

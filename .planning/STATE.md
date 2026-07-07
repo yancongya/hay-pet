@@ -4,7 +4,7 @@
 
 **Phase 20: Flutter 移动端 (对齐 BeeCount)** — 🔄 进行中
 
-下一步: 继续补齐 Flutter 设置/相册的真实数据写入与同步深度，保持四个主 tab 壳层统一。
+下一步: 优先补齐完整账号云同步引擎：当前非破坏性 sync-health 层已开始显示 push/pull 状态，接下来要补 durable pending-change 队列、真实 `/api/v1/sync/push` payload、pull applier、WebSocket 实时刷新，并保持 BeeCount 手机端设置层级与 Hay!Pet Web 功能契约一致。
 
 ### 路线决策
 - **选定路线:** 路线 B — 独立 Flutter 原生 App
@@ -27,6 +27,139 @@
 | 20.7 | 洞察 + 分享 | 🔄 移动端首版已对齐 |
 | 20.8 | 设置 + 同步 | 🔄 设置页核心层级已对齐 |
 | 20.9 | 认证 + 发布 | ⏳ 待执行 |
+
+#### 20.8.1 账号云同步设计决策
+
+目标：对齐 BeeCount “登录账号后可在各设备云同步”的体验，但后端使用 Hay!Pet FastAPI `/api/v1/*` 作为唯一真实数据源。
+
+- BeeCount 参考：
+  - `reference/BeeCount/lib/pages/main/mine_page.dart`
+  - `reference/BeeCount/lib/pages/cloud/cloud_service_page.dart`
+  - `reference/BeeCount/lib/pages/cloud/beecount_cloud_sync_page.dart`
+  - `reference/BeeCount/lib/cloud/sync/change_tracker.dart`
+  - `reference/BeeCount/lib/cloud/sync/sync_engine.dart`
+  - `reference/BeeCount/lib/cloud/sync/sync_engine_pull.dart`
+  - `reference/BeeCount/lib/cloud/sync/sync_engine_realtime.dart`
+  - `reference/BeeCount/lib/cloud/sync/sync_conflict_resolver.dart`
+- Hay!Pet Web/后端契约：
+  - 设备：`/api/v1/devices`、`/api/v1/devices/{id}/heartbeat`、`/api/v1/devices/{id}/revoke`
+  - 成员：`/api/v1/auth/members`
+  - 同步：`/api/v1/sync/push`、`/api/v1/sync/pull`
+  - 实时通知：`/ws?token=...`
+  - AI：当前 Web 为本地 provider 配置和直连测试；Flutter 需要真实 AI 设置页，长期应补后端测试代理与持久化
+- Flutter 目标层：
+  - `SyncIdentityService`：登录后注册当前设备，保存 `device_id`，定时 heartbeat
+  - `SyncChangeTracker`：记录 pet/weight/expense/event/photo/settings 的本地变更
+  - `SyncEngine`：push pending changes、pull remote changes、apply 到 repository、保存 cursor 和状态
+  - `SyncRealtimeClient`：连接 WebSocket，收到 `sync_change` 后 debounce pull
+  - `SyncBackupProvider`/设置页：显示连接状态、当前设备、待推送变更、最近 push/pull 结果
+- 边界：
+  - WebDAV/S3/Supabase 是 JSON/ZIP 快照备份目标，不等同账号云同步
+  - 设备管理、成员管理是设置二级页，不归入同步备份三级页
+  - 后端 LWW 冲突策略已存在，Flutter UI 仍需显示 accepted/rejected/skipped 结果
+
+#### 20.8.2 Subagent 执行拆分
+
+该功能适合使用 subagents 分批实现，原因是后端契约、Flutter 同步引擎、设置 UI、各设置面板和验证可以拆成互不冲突的写入范围。设置页所有二级/三级面板必须落到真实功能，不允许只保留入口或 snackbar 占位。
+
+设置面板完成清单：
+
+- AI 设置
+  - 服务商管理：OpenAI、Claude、DeepSeek、Qwen、自定义
+  - 字段：名称、Base URL、API Key、文本模型、视觉模型
+  - 测试：文本模型测试、视觉模型测试、测试结果与错误信息
+  - 能力绑定：文本、视觉，后续可扩展语音
+  - 高级设置：启用开关、策略、提示词入口
+  - 对齐 Web 当前 provider 行为，UI 对齐 BeeCount 手机端 `AISettingsPage`
+- 云服务 / 同步备份
+  - 离线包：JSON/ZIP 导出导入入口
+  - 备份同步：WebDAV、S3、Supabase 三种自定义配置、连接测试、上传当前快照
+  - 账号云同步：登录账号后设备注册、heartbeat、pending changes、push/pull、WebSocket 实时刷新
+  - 明确区分“快照备份”和“账号多设备实时同步”
+- 数据管理
+  - 导出：完整 JSON；有媒体引用时 ZIP 包含 JSON 与媒体 manifest
+  - 导入：JSON/ZIP 预检，后续记录写入与冲突策略
+  - 配置迁移：导出/导入设置 JSON 并实际应用
+  - 存储管理：记录/附件/媒体引用统计，后续真实媒体体积索引
+  - 数据清理：空附件引用清理，后续孤儿媒体删除与清空数据执行
+- 设备管理
+  - deduped/sessions 切换
+  - 当前设备标识、在线状态、最后活跃、平台/版本/型号/IP
+  - 撤销设备，并处理当前设备被撤销后的状态
+- 成员管理
+  - 管理员可创建成员、设置管理员、启用/禁用、删除
+  - 非管理员只读/无权限说明
+  - 禁止修改/删除当前用户
+  - 后端支持后再补管理员重置成员密码
+- 开发者设置
+  - 对齐 Web PAT 管理：创建、查看、撤销、作用域、过期时间
+  - MCP/API 调用日志入口
+  - 不再只是 “后续接入”
+- 日志中心
+  - 系统日志：档案/设置/同步审计
+  - 同步日志：push/pull/realtime/冲突错误
+  - AI/MCP 调用日志
+  - 支持筛选和清理策略
+- 个性化设置
+  - 主题、语言、体重单位、日期格式、媒体限制、系统日志开关
+  - 设置变更必须写 `settings_change` 审计记录
+- 关于 / 帮助
+  - 版本信息、数据模式、后端地址、帮助入口
+  - 不做空白页
+
+第一批 explorer（只读）：
+- 后端/Web 契约 explorer：确认 sync/devices/members/AI 现状与缺口
+- Flutter 接入点 explorer：确认 settings/provider/repository 写入范围
+- BeeCount 参考 explorer：提炼 cloud service、sync health、AI settings 的可复刻交互
+
+第一批 worker（代码实现，待 explorer 结果确认后启动）：
+- Worker A — Flutter AI 设置：✅ 已完成首批
+  - 新增 AI provider model/provider/screen
+  - 将设置页 “AI 设置” 从 todo 改为真实页面
+  - 先对齐 Web local provider 行为和 BeeCount 手机端层级
+- Worker A2 — Flutter AI 对话：✅ 已完成首批
+  - 顶栏 AI 入口进入真实对话页，不再是 snackbar 占位
+  - 优先复用 Web 后端 `/api/v1/ai-chat/chat` 和 MCP `tool_calls`
+  - 后端不可用时降级为 Flutter AI provider 直连；无模型时使用本地宠物/体重/花费/事件/相册摘要
+  - 剩余缺口：工具调用详情展开、流式响应、真实后端 E2E
+- Worker B — Flutter 设备身份与设备页：✅ 已完成首批
+  - 新增当前设备注册/heartbeat service
+  - 设备页增加 deduped/sessions 切换、当前设备状态
+  - 保持 `/devices` API 调用一致
+- Worker C — Flutter 同步引擎基础：🔄 第二批执行
+  - ✅ 已开始 sync-health 层：手动同步按 push + pull 执行，显示 pending/push/pull 状态
+  - 下一步新增 durable pending-change store、sync payload mapper、pull applier、realtime client
+  - 显示 pending/pushed/pulled/rejected/skipped 状态，不先做破坏性自动覆盖
+- Worker D — 后端/Web 同步契约：✅ 已完成首批
+  - `/api/v1/sync/*` 与旧 `/sync/*` 兼容
+  - Web 设备撤销改为 `POST /devices/{id}/revoke`
+  - 增加 sync/devices contract tests
+- Worker E — 集成验证：
+  - Flutter analyze/test
+  - server pytest
+  - real/demo/visitor 模式冒烟
+  - Flutter web 5190 预览检查设置页
+
+第二批 worker（设置面板补全）：
+- Worker F — Flutter 开发者设置：✅ 已完成首批
+  - 对齐 Web PAT 管理和调用日志入口
+  - 写入范围：Flutter settings developer screen/provider；必要时补 API client models
+- Worker G — Flutter 日志中心：✅ 已完成首批
+  - 系统日志、同步日志、AI/MCP 日志的列表、筛选、空状态
+  - 写入范围：Flutter settings log center screen/provider
+- Worker H — Flutter 数据管理深水区：
+  - 文件保存/选择、记录写入式导入、冲突预览
+  - 写入范围：data management detail screens、backup import/export utils
+- Worker I — Settings IA/UX integration：
+  - 统一设置页二级/三级面板壳、标题、摘要、权限态、demo/visitor/real 状态
+  - 写入范围：settings screen/subpage widgets，不改业务 provider
+
+执行顺序：
+1. 先完成 explorer 输出，冻结第一批接口契约。
+2. 并行启动 Worker A/B/C；D 仅在需要后端补口时启动。
+3. 第二批启动 F/G/H/I，避免和第一批改同一文件。
+4. 主线程负责合并、冲突处理和最终验证。
+5. 每批结束后更新 `.planning/PHASE20_FLUTTER_STATUS.md` 与 `docs/flutter/features/settings.md`。
 
 #### 20.1 已完成内容
 - [x] 创建 Flutter 项目结构 (`flutter/`)
@@ -149,6 +282,11 @@
 - [ ] 日志中心二级页：系统日志、同步错误、AI/MCP 调用日志
 - [ ] 数据管理文件保存/文件选择、记录写入式导入、真实媒体文件体积索引、孤儿媒体删除与清空数据执行逻辑
 - [ ] 完整 BeeCount 风格同步引擎：当前设备注册/心跳、本地变更跟踪、`/sync/push`、将 pull 变更落库、冲突处理、WebSocket 变更刷新
+- [ ] AI 设置 Flutter 真实页：服务商管理、文本/视觉模型、连接测试、能力绑定、与 Web provider 行为对齐
+- [ ] 账号云同步设置面板：显示当前设备、实时连接、pending changes、last push/pull、accepted/rejected/skipped
+- [x] 开发者设置 Flutter 真实页：PAT 管理、作用域、过期时间、撤销、调用日志入口
+- [x] 日志中心 Flutter 真实页：系统日志、同步日志、AI/MCP 调用日志、筛选和清理策略
+- [ ] 设置 IA 集成：所有设置二级/三级页有真实内容、权限态、demo/visitor/real 状态，不保留空入口
 - [ ] 验证：`dart format`、`git diff --check`、`flutter analyze`、Flutter web build/preview
 
 ## 路线图

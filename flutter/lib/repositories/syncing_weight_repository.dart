@@ -1,4 +1,6 @@
 import '../models/weight_record.dart';
+import '../services/sync_change_builder.dart';
+import '../services/sync_change_store.dart';
 import 'drift_weight_repository.dart';
 import 'weight_repository.dart';
 
@@ -7,13 +9,16 @@ class SyncingWeightRepository implements WeightRepository {
     required DriftWeightRepository local,
     required WeightRepository remote,
     required Future<bool> Function() hasRemoteSession,
+    SyncChangeStore changeStore = const SyncChangeStore(),
   })  : _local = local,
         _remote = remote,
-        _hasRemoteSession = hasRemoteSession;
+        _hasRemoteSession = hasRemoteSession,
+        _changeStore = changeStore;
 
   final DriftWeightRepository _local;
   final WeightRepository _remote;
   final Future<bool> Function() _hasRemoteSession;
+  final SyncChangeStore _changeStore;
 
   @override
   Future<List<WeightRecord>> listWeights(String petId) async {
@@ -50,7 +55,11 @@ class SyncingWeightRepository implements WeightRepository {
         await _local.upsertWeight(remoteRecord);
         return remoteRecord;
       } catch (_) {
-        return _local.createWeight(petId, draft);
+        final localRecord = await _local.createWeight(petId, draft);
+        await _changeStore.enqueue(
+          weightSyncChange(record: localRecord, action: 'create'),
+        );
+        return localRecord;
       }
     }
     return _local.createWeight(petId, draft);
@@ -68,7 +77,11 @@ class SyncingWeightRepository implements WeightRepository {
         await _local.upsertWeight(remoteRecord);
         return remoteRecord;
       } catch (_) {
-        return _local.updateWeight(petId, id, draft);
+        final localRecord = await _local.updateWeight(petId, id, draft);
+        await _changeStore.enqueue(
+          weightSyncChange(record: localRecord, action: 'update'),
+        );
+        return localRecord;
       }
     }
     return _local.updateWeight(petId, id, draft);
@@ -81,6 +94,9 @@ class SyncingWeightRepository implements WeightRepository {
         await _remote.deleteWeight(petId, id);
       } catch (_) {
         await _local.deleteWeight(petId, id);
+        await _changeStore.enqueue(
+          tombstoneSyncChange(entityType: 'weight', entityId: id),
+        );
         return;
       }
     }

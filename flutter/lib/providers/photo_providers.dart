@@ -2,7 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/photo.dart';
 import '../repositories/photo_repository_provider.dart';
+import '../services/sync_change_builder.dart';
+import '../services/sync_change_store.dart';
 import '../utils/record_projection.dart';
+import 'data_mode_provider.dart';
 import 'pet_providers.dart';
 import 'unified_records_provider.dart';
 
@@ -215,6 +218,7 @@ class PhotoNotifier extends StateNotifier<PhotoState> {
     if (petId == null) return;
     final created =
         await _ref.read(photoRepositoryProvider).createPhoto(petId, photo);
+    await _enqueuePhotoChange(created, 'create');
     state = state.copyWith(photos: [created, ...state.photos]);
   }
 
@@ -222,6 +226,7 @@ class PhotoNotifier extends StateNotifier<PhotoState> {
     final petId = state.petId;
     if (petId == null || photo.isRecordAttachment) return;
     await _ref.read(photoRepositoryProvider).deletePhoto(petId, photo.id);
+    await _enqueuePhotoChange(photo, 'delete');
     state = state.copyWith(
       photos: state.photos.where((item) => item.id != photo.id).toList(),
     );
@@ -233,6 +238,7 @@ class PhotoNotifier extends StateNotifier<PhotoState> {
     final updated = photo.copyWith(isFavorite: !photo.isFavorite);
     if (!photo.isRecordAttachment) {
       await _ref.read(photoRepositoryProvider).updatePhoto(petId, updated);
+      await _enqueuePhotoChange(updated, 'update');
     }
     _replacePhoto(updated);
   }
@@ -256,6 +262,7 @@ class PhotoNotifier extends StateNotifier<PhotoState> {
     final updated = photo.copyWith(tags: tags);
     if (!photo.isRecordAttachment) {
       await _ref.read(photoRepositoryProvider).updatePhoto(petId, updated);
+      await _enqueuePhotoChange(updated, 'update');
     }
     _replacePhoto(updated);
   }
@@ -266,6 +273,15 @@ class PhotoNotifier extends StateNotifier<PhotoState> {
         for (final photo in state.photos)
           photo.id == updated.id ? updated : photo,
       ],
+    );
+  }
+
+  Future<void> _enqueuePhotoChange(PetPhoto photo, String action) async {
+    if (!_ref.read(dataModeProvider).isReal || photo.isRecordAttachment) {
+      return;
+    }
+    await const SyncChangeStore().enqueue(
+      photoSyncChange(photo: photo, action: action),
     );
   }
 
@@ -315,6 +331,7 @@ class PhotoNotifier extends StateNotifier<PhotoState> {
         await _ref
             .read(photoRepositoryProvider)
             .updatePhoto(state.petId!, next);
+        await _enqueuePhotoChange(next, 'update');
       }
     }
     state = state.copyWith(

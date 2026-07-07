@@ -1,4 +1,6 @@
 import '../models/event_record.dart';
+import '../services/sync_change_builder.dart';
+import '../services/sync_change_store.dart';
 import 'drift_event_repository.dart';
 import 'event_repository.dart';
 
@@ -7,13 +9,16 @@ class SyncingEventRepository implements EventRepository {
     required DriftEventRepository local,
     required EventRepository remote,
     required Future<bool> Function() hasRemoteSession,
+    SyncChangeStore changeStore = const SyncChangeStore(),
   })  : _local = local,
         _remote = remote,
-        _hasRemoteSession = hasRemoteSession;
+        _hasRemoteSession = hasRemoteSession,
+        _changeStore = changeStore;
 
   final DriftEventRepository _local;
   final EventRepository _remote;
   final Future<bool> Function() _hasRemoteSession;
+  final SyncChangeStore _changeStore;
 
   @override
   Future<List<EventRecord>> listEvents(String petId) async {
@@ -50,7 +55,11 @@ class SyncingEventRepository implements EventRepository {
         await _local.upsertEvent(remoteRecord);
         return remoteRecord;
       } catch (_) {
-        return _local.createEvent(petId, draft);
+        final localRecord = await _local.createEvent(petId, draft);
+        await _changeStore.enqueue(
+          eventSyncChange(record: localRecord, action: 'create'),
+        );
+        return localRecord;
       }
     }
     return _local.createEvent(petId, draft);
@@ -68,7 +77,11 @@ class SyncingEventRepository implements EventRepository {
         await _local.upsertEvent(remoteRecord);
         return remoteRecord;
       } catch (_) {
-        return _local.updateEvent(petId, id, draft);
+        final localRecord = await _local.updateEvent(petId, id, draft);
+        await _changeStore.enqueue(
+          eventSyncChange(record: localRecord, action: 'update'),
+        );
+        return localRecord;
       }
     }
     return _local.updateEvent(petId, id, draft);
@@ -81,6 +94,9 @@ class SyncingEventRepository implements EventRepository {
         await _remote.deleteEvent(petId, id);
       } catch (_) {
         await _local.deleteEvent(petId, id);
+        await _changeStore.enqueue(
+          tombstoneSyncChange(entityType: 'event', entityId: id),
+        );
         return;
       }
     }

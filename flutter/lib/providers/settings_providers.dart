@@ -3,7 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/event_record.dart';
+import '../services/sync_change_builder.dart';
+import '../services/sync_change_store.dart';
 import '../utils/weight_units.dart';
+import 'data_mode_provider.dart';
 import 'event_providers.dart';
 import 'weight_providers.dart';
 
@@ -151,6 +154,7 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
     _ref.read(weightStateProvider.notifier).setUnit(unit);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('weightUnit', unit.label);
+    await _enqueueSettingsChange('weightUnit');
     await _logSettingChange('体重单位', oldValue, unit.label);
   }
 
@@ -160,6 +164,7 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
     state = state.copyWith(dateFormat: format);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('dateFormat', format);
+    await _enqueueSettingsChange('dateFormat');
     await _logSettingChange('日期格式', oldValue, format);
   }
 
@@ -169,6 +174,7 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
     state = state.copyWith(themeMode: mode);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('theme', mode.name);
+    await _enqueueSettingsChange('theme');
     await _logSettingChange('外观模式', oldValue, _themeModeLabel(mode));
   }
 
@@ -178,6 +184,7 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
     state = state.copyWith(language: language);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('language', _languageValue(language));
+    await _enqueueSettingsChange('language');
     await _logSettingChange('语言', oldValue, _languageLabel(language));
   }
 
@@ -187,6 +194,7 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
     state = state.copyWith(showSystemLogs: value);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('showSystemLogs', value);
+    await _enqueueSettingsChange('showSystemLogs');
     await _logSettingChange('系统日志', oldValue, value ? '显示' : '隐藏');
   }
 
@@ -196,6 +204,7 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
     state = state.copyWith(media: media);
     final prefs = await SharedPreferences.getInstance();
     await media.save(prefs);
+    await _enqueueSettingsChange('media');
     await _logSettingChange(
       '媒体设置',
       _mediaSummary(oldMedia),
@@ -221,6 +230,30 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
     } catch (_) {
       // 设置保存不依赖审计日志成功。
     }
+  }
+
+  Future<void> _enqueueSettingsChange(String key) async {
+    if (!_ref.read(dataModeProvider).isReal) return;
+    await const SyncChangeStore().enqueue(
+      settingsSyncChange(
+        key: key,
+        data: {
+          'weight_unit': state.weightUnit.label,
+          'date_format': state.dateFormat,
+          'theme': state.themeMode.name,
+          'language': _languageValue(state.language),
+          'show_system_logs': state.showSystemLogs,
+          'media': {
+            'max_avatar_size': state.media.maxAvatarSize,
+            'max_cover_size': state.media.maxCoverSize,
+            'max_record_photo_size': state.media.maxRecordPhotoSize,
+            'max_album_size': state.media.maxAlbumSize,
+            'max_video_size': state.media.maxVideoSize,
+            'allow_video': state.media.allowVideo,
+          },
+        },
+      ),
+    );
   }
 }
 

@@ -1,7 +1,20 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api/client.dart';
+import '../services/device_registration_service.dart';
 import 'data_mode_provider.dart';
+
+enum DeviceViewMode {
+  deduped,
+  sessions;
+
+  String get queryValue => name;
+
+  String get label => switch (this) {
+        DeviceViewMode.deduped => '去重设备',
+        DeviceViewMode.sessions => '全部会话',
+      };
+}
 
 class ManagedDevice {
   const ManagedDevice({
@@ -47,35 +60,51 @@ class ManagedDevice {
 class DeviceManagementState {
   const DeviceManagementState({
     this.loading = true,
+    this.heartbeating = false,
     this.revokingId,
     this.error,
     this.devices = const [],
     this.total = 0,
     this.onlineCount = 0,
+    this.viewMode = DeviceViewMode.deduped,
+    this.currentDeviceId,
+    this.lastHeartbeatAt,
   });
 
   final bool loading;
+  final bool heartbeating;
   final String? revokingId;
   final String? error;
   final List<ManagedDevice> devices;
   final int total;
   final int onlineCount;
+  final DeviceViewMode viewMode;
+  final String? currentDeviceId;
+  final DateTime? lastHeartbeatAt;
 
   DeviceManagementState copyWith({
     bool? loading,
+    bool? heartbeating,
     String? revokingId,
     String? error,
     List<ManagedDevice>? devices,
     int? total,
     int? onlineCount,
+    DeviceViewMode? viewMode,
+    String? currentDeviceId,
+    DateTime? lastHeartbeatAt,
   }) {
     return DeviceManagementState(
       loading: loading ?? this.loading,
+      heartbeating: heartbeating ?? this.heartbeating,
       revokingId: revokingId,
       error: error,
       devices: devices ?? this.devices,
       total: total ?? this.total,
       onlineCount: onlineCount ?? this.onlineCount,
+      viewMode: viewMode ?? this.viewMode,
+      currentDeviceId: currentDeviceId ?? this.currentDeviceId,
+      lastHeartbeatAt: lastHeartbeatAt ?? this.lastHeartbeatAt,
     );
   }
 }
@@ -86,6 +115,8 @@ class DeviceManagementNotifier extends StateNotifier<DeviceManagementState> {
   }
 
   final Ref _ref;
+  final DeviceRegistrationService _deviceRegistrationService =
+      DeviceRegistrationService();
 
   Future<void> refresh() async {
     final dataMode = _ref.read(dataModeProvider);
@@ -95,8 +126,13 @@ class DeviceManagementNotifier extends StateNotifier<DeviceManagementState> {
     }
     state = state.copyWith(loading: true, error: null);
     try {
+      final deviceId = await _deviceRegistrationService.ensureRegistered();
+      if (deviceId != null && deviceId.isNotEmpty) {
+        state = state.copyWith(currentDeviceId: deviceId);
+        await _heartbeatCurrentDevice(updateLoading: false);
+      }
       final data = await apiClient.get(
-        '/devices?view=deduped&active_within_days=30',
+        '/devices?view=${state.viewMode.queryValue}&active_within_days=30',
       );
       final items = data is Map<String, dynamic> && data['items'] is List
           ? (data['items'] as List)
@@ -118,6 +154,41 @@ class DeviceManagementNotifier extends StateNotifier<DeviceManagementState> {
       );
     } catch (error) {
       state = state.copyWith(loading: false, error: error.toString());
+    }
+  }
+
+  Future<void> setViewMode(DeviceViewMode viewMode) async {
+    if (state.viewMode == viewMode) return;
+    state = state.copyWith(viewMode: viewMode);
+    await refresh();
+  }
+
+  Future<bool> heartbeatCurrentDevice() {
+    return _heartbeatCurrentDevice();
+  }
+
+  Future<bool> _heartbeatCurrentDevice({bool updateLoading = true}) async {
+    final dataMode = _ref.read(dataModeProvider);
+    if (!dataMode.isReal) return false;
+
+    if (updateLoading) {
+      state = state.copyWith(heartbeating: true, error: null);
+    }
+    try {
+      final ok = await _deviceRegistrationService.heartbeat(
+        deviceId: state.currentDeviceId,
+      );
+      final deviceId = await _deviceRegistrationService.getCurrentDeviceId();
+      state = state.copyWith(
+        heartbeating: false,
+        currentDeviceId: deviceId,
+        lastHeartbeatAt: ok ? DateTime.now() : state.lastHeartbeatAt,
+        error: null,
+      );
+      return ok;
+    } catch (error) {
+      state = state.copyWith(heartbeating: false, error: error.toString());
+      return false;
     }
   }
 

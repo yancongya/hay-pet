@@ -1,4 +1,6 @@
 import '../models/pet.dart';
+import '../services/sync_change_builder.dart';
+import '../services/sync_change_store.dart';
 import 'drift_pet_repository.dart';
 import 'pet_repository.dart';
 
@@ -7,13 +9,16 @@ class SyncingPetRepository implements PetRepository {
     required DriftPetRepository local,
     required PetRepository remote,
     required Future<bool> Function() hasRemoteSession,
+    SyncChangeStore changeStore = const SyncChangeStore(),
   })  : _local = local,
         _remote = remote,
-        _hasRemoteSession = hasRemoteSession;
+        _hasRemoteSession = hasRemoteSession,
+        _changeStore = changeStore;
 
   final DriftPetRepository _local;
   final PetRepository _remote;
   final Future<bool> Function() _hasRemoteSession;
+  final SyncChangeStore _changeStore;
 
   @override
   Future<List<Pet>> listPets() async {
@@ -51,7 +56,11 @@ class SyncingPetRepository implements PetRepository {
         await _local.upsertPet(remotePet);
         return remotePet;
       } catch (_) {
-        return _local.createPet(draft);
+        final localPet = await _local.createPet(draft);
+        await _changeStore.enqueue(
+          petSyncChange(pet: localPet, action: 'create'),
+        );
+        return localPet;
       }
     }
     return _local.createPet(draft);
@@ -65,7 +74,11 @@ class SyncingPetRepository implements PetRepository {
         await _local.upsertPet(remotePet);
         return remotePet;
       } catch (_) {
-        return _local.updatePet(id, draft);
+        final localPet = await _local.updatePet(id, draft);
+        await _changeStore.enqueue(
+          petSyncChange(pet: localPet, action: 'update'),
+        );
+        return localPet;
       }
     }
     return _local.updatePet(id, draft);
@@ -78,6 +91,9 @@ class SyncingPetRepository implements PetRepository {
         await _remote.deletePet(id);
       } catch (_) {
         await _local.deletePet(id);
+        await _changeStore.enqueue(
+          tombstoneSyncChange(entityType: 'pet', entityId: id),
+        );
         return;
       }
     }
