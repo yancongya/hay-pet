@@ -239,6 +239,7 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
                         date: _focusDate,
                         records: calendarDayRecords,
                         onRecordTap: _openRecordEditor,
+                        onRecordDelete: _confirmDeleteRecord,
                       ),
                     const SizedBox(height: 12),
                   ] else ...[
@@ -265,6 +266,7 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
                           date: group.date,
                           records: group.records,
                           onRecordTap: _openRecordEditor,
+                          onRecordDelete: _confirmDeleteRecord,
                         ),
                         const SizedBox(height: 12),
                       ],
@@ -486,6 +488,59 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
       barrierDismissible: false,
       builder: (_) => const RecordFormDialog(),
     );
+  }
+
+  Future<bool> _confirmDeleteRecord(UnifiedRecord record) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('删除记录'),
+          content: Text('确定删除「${record.title}」吗？删除后无法撤销。'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.error,
+                foregroundColor: Theme.of(context).colorScheme.onError,
+              ),
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('删除'),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmed != true) return false;
+
+    try {
+      switch (record.type) {
+        case 'weight':
+          await ref.read(weightStateProvider.notifier).deleteWeight(record.id);
+        case 'expense':
+          await ref.read(expenseStateProvider.notifier).deleteRecord(record.id);
+        case 'event':
+          await ref.read(eventStateProvider.notifier).deleteRecord(record.id);
+        default:
+          return false;
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('已删除「${record.title}」')),
+        );
+      }
+      return true;
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('删除失败：$error')),
+        );
+      }
+      return false;
+    }
   }
 }
 
@@ -1044,11 +1099,13 @@ class _RecordGroup extends StatelessWidget {
     required this.date,
     required this.records,
     required this.onRecordTap,
+    required this.onRecordDelete,
   });
 
   final DateTime date;
   final List<UnifiedRecord> records;
   final ValueChanged<UnifiedRecord> onRecordTap;
+  final Future<bool> Function(UnifiedRecord record) onRecordDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -1093,6 +1150,7 @@ class _RecordGroup extends StatelessWidget {
                 _RecordRow(
                   record: records[index],
                   onTap: () => onRecordTap(records[index]),
+                  onDelete: () => onRecordDelete(records[index]),
                 ),
                 if (index != records.length - 1)
                   Padding(
@@ -1113,85 +1171,110 @@ class _RecordGroup extends StatelessWidget {
 }
 
 class _RecordRow extends StatelessWidget {
-  const _RecordRow({required this.record, required this.onTap});
+  const _RecordRow({
+    required this.record,
+    required this.onTap,
+    required this.onDelete,
+  });
 
   final UnifiedRecord record;
   final VoidCallback onTap;
+  final Future<bool> Function() onDelete;
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
+    return ClipRRect(
       borderRadius: BorderRadius.circular(16),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: record.iconColor.withValues(alpha: 0.12),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(record.icon, color: record.iconColor, size: 18),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    record.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: record.titleColor,
-                        ),
+      child: Dismissible(
+        key: ValueKey('record-${record.type}-${record.id}'),
+        direction: DismissDirection.endToStart,
+        confirmDismiss: (_) => onDelete(),
+        background: const SizedBox.shrink(),
+        secondaryBackground: Container(
+          alignment: Alignment.centerRight,
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          color: Theme.of(context).colorScheme.errorContainer,
+          child: Icon(
+            Icons.delete_outline,
+            color: Theme.of(context).colorScheme.onErrorContainer,
+          ),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: record.iconColor.withValues(alpha: 0.12),
+                    shape: BoxShape.circle,
                   ),
-                  if (record.subtitle.isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      record.subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: _panelTextTertiary(context),
-                          ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(width: 10),
-            if (record.trailing.isNotEmpty)
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    record.trailing,
-                    textAlign: TextAlign.end,
-                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: record.titleColor,
+                  child: Icon(record.icon, color: record.iconColor, size: 18),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        record.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: record.titleColor,
+                            ),
+                      ),
+                      if (record.subtitle.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          record.subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style:
+                              Theme.of(context).textTheme.bodySmall?.copyWith(
+                                    color: _panelTextTertiary(context),
+                                  ),
                         ),
+                      ],
+                    ],
                   ),
-                  if (record.trailingSuffix != null) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      record.trailingSuffix!,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: _panelTextTertiary(context),
-                            fontWeight: FontWeight.w600,
-                          ),
-                    ),
-                  ],
-                ],
-              ),
-          ],
+                ),
+                const SizedBox(width: 10),
+                if (record.trailing.isNotEmpty)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        record.trailing,
+                        textAlign: TextAlign.end,
+                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: record.titleColor,
+                            ),
+                      ),
+                      if (record.trailingSuffix != null) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          record.trailingSuffix!,
+                          style:
+                              Theme.of(context).textTheme.bodySmall?.copyWith(
+                                    color: _panelTextTertiary(context),
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                        ),
+                      ],
+                    ],
+                  ),
+              ],
+            ),
+          ),
         ),
       ),
     );

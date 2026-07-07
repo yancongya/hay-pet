@@ -54,7 +54,7 @@ class _PhotosScreenState extends ConsumerState<PhotosScreen> {
         _PhotoHero(
           petName: pet.name,
           state: state,
-          onUpload: _pickPhoto,
+          onUpload: _showUploadSheet,
           onManageTags: _showTagManager,
           onViewModeChanged: (mode) =>
               ref.read(photoStateProvider.notifier).setViewMode(mode),
@@ -80,7 +80,7 @@ class _PhotosScreenState extends ConsumerState<PhotosScreen> {
             child: Center(child: CircularProgressIndicator()),
           )
         else if (state.displayedPhotos.isEmpty)
-          _AlbumEmpty(onUpload: _pickPhoto)
+          _AlbumEmpty(onUpload: _showUploadSheet)
         else ...[
           if (state.viewMode == PhotoViewMode.timeline)
             _PhotoTimeline(
@@ -121,22 +121,112 @@ class _PhotosScreenState extends ConsumerState<PhotosScreen> {
     Future.microtask(() => ref.read(photoStateProvider.notifier).load(petId));
   }
 
-  Future<void> _pickPhoto() async {
+  Future<void> _showUploadSheet() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (context) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.photo_library_outlined),
+                  title: const Text('从相册选择照片'),
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    _pickMedia(type: _MediaPickType.imageGallery);
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.video_library_outlined),
+                  title: const Text('从相册选择视频'),
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    _pickMedia(type: _MediaPickType.videoGallery);
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.photo_camera_outlined),
+                  title: const Text('拍摄照片'),
+                  subtitle: const Text('Web 浏览器会请求摄像头权限，取决于浏览器支持'),
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    _pickMedia(type: _MediaPickType.imageCamera);
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.videocam_outlined),
+                  title: const Text('录制视频'),
+                  subtitle: const Text('移动端浏览器支持更稳定，桌面 Web 取决于浏览器'),
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    _pickMedia(type: _MediaPickType.videoCamera);
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _pickMedia({required _MediaPickType type}) async {
     final pet = ref.read(petStateProvider).activePet;
     if (pet == null) return;
-    final file = await ImagePicker().pickImage(
-      source: ImageSource.gallery,
-      imageQuality: 88,
-      maxWidth: 1600,
-    );
+    XFile? file;
+    try {
+      file = switch (type) {
+        _MediaPickType.imageGallery => await ImagePicker().pickImage(
+            source: ImageSource.gallery,
+            imageQuality: 88,
+            maxWidth: 1600,
+          ),
+        _MediaPickType.imageCamera => await ImagePicker().pickImage(
+            source: ImageSource.camera,
+            imageQuality: 88,
+            maxWidth: 1600,
+          ),
+        _MediaPickType.videoGallery => await ImagePicker().pickVideo(
+            source: ImageSource.gallery,
+            maxDuration: const Duration(minutes: 3),
+          ),
+        _MediaPickType.videoCamera => await ImagePicker().pickVideo(
+            source: ImageSource.camera,
+            maxDuration: const Duration(minutes: 3),
+          ),
+      };
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('当前环境不支持此媒体入口：$error')),
+      );
+      return;
+    }
     if (file == null) return;
     final bytes = await file.readAsBytes();
-    final mime = file.mimeType ?? 'image/jpeg';
+    final isVideo = type == _MediaPickType.videoGallery ||
+        type == _MediaPickType.videoCamera ||
+        (file.mimeType?.startsWith('video/') ?? false);
+    final maxBytes = isVideo ? 50 * 1024 * 1024 : 10 * 1024 * 1024;
+    if (bytes.length > maxBytes) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(isVideo ? '视频不能超过 50 MB' : '照片不能超过 10 MB')),
+      );
+      return;
+    }
+    final mime = file.mimeType ?? (isVideo ? 'video/mp4' : 'image/jpeg');
     final photo = PetPhoto(
       id: 'p-${DateTime.now().microsecondsSinceEpoch}',
       petId: pet.id,
       name: file.name,
       url: 'data:$mime;base64,${base64Encode(bytes)}',
+      type: isVideo ? 'video' : 'image',
       source: 'manual',
       tags: const [],
       isFavorite: false,
@@ -188,6 +278,8 @@ class _PhotosScreenState extends ConsumerState<PhotosScreen> {
     );
   }
 }
+
+enum _MediaPickType { imageGallery, imageCamera, videoGallery, videoCamera }
 
 class _PhotoHero extends StatelessWidget {
   const _PhotoHero({
@@ -1139,6 +1231,32 @@ class AlbumMedia extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (_isVideoUrl(url)) {
+      return Container(
+        color: HayPetSurface.elevated(context),
+        alignment: Alignment.center,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.play_circle_outline,
+              color: HayPetText.primary(context),
+              size: fit == BoxFit.contain ? 64 : 36,
+            ),
+            if (fit == BoxFit.contain) ...[
+              const SizedBox(height: HayPetSpacing.sm),
+              Text(
+                '视频预览',
+                style: TextStyle(
+                  color: HayPetText.secondary(context),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
     final bytes = _dataUrlBytes(url);
     if (bytes != null) {
       return Image.memory(
@@ -1162,6 +1280,15 @@ class AlbumMedia extends StatelessWidget {
           color: HayPetText.tertiary(context)),
     );
   }
+}
+
+bool _isVideoUrl(String url) {
+  final lower = url.toLowerCase();
+  return lower.startsWith('data:video/') ||
+      lower.endsWith('.mp4') ||
+      lower.endsWith('.mov') ||
+      lower.endsWith('.webm') ||
+      lower.endsWith('.m4v');
 }
 
 Uint8List? _dataUrlBytes(String url) {
