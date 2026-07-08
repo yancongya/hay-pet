@@ -29,7 +29,7 @@ import ExpenseTrendCard from '@/components/insights/ExpenseTrendCard.vue'
 import EventTrendCard from '@/components/insights/EventTrendCard.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import TimeScopeSelector from '@/components/common/TimeScopeSelector.vue'
-import ShareDialog from '@/components/share/ShareDialog.vue'
+import InsightReportPrintDialog from '@/components/share/InsightReportPrintDialog.vue'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -73,27 +73,87 @@ function getWeightUnit(): string {
 const showShareDialog = ref(false)
 const shareLink = ref('https://github.com/haypet/haypet-2.0')
 
-const shareStats = computed(() => {
+const reportWeights = computed(() => filteredWeights.value.length > 0 ? filteredWeights.value : weightStore.sortedRecords.value)
+const reportExpenses = computed(() => filteredExpenses.value.length > 0 ? filteredExpenses.value : expensesStore.sortedRecords.value)
+const reportEvents = computed(() => filteredEvents.value.length > 0 ? filteredEvents.value : eventsStore.sortedRecords.value)
+const reportUsedFallback = computed(() => {
+  if (selectedType.value === 'weight') return filteredWeights.value.length === 0 && reportWeights.value.length > 0
+  if (selectedType.value === 'expense') return filteredExpenses.value.length === 0 && reportExpenses.value.length > 0
+  return filteredEvents.value.length === 0 && reportEvents.value.length > 0
+})
+
+const reportWeightStats = computed(() => {
+  const records = reportWeights.value
+  if (records.length === 0) return { latest: 0, max: 0, min: 0, avg: '0.0', change: '0.0' }
+  const weights = records.map(r => r.weight)
+  return {
+    latest: weights[0],
+    max: Math.max(...weights),
+    min: Math.min(...weights),
+    avg: (weights.reduce((a, b) => a + b, 0) / weights.length).toFixed(1),
+    change: records.length >= 2 ? (records[0].weight - records[records.length - 1].weight).toFixed(1) : '0.0',
+  }
+})
+
+const reportWeightTrend = computed(() => {
+  return reportWeights.value.slice().reverse().map(r => ({ date: r.date.slice(5, 10), value: r.weight }))
+})
+
+const reportExpenseTotal = computed(() => reportExpenses.value.reduce((sum, e) => sum + e.amount, 0))
+const reportCategoryRanking = computed(() => {
+  const map: Record<string, { amount: number; count: number }> = {}
+  reportExpenses.value.forEach(r => {
+    const label = EXPENSE_CATEGORIES.find(c => c.value === r.category)?.label || r.category
+    if (!map[label]) map[label] = { amount: 0, count: 0 }
+    map[label].amount += r.amount
+    map[label].count++
+  })
+  return Object.entries(map).map(([name, data]) => ({ name, ...data })).sort((a, b) => b.amount - a.amount)
+})
+
+const reportTopExpenses = computed(() => {
+  const categoryLabel = (cat: string) => EXPENSE_CATEGORIES.find(c => c.value === cat)?.label || cat
+  return [...reportExpenses.value]
+    .sort((a, b) => b.amount - a.amount)
+    .slice(0, 6)
+    .map(r => ({
+      category: categoryLabel(r.category),
+      amount: r.amount,
+      date: r.date,
+      description: r.description,
+    }))
+})
+
+const reportEventRanking = computed(() => {
+  const map: Record<string, number> = {}
+  reportEvents.value.forEach(r => {
+    const label = EVENT_TYPES.find(t => t.value === r.record_type)?.label || r.record_type
+    map[label] = (map[label] || 0) + 1
+  })
+  return Object.entries(map).map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count)
+})
+
+const reportShareStats = computed(() => {
   if (selectedType.value === 'weight') {
     return [
-      { label: t('insights.weight.latest'), value: formatWeight(weightStats.value.latest) },
-      { label: t('insights.weight.highest'), value: formatWeight(weightStats.value.max) },
-      { label: t('insights.weight.lowest'), value: formatWeight(weightStats.value.min) },
-      { label: t('insights.weight.average'), value: formatWeight(Number(weightStats.value.avg)) },
+      { label: t('insights.weight.latest'), value: formatWeight(reportWeightStats.value.latest) },
+      { label: t('insights.weight.highest'), value: formatWeight(reportWeightStats.value.max) },
+      { label: t('insights.weight.lowest'), value: formatWeight(reportWeightStats.value.min) },
+      { label: t('insights.weight.average'), value: formatWeight(Number(reportWeightStats.value.avg)) },
     ]
   } else if (selectedType.value === 'expense') {
     return [
-      { label: t('insights.expense.total'), value: `¥${expenseTotal.value.toLocaleString()}` },
-      { label: t('insights.expense.dailyAvg'), value: `¥${expenseDailyAvg.value}` },
-      { label: t('insights.expense.transactionCount'), value: `${filteredExpenses.value.length}` },
-      { label: t('insights.expense.categoryCount'), value: `${categoryRanking.value.length}` },
+      { label: t('insights.expense.total'), value: `¥${reportExpenseTotal.value.toLocaleString()}` },
+      { label: t('insights.expense.dailyAvg'), value: `¥${Math.round(reportExpenseTotal.value / Math.max(1, reportExpenses.value.length))}` },
+      { label: t('insights.expense.transactionCount'), value: `${reportExpenses.value.length}` },
+      { label: t('insights.expense.categoryCount'), value: `${reportCategoryRanking.value.length}` },
     ]
   } else {
     return [
-      { label: t('insights.event.total'), value: `${filteredEvents.value.length} ${t('common.unit.times')}` },
-      { label: t('insights.event.typeCount'), value: `${eventRanking.value.length}` },
-      { label: t('insights.event.topType'), value: eventRanking.value[0]?.name || '-' },
-      { label: t('insights.event.frequency'), value: `${(filteredEvents.value.length / Math.max(1, Math.ceil((dateRange.value.end.getTime() - dateRange.value.start.getTime()) / 2592000000))).toFixed(1)}次/月` },
+      { label: t('insights.event.total'), value: `${reportEvents.value.length} ${t('common.unit.times')}` },
+      { label: t('insights.event.typeCount'), value: `${reportEventRanking.value.length}` },
+      { label: t('insights.event.topType'), value: reportEventRanking.value[0]?.name || '-' },
+      { label: t('insights.event.frequency'), value: `${Math.max(0.1, reportEvents.value.length / 1).toFixed(1)}次/月` },
     ]
   }
 })
@@ -101,8 +161,26 @@ const shareStats = computed(() => {
 // === Filters ===
 const selectedType = ref<'weight' | 'expense' | 'event'>('weight')
 const timeScope = ref<'month' | 'quarter' | 'year' | 'all'>('month')
-const currentYear = ref(new Date().getFullYear())
-const currentMonth = ref(new Date().getMonth() + 1)
+function getLatestRecordMonth() {
+  const dates = [
+    ...weightStore.sortedRecords.value.map(r => r.date),
+    ...expensesStore.sortedRecords.value.map(r => r.date),
+    ...eventsStore.sortedRecords.value.map(r => r.date),
+  ].filter(Boolean).sort((a, b) => b.localeCompare(a))
+  const latest = dates[0]
+  if (!latest) {
+    const now = new Date()
+    return { year: now.getFullYear(), month: now.getMonth() + 1 }
+  }
+  return {
+    year: Number(latest.slice(0, 4)),
+    month: Number(latest.slice(5, 7)),
+  }
+}
+
+const initialRecordMonth = getLatestRecordMonth()
+const currentYear = ref(initialRecordMonth.year)
+const currentMonth = ref(initialRecordMonth.month)
 
 const reportButtonTitle = computed(() => {
   const titleMap = {
@@ -141,7 +219,7 @@ function openSelectedReport() {
 // === Date range ===
 const dateRange = computed(() => {
   const now = new Date()
-  if (timeScope.value === 'month') return { start: new Date(now.getFullYear(), now.getMonth(), 1), end: new Date(now.getFullYear(), now.getMonth() + 1, 1) }
+  if (timeScope.value === 'month') return { start: new Date(currentYear.value, currentMonth.value - 1, 1), end: new Date(currentYear.value, currentMonth.value, 1) }
   if (timeScope.value === 'quarter') {
     const q = Math.ceil(currentMonth.value / 3)
     const startMonth = (q - 1) * 3
@@ -734,16 +812,23 @@ const yearHeatmapData = computed(() => {
     </template>
 
   <!-- 分享对话框 -->
-  <ShareDialog
+  <InsightReportPrintDialog
     v-model:visible="showShareDialog"
+    :type="selectedType"
     :year="currentYear"
+    :month="currentMonth"
+    :scope="timeScope"
     :pet-name="currentPet?.name || ''"
     :pet-avatar="currentPet?.avatar_url"
-    :pet-type="currentPet?.type || 'parrot'"
-    :pet-species="currentPet?.species"
-    :pet-color="(currentPet as any)?.color"
-    :stats="shareStats"
+    :stats="reportShareStats"
+    :weight-trend="reportWeightTrend"
+    :category-ranking="reportCategoryRanking"
+    :event-ranking="reportEventRanking"
+    :expense-total="reportExpenseTotal"
+    :top-expenses="reportTopExpenses"
+    :task-stats="taskStats"
     :share-link="shareLink"
+    :used-fallback="reportUsedFallback"
   />
   </div>
 </template>

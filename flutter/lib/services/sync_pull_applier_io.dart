@@ -1,13 +1,16 @@
 import '../database/app_database.dart';
 import '../models/event_record.dart';
 import '../models/expense_record.dart';
+import '../models/photo.dart';
 import '../models/pet.dart';
 import '../models/sync_apply_result.dart';
 import '../models/weight_record.dart';
 import '../repositories/drift_event_repository.dart';
 import '../repositories/drift_expense_repository.dart';
 import '../repositories/drift_pet_repository.dart';
+import '../repositories/drift_photo_repository.dart';
 import '../repositories/drift_weight_repository.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class SyncPullApplier {
   const SyncPullApplier({AppDatabase? database}) : _database = database;
@@ -68,8 +71,12 @@ class SyncPullApplier {
               .upsertEvent(EventRecord.fromJson(data));
           return true;
         case 'photo':
+          await DriftPhotoRepository(database)
+              .upsertPhoto(PetPhoto.fromJson(data));
+          return true;
         case 'settings':
-          return false;
+          await _applySettings(data);
+          return true;
       }
     } catch (_) {
       return false;
@@ -103,7 +110,37 @@ class SyncPullApplier {
               ..where((row) => row.id.equals(entityId)))
             .go();
         return true;
+      case 'photo':
+        await (database.delete(database.photoRows)
+              ..where((row) => row.id.equals(entityId)))
+            .go();
+        return true;
     }
     return false;
+  }
+
+  Future<void> _applySettings(Map<String, dynamic> data) async {
+    final prefs = await SharedPreferences.getInstance();
+    Future<void> applyMap(Map<String, dynamic> map) async {
+      for (final entry in map.entries) {
+        final value = entry.value;
+        if (value is bool) {
+          await prefs.setBool(entry.key, value);
+        } else if (value is int) {
+          await prefs.setInt(entry.key, value);
+        } else if (value is double) {
+          await prefs.setDouble(entry.key, value);
+        } else if (value is String) {
+          await prefs.setString(entry.key, value);
+        }
+      }
+    }
+
+    final nested = data['settings'];
+    if (nested is Map<String, dynamic>) {
+      await applyMap(nested);
+      return;
+    }
+    await applyMap(data);
   }
 }

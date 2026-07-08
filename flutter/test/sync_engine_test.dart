@@ -4,7 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:haypet_mobile/api/client.dart';
 import 'package:haypet_mobile/database/app_database.dart';
 import 'package:haypet_mobile/models/sync_change.dart';
+import 'package:haypet_mobile/models/photo.dart';
+import 'package:haypet_mobile/repositories/drift_event_repository.dart';
+import 'package:haypet_mobile/repositories/drift_photo_repository.dart';
 import 'package:haypet_mobile/repositories/drift_weight_repository.dart';
+import 'package:haypet_mobile/repositories/photo_repository.dart';
+import 'package:haypet_mobile/repositories/syncing_photo_repository.dart';
 import 'package:haypet_mobile/services/sync_change_store.dart';
 import 'package:haypet_mobile/services/sync_engine.dart';
 import 'package:haypet_mobile/services/sync_pull_applier.dart';
@@ -132,6 +137,153 @@ void main() {
     expect(cached?.weight, 44.0);
     expect(cached?.notes, 'remote');
   });
+
+  test('SyncPullApplier applies pulled photo changes into local cache',
+      () async {
+    final database = AppDatabase.memory();
+    addTearDown(database.close);
+    final applier = SyncPullApplier(database: database);
+
+    final summary = await applier.applyChanges([
+      {
+        'entity_type': 'photo',
+        'entity_id': 'photo-remote',
+        'action': 'update',
+        'data': {
+          'id': 'photo-remote',
+          'pet_id': 'pet-1',
+          'name': '远端照片',
+          'url': 'https://example.com/photo.jpg',
+          'type': 'image',
+          'source': 'manual',
+          'tags': ['体重记录'],
+          'is_favorite': true,
+          'created_at': '2026-07-07T09:00:00Z',
+        },
+      },
+    ]);
+
+    final cached =
+        await DriftPhotoRepository(database).getPhoto('pet-1', 'photo-remote');
+    expect(summary.applied, 1);
+    expect(summary.skipped, 0);
+    expect(cached?.name, '远端照片');
+    expect(cached?.isFavorite, isTrue);
+    expect(cached?.tags, contains('体重记录'));
+  });
+
+  test('SyncingPhotoRepository caches remote photos into local store',
+      () async {
+    final database = AppDatabase.memory();
+    addTearDown(database.close);
+    final local = DriftPhotoRepository(database);
+    final remotePhoto = PetPhoto(
+      id: 'remote-photo-1',
+      petId: 'pet-1',
+      name: '远端视频',
+      url: 'https://example.com/video.mp4',
+      type: 'video',
+      source: 'record',
+      recordType: 'event',
+      tags: const ['事件记录'],
+      createdAt: DateTime.utc(2026, 7, 7, 9),
+    );
+    final repository = SyncingPhotoRepository(
+      local: local,
+      remote: _StaticPhotoRepository([remotePhoto]),
+      hasRemoteSession: () async => true,
+    );
+
+    final listed = await repository.listPhotos('pet-1');
+    final cached = await local.getPhoto('pet-1', 'remote-photo-1');
+
+    expect(listed.single.id, 'remote-photo-1');
+    expect(cached?.type, 'video');
+    expect(cached?.source, 'record');
+    expect(cached?.tags, contains('事件记录'));
+  });
+
+  test('SyncPullApplier applies settings snapshot to SharedPreferences',
+      () async {
+    final database = AppDatabase.memory();
+    addTearDown(database.close);
+    final applier = SyncPullApplier(database: database);
+
+    final summary = await applier.applyChanges([
+      {
+        'entity_type': 'settings',
+        'entity_id': 'appearance',
+        'action': 'update',
+        'data': {
+          'settings': {
+            'theme': 'dark',
+            'showSystemLogs': false,
+            'media.maxVideoSize': 80,
+          },
+        },
+      },
+    ]);
+
+    final prefs = await SharedPreferences.getInstance();
+    expect(summary.applied, 1);
+    expect(summary.skipped, 0);
+    expect(prefs.getString('theme'), 'dark');
+    expect(prefs.getBool('showSystemLogs'), isFalse);
+    expect(prefs.getInt('media.maxVideoSize'), 80);
+  });
+
+  test('SyncPullApplier applies system audit events as event records',
+      () async {
+    final database = AppDatabase.memory();
+    addTearDown(database.close);
+    final applier = SyncPullApplier(database: database);
+
+    final summary = await applier.applyChanges([
+      {
+        'entity_type': 'event',
+        'entity_id': 'audit-1',
+        'action': 'update',
+        'data': {
+          'id': 'audit-1',
+          'pet_id': 'pet-1',
+          'record_type': 'settings_change',
+          'description': '设置更新',
+          'date': '2026-07-07',
+          'notes': '系统日志',
+          'images': [],
+          'event_category': 'system',
+          'created_at': '2026-07-07T09:00:00Z',
+          'updated_at': '2026-07-07T09:00:00Z',
+        },
+      },
+    ]);
+
+    final cached =
+        await DriftEventRepository(database).getEvent('pet-1', 'audit-1');
+    expect(summary.applied, 1);
+    expect(summary.skipped, 0);
+    expect(cached?.isSystem, isTrue);
+    expect(cached?.recordType, 'settings_change');
+  });
+}
+
+class _StaticPhotoRepository implements PhotoRepository {
+  const _StaticPhotoRepository(this._photos);
+
+  final List<PetPhoto> _photos;
+
+  @override
+  Future<PetPhoto> createPhoto(String petId, PetPhoto photo) async => photo;
+
+  @override
+  Future<void> deletePhoto(String petId, String id) async {}
+
+  @override
+  Future<List<PetPhoto>> listPhotos(String petId) async =>
+      _photos.where((photo) => photo.petId == petId).toList();
+
+  @override
+  Future<PetPhoto> updatePhoto(String petId, PetPhoto photo) async => photo;
 }
 
 class _FakeClient extends http.BaseClient {

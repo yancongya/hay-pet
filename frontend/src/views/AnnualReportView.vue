@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   Award,
@@ -20,6 +20,7 @@ import type { AnnualReportData, CategoryStat, MonthBucket } from '@/utils/report
 import { fetchAnnualReportData, fetchMockAnnualReportData } from '@/utils/report'
 import { useAuthStore } from '@/stores/auth'
 import ShareDialog from '@/components/share/ShareDialog.vue'
+import YearPickerDialog from '@/components/report/YearPickerDialog.vue'
 
 type ReportPage = {
   key: string
@@ -37,6 +38,8 @@ const direction = ref<1 | -1>(1)
 const isLoading = ref(true)
 const reportData = ref<AnnualReportData | null>(null)
 const showShareDialog = ref(false)
+const showYearPicker = ref(false)
+const reportAvatarFailed = ref(false)
 const shareLink = ref('https://github.com/haypet/haypet-2.0')
 
 const year = computed(() => {
@@ -44,16 +47,31 @@ const year = computed(() => {
   return yearParam ? Number.parseInt(yearParam as string, 10) : new Date().getFullYear()
 })
 
-onMounted(async () => {
+async function loadReport() {
+  isLoading.value = true
   try {
     reportData.value = authStore.isDemo
       ? fetchMockAnnualReportData(year.value)
       : await fetchAnnualReportData(year.value)
+    currentPage.value = 0
+    reportAvatarFailed.value = false
   } catch (error) {
     console.error('Failed to load annual report:', error)
     reportData.value = fetchMockAnnualReportData(year.value)
+    currentPage.value = 0
+    reportAvatarFailed.value = false
   } finally {
     isLoading.value = false
+  }
+}
+
+watch(year, () => {
+  void loadReport()
+}, { immediate: true })
+
+onMounted(() => {
+  if (!route.query.year) {
+    showYearPicker.value = true
   }
 })
 
@@ -68,6 +86,11 @@ const activeAchievements = computed(() => {
 })
 
 const favoriteCategory = computed(() => reportData.value?.topCategories[0] ?? null)
+const reportAvatarSrc = computed(() => {
+  const src = reportData.value?.petAvatar
+  if (reportAvatarFailed.value || !src) return ''
+  return src
+})
 
 const peakMonth = computed(() => {
   const data = reportData.value
@@ -82,7 +105,7 @@ const pages = computed<ReportPage[]>(() => {
   return [
     {
       key: 'cover',
-      kicker: 'Year in Review',
+      kicker: '年度回顾',
       title: `${data.petName} 的 ${data.year} 成长小传`,
       body: `这一年，我们把日常、照顾、照片和小变化都收进了同一本手账。`,
     },
@@ -142,6 +165,20 @@ const pages = computed<ReportPage[]>(() => {
 })
 
 const current = computed(() => pages.value[currentPage.value])
+const currentAccent = computed(() => {
+  const key = current.value?.key
+  const map: Record<string, string> = {
+    cover: '#f5d56a',
+    overview: '#8fc7f2',
+    months: '#b9a8ef',
+    weight: '#8ed7ad',
+    expense: '#f5d56a',
+    events: '#ee9ab0',
+    moments: '#8fc7f2',
+    finale: '#8ed7ad',
+  }
+  return map[key || 'cover'] || '#f5d56a'
+})
 
 const shareStats = computed(() => {
   const data = reportData.value
@@ -209,6 +246,17 @@ function handleRestart() {
   currentPage.value = 0
 }
 
+function handleSelectYear(selectedYear: number) {
+  showYearPicker.value = false
+  void router.replace({
+    path: '/annual-report',
+    query: {
+      ...route.query,
+      year: String(selectedYear),
+    },
+  })
+}
+
 function formatDate(value?: string): string {
   if (!value) return '某一天'
   const date = new Date(value)
@@ -229,6 +277,7 @@ function categoryName(category: string): string {
     cage: '笼舍',
     perch: '栖木',
     birdFood: '鸟粮',
+    bird_food: '鸟粮',
     supplement: '营养品',
     wingClipping: '剪羽',
     food: '口粮',
@@ -293,6 +342,10 @@ function annualTitle(data: AnnualReportData): string {
     @touchend="handleTouchEnd"
   >
     <div class="paper-texture" />
+    <img class="report-doodle doodle-sprout" src="/report-doodles/sprout.svg" alt="" aria-hidden="true" />
+    <img class="report-doodle doodle-feather" src="/report-doodles/feather.svg" alt="" aria-hidden="true" />
+    <img class="report-doodle doodle-paperclip" src="/report-doodles/paperclip.svg" alt="" aria-hidden="true" />
+    <img class="report-doodle doodle-sparkle" src="/report-doodles/sparkle.svg" alt="" aria-hidden="true" />
     <div class="floating-sticker sticker-paw"><PawPrint :size="34" /></div>
     <div class="floating-sticker sticker-heart"><Heart :size="28" /></div>
 
@@ -300,7 +353,7 @@ function annualTitle(data: AnnualReportData): string {
       <button class="icon-btn" type="button" title="返回" @click="handleClose">
         <X :size="18" />
       </button>
-      <div v-if="pages.length" class="progress-track" aria-label="报告进度">
+      <div v-if="pages.length" class="progress-track" :style="{ '--active-doodle': currentAccent }" aria-label="报告进度">
         <button
           v-for="(_, index) in pages"
           :key="index"
@@ -311,6 +364,10 @@ function annualTitle(data: AnnualReportData): string {
           @click="jumpTo(index)"
         />
       </div>
+      <button class="year-switch" type="button" @click="showYearPicker = true">
+        <CalendarDays :size="16" />
+        <span>{{ year }} 年度小传</span>
+      </button>
       <button
         class="icon-btn share-trigger"
         type="button"
@@ -342,7 +399,7 @@ function annualTitle(data: AnnualReportData): string {
           <div v-if="current.key === 'cover'" class="cover-layout visual-panel">
             <div class="avatar-orbit">
               <div class="avatar-frame">
-                <img v-if="reportData.petAvatar" :src="reportData.petAvatar" :alt="reportData.petName" />
+                <img v-if="reportAvatarSrc" :src="reportAvatarSrc" :alt="reportData.petName" @error="reportAvatarFailed = true" />
                 <PawPrint v-else :size="52" />
               </div>
               <span class="orbit-note note-a">成长中</span>
@@ -356,9 +413,9 @@ function annualTitle(data: AnnualReportData): string {
 
           <div v-else-if="current.key === 'overview'" class="footprint-scene visual-panel">
             <div class="big-count">
-              <span>THIS YEAR</span>
+              <span>这一年</span>
               <strong>{{ reportData.totalRecords }}</strong>
-              <em>moments</em>
+              <em>生活片段</em>
             </div>
             <div class="footprint-path" aria-hidden="true">
               <i v-for="index in 9" :key="index" :style="{ '--step': index }" />
@@ -390,7 +447,7 @@ function annualTitle(data: AnnualReportData): string {
 
           <div v-else-if="current.key === 'weight'" class="health-certificate visual-panel">
             <div class="cert-header">
-              <span>GROWTH INSPECTION</span>
+              <span>体重观察单</span>
               <strong>{{ reportData.petName }}</strong>
             </div>
             <div class="cert-meter">
@@ -398,7 +455,7 @@ function annualTitle(data: AnnualReportData): string {
                 <Scale :size="42" />
               </div>
               <strong>{{ reportData.totalWeights }}</strong>
-              <span>weight checks</span>
+              <span>体重记录</span>
             </div>
             <div class="cert-footer">
               <div>
@@ -414,7 +471,7 @@ function annualTitle(data: AnnualReportData): string {
 
           <div v-else-if="current.key === 'expense'" class="care-ledger visual-panel">
             <div class="ledger-cover">
-              <span>CARE LEDGER</span>
+              <span>照顾账本</span>
               <strong>{{ formatCurrency(totalExpenseAmount) }}</strong>
               <small>年度照顾投入</small>
             </div>
@@ -433,7 +490,7 @@ function annualTitle(data: AnnualReportData): string {
           <div v-else-if="current.key === 'events'" class="journal-spread visual-panel">
             <div class="journal-page main-note">
               <NotebookTabs :size="24" />
-              <span>most written</span>
+              <span>最常记录</span>
               <strong>{{ reportData.topTags[0] ? eventName(reportData.topTags[0].name) : '第一则小日记' }}</strong>
               <small>{{ reportData.topTags[0] ? `${reportData.topTags[0].count} 次出现` : '从体检、洗澡或训练开始' }}</small>
             </div>
@@ -502,6 +559,12 @@ function annualTitle(data: AnnualReportData): string {
       :achievements="[annualTitle(reportData), ...activeAchievements.slice(0, 3).map((item) => item.nameKey)]"
       :share-link="shareLink"
     />
+
+    <YearPickerDialog
+      :visible="showYearPicker"
+      @close="showYearPicker = false"
+      @select="handleSelectYear"
+    />
   </div>
 </template>
 
@@ -509,8 +572,27 @@ function annualTitle(data: AnnualReportData): string {
 .annual-report {
   --report-panel-bg: color-mix(in srgb, var(--color-bg-elevated) 82%, transparent);
   --report-soft-bg: color-mix(in srgb, var(--color-bg-elevated) 72%, transparent);
-  --report-grid-line: rgba(255, 140, 66, 0.06);
+  --report-grid-line: rgba(22, 22, 22, 0.06);
   --report-muted-fill: color-mix(in srgb, var(--color-text-secondary) 16%, transparent);
+  --report-ink: #171717;
+  --report-paper: #f7f4ef;
+  --report-paper-deep: #ebe6dd;
+  --doodle-yellow: #f5d56a;
+  --doodle-blue: #8fc7f2;
+  --doodle-mint: #8ed7ad;
+  --doodle-rose: #ee9ab0;
+  --doodle-lilac: #b9a8ef;
+  --color-primary: #171717;
+  --color-primary-hover: #000;
+  --color-primary-bg: rgba(23, 23, 23, 0.07);
+  --color-warning: #4a4a4a;
+  --color-success: #353535;
+  --color-border: rgba(23, 23, 23, 0.24);
+  --color-text: #171717;
+  --color-text-secondary: #5a5a5a;
+  --color-bg: var(--report-paper);
+  --color-bg-elevated: rgba(255, 255, 255, 0.86);
+  --color-bg-secondary: var(--report-paper-deep);
 
   position: fixed;
   inset: 0;
@@ -518,9 +600,10 @@ function annualTitle(data: AnnualReportData): string {
   overflow: hidden;
   color: var(--color-text);
   background:
-    radial-gradient(circle at 12% 12%, rgba(255, 140, 66, 0.18), transparent 28%),
-    radial-gradient(circle at 88% 18%, rgba(126, 200, 160, 0.16), transparent 30%),
-    linear-gradient(135deg, var(--color-bg) 0%, var(--color-primary-bg) 100%);
+    linear-gradient(90deg, rgba(23, 23, 23, 0.025) 0 1px, transparent 1px),
+    linear-gradient(0deg, rgba(23, 23, 23, 0.025) 0 1px, transparent 1px),
+    var(--report-paper);
+  background-size: 24px 24px, 24px 24px, auto;
   outline: none;
   font-family: var(--font-handwrite, var(--font-family, sans-serif));
 }
@@ -528,13 +611,14 @@ function annualTitle(data: AnnualReportData): string {
 :global(.dark) .annual-report {
   --report-panel-bg: color-mix(in srgb, var(--color-bg-elevated) 88%, transparent);
   --report-soft-bg: color-mix(in srgb, var(--color-bg-secondary) 76%, transparent);
-  --report-grid-line: rgba(255, 163, 102, 0.08);
+  --report-grid-line: rgba(23, 23, 23, 0.06);
   --report-muted-fill: color-mix(in srgb, var(--color-text-secondary) 22%, transparent);
 
   background:
-    radial-gradient(circle at 12% 12%, rgba(255, 140, 66, 0.16), transparent 28%),
-    radial-gradient(circle at 88% 18%, rgba(126, 200, 160, 0.12), transparent 30%),
-    linear-gradient(135deg, var(--color-bg) 0%, var(--color-bg-warm) 100%);
+    linear-gradient(90deg, rgba(23, 23, 23, 0.025) 0 1px, transparent 1px),
+    linear-gradient(0deg, rgba(23, 23, 23, 0.025) 0 1px, transparent 1px),
+    var(--report-paper);
+  background-size: 24px 24px, 24px 24px, auto;
 }
 
 .paper-texture {
@@ -548,13 +632,52 @@ function annualTitle(data: AnnualReportData): string {
   background-size: 24px 24px;
 }
 
+.report-doodle {
+  position: absolute;
+  z-index: 1;
+  width: clamp(4.5rem, 10vw, 9rem);
+  pointer-events: none;
+  opacity: 0.76;
+  filter: saturate(0.72) contrast(1.08) drop-shadow(0 10px 18px rgba(0, 0, 0, 0.08));
+  animation: doodleDrift 7s ease-in-out infinite;
+}
+
+.doodle-sprout {
+  left: clamp(1rem, 6vw, 5rem);
+  top: clamp(7rem, 18vh, 12rem);
+  transform: rotate(-12deg);
+}
+
+.doodle-feather {
+  right: clamp(1.5rem, 7vw, 6rem);
+  bottom: clamp(5rem, 14vh, 9rem);
+  transform: rotate(13deg);
+  animation-delay: 1.3s;
+}
+
+.doodle-paperclip {
+  right: clamp(4.5rem, 18vw, 16rem);
+  top: clamp(5.2rem, 12vh, 8rem);
+  width: clamp(3.6rem, 7vw, 6rem);
+  transform: rotate(18deg);
+  animation-delay: 2.1s;
+}
+
+.doodle-sparkle {
+  left: clamp(2rem, 16vw, 14rem);
+  bottom: clamp(4rem, 10vh, 7rem);
+  width: clamp(3.8rem, 8vw, 6.5rem);
+  transform: rotate(-6deg);
+  animation-delay: 0.7s;
+}
+
 .floating-sticker {
   position: absolute;
   z-index: 1;
   display: grid;
   place-items: center;
-  color: var(--color-primary);
-  opacity: 0.18;
+  color: var(--doodle-rose);
+  opacity: 0.32;
   animation: floatSticker 5s ease-in-out infinite;
 }
 
@@ -566,6 +689,7 @@ function annualTitle(data: AnnualReportData): string {
 .sticker-heart {
   right: 9vw;
   top: 22vh;
+  color: var(--doodle-blue);
   animation-delay: 1.2s;
 }
 
@@ -574,6 +698,36 @@ function annualTitle(data: AnnualReportData): string {
   z-index: 20;
   inset: 0;
   pointer-events: none;
+}
+
+.year-switch {
+  position: absolute;
+  top: max(1rem, env(safe-area-inset-top));
+  left: 50%;
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0 1rem;
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--color-bg-elevated) 92%, transparent);
+  color: var(--color-text);
+  font-weight: 900;
+  box-shadow: var(--sketch-shadow);
+  cursor: pointer;
+  pointer-events: auto;
+  transform: translateX(-50%) rotate(-1deg);
+  transition: transform var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out);
+}
+
+.year-switch svg {
+  color: var(--color-primary);
+}
+
+.year-switch:hover {
+  border-color: var(--color-primary);
+  transform: translateX(-50%) translateY(-1px) rotate(1deg);
 }
 
 .icon-btn,
@@ -621,28 +775,28 @@ function annualTitle(data: AnnualReportData): string {
 
 .progress-track {
   position: absolute;
-  top: 50%;
-  left: 1.25rem;
+  left: 50%;
+  bottom: max(1.75rem, calc(env(safe-area-inset-bottom) + 1rem));
   width: auto;
-  min-height: 13rem;
+  min-height: auto;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  padding: 0.55rem 0.42rem;
+  padding: 0.42rem 0.62rem;
   border-radius: var(--radius-full);
   border: 2px solid var(--color-border);
   background: color-mix(in srgb, var(--color-bg-elevated) 62%, transparent);
   backdrop-filter: blur(12px);
   box-shadow: var(--sketch-shadow);
   pointer-events: auto;
-  transform: translateY(-50%);
+  transform: translateX(-50%);
 }
 
 .progress-dot {
-  width: 0.45rem;
-  height: 1.05rem;
+  width: 0.9rem;
+  height: 0.45rem;
   flex: 0 0 auto;
   min-height: auto;
   border: 0;
@@ -654,11 +808,12 @@ function annualTitle(data: AnnualReportData): string {
 
 .progress-dot.active,
 .progress-dot.passed {
-  background: var(--color-primary);
+  background: var(--active-doodle, var(--color-primary));
 }
 
 .progress-dot.active {
-  height: 2rem;
+  width: 2rem;
+  height: 0.45rem;
 }
 
 .loading-state,
@@ -693,7 +848,32 @@ function annualTitle(data: AnnualReportData): string {
   display: block;
   overflow: hidden;
   padding: 0;
+  --active-doodle: var(--doodle-yellow);
 }
+
+.story-page::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  right: clamp(1rem, 8vw, 7rem);
+  top: clamp(7rem, 18vh, 11rem);
+  width: clamp(5rem, 13vw, 9rem);
+  height: 1.15rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--active-doodle) 48%, transparent);
+  opacity: 0.38;
+  transform: rotate(-7deg);
+  pointer-events: none;
+  animation: markerSwipe 0.7s cubic-bezier(0.34, 1, 0.64, 1) both;
+}
+
+.page-overview { --active-doodle: var(--doodle-blue); }
+.page-months { --active-doodle: var(--doodle-lilac); }
+.page-weight { --active-doodle: var(--doodle-mint); }
+.page-expense { --active-doodle: var(--doodle-yellow); }
+.page-events { --active-doodle: var(--doodle-rose); }
+.page-moments { --active-doodle: var(--doodle-blue); }
+.page-finale { --active-doodle: var(--doodle-mint); }
 
 .scene-bg {
   position: absolute;
@@ -701,56 +881,56 @@ function annualTitle(data: AnnualReportData): string {
   z-index: 0;
   pointer-events: none;
   background:
-    radial-gradient(circle at 22% 28%, rgba(255, 140, 66, 0.2), transparent 24%),
-    radial-gradient(circle at 72% 68%, rgba(126, 200, 160, 0.16), transparent 28%);
+    radial-gradient(circle at 22% 28%, rgba(23, 23, 23, 0.08), transparent 24%),
+    radial-gradient(circle at 72% 68%, rgba(23, 23, 23, 0.06), transparent 28%);
 }
 
 .page-cover .scene-bg {
   background:
-    radial-gradient(circle at 52% 42%, rgba(255, 140, 66, 0.24), transparent 30%),
-    radial-gradient(circle at 72% 18%, rgba(255, 107, 157, 0.14), transparent 26%);
+    radial-gradient(circle at 52% 42%, color-mix(in srgb, var(--doodle-yellow) 24%, transparent), transparent 30%),
+    radial-gradient(circle at 72% 18%, color-mix(in srgb, var(--doodle-rose) 16%, transparent), transparent 26%);
 }
 
 .page-overview .scene-bg {
   background:
-    radial-gradient(circle at 50% 45%, rgba(255, 140, 66, 0.28), transparent 31%),
-    radial-gradient(circle at 16% 74%, rgba(126, 200, 160, 0.16), transparent 24%);
+    radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--doodle-blue) 28%, transparent), transparent 31%),
+    radial-gradient(circle at 16% 74%, color-mix(in srgb, var(--doodle-mint) 16%, transparent), transparent 24%);
 }
 
 .page-months .scene-bg {
   background:
     linear-gradient(115deg, transparent 0 44%, color-mix(in srgb, var(--color-primary) 10%, transparent) 44% 56%, transparent 56%),
-    radial-gradient(circle at 80% 20%, rgba(255, 179, 71, 0.2), transparent 26%);
+    radial-gradient(circle at 80% 20%, rgba(23, 23, 23, 0.06), transparent 26%);
 }
 
 .page-weight .scene-bg {
   background:
-    radial-gradient(circle at 72% 48%, rgba(126, 200, 160, 0.22), transparent 30%),
+    radial-gradient(circle at 72% 48%, color-mix(in srgb, var(--doodle-mint) 24%, transparent), transparent 30%),
     linear-gradient(90deg, color-mix(in srgb, var(--color-success) 8%, transparent), transparent 45%);
 }
 
 .page-expense .scene-bg {
   background:
-    radial-gradient(circle at 25% 52%, rgba(255, 179, 71, 0.24), transparent 28%),
+    radial-gradient(circle at 25% 52%, color-mix(in srgb, var(--doodle-yellow) 24%, transparent), transparent 28%),
     linear-gradient(135deg, transparent, color-mix(in srgb, var(--color-primary) 10%, transparent));
 }
 
 .page-events .scene-bg {
   background:
-    radial-gradient(circle at 76% 34%, rgba(95, 143, 201, 0.2), transparent 28%),
-    radial-gradient(circle at 28% 78%, rgba(255, 107, 157, 0.14), transparent 24%);
+    radial-gradient(circle at 76% 34%, color-mix(in srgb, var(--doodle-rose) 24%, transparent), transparent 28%),
+    radial-gradient(circle at 28% 78%, color-mix(in srgb, var(--doodle-yellow) 14%, transparent), transparent 24%);
 }
 
 .page-moments .scene-bg {
   background:
-    radial-gradient(circle at 50% 50%, rgba(255, 140, 66, 0.18), transparent 32%),
+    radial-gradient(circle at 50% 50%, rgba(23, 23, 23, 0.07), transparent 32%),
     linear-gradient(180deg, transparent, color-mix(in srgb, var(--color-bg-secondary) 58%, transparent));
 }
 
 .page-finale .scene-bg {
   background:
-    radial-gradient(circle at 50% 38%, rgba(255, 140, 66, 0.28), transparent 30%),
-    radial-gradient(circle at 50% 76%, rgba(126, 200, 160, 0.16), transparent 24%);
+    radial-gradient(circle at 50% 38%, rgba(23, 23, 23, 0.08), transparent 30%),
+    radial-gradient(circle at 50% 76%, rgba(23, 23, 23, 0.05), transparent 24%);
 }
 
 .story-copy {
@@ -759,6 +939,7 @@ function annualTitle(data: AnnualReportData): string {
   left: clamp(1.25rem, 7vw, 7rem);
   top: clamp(5.5rem, 13vh, 8rem);
   max-width: min(42rem, 78vw);
+  animation: copySketchIn 0.56s cubic-bezier(0.34, 1, 0.64, 1) both;
 }
 
 .page-cover .story-copy,
@@ -794,6 +975,8 @@ function annualTitle(data: AnnualReportData): string {
 }
 
 .kicker {
+  position: relative;
+  overflow: hidden;
   display: inline-flex;
   margin-bottom: 1rem;
   padding: 0.45rem 0.75rem;
@@ -804,6 +987,15 @@ function annualTitle(data: AnnualReportData): string {
   font-size: 0.78rem;
   font-weight: 800;
   box-shadow: var(--sketch-shadow);
+}
+
+.kicker::before {
+  content: "";
+  position: absolute;
+  inset: 58% 0.35rem 0.22rem;
+  z-index: -1;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--active-doodle) 46%, transparent);
 }
 
 .story-copy h1 {
@@ -831,6 +1023,7 @@ function annualTitle(data: AnnualReportData): string {
   background: transparent;
   box-shadow: none;
   overflow: visible;
+  animation: panelPasteIn 0.62s 0.08s cubic-bezier(0.34, 1.2, 0.64, 1) both;
 }
 
 .cover-layout {
@@ -862,7 +1055,7 @@ function annualTitle(data: AnnualReportData): string {
   background: var(--color-bg-elevated);
   color: var(--color-primary);
   overflow: hidden;
-  box-shadow: 0 18px 50px rgba(255, 140, 66, 0.24);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.12);
 }
 
 .avatar-frame img {
@@ -1011,10 +1204,42 @@ function annualTitle(data: AnnualReportData): string {
   background: var(--color-bg-elevated);
   color: var(--color-text);
   font-weight: 800;
+  animation: itemPopIn 0.46s cubic-bezier(0.34, 1.25, 0.64, 1) both;
 }
 
 .memory-strip svg {
   color: var(--color-primary);
+}
+
+.memory-strip span:nth-child(1),
+.film-frame:nth-child(1),
+.ledger-lines article:nth-child(1),
+.journal-tabs span:nth-child(1),
+.moment-card:nth-child(1) {
+  animation-delay: 0.12s;
+}
+
+.memory-strip span:nth-child(2),
+.film-frame:nth-child(2),
+.ledger-lines article:nth-child(2),
+.journal-tabs span:nth-child(2),
+.moment-card:nth-child(2) {
+  animation-delay: 0.17s;
+}
+
+.memory-strip span:nth-child(3),
+.film-frame:nth-child(3),
+.ledger-lines article:nth-child(3),
+.journal-tabs span:nth-child(3),
+.moment-card:nth-child(3) {
+  animation-delay: 0.22s;
+}
+
+.memory-strip span:nth-child(4),
+.film-frame:nth-child(4),
+.ledger-lines article:nth-child(4),
+.journal-tabs span:nth-child(4) {
+  animation-delay: 0.27s;
 }
 
 .month-film {
@@ -1058,6 +1283,7 @@ function annualTitle(data: AnnualReportData): string {
   border: 2px solid var(--color-border);
   background: var(--color-bg-elevated);
   color: var(--color-text-secondary);
+  animation: itemPopIn 0.46s cubic-bezier(0.34, 1.25, 0.64, 1) both;
 }
 
 .film-frame strong {
@@ -1251,6 +1477,7 @@ function annualTitle(data: AnnualReportData): string {
   border-radius: var(--sketch-radius);
   border: 2px solid var(--color-border);
   background: var(--color-bg-elevated);
+  animation: itemPopIn 0.42s cubic-bezier(0.34, 1.25, 0.64, 1) both;
 }
 
 .ledger-lines article i {
@@ -1330,6 +1557,7 @@ function annualTitle(data: AnnualReportData): string {
   color: var(--color-text);
   font-weight: 800;
   transform: rotate(1deg);
+  animation: itemPopIn 0.42s cubic-bezier(0.34, 1.25, 0.64, 1) both;
 }
 
 .journal-tabs span:nth-child(even) {
@@ -1356,6 +1584,7 @@ function annualTitle(data: AnnualReportData): string {
   border-radius: var(--sketch-radius);
   border: 2px solid var(--color-border);
   background: var(--color-bg-elevated);
+  animation: itemPopIn 0.44s cubic-bezier(0.34, 1.25, 0.64, 1) both;
 }
 
 .moment-card svg {
@@ -1386,7 +1615,7 @@ function annualTitle(data: AnnualReportData): string {
   position: absolute;
   z-index: 8;
   left: 50%;
-  bottom: max(1.15rem, env(safe-area-inset-bottom));
+  bottom: max(0.35rem, env(safe-area-inset-bottom));
   color: var(--color-text-secondary);
   font-size: 0.78rem;
   font-weight: 900;
@@ -1478,14 +1707,72 @@ function annualTitle(data: AnnualReportData): string {
   50% { transform: translateY(-10px) rotate(4deg); }
 }
 
+@keyframes doodleDrift {
+  0%, 100% { translate: 0 0; scale: 1; }
+  50% { translate: 0 -8px; scale: 1.03; }
+}
+
+@keyframes markerSwipe {
+  from { opacity: 0; clip-path: inset(0 100% 0 0); }
+  to { opacity: 0.38; clip-path: inset(0 0 0 0); }
+}
+
+@keyframes copySketchIn {
+  from {
+    opacity: 0;
+    translate: 0 18px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes panelPasteIn {
+  from {
+    opacity: 0;
+    translate: 0 34px;
+    scale: 0.98;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+  }
+}
+
+@keyframes itemPopIn {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+    scale: 0.98;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+  }
+}
+
 @keyframes cueFloat {
   0%, 100% { opacity: 0.38; transform: translate(-50%, 0); }
   50% { opacity: 0.82; transform: translate(-50%, -5px); }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .annual-report *,
+  .annual-report *::before,
+  .annual-report *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
 @media (max-width: 820px) {
   .story-page {
     width: 100vw;
+    padding-bottom: 5.5rem;
   }
 
   .story-copy {
@@ -1502,10 +1789,14 @@ function annualTitle(data: AnnualReportData): string {
     right: auto;
   }
 
-  .page-months .story-copy,
-  .page-events .story-copy {
+  .page-months .story-copy {
     top: auto;
     bottom: 4.5rem;
+  }
+
+  .page-events .story-copy {
+    top: 5.4rem;
+    bottom: auto;
   }
 
   .page-weight .story-copy,
@@ -1524,12 +1815,28 @@ function annualTitle(data: AnnualReportData): string {
   .care-ledger,
   .journal-spread,
   .memory-tickets {
-    left: 1rem;
-    right: 1rem;
-    top: auto;
-    bottom: 4.5rem;
-    width: auto;
-    transform: none;
+    left: 50%;
+    right: auto;
+    width: min(36rem, calc(100vw - 2rem));
+    transform: translateX(-50%);
+  }
+
+  .health-certificate {
+    top: 45vh;
+    bottom: auto;
+    min-height: auto;
+  }
+
+  .journal-spread {
+    top: 47vh;
+    bottom: auto;
+    min-height: auto;
+  }
+
+  .memory-tickets {
+    top: 46vh;
+    bottom: auto;
+    min-height: auto;
   }
 
   .page-months .month-film {
@@ -1554,14 +1861,12 @@ function annualTitle(data: AnnualReportData): string {
   }
 
   .progress-track {
-    left: auto;
-    right: 0.75rem;
+    left: 50%;
+    right: auto;
     top: auto;
-    bottom: 4.2rem;
-    min-height: auto;
-    flex-direction: row;
+    bottom: max(3.2rem, calc(env(safe-area-inset-bottom) + 2.6rem));
     padding: 0.42rem 0.55rem;
-    transform: none;
+    transform: translateX(-50%);
   }
 
   .progress-dot {
@@ -1576,7 +1881,7 @@ function annualTitle(data: AnnualReportData): string {
 
   .story-page {
     width: 100vw;
-    padding-bottom: 5rem;
+    padding-bottom: 6.5rem;
   }
 
   .story-copy h1 {
@@ -1640,7 +1945,70 @@ function annualTitle(data: AnnualReportData): string {
   .care-ledger,
   .journal-spread,
   .memory-tickets {
-    bottom: 3.9rem;
+    left: 50%;
+    right: auto;
+    width: calc(100vw - 2rem);
+    transform: translateX(-50%);
+  }
+
+  .health-certificate {
+    top: 45vh;
+    padding: 1rem;
+    gap: 0.75rem;
+  }
+
+  .care-ledger {
+    top: 40vh;
+    max-height: 40vh;
+    overflow: hidden;
+    padding: 0.9rem;
+    gap: 0.7rem;
+  }
+
+  .journal-spread {
+    top: 40vh;
+    gap: 0.7rem;
+  }
+
+  .journal-page {
+    min-height: 8.2rem;
+    padding: 0.95rem;
+  }
+
+  .journal-page strong {
+    font-size: clamp(1.9rem, 10vw, 3rem);
+  }
+
+  .journal-tabs {
+    gap: 0.45rem;
+  }
+
+  .journal-tabs span {
+    padding: 0.55rem 0.7rem;
+    min-height: 2.35rem;
+  }
+
+  .ledger-cover {
+    min-height: auto;
+    padding: 0.85rem;
+  }
+
+  .ledger-cover strong {
+    font-size: clamp(1.8rem, 8vw, 2.6rem);
+  }
+
+  .ledger-lines {
+    gap: 0.5rem;
+  }
+
+  .ledger-lines article {
+    padding: 0.58rem 0.7rem;
+    min-height: 3.1rem;
+  }
+
+  .memory-tickets {
+    top: 46vh;
+    gap: 0.75rem;
   }
 
   .moment-card {

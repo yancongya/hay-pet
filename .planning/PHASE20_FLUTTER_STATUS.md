@@ -13,7 +13,7 @@ Updated: 2026-07-06
 
 Phase 20.3 Weight + home shell alignment is complete for the current Flutter slice.
 Phase 20.3.1 Details tab restoration is complete for the current Flutter slice.
-Current focus: deepen Flutter mobile parity after the shell-level tabs have been normalized. Details, Insights, Photos, and Settings now use BeeCount-style mobile hierarchy while preserving Hay!Pet Web semantics; the next active slice is Settings real functionality and account cloud sync parity.
+Current focus: deepen Flutter mobile parity after the shell-level tabs have been normalized. Details, Insights, Photos, and Settings now use BeeCount-style mobile hierarchy while preserving Hay!Pet Web semantics. Web has established the Annual Report and report image visual baseline; next Flutter must reproduce the same year picker, annual story flow, report poster output, and printer-style generation interaction natively.
 
 Completed:
 
@@ -66,6 +66,29 @@ Completed:
   - `SectionCard` provides a consistent card border/surface for tab control panels
   - Details, Insights, and Photos control rows use horizontal scrolling to avoid narrow-screen overflow
 - Dark-mode text consistency was tightened globally through `ChipThemeData` label/delete colors and local full-screen lightbox overrides.
+- Web Annual Report now starts the redesign baseline for Flutter parity:
+  - explicit in-report year switching through the shared year picker
+  - hand-drawn transparent SVG doodle assets under `frontend/public/report-doodles`
+  - year picker copy and layout shifted from generic gradient modal to pet-almanac paper/card language
+  - year options surface data quality labels: complete, light, or blank almanac
+- Web report/poster baseline is now completed for the current slice:
+  - Annual report final poster uses the shared printer-output shell.
+  - Insights tab can generate three independent posters: weight health report, expense receipt, and event notebook.
+  - All four poster outputs share printer entrance, paper crop, two-sided slow/mid-fast print curve, and delayed action buttons.
+  - Weight poster includes avatar, latest/highest/lowest/average, SVG trend line, sample/change/range summary, health interpretation, and QR code.
+  - Expense poster includes avatar, category amount rows, total, dense barcode with numeric code, and QR code.
+  - Event poster includes avatar, high-frequency event summary, compact ranking with overflow grouping, check-in completion, and QR code.
+  - Web verification passed with `npm run typecheck`, `git diff --check`, and Chrome/Playwright render checks for annual, weight, expense, and event posters.
+
+Annual report/report image backlog:
+
+- Flutter Home annual-report action must open a real year picker instead of `reportComingSoon`.
+- Flutter Annual Report should reuse the same narrative structure and printer-output generation interaction as Web: cover, overview, monthly rhythm, weight pulse, care ledger, event map, album contact sheet, yearly title, finale poster.
+- Flutter detail tabs need three exportable report images:
+  - Weight: health report with avatar, line trend, latest/highest/lowest/average, sample/change/range, interpretation, and QR/export footer.
+  - Expense: receipt with avatar, category rows, total, barcode, numeric code, and QR/export footer.
+  - Event: notebook with avatar, high-frequency event, compact ranking, check-in state, overflow grouping, and QR/export footer.
+- Export implementation boundary: Web can continue DOM-to-image; Flutter should use `RepaintBoundary` capture with native widgets/assets.
 
 Verification:
 
@@ -208,7 +231,7 @@ First implementation batch status:
   - Flutter web debug build passed.
   - frontend `npm run check` passed.
   - `git diff --check` passed.
-  - server contract pytest is still blocked in this local environment by existing MCP import/dependency setup; worker verified the same contract with an isolated FastAPI smoke flow.
+  - server sync contract pytest now runs with a test-only MCP stub so API/sync contracts are not blocked by optional MCP runtime imports.
 
 Second implementation batch:
 
@@ -254,7 +277,14 @@ Remaining for full Web/BeeCount parity:
 - Add an expanded tool-call detail view like Web `AiAssistantView.vue` so MCP arguments/results can be inspected.
 - Add streaming response support when `/api/v1/ai-chat/chat/stream` becomes real.
 - Decide whether mobile real-mode AI secrets should stay server-side only; current backend uses environment variables for real mode, while Flutter provider direct call is only a fallback.
-- Add an end-to-end demo/real backend smoke test once the FastAPI MCP dependency issue is resolved in the test environment.
+- Keep expanding `scripts/smoke-sync-e2e.sh` from browser-origin API/WebSocket journey into a true Flutter UI click journey once stable semantics/test hooks exist for canvas-rendered controls.
+
+Web/Flutter communication verification boundary:
+
+- Shared protocol is aligned: Web and Flutter both use `/auth/*`, `/auth/members`, `/devices`, `/sync/push`, `/sync/pull`, and `/ws?token=...`.
+- Current automated coverage is enough for backend contract and client sync engine confidence: server sync/device contract tests, Flutter sync engine tests, two-browser authenticated API/WebSocket journey, and Flutter Web render smoke.
+- Current automated coverage is not yet enough to claim full UI-level parity: Web account/device/sync pages are not clicked end-to-end, Flutter canvas-rendered settings/sync pages are not clicked end-to-end, and cross-client UI refresh is not visually asserted.
+- Next verification slice should add stable Flutter Semantics/test hooks, then implement Web UI journey, Flutter UI journey, and Web ↔ Flutter UI refresh assertions.
 
 Must become true:
 
@@ -271,6 +301,7 @@ Recommended execution order:
 2. 🔄 Wrap pet/weight/expense/event/photo/settings mutations so successful local writes enqueue sync changes. Current coverage: remote-write fallback for pet/weight/expense/event; photo manual changes; settings snapshots.
 3. 🔄 Implement sync payload mappers for pet/weight/expense/event/photo/settings.
 4. ✅ Replace the current empty `/sync/push` body with real queued changes and remove accepted/skipped changes from the queue.
-5. 🔄 Implement pull appliers for pets, weight, expense, event, photos, settings/system audit. Current coverage: IO pet/weight/expense/event Drift cache apply; Web preview reports skipped; photo/settings/system audit still pending.
-6. 🔄 Add websocket realtime client and auto-sync debounce. Current coverage: real `/ws?token=...` transport, ping, `sync_change` debounce pull, Settings status row, reconnect backoff, and self-device event filtering. Remaining: real two-device end-to-end test with backend auth/session fixtures.
-7. Add tests/smoke flows for visitor, demo, and real account modes.
+5. 🔄 Implement pull appliers for pets, weight, expense, event, photos, settings/system audit. Current coverage: IO pet/weight/expense/event/photo Drift cache apply; settings snapshots write SharedPreferences; system audit is applied through event records; Web preview reports skipped because Drift IO storage is unavailable there. Remaining: conflict detail UI and Flutter UI click-level fixture verification.
+6. 🔄 Add websocket realtime client and auto-sync debounce. Current coverage: real `/ws?token=...` transport, ping, `sync_change` debounce pull, Settings status row, reconnect backoff, and self-device event filtering. Browser-origin authenticated WebSocket journey is now automated.
+7. ✅ Add tests/smoke flows for sync engine. Current automation: `scripts/smoke-sync-e2e.sh` runs server sync contract pytest, Flutter sync/AI tests, targeted analyze, `git diff --check`; set `HAYPET_RUN_WEB_SMOKE=1` to also build Flutter Web and verify two preview endpoints render `flutter-view`; set `HAYPET_RUN_AUTH_JOURNEY=1` to start a temporary FastAPI backend and run two-browser authenticated sync/WebSocket/payload/conflict assertions.
+8. 🔄 Add UI-level interoperability tests. Scope: Web account/device/sync click journey, Flutter settings/sync click journey after Semantics hooks, and cross-client UI refresh assertions for devices, members, settings, records, and media.

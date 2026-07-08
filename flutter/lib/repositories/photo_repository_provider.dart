@@ -8,7 +8,7 @@ import 'api_photo_repository.dart';
 import 'in_memory_photo_repository.dart';
 import 'photo_repository.dart';
 
-final photoRepositoryProvider = Provider<PhotoRepository>((ref) {
+PhotoRepository createPhotoRepository(Ref ref) {
   final mode = ref.watch(dataModeProvider);
   if (mode.repositorySource == RepositorySource.remote) {
     return ApiPhotoRepository(
@@ -16,4 +16,4 @@ final photoRepositoryProvider = Provider<PhotoRepository>((ref) {
     );
   }
   return InMemoryPhotoRepository(seedMock: mode.isDemo);
-});
+}

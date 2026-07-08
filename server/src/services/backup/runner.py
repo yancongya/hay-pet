@@ -12,14 +12,15 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional, List
 from sqlalchemy.orm import Session
+from ...config import settings
 from ...models.sync import BackupRun, BackupRemote
 
 
 class BackupRunner:
     """备份运行器"""
     
-    def __init__(self, data_dir: str = "/data"):
-        self.data_dir = Path(data_dir)
+    def __init__(self, data_dir: Optional[str] = None):
+        self.data_dir = Path(data_dir or settings.DATA_DIR)
         self.backup_dir = self.data_dir / "backups"
         self.backup_dir.mkdir(parents=True, exist_ok=True)
     

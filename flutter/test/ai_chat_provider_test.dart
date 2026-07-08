@@ -9,12 +9,12 @@ import 'package:haypet_mobile/providers/ai_chat_provider.dart';
 import 'package:haypet_mobile/providers/event_providers.dart';
 import 'package:haypet_mobile/providers/expense_providers.dart';
 import 'package:haypet_mobile/providers/pet_providers.dart';
+import 'package:haypet_mobile/providers/photo_providers.dart';
 import 'package:haypet_mobile/providers/weight_providers.dart';
 import 'package:haypet_mobile/repositories/event_repository.dart';
 import 'package:haypet_mobile/repositories/expense_repository.dart';
 import 'package:haypet_mobile/repositories/pet_repository.dart';
 import 'package:haypet_mobile/repositories/photo_repository.dart';
-import 'package:haypet_mobile/repositories/photo_repository_provider.dart';
 import 'package:haypet_mobile/repositories/weight_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

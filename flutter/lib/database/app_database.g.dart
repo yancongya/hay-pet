@@ -2635,6 +2635,630 @@ class EventRowsCompanion extends UpdateCompanion<EventRow> {
   }
 }
 
+class $PhotoRowsTable extends PhotoRows
+    with TableInfo<$PhotoRowsTable, PhotoRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PhotoRowsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _petIdMeta = const VerificationMeta('petId');
+  @override
+  late final GeneratedColumn<String> petId = GeneratedColumn<String>(
+      'pet_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+      'name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _urlMeta = const VerificationMeta('url');
+  @override
+  late final GeneratedColumn<String> url = GeneratedColumn<String>(
+      'url', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _typeMeta = const VerificationMeta('type');
+  @override
+  late final GeneratedColumn<String> type = GeneratedColumn<String>(
+      'type', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('image'));
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
+  @override
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+      'source', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('manual'));
+  static const VerificationMeta _recordIdMeta =
+      const VerificationMeta('recordId');
+  @override
+  late final GeneratedColumn<String> recordId = GeneratedColumn<String>(
+      'record_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _recordTypeMeta =
+      const VerificationMeta('recordType');
+  @override
+  late final GeneratedColumn<String> recordType = GeneratedColumn<String>(
+      'record_type', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _categoryMeta =
+      const VerificationMeta('category');
+  @override
+  late final GeneratedColumn<String> category = GeneratedColumn<String>(
+      'category', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _tagsJsonMeta =
+      const VerificationMeta('tagsJson');
+  @override
+  late final GeneratedColumn<String> tagsJson = GeneratedColumn<String>(
+      'tags_json', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _isFavoriteMeta =
+      const VerificationMeta('isFavorite');
+  @override
+  late final GeneratedColumn<bool> isFavorite = GeneratedColumn<bool>(
+      'is_favorite', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("is_favorite" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _takenAtMeta =
+      const VerificationMeta('takenAt');
+  @override
+  late final GeneratedColumn<String> takenAt = GeneratedColumn<String>(
+      'taken_at', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+      'created_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        petId,
+        name,
+        url,
+        type,
+        source,
+        recordId,
+        recordType,
+        category,
+        tagsJson,
+        isFavorite,
+        takenAt,
+        createdAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'photo_rows';
+  @override
+  VerificationContext validateIntegrity(Insertable<PhotoRow> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('pet_id')) {
+      context.handle(
+          _petIdMeta, petId.isAcceptableOrUnknown(data['pet_id']!, _petIdMeta));
+    } else if (isInserting) {
+      context.missing(_petIdMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+          _nameMeta, name.isAcceptableOrUnknown(data['name']!, _nameMeta));
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('url')) {
+      context.handle(
+          _urlMeta, url.isAcceptableOrUnknown(data['url']!, _urlMeta));
+    } else if (isInserting) {
+      context.missing(_urlMeta);
+    }
+    if (data.containsKey('type')) {
+      context.handle(
+          _typeMeta, type.isAcceptableOrUnknown(data['type']!, _typeMeta));
+    }
+    if (data.containsKey('source')) {
+      context.handle(_sourceMeta,
+          source.isAcceptableOrUnknown(data['source']!, _sourceMeta));
+    }
+    if (data.containsKey('record_id')) {
+      context.handle(_recordIdMeta,
+          recordId.isAcceptableOrUnknown(data['record_id']!, _recordIdMeta));
+    }
+    if (data.containsKey('record_type')) {
+      context.handle(
+          _recordTypeMeta,
+          recordType.isAcceptableOrUnknown(
+              data['record_type']!, _recordTypeMeta));
+    }
+    if (data.containsKey('category')) {
+      context.handle(_categoryMeta,
+          category.isAcceptableOrUnknown(data['category']!, _categoryMeta));
+    }
+    if (data.containsKey('tags_json')) {
+      context.handle(_tagsJsonMeta,
+          tagsJson.isAcceptableOrUnknown(data['tags_json']!, _tagsJsonMeta));
+    }
+    if (data.containsKey('is_favorite')) {
+      context.handle(
+          _isFavoriteMeta,
+          isFavorite.isAcceptableOrUnknown(
+              data['is_favorite']!, _isFavoriteMeta));
+    }
+    if (data.containsKey('taken_at')) {
+      context.handle(_takenAtMeta,
+          takenAt.isAcceptableOrUnknown(data['taken_at']!, _takenAtMeta));
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PhotoRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PhotoRow(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      petId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}pet_id'])!,
+      name: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}name'])!,
+      url: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}url'])!,
+      type: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}type'])!,
+      source: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}source'])!,
+      recordId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}record_id']),
+      recordType: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}record_type']),
+      category: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}category']),
+      tagsJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}tags_json']),
+      isFavorite: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}is_favorite'])!,
+      takenAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}taken_at']),
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+    );
+  }
+
+  @override
+  $PhotoRowsTable createAlias(String alias) {
+    return $PhotoRowsTable(attachedDatabase, alias);
+  }
+}
+
+class PhotoRow extends DataClass implements Insertable<PhotoRow> {
+  final String id;
+  final String petId;
+  final String name;
+  final String url;
+  final String type;
+  final String source;
+  final String? recordId;
+  final String? recordType;
+  final String? category;
+  final String? tagsJson;
+  final bool isFavorite;
+  final String? takenAt;
+  final DateTime createdAt;
+  const PhotoRow(
+      {required this.id,
+      required this.petId,
+      required this.name,
+      required this.url,
+      required this.type,
+      required this.source,
+      this.recordId,
+      this.recordType,
+      this.category,
+      this.tagsJson,
+      required this.isFavorite,
+      this.takenAt,
+      required this.createdAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['pet_id'] = Variable<String>(petId);
+    map['name'] = Variable<String>(name);
+    map['url'] = Variable<String>(url);
+    map['type'] = Variable<String>(type);
+    map['source'] = Variable<String>(source);
+    if (!nullToAbsent || recordId != null) {
+      map['record_id'] = Variable<String>(recordId);
+    }
+    if (!nullToAbsent || recordType != null) {
+      map['record_type'] = Variable<String>(recordType);
+    }
+    if (!nullToAbsent || category != null) {
+      map['category'] = Variable<String>(category);
+    }
+    if (!nullToAbsent || tagsJson != null) {
+      map['tags_json'] = Variable<String>(tagsJson);
+    }
+    map['is_favorite'] = Variable<bool>(isFavorite);
+    if (!nullToAbsent || takenAt != null) {
+      map['taken_at'] = Variable<String>(takenAt);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  PhotoRowsCompanion toCompanion(bool nullToAbsent) {
+    return PhotoRowsCompanion(
+      id: Value(id),
+      petId: Value(petId),
+      name: Value(name),
+      url: Value(url),
+      type: Value(type),
+      source: Value(source),
+      recordId: recordId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(recordId),
+      recordType: recordType == null && nullToAbsent
+          ? const Value.absent()
+          : Value(recordType),
+      category: category == null && nullToAbsent
+          ? const Value.absent()
+          : Value(category),
+      tagsJson: tagsJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(tagsJson),
+      isFavorite: Value(isFavorite),
+      takenAt: takenAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(takenAt),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory PhotoRow.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PhotoRow(
+      id: serializer.fromJson<String>(json['id']),
+      petId: serializer.fromJson<String>(json['petId']),
+      name: serializer.fromJson<String>(json['name']),
+      url: serializer.fromJson<String>(json['url']),
+      type: serializer.fromJson<String>(json['type']),
+      source: serializer.fromJson<String>(json['source']),
+      recordId: serializer.fromJson<String?>(json['recordId']),
+      recordType: serializer.fromJson<String?>(json['recordType']),
+      category: serializer.fromJson<String?>(json['category']),
+      tagsJson: serializer.fromJson<String?>(json['tagsJson']),
+      isFavorite: serializer.fromJson<bool>(json['isFavorite']),
+      takenAt: serializer.fromJson<String?>(json['takenAt']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'petId': serializer.toJson<String>(petId),
+      'name': serializer.toJson<String>(name),
+      'url': serializer.toJson<String>(url),
+      'type': serializer.toJson<String>(type),
+      'source': serializer.toJson<String>(source),
+      'recordId': serializer.toJson<String?>(recordId),
+      'recordType': serializer.toJson<String?>(recordType),
+      'category': serializer.toJson<String?>(category),
+      'tagsJson': serializer.toJson<String?>(tagsJson),
+      'isFavorite': serializer.toJson<bool>(isFavorite),
+      'takenAt': serializer.toJson<String?>(takenAt),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  PhotoRow copyWith(
+          {String? id,
+          String? petId,
+          String? name,
+          String? url,
+          String? type,
+          String? source,
+          Value<String?> recordId = const Value.absent(),
+          Value<String?> recordType = const Value.absent(),
+          Value<String?> category = const Value.absent(),
+          Value<String?> tagsJson = const Value.absent(),
+          bool? isFavorite,
+          Value<String?> takenAt = const Value.absent(),
+          DateTime? createdAt}) =>
+      PhotoRow(
+        id: id ?? this.id,
+        petId: petId ?? this.petId,
+        name: name ?? this.name,
+        url: url ?? this.url,
+        type: type ?? this.type,
+        source: source ?? this.source,
+        recordId: recordId.present ? recordId.value : this.recordId,
+        recordType: recordType.present ? recordType.value : this.recordType,
+        category: category.present ? category.value : this.category,
+        tagsJson: tagsJson.present ? tagsJson.value : this.tagsJson,
+        isFavorite: isFavorite ?? this.isFavorite,
+        takenAt: takenAt.present ? takenAt.value : this.takenAt,
+        createdAt: createdAt ?? this.createdAt,
+      );
+  PhotoRow copyWithCompanion(PhotoRowsCompanion data) {
+    return PhotoRow(
+      id: data.id.present ? data.id.value : this.id,
+      petId: data.petId.present ? data.petId.value : this.petId,
+      name: data.name.present ? data.name.value : this.name,
+      url: data.url.present ? data.url.value : this.url,
+      type: data.type.present ? data.type.value : this.type,
+      source: data.source.present ? data.source.value : this.source,
+      recordId: data.recordId.present ? data.recordId.value : this.recordId,
+      recordType:
+          data.recordType.present ? data.recordType.value : this.recordType,
+      category: data.category.present ? data.category.value : this.category,
+      tagsJson: data.tagsJson.present ? data.tagsJson.value : this.tagsJson,
+      isFavorite:
+          data.isFavorite.present ? data.isFavorite.value : this.isFavorite,
+      takenAt: data.takenAt.present ? data.takenAt.value : this.takenAt,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PhotoRow(')
+          ..write('id: $id, ')
+          ..write('petId: $petId, ')
+          ..write('name: $name, ')
+          ..write('url: $url, ')
+          ..write('type: $type, ')
+          ..write('source: $source, ')
+          ..write('recordId: $recordId, ')
+          ..write('recordType: $recordType, ')
+          ..write('category: $category, ')
+          ..write('tagsJson: $tagsJson, ')
+          ..write('isFavorite: $isFavorite, ')
+          ..write('takenAt: $takenAt, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, petId, name, url, type, source, recordId,
+      recordType, category, tagsJson, isFavorite, takenAt, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PhotoRow &&
+          other.id == this.id &&
+          other.petId == this.petId &&
+          other.name == this.name &&
+          other.url == this.url &&
+          other.type == this.type &&
+          other.source == this.source &&
+          other.recordId == this.recordId &&
+          other.recordType == this.recordType &&
+          other.category == this.category &&
+          other.tagsJson == this.tagsJson &&
+          other.isFavorite == this.isFavorite &&
+          other.takenAt == this.takenAt &&
+          other.createdAt == this.createdAt);
+}
+
+class PhotoRowsCompanion extends UpdateCompanion<PhotoRow> {
+  final Value<String> id;
+  final Value<String> petId;
+  final Value<String> name;
+  final Value<String> url;
+  final Value<String> type;
+  final Value<String> source;
+  final Value<String?> recordId;
+  final Value<String?> recordType;
+  final Value<String?> category;
+  final Value<String?> tagsJson;
+  final Value<bool> isFavorite;
+  final Value<String?> takenAt;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const PhotoRowsCompanion({
+    this.id = const Value.absent(),
+    this.petId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.url = const Value.absent(),
+    this.type = const Value.absent(),
+    this.source = const Value.absent(),
+    this.recordId = const Value.absent(),
+    this.recordType = const Value.absent(),
+    this.category = const Value.absent(),
+    this.tagsJson = const Value.absent(),
+    this.isFavorite = const Value.absent(),
+    this.takenAt = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PhotoRowsCompanion.insert({
+    required String id,
+    required String petId,
+    required String name,
+    required String url,
+    this.type = const Value.absent(),
+    this.source = const Value.absent(),
+    this.recordId = const Value.absent(),
+    this.recordType = const Value.absent(),
+    this.category = const Value.absent(),
+    this.tagsJson = const Value.absent(),
+    this.isFavorite = const Value.absent(),
+    this.takenAt = const Value.absent(),
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        petId = Value(petId),
+        name = Value(name),
+        url = Value(url),
+        createdAt = Value(createdAt);
+  static Insertable<PhotoRow> custom({
+    Expression<String>? id,
+    Expression<String>? petId,
+    Expression<String>? name,
+    Expression<String>? url,
+    Expression<String>? type,
+    Expression<String>? source,
+    Expression<String>? recordId,
+    Expression<String>? recordType,
+    Expression<String>? category,
+    Expression<String>? tagsJson,
+    Expression<bool>? isFavorite,
+    Expression<String>? takenAt,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (petId != null) 'pet_id': petId,
+      if (name != null) 'name': name,
+      if (url != null) 'url': url,
+      if (type != null) 'type': type,
+      if (source != null) 'source': source,
+      if (recordId != null) 'record_id': recordId,
+      if (recordType != null) 'record_type': recordType,
+      if (category != null) 'category': category,
+      if (tagsJson != null) 'tags_json': tagsJson,
+      if (isFavorite != null) 'is_favorite': isFavorite,
+      if (takenAt != null) 'taken_at': takenAt,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PhotoRowsCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? petId,
+      Value<String>? name,
+      Value<String>? url,
+      Value<String>? type,
+      Value<String>? source,
+      Value<String?>? recordId,
+      Value<String?>? recordType,
+      Value<String?>? category,
+      Value<String?>? tagsJson,
+      Value<bool>? isFavorite,
+      Value<String?>? takenAt,
+      Value<DateTime>? createdAt,
+      Value<int>? rowid}) {
+    return PhotoRowsCompanion(
+      id: id ?? this.id,
+      petId: petId ?? this.petId,
+      name: name ?? this.name,
+      url: url ?? this.url,
+      type: type ?? this.type,
+      source: source ?? this.source,
+      recordId: recordId ?? this.recordId,
+      recordType: recordType ?? this.recordType,
+      category: category ?? this.category,
+      tagsJson: tagsJson ?? this.tagsJson,
+      isFavorite: isFavorite ?? this.isFavorite,
+      takenAt: takenAt ?? this.takenAt,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (petId.present) {
+      map['pet_id'] = Variable<String>(petId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (url.present) {
+      map['url'] = Variable<String>(url.value);
+    }
+    if (type.present) {
+      map['type'] = Variable<String>(type.value);
+    }
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
+    if (recordId.present) {
+      map['record_id'] = Variable<String>(recordId.value);
+    }
+    if (recordType.present) {
+      map['record_type'] = Variable<String>(recordType.value);
+    }
+    if (category.present) {
+      map['category'] = Variable<String>(category.value);
+    }
+    if (tagsJson.present) {
+      map['tags_json'] = Variable<String>(tagsJson.value);
+    }
+    if (isFavorite.present) {
+      map['is_favorite'] = Variable<bool>(isFavorite.value);
+    }
+    if (takenAt.present) {
+      map['taken_at'] = Variable<String>(takenAt.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PhotoRowsCompanion(')
+          ..write('id: $id, ')
+          ..write('petId: $petId, ')
+          ..write('name: $name, ')
+          ..write('url: $url, ')
+          ..write('type: $type, ')
+          ..write('source: $source, ')
+          ..write('recordId: $recordId, ')
+          ..write('recordType: $recordType, ')
+          ..write('category: $category, ')
+          ..write('tagsJson: $tagsJson, ')
+          ..write('isFavorite: $isFavorite, ')
+          ..write('takenAt: $takenAt, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -2642,12 +3266,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $WeightRowsTable weightRows = $WeightRowsTable(this);
   late final $ExpenseRowsTable expenseRows = $ExpenseRowsTable(this);
   late final $EventRowsTable eventRows = $EventRowsTable(this);
+  late final $PhotoRowsTable photoRows = $PhotoRowsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
   List<DatabaseSchemaEntity> get allSchemaEntities =>
-      [petRows, weightRows, expenseRows, eventRows];
+      [petRows, weightRows, expenseRows, eventRows, photoRows];
 }
 
 typedef $$PetRowsTableCreateCompanionBuilder = PetRowsCompanion Function({
@@ -3833,6 +4458,291 @@ typedef $$EventRowsTableProcessedTableManager = ProcessedTableManager<
     (EventRow, BaseReferences<_$AppDatabase, $EventRowsTable, EventRow>),
     EventRow,
     PrefetchHooks Function()>;
+typedef $$PhotoRowsTableCreateCompanionBuilder = PhotoRowsCompanion Function({
+  required String id,
+  required String petId,
+  required String name,
+  required String url,
+  Value<String> type,
+  Value<String> source,
+  Value<String?> recordId,
+  Value<String?> recordType,
+  Value<String?> category,
+  Value<String?> tagsJson,
+  Value<bool> isFavorite,
+  Value<String?> takenAt,
+  required DateTime createdAt,
+  Value<int> rowid,
+});
+typedef $$PhotoRowsTableUpdateCompanionBuilder = PhotoRowsCompanion Function({
+  Value<String> id,
+  Value<String> petId,
+  Value<String> name,
+  Value<String> url,
+  Value<String> type,
+  Value<String> source,
+  Value<String?> recordId,
+  Value<String?> recordType,
+  Value<String?> category,
+  Value<String?> tagsJson,
+  Value<bool> isFavorite,
+  Value<String?> takenAt,
+  Value<DateTime> createdAt,
+  Value<int> rowid,
+});
+
+class $$PhotoRowsTableFilterComposer
+    extends Composer<_$AppDatabase, $PhotoRowsTable> {
+  $$PhotoRowsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get petId => $composableBuilder(
+      column: $table.petId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get name => $composableBuilder(
+      column: $table.name, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get url => $composableBuilder(
+      column: $table.url, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get type => $composableBuilder(
+      column: $table.type, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get source => $composableBuilder(
+      column: $table.source, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get recordId => $composableBuilder(
+      column: $table.recordId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get recordType => $composableBuilder(
+      column: $table.recordType, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get category => $composableBuilder(
+      column: $table.category, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get tagsJson => $composableBuilder(
+      column: $table.tagsJson, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get isFavorite => $composableBuilder(
+      column: $table.isFavorite, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get takenAt => $composableBuilder(
+      column: $table.takenAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$PhotoRowsTableOrderingComposer
+    extends Composer<_$AppDatabase, $PhotoRowsTable> {
+  $$PhotoRowsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get petId => $composableBuilder(
+      column: $table.petId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get name => $composableBuilder(
+      column: $table.name, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get url => $composableBuilder(
+      column: $table.url, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get type => $composableBuilder(
+      column: $table.type, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get source => $composableBuilder(
+      column: $table.source, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get recordId => $composableBuilder(
+      column: $table.recordId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get recordType => $composableBuilder(
+      column: $table.recordType, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get category => $composableBuilder(
+      column: $table.category, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get tagsJson => $composableBuilder(
+      column: $table.tagsJson, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get isFavorite => $composableBuilder(
+      column: $table.isFavorite, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get takenAt => $composableBuilder(
+      column: $table.takenAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$PhotoRowsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PhotoRowsTable> {
+  $$PhotoRowsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get petId =>
+      $composableBuilder(column: $table.petId, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get url =>
+      $composableBuilder(column: $table.url, builder: (column) => column);
+
+  GeneratedColumn<String> get type =>
+      $composableBuilder(column: $table.type, builder: (column) => column);
+
+  GeneratedColumn<String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
+
+  GeneratedColumn<String> get recordId =>
+      $composableBuilder(column: $table.recordId, builder: (column) => column);
+
+  GeneratedColumn<String> get recordType => $composableBuilder(
+      column: $table.recordType, builder: (column) => column);
+
+  GeneratedColumn<String> get category =>
+      $composableBuilder(column: $table.category, builder: (column) => column);
+
+  GeneratedColumn<String> get tagsJson =>
+      $composableBuilder(column: $table.tagsJson, builder: (column) => column);
+
+  GeneratedColumn<bool> get isFavorite => $composableBuilder(
+      column: $table.isFavorite, builder: (column) => column);
+
+  GeneratedColumn<String> get takenAt =>
+      $composableBuilder(column: $table.takenAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$PhotoRowsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $PhotoRowsTable,
+    PhotoRow,
+    $$PhotoRowsTableFilterComposer,
+    $$PhotoRowsTableOrderingComposer,
+    $$PhotoRowsTableAnnotationComposer,
+    $$PhotoRowsTableCreateCompanionBuilder,
+    $$PhotoRowsTableUpdateCompanionBuilder,
+    (PhotoRow, BaseReferences<_$AppDatabase, $PhotoRowsTable, PhotoRow>),
+    PhotoRow,
+    PrefetchHooks Function()> {
+  $$PhotoRowsTableTableManager(_$AppDatabase db, $PhotoRowsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PhotoRowsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PhotoRowsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PhotoRowsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> petId = const Value.absent(),
+            Value<String> name = const Value.absent(),
+            Value<String> url = const Value.absent(),
+            Value<String> type = const Value.absent(),
+            Value<String> source = const Value.absent(),
+            Value<String?> recordId = const Value.absent(),
+            Value<String?> recordType = const Value.absent(),
+            Value<String?> category = const Value.absent(),
+            Value<String?> tagsJson = const Value.absent(),
+            Value<bool> isFavorite = const Value.absent(),
+            Value<String?> takenAt = const Value.absent(),
+            Value<DateTime> createdAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              PhotoRowsCompanion(
+            id: id,
+            petId: petId,
+            name: name,
+            url: url,
+            type: type,
+            source: source,
+            recordId: recordId,
+            recordType: recordType,
+            category: category,
+            tagsJson: tagsJson,
+            isFavorite: isFavorite,
+            takenAt: takenAt,
+            createdAt: createdAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String petId,
+            required String name,
+            required String url,
+            Value<String> type = const Value.absent(),
+            Value<String> source = const Value.absent(),
+            Value<String?> recordId = const Value.absent(),
+            Value<String?> recordType = const Value.absent(),
+            Value<String?> category = const Value.absent(),
+            Value<String?> tagsJson = const Value.absent(),
+            Value<bool> isFavorite = const Value.absent(),
+            Value<String?> takenAt = const Value.absent(),
+            required DateTime createdAt,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              PhotoRowsCompanion.insert(
+            id: id,
+            petId: petId,
+            name: name,
+            url: url,
+            type: type,
+            source: source,
+            recordId: recordId,
+            recordType: recordType,
+            category: category,
+            tagsJson: tagsJson,
+            isFavorite: isFavorite,
+            takenAt: takenAt,
+            createdAt: createdAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$PhotoRowsTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $PhotoRowsTable,
+    PhotoRow,
+    $$PhotoRowsTableFilterComposer,
+    $$PhotoRowsTableOrderingComposer,
+    $$PhotoRowsTableAnnotationComposer,
+    $$PhotoRowsTableCreateCompanionBuilder,
+    $$PhotoRowsTableUpdateCompanionBuilder,
+    (PhotoRow, BaseReferences<_$AppDatabase, $PhotoRowsTable, PhotoRow>),
+    PhotoRow,
+    PrefetchHooks Function()>;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -3845,4 +4755,6 @@ class $AppDatabaseManager {
       $$ExpenseRowsTableTableManager(_db, _db.expenseRows);
   $$EventRowsTableTableManager get eventRows =>
       $$EventRowsTableTableManager(_db, _db.eventRows);
+  $$PhotoRowsTableTableManager get photoRows =>
+      $$PhotoRowsTableTableManager(_db, _db.photoRows);
 }

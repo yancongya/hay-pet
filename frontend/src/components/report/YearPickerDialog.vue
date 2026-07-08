@@ -1,7 +1,7 @@
 ﻿<script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { X, Sparkles, Loader2 } from 'lucide-vue-next'
+import { X, Sparkles } from 'lucide-vue-next'
 import { useWeightStore } from '@/stores/weight'
 import { useExpensesStore } from '@/stores/expenses'
 import { useEventsStore } from '@/stores/events'
@@ -50,6 +50,29 @@ const yearOptions = computed(() => {
   return years.length > 0 ? years : [currentYear]
 })
 
+function recordsForYear(year: number): number {
+  const weights = weightStore.currentRecords?.value || []
+  const expenses = expensesStore.currentRecords?.value || []
+  const events = eventsStore.currentRecords?.value || []
+  return [...weights, ...expenses, ...events].filter((record) => {
+    if (!record.date) return false
+    return new Date(record.date).getFullYear() === year
+  }).length
+}
+
+function yearBadge(year: number): string {
+  const count = recordsForYear(year)
+  if (count >= 24) return '完整年鉴'
+  if (count > 0) return '轻量年鉴'
+  return '空白年鉴'
+}
+
+function yearHint(year: number): string {
+  const count = recordsForYear(year)
+  if (count === 0) return '可先生成封面，再补记录'
+  return `${count} 条记录可用于生成`
+}
+
 function handleSelectYear(year: number) {
   selectedYear.value = year
   isLoading.value = true
@@ -93,7 +116,11 @@ function handleClose() {
               @click="handleSelectYear(year)"
             >
               <span v-if="isLoading && selectedYear === year" class="loading-spinner" />
-              <span v-else class="year-number">{{ year }}</span>
+              <span v-else class="year-content">
+                <span class="year-number">{{ year }}</span>
+                <span class="year-badge">{{ yearBadge(year) }}</span>
+                <span class="year-hint">{{ yearHint(year) }}</span>
+              </span>
             </button>
           </div>
 
@@ -115,22 +142,28 @@ function handleClose() {
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.6);
+  background: rgba(18, 14, 11, 0.64);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 1000;
-  backdrop-filter: blur(4px);
+  backdrop-filter: blur(8px);
   padding: 1rem;
 }
 
 .year-picker-dialog {
-  background: var(--color-bg-elevated);
-  border-radius: 20px;
+  position: relative;
+  overflow: hidden;
+  background:
+    linear-gradient(var(--color-bg-elevated), var(--color-bg-elevated)),
+    repeating-linear-gradient(0deg, transparent 0 22px, color-mix(in srgb, var(--color-primary) 10%, transparent) 22px 23px);
+  border: 2px solid var(--color-border);
+  border-radius: var(--sketch-radius);
   width: 100%;
-  max-width: 360px;
+  max-width: 390px;
   padding: 1.5rem;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--sketch-shadow-lg);
+  transform: rotate(-0.8deg);
 }
 
 .dialog-header {
@@ -143,12 +176,13 @@ function handleClose() {
 .header-icon {
   width: 40px;
   height: 40px;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  border-radius: 12px;
+  background: var(--color-primary-bg);
+  border: 2px solid var(--color-primary);
+  border-radius: 44% 56% 50% 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: white;
+  color: var(--color-primary);
   flex-shrink: 0;
 }
 
@@ -170,8 +204,8 @@ function handleClose() {
 }
 
 .close-btn {
-  background: none;
-  border: none;
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border);
   padding: 4px;
   cursor: pointer;
   color: var(--color-text-secondary);
@@ -185,24 +219,25 @@ function handleClose() {
 
 .year-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: 1fr;
   gap: 10px;
-  max-height: 240px;
+  max-height: 310px;
   overflow-y: auto;
   padding-right: 4px;
 }
 
 .year-btn {
-  padding: 16px 12px;
+  padding: 12px 14px;
   border: 2px solid var(--color-border);
-  border-radius: 12px;
-  background: var(--color-bg);
+  border-radius: var(--sketch-radius-sm);
+  background: color-mix(in srgb, var(--color-bg) 86%, transparent);
   cursor: pointer;
   transition: all 0.2s ease;
   display: flex;
   align-items: center;
-  justify-content: center;
-  min-height: 56px;
+  justify-content: flex-start;
+  min-height: 76px;
+  text-align: left;
 }
 
 .year-btn:hover:not(:disabled) {
@@ -217,12 +252,17 @@ function handleClose() {
 
 .year-btn.selected {
   border-color: var(--color-primary);
-  background: var(--color-primary);
+  background: var(--color-primary-bg);
 }
 
 .year-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.year-content {
+  display: grid;
+  gap: 3px;
 }
 
 .year-number {
@@ -236,8 +276,15 @@ function handleClose() {
   color: var(--color-primary);
 }
 
-.year-btn.selected .year-number {
-  color: white;
+.year-badge {
+  font-size: 0.78rem;
+  font-weight: 900;
+  color: var(--color-primary);
+}
+
+.year-hint {
+  font-size: 0.74rem;
+  color: var(--color-text-secondary);
 }
 
 .loading-spinner {

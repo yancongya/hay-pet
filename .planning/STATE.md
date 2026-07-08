@@ -4,7 +4,7 @@
 
 **Phase 20: Flutter 移动端 (对齐 BeeCount)** — 🔄 进行中
 
-下一步: 优先补齐完整账号云同步引擎：当前非破坏性 sync-health 层已开始显示 push/pull 状态，接下来要补 durable pending-change 队列、真实 `/api/v1/sync/push` payload、pull applier、WebSocket 实时刷新，并保持 BeeCount 手机端设置层级与 Hay!Pet Web 功能契约一致。
+下一步: Flutter 复刻 Web 年度报告与三份洞察报告图片体系；账号云同步继续补冲突详情 UI、Flutter click-level journey 与 Web UI 同步状态断言。
 
 ### 路线决策
 - **选定路线:** 路线 B — 独立 Flutter 原生 App
@@ -128,17 +128,24 @@
   - 保持 `/devices` API 调用一致
 - Worker C — Flutter 同步引擎基础：🔄 第二批执行
   - ✅ 已开始 sync-health 层：手动同步按 push + pull 执行，显示 pending/push/pull 状态
-  - 下一步新增 durable pending-change store、sync payload mapper、pull applier、realtime client
+  - ✅ pull applier 已覆盖 IO pet/weight/expense/event/photo Drift 缓存、settings 快照、system audit event
+  - ✅ 新增 `scripts/smoke-sync-e2e.sh` 自动化：server sync contract、Flutter sync/AI tests、targeted analyze、diff check；`HAYPET_RUN_WEB_SMOKE=1` 追加 Flutter Web build + 双端 render smoke
+  - ✅ `HAYPET_RUN_AUTH_JOURNEY=1` 已覆盖临时 FastAPI 后端、双浏览器会话、真实注册/登录、WebSocket sync_change、A/B 增量 pull、冲突拒绝、settings/photo payload
+  - 下一步补冲突详情 UI、Flutter canvas 控件稳定 test hook、UI click-level authenticated journey
   - 显示 pending/pushed/pulled/rejected/skipped 状态，不先做破坏性自动覆盖
 - Worker D — 后端/Web 同步契约：✅ 已完成首批
   - `/api/v1/sync/*` 与旧 `/sync/*` 兼容
   - Web 设备撤销改为 `POST /devices/{id}/revoke`
   - 增加 sync/devices contract tests
+  - Web 与 Flutter 已共享账号/成员、设备、同步协议：`/auth/*`、`/auth/members`、`/devices`、`/sync/push`、`/sync/pull`、`/ws?token=...`
+  - 当前验证深度：协议层、后端合约、Flutter client engine、双浏览器 origin/API/WebSocket journey 已通过
+  - 尚未完成：Web UI 点击账号/设备/同步页后与 Flutter UI 同步状态互相刷新；Flutter canvas UI click-level 需要补稳定 Semantics/test hook
 - Worker E — 集成验证：
-  - Flutter analyze/test
-  - server pytest
-  - real/demo/visitor 模式冒烟
-  - Flutter web 5190 预览检查设置页
+  - ✅ Flutter analyze/test 已纳入 `scripts/smoke-sync-e2e.sh`
+  - ✅ server pytest sync contract 已纳入 `scripts/smoke-sync-e2e.sh`
+  - ✅ Flutter web 双端 render smoke 可通过 `HAYPET_RUN_WEB_SMOKE=1 scripts/smoke-sync-e2e.sh` 执行
+  - ✅ 真实账号浏览器级同步 journey 可通过 `HAYPET_RUN_AUTH_JOURNEY=1 HAYPET_RUN_WEB_SMOKE=1 scripts/smoke-sync-e2e.sh` 执行
+  - 剩余：Web UI account/device/sync journey、real/demo/visitor Flutter UI click journey、Web ↔ Flutter UI 视觉状态断言
 
 第二批 worker（设置面板补全）：
 - Worker F — Flutter 开发者设置：✅ 已完成首批
@@ -160,6 +167,52 @@
 3. 第二批启动 F/G/H/I，避免和第一批改同一文件。
 4. 主线程负责合并、冲突处理和最终验证。
 5. 每批结束后更新 `.planning/PHASE20_FLUTTER_STATUS.md` 与 `docs/flutter/features/settings.md`。
+
+#### 20.10 年度报告与报告图片设计方向
+
+用户目标：Flutter 需要补“年度报告”查看入口；明细 tab 的体重、花费、事件三个分组需要能输出报告图片。Web 旧版年度报告和三份报告样式不够跳出框架，因此先以 Web 建立新的视觉基准，再复刻到 Flutter。
+
+设计决策：
+
+- 年度报告不再做通用 Wrapped 克隆，改成“Hay!Pet 年度小传 / 宠物年鉴”。
+- 视觉语言使用手绘线稿、纸张手账、贴纸、盖章、票据、检查单、胶片和生活簿。
+- 装饰资产优先使用透明背景 SVG/PNG，可跨 Web `public/report-doodles/*` 与 Flutter `assets/report_doodles/*` 复用。
+- 报告数据结构继续沿用现有 `AnnualReportData`，避免为了视觉重做数据契约。
+- 年份选择必须是显式流程：点击年度报告后选择年份，再生成；报告页内也能切换年份重新生成。
+- 年份选择需要提示数据质量：完整年鉴、轻量年鉴、空白年鉴。
+- Web 年度报告作为母版；Flutter 复刻时使用 Flutter 原生 MD3/Canvas/CustomPaint 或 SVG asset，不直接复制 Vue 组件。
+
+年度报告分镜：
+
+- 封面：宠物头像、年度称号、年份章、手绘贴纸。
+- 年度总览：总记录、记录天数、体重/花费/事件/照片四类统计。
+- 照护节奏：月份轨迹，可突出峰值月份。
+- 体重脉搏：体重记录次数、连续记录、健康观察结论。
+- 照护账本：年度花费、分类占比、最大单笔。
+- 事件地图：高频事件、标签、打卡/提醒状态。
+- 相册接触印样：照片/视频素材、记录附件来源。
+- 年度称号：基于记录行为生成称号与结尾海报。
+
+三份明细报告图片：
+
+- 体重：`体重质检单`，强调趋势、最新体重、变化值、健康提醒。
+- 花费：`照护账本`，强调总支出、分类排行、月度高峰、最大单笔。
+- 事件：`生活事件簿`，强调高频事件、打卡完成、逾期/补卡、系统日志排除。
+- 三份报告要能导出图片；Web 可继续用 DOM to image，Flutter 使用 RepaintBoundary 导出。
+
+当前 Web 基准完成状态：
+
+- 年度报告页已切到“手绘年鉴/年度小传”视觉体系，支持显式年份选择、年内故事分页、底部进度与最终海报。
+- 年度海报生成已接入统一打印组件外壳：打印机从顶部外位移进入，纸张从打印口下方按两端慢中间快的曲线输出，按钮在打印完成后出现。
+- 洞察页体重/花费/事件三份报告图已独立设计，不再复用年度海报：
+  - 体重：健康报告风格，包含头像、最新/最高/最低/平均、折线趋势、样本/变化/区间、趋势判断与二维码。
+  - 花费：收据风格，包含头像、分类金额、总额、真实条形码样式、编码数字与二维码。
+  - 事件：手账笔记风格，包含头像、高频事件、最多 4 条排行、其他事件合并、打卡完成率、二维码。
+- 三份洞察报告和年度海报共用打印动效语言，但纸张内容与视觉语义保持独立。
+- Web 验证：
+  - `npm run typecheck` passed.
+  - `git diff --check` passed.
+  - Playwright/Chrome 已验证年度海报、体重报告、花费报告、事件报告均能渲染；体重有折线，花费有 78 段条形码，三份洞察报告均有头像和二维码。
 
 #### 20.1 已完成内容
 - [x] 创建 Flutter 项目结构 (`flutter/`)
@@ -281,13 +334,14 @@
 - [x] 设置二级页：设备管理接 `/devices` 列表/撤销，成员管理接 `/auth/members` 列表/创建/角色/启用/删除
 - [ ] 日志中心二级页：系统日志、同步错误、AI/MCP 调用日志
 - [ ] 数据管理文件保存/文件选择、记录写入式导入、真实媒体文件体积索引、孤儿媒体删除与清空数据执行逻辑
-- [ ] 完整 BeeCount 风格同步引擎：当前设备注册/心跳、本地变更跟踪、`/sync/push`、将 pull 变更落库、冲突处理、WebSocket 变更刷新
+- [ ] 完整 BeeCount 风格同步引擎：当前设备注册/心跳、本地变更跟踪、`/sync/push`、pull 落库、WebSocket 变更刷新已进入自动化可测状态；剩余冲突详情 UI 与 Flutter UI click-level journey
 - [ ] AI 设置 Flutter 真实页：服务商管理、文本/视觉模型、连接测试、能力绑定、与 Web provider 行为对齐
-- [ ] 账号云同步设置面板：显示当前设备、实时连接、pending changes、last push/pull、accepted/rejected/skipped
+- [x] 账号云同步设置面板：显示实时连接、pending changes、last push/pull、accepted/rejected/skipped、pull cursor 和应用范围
 - [x] 开发者设置 Flutter 真实页：PAT 管理、作用域、过期时间、撤销、调用日志入口
 - [x] 日志中心 Flutter 真实页：系统日志、同步日志、AI/MCP 调用日志、筛选和清理策略
 - [ ] 设置 IA 集成：所有设置二级/三级页有真实内容、权限态、demo/visitor/real 状态，不保留空入口
-- [ ] 验证：`dart format`、`git diff --check`、`flutter analyze`、Flutter web build/preview
+- [ ] Web ↔ Flutter UI 互操作自动化：Web 账号/设备/同步页面点击流、Flutter 设置同步页面点击流、跨端 UI 数据刷新断言
+- [x] 验证：新增并通过 `scripts/smoke-sync-e2e.sh`，同时通过 `HAYPET_RUN_WEB_SMOKE=1 scripts/smoke-sync-e2e.sh`
 
 ## 路线图
 

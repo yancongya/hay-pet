@@ -86,6 +86,20 @@ class _SyncDetailScreenState extends ConsumerState<SyncDetailScreen> {
         const SizedBox(height: 12),
         SettingsSection(
           children: [
+            const SettingsInfoTile(
+              icon: Icons.inventory_2_outlined,
+              title: '应用范围',
+              subtitle: '宠物、体重、花费、事件、相册、设置快照和系统审计',
+            ),
+            const SettingsDivider(),
+            SettingsInfoTile(
+              icon: Icons.bookmark_added_outlined,
+              title: '最近游标',
+              subtitle: sync.lastSyncCursor == null
+                  ? '尚未完成 pull'
+                  : 'cursor ${sync.lastSyncCursor}',
+            ),
+            const SettingsDivider(),
             if (_pending.isEmpty)
               const SettingsInfoTile(
                 icon: Icons.check_circle_outline,

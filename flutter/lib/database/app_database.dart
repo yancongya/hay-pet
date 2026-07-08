@@ -67,9 +67,11 @@ class EventRows extends Table {
   TextColumn get date => text()();
   TextColumn get notes => text().nullable()();
   TextColumn get imagesJson => text().nullable()();
-  TextColumn get eventCategory => text().withDefault(const Constant('normal'))();
+  TextColumn get eventCategory =>
+      text().withDefault(const Constant('normal'))();
   TextColumn get recurrenceType => text().withDefault(const Constant('none'))();
-  IntColumn get recurrenceInterval => integer().withDefault(const Constant(1))();
+  IntColumn get recurrenceInterval =>
+      integer().withDefault(const Constant(1))();
   TextColumn get reminderTime => text().nullable()();
   IntColumn get totalCheckins => integer().withDefault(const Constant(0))();
   IntColumn get missedCount => integer().withDefault(const Constant(0))();
@@ -85,7 +87,28 @@ class EventRows extends Table {
   Set<Column> get primaryKey => {id};
 }
 
-@DriftDatabase(tables: [PetRows, WeightRows, ExpenseRows, EventRows])
+class PhotoRows extends Table {
+  TextColumn get id => text()();
+  TextColumn get petId => text()();
+  TextColumn get name => text()();
+  TextColumn get url => text()();
+  TextColumn get type => text().withDefault(const Constant('image'))();
+  TextColumn get source => text().withDefault(const Constant('manual'))();
+  TextColumn get recordId => text().nullable()();
+  TextColumn get recordType => text().nullable()();
+  TextColumn get category => text().nullable()();
+  TextColumn get tagsJson => text().nullable()();
+  BoolColumn get isFavorite => boolean().withDefault(const Constant(false))();
+  TextColumn get takenAt => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+@DriftDatabase(
+  tables: [PetRows, WeightRows, ExpenseRows, EventRows, PhotoRows],
+)
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
@@ -102,7 +125,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -111,6 +134,9 @@ class AppDatabase extends _$AppDatabase {
           if (from < 3) {
             await m.createTable(expenseRows);
             await m.createTable(eventRows);
+          }
+          if (from < 4) {
+            await m.createTable(photoRows);
           }
         },
       );

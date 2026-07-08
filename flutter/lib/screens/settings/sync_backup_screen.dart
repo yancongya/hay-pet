@@ -192,7 +192,7 @@ class _SyncModeSection extends ConsumerWidget {
             SettingsInfoTile(
               icon: Icons.pending_actions_outlined,
               title: '本地待同步',
-              subtitle: '下一阶段会接入宠物、记录、相册和设置的本地变更队列',
+              subtitle: '宠物、记录、相册、设置和系统审计变更会进入本地队列',
               trailing: _ModeTag(label: '${sync.pendingLocalChanges} 条'),
             ),
             const SettingsDivider(),

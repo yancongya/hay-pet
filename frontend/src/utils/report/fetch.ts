@@ -70,11 +70,13 @@ export async function fetchAnnualReportData(year: number): Promise<AnnualReportD
 }
 
 export function fetchMockAnnualReportData(year: number): AnnualReportData {
+  const petStore = usePetStore()
+  const currentPet = petStore.currentPet
   const mockData = {
     year,
-    petId: 'pet-001',
-    petName: '小白',
-    petAvatar: '',
+    petId: currentPet?.id || 'pet-001',
+    petName: currentPet?.name || '小绿',
+    petAvatar: currentPet?.avatar_url || '/report-doodles/bird-avatar-green.svg',
     hasSufficientData: true,
     totalRecords: 156,
     totalWeights: 48,

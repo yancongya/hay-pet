@@ -22,7 +22,6 @@ from .api import (
     health,
 )
 from .routers import sync, ws, backup, export
-from .mcp.server import app as mcp_app
 from .services.backup.scheduler import backup_scheduler
 
 # Bootstrap: 获取或创建 JWT_SECRET
@@ -78,7 +77,10 @@ app.include_router(backup.router, prefix="/api/v1/admin")
 app.include_router(export.router)
 
 # Mount MCP server
-app.mount("/api/v1/mcp", mcp_app)
+if os.getenv("HAYPET_DISABLE_MCP") != "1":
+    from .mcp.server import app as mcp_app
+
+    app.mount("/api/v1/mcp", mcp_app)
 
 # Static files & SPA
 static_dir = Path(settings.WEB_STATIC_DIR)

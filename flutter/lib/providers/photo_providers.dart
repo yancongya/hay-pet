@@ -1,13 +1,19 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/photo.dart';
-import '../repositories/photo_repository_provider.dart';
+import '../repositories/photo_repository.dart';
+import '../repositories/photo_repository_provider.dart'
+    if (dart.library.io) '../repositories/photo_repository_provider_io.dart';
 import '../services/sync_change_builder.dart';
 import '../services/sync_change_store.dart';
 import '../utils/record_projection.dart';
 import 'data_mode_provider.dart';
 import 'pet_providers.dart';
 import 'unified_records_provider.dart';
+
+final photoRepositoryProvider = Provider<PhotoRepository>((ref) {
+  return createPhotoRepository(ref);
+});
 
 enum PhotoViewMode { grid, timeline, waterfall }
 
