@@ -20,6 +20,7 @@ from .api import (
     mcp_calls,
     devices,
     health,
+    pet_config,
 )
 from .routers import sync, ws, backup, export
 from .services.backup.scheduler import backup_scheduler
@@ -70,6 +71,7 @@ app.include_router(ai_chat.router)
 app.include_router(pats.router)
 app.include_router(mcp_calls.router)
 app.include_router(devices.router)
+app.include_router(pet_config.router)
 app.include_router(sync.router)
 app.include_router(sync.router, prefix="/api/v1")
 app.include_router(ws.router)

@@ -1,0 +1,729 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { message, Modal } from 'ant-design-vue'
+import {
+  Bird,
+  Braces,
+  Database,
+  Download,
+  Gauge,
+  Palette,
+  Plus,
+  RefreshCw,
+  Save,
+  Trash2,
+  Upload,
+} from 'lucide-vue-next'
+import SettingsPageLayout from '@/components/layout/SettingsPageLayout.vue'
+import { useAuthStore } from '@/stores/auth'
+import { petConfigApi, type PetConfig } from '@/api/petConfig'
+import { isDemoMode } from '@/api/client'
+
+type ConfigTab = 'types' | 'breeds' | 'avatars' | 'json'
+
+const authStore = useAuthStore()
+const loading = ref(false)
+const saving = ref(false)
+const config = ref<PetConfig | null>(null)
+const activeTab = ref<ConfigTab>('types')
+const jsonText = ref('')
+const errorText = ref('')
+
+const isReadonly = computed(() => isDemoMode() || !authStore.isAdmin)
+const petTypes = computed(() => config.value?.types || [])
+const breeds = computed(() => config.value?.breeds || [])
+const avatars = computed(() => config.value?.avatar_presets || [])
+const enabledTypes = computed(() => petTypes.value.filter(item => item.enabled !== false))
+const enabledBreeds = computed(() => breeds.value.filter(item => item.enabled !== false))
+const weightUnit = computed(() => config.value?.units?.weight || 'g')
+const currencyUnit = computed(() => config.value?.units?.currency || 'CNY')
+
+const tabs: Array<{ key: ConfigTab; label: string; icon: any }> = [
+  { key: 'types', label: '宠物类型', icon: Bird },
+  { key: 'breeds', label: '品种基准', icon: Gauge },
+  { key: 'avatars', label: '默认头像', icon: Palette },
+  { key: 'json', label: '高级 JSON', icon: Braces },
+]
+
+function pretty(value: unknown) {
+  return JSON.stringify(value, null, 2)
+}
+
+function validateConfig(raw: unknown): PetConfig {
+  if (!raw || typeof raw !== 'object') throw new Error('配置必须是 JSON 对象')
+  const data = raw as PetConfig
+  for (const key of ['types', 'breeds', 'colors', 'avatar_presets'] as const) {
+    if (!Array.isArray(data[key])) throw new Error(`${key} 必须是数组`)
+  }
+
+  const typeIds = data.types.map(item => item.id).filter(Boolean)
+  if (!typeIds.length) throw new Error('至少需要一个宠物类型')
+  if (new Set(typeIds).size !== typeIds.length) throw new Error('宠物类型 id 不能重复')
+
+  const breedIds = data.breeds.map(item => item.id).filter(Boolean)
+  if (new Set(breedIds).size !== breedIds.length) throw new Error('品种 id 不能重复')
+
+  const typeSet = new Set(typeIds)
+  const invalidBreed = data.breeds.find(item => !typeSet.has(item.type))
+  if (invalidBreed) throw new Error(`品种 ${invalidBreed.id || '未命名'} 引用了不存在的类型`)
+
+  return data
+}
+
+function setDraft(next: PetConfig) {
+  config.value = next
+  jsonText.value = pretty(next)
+  errorText.value = ''
+}
+
+function patchListItem(listKey: 'types' | 'breeds' | 'avatar_presets', index: number, patch: Record<string, any>) {
+  if (!config.value) return
+  const list = [...config.value[listKey]]
+  list[index] = { ...list[index], ...patch }
+  setDraft({ ...config.value, [listKey]: list })
+}
+
+function removeListItem(listKey: 'types' | 'breeds' | 'avatar_presets', index: number) {
+  if (!config.value || isReadonly.value) return
+  setDraft({
+    ...config.value,
+    [listKey]: config.value[listKey].filter((_, itemIndex) => itemIndex !== index),
+  })
+}
+
+function addType() {
+  if (!config.value || isReadonly.value) return
+  const index = petTypes.value.length + 1
+  setDraft({
+    ...config.value,
+    types: [
+      ...config.value.types,
+      { id: `custom_type_${index}`, label: `宠物类型 ${index}`, icon: 'PawPrint', enabled: true },
+    ],
+  })
+}
+
+function addBreed() {
+  if (!config.value || isReadonly.value) return
+  const type = enabledTypes.value[0]?.id || 'parrot'
+  const index = breeds.value.length + 1
+  setDraft({
+    ...config.value,
+    breeds: [
+      ...config.value.breeds,
+      {
+        id: `custom_breed_${index}`,
+        type,
+        label: `品种 ${index}`,
+        size: 'small',
+        enabled: true,
+        weight_ranges: { adult: { min: 0, max: 0, average: 0 } },
+        monthly_expense: { min: 0, max: 0, average: 0 },
+        common_events: [],
+        colors: [],
+      },
+    ],
+  })
+}
+
+function addAvatar() {
+  if (!config.value || isReadonly.value) return
+  const index = avatars.value.length + 1
+  setDraft({
+    ...config.value,
+    avatar_presets: [
+      ...config.value.avatar_presets,
+      {
+        id: `preset-avatar-${index}`,
+        name: `默认头像 ${index}`,
+        asset: '/defaults/bird-avatar-green.svg',
+      },
+    ],
+  })
+}
+
+function patchAdultWeight(index: number, key: 'min' | 'max' | 'average', value: string) {
+  const breed = breeds.value[index]
+  if (!breed) return
+  patchListItem('breeds', index, {
+    weight_ranges: {
+      ...(breed.weight_ranges || {}),
+      adult: {
+        ...(breed.weight_ranges?.adult || {}),
+        [key]: Number(value) || 0,
+      },
+    },
+  })
+}
+
+function patchMonthlyExpense(index: number, key: 'min' | 'max' | 'average', value: string) {
+  const breed = breeds.value[index]
+  if (!breed) return
+  patchListItem('breeds', index, {
+    monthly_expense: {
+      ...(breed.monthly_expense || {}),
+      [key]: Number(value) || 0,
+    },
+  })
+}
+
+async function loadConfig() {
+  loading.value = true
+  errorText.value = ''
+  try {
+    const data = await petConfigApi.get()
+    setDraft(data)
+  } catch (error: any) {
+    errorText.value = error.message === 'DEMO_MODE_SKIP'
+      ? '演示模式不连接后端配置中心'
+      : error.response?.data?.detail || '读取配置失败'
+  } finally {
+    loading.value = false
+  }
+}
+
+function applyJsonDraft() {
+  try {
+    setDraft(validateConfig(JSON.parse(jsonText.value)))
+    message.success('JSON 已应用到当前草稿')
+  } catch (error: any) {
+    errorText.value = error.message || 'JSON 格式错误'
+  }
+}
+
+function exportConfig() {
+  if (!config.value) return
+  const blob = new Blob([pretty(config.value)], { type: 'application/json' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `haypet-pet-config-v${config.value.version || 'draft'}.json`
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
+function importConfig() {
+  const input = document.createElement('input')
+  input.type = 'file'
+  input.accept = '.json,application/json'
+  input.onchange = async () => {
+    const file = input.files?.[0]
+    if (!file) return
+    try {
+      const parsed = validateConfig(JSON.parse(await file.text()))
+      setDraft(parsed)
+      message.success('配置已导入草稿，保存后才会生效')
+    } catch (error: any) {
+      message.error(error.message || '导入失败')
+    }
+  }
+  input.click()
+}
+
+async function saveConfig() {
+  if (!config.value || isReadonly.value) return
+  let parsed: PetConfig
+  try {
+    parsed = validateConfig(config.value)
+  } catch (error: any) {
+    errorText.value = error.message || '配置校验失败'
+    return
+  }
+
+  Modal.confirm({
+    title: '保存宠物配置',
+    content: '保存后会生成新的配置版本，Web 与 Flutter 后续都应读取这一份配置。',
+    okText: '保存',
+    cancelText: '取消',
+    async onOk() {
+      saving.value = true
+      try {
+        const updated = await petConfigApi.update(parsed)
+        setDraft(updated)
+        message.success(`配置已保存为 v${updated.version}`)
+      } catch (error: any) {
+        message.error(error.response?.data?.detail || '保存失败')
+      } finally {
+        saving.value = false
+      }
+    },
+  })
+}
+
+onMounted(loadConfig)
+</script>
+
+<template>
+  <SettingsPageLayout
+    title="宠物配置中心"
+    description="管理宠物类型、品种体重基准、颜色和默认头像列表。Flutter 后续读取同一份配置并缓存。"
+    :icon="Database"
+  >
+    <template #actions>
+      <button class="btn-action" :disabled="loading" @click="loadConfig">
+        <RefreshCw :size="14" />
+        刷新
+      </button>
+      <button class="btn-action" @click="exportConfig">
+        <Download :size="14" />
+        导出
+      </button>
+      <button class="btn-action" @click="importConfig">
+        <Upload :size="14" />
+        导入
+      </button>
+      <button class="btn-action primary" :disabled="isReadonly || saving" @click="saveConfig">
+        <Save :size="14" />
+        保存
+      </button>
+    </template>
+
+    <div v-if="isReadonly" class="notice-card">
+      <strong>{{ isDemoMode() ? '演示模式' : '只读权限' }}</strong>
+      <span>只有管理员账号可以保存配置；普通账号和演示模式可查看、导出。</span>
+    </div>
+
+    <section class="summary-grid">
+      <article class="summary-card">
+        <span>配置版本</span>
+        <strong>v{{ config?.version || '-' }}</strong>
+        <small>{{ config?.updated_at || '未加载' }}</small>
+      </article>
+      <article class="summary-card">
+        <span>宠物类型</span>
+        <strong>{{ enabledTypes.length }}</strong>
+        <small>启用 / {{ petTypes.length }} 总数</small>
+      </article>
+      <article class="summary-card">
+        <span>品种基准</span>
+        <strong>{{ enabledBreeds.length }}</strong>
+        <small>成年体重 {{ weightUnit }}、花费 {{ currencyUnit }}、常用事件</small>
+      </article>
+      <article class="summary-card">
+        <span>默认头像</span>
+        <strong>{{ avatars.length }}</strong>
+        <small>头像名和文件路径</small>
+      </article>
+    </section>
+
+    <nav class="config-tabs">
+      <button
+        v-for="tab in tabs"
+        :key="tab.key"
+        :class="{ active: activeTab === tab.key }"
+        @click="activeTab = tab.key"
+      >
+        <component :is="tab.icon" :size="15" />
+        {{ tab.label }}
+      </button>
+    </nav>
+
+    <section v-if="activeTab === 'types'" class="panel-shell">
+      <div class="panel-header">
+        <div>
+          <h2>宠物类型</h2>
+          <p>控制档案页和 Flutter 创建宠物时可选择的大类。</p>
+        </div>
+        <button class="btn-action" :disabled="isReadonly" @click="addType">
+          <Plus :size="14" />
+          新增类型
+        </button>
+      </div>
+      <div class="table-list">
+        <div class="table-head type-grid">
+          <span>ID</span><span>名称</span><span>图标</span><span>启用</span><span></span>
+        </div>
+        <div v-for="(item, index) in petTypes" :key="`${item.id}-${index}`" class="table-row type-grid">
+          <input :value="item.id" :disabled="isReadonly" @input="patchListItem('types', index, { id: ($event.target as HTMLInputElement).value })">
+          <input :value="item.label" :disabled="isReadonly" @input="patchListItem('types', index, { label: ($event.target as HTMLInputElement).value })">
+          <input :value="item.icon" :disabled="isReadonly" @input="patchListItem('types', index, { icon: ($event.target as HTMLInputElement).value })">
+          <label class="switch-line">
+            <input type="checkbox" :checked="item.enabled !== false" :disabled="isReadonly" @change="patchListItem('types', index, { enabled: ($event.target as HTMLInputElement).checked })">
+            <span>{{ item.enabled === false ? '关闭' : '启用' }}</span>
+          </label>
+          <button class="icon-action danger" :disabled="isReadonly" @click="removeListItem('types', index)">
+            <Trash2 :size="14" />
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section v-else-if="activeTab === 'breeds'" class="panel-shell">
+      <div class="panel-header">
+        <div>
+          <h2>品种基准</h2>
+          <p>用于健康分析、成年体重均值判断、默认事件建议和后续报告基准；体重单位为 {{ weightUnit }}，花费单位为 {{ currencyUnit }}。</p>
+        </div>
+        <button class="btn-action" :disabled="isReadonly" @click="addBreed">
+          <Plus :size="14" />
+          新增品种
+        </button>
+      </div>
+      <div class="breed-list">
+        <article v-for="(breed, index) in breeds" :key="`${breed.id}-${index}`" class="breed-card">
+          <div class="breed-title">
+            <input :value="breed.label" :disabled="isReadonly" placeholder="品种名称" @input="patchListItem('breeds', index, { label: ($event.target as HTMLInputElement).value })">
+            <button class="icon-action danger" :disabled="isReadonly" @click="removeListItem('breeds', index)">
+              <Trash2 :size="14" />
+            </button>
+          </div>
+          <div class="breed-fields">
+            <label>ID<input :value="breed.id" :disabled="isReadonly" @input="patchListItem('breeds', index, { id: ($event.target as HTMLInputElement).value })"></label>
+            <label>类型
+              <select :value="breed.type" :disabled="isReadonly" @change="patchListItem('breeds', index, { type: ($event.target as HTMLSelectElement).value })">
+                <option v-for="type in enabledTypes" :key="type.id" :value="type.id">{{ type.label || type.id }}</option>
+              </select>
+            </label>
+            <label>体型
+              <select :value="breed.size || 'small'" :disabled="isReadonly" @change="patchListItem('breeds', index, { size: ($event.target as HTMLSelectElement).value })">
+                <option value="small">小型</option>
+                <option value="medium">中型</option>
+                <option value="large">大型</option>
+              </select>
+            </label>
+            <label>成年体重下限（{{ weightUnit }}）<input type="number" :value="breed.weight_ranges?.adult?.min || 0" :disabled="isReadonly" @input="patchAdultWeight(index, 'min', ($event.target as HTMLInputElement).value)"></label>
+            <label>成年体重均值（{{ weightUnit }}）<input type="number" :value="breed.weight_ranges?.adult?.average || 0" :disabled="isReadonly" @input="patchAdultWeight(index, 'average', ($event.target as HTMLInputElement).value)"></label>
+            <label>成年体重上限（{{ weightUnit }}）<input type="number" :value="breed.weight_ranges?.adult?.max || 0" :disabled="isReadonly" @input="patchAdultWeight(index, 'max', ($event.target as HTMLInputElement).value)"></label>
+            <label>月均花费下限（{{ currencyUnit }}）<input type="number" :value="breed.monthly_expense?.min || 0" :disabled="isReadonly" @input="patchMonthlyExpense(index, 'min', ($event.target as HTMLInputElement).value)"></label>
+            <label>月均花费均值（{{ currencyUnit }}）<input type="number" :value="breed.monthly_expense?.average || 0" :disabled="isReadonly" @input="patchMonthlyExpense(index, 'average', ($event.target as HTMLInputElement).value)"></label>
+            <label>月均花费上限（{{ currencyUnit }}）<input type="number" :value="breed.monthly_expense?.max || 0" :disabled="isReadonly" @input="patchMonthlyExpense(index, 'max', ($event.target as HTMLInputElement).value)"></label>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section v-else-if="activeTab === 'avatars'" class="panel-shell">
+      <div class="panel-header">
+        <div>
+          <h2>默认头像列表</h2>
+          <p>只维护头像素材池：头像文件和头像名。类型、品种不和头像绑定。</p>
+        </div>
+        <button class="btn-action" :disabled="isReadonly" @click="addAvatar">
+          <Plus :size="14" />
+          新增头像
+        </button>
+      </div>
+      <div class="avatar-list">
+        <article v-for="(preset, index) in avatars" :key="`${preset.id}-${index}`" class="avatar-row">
+          <div class="avatar-preview">
+            <img v-if="String(preset.asset || '').startsWith('/') || String(preset.asset || '').startsWith('http')" :src="preset.asset" alt="">
+            <span v-else>{{ String(preset.name || preset.id || '?').slice(0, 1) }}</span>
+          </div>
+          <div class="avatar-fields">
+            <input :value="preset.id" :disabled="isReadonly" placeholder="id" @input="patchListItem('avatar_presets', index, { id: ($event.target as HTMLInputElement).value })">
+            <input :value="preset.name || preset.label" :disabled="isReadonly" placeholder="头像名" @input="patchListItem('avatar_presets', index, { name: ($event.target as HTMLInputElement).value })">
+            <input :value="preset.asset" :disabled="isReadonly" placeholder="头像文件路径，如 /defaults/bird-avatar-green.svg" @input="patchListItem('avatar_presets', index, { asset: ($event.target as HTMLInputElement).value })">
+          </div>
+          <button class="icon-action danger" :disabled="isReadonly" @click="removeListItem('avatar_presets', index)">
+            <Trash2 :size="14" />
+          </button>
+        </article>
+      </div>
+    </section>
+
+    <section v-else class="panel-shell">
+      <div class="panel-header">
+        <div>
+          <h2>高级 JSON</h2>
+          <p>批量调整、迁移和备份用。应用后会同步到上面的管理面板。</p>
+        </div>
+        <button class="btn-action" @click="applyJsonDraft">应用 JSON</button>
+      </div>
+      <textarea v-model="jsonText" class="config-editor" spellcheck="false" :disabled="loading" />
+      <p v-if="errorText" class="error-text">{{ errorText }}</p>
+    </section>
+
+    <p v-if="errorText && activeTab !== 'json'" class="error-text">{{ errorText }}</p>
+  </SettingsPageLayout>
+</template>
+
+<style scoped>
+.btn-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--sketch-radius-sm);
+  background: var(--color-bg-elevated);
+  color: var(--color-text);
+  padding: 8px 12px;
+  min-height: 36px;
+  cursor: pointer;
+}
+
+.btn-action.primary {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: white;
+}
+
+.btn-action:disabled,
+.icon-action:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.notice-card,
+.summary-card,
+.panel-shell {
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--sketch-radius);
+  background: var(--color-bg-elevated);
+}
+
+.notice-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  color: var(--color-text-secondary);
+}
+
+.notice-card strong,
+.summary-card strong,
+.panel-header h2 {
+  color: var(--color-text);
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.summary-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px;
+}
+
+.summary-card span,
+.summary-card small,
+.panel-header p {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
+.summary-card strong {
+  font-size: 28px;
+  line-height: 1;
+}
+
+.config-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.config-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--sketch-radius-sm);
+  background: var(--color-bg-elevated);
+  color: var(--color-text-secondary);
+  padding: 11px 10px;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.config-tabs button.active {
+  color: var(--color-primary);
+  border-color: var(--color-primary);
+  background: var(--color-primary-bg);
+}
+
+.panel-shell {
+  padding: 16px;
+}
+
+.panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.panel-header h2 {
+  margin: 0 0 4px;
+}
+
+.panel-header p {
+  margin: 0;
+}
+
+.table-list,
+.breed-list,
+.avatar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.type-grid {
+  display: grid;
+  grid-template-columns: 1.2fr 1.2fr 1fr 110px 40px;
+  gap: 10px;
+  align-items: center;
+}
+
+.table-head {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  padding: 0 10px;
+}
+
+.table-row,
+.breed-card,
+.avatar-row {
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--sketch-radius-sm);
+  background: var(--color-bg);
+  padding: 10px;
+}
+
+input,
+select,
+textarea {
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--sketch-radius-sm);
+  background: var(--color-bg-elevated);
+  color: var(--color-text);
+}
+
+input,
+select {
+  min-width: 0;
+  height: 36px;
+  padding: 0 10px;
+}
+
+.switch-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-text-secondary);
+}
+
+.switch-line input {
+  width: 16px;
+  height: 16px;
+}
+
+.icon-action {
+  width: 34px;
+  height: 34px;
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--sketch-radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-bg-elevated);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.icon-action.danger {
+  color: var(--color-danger);
+}
+
+.breed-title {
+  display: grid;
+  grid-template-columns: 1fr 34px;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.breed-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.breed-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
+.avatar-row {
+  display: grid;
+  grid-template-columns: 48px 1fr 34px;
+  align-items: center;
+  gap: 12px;
+}
+
+.avatar-preview {
+  width: 44px;
+  height: 44px;
+  border: 1.5px solid var(--color-border);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-bg-elevated);
+  color: var(--color-text);
+  font-weight: 800;
+  overflow: hidden;
+}
+
+.avatar-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.avatar-fields {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) minmax(140px, 1fr) minmax(220px, 2fr);
+  gap: 8px;
+}
+
+.config-editor {
+  width: 100%;
+  min-height: 520px;
+  resize: vertical;
+  padding: 14px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.error-text {
+  color: var(--color-danger);
+  margin: 10px 0 0;
+}
+
+@media (max-width: 900px) {
+  .summary-grid,
+  .config-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .type-grid,
+  .breed-fields,
+  .avatar-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .avatar-row {
+    grid-template-columns: 44px 1fr;
+  }
+
+  .avatar-row .icon-action {
+    grid-column: 2;
+    justify-self: end;
+  }
+
+  .panel-header {
+    flex-direction: column;
+  }
+}
+</style>

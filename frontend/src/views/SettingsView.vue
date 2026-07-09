@@ -12,7 +12,7 @@ import {
   Download, Upload, Trash, Bot,
   CheckCircle, XCircle, Edit3, Key, Monitor,
   Users, Lock, HardDrive, RefreshCw, Clock, Cloud,
-  Zap,
+  Zap, Database,
 } from 'lucide-vue-next'
 import PasswordChangeDialog from '@/components/account/PasswordChangeDialog.vue'
 import PetAvatar from '@/components/common/PetAvatar.vue'
@@ -766,6 +766,16 @@ function handleClearData() {
           <div class="developer-info">
             <span class="developer-title">{{ t('settings.section.ai') }}</span>
             <span class="developer-desc">{{ t('settings.ai.description') }}</span>
+          </div>
+          <ChevronRight :size="16" class="arrow-icon" />
+        </div>
+        <div class="developer-link" @click="router.push('/settings/pet-config')">
+          <div class="developer-icon">
+            <Database :size="16" />
+          </div>
+          <div class="developer-info">
+            <span class="developer-title">宠物配置中心</span>
+            <span class="developer-desc">管理类型、品种、体重范围和头像预设</span>
           </div>
           <ChevronRight :size="16" class="arrow-icon" />
         </div>
