@@ -2,15 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../providers/event_providers.dart';
+import '../../providers/expense_providers.dart';
 import '../../providers/pet_providers.dart';
 import '../../providers/record_form_provider.dart';
+import '../../providers/weight_providers.dart';
 import '../../models/record_type.dart';
 import '../../theme/tokens.dart';
+import '../../utils/insights_metrics.dart';
 import '../ai/ai_chat_screen.dart';
 import '../details_screen.dart';
 import '../insights/insights_placeholder.dart';
 import '../pet_profile/pet_profile_screen.dart';
 import '../photos/photos_screen.dart';
+import '../reports/report_print_dialog.dart';
 import '../settings/settings_screen.dart';
 import '../../widgets/shell_header.dart';
 import '../../widgets/dashboard_page.dart';
@@ -103,6 +108,94 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
+  Future<void> _openAnnualReport() async {
+    final pet = ref.read(petStateProvider).activePet;
+    if (pet == null) {
+      await _openPetPicker();
+      return;
+    }
+
+    final weightState = ref.read(weightStateProvider);
+    final expenseState = ref.read(expenseStateProvider);
+    final eventState = ref.read(eventStateProvider);
+    final year = await _pickReportYear(
+      weightYears: weightState.records.map((record) => record.date),
+      expenseYears: expenseState.records.map((record) => record.date),
+      eventYears: eventState.records.map((record) => record.date),
+    );
+    if (year == null) return;
+
+    final metrics = buildInsightMetrics(
+      weightState: weightState,
+      expenseState: expenseState,
+      eventState: eventState,
+      scope: InsightScope.year,
+      focusDate: DateTime(year, 1, 1),
+    );
+    if (!mounted) return;
+    await ReportPrintDialog.show(
+      context,
+      kind: FlutterReportKind.annual,
+      pet: pet,
+      metrics: metrics,
+      year: year,
+    );
+  }
+
+  Future<int?> _pickReportYear({
+    required Iterable<String> weightYears,
+    required Iterable<String> expenseYears,
+    required Iterable<String> eventYears,
+  }) async {
+    final now = DateTime.now();
+    final years = <int>{
+      now.year,
+      for (final dateText in [...weightYears, ...expenseYears, ...eventYears])
+        if (DateTime.tryParse(dateText) case final date?) date.year,
+    }.toList()
+      ..sort((a, b) => b.compareTo(a));
+
+    if (!mounted) return null;
+    return showModalBottomSheet<int>(
+      context: context,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (context) {
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                '生成年度报告',
+                style: HayPetTextStyles.title(context),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '选择年份后，会按该年度的体重、花费、事件和相册记录生成报告。',
+                style: TextStyle(
+                  color: HayPetText.secondary(context),
+                  fontSize: 13,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: HayPetSpacing.md),
+              for (final year in years) ...[
+                _ReportYearTile(
+                  year: year,
+                  current: year == now.year,
+                  onTap: () => Navigator.of(context).pop(year),
+                ),
+                const SizedBox(height: HayPetSpacing.sm),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -138,7 +231,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ShellHeader(
               pet: activePet,
               onPetTap: _openPetPicker,
-              onReportTap: () => _showComingSoon(l10n.reportComingSoon),
+              onReportTap: _openAnnualReport,
               onAiTap: () {
                 Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => const AIChatScreen()),
@@ -165,6 +258,70 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         currentIndex: _currentIndex,
         onTabTap: _setIndex,
         onCenterTap: _openWeightComposer,
+      ),
+    );
+  }
+}
+
+class _ReportYearTile extends StatelessWidget {
+  const _ReportYearTile({
+    required this.year,
+    required this.current,
+    required this.onTap,
+  });
+
+  final int year;
+  final bool current;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: HayPetSurface.elevated(context),
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: HayPetBorder.divider(context)),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                Icons.calendar_month_outlined,
+                color: HayPetText.primary(context),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  '$year 年度小传',
+                  style: TextStyle(
+                    color: HayPetText.primary(context),
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              if (current)
+                Text(
+                  '当前年',
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.primary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              const SizedBox(width: 8),
+              Icon(
+                Icons.chevron_right,
+                color: HayPetText.secondary(context),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

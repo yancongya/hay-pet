@@ -1,0 +1,154 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:haypet_mobile/models/expense_record.dart';
+import 'package:haypet_mobile/models/pet.dart';
+import 'package:haypet_mobile/screens/reports/report_print_dialog.dart';
+import 'package:haypet_mobile/utils/insights_metrics.dart';
+import 'package:haypet_mobile/utils/weight_units.dart';
+
+void main() {
+  testWidgets('renders annual and insight print reports', (tester) async {
+    for (final scenario in _scenarios) {
+      final flutterErrors = <FlutterErrorDetails>[];
+      final previousOnError = FlutterError.onError;
+      FlutterError.onError = flutterErrors.add;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ReportPrintDialog(
+              kind: scenario.kind,
+              pet: _pet,
+              metrics: _metrics,
+              year: 2026,
+            ),
+          ),
+        ),
+      );
+
+      for (var i = 0; i < 42; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+
+      FlutterError.onError = previousOnError;
+
+      expect(find.text(scenario.expectedText), findsOneWidget);
+      expect(find.text('下载图片'), findsOneWidget);
+      expect(find.text('系统分享'), findsOneWidget);
+      expect(
+        flutterErrors.where(
+          (error) => error.exceptionAsString().contains('overflowed by'),
+        ),
+        isEmpty,
+        reason: '${scenario.kind.name} poster should not paint overflow bars',
+      );
+
+      FlutterError.onError = flutterErrors.add;
+      await tester.dragFrom(const Offset(400, 450), const Offset(0, -360));
+      for (var i = 0; i < 42; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      FlutterError.onError = previousOnError;
+      expect(
+        flutterErrors.where(
+          (error) => error.exceptionAsString().contains('overflowed by'),
+        ),
+        isEmpty,
+        reason: '${scenario.kind.name} reverse animation should not overflow',
+      );
+    }
+  });
+}
+
+const _scenarios = [
+  _ReportScenario(FlutterReportKind.annual, '口粮补给官'),
+  _ReportScenario(FlutterReportKind.weight, '健康区间观察'),
+  _ReportScenario(FlutterReportKind.expense, '本期照顾投入 500 元'),
+  _ReportScenario(FlutterReportKind.event, '2026 小绿 的事件笔记'),
+];
+
+class _ReportScenario {
+  const _ReportScenario(this.kind, this.expectedText);
+
+  final FlutterReportKind kind;
+  final String expectedText;
+}
+
+final _pet = Pet(
+  id: 'pet-1',
+  name: '小绿',
+  type: 'parrot',
+  species: 'budgerigar',
+  color: 'green',
+  gender: 'male',
+  createdAt: DateTime(2026),
+  updatedAt: DateTime(2026),
+);
+
+final _metrics = InsightMetrics(
+  period: InsightPeriod(
+    scope: InsightScope.year,
+    focusDate: DateTime(2026),
+    start: DateTime(2026),
+    end: DateTime(2027),
+    label: '2026',
+  ),
+  weight: const WeightInsightMetrics(
+    records: [],
+    latest: 43,
+    max: 44,
+    min: 42,
+    average: 43,
+    change: 1,
+    trend: [
+      InsightTrendPoint(label: '1月', value: 42),
+      InsightTrendPoint(label: '2月', value: 42.6),
+      InsightTrendPoint(label: '3月', value: 43),
+    ],
+    unit: WeightUnit.gram,
+  ),
+  expense: ExpenseInsightMetrics(
+    records: [
+      ExpenseRecord(
+        id: 'expense-1',
+        petId: 'pet-1',
+        amount: 500,
+        category: 'supplies',
+        date: '2026-01-01',
+        createdAt: DateTime(2026),
+        updatedAt: DateTime(2026),
+      ),
+    ],
+    total: 500,
+    dailyAverage: 2,
+    transactionAverage: 100,
+    categoryRanking: const [
+      InsightRankItem(label: '笼子/鸟舍', value: 270, percent: 0.54),
+      InsightRankItem(label: '鸟粮', value: 95, percent: 0.19),
+      InsightRankItem(label: '医疗', value: 80, percent: 0.16),
+    ],
+    trend: const [
+      InsightTrendPoint(label: '1月', value: 120),
+      InsightTrendPoint(label: '2月', value: 180),
+      InsightTrendPoint(label: '3月', value: 200),
+    ],
+  ),
+  event: const EventInsightMetrics(
+    records: [],
+    typeRanking: [
+      InsightRankItem(label: '洗澡', value: 4, percent: 0.5),
+      InsightRankItem(label: '体检', value: 1, percent: 0.125),
+      InsightRankItem(label: '剪羽', value: 1, percent: 0.125),
+    ],
+    taskCount: 2,
+    totalCheckins: 17,
+    averageStreak: 5,
+    completionRate: 94,
+    trend: [
+      InsightTrendPoint(label: '1月', value: 2),
+      InsightTrendPoint(label: '2月', value: 4),
+    ],
+  ),
+  totalRecords: 156,
+  activeDays: 89,
+);

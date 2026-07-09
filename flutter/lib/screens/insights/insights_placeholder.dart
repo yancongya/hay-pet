@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../models/pet.dart';
 import '../../providers/event_providers.dart';
 import '../../providers/expense_providers.dart';
 import '../../providers/pet_providers.dart';
@@ -8,6 +9,7 @@ import '../../providers/weight_providers.dart';
 import '../../theme/tokens.dart';
 import '../../utils/insights_metrics.dart';
 import '../../utils/weight_units.dart';
+import '../reports/report_print_dialog.dart';
 import '../../widgets/common/app_empty.dart';
 import '../../widgets/common/section_card.dart';
 import '../../widgets/insights/insight_breakdown_list.dart';
@@ -80,7 +82,7 @@ class _InsightsScreenState extends ConsumerState<InsightsPlaceholder> {
           onPrevious: () => _shiftPeriod(-1),
           onNext: () => _shiftPeriod(1),
           onLatest: _goLatest,
-          onShare: () => _showShareStub(context),
+          onShare: () => _openReport(context, pet, metrics),
         ),
         const SizedBox(height: HayPetSpacing.md),
         SectionCard(
@@ -105,11 +107,22 @@ class _InsightsScreenState extends ConsumerState<InsightsPlaceholder> {
     );
   }
 
-  void _showShareStub(BuildContext context) {
-    final messenger = ScaffoldMessenger.of(context);
-    messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(
-      const SnackBar(content: Text('分享海报会沿用当前洞察口径，后续接入生成流程。')),
+  Future<void> _openReport(
+    BuildContext context,
+    Pet pet,
+    InsightMetrics metrics,
+  ) {
+    final kind = switch (_type) {
+      InsightType.weight => FlutterReportKind.weight,
+      InsightType.expense => FlutterReportKind.expense,
+      InsightType.event => FlutterReportKind.event,
+    };
+    return ReportPrintDialog.show(
+      context,
+      kind: kind,
+      pet: pet,
+      metrics: metrics,
+      year: _focusDate.year,
     );
   }
 }

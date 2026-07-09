@@ -52,6 +52,7 @@ dependencies:
   cached_network_image: ^3.3.0
   image_picker: ^1.0.0
   flutter_markdown_plus: ^1.0.9
+  qr_flutter: ^4.1.0
 
 dev_dependencies:
   flutter_test:

@@ -15,16 +15,23 @@ class PetAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasImage = pet?.avatarUrl != null && pet!.avatarUrl!.isNotEmpty;
+    final avatarUrl = pet?.avatarUrl?.trim();
+    final hasImage = avatarUrl != null &&
+        avatarUrl.isNotEmpty &&
+        !avatarUrl.startsWith('mock://');
     return SizedBox(
       width: size,
       height: size,
       child: CircleAvatar(
         backgroundColor: HayPetColors.primaryBg,
         radius: size / 2,
-        foregroundImage: hasImage ? NetworkImage(pet!.avatarUrl!) : null,
-        child: pet == null
-            ? Icon(Icons.pets, color: HayPetColors.primary, size: size * 0.5)
+        foregroundImage: hasImage ? NetworkImage(avatarUrl) : null,
+        child: pet == null || hasImage
+            ? Icon(
+                pet == null ? Icons.pets : iconForPet(pet!.type),
+                color: HayPetColors.primary,
+                size: size * 0.5,
+              )
             : Text(
                 pet!.name.isNotEmpty ? pet!.name[0] : '?',
                 style: TextStyle(

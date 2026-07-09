@@ -13,7 +13,7 @@ Updated: 2026-07-06
 
 Phase 20.3 Weight + home shell alignment is complete for the current Flutter slice.
 Phase 20.3.1 Details tab restoration is complete for the current Flutter slice.
-Current focus: deepen Flutter mobile parity after the shell-level tabs have been normalized. Details, Insights, Photos, and Settings now use BeeCount-style mobile hierarchy while preserving Hay!Pet Web semantics. Web has established the Annual Report and report image visual baseline; next Flutter must reproduce the same year picker, annual story flow, report poster output, and printer-style generation interaction natively.
+Current focus: deepen Flutter mobile parity after the shell-level tabs have been normalized. Details, Insights, Photos, and Settings now use BeeCount-style mobile hierarchy while preserving Hay!Pet Web semantics. Web has established the Annual Report and report image visual baseline; Flutter now has native printer-output annual and insight report posters with real QR output, overflow-safe print animation, and a reusable report summary layer. The richer multi-page annual story/year-picker QA remains queued.
 
 Completed:
 
@@ -79,19 +79,44 @@ Completed:
   - Expense poster includes avatar, category amount rows, total, dense barcode with numeric code, and QR code.
   - Event poster includes avatar, high-frequency event summary, compact ranking with overflow grouping, check-in completion, and QR code.
   - Web verification passed with `npm run typecheck`, `git diff --check`, and Chrome/Playwright render checks for annual, weight, expense, and event posters.
+- Flutter report/poster parity slice is now implemented and hardened:
+  - Home shell annual-report action opens a native Flutter printer-output annual poster instead of a coming-soon snackbar.
+  - Insights share action opens the current tab's native Flutter poster: weight health report, expense receipt, or event notebook.
+  - All four Flutter poster outputs share one `ReportPrintDialog` with printer entrance, clipped paper reveal, eased intermittent print motion, delayed action buttons, and `RepaintBoundary` PNG export.
+  - The print animation no longer constrains poster contents to the visible paper height. `ClipRect` handles visual paper reveal while `OverflowBox` keeps the poster laid out at full height, preventing Flutter debug overflow stripes during entrance and reverse exit.
+  - Flutter posters are native widgets, not Web DOM/CSS copies, and include pet avatar, current metrics, real `qr_flutter` QR codes, and report-specific visual language.
+  - Added `flutter/lib/utils/report_summaries.dart` so weight/expense/event poster conclusions, derived metrics, and analysis copy are generated outside the UI layer.
+  - Weight poster now shows a health-report structure: conclusion, latest weight, delta, sample count, average, range, trend curve, health range gauge, analysis text, and QR deep link.
+  - Expense poster now shows a receipt structure: receipt number, daily average, transaction average, top-category share, category rows, total, compact trend strip, barcode, real QR, and tightened paper length to avoid excess blank space.
+  - Event poster now shows a notebook structure: top event, event/check-in/completion stats, ranking progress bars, analysis note, and QR deep link.
+  - `flutter/test/report_print_dialog_test.dart` verifies annual, weight, expense, and event report dialog rendering across print entrance and reverse exit frames, and explicitly fails on `overflowed by` errors.
 
 Annual report/report image backlog:
 
-- Flutter Home annual-report action must open a real year picker instead of `reportComingSoon`.
-- Flutter Annual Report should reuse the same narrative structure and printer-output generation interaction as Web: cover, overview, monthly rhythm, weight pulse, care ledger, event map, album contact sheet, yearly title, finale poster.
-- Flutter detail tabs need three exportable report images:
-  - Weight: health report with avatar, line trend, latest/highest/lowest/average, sample/change/range, interpretation, and QR/export footer.
-  - Expense: receipt with avatar, category rows, total, barcode, numeric code, and QR/export footer.
-  - Event: notebook with avatar, high-frequency event, compact ranking, check-in state, overflow grouping, and QR/export footer.
-- Export implementation boundary: Web can continue DOM-to-image; Flutter should use `RepaintBoundary` capture with native widgets/assets.
+- Flutter Annual Report still needs the full multi-page annual story flow from Web: cover, overview, monthly rhythm, weight pulse, care ledger, event map, album contact sheet, yearly title, and finale poster.
+- Flutter report visual QA should continue on real mobile/Web preview: paper proportions, printer crop relationship, avatar image loading, QR deep links, expense receipt material, event doodle assets, and final PNG export quality.
+- Export implementation boundary remains: Web can continue DOM-to-image; Flutter uses `RepaintBoundary` capture with native widgets/assets.
+
+Confirmed future backlog after report parity:
+
+- Configuration center:
+  - backend-owned versioned config for pet types, breeds, baseline weight ranges/averages, and default avatar presets
+  - Web admin UI to edit/import/export this config visually
+  - Flutter/Web clients fetch config after login, cache locally, and refresh by version/etag during sync
+- Storage statistics:
+  - Flutter profile page should show Web-aligned per-pet storage/category summary
+  - Web and Flutter settings storage pages should show per-pet data size, media size, local cache, record counts, and cleanup candidates for the current account
+  - Admin users should be able to view cross-account storage size, pet counts, record counts, media size, and latest sync activity once backend admin stats APIs exist
 
 Verification:
 
+- `dart format lib/utils/report_summaries.dart lib/screens/reports/report_print_dialog.dart test/report_print_dialog_test.dart` passed.
+- `flutter analyze lib/utils/report_summaries.dart lib/screens/reports/report_print_dialog.dart test/report_print_dialog_test.dart` passed.
+- `flutter test test/report_print_dialog_test.dart test/annual_report_entry_test.dart` passed.
+- `git diff --check` passed.
+- `dart format lib/screens/reports/report_print_dialog.dart lib/screens/home/home_screen.dart lib/screens/insights/insights_placeholder.dart test/report_print_dialog_test.dart` passed.
+- `flutter analyze lib/screens/reports/report_print_dialog.dart lib/screens/home/home_screen.dart lib/screens/insights/insights_placeholder.dart test/report_print_dialog_test.dart` passed.
+- `flutter test test/report_print_dialog_test.dart` passed.
 - `flutter analyze` passed.
 - `flutter test` passed.
 - `frontend npm run check` passed.

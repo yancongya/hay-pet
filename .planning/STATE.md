@@ -4,7 +4,7 @@
 
 **Phase 20: Flutter 移动端 (对齐 BeeCount)** — 🔄 进行中
 
-下一步: Flutter 复刻 Web 年度报告与三份洞察报告图片体系；账号云同步继续补冲突详情 UI、Flutter click-level journey 与 Web UI 同步状态断言。
+下一步: Flutter 年度报告补完整多页故事流与年份选择视觉 QA；账号云同步继续补冲突详情 UI、Flutter click-level journey 与 Web UI 同步状态断言。
 
 ### 路线决策
 - **选定路线:** 路线 B — 独立 Flutter 原生 App
@@ -213,6 +213,31 @@
   - `npm run typecheck` passed.
   - `git diff --check` passed.
   - Playwright/Chrome 已验证年度海报、体重报告、花费报告、事件报告均能渲染；体重有折线，花费有 78 段条形码，三份洞察报告均有头像和二维码。
+
+当前 Flutter 复刻完成状态：
+
+- 首页顶部年度报告入口已从 coming-soon 改为打开原生 Flutter 年度报告打印弹层。
+- 洞察页分享按钮已按当前 tab 打开三份原生 Flutter 报告：
+  - 体重：健康报告样式，包含头像、健康结论、最新体重、变化、样本、均值、区间、趋势曲线、健康区间条、分析文案和真实二维码。
+  - 花费：收据样式，包含头像、收据编号、日均、笔均、最高分类占比、分类明细、总额、趋势条、条形码、真实二维码；当前已收紧纸张长度和底部布局，避免过长留白。
+  - 事件：手帐笔记样式，包含头像、高频事件、事件/打卡/完成率统计、排行进度线、其他事件合并、分析便签和真实二维码。
+- 四类 Flutter 报告共用 `ReportPrintDialog`：打印机进入、纸张裁切输出、两端慢中间快打印曲线、完成后显示下载/分享操作。
+- Flutter 报告打印层已修复 debug overflow 根因：外层 `ClipRect` 只负责可见纸张裁切，内部海报通过 `OverflowBox` 始终按完整纸张高度布局，避免进场/退场时被几像素高度压扁产生黄黑警告条。
+- Flutter 导出使用 `RepaintBoundary` 生成 PNG，不复用 Web DOM/CSS；二维码使用 `qr_flutter` 生成真实 QR，不再使用假矩阵绘制。
+- 新增 Flutter 报告摘要层 `lib/utils/report_summaries.dart`，把体重/花费/事件报告结论、派生指标和分析文案从 UI 中抽离，后续可继续与 Web 报告规则对齐。
+- Flutter 验证：
+  - `dart format lib/utils/report_summaries.dart lib/screens/reports/report_print_dialog.dart test/report_print_dialog_test.dart` passed.
+  - `flutter analyze lib/utils/report_summaries.dart lib/screens/reports/report_print_dialog.dart test/report_print_dialog_test.dart` passed.
+  - `flutter test test/report_print_dialog_test.dart test/annual_report_entry_test.dart` passed.
+  - `git diff --check` passed.
+
+后续已确认升级方向：
+
+- Flutter 报告下一层：年度报告入口还需要补完整多页故事流（封面、总览、月份节奏、体重脉搏、照护账本、事件地图、相册接触印样、年度称号、最终海报），并继续和 Web 年报母版做视觉 QA。
+- Flutter 三份洞察报告已具备可导出的分析型海报能力，后续需要在真实 Flutter Web/移动预览中继续做视觉 QA：纸张比例、打印机遮挡关系、头像真实图片、二维码深链、花费收据材质、事件手帐涂鸦资产。
+- 配置中心需要纳入 roadmap：后端统一管理宠物类型、品种、体重均值/范围、默认头像预设和配置版本；Web 提供可视化管理后台；Flutter/Web 登录后通过账号读取配置并缓存到本地。
+- 档案/设置存储统计需要升级：Flutter 档案页补齐 Web 档案页存储分类信息；Web 和 Flutter 设置页都能查看当前账号下各宠物的数据大小、媒体大小和缓存信息。
+- 管理员存储统计需要升级：管理员账号可查看各账号的数据大小、宠物数量、记录数量、媒体大小和最近同步时间；该能力需要后端权限与统计 API 支持。
 
 #### 20.1 已完成内容
 - [x] 创建 Flutter 项目结构 (`flutter/`)
