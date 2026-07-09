@@ -93,9 +93,38 @@ class SyncPushSummary {
     required this.accepted,
     required this.rejected,
     required this.skipped,
+    this.results = const [],
   });
 
   final int accepted;
   final int rejected;
   final int skipped;
+  final List<SyncPushResultDetail> results;
+}
+
+class SyncPushResultDetail {
+  const SyncPushResultDetail({
+    required this.entityType,
+    required this.entityId,
+    required this.status,
+    this.reason,
+  });
+
+  final String entityType;
+  final String entityId;
+  final String status;
+  final String? reason;
+
+  bool get isAccepted => status == 'accepted';
+  bool get isRejected => status == 'rejected';
+  bool get isSkipped => status == 'skipped';
+
+  String get displayStatus {
+    return switch (status) {
+      'accepted' => '已接受',
+      'rejected' => '已拒绝',
+      'skipped' => '已跳过',
+      _ => status,
+    };
+  }
 }

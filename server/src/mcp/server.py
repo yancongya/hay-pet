@@ -12,9 +12,15 @@ from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable
 
 from mcp.server.fastmcp import Context, FastMCP
-from mcp.server.transport_security import TransportSecuritySettings
+from mcp.server.sse import SseServerTransport
 from starlette.applications import Starlette
-from starlette.routing import Mount
+from starlette.requests import Request
+from starlette.routing import Mount, Route
+
+try:
+    from mcp.server.transport_security import TransportSecuritySettings
+except ImportError:  # mcp<1.28 does not expose transport_security.
+    TransportSecuritySettings = None
 
 from ..database import SessionLocal
 from ..models.mcp_log import MCPCallLog
@@ -31,15 +37,16 @@ from .tools import read_tools, write_tools
 
 logger = logging.getLogger(__name__)
 
-# Create MCP server
-# Disable DNS rebinding protection — PAT auth middleware handles security.
-# Without this, FastMCP auto-enables protection and rejects non-localhost Host headers.
-mcp = FastMCP(
-    "Hay!Pet MCP Server",
-    transport_security=TransportSecuritySettings(
+# Create MCP server.
+# Newer MCP releases enable DNS rebinding protection by default; PAT auth
+# middleware still enforces access, so disable it when the installed SDK supports
+# the transport_security setting. Older compatible SDKs do not expose this API.
+_fastmcp_settings: dict[str, Any] = {}
+if TransportSecuritySettings is not None:
+    _fastmcp_settings["transport_security"] = TransportSecuritySettings(
         enable_dns_rebinding_protection=False,
-    ),
-)
+    )
+mcp = FastMCP("Hay!Pet MCP Server", **_fastmcp_settings)
 
 
 # ============================================================================
@@ -438,7 +445,27 @@ async def parse_and_create(ctx: Context, pet_id: str, text: str) -> str:
 
 def create_mcp_asgi_app() -> Starlette:
     """Create the MCP ASGI app with PAT auth middleware."""
-    sse_app = mcp.sse_app()
+    sse = SseServerTransport("/api/v1/mcp/messages/")
+
+    async def handle_sse(request: Request) -> None:
+        async with sse.connect_sse(
+            request.scope,
+            request.receive,
+            request._send,  # type: ignore[attr-defined]
+        ) as streams:
+            await mcp._mcp_server.run(  # noqa: SLF001 - MCP SDK lacks public hook.
+                streams[0],
+                streams[1],
+                mcp._mcp_server.create_initialization_options(),  # noqa: SLF001
+            )
+
+    sse_app = Starlette(
+        debug=mcp.settings.debug,
+        routes=[
+            Route("/sse", endpoint=handle_sse),
+            Mount("/messages", app=sse.handle_post_message),
+        ],
+    )
     return PATAuthMiddleware(sse_app)
 
 

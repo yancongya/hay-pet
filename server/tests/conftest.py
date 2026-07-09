@@ -1,4 +1,5 @@
 from collections.abc import Generator
+import importlib.util
 import sys
 import types
 
@@ -55,7 +56,8 @@ def _install_mcp_test_stub() -> None:
     sys.modules.setdefault("mcp.server.transport_security", transport_module)
 
 
-_install_mcp_test_stub()
+if importlib.util.find_spec("mcp") is None:
+    _install_mcp_test_stub()
 
 from src.database import Base, get_db
 from src.main import app

@@ -30,16 +30,33 @@ class SyncEngine {
 
     final acceptedKeys = <String>{};
     final skippedKeys = <String>{};
+    final resultDetails = <SyncPushResultDetail>[];
+    final resultReasons = <String, String>{};
     var accepted = 0;
     var rejected = 0;
     var skipped = 0;
 
     for (final raw in results.whereType<Map<String, dynamic>>()) {
+      final entityType = raw['entity_type']?.toString() ?? '';
+      final entityId = raw['entity_id']?.toString() ?? '';
+      final status = raw['status']?.toString() ?? 'unknown';
+      final reason = raw['reason']?.toString();
       final key = _entityKey(
-        raw['entity_type']?.toString() ?? '',
-        raw['entity_id']?.toString() ?? '',
+        entityType,
+        entityId,
       );
-      switch (raw['status']?.toString()) {
+      resultDetails.add(
+        SyncPushResultDetail(
+          entityType: entityType,
+          entityId: entityId,
+          status: status,
+          reason: reason,
+        ),
+      );
+      if (reason != null && reason.trim().isNotEmpty) {
+        resultReasons[key] = reason;
+      }
+      switch (status) {
         case 'accepted':
           accepted += 1;
           acceptedKeys.add(key);
@@ -62,7 +79,7 @@ class SyncEngine {
           }
           return change.copyWith(
             retryCount: change.retryCount + 1,
-            lastError: '服务器未接受该变更',
+            lastError: resultReasons[key] ?? '服务器未接受该变更',
           );
         })
         .whereType<PendingSyncChange>()
@@ -73,6 +90,7 @@ class SyncEngine {
       accepted: accepted,
       rejected: rejected,
       skipped: skipped,
+      results: resultDetails,
     );
   }
 }

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api/client.dart';
+import '../models/sync_change.dart';
 import '../services/cloud_backup_service.dart';
 import '../services/device_registration_service.dart';
 import '../services/sync_change_store.dart';
@@ -137,6 +138,7 @@ class SyncBackupState {
     this.lastPushAccepted,
     this.lastPushRejected,
     this.lastPushSkipped,
+    this.lastPushResults = const [],
     this.realtime = const SyncRealtimeState(),
     this.backups = const [],
   });
@@ -165,6 +167,7 @@ class SyncBackupState {
   final int? lastPushAccepted;
   final int? lastPushRejected;
   final int? lastPushSkipped;
+  final List<SyncPushResultDetail> lastPushResults;
   final SyncRealtimeState realtime;
   final List<BackupRunSummary> backups;
 
@@ -193,6 +196,7 @@ class SyncBackupState {
     int? lastPushAccepted,
     int? lastPushRejected,
     int? lastPushSkipped,
+    List<SyncPushResultDetail>? lastPushResults,
     SyncRealtimeState? realtime,
     List<BackupRunSummary>? backups,
   }) {
@@ -221,6 +225,7 @@ class SyncBackupState {
       lastPushAccepted: lastPushAccepted ?? this.lastPushAccepted,
       lastPushRejected: lastPushRejected ?? this.lastPushRejected,
       lastPushSkipped: lastPushSkipped ?? this.lastPushSkipped,
+      lastPushResults: lastPushResults ?? this.lastPushResults,
       realtime: realtime ?? this.realtime,
       backups: backups ?? this.backups,
     );
@@ -542,6 +547,7 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
         lastPushAccepted: 0,
         lastPushRejected: 0,
         lastPushSkipped: 0,
+        lastPushResults: const [],
         error: null,
       );
       return true;
@@ -564,6 +570,7 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
         lastPushAccepted: summary.accepted,
         lastPushRejected: summary.rejected,
         lastPushSkipped: summary.skipped,
+        lastPushResults: summary.results,
         error: null,
       );
       return true;

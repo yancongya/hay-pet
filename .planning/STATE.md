@@ -78,10 +78,10 @@
   - 明确区分“快照备份”和“账号多设备实时同步”
 - 数据管理
   - 导出：完整 JSON；有媒体引用时 ZIP 包含 JSON 与媒体 manifest
-  - 导入：JSON/ZIP 预检，后续记录写入与冲突策略
+  - 导入：JSON/ZIP 预检，当前宠物记录安全写入；全账号多宠物批量 upsert 后续需要 repository 级导入接口
   - 配置迁移：导出/导入设置 JSON 并实际应用
-  - 存储管理：记录/附件/媒体引用统计，后续真实媒体体积索引
-  - 数据清理：空附件引用清理，后续孤儿媒体删除与清空数据执行
+  - 存储管理：记录/附件/媒体引用统计，data URI 与 IO 本地文件真实体积索引
+  - 数据清理：空附件引用清理、应用文档目录孤儿媒体扫描/删除、当前宠物记录清空执行
 - 设备管理
   - deduped/sessions 切换
   - 当前设备标识、在线状态、最后活跃、平台/版本/型号/IP
@@ -131,7 +131,8 @@
   - ✅ pull applier 已覆盖 IO pet/weight/expense/event/photo Drift 缓存、settings 快照、system audit event
   - ✅ 新增 `scripts/smoke-sync-e2e.sh` 自动化：server sync contract、Flutter sync/AI tests、targeted analyze、diff check；`HAYPET_RUN_WEB_SMOKE=1` 追加 Flutter Web build + 双端 render smoke
   - ✅ `HAYPET_RUN_AUTH_JOURNEY=1` 已覆盖临时 FastAPI 后端、双浏览器会话、真实注册/登录、WebSocket sync_change、A/B 增量 pull、冲突拒绝、settings/photo payload
-  - 下一步补冲突详情 UI、Flutter canvas 控件稳定 test hook、UI click-level authenticated journey
+  - ✅ 冲突详情 UI 首版已完成：push 返回的 accepted/rejected/skipped 明细、reason 和失败队列会显示在同步详情页
+  - 下一步补 Flutter canvas 控件稳定 test hook、UI click-level authenticated journey
   - 显示 pending/pushed/pulled/rejected/skipped 状态，不先做破坏性自动覆盖
 - Worker D — 后端/Web 同步契约：✅ 已完成首批
   - `/api/v1/sync/*` 与旧 `/sync/*` 兼容
@@ -145,6 +146,8 @@
   - ✅ server pytest sync contract 已纳入 `scripts/smoke-sync-e2e.sh`
   - ✅ Flutter web 双端 render smoke 可通过 `HAYPET_RUN_WEB_SMOKE=1 scripts/smoke-sync-e2e.sh` 执行
   - ✅ 真实账号浏览器级同步 journey 可通过 `HAYPET_RUN_AUTH_JOURNEY=1 HAYPET_RUN_WEB_SMOKE=1 scripts/smoke-sync-e2e.sh` 执行
+  - ✅ Web MCP 真实客户端 smoke 已恢复：`mcp==1.6.0` + `sse-starlette==2.1.3`，`/api/v1/mcp/sse` 与 `/api/v1/mcp/messages/` 可完成 PAT 鉴权、15 个工具列表、读写工具和错误处理。
+  - ✅ Flutter 独立 smoke 已验证：在 8080 后端关闭时执行 `scripts/smoke-sync-e2e.sh`，server sync contract、Flutter sync/AI tests、targeted analyze、diff check 全部通过；避免 AI fallback 测试误连真实后端。
   - 剩余：Web UI account/device/sync journey、real/demo/visitor Flutter UI click journey、Web ↔ Flutter UI 视觉状态断言
 
 第二批 worker（设置面板补全）：
@@ -360,7 +363,7 @@
 - [x] 数据管理可执行能力：完整 JSON 文件导出、含媒体清单 ZIP 导出、JSON/ZIP 导入预检、配置导出/导入写入、媒体索引复制、清理报告复制、空附件引用清理
 - [x] 设置二级页：设备管理接 `/devices` 列表/撤销，成员管理接 `/auth/members` 列表/创建/角色/启用/删除
 - [ ] 日志中心二级页：系统日志、同步错误、AI/MCP 调用日志
-- [ ] 数据管理文件保存/文件选择、记录写入式导入、真实媒体文件体积索引、孤儿媒体删除与清空数据执行逻辑
+- [x] 数据管理文件保存/文件选择、记录写入式导入、真实媒体文件体积索引、孤儿媒体删除与清空数据执行逻辑
 - [ ] 完整 BeeCount 风格同步引擎：当前设备注册/心跳、本地变更跟踪、`/sync/push`、pull 落库、WebSocket 变更刷新已进入自动化可测状态；剩余冲突详情 UI 与 Flutter UI click-level journey
 - [ ] AI 设置 Flutter 真实页：服务商管理、文本/视觉模型、连接测试、能力绑定、与 Web provider 行为对齐
 - [x] 账号云同步设置面板：显示实时连接、pending changes、last push/pull、accepted/rejected/skipped、pull cursor 和应用范围

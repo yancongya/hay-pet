@@ -99,6 +99,48 @@ class _SyncDetailScreenState extends ConsumerState<SyncDetailScreen> {
                   ? '尚未完成 pull'
                   : 'cursor ${sync.lastSyncCursor}',
             ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        SettingsSection(
+          children: [
+            if (sync.lastPushResults.isEmpty)
+              const SettingsInfoTile(
+                icon: Icons.rule_folder_outlined,
+                title: '最近推送结果',
+                subtitle: '尚未收到后端 accepted / rejected / skipped 明细',
+              )
+            else
+              for (var i = 0; i < sync.lastPushResults.length; i++) ...[
+                SettingsInfoTile(
+                  icon: _pushResultIcon(sync.lastPushResults[i]),
+                  title:
+                      '${_entityLabel(sync.lastPushResults[i].entityType)} · ${sync.lastPushResults[i].displayStatus}',
+                  subtitle: [
+                    sync.lastPushResults[i].entityId,
+                    if (sync.lastPushResults[i].reason != null)
+                      _reasonLabel(sync.lastPushResults[i].reason!),
+                  ].join(' · '),
+                  trailing: _SyncStatusTag(
+                    label: sync.lastPushResults[i].displayStatus,
+                    color: _pushResultColor(context, sync.lastPushResults[i]),
+                  ),
+                ),
+                if (i != sync.lastPushResults.length - 1)
+                  const SettingsDivider(),
+              ],
+          ],
+        ),
+        const SizedBox(height: 12),
+        SettingsSection(
+          children: [
+            SettingsInfoTile(
+              icon: Icons.pending_actions_outlined,
+              title: '本地待同步队列',
+              subtitle: _pending.isEmpty
+                  ? '本地队列为空'
+                  : '失败 ${_failedPending.length} · 待推送 ${_readyPending.length}',
+            ),
             const SettingsDivider(),
             if (_pending.isEmpty)
               const SettingsInfoTile(
@@ -106,25 +148,50 @@ class _SyncDetailScreenState extends ConsumerState<SyncDetailScreen> {
                 title: '没有待同步变更',
                 subtitle: '本地队列为空',
               )
-            else
-              for (var i = 0; i < _pending.length; i++) ...[
+            else ...[
+              for (var i = 0; i < _failedPending.length; i++) ...[
+                SettingsInfoTile(
+                  icon: Icons.warning_amber_rounded,
+                  title:
+                      '${_entityLabel(_failedPending[i].entityType)} · ${_actionLabel(_failedPending[i].action)}',
+                  subtitle: [
+                    _failedPending[i].entityId,
+                    '重试 ${_failedPending[i].retryCount}',
+                    if (_failedPending[i].lastError != null)
+                      _reasonLabel(_failedPending[i].lastError!),
+                  ].join(' · '),
+                  trailing: const _SyncStatusTag(
+                    label: '需处理',
+                    color: Color(0xFFCF5C5C),
+                  ),
+                ),
+                const SettingsDivider(),
+              ],
+              for (var i = 0; i < _readyPending.length; i++) ...[
                 SettingsInfoTile(
                   icon: Icons.pending_actions_outlined,
-                  title: '${_pending[i].entityType} · ${_pending[i].action}',
-                  subtitle: [
-                    _pending[i].entityId,
-                    if (_pending[i].retryCount > 0)
-                      '重试 ${_pending[i].retryCount}',
-                    if (_pending[i].lastError != null) _pending[i].lastError!,
-                  ].join(' · '),
+                  title:
+                      '${_entityLabel(_readyPending[i].entityType)} · ${_actionLabel(_readyPending[i].action)}',
+                  subtitle: _readyPending[i].entityId,
+                  trailing: const _SyncStatusTag(
+                    label: '待推送',
+                    color: Color(0xFFE57C23),
+                  ),
                 ),
-                if (i != _pending.length - 1) const SettingsDivider(),
+                if (i != _readyPending.length - 1) const SettingsDivider(),
               ],
+            ],
           ],
         ),
       ],
     );
   }
+
+  List<PendingSyncChange> get _failedPending =>
+      _pending.where((change) => change.lastError != null).toList();
+
+  List<PendingSyncChange> get _readyPending =>
+      _pending.where((change) => change.lastError == null).toList();
 }
 
 String _realtimeText(SyncBackupState sync) {
@@ -135,4 +202,76 @@ String _realtimeText(SyncBackupState sync) {
     SyncRealtimeStatus.error => '错误',
     SyncRealtimeStatus.disconnected => '离线',
   };
+}
+
+IconData _pushResultIcon(SyncPushResultDetail result) {
+  if (result.isAccepted) return Icons.check_circle_outline;
+  if (result.isSkipped) return Icons.low_priority_outlined;
+  return Icons.report_gmailerrorred_outlined;
+}
+
+Color _pushResultColor(BuildContext context, SyncPushResultDetail result) {
+  if (result.isAccepted) return HayPetSemantic.success(context);
+  if (result.isSkipped) return HayPetSemantic.warning(context);
+  return HayPetSemantic.error(context);
+}
+
+String _entityLabel(String value) {
+  return switch (value) {
+    'pet' => '宠物档案',
+    'weight' => '体重',
+    'expense' => '花费',
+    'event' => '事件',
+    'photo' => '相册',
+    'settings' => '设置',
+    _ => value,
+  };
+}
+
+String _actionLabel(String value) {
+  return switch (value) {
+    'create' => '新增',
+    'update' => '更新',
+    'delete' => '删除',
+    _ => value,
+  };
+}
+
+String _reasonLabel(String value) {
+  return switch (value) {
+    'older_than_existing' => '远端版本更新，本地变更被拒绝',
+    'duplicate' => '重复变更，后端已跳过',
+    'missing_entity' => '目标记录不存在',
+    'invalid_payload' => '数据格式不符合后端契约',
+    _ => value,
+  };
+}
+
+class _SyncStatusTag extends StatelessWidget {
+  const _SyncStatusTag({
+    required this.label,
+    required this.color,
+  });
+
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: color,
+          fontSize: 12,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+  }
 }

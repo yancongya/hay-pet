@@ -16,7 +16,10 @@ import '../../providers/settings_providers.dart';
 import '../../providers/sync_backup_provider.dart';
 import '../../providers/weight_providers.dart';
 import '../../theme/tokens.dart';
+import '../../utils/data_import_package.dart';
 import '../../utils/export_downloader.dart';
+import '../../utils/media_cleanup.dart';
+import '../../utils/media_size.dart';
 import '../../utils/weight_units.dart';
 import 'settings_subpage_widgets.dart';
 
@@ -125,8 +128,8 @@ class DataImportScreen extends ConsumerWidget {
             const SettingsInfoTile(
               icon: Icons.merge_type_outlined,
               title: '冲突策略',
-              subtitle: '当前导入只做预检，不直接写入覆盖本地数据',
-              trailing: _StatusPill(label: '预检模式'),
+              subtitle: '先写入当前宠物的新记录；其他宠物记录会跳过',
+              trailing: _StatusPill(label: '安全写入'),
             ),
             const SettingsDivider(),
             SettingsInfoTile(
@@ -134,7 +137,7 @@ class DataImportScreen extends ConsumerWidget {
               title: '选择导入文件',
               subtitle: '选择 .json 或 .zip，解析后进入预检',
               trailing: const _StatusPill(label: '预检'),
-              onTap: () => _pickImportFilePreview(context),
+              onTap: () => _pickImportFilePreview(context, ref),
             ),
           ],
         ),
@@ -256,11 +259,19 @@ class StorageManagementScreen extends ConsumerWidget {
       title: '存储空间管理',
       subtitle: '查看本地数据、附件引用和缓存规模',
       children: [
-        SummaryCard(
-          icon: Icons.sd_storage_outlined,
-          title: '结构化数据估算',
-          value: _formatBytes(structuredBytes),
-          subtitle: '不含真实媒体文件体积，附件先按引用数量统计',
+        FutureBuilder<_MediaStorageSummary>(
+          future: _buildMediaStorageSummary(ref),
+          builder: (context, mediaSnapshot) {
+            final media = mediaSnapshot.data;
+            return SummaryCard(
+              icon: Icons.sd_storage_outlined,
+              title: '本地存储估算',
+              value: _formatBytes(structuredBytes + (media?.knownBytes ?? 0)),
+              subtitle: media == null
+                  ? '正在扫描媒体引用'
+                  : '结构化 ${_formatBytes(structuredBytes)} · 媒体 ${_formatBytes(media.knownBytes)} · 未知 ${media.unknownCount}',
+            );
+          },
         ),
         const SizedBox(height: 12),
         SettingsSection(
@@ -283,7 +294,7 @@ class StorageManagementScreen extends ConsumerWidget {
               icon: Icons.attach_file_outlined,
               title: '附件引用',
               value: '${snapshot.attachmentCount} 个',
-              subtitle: '真实文件体积待接媒体索引',
+              subtitle: 'data URI 和 IO 本地文件可统计真实体积',
             ),
             const SettingsDivider(),
             _MetricTile(
@@ -329,6 +340,7 @@ class DataCleanupScreen extends ConsumerWidget {
     final emptyCount =
         attachments.where((item) => item.path.trim().isEmpty).length;
     final duplicateCount = _duplicateAttachmentCount(attachments);
+    final referencedPaths = _referencedAttachmentPaths(ref);
 
     return SettingsSubpageScaffold(
       title: '数据清理',
@@ -357,6 +369,29 @@ class DataCleanupScreen extends ConsumerWidget {
               subtitle: duplicateCount == 0 ? '无需处理' : '保留记录，仅提示复用路径',
             ),
             const SettingsDivider(),
+            FutureBuilder<OrphanMediaScanResult>(
+              future: scanOrphanMediaFiles(referencedPaths),
+              builder: (context, scan) {
+                final result = scan.data;
+                final value = result == null
+                    ? '扫描中'
+                    : result.available
+                        ? '${result.count} 个'
+                        : '不可用';
+                final subtitle = result == null
+                    ? '正在扫描应用媒体目录'
+                    : result.available
+                        ? '可释放 ${_formatBytes(result.totalBytes)}'
+                        : result.reason ?? '当前平台不能扫描本地媒体目录';
+                return _MetricTile(
+                  icon: Icons.perm_media_outlined,
+                  title: '孤儿媒体文件',
+                  value: value,
+                  subtitle: subtitle,
+                );
+              },
+            ),
+            const SettingsDivider(),
             _MetricTile(
               icon: Icons.receipt_long_outlined,
               title: '系统日志',
@@ -376,6 +411,38 @@ class DataCleanupScreen extends ConsumerWidget {
               onTap: emptyCount == 0
                   ? null
                   : () => _confirmClearEmptyAttachments(context, ref),
+            ),
+            const SettingsDivider(),
+            FutureBuilder<OrphanMediaScanResult>(
+              future: scanOrphanMediaFiles(referencedPaths),
+              builder: (context, scan) {
+                final result = scan.data;
+                final enabled = result != null &&
+                    result.available &&
+                    result.files.isNotEmpty;
+                return SettingsInfoTile(
+                  icon: Icons.delete_forever_outlined,
+                  title: '删除孤儿媒体文件',
+                  subtitle: result == null
+                      ? '正在扫描应用媒体目录'
+                      : result.available
+                          ? '仅删除应用目录内未被记录引用的图片/视频'
+                          : result.reason ?? '当前平台不能扫描本地媒体目录',
+                  trailing: _StatusPill(
+                    label: result == null
+                        ? '扫描中'
+                        : result.available
+                            ? '${result.count} 个'
+                            : '不可用',
+                  ),
+                  onTap: enabled
+                      ? () => _confirmDeleteOrphanMedia(
+                            context,
+                            result.files,
+                          )
+                      : null,
+                );
+              },
             ),
             const SettingsDivider(),
             SettingsInfoTile(
@@ -558,6 +625,46 @@ int _duplicateAttachmentCount(List<_AttachmentInfo> attachments) {
     if (!seen.add(path)) duplicates += 1;
   }
   return duplicates;
+}
+
+class _MediaStorageSummary {
+  const _MediaStorageSummary({
+    required this.knownBytes,
+    required this.knownCount,
+    required this.unknownCount,
+  });
+
+  final int knownBytes;
+  final int knownCount;
+  final int unknownCount;
+}
+
+Future<_MediaStorageSummary> _buildMediaStorageSummary(WidgetRef ref) async {
+  final attachments = _referencedAttachmentPaths(ref);
+  var knownBytes = 0;
+  var knownCount = 0;
+  var unknownCount = 0;
+  for (final path in attachments) {
+    final size = await mediaSizeBytes(path);
+    if (size == null) {
+      unknownCount += 1;
+    } else {
+      knownBytes += size;
+      knownCount += 1;
+    }
+  }
+  return _MediaStorageSummary(
+    knownBytes: knownBytes,
+    knownCount: knownCount,
+    unknownCount: unknownCount,
+  );
+}
+
+Set<String> _referencedAttachmentPaths(WidgetRef ref) {
+  return _collectAttachments(ref)
+      .map((item) => item.path.trim())
+      .where((path) => path.isNotEmpty)
+      .toSet();
 }
 
 String _formatBytes(int bytes) {
@@ -812,6 +919,7 @@ Future<void> _copyCleanupReport(BuildContext context, WidgetRef ref) async {
         'exported_at': DateTime.now().toIso8601String(),
         'empty_attachments': empty.map(_attachmentToJson).toList(),
         'duplicate_attachments': duplicates.map(_attachmentToJson).toList(),
+        'referenced_attachment_paths': _referencedAttachmentPaths(ref).toList(),
       }),
     ),
   );
@@ -819,7 +927,42 @@ Future<void> _copyCleanupReport(BuildContext context, WidgetRef ref) async {
   _showInfo(context, '已复制清理报告');
 }
 
-Future<void> _pickImportFilePreview(BuildContext context) async {
+Future<void> _confirmDeleteOrphanMedia(
+  BuildContext context,
+  List<OrphanMediaFile> files,
+) {
+  return showDialog<void>(
+    context: context,
+    builder: (context) {
+      return AlertDialog(
+        title: const Text('删除孤儿媒体文件'),
+        content: Text(
+          '将删除应用目录内 ${files.length} 个未被任何记录引用的图片/视频，预计释放 ${_formatBytes(files.fold<int>(0, (total, file) => total + file.sizeBytes))}。此操作不会删除记录。',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              final navigator = Navigator.of(context);
+              final messenger = ScaffoldMessenger.of(context);
+              final count = await deleteOrphanMediaFiles(files);
+              navigator.pop();
+              messenger.showSnackBar(
+                SnackBar(content: Text('已删除 $count 个孤儿媒体文件')),
+              );
+            },
+            child: const Text('删除'),
+          ),
+        ],
+      );
+    },
+  );
+}
+
+Future<void> _pickImportFilePreview(BuildContext context, WidgetRef ref) async {
   final result = await FilePicker.platform.pickFiles(
     type: FileType.custom,
     allowedExtensions: const ['json', 'zip'],
@@ -833,11 +976,50 @@ Future<void> _pickImportFilePreview(BuildContext context) async {
     _showInfo(context, '未读取到文件内容');
     return;
   }
-  final message = _previewImportBytes(file.name, bytes);
-  _showImportPreviewResult(context, message);
+  try {
+    final package = parseDataImportPackage(file.name, bytes);
+    _showImportPreviewResult(context, ref: ref, package: package);
+  } catch (error) {
+    _showImportPreviewError(context, '导入预检失败：$error');
+  }
 }
 
-void _showImportPreviewResult(BuildContext context, String message) {
+void _showImportPreviewResult(
+  BuildContext context, {
+  required WidgetRef? ref,
+  required DataImportPackage package,
+}) {
+  showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('导入预检结果'),
+      content: Text(
+          '预检通过：${package.summaryText}\n\n写入模式：只写入当前宠物的新记录；其他宠物、缺失 ID 或重复记录会跳过。'),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('取消'),
+        ),
+        FilledButton(
+          onPressed: ref == null
+              ? null
+              : () async {
+                  final navigator = Navigator.of(context);
+                  final messenger = ScaffoldMessenger.of(context);
+                  final result = await _applyDataImport(ref, package);
+                  navigator.pop();
+                  messenger.showSnackBar(
+                    SnackBar(content: Text(result.summaryText)),
+                  );
+                },
+          child: const Text('写入可导入记录'),
+        ),
+      ],
+    ),
+  );
+}
+
+void _showImportPreviewError(BuildContext context, String message) {
   showDialog<void>(
     context: context,
     builder: (context) => AlertDialog(
@@ -853,38 +1035,135 @@ void _showImportPreviewResult(BuildContext context, String message) {
   );
 }
 
-String _previewImportBytes(String fileName, Uint8List bytes) {
-  final lower = fileName.toLowerCase();
-  if (lower.endsWith('.zip')) {
-    try {
-      final archive = ZipDecoder().decodeBytes(bytes);
-      final dataFile = archive.files
-          .where((file) => file.name == 'haypet-data.json')
-          .firstOrNull;
-      if (dataFile == null) return 'ZIP 中缺少 haypet-data.json';
-      final content = utf8.decode(dataFile.content as List<int>);
-      return '${_previewImportJson(content)} · ZIP 文件 ${archive.files.length} 项';
-    } catch (error) {
-      return 'ZIP 解析失败：$error';
-    }
-  }
-  return _previewImportJson(utf8.decode(bytes));
+class _DataImportApplyResult {
+  const _DataImportApplyResult({
+    required this.weights,
+    required this.expenses,
+    required this.events,
+    required this.skipped,
+  });
+
+  final int weights;
+  final int expenses;
+  final int events;
+  final int skipped;
+
+  String get summaryText =>
+      '导入完成：体重 $weights · 花费 $expenses · 事件 $events · 跳过 $skipped';
 }
 
-String _previewImportJson(String text) {
-  try {
-    final data = jsonDecode(text);
-    if (data is! Map<String, dynamic>) return '不是有效的导出对象';
-    final schema = data['schema']?.toString() ?? '未知 schema';
-    final pets = _jsonListCount(data['pets']);
-    final weights = _jsonListCount(data['weights']);
-    final expenses = _jsonListCount(data['expenses']);
-    final events = _jsonListCount(data['events']);
-    final attachments = _jsonListCount(data['attachments']);
-    return '预检通过：$schema · 宠物 $pets · 体重 $weights · 花费 $expenses · 事件 $events · 附件 $attachments';
-  } catch (error) {
-    return 'JSON 解析失败：$error';
+Future<_DataImportApplyResult> _applyDataImport(
+  WidgetRef ref,
+  DataImportPackage package,
+) async {
+  final activePetId = ref.read(petStateProvider).activePet?.id;
+  final existingWeights =
+      ref.read(weightStateProvider).records.map((record) => record.id).toSet();
+  final existingExpenses =
+      ref.read(expenseStateProvider).records.map((record) => record.id).toSet();
+  final existingEvents =
+      ref.read(eventStateProvider).records.map((record) => record.id).toSet();
+
+  var weights = 0;
+  var expenses = 0;
+  var events = 0;
+  var skipped = 0;
+
+  for (final row in package.weights) {
+    final petId = row['pet_id']?.toString();
+    final id = row['id']?.toString();
+    if (petId == null ||
+        id == null ||
+        petId != activePetId ||
+        existingWeights.contains(id)) {
+      skipped += 1;
+      continue;
+    }
+    await ref.read(weightStateProvider.notifier).addWeight(
+          WeightDraft(
+            weight: _doubleValue(row['weight'], 0),
+            unit: row['unit']?.toString() ?? 'g',
+            date: row['date']?.toString() ?? DateTime.now().toIso8601String(),
+            notes: row['notes']?.toString(),
+            images: _stringList(row['images']),
+          ),
+        );
+    weights += 1;
+    existingWeights.add(id);
   }
+
+  for (final row in package.expenses) {
+    final petId = row['pet_id']?.toString();
+    final id = row['id']?.toString();
+    if (petId == null ||
+        id == null ||
+        petId != activePetId ||
+        existingExpenses.contains(id)) {
+      skipped += 1;
+      continue;
+    }
+    await ref.read(expenseStateProvider.notifier).addRecord(
+          ExpenseDraft(
+            amount: _doubleValue(row['amount'], 0),
+            category: row['category']?.toString() ?? 'other',
+            date: row['date']?.toString() ?? DateTime.now().toIso8601String(),
+            notes: row['notes']?.toString(),
+            images: _stringList(row['images']),
+          ),
+        );
+    expenses += 1;
+    existingExpenses.add(id);
+  }
+
+  for (final row in package.events) {
+    final petId = row['pet_id']?.toString();
+    final id = row['id']?.toString();
+    if (petId == null ||
+        id == null ||
+        petId != activePetId ||
+        existingEvents.contains(id)) {
+      skipped += 1;
+      continue;
+    }
+    await ref.read(eventStateProvider.notifier).addRecord(
+          EventDraft(
+            recordType: row['record_type']?.toString() ?? 'other',
+            description: row['description']?.toString() ?? '',
+            date: row['date']?.toString() ?? DateTime.now().toIso8601String(),
+            notes: row['notes']?.toString(),
+            images: _stringList(row['images']),
+            eventCategory: row['event_category']?.toString() ?? 'normal',
+            recurrenceType: row['recurrence_type']?.toString() ?? 'none',
+            recurrenceInterval: _intValue(row['recurrence_interval'], 1),
+            reminderTime: row['reminder_time']?.toString(),
+            nextDueDate: row['next_due_date']?.toString(),
+            totalCheckins: _intValue(row['total_checkins'], 0),
+            missedCount: _intValue(row['missed_count'], 0),
+            streak: _intValue(row['streak'], 0),
+            lastCheckinDate: row['last_checkin_date']?.toString(),
+            parentTaskId: row['parent_task_id']?.toString(),
+            checkinDate: row['checkin_date']?.toString(),
+          ),
+        );
+    events += 1;
+    existingEvents.add(id);
+  }
+
+  return _DataImportApplyResult(
+    weights: weights,
+    expenses: expenses,
+    events: events,
+    skipped: skipped,
+  );
+}
+
+double _doubleValue(Object? value, double fallback) {
+  return value is num ? value.toDouble() : fallback;
+}
+
+List<String> _stringList(Object? value) {
+  if (value is! List) return const [];
+  return value.map((item) => item.toString()).toList();
 }
 
 String _exportFileName(String extension) {
@@ -892,10 +1171,6 @@ String _exportFileName(String extension) {
   final stamp =
       '${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}_${now.hour.toString().padLeft(2, '0')}${now.minute.toString().padLeft(2, '0')}${now.second.toString().padLeft(2, '0')}';
   return 'haypet-export-$stamp.$extension';
-}
-
-int _jsonListCount(Object? value) {
-  return value is List ? value.length : 0;
 }
 
 Future<void> _showConfigImportDialog(BuildContext context, WidgetRef ref) {

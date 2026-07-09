@@ -100,9 +100,14 @@ void main() {
     expect(summary.accepted, 1);
     expect(summary.rejected, 1);
     expect(summary.skipped, 0);
+    expect(summary.results, hasLength(2));
+    expect(summary.results.last.entityType, 'event');
+    expect(summary.results.last.status, 'rejected');
+    expect(summary.results.last.reason, 'older_than_existing');
     expect(pending, hasLength(1));
     expect(pending.single.entityId, 'rejected');
     expect(pending.single.retryCount, 1);
+    expect(pending.single.lastError, 'older_than_existing');
   });
 
   test('SyncPullApplier applies pulled weight changes into local cache',

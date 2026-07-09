@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/event_providers.dart';
 import '../../providers/expense_providers.dart';
 import '../../providers/pet_providers.dart';
+import '../../providers/session_providers.dart';
 import '../../providers/weight_providers.dart';
 import '../../theme/tokens.dart';
 import 'data_management_detail_screens.dart';
@@ -123,10 +124,10 @@ class DataManagementScreen extends ConsumerWidget {
             SettingsInfoTile(
               icon: Icons.warning_amber_outlined,
               title: '清空本地数据',
-              subtitle: '危险操作，接入前需要区分访客、演示和登录账号',
+              subtitle: '清空当前宠物的体重、花费和事件记录',
               trailing: Icon(Icons.chevron_right,
                   color: HayPetText.tertiary(context)),
-              onTap: () => _showClearDataDialog(context),
+              onTap: () => _showClearDataDialog(context, ref),
             ),
           ],
         ),
@@ -135,24 +136,69 @@ class DataManagementScreen extends ConsumerWidget {
   }
 }
 
-Future<void> _showClearDataDialog(BuildContext context) {
+Future<void> _showClearDataDialog(BuildContext context, WidgetRef ref) {
+  final session = ref.read(sessionProvider);
+  final pet = ref.read(petStateProvider).activePet;
+  final weightCount = ref.read(weightStateProvider).records.length;
+  final expenseCount = ref.read(expenseStateProvider).records.length;
+  final eventCount = ref.read(eventStateProvider).records.length;
+  final total = weightCount + expenseCount + eventCount;
+  final modeWarning = session.isReal
+      ? '当前是登录账号模式，删除会通过同步仓库影响账号数据；请确认已经完成备份。'
+      : session.isDemo
+          ? '当前是演示模式，清空只影响本次演示数据。'
+          : '当前是访客模式，清空当前设备上的本地记录。';
   return showDialog<void>(
     context: context,
     builder: (context) {
       return AlertDialog(
         title: const Text('清空本地数据'),
-        content: const Text('清空数据会影响当前数据源。该危险操作需要完整备份与恢复流程后再接入。'),
+        content: Text(
+          pet == null
+              ? '当前没有可清空的宠物数据。'
+              : '将清空「${pet.name}」的 $total 条记录：体重 $weightCount、花费 $expenseCount、事件 $eventCount。\n\n$modeWarning',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
             child: const Text('取消'),
           ),
           FilledButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('知道了'),
+            onPressed: pet == null || total == 0
+                ? null
+                : () async {
+                    final navigator = Navigator.of(context);
+                    final messenger = ScaffoldMessenger.of(context);
+                    final deleted = await _clearCurrentPetRecords(ref);
+                    navigator.pop();
+                    messenger.showSnackBar(
+                      SnackBar(content: Text('已清空 $deleted 条记录')),
+                    );
+                  },
+            child: const Text('确认清空'),
           ),
         ],
       );
     },
   );
+}
+
+Future<int> _clearCurrentPetRecords(WidgetRef ref) async {
+  final weights = List.of(ref.read(weightStateProvider).records);
+  final expenses = List.of(ref.read(expenseStateProvider).records);
+  final events = List.of(ref.read(eventStateProvider).records);
+  final weightNotifier = ref.read(weightStateProvider.notifier);
+  final expenseNotifier = ref.read(expenseStateProvider.notifier);
+  final eventNotifier = ref.read(eventStateProvider.notifier);
+
+  for (final record in weights) {
+    await weightNotifier.deleteWeight(record.id);
+  }
+  for (final record in expenses) {
+    await expenseNotifier.deleteRecord(record.id);
+  }
+  for (final record in events) {
+    await eventNotifier.deleteRecord(record.id);
+  }
+  return weights.length + expenses.length + events.length;
 }

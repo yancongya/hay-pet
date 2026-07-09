@@ -6,6 +6,7 @@ PAT validation is done at ASGI middleware layer, injecting user into scope.
 
 from __future__ import annotations
 
+import contextvars
 import hashlib
 import json
 import logging
@@ -24,6 +25,19 @@ logger = logging.getLogger(__name__)
 
 SCOPE_MCP_READ = "mcp:read"
 SCOPE_MCP_WRITE = "mcp:write"
+
+_current_mcp_user: contextvars.ContextVar[User | None] = contextvars.ContextVar(
+    "current_mcp_user",
+    default=None,
+)
+_current_mcp_scopes: contextvars.ContextVar[frozenset[str]] = contextvars.ContextVar(
+    "current_mcp_scopes",
+    default=frozenset(),
+)
+_current_mcp_meta: contextvars.ContextVar[dict[str, Any] | None] = contextvars.ContextVar(
+    "current_mcp_meta",
+    default=None,
+)
 
 
 class PATAuthMiddleware:
@@ -63,7 +77,15 @@ class PATAuthMiddleware:
         scope["hp_mcp_pat_prefix"] = pat_meta["prefix"]
         scope["hp_mcp_pat_name"] = pat_meta["name"]
         scope["hp_mcp_client_ip"] = pat_meta.get("client_ip")
-        await self.app(scope, receive, send)
+        user_token = _current_mcp_user.set(user)
+        scopes_token = _current_mcp_scopes.set(frozenset(scopes))
+        meta_token = _current_mcp_meta.set(pat_meta)
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            _current_mcp_user.reset(user_token)
+            _current_mcp_scopes.reset(scopes_token)
+            _current_mcp_meta.reset(meta_token)
 
     @staticmethod
     def _extract_bearer(request: Request) -> str | None:
@@ -140,14 +162,22 @@ def _resolve_pat_sync(
 
 def get_mcp_user_from_context(ctx) -> User:
     """Extract user from MCP context."""
-    request = ctx.request_context.request
-    return request.scope.get("hp_mcp_user")
+    request = getattr(ctx.request_context, "request", None)
+    if request is not None:
+        user = request.scope.get("hp_mcp_user")
+    else:
+        user = _current_mcp_user.get()
+    if user is None:
+        raise PermissionError("Missing MCP user context")
+    return user
 
 
 def get_mcp_scopes_from_context(ctx) -> set[str]:
     """Extract scopes from MCP context."""
-    request = ctx.request_context.request
-    return request.scope.get("hp_mcp_scopes", set())
+    request = getattr(ctx.request_context, "request", None)
+    if request is not None:
+        return request.scope.get("hp_mcp_scopes", set())
+    return set(_current_mcp_scopes.get())
 
 
 def require_mcp_scope(ctx, scope: str) -> None:
@@ -159,7 +189,9 @@ def require_mcp_scope(ctx, scope: str) -> None:
 
 def get_mcp_call_meta_from_context(ctx) -> dict[str, Any]:
     """Extract call metadata from MCP context for logging."""
-    request = ctx.request_context.request
+    request = getattr(ctx.request_context, "request", None)
+    if request is None:
+        return _current_mcp_meta.get() or {}
     return {
         "pat_id": request.scope.get("hp_mcp_pat_id"),
         "pat_prefix": request.scope.get("hp_mcp_pat_prefix"),

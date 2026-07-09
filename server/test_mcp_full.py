@@ -5,6 +5,10 @@ import json
 import sys
 import os
 
+os.environ.setdefault("NO_PROXY", "127.0.0.1,localhost")
+os.environ.setdefault("no_proxy", "127.0.0.1,localhost")
+os.environ.pop("ALL_PROXY", None)
+os.environ.pop("all_proxy", None)
 os.environ.setdefault("PYTHONIOENCODING", "utf-8")
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
@@ -14,7 +18,7 @@ BASE = "http://127.0.0.1:8080"
 
 
 async def setup_user_and_pat() -> tuple[str, str, str]:
-    async with httpx.AsyncClient() as c:
+    async with httpx.AsyncClient(trust_env=False) as c:
         u = f"mcp_full_{int(asyncio.get_event_loop().time())}"
         await c.post(
             f"{BASE}/api/v1/auth/register",

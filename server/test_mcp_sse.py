@@ -7,10 +7,15 @@ Usage:
 
 import asyncio
 import json
+import os
 import sys
 
 import httpx
 
+os.environ.setdefault("NO_PROXY", "127.0.0.1,localhost")
+os.environ.setdefault("no_proxy", "127.0.0.1,localhost")
+os.environ.pop("ALL_PROXY", None)
+os.environ.pop("all_proxy", None)
 
 BASE_URL = "http://127.0.0.1:8080"
 MCP_SSE_URL = f"{BASE_URL}/api/v1/mcp/sse"
@@ -18,7 +23,7 @@ MCP_SSE_URL = f"{BASE_URL}/api/v1/mcp/sse"
 
 async def get_test_pat() -> str:
     """Get or create a test PAT token."""
-    async with httpx.AsyncClient() as client:
+    async with httpx.AsyncClient(trust_env=False) as client:
         username = f"mcp_test_{int(asyncio.get_event_loop().time())}"
         try:
             resp = await client.post(
