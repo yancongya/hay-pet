@@ -15,7 +15,7 @@ import '../details_screen.dart';
 import '../insights/insights_placeholder.dart';
 import '../pet_profile/pet_profile_screen.dart';
 import '../photos/photos_screen.dart';
-import '../reports/report_print_dialog.dart';
+import '../reports/annual_report_story_screen.dart';
 import '../settings/settings_screen.dart';
 import '../../widgets/shell_header.dart';
 import '../../widgets/dashboard_page.dart';
@@ -133,9 +133,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       focusDate: DateTime(year, 1, 1),
     );
     if (!mounted) return;
-    await ReportPrintDialog.show(
+    await AnnualReportStoryScreen.show(
       context,
-      kind: FlutterReportKind.annual,
       pet: pet,
       metrics: metrics,
       year: year,
@@ -158,38 +157,46 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (!mounted) return null;
     return showModalBottomSheet<int>(
       context: context,
+      isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
       builder: (context) {
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                '生成年度报告',
-                style: HayPetTextStyles.title(context),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                '选择年份后，会按该年度的体重、花费、事件和相册记录生成报告。',
-                style: TextStyle(
-                  color: HayPetText.secondary(context),
-                  fontSize: 13,
-                  height: 1.4,
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              18,
+              8,
+              18,
+              24 + MediaQuery.viewInsetsOf(context).bottom,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  '生成年度报告',
+                  style: HayPetTextStyles.title(context),
                 ),
-              ),
-              const SizedBox(height: HayPetSpacing.md),
-              for (final year in years) ...[
-                _ReportYearTile(
-                  year: year,
-                  current: year == now.year,
-                  onTap: () => Navigator.of(context).pop(year),
+                const SizedBox(height: 6),
+                Text(
+                  '选择年份后，会按该年度的体重、花费、事件和相册记录生成报告。',
+                  style: TextStyle(
+                    color: HayPetText.secondary(context),
+                    fontSize: 13,
+                    height: 1.4,
+                  ),
                 ),
-                const SizedBox(height: HayPetSpacing.sm),
+                const SizedBox(height: HayPetSpacing.md),
+                for (final year in years) ...[
+                  _ReportYearTile(
+                    year: year,
+                    current: year == now.year,
+                    onTap: () => Navigator.of(context).pop(year),
+                  ),
+                  const SizedBox(height: HayPetSpacing.sm),
+                ],
               ],
-            ],
+            ),
           ),
         );
       },

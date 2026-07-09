@@ -13,7 +13,7 @@ Updated: 2026-07-06
 
 Phase 20.3 Weight + home shell alignment is complete for the current Flutter slice.
 Phase 20.3.1 Details tab restoration is complete for the current Flutter slice.
-Current focus: deepen Flutter mobile parity after the shell-level tabs have been normalized. Details, Insights, Photos, and Settings now use BeeCount-style mobile hierarchy while preserving Hay!Pet Web semantics. Web has established the Annual Report and report image visual baseline; Flutter now has native printer-output annual and insight report posters with real QR output, overflow-safe print animation, and a reusable report summary layer. The richer multi-page annual story/year-picker QA remains queued.
+Current focus: continue visual QA after Flutter's full Annual Report story flow landed. Details, Insights, Photos, and Settings now use BeeCount-style mobile hierarchy while preserving Hay!Pet Web semantics. Web has established the Annual Report and report image visual baseline; Flutter now has native printer-output annual and insight report posters with real QR output, overflow-safe print animation, a reusable report summary layer, and a multi-page annual story flow from year selection to final poster output.
 
 Completed:
 
@@ -90,10 +90,19 @@ Completed:
   - Expense poster now shows a receipt structure: receipt number, daily average, transaction average, top-category share, category rows, total, compact trend strip, barcode, real QR, and tightened paper length to avoid excess blank space.
   - Event poster now shows a notebook structure: top event, event/check-in/completion stats, ranking progress bars, analysis note, and QR deep link.
   - `flutter/test/report_print_dialog_test.dart` verifies annual, weight, expense, and event report dialog rendering across print entrance and reverse exit frames, and explicitly fails on `overflowed by` errors.
+- Flutter annual story flow is now implemented for the current slice:
+  - Home annual-report action still starts with explicit year selection.
+  - Selecting a year opens native Flutter story pages instead of jumping directly to the poster.
+  - Story pages cover: cover, overview, monthly rhythm, weight pulse, care ledger, event map, album contact sheet, and yearly title.
+  - Story navigation supports vertical drag/fling, top-right next/share action, and bottom progress-dot jumps.
+  - The final page opens the existing annual `ReportPrintDialog`, preserving the shared printer-output poster path.
+  - `flutter/test/annual_report_entry_test.dart` verifies year picker gating, story entry, vertical page navigation to the finale, and final poster handoff.
 
 Annual report/report image backlog:
 
-- Flutter Annual Report still needs the full multi-page annual story flow from Web: cover, overview, monthly rhythm, weight pulse, care ledger, event map, album contact sheet, yearly title, and finale poster.
+- Completed current slice: Flutter Annual Report full multi-page story flow from Web: cover, overview, monthly rhythm, weight pulse, care ledger, event map, album contact sheet, yearly title, and finale poster handoff.
+- Story flow starts after explicit year selection and ends by opening the existing `ReportPrintDialog` annual poster.
+- Remaining design QA: page-level animation polish, hand-drawn doodle asset reuse, copy density, mobile layout balance, and visual parity with the Web annual report.
 - Flutter report visual QA should continue on real mobile/Web preview: paper proportions, printer crop relationship, avatar image loading, QR deep links, expense receipt material, event doodle assets, and final PNG export quality.
 - Export implementation boundary remains: Web can continue DOM-to-image; Flutter uses `RepaintBoundary` capture with native widgets/assets.
 
