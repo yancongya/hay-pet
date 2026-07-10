@@ -4,6 +4,7 @@
  */
 
 import parrotStandards from '@/config/parrot-standards.json'
+import type { PetConfig } from '@/api/petConfig'
 
 export type AgeStage = 'baby' | 'juvenile' | 'adult' | 'senior'
 
@@ -29,6 +30,12 @@ export interface BreedInfo {
   }
 }
 
+let runtimePetConfig: PetConfig | null = null
+
+export function setBreedLookupConfig(config: PetConfig | null) {
+  runtimePetConfig = config
+}
+
 /**
  * 根据出生日期计算年龄（月）
  */
@@ -44,7 +51,12 @@ export function getAgeInMonths(birthDate: string): number {
  */
 export function getAgeStage(birthDate: string): AgeStage {
   const months = getAgeInMonths(birthDate)
-  const stages = parrotStandards.ageStages
+  const stages = runtimePetConfig?.age_stages?.length
+    ? Object.fromEntries(runtimePetConfig.age_stages.map((stage: any) => [
+      stage.id,
+      { maxMonths: stage.max_months, labelKey: `parrot.stage.${stage.id}` },
+    ])) as Record<AgeStage, { maxMonths: number | null; labelKey: string }>
+    : parrotStandards.ageStages
 
   if (months <= stages.baby.maxMonths!) return 'baby'
   if (months <= stages.juvenile.maxMonths!) return 'juvenile'
@@ -63,6 +75,36 @@ export function getAgeStageLabelKey(stage: AgeStage): string {
  * 获取品种信息
  */
 export function getBreedInfo(breed: string): BreedInfo | null {
+  const runtimeBreed = runtimePetConfig?.breeds?.find((item: any) => item.id === breed)
+  if (runtimeBreed) {
+    const weightRanges = runtimeBreed.weight_ranges || {}
+    const adult = weightRanges.adult || { min: 0, max: 0, average: 0 }
+    return {
+      nameKey: runtimeBreed.label || runtimeBreed.id,
+      size: runtimeBreed.size || 'small',
+      lifespan: runtimeBreed.lifespan_years || { min: 0, max: 0, average: 0 },
+      weight: {
+        baby: weightRanges.baby || adult,
+        juvenile: weightRanges.juvenile || adult,
+        adult,
+        senior: weightRanges.senior || adult,
+      },
+      length: runtimeBreed.length || { min: 0, max: 0, average: 0 },
+      dailyFood: runtimeBreed.daily_food || { min: 0, max: 0, unit: runtimePetConfig?.units?.weight || 'g' },
+      monthlyExpense: {
+        min: runtimeBreed.monthly_expense?.min || 0,
+        max: runtimeBreed.monthly_expense?.max || 0,
+        average: runtimeBreed.monthly_expense?.average || 0,
+        currency: runtimePetConfig?.units?.currency || 'CNY',
+      },
+      commonEvents: runtimeBreed.common_events || [],
+      healthIndicators: runtimeBreed.health_indicators || {
+        weightLossAlert: 10,
+        weightGainAlert: 15,
+        stabilityThreshold: 5,
+      },
+    }
+  }
   const breeds = parrotStandards.breeds as Record<string, any>
   return breeds[breed] || null
 }
@@ -154,6 +196,13 @@ export function getHealthIndicators(breed: string): BreedInfo['healthIndicators'
  * 获取所有品种列表
  */
 export function getAllBreeds(): Array<{ value: string; nameKey: string; size: string }> {
+  if (runtimePetConfig?.breeds?.length) {
+    return runtimePetConfig.breeds.map((item: any) => ({
+      value: item.id,
+      nameKey: item.label || item.id,
+      size: item.size || 'small',
+    }))
+  }
   const breeds = parrotStandards.breeds as Record<string, any>
   return Object.entries(breeds).map(([value, info]) => ({
     value,
@@ -166,6 +215,11 @@ export function getAllBreeds(): Array<{ value: string; nameKey: string; size: st
  * 根据体型获取品种列表
  */
 export function getBreedsBySize(size: 'small' | 'medium' | 'large'): Array<{ value: string; nameKey: string }> {
+  if (runtimePetConfig?.breeds?.length) {
+    return runtimePetConfig.breeds
+      .filter((item: any) => (item.size || 'small') === size)
+      .map((item: any) => ({ value: item.id, nameKey: item.label || item.id }))
+  }
   const breeds = parrotStandards.breeds as Record<string, any>
   return Object.entries(breeds)
     .filter(([, info]) => info.size === size)

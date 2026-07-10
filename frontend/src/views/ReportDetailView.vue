@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { toPng } from 'html-to-image'
 import { useRoute, useRouter } from 'vue-router'
 import '@/styles/report-poster.css'
@@ -24,6 +24,7 @@ import { useExpensesStore } from '@/stores/expenses'
 import { useEventsStore } from '@/stores/events'
 import { usePetStore } from '@/stores/pet'
 import { EXPENSE_CATEGORIES } from '@/mock/data'
+import { usePetConfig } from '@/composables/usePetConfig'
 
 type ReportType = 'weight' | 'expense' | 'event'
 
@@ -33,7 +34,12 @@ const petStore = usePetStore()
 const weightStore = useWeightStore()
 const expensesStore = useExpensesStore()
 const eventsStore = useEventsStore()
+const { loadPetConfig } = usePetConfig()
 const posterRef = ref<HTMLElement | null>(null)
+
+onMounted(() => {
+  void loadPetConfig()
+})
 
 const reportType = computed<ReportType>(() => {
   const type = route.params.type

@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { ref, watch, computed } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { usePetStore } from '@/stores/pet'
 import { useI18n } from 'vue-i18n'
 import { message } from 'ant-design-vue'
 import type { Pet } from '@/api/pets'
 import DatePickerInput from '@/components/common/DatePickerInput.vue'
-import { PET_TYPES, DEFAULT_PET_TYPE, PARROT_BREEDS, OTHER_PET_BREEDS } from '@/config/pet-types'
-import { getColorsForBreed } from '@/config/parrot-colors'
+import { usePetConfig } from '@/composables/usePetConfig'
 
 interface Props {
   visible: boolean
@@ -28,6 +27,13 @@ const petStore = usePetStore()
 const { t } = useI18n()
 const loading = ref(false)
 const formRef = ref()
+const initializing = ref(false)
+const {
+  typeOptions,
+  loadPetConfig,
+  breedOptionsForType,
+  colorOptionsForBreed,
+} = usePetConfig()
 
 // 是否使用自定义类型/品种/颜色
 const useCustomType = ref(false)
@@ -36,7 +42,7 @@ const useCustomColor = ref(false)
 
 const form = ref({
   name: '',
-  type: DEFAULT_PET_TYPE,
+  type: 'parrot',
   customType: '',
   species: '',
   customSpecies: '',
@@ -57,25 +63,24 @@ const rules = {
 
 // 当前类型的品种列表
 const currentSpeciesOptions = computed(() => {
-  if (form.value.type === 'parrot') {
-    return PARROT_BREEDS.map(b => ({ value: b.value, label: t(b.labelKey) }))
-  }
-  return (OTHER_PET_BREEDS[form.value.type] || []).map(b => ({ value: b, label: b }))
+  return breedOptionsForType(form.value.type)
 })
 
 // 当前品种的颜色列表
 const currentColorOptions = computed(() => {
-  if (form.value.type === 'parrot' && form.value.species) {
-    return getColorsForBreed(form.value.species).map(c => ({ value: c.value, label: t(c.labelKey) }))
-  }
-  return []
+  return colorOptionsForBreed(form.value.type, form.value.species)
+})
+
+onMounted(() => {
+  loadPetConfig()
 })
 
 // 监听 visible 变化，初始化表单
 watch(() => props.visible, (newVal) => {
   if (newVal) {
+    initializing.value = true
     if (props.mode === 'edit' && props.pet) {
-      const isPresetType = PET_TYPES.some(t => t.value === props.pet!.type)
+      const isPresetType = typeOptions.value.some(t => t.value === props.pet!.type)
       useCustomType.value = !isPresetType
 
       const speciesOptions = currentSpeciesOptions.value
@@ -88,7 +93,7 @@ watch(() => props.visible, (newVal) => {
 
       form.value = {
         name: props.pet.name,
-        type: isPresetType ? props.pet.type : 'other',
+        type: isPresetType ? props.pet.type : typeOptions.value[0]?.value || 'parrot',
         customType: isPresetType ? '' : props.pet.type,
         species: isPresetSpecies ? props.pet.species || '' : '',
         customSpecies: isPresetSpecies ? '' : props.pet.species || '',
@@ -108,7 +113,7 @@ watch(() => props.visible, (newVal) => {
       useCustomColor.value = false
       form.value = {
         name: '',
-        type: DEFAULT_PET_TYPE,
+        type: typeOptions.value[0]?.value || 'parrot',
         customType: '',
         species: '',
         customSpecies: '',
@@ -123,6 +128,9 @@ watch(() => props.visible, (newVal) => {
         notes: '',
       }
     }
+    Promise.resolve().then(() => {
+      initializing.value = false
+    })
   }
 })
 
@@ -130,6 +138,16 @@ watch(() => props.visible, (newVal) => {
 watch(() => form.value.species, () => {
   form.value.color = ''
   form.value.customColor = ''
+  useCustomColor.value = false
+})
+
+watch(() => form.value.type, () => {
+  if (initializing.value) return
+  form.value.species = ''
+  form.value.customSpecies = ''
+  form.value.color = ''
+  form.value.customColor = ''
+  useCustomSpecies.value = false
   useCustomColor.value = false
 })
 
@@ -224,8 +242,8 @@ function handleClose() {
             :placeholder="t('petEdit.placeholder.selectType')"
             style="flex: 1"
           >
-            <a-select-option v-for="pt in PET_TYPES" :key="pt.value" :value="pt.value">
-              {{ t(pt.labelKey) }}
+            <a-select-option v-for="pt in typeOptions" :key="pt.value" :value="pt.value">
+              {{ pt.label }}
             </a-select-option>
           </a-select>
           <a-input
@@ -273,8 +291,8 @@ function handleClose() {
         </div>
       </a-form-item>
 
-      <!-- 颜色/毛色（鹦鹉专用） -->
-      <a-form-item v-if="form.type === 'parrot'" :label="t('petEdit.field.color')">
+      <!-- 颜色/毛色 -->
+      <a-form-item v-if="currentColorOptions.length > 0 || form.color || form.customColor" :label="t('petEdit.field.color')">
         <div class="type-input-group">
           <a-select
             v-if="!useCustomColor && currentColorOptions.length > 0"

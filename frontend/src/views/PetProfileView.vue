@@ -1,5 +1,5 @@
 ﻿<script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { usePetStore } from '@/stores/pet'
 import { useEventsStore } from '@/stores/events'
 import { useI18n } from 'vue-i18n'
@@ -23,13 +23,25 @@ import AvatarUpload from '@/components/common/AvatarUpload.vue'
 import DatePickerInput from '@/components/common/DatePickerInput.vue'
 import DatabaseStatsPanel from '@/components/common/DatabaseStatsPanel.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
-import { PARROT_BREEDS, OTHER_PET_BREEDS } from '@/config/pet-types'
-import { getColorsForBreed } from '@/config/parrot-colors'
+import { usePetConfig } from '@/composables/usePetConfig'
 
 const petStore = usePetStore()
 const eventsStore = useEventsStore()
 const { t } = useI18n()
 const currentPet = computed(() => petStore.currentPet)
+const {
+  typeOptions,
+  loadPetConfig,
+  breedOptionsForType,
+  colorOptionsForBreed,
+  getTypeLabel: configTypeLabel,
+  getBreedLabel: configBreedLabel,
+  getColorLabel: configColorLabel,
+} = usePetConfig()
+
+onMounted(() => {
+  loadPetConfig()
+})
 
 // ========= 内联编辑状态 =========
 // 每个字段独立控制编辑状态，value 存储编辑中的临时值
@@ -57,8 +69,17 @@ async function saveField(field: string) {
     return
   }
 
+  const payload: Record<string, any> = { [field]: val }
+  if (field === 'type') {
+    payload.species = undefined
+    payload.color = undefined
+  }
+  if (field === 'species') {
+    payload.color = undefined
+  }
+
   // 更新宠物信息
-  await petStore.updatePet(currentPet.value.id, { [field]: val })
+  await petStore.updatePet(currentPet.value.id, payload)
 
   // 记录事件审计
   const fieldLabels = (): Record<string, string> => ({
@@ -98,39 +119,16 @@ const tagColors = [
   '#ec4899', '#14b8a6', '#6366f1', '#ef4444', '#06b6d4',
 ]
 
-// 宠物类型选项
-const petTypes = [
-  { value: 'parrot', label: t('pet.type.parrot') },
-  { value: 'cat', label: t('pet.type.cat') },
-  { value: 'dog', label: t('pet.type.dog') },
-  { value: 'bird', label: t('pet.type.bird') },
-  { value: 'fish', label: t('pet.type.fish') },
-  { value: 'rabbit', label: t('pet.type.rabbit') },
-  { value: 'hamster', label: t('pet.type.hamster') },
-  { value: 'other', label: t('pet.type.other') },
-]
-
 // 获取品种显示名称
 function getSpeciesLabel(type: string, species: string): string {
   if (!species) return t('profile.value.notFilled')
-  if (type === 'parrot') {
-    const camelKey = species.replace(/_([a-z])/g, (_: string, c: string) => c.toUpperCase())
-    const key = `parrot.breed.${camelKey}`
-    const translated = t(key)
-    return translated !== key ? translated : species
-  }
-  return species
+  return configBreedLabel(type, species)
 }
 
 // 获取颜色显示名称
 function getColorLabel(type: string, species: string, color: string): string {
   if (!color) return t('profile.value.notFilled')
-  if (type === 'parrot') {
-    const key = `parrot.color.${color}`
-    const translated = t(key)
-    return translated !== key ? translated : color
-  }
-  return color
+  return configColorLabel(type, species, color)
 }
 
 // 获取完整的宠物描述
@@ -150,16 +148,13 @@ function getPetDescription(pet: any): string {
 // 获取品种选项列表
 const currentSpeciesOptions = computed(() => {
   if (!currentPet.value) return []
-  if (currentPet.value.type === 'parrot') {
-    return PARROT_BREEDS.map(b => ({ value: b.value, label: t(b.labelKey) }))
-  }
-  return (OTHER_PET_BREEDS[currentPet.value.type] || []).map(b => ({ value: b, label: b }))
+  return breedOptionsForType(currentPet.value.type)
 })
 
 // 获取颜色选项列表
 const currentColorOptions = computed(() => {
-  if (!currentPet.value || currentPet.value.type !== 'parrot') return []
-  return getColorsForBreed(currentPet.value.species || '').map(c => ({ value: c.value, label: t(c.labelKey) }))
+  if (!currentPet.value) return []
+  return colorOptionsForBreed(currentPet.value.type, currentPet.value.species || '')
 })
 
 // 当前宠物的档案数据
@@ -218,7 +213,7 @@ const zodiac = computed(() => {
 })
 
 function getPetTypeLabel(type: string) {
-  return petTypes.find(t => t.value === type)?.label || type
+  return configTypeLabel(type)
 }
 
 // 统计卡片数据
@@ -365,7 +360,7 @@ async function saveHealthField(_field: string) {
           <span class="info-label">{{ t('profile.field.type') }}</span>
           <div v-if="editingField === 'type'" class="inline-edit">
             <a-select v-model:value="editValue" size="small" style="width: 100%;">
-              <a-select-option v-for="t in petTypes" :key="t.value" :value="t.value">{{ t.label }}</a-select-option>
+              <a-select-option v-for="t in typeOptions" :key="t.value" :value="t.value">{{ t.label }}</a-select-option>
             </a-select>
             <div class="inline-edit-actions">
               <button type="button" class="inline-btn save" @click="saveField('type')"><Check :size="14" /></button>
@@ -406,7 +401,7 @@ async function saveHealthField(_field: string) {
         </div>
 
         <!-- 颜色/毛色 -->
-        <div class="info-item" v-if="currentPet.type === 'parrot'">
+        <div class="info-item" v-if="currentColorOptions.length > 0 || (currentPet as any).color">
           <span class="info-label">{{ t('profile.field.color') }}</span>
           <div v-if="editingField === 'color'" class="inline-edit">
             <a-select

@@ -219,6 +219,25 @@
   - `git diff --check` passed.
   - Playwright/Chrome 已验证年度海报、体重报告、花费报告、事件报告均能渲染；体重有折线，花费有 78 段条形码，三份洞察报告均有头像和二维码。
 
+#### 20.11 宠物配置中心与客户端同步
+
+目标：Web 作为配置管理后台，Flutter 作为只读客户端；宠物类型、品种、颜色、成年体重/年龄阶段/月均花费/健康指标、默认头像预设统一由后端 `/api/v1/pet-config` 提供。客户端登录后读取配置并缓存，避免 Web 与 Flutter 各维护一份静态配置。
+
+已完成：
+- 后端新增宠物配置 API 与契约测试，默认配置包含类型、品种、颜色、年龄阶段、单位与默认头像预设。
+- Web 新增设置页配置管理面板，可编辑配置并保存到后端。
+- Web 档案新增/编辑页、档案详情页已改为读取 `usePetConfig()`，不再直接使用旧 `PET_TYPES/PARROT_BREEDS/OTHER_PET_BREEDS` 作为主数据源。
+- Web `breedLookup` 支持运行时注入 `/pet-config`，旧 `parrot-standards.json` 仅作为 fallback；组件层审计未发现继续直接引用旧品种标准。
+- Web 洞察页和三份报告详情页会主动加载配置中心，保证直接进入报告路径时，后续健康基准查询也能命中后端配置。
+- Flutter 新增 `PetConfigRepository`、API repository、Riverpod provider、默认 fallback、媒体路径 resolver。
+- Flutter 宠物档案新增/编辑、内联编辑、默认头像选择已改为读取登录账号配置；Flutter 只读配置，不提供编辑后台。
+- 真实账号 smoke 已覆盖：临时 FastAPI 后端启动、admin 登录、保存配置、Flutter VM 测试读取后端配置与 `/defaults/*` 头像解析。
+
+后续：
+- 把健康分析中需要“品种基准”的结论逐步接入 `breedLookup`/配置中心；自身历史统计算法继续保留，不强行替换为固定品种标准。
+- Web/Flutter 设置页增加配置同步状态展示：版本号、更新时间、失败 fallback 状态。
+- 管理后台后续扩展默认头像上传/管理、配置版本历史、按账号/管理员权限区分全局默认与用户覆盖。
+
 当前 Flutter 复刻完成状态：
 
 - 首页顶部年度报告入口已从 coming-soon 改为打开原生 Flutter 年度报告打印弹层。
@@ -244,9 +263,17 @@
   - ✅ 已启动第一版：后端新增 `/api/v1/pet-config` 配置版本契约，内置默认 JSON；管理员可保存新版本，普通账号可读取；Web 设置页新增“宠物配置中心”，支持读取、导入、导出、JSON 校验、默认头像素材列表管理和保存。
   - 头像配置契约：默认头像只是头像素材池，只包含头像变量名/展示名和头像文件路径，不绑定宠物类型、品种或颜色；类型/品种选择头像时只从素材池引用。
   - 默认头像资源统一放在 `/defaults/`，报告涂鸦素材继续留在 `/report-doodles/`；配置中心不应引用报告装饰目录。
-  - 下一步：把 Web 档案编辑页从本地 `pet-types.ts`/`parrot-standards.json` 切到配置中心 store；Flutter 增加配置 client、本地缓存和档案页选择器；后台再升级为表格化类型/品种/头像素材管理。
-  - 联调策略：配置中心、账号同步、设备/成员、存储统计等数据功能优先使用真实账号测试 Web + Flutter 的读写同步；demo/游客模式只用于视觉、空态、mock 数据和无后端降级验证，避免 demo mock 与真实后端契约来回打架。
-  - Flutter 配置同步目标：登录后读取 `/api/v1/pet-config`，缓存最新 `version/schema_version/updated_at` 到本地；档案页类型、品种、成年体重基准、颜色和默认头像列表全部从同一配置读取；离线或接口失败时使用内置默认配置兜底。
+  - 联调策略已固化到 `.planning/research/CONFIG_SYNC_TEST_STRATEGY.md`：配置中心、账号同步、设备/成员、存储统计等数据功能优先使用真实账号测试 Web + Flutter 的读写同步；demo/游客模式只用于视觉、空态、mock 数据和无后端降级验证，避免 demo mock 与真实后端契约来回打架。
+  - 当前主源是后端 `/api/v1/pet-config`；`frontend/src/config/pet-types.ts`、`frontend/src/config/parrot-standards.json` 只能作为迁移参考或 fallback，不再作为长期主源。
+  - 下一步执行顺序：先做 Flutter 配置模型/API client/repository/cache，再把 Flutter 档案页接入配置中心；随后把 Web 档案页从本地配置切到配置中心 store；最后补真实账号 smoke 验证 Web 保存配置 → 后端版本增加 → Flutter 拉取最新版本。
+  - Flutter 配置同步目标：登录真实账号后读取 `/api/v1/pet-config`，缓存最新 `version/schema_version/updated_at/config` 到本地；档案页类型、品种、成年体重基准、颜色和默认头像列表全部从同一配置读取；离线或接口失败时使用本地缓存，无缓存时使用内置默认配置兜底。
+  - ✅ Flutter 配置读取层已启动：新增 `PetConfig` 模型、默认内置配置、`ApiPetConfigRepository`、`petConfigProvider` 和 SharedPreferences 缓存；真实账号优先拉 `/pet-config`，visitor/demo 使用内置默认配置。
+  - ✅ Flutter 档案页首批接入配置中心：添加/编辑/inline 编辑中的类型、品种、颜色选项来自 `petConfigProvider`；类型变化会清空不匹配的品种/颜色，避免保存跨配置脏值。
+  - ✅ Flutter 默认头像素材列表已接入档案页头像面板：头像选择来自 `config.avatar_presets`，`/defaults/` 资源映射为 Flutter bundled assets，移动端不依赖 Web public 路径。
+  - ✅ Web 档案页首批切到配置中心：`PetEditDialog` 和 `PetProfileView` 的类型、品种、颜色展示/编辑来自 `/pet-config` composable；本地 `pet-types.ts`、`parrot-colors.ts` 仅作为 fallback。
+  - ✅ 真实账号配置同步 smoke 已完成：`scripts/smoke-pet-config-sync.sh` 会启动临时后端、登录 bootstrap admin、保存新配置版本，再运行 Flutter VM 测试用真实 token 拉取最新 `/pet-config` version 和新增配置项。
+  - ✅ Web 品种基准查询已支持配置中心优先：`breedLookup` 可注入 `/pet-config` 运行时数据，健康分析/报告调用这些工具时会优先使用后端配置，本地 `parrot-standards.json` 仅作为 fallback。
+  - 下一步：逐个检查健康分析和报告组件是否都通过 `breedLookup`/配置中心读取基准；把配置 smoke 纳入常规 CI/本地一键验证策略。
 - 档案/设置存储统计需要升级：Flutter 档案页补齐 Web 档案页存储分类信息；Web 和 Flutter 设置页都能查看当前账号下各宠物的数据大小、媒体大小和缓存信息。
 - 管理员存储统计需要升级：管理员账号可查看各账号的数据大小、宠物数量、记录数量、媒体大小和最近同步时间；该能力需要后端权限与统计 API 支持。
 

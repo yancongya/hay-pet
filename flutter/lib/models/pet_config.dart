@@ -1,0 +1,308 @@
+class PetConfig {
+  const PetConfig({
+    required this.schemaVersion,
+    required this.version,
+    required this.updatedAt,
+    required this.units,
+    required this.types,
+    required this.breeds,
+    required this.colors,
+    required this.avatarPresets,
+  });
+
+  final String schemaVersion;
+  final int version;
+  final String? updatedAt;
+  final PetConfigUnits units;
+  final List<PetTypeConfig> types;
+  final List<PetBreedConfig> breeds;
+  final List<PetColorConfig> colors;
+  final List<PetAvatarPreset> avatarPresets;
+
+  factory PetConfig.fromJson(Map<String, dynamic> json) {
+    return PetConfig(
+      schemaVersion: json['schema_version']?.toString() ?? '1.0.0',
+      version: (json['version'] as num?)?.toInt() ?? 1,
+      updatedAt: json['updated_at']?.toString(),
+      units: PetConfigUnits.fromJson(_map(json['units'])),
+      types: _list(json['types']).map(PetTypeConfig.fromJson).toList(),
+      breeds: _list(json['breeds']).map(PetBreedConfig.fromJson).toList(),
+      colors: _list(json['colors']).map(PetColorConfig.fromJson).toList(),
+      avatarPresets:
+          _list(json['avatar_presets']).map(PetAvatarPreset.fromJson).toList(),
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'schema_version': schemaVersion,
+      'version': version,
+      'updated_at': updatedAt,
+      'units': units.toJson(),
+      'types': types.map((item) => item.toJson()).toList(),
+      'breeds': breeds.map((item) => item.toJson()).toList(),
+      'colors': colors.map((item) => item.toJson()).toList(),
+      'avatar_presets': avatarPresets.map((item) => item.toJson()).toList(),
+    };
+  }
+
+  List<PetTypeConfig> get enabledTypes =>
+      types.where((item) => item.enabled).toList();
+
+  List<PetBreedConfig> breedsForType(String type) {
+    return breeds
+        .where((item) => item.enabled && item.type == type)
+        .toList(growable: false);
+  }
+
+  List<PetColorConfig> colorsForBreed(PetBreedConfig? breed) {
+    if (breed == null || breed.colors.isEmpty) return colors;
+    final allowed = breed.colors.toSet();
+    return colors.where((item) => allowed.contains(item.id)).toList();
+  }
+
+  PetTypeConfig? typeById(String id) {
+    for (final item in types) {
+      if (item.id == id) return item;
+    }
+    return null;
+  }
+
+  PetBreedConfig? breedById(String? id) {
+    if (id == null || id.isEmpty) return null;
+    for (final item in breeds) {
+      if (item.id == id) return item;
+    }
+    return null;
+  }
+
+  PetColorConfig? colorById(String? id) {
+    if (id == null || id.isEmpty) return null;
+    for (final item in colors) {
+      if (item.id == id) return item;
+    }
+    return null;
+  }
+}
+
+class PetConfigUnits {
+  const PetConfigUnits({
+    this.weight = 'g',
+    this.length = 'cm',
+    this.currency = 'CNY',
+  });
+
+  final String weight;
+  final String length;
+  final String currency;
+
+  factory PetConfigUnits.fromJson(Map<String, dynamic> json) {
+    return PetConfigUnits(
+      weight: json['weight']?.toString() ?? 'g',
+      length: json['length']?.toString() ?? 'cm',
+      currency: json['currency']?.toString() ?? 'CNY',
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'weight': weight,
+      'length': length,
+      'currency': currency,
+    };
+  }
+}
+
+class PetTypeConfig {
+  const PetTypeConfig({
+    required this.id,
+    required this.label,
+    this.icon,
+    this.enabled = true,
+  });
+
+  final String id;
+  final String label;
+  final String? icon;
+  final bool enabled;
+
+  factory PetTypeConfig.fromJson(Map<String, dynamic> json) {
+    return PetTypeConfig(
+      id: json['id']?.toString() ?? '',
+      label: json['label']?.toString() ?? json['id']?.toString() ?? '',
+      icon: json['icon']?.toString(),
+      enabled: json['enabled'] != false,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'label': label,
+      if (icon != null) 'icon': icon,
+      'enabled': enabled,
+    };
+  }
+}
+
+class PetBreedConfig {
+  const PetBreedConfig({
+    required this.id,
+    required this.type,
+    required this.label,
+    this.size,
+    this.enabled = true,
+    this.weightRanges = const {},
+    this.monthlyExpense = const {},
+    this.commonEvents = const [],
+    this.colors = const [],
+  });
+
+  final String id;
+  final String type;
+  final String label;
+  final String? size;
+  final bool enabled;
+  final Map<String, WeightRange> weightRanges;
+  final Map<String, num> monthlyExpense;
+  final List<String> commonEvents;
+  final List<String> colors;
+
+  WeightRange? get adultWeightRange => weightRanges['adult'];
+
+  factory PetBreedConfig.fromJson(Map<String, dynamic> json) {
+    final ranges = <String, WeightRange>{};
+    for (final entry in _map(json['weight_ranges']).entries) {
+      ranges[entry.key] = WeightRange.fromJson(_map(entry.value));
+    }
+    final expense = <String, num>{};
+    for (final entry in _map(json['monthly_expense']).entries) {
+      final value = entry.value;
+      if (value is num) expense[entry.key] = value;
+    }
+    return PetBreedConfig(
+      id: json['id']?.toString() ?? '',
+      type: json['type']?.toString() ?? '',
+      label: json['label']?.toString() ?? json['id']?.toString() ?? '',
+      size: json['size']?.toString(),
+      enabled: json['enabled'] != false,
+      weightRanges: ranges,
+      monthlyExpense: expense,
+      commonEvents: _stringList(json['common_events']),
+      colors: _stringList(json['colors']),
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'type': type,
+      'label': label,
+      if (size != null) 'size': size,
+      'enabled': enabled,
+      'weight_ranges':
+          weightRanges.map((key, value) => MapEntry(key, value.toJson())),
+      'monthly_expense': monthlyExpense,
+      'common_events': commonEvents,
+      'colors': colors,
+    };
+  }
+}
+
+class WeightRange {
+  const WeightRange({
+    required this.min,
+    required this.max,
+    required this.average,
+  });
+
+  final num min;
+  final num max;
+  final num average;
+
+  factory WeightRange.fromJson(Map<String, dynamic> json) {
+    return WeightRange(
+      min: json['min'] is num ? json['min'] as num : 0,
+      max: json['max'] is num ? json['max'] as num : 0,
+      average: json['average'] is num ? json['average'] as num : 0,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {'min': min, 'max': max, 'average': average};
+  }
+}
+
+class PetColorConfig {
+  const PetColorConfig({
+    required this.id,
+    required this.label,
+    this.hex,
+  });
+
+  final String id;
+  final String label;
+  final String? hex;
+
+  factory PetColorConfig.fromJson(Map<String, dynamic> json) {
+    return PetColorConfig(
+      id: json['id']?.toString() ?? '',
+      label: json['label']?.toString() ?? json['id']?.toString() ?? '',
+      hex: json['hex']?.toString(),
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'label': label,
+      if (hex != null) 'hex': hex,
+    };
+  }
+}
+
+class PetAvatarPreset {
+  const PetAvatarPreset({
+    required this.id,
+    required this.name,
+    required this.asset,
+  });
+
+  final String id;
+  final String name;
+  final String asset;
+
+  factory PetAvatarPreset.fromJson(Map<String, dynamic> json) {
+    return PetAvatarPreset(
+      id: json['id']?.toString() ?? '',
+      name: json['name']?.toString() ?? json['label']?.toString() ?? '',
+      asset: json['asset']?.toString() ?? '',
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'name': name,
+      'asset': asset,
+    };
+  }
+}
+
+Map<String, dynamic> _map(Object? value) {
+  if (value is Map<String, dynamic>) return value;
+  if (value is Map) {
+    return value.map((key, value) => MapEntry(key.toString(), value));
+  }
+  return {};
+}
+
+List<Map<String, dynamic>> _list(Object? value) {
+  if (value is! List) return const [];
+  return value.map((item) => _map(item)).toList(growable: false);
+}
+
+List<String> _stringList(Object? value) {
+  if (value is! List) return const [];
+  return value.map((item) => item.toString()).toList(growable: false);
+}

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { Scale, DollarSign, ClipboardList, TrendingUp, TrendingDown, CalendarCheck, Clock, CheckCircle, XCircle, Receipt, Tags, PawPrint, Share2 } from 'lucide-vue-next'
@@ -30,6 +30,7 @@ import EventTrendCard from '@/components/insights/EventTrendCard.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import TimeScopeSelector from '@/components/common/TimeScopeSelector.vue'
 import InsightReportPrintDialog from '@/components/share/InsightReportPrintDialog.vue'
+import { usePetConfig } from '@/composables/usePetConfig'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -39,6 +40,11 @@ const weightStore = useWeightStore()
 const expensesStore = useExpensesStore()
 const eventsStore = useEventsStore()
 const settingsStore = useSettingsStore()
+const { loadPetConfig } = usePetConfig()
+
+onMounted(() => {
+  void loadPetConfig()
+})
 
 // 体重单位转换
 function convertWeight(weightInGrams: number, targetUnit: string): { value: number; unit: string } {

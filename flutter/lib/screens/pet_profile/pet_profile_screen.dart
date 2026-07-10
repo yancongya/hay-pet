@@ -7,10 +7,13 @@ import 'package:image_picker/image_picker.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/event_record.dart';
 import '../../models/pet.dart';
+import '../../models/pet_config.dart';
 import '../../providers/event_providers.dart';
+import '../../providers/pet_config_provider.dart';
 import '../../providers/pet_providers.dart';
 import '../../theme/theme.dart';
 import '../../theme/tokens.dart';
+import '../../utils/media_resolver.dart';
 
 class PetProfileScreen extends ConsumerWidget {
   const PetProfileScreen({super.key});
@@ -304,6 +307,7 @@ class _PetAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final avatarUrl = _mediaUrl(pet.avatarUrl);
+    final avatarAsset = resolveDefaultAsset(pet.avatarUrl);
     return Container(
       width: radius * 2,
       height: radius * 2,
@@ -322,28 +326,60 @@ class _PetAvatar extends StatelessWidget {
         ],
       ),
       child: ClipOval(
-        child: avatarUrl == null
-            ? DecoratedBox(
-                decoration: const BoxDecoration(color: HayPetColors.primaryBg),
-                child: Icon(
-                  _iconForPet(pet.type),
-                  color: HayPetColors.primary,
-                  size: radius * 0.86,
+        child: avatarAsset != null
+            ? Image.asset(
+                avatarAsset,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => _PetAvatarFallback(
+                  pet: pet,
+                  radius: radius,
                 ),
               )
-            : Image.network(
-                avatarUrl,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => DecoratedBox(
-                  decoration:
-                      const BoxDecoration(color: HayPetColors.primaryBg),
-                  child: Icon(
-                    _iconForPet(pet.type),
-                    color: HayPetColors.primary,
-                    size: radius * 0.86,
+            : avatarUrl == null || !shouldLoadAsNetworkImage(avatarUrl)
+                ? DecoratedBox(
+                    decoration:
+                        const BoxDecoration(color: HayPetColors.primaryBg),
+                    child: Icon(
+                      _iconForPet(pet.type),
+                      color: HayPetColors.primary,
+                      size: radius * 0.86,
+                    ),
+                  )
+                : Image.network(
+                    avatarUrl,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => DecoratedBox(
+                      decoration:
+                          const BoxDecoration(color: HayPetColors.primaryBg),
+                      child: Icon(
+                        _iconForPet(pet.type),
+                        color: HayPetColors.primary,
+                        size: radius * 0.86,
+                      ),
+                    ),
                   ),
-                ),
-              ),
+      ),
+    );
+  }
+}
+
+class _PetAvatarFallback extends StatelessWidget {
+  const _PetAvatarFallback({
+    required this.pet,
+    required this.radius,
+  });
+
+  final Pet pet;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(color: HayPetColors.primaryBg),
+      child: Icon(
+        _iconForPet(pet.type),
+        color: HayPetColors.primary,
+        size: radius * 0.86,
       ),
     );
   }
@@ -447,6 +483,17 @@ void _showPetMediaSheet(
                 },
               ),
               ListTile(
+                leading: const Icon(Icons.auto_awesome_outlined),
+                title: const Text('从默认头像选择'),
+                enabled: target == _PetMediaTarget.avatar,
+                onTap: target == _PetMediaTarget.avatar
+                    ? () {
+                        Navigator.of(sheetContext).pop();
+                        _showDefaultAvatarSheet(context, ref, pet);
+                      }
+                    : null,
+              ),
+              ListTile(
                 leading: const Icon(Icons.link_outlined),
                 title: Text('输入${target.label} URL'),
                 onTap: () {
@@ -473,6 +520,141 @@ void _showPetMediaSheet(
       );
     },
   );
+}
+
+void _showDefaultAvatarSheet(
+  BuildContext context,
+  WidgetRef ref,
+  Pet pet,
+) {
+  final presets = ref.read(petConfigProvider).config.avatarPresets;
+  showModalBottomSheet<void>(
+    context: context,
+    useSafeArea: true,
+    builder: (sheetContext) {
+      return SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '选择默认头像',
+                style: HayPetTextStyles.title(context),
+              ),
+              const SizedBox(height: HayPetSpacing.md),
+              Flexible(
+                child: GridView.builder(
+                  shrinkWrap: true,
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 3,
+                    mainAxisSpacing: 12,
+                    crossAxisSpacing: 12,
+                    childAspectRatio: 0.86,
+                  ),
+                  itemCount: presets.length,
+                  itemBuilder: (context, index) {
+                    final preset = presets[index];
+                    return _DefaultAvatarTile(
+                      name: preset.name,
+                      asset: preset.asset,
+                      selected: pet.avatarUrl == preset.asset,
+                      onTap: () async {
+                        Navigator.of(sheetContext).pop();
+                        await _savePetMedia(
+                          context,
+                          ref,
+                          pet,
+                          _PetMediaTarget.avatar,
+                          preset.asset,
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
+class _DefaultAvatarTile extends StatelessWidget {
+  const _DefaultAvatarTile({
+    required this.name,
+    required this.asset,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String name;
+  final String asset;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final assetPath = resolveDefaultAsset(asset);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(HayPetRadius.md),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: selected
+              ? Theme.of(context).colorScheme.primaryContainer
+              : HayPetSurface.elevated(context),
+          borderRadius: BorderRadius.circular(HayPetRadius.md),
+          border: Border.all(
+            color: selected
+                ? Theme.of(context).colorScheme.primary
+                : Theme.of(context).colorScheme.outlineVariant,
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              ClipOval(
+                child: SizedBox(
+                  width: 54,
+                  height: 54,
+                  child: assetPath == null
+                      ? Icon(
+                          Icons.pets,
+                          color: HayPetText.secondary(context),
+                        )
+                      : Image.asset(
+                          assetPath,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Icon(
+                            Icons.pets,
+                            color: HayPetText.secondary(context),
+                          ),
+                        ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                name,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: HayPetText.primary(context),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 Future<void> _pickPetMedia(
@@ -581,9 +763,7 @@ String? _targetMediaValue(Pet pet, _PetMediaTarget target) {
 }
 
 String? _mediaUrl(String? value) {
-  final url = value?.trim();
-  if (url == null || url.isEmpty) return null;
-  return url;
+  return resolveMediaUrl(value);
 }
 
 // ============ Stats Row ============
@@ -706,13 +886,31 @@ class _BasicInfoSectionState extends ConsumerState<_BasicInfoSection> {
     final pet = widget.pet;
     final val = _editValue;
     final oldVal = _profileFieldValue(pet, field);
+    final config = ref.read(petConfigProvider).config;
+    final nextType = field == 'type' ? val?.toString() ?? pet.type : pet.type;
+    final nextSpecies = field == 'type'
+        ? null
+        : field == 'species'
+            ? val?.toString()
+            : pet.species;
+    final nextBreed = config.breedById(nextSpecies);
+    final candidateColor = field == 'type' || field == 'species'
+        ? null
+        : field == 'color'
+            ? val?.toString()
+            : pet.color;
+    final nextColor = config
+            .colorsForBreed(nextBreed)
+            .any((item) => item.id == candidateColor)
+        ? candidateColor
+        : null;
     await ref.read(petStateProvider.notifier).updatePet(
           pet.id,
           PetDraft(
             name: field == 'name' ? val : pet.name,
-            type: field == 'type' ? val : pet.type,
-            species: field == 'species' ? val : pet.species,
-            color: field == 'color' ? val : pet.color,
+            type: nextType,
+            species: nextSpecies,
+            color: nextColor,
             gender: field == 'gender' ? val : pet.gender,
             birthDate: field == 'birthDate' ? val : pet.birthDate,
             contractDate: field == 'contractDate' ? val : pet.contractDate,
@@ -745,16 +943,29 @@ class _BasicInfoSectionState extends ConsumerState<_BasicInfoSection> {
   Widget build(BuildContext context) {
     final pet = widget.pet;
     final l10n = AppLocalizations.of(context);
+    final config = ref.watch(petConfigProvider).config;
+    final breed = config.breedById(pet.species);
+    final typeOptions = config.enabledTypes.map((item) => item.id).toList();
+    final breedOptions =
+        config.breedsForType(pet.type).map((item) => item.id).toList();
+    final colorOptions =
+        config.colorsForBreed(breed).map((item) => item.id).toList();
 
     final fields = [
       _FieldDef(
           'name', l10n.profileName, pet.name, _FieldKind.text, null, pet.name),
-      _FieldDef('type', l10n.profileType, _typeLabel(pet.type),
-          _FieldKind.dropdown, _typeOptions(), pet.type),
-      _FieldDef('species', l10n.profileSpecies, pet.species ?? '',
-          _FieldKind.text, null, pet.species),
-      _FieldDef('color', l10n.profileColor, pet.color ?? '', _FieldKind.text,
-          null, pet.color),
+      _FieldDef('type', l10n.profileType, _typeLabel(pet.type, config),
+          _FieldKind.dropdown, typeOptions, pet.type, config),
+      _FieldDef(
+          'species',
+          l10n.profileSpecies,
+          _breedLabel(pet.species, config),
+          _FieldKind.dropdown,
+          breedOptions,
+          pet.species,
+          config),
+      _FieldDef('color', l10n.profileColor, _colorLabel(pet.color, config),
+          _FieldKind.dropdown, colorOptions, pet.color, config),
       _FieldDef('gender', l10n.profileGender, _genderLabel(pet.gender),
           _FieldKind.radio, ['male', 'female', 'unknown'], pet.gender),
       _FieldDef('birthDate', l10n.profileBirthDate, pet.birthDate ?? '',
@@ -789,6 +1000,7 @@ class _BasicInfoSectionState extends ConsumerState<_BasicInfoSection> {
                 editValue: _editValue,
                 kind: field.kind,
                 options: field.options,
+                config: field.config,
                 onStartEdit: () => _startEdit(field.key, field.rawValue),
                 onSave: () => _saveField(field.key),
                 onCancel: _cancelEdit,
@@ -798,22 +1010,6 @@ class _BasicInfoSectionState extends ConsumerState<_BasicInfoSection> {
         ),
       ),
     );
-  }
-
-  static List<String> _typeOptions() =>
-      ['parrot', 'cat', 'dog', 'bird', 'fish', 'rabbit', 'hamster', 'other'];
-
-  static String _typeLabel(String type) {
-    return switch (type) {
-      'parrot' => '鹦鹉',
-      'cat' => '猫',
-      'dog' => '狗',
-      'bird' => '鸟',
-      'fish' => '鱼',
-      'rabbit' => '兔',
-      'hamster' => '仓鼠',
-      _ => '其他',
-    };
   }
 }
 
@@ -826,8 +1022,9 @@ class _FieldDef {
   final dynamic rawValue;
   final _FieldKind kind;
   final List<String>? options;
+  final PetConfig? config;
   _FieldDef(this.key, this.label, this.displayValue, this.kind,
-      [this.options, this.rawValue]);
+      [this.options, this.rawValue, this.config]);
 }
 
 class _InlineEditRow extends StatelessWidget {
@@ -841,6 +1038,7 @@ class _InlineEditRow extends StatelessWidget {
     required this.onCancel,
     this.editValue,
     this.options,
+    this.config,
     this.onChanged,
   });
 
@@ -850,6 +1048,7 @@ class _InlineEditRow extends StatelessWidget {
   final _FieldKind kind;
   final dynamic editValue;
   final List<String>? options;
+  final PetConfig? config;
   final VoidCallback onStartEdit;
   final VoidCallback onSave;
   final VoidCallback onCancel;
@@ -918,11 +1117,14 @@ class _InlineEditRow extends StatelessWidget {
           )
         else if (kind == _FieldKind.dropdown && options != null)
           DropdownButton<String>(
-            value: editValue?.toString(),
+            value: options!.contains(editValue?.toString())
+                ? editValue?.toString()
+                : null,
+            hint: const Text('请选择'),
             isExpanded: true,
             items: options!
-                .map((o) =>
-                    DropdownMenuItem(value: o, child: Text(_typeLabel(o))))
+                .map((o) => DropdownMenuItem(
+                    value: o, child: Text(_optionLabel(o, config))))
                 .toList(),
             onChanged: onChanged,
           )
@@ -1294,6 +1496,16 @@ class _PetFormSheetState extends ConsumerState<_PetFormSheet> {
   @override
   Widget build(BuildContext context) {
     final bottom = MediaQuery.of(context).viewInsets.bottom;
+    final config = ref.watch(petConfigProvider).config;
+    final typeOptions = config.enabledTypes;
+    if (!typeOptions.any((item) => item.id == _type)) {
+      _type = typeOptions.firstOrNull?.id ?? 'parrot';
+    }
+    final breedOptions = config.breedsForType(_type);
+    final selectedBreedId = _emptyToNull(_speciesController.text);
+    final selectedBreed = config.breedById(selectedBreedId);
+    final colorOptions = config.colorsForBreed(selectedBreed);
+    final selectedColorId = _emptyToNull(_colorController.text);
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 16, 16, bottom + 16),
       child: SingleChildScrollView(
@@ -1313,25 +1525,50 @@ class _PetFormSheetState extends ConsumerState<_PetFormSheet> {
                 decoration: const InputDecoration(labelText: '名字')),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
+              key: ValueKey('pet-type-$_type'),
               initialValue: _type,
               decoration: const InputDecoration(labelText: '类型'),
-              items: const [
-                DropdownMenuItem(value: 'parrot', child: Text('鹦鹉')),
-                DropdownMenuItem(value: 'cat', child: Text('猫')),
-                DropdownMenuItem(value: 'dog', child: Text('狗')),
-                DropdownMenuItem(value: 'bird', child: Text('鸟')),
-                DropdownMenuItem(value: 'other', child: Text('其他')),
+              items: [
+                for (final type in typeOptions)
+                  DropdownMenuItem(value: type.id, child: Text(type.label)),
               ],
-              onChanged: (v) => setState(() => _type = v ?? 'parrot'),
+              onChanged: (v) => setState(() {
+                _type = v ?? typeOptions.firstOrNull?.id ?? 'parrot';
+                _speciesController.clear();
+                _colorController.clear();
+              }),
             ),
             const SizedBox(height: 12),
-            TextField(
-                controller: _speciesController,
-                decoration: const InputDecoration(labelText: '品种')),
+            DropdownButtonFormField<String>(
+              key: ValueKey('pet-breed-$_type-$selectedBreedId'),
+              initialValue:
+                  breedOptions.any((item) => item.id == selectedBreedId)
+                      ? selectedBreedId
+                      : null,
+              decoration: const InputDecoration(labelText: '品种'),
+              items: [
+                for (final breed in breedOptions)
+                  DropdownMenuItem(value: breed.id, child: Text(breed.label)),
+              ],
+              onChanged: (v) => setState(() {
+                _speciesController.text = v ?? '';
+                _colorController.clear();
+              }),
+            ),
             const SizedBox(height: 12),
-            TextField(
-                controller: _colorController,
-                decoration: const InputDecoration(labelText: '颜色')),
+            DropdownButtonFormField<String>(
+              key: ValueKey('pet-color-$selectedBreedId-$selectedColorId'),
+              initialValue:
+                  colorOptions.any((item) => item.id == selectedColorId)
+                      ? selectedColorId
+                      : null,
+              decoration: const InputDecoration(labelText: '颜色'),
+              items: [
+                for (final color in colorOptions)
+                  DropdownMenuItem(value: color.id, child: Text(color.label)),
+              ],
+              onChanged: (v) => setState(() => _colorController.text = v ?? ''),
+            ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               initialValue: _gender,
@@ -1442,17 +1679,36 @@ String _descriptionForPet(Pet pet) {
   return parts.join(' · ');
 }
 
-String _typeLabel(String type) {
-  return switch (type) {
-    'parrot' => '鹦鹉',
-    'cat' => '猫',
-    'dog' => '狗',
-    'bird' => '鸟',
-    'fish' => '鱼',
-    'rabbit' => '兔',
-    'hamster' => '仓鼠',
-    _ => '其他',
-  };
+String _typeLabel(String type, [PetConfig? config]) {
+  return config?.typeById(type)?.label ??
+      switch (type) {
+        'parrot' => '鹦鹉',
+        'cat' => '猫',
+        'dog' => '狗',
+        'bird' => '鸟',
+        'fish' => '鱼',
+        'rabbit' => '兔',
+        'hamster' => '仓鼠',
+        _ => '其他',
+      };
+}
+
+String _breedLabel(String? breed, PetConfig config) {
+  if (breed == null || breed.isEmpty) return '';
+  return config.breedById(breed)?.label ?? breed;
+}
+
+String _colorLabel(String? color, PetConfig config) {
+  if (color == null || color.isEmpty) return '';
+  return config.colorById(color)?.label ?? color;
+}
+
+String _optionLabel(String value, PetConfig? config) {
+  if (config == null) return _typeLabel(value);
+  return config.typeById(value)?.label ??
+      config.breedById(value)?.label ??
+      config.colorById(value)?.label ??
+      value;
 }
 
 String _genderLabel(String gender) {
