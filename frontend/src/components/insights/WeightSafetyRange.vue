@@ -4,9 +4,12 @@ import { useI18n } from 'vue-i18n'
 import { CheckCircle, AlertTriangle, XCircle } from 'lucide-vue-next'
 import { mean, standardDeviation } from '@/utils/stats'
 import { useSettingsStore } from '@/stores/settings'
+import { getAgeStage, isWeightInBreedRange } from '@/utils/breedLookup'
 
 interface Props {
   records: Array<{ date: string; weight: number }>
+  breed?: string
+  birthDate?: string
 }
 
 const props = defineProps<Props>()
@@ -83,6 +86,22 @@ const safety = computed(() => {
 
   return { mean: avg, std, margin, lower, upper, current, status, statusLabel, statusIcon, statusColor }
 })
+
+const breedBaseline = computed(() => {
+  if (!props.breed || !props.birthDate || !props.records.length) return null
+  const current = props.records[props.records.length - 1].weight
+  const ageStage = getAgeStage(props.birthDate)
+  const range = isWeightInBreedRange(current, props.breed, ageStage)
+  if (!range || (!range.min && !range.max)) return null
+
+  return {
+    ageStage,
+    ...range,
+    statusLabel: range.inRange ? '符合品种基准' : '超出品种基准',
+    statusIcon: range.inRange ? CheckCircle : AlertTriangle,
+    statusColor: range.inRange ? 'var(--color-success)' : 'var(--color-warning)',
+  }
+})
 </script>
 
 <template>
@@ -103,6 +122,19 @@ const safety = computed(() => {
         <span class="sr-label">{{ t('insights.weightAnalysis.safeZone') }}</span>
         <span class="sr-value">{{ formatWeight(safety.lower) }} - {{ formatWeight(safety.upper) }}</span>
       </div>
+      <template v-if="breedBaseline">
+        <div class="sr-row">
+          <span class="sr-label">品种基准</span>
+          <span class="sr-value">{{ formatWeight(breedBaseline.min) }} - {{ formatWeight(breedBaseline.max) }}</span>
+        </div>
+        <div class="sr-row">
+          <span class="sr-label">基准判断</span>
+          <span class="sr-status" :style="{ color: breedBaseline.statusColor }">
+            <component :is="breedBaseline.statusIcon" :size="14" />
+            {{ breedBaseline.statusLabel }}
+          </span>
+        </div>
+      </template>
       <div class="sr-divider" />
       <div class="sr-row">
         <span class="sr-label">{{ t('insights.weightAnalysis.currentStatus') }}</span>

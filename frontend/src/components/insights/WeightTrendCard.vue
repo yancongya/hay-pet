@@ -4,9 +4,12 @@ import { useI18n } from 'vue-i18n'
 import { TrendingUp, TrendingDown, Minus, Star } from 'lucide-vue-next'
 import { linearRegression, coefficientOfVariation } from '@/utils/stats'
 import { useSettingsStore } from '@/stores/settings'
+import { getAgeStage, getWeightDeviation } from '@/utils/breedLookup'
 
 interface Props {
   records: Array<{ date: string; weight: number }>
+  breed?: string
+  birthDate?: string
 }
 
 const props = defineProps<Props>()
@@ -96,6 +99,31 @@ const analysis = computed(() => {
 
   return { current, direction, rate: ratePerMonth, cv, stars, label, stabilityLabel, color }
 })
+
+const breedDeviation = computed(() => {
+  if (!props.breed || !props.birthDate || !props.records.length) return null
+  const current = props.records[props.records.length - 1].weight
+  const ageStage = getAgeStage(props.birthDate)
+  const result = getWeightDeviation(current, props.breed, ageStage)
+  if (!result) return null
+
+  const labelMap = {
+    underweight: '低于品种均值',
+    normal: '接近品种均值',
+    overweight: '高于品种均值',
+  }
+  const colorMap = {
+    underweight: 'var(--color-info)',
+    normal: 'var(--color-success)',
+    overweight: 'var(--color-warning)',
+  }
+
+  return {
+    label: labelMap[result.status],
+    color: colorMap[result.status],
+    value: `${result.deviation > 0 ? '+' : ''}${result.deviation.toFixed(1)}%`,
+  }
+})
 </script>
 
 <template>
@@ -119,6 +147,13 @@ const analysis = computed(() => {
         <span class="trend-label">{{ t('insights.weightAnalysis.changeRate') }}</span>
         <span class="trend-value" :style="{ color: analysis.color }">
           {{ analysis.rate > 0 ? '+' : '' }}{{ formatWeight(Math.abs(analysis.rate)) }}/月
+        </span>
+      </div>
+      <div v-if="breedDeviation" class="trend-row">
+        <span class="trend-label">品种偏差</span>
+        <span class="trend-value" :style="{ color: breedDeviation.color }">
+          {{ breedDeviation.label }}
+          <span class="breed-pct">({{ breedDeviation.value }})</span>
         </span>
       </div>
       <div class="trend-row">
@@ -195,5 +230,9 @@ const analysis = computed(() => {
 .stars {
   display: flex;
   gap: 2px;
+}
+.breed-pct {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
 }
 </style>

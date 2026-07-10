@@ -147,6 +147,12 @@ export function getWeightDeviation(
 ): { deviation: number; status: 'underweight' | 'normal' | 'overweight' } | null {
   const range = getWeightRange(breed, ageStage)
   if (!range) return null
+  if (!range.average) {
+    return {
+      deviation: 0,
+      status: weight < range.min ? 'underweight' : weight > range.max ? 'overweight' : 'normal',
+    }
+  }
 
   const deviation = ((weight - range.average) / range.average) * 100
 

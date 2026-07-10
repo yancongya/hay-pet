@@ -25,6 +25,7 @@ import { useEventsStore } from '@/stores/events'
 import { usePetStore } from '@/stores/pet'
 import { EXPENSE_CATEGORIES } from '@/mock/data'
 import { usePetConfig } from '@/composables/usePetConfig'
+import { getAgeStage, getCommonEvents, getMonthlyExpenseRange, isWeightInBreedRange } from '@/utils/breedLookup'
 
 type ReportType = 'weight' | 'expense' | 'event'
 
@@ -98,6 +99,14 @@ const averageWeight = computed(() => {
 const minWeight = computed(() => (weightValues.value.length ? Math.min(...weightValues.value) : 0))
 const maxWeight = computed(() => (weightValues.value.length ? Math.max(...weightValues.value) : 0))
 const weightRange = computed(() => Number((maxWeight.value - minWeight.value).toFixed(1)))
+const breedWeightRange = computed(() => {
+  const pet = petStore.currentPet
+  if (!pet?.species || !pet.birth_date || latestWeight.value === null) return null
+  const stage = getAgeStage(pet.birth_date)
+  const range = isWeightInBreedRange(latestWeight.value, pet.species, stage)
+  if (!range || (!range.min && !range.max)) return null
+  return { stage, ...range }
+})
 const firstWeight = computed(() => sortedWeightAsc.value[0]?.weight ?? null)
 const trendDelta = computed(() => {
   if (latestWeight.value === null || firstWeight.value === null) return 0
@@ -109,6 +118,7 @@ const stabilityScore = computed(() => {
   return Math.max(62, Math.min(99, Math.round(100 - ratio * 180)))
 })
 const qualityGrade = computed(() => {
+  if (breedWeightRange.value && !breedWeightRange.value.inRange) return 'C'
   if (stabilityScore.value >= 92) return 'A'
   if (stabilityScore.value >= 82) return 'B'
   return 'C'
@@ -120,6 +130,9 @@ const qualityLabel = computed(() => {
 })
 const inspectorNote = computed(() => {
   if (!weightRecords.value.length) return '本周期还没有体重样本，质检报告等待第一次称重。'
+  if (breedWeightRange.value && !breedWeightRange.value.inRange) {
+    return `当前体重不在配置中心记录的品种基准 ${breedWeightRange.value.min}-${breedWeightRange.value.max}g 内，建议结合食量、精神状态和连续称重复核。`
+  }
   if (qualityGrade.value === 'A') return '曲线平稳，波动处在可接受区间，继续保持现有喂养节奏。'
   if (qualityGrade.value === 'B') return '有小幅起伏，建议观察食量、活动量和称重时间是否一致。'
   return '波动偏大，建议补充连续称重记录，并结合饮食和精神状态复核。'
@@ -137,12 +150,25 @@ const weightPoints = computed(() => {
   }))
 })
 
+const breedRangeLabel = computed(() => {
+  const range = breedWeightRange.value
+  if (!range) return '未配置'
+  return `${range.min}-${range.max}g`
+})
+
 const expenseRecords = computed(() =>
   expensesStore.sortedRecords.value.filter((record) => inSelectedScope(record.date))
 )
 const totalExpense = computed(() =>
   expenseRecords.value.reduce((sum, record) => sum + Number(record.amount || 0), 0)
 )
+const expenseBenchmark = computed(() => {
+  const breed = petStore.currentPet?.species
+  if (!breed) return null
+  const range = getMonthlyExpenseRange(breed)
+  if (!range || (!range.min && !range.max)) return null
+  return range
+})
 const topExpenseCategories = computed(() => {
   const map = new Map<string, number>()
   expenseRecords.value.forEach((record) => map.set(record.category, (map.get(record.category) || 0) + record.amount))
@@ -161,6 +187,20 @@ const eventRecords = computed(() =>
   eventsStore.sortedRecords.value.filter((record) => inSelectedScope(record.date) && record.event_category !== 'system')
 )
 const eventHighlight = computed(() => eventRecords.value[0]?.description || '还没有写下本期高光事件')
+const commonEventHits = computed(() => {
+  const breed = petStore.currentPet?.species
+  if (!breed) return []
+  const common = new Set(getCommonEvents(breed))
+  if (!common.size) return []
+  return eventRecords.value
+    .filter((record) => common.has(record.record_type))
+    .map((record) => eventsStore.getTypeLabel(record.record_type))
+})
+const eventBaselineNote = computed(() => {
+  const uniqueHits = [...new Set(commonEventHits.value)]
+  if (!uniqueHits.length) return '本期事件以个性化记录为主，配置中心暂无命中常见护理项。'
+  return `命中常见护理项：${uniqueHits.slice(0, 3).join('、')}`
+})
 
 async function downloadPoster() {
   if (!posterRef.value) return
@@ -235,6 +275,11 @@ async function downloadPoster() {
             <span>趋势</span>
             <strong>{{ trendDelta > 0 ? '+' : '' }}{{ trendDelta }}g</strong>
           </div>
+          <div class="spec-item spec-item-wide">
+            <ShieldCheck :size="22" />
+            <span>品种基准</span>
+            <strong>{{ breedRangeLabel }}</strong>
+          </div>
         </div>
 
         <div class="poster-chart">
@@ -277,6 +322,7 @@ async function downloadPoster() {
         <div class="finance-number">
           <span>{{ scopeText }}总投入</span>
           <strong>¥{{ totalExpense }}</strong>
+          <em v-if="expenseBenchmark">月均参考 ¥{{ expenseBenchmark.min }}-{{ expenseBenchmark.max }}</em>
         </div>
         <div class="finance-ranks">
           <div v-for="item in topExpenseCategories" :key="item.category" class="rank-row">
@@ -300,6 +346,7 @@ async function downloadPoster() {
           <FileText :size="28" />
           <span>本期封面事件</span>
           <strong>{{ eventHighlight }}</strong>
+          <p>{{ eventBaselineNote }}</p>
         </div>
         <div class="note-list">
           <div v-for="record in eventRecords.slice(0, 5)" :key="record.id" class="note-row">
@@ -527,6 +574,11 @@ h1 {
   box-shadow: var(--sketch-shadow);
 }
 
+.spec-item-wide {
+  grid-column: 1 / -1;
+  min-height: 68px;
+}
+
 .spec-item svg {
   color: var(--color-success);
 }
@@ -652,6 +704,15 @@ h1 {
   line-height: 1;
 }
 
+.finance-number em {
+  display: block;
+  margin-top: 8px;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 900;
+}
+
 .finance-ranks {
   position: relative;
   z-index: 1;
@@ -704,6 +765,14 @@ h1 {
   color: var(--color-text);
   font-size: 26px;
   line-height: 1.15;
+}
+
+.note-highlight p {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.5;
 }
 
 .note-list {

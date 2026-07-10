@@ -38,6 +38,7 @@ const props = withDefaults(defineProps<{
   categoryRanking?: RankItem[]
   eventRanking?: RankItem[]
   expenseTotal?: number
+  expenseBenchmark?: { min: number; max: number; average: number } | null
   topExpenses?: ExpenseItem[]
   taskStats?: { total: number; totalCheckins: number; totalMissed: number; avgStreak: number; completionRate: number }
   shareLink?: string
@@ -49,6 +50,7 @@ const props = withDefaults(defineProps<{
   categoryRanking: () => [],
   eventRanking: () => [],
   expenseTotal: 0,
+  expenseBenchmark: null,
   topExpenses: () => [],
   taskStats: () => ({ total: 0, totalCheckins: 0, totalMissed: 0, avgStreak: 0, completionRate: 0 }),
   shareLink: 'https://github.com/haypet/haypet-2.0',
@@ -95,6 +97,11 @@ const receiptRows = computed(() => {
 })
 
 const maxExpense = computed(() => Math.max(...receiptRows.value.map(item => item.amount), 1))
+const expenseBenchmarkLabel = computed(() => {
+  const benchmark = props.expenseBenchmark
+  if (!benchmark || (!benchmark.min && !benchmark.max)) return ''
+  return `月均参考 ¥${benchmark.min}-${benchmark.max}`
+})
 const topEvent = computed(() => props.eventRanking[0] || { name: '暂无事件', count: 0 })
 const maxWeightPoint = computed(() => Math.max(...props.weightTrend.map(item => item.value), 1))
 const dataScopeLabel = computed(() => props.usedFallback ? '当前周期无记录，已使用最近记录' : '当前筛选周期')
@@ -238,6 +245,7 @@ async function handleShare() {
                 <span>TOTAL</span>
                 <strong>¥{{ (expenseTotal || 0).toLocaleString() }}</strong>
               </div>
+              <p v-if="expenseBenchmarkLabel" class="receipt-benchmark">{{ expenseBenchmarkLabel }}</p>
               <div class="barcode" aria-hidden="true">
                 <i v-for="(bar, index) in barcodeBars" :key="index" :class="{ tall: bar.tall }" :style="{ width: `${bar.width}px` }" />
               </div>
@@ -694,6 +702,14 @@ async function handleShare() {
 .receipt-total strong {
   font-size: 1.35rem;
   text-align: right;
+}
+
+.receipt-benchmark {
+  margin: 8px 0 0;
+  color: #555;
+  text-align: right;
+  font-size: 0.78rem;
+  font-weight: 800;
 }
 
 .barcode {

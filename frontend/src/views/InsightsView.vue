@@ -31,6 +31,7 @@ import EmptyState from '@/components/common/EmptyState.vue'
 import TimeScopeSelector from '@/components/common/TimeScopeSelector.vue'
 import InsightReportPrintDialog from '@/components/share/InsightReportPrintDialog.vue'
 import { usePetConfig } from '@/composables/usePetConfig'
+import { getMonthlyExpenseRange } from '@/utils/breedLookup'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -106,6 +107,11 @@ const reportWeightTrend = computed(() => {
 })
 
 const reportExpenseTotal = computed(() => reportExpenses.value.reduce((sum, e) => sum + e.amount, 0))
+const reportExpenseBenchmark = computed(() => {
+  const breed = currentPet.value?.species
+  if (!breed) return null
+  return getMonthlyExpenseRange(breed)
+})
 const reportCategoryRanking = computed(() => {
   const map: Record<string, { amount: number; count: number }> = {}
   reportExpenses.value.forEach(r => {
@@ -591,11 +597,19 @@ const yearHeatmapData = computed(() => {
       </div>
       <!-- Weight Analysis Cards -->
       <div class="grid-pair">
-        <WeightTrendCard :records="weightTrendRecords" />
+        <WeightTrendCard
+          :records="weightTrendRecords"
+          :breed="currentPet?.species"
+          :birth-date="currentPet?.birth_date"
+        />
         <WeightComparison :current-records="weightCurrentMonthRecords" :previous-records="weightPreviousMonthRecords" />
       </div>
       <div class="grid-pair">
-        <WeightSafetyRange :records="weightLast30Days" />
+        <WeightSafetyRange
+          :records="weightLast30Days"
+          :breed="currentPet?.species"
+          :birth-date="currentPet?.birth_date"
+        />
         <WeightYearCurve :data="weightChartData" />
       </div>
     </template>
@@ -831,6 +845,7 @@ const yearHeatmapData = computed(() => {
     :category-ranking="reportCategoryRanking"
     :event-ranking="reportEventRanking"
     :expense-total="reportExpenseTotal"
+    :expense-benchmark="reportExpenseBenchmark"
     :top-expenses="reportTopExpenses"
     :task-stats="taskStats"
     :share-link="shareLink"
