@@ -13,7 +13,7 @@
 - **技术栈:** Flutter + Riverpod + Drift (SQLite) + fl_chart
 
 ### 已注册 Skills
-- haypet-dev, haypet-mobile, haypet-flutter (NEW), haypet-design, haypet-check, beecount-align
+- haypet-dev, haypet-mobile, haypet-flutter, haypet-design, haypet-check, beecount-align, haypet-config-taxonomy
 
 ### Phase 20 进度
 | Sub-phase | 内容 | 状态 |
@@ -261,6 +261,38 @@ Flutter 首批完成：
 - 洞察页构建 metrics 时读取 `petConfigProvider`，摘要卡与体重判断卡会显示品种基准、月均参考、常见事件命中。
 - 报告 summary 层接入配置基准，因此年度 story、体重/花费/事件打印报告共用同一套基准结论。
 - 新增 `insights_metrics_baseline_test.dart` 验证 Flutter 能从配置中心默认数据算出体重范围、花费参考和常见事件命中。
+
+#### 20.13 统一分类 / 标签 / 图标配置治理
+
+用户目标：Web 作为统一配置管理后台，事件类型、花费分类、相册标签、图标、颜色、排序都在配置中心维护；其他 Web 页面和 Flutter 客户端读取并同步，不再各自硬编码。
+
+已固化 workflow：
+- 新增项目 skill：`skills/haypet-config-taxonomy/SKILL.md`。
+- 触发场景：配置中心、标签管理、分类管理、事件类型、花费分类、相册标签、图标排序、Flutter 同步配置、taxonomy。
+- 固定顺序：后端配置契约 -> Web 类型/API/resolver -> Web 管理面板 -> Web 页面替换硬编码 -> Flutter 只读同步 -> 固定验证脚本。
+
+设计方向：
+- 在 `/api/v1/pet-config` 中扩展 `record_categories`：
+  - `expense`: 花费分类，字段包含 `id/label/icon/color/sort/enabled/aliases`。
+  - `event`: 事件类型，字段包含 `id/label/icon/color/sort/enabled/system/aliases`。
+  - `photo_tags`: 相册标签，区分固定来源标签和用户自定义标签，字段包含 `id/label/icon/color/sort/enabled/fixed`。
+- Web 配置中心新增子面板：
+  - 记录分类配置：花费分类、事件类型、系统日志类型。
+  - 相册标签配置：固定来源标签、自定义标签。
+  - 图标颜色配置：统一图标名、颜色、排序、启用状态。
+- Flutter 继续保持只读配置客户端，不提供配置编辑入口。
+
+约束：
+- 记录值必须使用稳定 `id`，不能用中文 label 作为存储值。
+- 旧 id 不直接删除；迁移旧值用 `aliases` 或迁移脚本。
+- Web/Flutter 的 `displayEventType()`、`displayExpenseCategory()`、tag color map 只能作为 fallback。
+- 新增图标必须同时检查 Web lucide 名称和 Flutter icon resolver。
+
+后续执行建议：
+1. 先扩展后端默认配置和 schema，补 `record_categories` contract test。
+2. Web 新增 `taxonomyLookup` 和配置中心子面板。
+3. 替换记录入口、明细筛选、相册标签、洞察/报告中的分类硬编码。
+4. Flutter 扩展 `PetConfig` model/default config/resolver，并替换记录入口、相册、洞察/报告展示。
 
 当前 Flutter 复刻完成状态：
 
