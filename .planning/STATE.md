@@ -252,9 +252,15 @@
 - `breedLookup` 增加零均值保护，避免配置数据未填完整时偏差计算异常。
 
 后续：
-- Flutter 洞察与报告页复刻同一套结论：体重基准、花费参考、常见事件提示。
-- 年报 story 中补“基于品种配置”的成长/照护解读卡片。
+- Flutter 洞察与报告页复刻同一套结论：体重基准、花费参考、常见事件提示。✅ 首批已完成
+- 年报 story 中补“基于品种配置”的成长/照护解读卡片。✅ 首批通过 summary 文案进入 story flow
 - 管理后台需要为健康指标补更可视化字段说明，避免管理员不知道 `weight_loss_alert` 等阈值如何影响客户端。
+
+Flutter 首批完成：
+- `buildInsightMetrics` 支持传入当前宠物和 `PetConfig`，输出 `WeightBaseline`、`ExpenseBenchmark`、`commonEventHits`。
+- 洞察页构建 metrics 时读取 `petConfigProvider`，摘要卡与体重判断卡会显示品种基准、月均参考、常见事件命中。
+- 报告 summary 层接入配置基准，因此年度 story、体重/花费/事件打印报告共用同一套基准结论。
+- 新增 `insights_metrics_baseline_test.dart` 验证 Flutter 能从配置中心默认数据算出体重范围、花费参考和常见事件命中。
 
 当前 Flutter 复刻完成状态：
 

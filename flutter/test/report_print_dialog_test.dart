@@ -144,6 +144,7 @@ final _metrics = InsightMetrics(
     totalCheckins: 17,
     averageStreak: 5,
     completionRate: 94,
+    commonEventHits: ['洗澡', '体检'],
     trend: [
       InsightTrendPoint(label: '1月', value: 2),
       InsightTrendPoint(label: '2月', value: 4),

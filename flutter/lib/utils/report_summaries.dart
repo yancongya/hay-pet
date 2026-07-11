@@ -112,13 +112,16 @@ WeightReportSummary buildWeightReportSummary(InsightMetrics metrics) {
   final weight = metrics.weight;
   final delta = weight.change;
   final absDelta = delta.abs();
+  final baseline = weight.baseline;
   final status = weight.records.isEmpty
       ? '暂无样本'
-      : absDelta < 0.6
-          ? '状态稳定'
-          : delta > 0
-              ? '缓慢上升'
-              : '轻微下降';
+      : baseline != null && !baseline.inRange
+          ? '建议复核'
+          : absDelta < 0.6
+              ? '状态稳定'
+              : delta > 0
+                  ? '缓慢上升'
+                  : '轻微下降';
   final directionText = delta == 0
       ? '几乎没有变化'
       : '${delta > 0 ? '增加' : '减少'} ${formatWeight(absDelta, weight.unit)}';
@@ -127,14 +130,16 @@ WeightReportSummary buildWeightReportSummary(InsightMetrics metrics) {
       : '${metrics.period.label} 记录了 ${weight.records.length} 次体重';
   final analysis = weight.records.isEmpty
       ? '补充一次体重后，报告会自动生成趋势和健康区间。'
-      : '本周期体重$directionText，均值 ${formatWeight(weight.average, weight.unit)}，波动区间 ${formatWeight(weight.min, weight.unit)} - ${formatWeight(weight.max, weight.unit)}。';
+      : baseline != null && !baseline.inRange
+          ? '当前体重超出品种基准 ${baseline.rangeText}，偏差 ${baseline.deviationPercent >= 0 ? '+' : ''}${baseline.deviationPercent.toStringAsFixed(1)}%，建议结合食量、精神状态和连续称重复核。'
+          : '本周期体重$directionText，均值 ${formatWeight(weight.average, weight.unit)}，波动区间 ${formatWeight(weight.min, weight.unit)} - ${formatWeight(weight.max, weight.unit)}。';
   return WeightReportSummary(
     status: status,
     headline: headline,
     analysis: analysis,
     latestText: formatWeight(weight.latest, weight.unit),
     averageText: formatWeight(weight.average, weight.unit),
-    rangeText:
+    rangeText: baseline?.rangeText ??
         '${formatWeight(weight.min, weight.unit)} - ${formatWeight(weight.max, weight.unit)}',
     changeText:
         '${delta >= 0 ? '+' : '-'}${formatWeight(absDelta, weight.unit)}',
@@ -165,6 +170,7 @@ ExpenseReportSummary buildExpenseReportSummary(InsightMetrics metrics) {
   ];
   final receiptNo =
       'HP${metrics.period.label.replaceAll(RegExp(r'[^0-9]'), '').padRight(6, '0')}${expense.records.length.toString().padLeft(3, '0')}';
+  final benchmark = expense.benchmark;
   return ExpenseReportSummary(
     receiptNo: receiptNo,
     totalText: '¥${expense.total.toStringAsFixed(0)}',
@@ -177,7 +183,9 @@ ExpenseReportSummary buildExpenseReportSummary(InsightMetrics metrics) {
         : '本期照顾投入 ${expense.total.toStringAsFixed(0)} 元',
     analysis: expense.records.isEmpty
         ? '添加花费后，收据会自动显示分类、总计和日均照顾成本。'
-        : '最大支出是「${top.label}」，占本期预算 ${(top.percent * 100).round()}%，共记录 ${expense.records.length} 笔。',
+        : benchmark != null
+            ? '最大支出是「${top.label}」，占本期预算 ${(top.percent * 100).round()}%；配置中心月均参考为 ${benchmark.rangeText}。'
+            : '最大支出是「${top.label}」，占本期预算 ${(top.percent * 100).round()}%，共记录 ${expense.records.length} 笔。',
     rows: rows,
     trend: expense.trend,
   );
@@ -196,13 +204,16 @@ EventReportSummary buildEventReportSummary(InsightMetrics metrics) {
         percent: row.percent,
       ),
   ];
+  final commonHits = event.commonEventHits;
   return EventReportSummary(
     headline: event.records.isEmpty
         ? '还没有事件记录'
         : '${metrics.period.label} 记下 ${event.records.length} 件小事',
     analysis: event.records.isEmpty
         ? '记录一次体检、洗澡或打卡后，这里会生成生活事件回顾。'
-        : '最常出现的是「${top.label}」，完成率 ${event.completionRate}%，这些记录串起了 ${metrics.activeDays} 个活跃日。',
+        : commonHits.isNotEmpty
+            ? '最常出现的是「${top.label}」，并命中常见护理项：${commonHits.take(3).join('、')}。'
+            : '最常出现的是「${top.label}」，完成率 ${event.completionRate}%，这些记录串起了 ${metrics.activeDays} 个活跃日。',
     topEvent: top.label,
     topEventCount: '${top.value.toInt()} 次',
     eventCountText: '${event.records.length} 件',

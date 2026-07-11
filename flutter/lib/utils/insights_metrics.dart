@@ -1,5 +1,7 @@
 import '../models/event_record.dart';
 import '../models/expense_record.dart';
+import '../models/pet.dart';
+import '../models/pet_config.dart';
 import '../models/weight_record.dart';
 import '../providers/event_providers.dart';
 import '../providers/expense_providers.dart';
@@ -81,6 +83,7 @@ class WeightInsightMetrics {
     required this.change,
     required this.trend,
     required this.unit,
+    this.baseline,
   });
 
   final List<WeightRecord> records;
@@ -91,6 +94,7 @@ class WeightInsightMetrics {
   final double change;
   final List<InsightTrendPoint> trend;
   final WeightUnit unit;
+  final WeightBaseline? baseline;
 
   bool get hasData => records.isNotEmpty;
 }
@@ -103,6 +107,7 @@ class ExpenseInsightMetrics {
     required this.transactionAverage,
     required this.categoryRanking,
     required this.trend,
+    this.benchmark,
   });
 
   final List<ExpenseRecord> records;
@@ -111,6 +116,7 @@ class ExpenseInsightMetrics {
   final double transactionAverage;
   final List<InsightRankItem> categoryRanking;
   final List<InsightTrendPoint> trend;
+  final ExpenseBenchmark? benchmark;
 
   bool get hasData => records.isNotEmpty;
 }
@@ -124,6 +130,7 @@ class EventInsightMetrics {
     required this.averageStreak,
     required this.completionRate,
     required this.trend,
+    required this.commonEventHits,
   });
 
   final List<EventRecord> records;
@@ -133,9 +140,46 @@ class EventInsightMetrics {
   final int averageStreak;
   final int completionRate;
   final List<InsightTrendPoint> trend;
+  final List<String> commonEventHits;
 
   bool get hasData => records.isNotEmpty;
   int get typeCount => typeRanking.length;
+}
+
+class WeightBaseline {
+  const WeightBaseline({
+    required this.stage,
+    required this.min,
+    required this.max,
+    required this.average,
+    required this.inRange,
+    required this.deviationPercent,
+  });
+
+  final String stage;
+  final double min;
+  final double max;
+  final double average;
+  final bool inRange;
+  final double deviationPercent;
+
+  String get rangeText =>
+      '${min.toStringAsFixed(0)}-${max.toStringAsFixed(0)}g';
+}
+
+class ExpenseBenchmark {
+  const ExpenseBenchmark({
+    required this.min,
+    required this.max,
+    required this.average,
+  });
+
+  final double min;
+  final double max;
+  final double average;
+
+  String get rangeText =>
+      '¥${min.toStringAsFixed(0)}-${max.toStringAsFixed(0)}';
 }
 
 class InsightRankItem {
@@ -151,10 +195,7 @@ class InsightRankItem {
 }
 
 class InsightTrendPoint {
-  const InsightTrendPoint({
-    required this.label,
-    required this.value,
-  });
+  const InsightTrendPoint({required this.label, required this.value});
 
   final String label;
   final double value;
@@ -166,6 +207,8 @@ InsightMetrics buildInsightMetrics({
   required EventState eventState,
   required InsightScope scope,
   required DateTime focusDate,
+  Pet? pet,
+  PetConfig? petConfig,
 }) {
   final period = buildInsightPeriod(scope, focusDate);
   final weights = weightState.records
@@ -197,11 +240,23 @@ InsightMetrics buildInsightMetrics({
     }
   }
 
+  final breed = petConfig?.breedById(pet?.species);
   return InsightMetrics(
     period: period,
-    weight: _buildWeightMetrics(weights, weightState.unit, scope),
-    expense: _buildExpenseMetrics(expenses, period, scope),
-    event: _buildEventMetrics(events, eventState.checkinTasks, scope),
+    weight: _buildWeightMetrics(
+      weights,
+      weightState.unit,
+      scope,
+      pet: pet,
+      breed: breed,
+    ),
+    expense: _buildExpenseMetrics(expenses, period, scope, breed: breed),
+    event: _buildEventMetrics(
+      events,
+      eventState.checkinTasks,
+      scope,
+      breed: breed,
+    ),
     totalRecords: weights.length + expenses.length + events.length,
     activeDays: allDates.length,
   );
@@ -250,15 +305,14 @@ InsightPeriod buildInsightPeriod(InsightScope scope, DateTime focusDate) {
   }
 }
 
-DateTime shiftInsightFocus(
-  DateTime focus,
-  InsightScope scope,
-  int direction,
-) {
+DateTime shiftInsightFocus(DateTime focus, InsightScope scope, int direction) {
   return switch (scope) {
     InsightScope.month => DateTime(focus.year, focus.month + direction, 1),
-    InsightScope.quarter =>
-      DateTime(focus.year, focus.month + direction * 3, 1),
+    InsightScope.quarter => DateTime(
+        focus.year,
+        focus.month + direction * 3,
+        1,
+      ),
     InsightScope.year => DateTime(focus.year + direction, 1, 1),
     InsightScope.all => focus,
   };
@@ -267,8 +321,10 @@ DateTime shiftInsightFocus(
 WeightInsightMetrics _buildWeightMetrics(
   List<WeightRecord> records,
   WeightUnit unit,
-  InsightScope scope,
-) {
+  InsightScope scope, {
+  Pet? pet,
+  PetBreedConfig? breed,
+}) {
   if (records.isEmpty) {
     return WeightInsightMetrics(
       records: records,
@@ -279,6 +335,7 @@ WeightInsightMetrics _buildWeightMetrics(
       change: 0,
       trend: const [],
       unit: unit,
+      baseline: null,
     );
   }
   final weights = records.map((record) => record.weight).toList();
@@ -296,14 +353,20 @@ WeightInsightMetrics _buildWeightMetrics(
         : ascending.last.weight - ascending.first.weight,
     trend: _weightTrend(ascending, unit, scope),
     unit: unit,
+    baseline: _buildWeightBaseline(
+      currentWeight: records.first.weight,
+      pet: pet,
+      breed: breed,
+    ),
   );
 }
 
 ExpenseInsightMetrics _buildExpenseMetrics(
   List<ExpenseRecord> records,
   InsightPeriod period,
-  InsightScope scope,
-) {
+  InsightScope scope, {
+  PetBreedConfig? breed,
+}) {
   final total = records.fold<double>(0, (sum, record) => sum + record.amount);
   final days = _periodDays(period);
   final byCategory = <String, double>{};
@@ -327,15 +390,21 @@ ExpenseInsightMetrics _buildExpenseMetrics(
         ),
     ],
     trend: _sumTrend(
-        records, scope, (record) => record.date, (record) => record.amount),
+      records,
+      scope,
+      (record) => record.date,
+      (record) => record.amount,
+    ),
+    benchmark: _buildExpenseBenchmark(breed),
   );
 }
 
 EventInsightMetrics _buildEventMetrics(
   List<EventRecord> records,
   List<EventRecord> tasks,
-  InsightScope scope,
-) {
+  InsightScope scope, {
+  PetBreedConfig? breed,
+}) {
   final byType = <String, int>{};
   for (final record in records) {
     final label =
@@ -344,8 +413,10 @@ EventInsightMetrics _buildEventMetrics(
   }
   final ranking = byType.entries.toList()
     ..sort((a, b) => b.value.compareTo(a.value));
-  final totalCheckins =
-      tasks.fold<int>(0, (sum, task) => sum + task.totalCheckins);
+  final totalCheckins = tasks.fold<int>(
+    0,
+    (sum, task) => sum + task.totalCheckins,
+  );
   final missed = tasks.fold<int>(0, (sum, task) => sum + task.missedCount);
   final averageStreak = tasks.isEmpty
       ? 0
@@ -369,7 +440,69 @@ EventInsightMetrics _buildEventMetrics(
         ? 0
         : (totalCheckins / completionBase * 100).round(),
     trend: _sumTrend(records, scope, (record) => record.date, (_) => 1),
+    commonEventHits: _commonEventHits(records, breed),
   );
+}
+
+WeightBaseline? _buildWeightBaseline({
+  required double currentWeight,
+  required Pet? pet,
+  required PetBreedConfig? breed,
+}) {
+  if (breed == null) return null;
+  final stage = _ageStage(pet?.birthDate);
+  final range = breed.weightRanges[stage] ?? breed.adultWeightRange;
+  if (range == null || (range.min == 0 && range.max == 0)) return null;
+  final min = range.min.toDouble();
+  final max = range.max.toDouble();
+  final average = range.average.toDouble();
+  final deviation =
+      average == 0 ? 0 : ((currentWeight - average) / average) * 100;
+  return WeightBaseline(
+    stage: stage,
+    min: min,
+    max: max,
+    average: average,
+    inRange: currentWeight >= min && currentWeight <= max,
+    deviationPercent: deviation.toDouble(),
+  );
+}
+
+ExpenseBenchmark? _buildExpenseBenchmark(PetBreedConfig? breed) {
+  if (breed == null || breed.monthlyExpense.isEmpty) return null;
+  final min = (breed.monthlyExpense['min'] ?? 0).toDouble();
+  final max = (breed.monthlyExpense['max'] ?? 0).toDouble();
+  final average = (breed.monthlyExpense['average'] ?? 0).toDouble();
+  if (min == 0 && max == 0) return null;
+  return ExpenseBenchmark(min: min, max: max, average: average);
+}
+
+List<String> _commonEventHits(
+  List<EventRecord> records,
+  PetBreedConfig? breed,
+) {
+  if (breed == null || breed.commonEvents.isEmpty) return const [];
+  final common = breed.commonEvents.toSet();
+  final hits = <String>{};
+  for (final record in records) {
+    if (common.contains(record.recordType)) {
+      hits.add(
+        record.isCheckinRecord ? '打卡' : displayEventType(record.recordType),
+      );
+    }
+  }
+  return hits.toList(growable: false);
+}
+
+String _ageStage(String? birthDate) {
+  final birth = birthDate == null ? null : DateTime.tryParse(birthDate);
+  if (birth == null) return 'adult';
+  final now = DateTime.now();
+  final months = (now.year - birth.year) * 12 + now.month - birth.month;
+  if (months <= 3) return 'baby';
+  if (months <= 12) return 'juvenile';
+  if (months <= 84) return 'adult';
+  return 'senior';
 }
 
 List<InsightTrendPoint> _weightTrend(
@@ -385,11 +518,15 @@ List<InsightTrendPoint> _weightTrend(
     final existing = map[key] ?? (sum: 0.0, count: 0);
     map[key] = (
       sum: existing.sum + gramsToWeight(record.weight, unit),
-      count: existing.count + 1
+      count: existing.count + 1,
     );
   }
-  return _trendFromMap(map.map((key, value) =>
-      MapEntry(key, value.count == 0 ? 0 : value.sum / value.count)));
+  return _trendFromMap(
+    map.map(
+      (key, value) =>
+          MapEntry(key, value.count == 0 ? 0 : value.sum / value.count),
+    ),
+  );
 }
 
 List<InsightTrendPoint> _sumTrend<T>(

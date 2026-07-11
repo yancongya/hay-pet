@@ -5,6 +5,7 @@ import '../../models/pet.dart';
 import '../../providers/event_providers.dart';
 import '../../providers/expense_providers.dart';
 import '../../providers/pet_providers.dart';
+import '../../providers/pet_config_provider.dart';
 import '../../providers/weight_providers.dart';
 import '../../theme/tokens.dart';
 import '../../utils/insights_metrics.dart';
@@ -54,6 +55,7 @@ class _InsightsScreenState extends ConsumerState<InsightsPlaceholder> {
     final weightState = ref.watch(weightStateProvider);
     final expenseState = ref.watch(expenseStateProvider);
     final eventState = ref.watch(eventStateProvider);
+    final petConfig = ref.watch(petConfigProvider).config;
 
     if (pet == null) {
       return const AppEmpty(
@@ -68,6 +70,8 @@ class _InsightsScreenState extends ConsumerState<InsightsPlaceholder> {
       eventState: eventState,
       scope: _scope,
       focusDate: _focusDate,
+      pet: pet,
+      petConfig: petConfig,
     );
 
     return ListView(
@@ -86,22 +90,13 @@ class _InsightsScreenState extends ConsumerState<InsightsPlaceholder> {
         ),
         const SizedBox(height: HayPetSpacing.md),
         SectionCard(
-          child: _SummarySection(
-            type: _type,
-            metrics: metrics,
-          ),
+          child: _SummarySection(type: _type, metrics: metrics),
         ),
         SectionCard(
-          child: _TrendSection(
-            type: _type,
-            metrics: metrics,
-          ),
+          child: _TrendSection(type: _type, metrics: metrics),
         ),
         SectionCard(
-          child: _BreakdownSection(
-            type: _type,
-            metrics: metrics,
-          ),
+          child: _BreakdownSection(type: _type, metrics: metrics),
         ),
       ],
     );
@@ -227,8 +222,10 @@ class _InsightsControls extends StatelessWidget {
                 ConstrainedBox(
                   constraints: const BoxConstraints(minWidth: 86),
                   child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
                     decoration: BoxDecoration(
                       color: _insightPanelSurface(context),
                       borderRadius: BorderRadius.circular(10),
@@ -470,10 +467,7 @@ class _StepperButton extends StatelessWidget {
 }
 
 class _SummarySection extends StatelessWidget {
-  const _SummarySection({
-    required this.type,
-    required this.metrics,
-  });
+  const _SummarySection({required this.type, required this.metrics});
 
   final InsightType type;
   final InsightMetrics metrics;
@@ -498,10 +492,7 @@ class _SummarySection extends StatelessWidget {
 }
 
 class _TrendSection extends StatelessWidget {
-  const _TrendSection({
-    required this.type,
-    required this.metrics,
-  });
+  const _TrendSection({required this.type, required this.metrics});
 
   final InsightType type;
   final InsightMetrics metrics;
@@ -528,10 +519,7 @@ class _TrendSection extends StatelessWidget {
 }
 
 class _BreakdownSection extends StatelessWidget {
-  const _BreakdownSection({
-    required this.type,
-    required this.metrics,
-  });
+  const _BreakdownSection({required this.type, required this.metrics});
 
   final InsightType type;
   final InsightMetrics metrics;
@@ -572,15 +560,25 @@ class _WeightBreakdown extends StatelessWidget {
     final weight = metrics.weight;
     if (!weight.hasData) {
       return const AppEmpty(
-          icon: Icons.monitor_weight_outlined, title: '暂无体重分析');
+        icon: Icons.monitor_weight_outlined,
+        title: '暂无体重分析',
+      );
     }
     final change = weight.change;
+    final baseline = weight.baseline;
     final color = _colorForType(InsightType.weight);
-    final status = change == 0
+    final trendStatus = change == 0
         ? '本周期体重保持稳定'
         : change > 0
             ? '本周期体重上升 ${_formatWeightValue(change, weight.unit)}'
             : '本周期体重下降 ${_formatWeightValue(change.abs(), weight.unit)}';
+    final baselineStatus = baseline == null
+        ? null
+        : baseline.inRange
+            ? '符合品种基准 ${baseline.rangeText}，偏差 ${baseline.deviationPercent >= 0 ? '+' : ''}${baseline.deviationPercent.toStringAsFixed(1)}%。'
+            : '超出品种基准 ${baseline.rangeText}，建议结合食量、精神状态继续复核。';
+    final status =
+        baselineStatus == null ? trendStatus : '$trendStatus\n$baselineStatus';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -613,9 +611,9 @@ class _WeightBreakdown extends StatelessWidget {
               Expanded(
                 child: Text(
                   status,
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
                 ),
               ),
             ],
@@ -710,9 +708,9 @@ class _SectionHeader extends StatelessWidget {
             children: [
               Text(
                 title,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w900,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900),
               ),
               const SizedBox(height: 2),
               Text(
@@ -758,10 +756,14 @@ List<InsightMetric> _metricsForType(InsightType type, InsightMetrics metrics) {
           color: color,
         ),
         InsightMetric(
-          label: '平均',
-          value: metrics.weight.hasData
-              ? _formatWeightValue(metrics.weight.average, metrics.weight.unit)
-              : '--',
+          label: '基准',
+          value: metrics.weight.baseline?.rangeText ??
+              (metrics.weight.hasData
+                  ? _formatWeightValue(
+                      metrics.weight.average,
+                      metrics.weight.unit,
+                    )
+                  : '--'),
           icon: Icons.balance_outlined,
           color: color,
         ),
@@ -786,9 +788,12 @@ List<InsightMetric> _metricsForType(InsightType type, InsightMetrics metrics) {
           color: color,
         ),
         InsightMetric(
-          label: '分类',
-          value: '${metrics.expense.categoryRanking.length}',
-          icon: Icons.category_outlined,
+          label: '月均参考',
+          value: metrics.expense.benchmark?.rangeText ??
+              '${metrics.expense.categoryRanking.length}',
+          icon: metrics.expense.benchmark == null
+              ? Icons.category_outlined
+              : Icons.tune_outlined,
           color: color,
         ),
       ],
@@ -814,9 +819,13 @@ List<InsightMetric> _metricsForType(InsightType type, InsightMetrics metrics) {
           color: color,
         ),
         InsightMetric(
-          label: '活跃日',
-          value: '${metrics.activeDays}',
-          icon: Icons.calendar_month_outlined,
+          label: '常见项',
+          value: metrics.event.commonEventHits.isEmpty
+              ? '${metrics.activeDays}'
+              : '${metrics.event.commonEventHits.length}',
+          icon: metrics.event.commonEventHits.isEmpty
+              ? Icons.calendar_month_outlined
+              : Icons.verified_outlined,
           color: color,
         ),
       ],

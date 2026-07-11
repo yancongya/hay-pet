@@ -108,8 +108,12 @@ String displayEventType(String? type) {
   if (value == null || value.isEmpty) return '未填写';
   return switch (value) {
     'vaccination' => '疫苗',
+    'vaccine' => '疫苗',
     'checkup' => '体检',
     'deworming' => '驱虫',
+    'bathing' => '洗澡',
+    'training' => '训练',
+    'grooming' => '美容',
     'illness' => '生病',
     'surgery' => '手术',
     'checkin' => '打卡',

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers/event_providers.dart';
 import '../../providers/expense_providers.dart';
+import '../../providers/pet_config_provider.dart';
 import '../../providers/pet_providers.dart';
 import '../../providers/record_form_provider.dart';
 import '../../providers/weight_providers.dart';
@@ -38,9 +39,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   void _showComingSoon(String text) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(text)),
-    );
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
   Future<void> _openPetPicker() async {
@@ -62,10 +61,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           shrinkWrap: true,
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
-            Text(
-              l10n.petSelect,
-              style: HayPetTextStyles.title(context),
-            ),
+            Text(l10n.petSelect, style: HayPetTextStyles.title(context)),
             const SizedBox(height: HayPetSpacing.md),
             for (final pet in pets) ...[
               PetPickerTile(
@@ -118,6 +114,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final weightState = ref.read(weightStateProvider);
     final expenseState = ref.read(expenseStateProvider);
     final eventState = ref.read(eventStateProvider);
+    final petConfig = ref.read(petConfigProvider).config;
     final year = await _pickReportYear(
       weightYears: weightState.records.map((record) => record.date),
       expenseYears: expenseState.records.map((record) => record.date),
@@ -131,6 +128,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       eventState: eventState,
       scope: InsightScope.year,
       focusDate: DateTime(year, 1, 1),
+      pet: pet,
+      petConfig: petConfig,
     );
     if (!mounted) return;
     await AnnualReportStoryScreen.show(
@@ -173,10 +172,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  '生成年度报告',
-                  style: HayPetTextStyles.title(context),
-                ),
+                Text('生成年度报告', style: HayPetTextStyles.title(context)),
                 const SizedBox(height: 6),
                 Text(
                   '选择年份后，会按该年度的体重、花费、事件和相册记录生成报告。',
@@ -215,11 +211,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         onCreatePet: () => _showComingSoon(l10n.petCreateHint),
         onViewDetails: () => _setIndex(1),
         onViewProfile: () {
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => const PetProfileScreen(),
-            ),
-          );
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (_) => const PetProfileScreen()));
         },
       ),
       DetailsScreen(onAddWeight: _openWeightComposer),
@@ -240,23 +234,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               onPetTap: _openPetPicker,
               onReportTap: _openAnnualReport,
               onAiTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const AIChatScreen()),
-                );
+                Navigator.of(
+                  context,
+                ).push(MaterialPageRoute(builder: (_) => const AIChatScreen()));
               },
               onSettingsTap: () {
                 Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const SettingsScreen(),
-                  ),
+                  MaterialPageRoute(builder: (_) => const SettingsScreen()),
                 );
               },
             ),
             Expanded(
-              child: IndexedStack(
-                index: _currentIndex,
-                children: pages,
-              ),
+              child: IndexedStack(index: _currentIndex, children: pages),
             ),
           ],
         ),
@@ -322,10 +311,7 @@ class _ReportYearTile extends StatelessWidget {
                   ),
                 ),
               const SizedBox(width: 8),
-              Icon(
-                Icons.chevron_right,
-                color: HayPetText.secondary(context),
-              ),
+              Icon(Icons.chevron_right, color: HayPetText.secondary(context)),
             ],
           ),
         ),
