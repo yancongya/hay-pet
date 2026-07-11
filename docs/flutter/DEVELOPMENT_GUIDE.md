@@ -29,6 +29,7 @@ This guide exists to stop ad-hoc Flutter rewrites. Every non-trivial Flutter fea
    - Run `git diff --check`.
    - Run a focused `flutter analyze` command for the changed area.
    - Restart the 5190 preview for visual changes.
+   - Verify feature behavior with a real backend account unless the change is purely visual.
 
 ## Migration Contract Minimum
 
@@ -39,6 +40,7 @@ Each feature contract must contain:
 - BeeCount Flutter reference paths.
 - Hay!Pet Flutter files to touch.
 - Data source mode behavior: visitor, demo, real.
+- Real account acceptance flow and seed/reset requirements.
 - Provider/repository/API contracts.
 - UI hierarchy and interaction order.
 - Localization checklist.
@@ -58,16 +60,16 @@ Record creation/editing has already caused repeated rework. Keep these constrain
 
 ## Preview
 
-Daily Flutter web preview:
-
-```powershell
-scripts/flutter-dev.ps1 -Port 5190 -Mode web-server -Restart
-```
-
-Real data check:
+Real account Flutter web preview:
 
 ```powershell
 scripts/flutter-dev.ps1 -Port 5190 -Mode web-server -Restart -RealData
+```
+
+Visual-only mock preview:
+
+```powershell
+scripts/flutter-dev.ps1 -Port 5190 -Mode web-server -Restart
 ```
 
 ## Data Modes
@@ -75,6 +77,19 @@ scripts/flutter-dev.ps1 -Port 5190 -Mode web-server -Restart -RealData
 Read `docs/flutter/DATA_CONTRACT.md` before changing repositories, tab data, empty states, or mock/demo behavior.
 
 - Visual checks use demo mode by default.
+- Feature implementation checks use real account mode by default.
 - Real visitor/login checks use `-RealData`.
 - Mixed timelines must flow through `unifiedRecordsProvider`.
 - API repositories must receive the active `sessionProvider.token`.
+
+## Real Account Development Rules
+
+- Do not mark a feature complete from `demo-token`, mock stores, or generated screenshot data.
+- A personal local, shared scenario, or run-scoped CI account is valid when it is authenticated and persisted by the target FastAPI backend.
+- Do not require every developer or automated run to mutate one global `dev@haypet.local` account.
+- Use one backend instance for Web and Flutter during feature acceptance.
+- For cross-client claims, verify both clients report the same authenticated user ID; matching email conventions alone are insufficient.
+- Seed or create the data needed for the scenario in the backend account first.
+- Verify the same record appears through both Web and Flutter when the feature is cross-platform.
+- For config, devices, members, sync, media, import/export, backup, AI, and reports, mock data is only allowed as fallback UI.
+- If a page still imports mock data for real mode fallback, document it as technical debt before building on top of it.

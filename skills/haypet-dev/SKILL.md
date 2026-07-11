@@ -5,6 +5,16 @@ description: Hay!Pet 2.0 全栈开发技能。当用户要开发 Hay!Pet 功能�
 
 # Hay!Pet 2.0 开发技能
 
+## Routing Note
+
+This is a repo/full-stack orientation skill. For active development policy, real-account verification, skill routing, and mock/demo boundaries, `docs/development-standards.md` is the source of truth. Do not duplicate those rules here.
+
+When selecting test identity, do not equate real-account verification with one
+global shared user. Prefer a personal account for local work, resettable
+scenario accounts for shared acceptance, and unique accounts/databases for CI.
+Require the same backend and user ID only for cross-client interoperability
+claims. Never commit passwords, JWTs, or local environment files.
+
 ## 项目是什么
 
 Hay!Pet 是一个**自托管的宠物成长记录与智能分析平台**。单仓双端架构:Python 后端 + Vue 3 前端,一个 Docker 容器跑起来。

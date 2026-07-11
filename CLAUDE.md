@@ -2,6 +2,8 @@
 
 本文件给 Claude Code 和其他 AI 助手一个快速定位,告诉你**改什么在哪里改**、**绕不过去的契约**。
 
+> 当前开发规范以 `docs/development-standards.md` 为准；skills 路由看 `skills/README.md`。旧的 demo/mock-first 工作方式不再作为功能验收路径。
+
 ## 项目概述
 
 Hay!Pet 是一个自托管的宠物成长记录与智能分析平台。单仓双端架构:

@@ -1,5 +1,30 @@
 # AGENTS.md — Hay!Pet 2.0
 
+> Current source of truth: `docs/development-standards.md` for development workflow and `skills/README.md` for skill routing. Use real backend accounts for feature verification; demo/mock is visual fallback only.
+
+## Agent Skill Loading
+
+Use the smallest skill set that covers the task. Do not load every Hay!Pet skill by default.
+
+Default entry:
+
+- Use local `haypet-development` as the Codex entry/router skill for Hay!Pet work.
+- Then add only the focused repo skill needed for the task.
+
+Focused skills:
+
+| Task | Skill |
+| --- | --- |
+| General backend/Web feature or repo orientation | `skills/haypet-dev/SKILL.md` |
+| Flutter screens, providers, repositories, Drift, MD3 | `skills/haypet-flutter/SKILL.md` |
+| BeeCount UI/behavior/sync reference | `skills/beecount-align/SKILL.md` |
+| Config center, taxonomy, category/tag/icon/color/sort | `skills/haypet-config-taxonomy/SKILL.md` |
+| Web visual styling, animation, design tokens | `skills/haypet-design/SKILL.md` |
+| Web mobile responsive/touch layout | `skills/haypet-mobile/SKILL.md` |
+| Final record-flow or regression verification | `skills/haypet-check/SKILL.md` |
+
+If a skill conflicts with `docs/development-standards.md`, the docs win and the skill should be updated.
+
 ## Project Overview
 
 Hay!Pet 2.0 is a self-hosted pet growth tracking and intelligent analysis platform.

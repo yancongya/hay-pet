@@ -1,4 +1,18 @@
+---
+name: haypet-flutter
+description: Hay!Pet Flutter implementation skill. Use only for Flutter screens, Riverpod providers, repositories, Drift schema/cache, MD3 mobile UI, Flutter Web preview, or BeeCount Flutter alignment. Pair with haypet-development and read docs/flutter/DATA_CONTRACT.md before changing data modes or mock/demo behavior.
+---
+
 # Hay!Pet Flutter Mobile Development Skill
+
+## Routing Note
+
+This is a focused Flutter implementation skill. For global development rules, real-account verification, and cross-client workflow, use `docs/development-standards.md` and `docs/flutter/DATA_CONTRACT.md` as the source of truth.
+
+A real Flutter session may use a personal local, shared scenario, or ephemeral
+automation account. For Web/Flutter sync acceptance, both clients must target
+the same backend and authenticated user ID; otherwise they are independent
+real sessions, not a cross-client proof.
 
 ## Overview
 

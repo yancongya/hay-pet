@@ -1,0 +1,204 @@
+# Hay!Pet Development Standards
+
+This document defines how Web, Flutter, and FastAPI work should be developed and accepted.
+
+Codex agents should use the local `haypet-development` skill for Hay!Pet work. The skill mirrors this document at the execution-guidance layer so future coding tasks do not fall back to demo/mock-first habits.
+
+Skills should be loaded as a router plus focused add-ons, not as a full stack of overlapping instructions. See `skills/README.md`.
+
+## Default Data Path
+
+Use real backend account data as the default path for development and verification.
+
+The real path is:
+
+1. FastAPI backend stores the data.
+2. Web reads and writes through the API.
+3. Flutter reads and writes through the API plus Drift cache/sync.
+4. Verification checks the same account from Web and Flutter.
+
+Mock/demo data is not an implementation acceptance path.
+
+## Skill Loading
+
+Use the smallest skill set that covers the task:
+
+| Need | Skill |
+| --- | --- |
+| Entry/routing for Codex | local `haypet-development` |
+| Repo/full-stack orientation | `skills/haypet-dev/SKILL.md` |
+| Flutter implementation | `skills/haypet-flutter/SKILL.md` |
+| BeeCount structure/reference | `skills/beecount-align/SKILL.md` |
+| Config/taxonomy/tag/category sync | `skills/haypet-config-taxonomy/SKILL.md` |
+| Web visual style | `skills/haypet-design/SKILL.md` |
+| Web mobile responsiveness | `skills/haypet-mobile/SKILL.md` |
+| Regression checklist | `skills/haypet-check/SKILL.md` |
+
+Do not load every Hay!Pet skill by default. The intent is to reduce repeated instruction text and keep the active guidance specific.
+
+## Account Modes
+
+| Mode | Purpose | Can prove feature completion? |
+| --- | --- | --- |
+| Real account | Main development and acceptance path | Yes |
+| Guest account | Fixed backend account with resettable sample data | Yes, for guest-scoped features |
+| Visitor | Not logged in, local/empty fallback | No |
+| Demo/mock | Visual preview only | No |
+
+Guest mode should be implemented as a real backend account, not `demo-token`.
+
+## What Counts as a Real Account
+
+A real account is any user that is authenticated and persisted by the target
+FastAPI backend. It must exercise the real JWT, authorization, ownership, API,
+database, audit, and sync paths. It does not have to be one repository-wide
+shared username.
+
+The following all count as real accounts:
+
+| Account class | Example | Intended scope |
+| --- | --- | --- |
+| Personal local | `dev+<developer>@haypet.local` | Daily work against that developer's local database |
+| Shared scenario | `sync@dev.haypet.local`, `guest@haypet.local` | Repeatable cross-client or guest acceptance in an isolated development environment |
+| Ephemeral automation | `sync_<run-id>@haypet.local` | CI and disposable automated tests |
+| Administrative | bootstrap admin or `admin@haypet.local` | Admin-only contracts and maintenance |
+
+`demo-token`, `dev-mock-*`, in-memory mock users, and screenshot-only data are
+not real accounts.
+
+## Environment and Account Isolation
+
+- Local development should use a local backend/database and a personal real
+  account. Pulling repository updates must not replace local credentials or
+  personal database state.
+- Shared development environments should use named, resettable scenario
+  accounts. Seed/reset behavior belongs in versioned scripts; credentials and
+  database contents do not belong in Git.
+- CI must create unique accounts and disposable databases per run. CI must not
+  mutate a shared development account.
+- Commit only `.env.example`-style templates. Keep `.env.local`, passwords,
+  tokens, and environment-specific endpoints out of Git.
+- Prefer idempotent API seed/bootstrap scripts so repeated setup does not create
+  duplicate pets or records.
+
+Using one account everywhere is not a goal. Using the same account on both
+clients is required only when the acceptance case claims Web/Flutter data
+interoperability or cross-device synchronization.
+
+## Feature Workflow
+
+Before implementing a non-trivial feature:
+
+1. Identify Web source files, backend API/model files, Flutter target files, and BeeCount references.
+2. Write or update a feature contract under `docs/flutter/features/` or an equivalent docs path.
+3. Define real account test data requirements.
+4. Create or update real backend test data before judging UI behavior.
+5. Implement backend API/model changes first when the feature crosses clients.
+6. Wire Web and Flutter to the same backend contract.
+7. Verify with the same real account across Web and Flutter.
+8. Keep mock/demo paths as visual fallback only.
+
+## Real Account Test Data
+
+Codex may create, modify, and reset development data in a real backend account when that is needed to verify a feature.
+
+Account selection by environment:
+
+| Account | Purpose |
+| --- | --- |
+| `dev+<developer>@haypet.local` | Preferred personal local development account |
+| `dev@haypet.local` | Optional single-machine default or manually shared acceptance account |
+| `sync@dev.haypet.local` | Resettable shared cross-client synchronization scenario |
+| `guest@haypet.local` | Resettable guest/sample account |
+| Unique run-scoped account | Automated tests and CI |
+| `admin@haypet.local` or bootstrap admin | Admin-only config, member, backup, and maintenance checks |
+
+When exact credentials are not already configured, create them through the local backend auth API or project seed scripts. Keep credentials local to the development environment and do not commit secrets.
+
+Real test data may include:
+
+- pets and pet profiles
+- weights, expenses, events, check-in tasks
+- photos, videos, audio lessons, and media metadata
+- pet config/category/tag changes
+- devices, members, sync cursors, backup targets
+- report/yearly data enough to exercise visuals
+
+Prefer API insertion over direct DB edits because it exercises validation, auth, ownership, audit logs, and sync side effects. Use direct DB edits only for focused migrations, corruption repair, or explicit maintenance tests.
+
+## Cross-Client Runtime
+
+For cross-client work, run Web and Flutter against the same backend and log into the same account.
+
+Do not infer that two clients share an account merely because both use a
+development username convention. Confirm the backend origin and authenticated
+user ID on both clients. Tokens remain client-local and should not be copied
+into the repository.
+
+Recommended local layout:
+
+| Surface | Default |
+| --- | --- |
+| Backend | FastAPI local server |
+| Web | Vite dev server, commonly `http://127.0.0.1:5177` |
+| Flutter Web preview | `http://localhost:5190` with `-RealData` |
+
+Acceptance flow:
+
+1. Start or verify the backend.
+2. Seed or create the real-account scenario data.
+3. Start Web and log into the target account.
+4. Start Flutter with real data mode and log into the same account.
+5. Perform the action on one client.
+6. Refresh, sync, or wait for realtime update on the other client.
+7. Confirm backend state and UI state match.
+
+For sync work, use two logical devices:
+
+- Web as device A.
+- Flutter as device B.
+- Confirm push/pull/realtime behavior and that self-originated changes are not duplicated.
+
+## Verification Levels
+
+Minimum checks by change type:
+
+| Change type | Required checks |
+| --- | --- |
+| Backend API/data contract | `pytest` contract test, auth/permission case, real account smoke when needed |
+| Web UI/API integration | `npm run typecheck`, browser smoke against real backend data |
+| Flutter feature | `dart format`, focused `flutter analyze`, Flutter preview or device smoke against real backend data |
+| Cross-device/sync | backend sync contract test plus two-client Web/Flutter or Flutter/Flutter manual smoke |
+| Media/import/export/backup | binary/file-path behavior, metadata persistence, account scoping |
+
+`git diff --check` is required before every commit.
+
+## Mock Data Rules
+
+- Screens must not create private mock timelines or private seeded stores.
+- Mock imports are allowed only behind explicit demo/visual mode.
+- Any fallback from API to mock data must be visible in the UI state or documented as technical debt.
+- New features must not add business behavior that only exists in mock mode.
+
+## BeeCount Alignment
+
+Use BeeCount as a structural reference, not a direct business-copy source.
+
+For sync-related work, follow BeeCount's proven principles:
+
+- Stable sync IDs for cross-device entities.
+- Local pending-change queue.
+- Backend append-only change stream.
+- Cursor-based pull.
+- Idempotent apply/upsert.
+- Merge contract tests for partial updates.
+- Structured logs around sync decisions and failures.
+
+Hay!Pet does not need to copy BeeCount's ledger/account model, but it should copy the discipline around sync contracts and tests.
+
+## Commit Discipline
+
+- Keep commits scoped to the current feature or fix.
+- Do not include `.omo/` run artifacts unless the user explicitly asks.
+- Update feature docs/GSD notes with the behavior and verification commands.
+- Do not commit generated or unrelated local files unless they are required build outputs.
