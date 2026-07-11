@@ -289,10 +289,22 @@ Flutter 首批完成：
 - 新增图标必须同时检查 Web lucide 名称和 Flutter icon resolver。
 
 后续执行建议：
-1. 先扩展后端默认配置和 schema，补 `record_categories` contract test。
-2. Web 新增 `taxonomyLookup` 和配置中心子面板。
-3. 替换记录入口、明细筛选、相册标签、洞察/报告中的分类硬编码。
-4. Flutter 扩展 `PetConfig` model/default config/resolver，并替换记录入口、相册、洞察/报告展示。
+1. ✅ 先扩展后端默认配置和 schema，补 `record_categories` contract test。
+2. ✅ Web 新增 `taxonomyLookup` 和配置中心子面板。
+3. 🔄 替换记录入口、明细筛选、相册标签、洞察/报告中的分类硬编码。
+4. 🔄 Flutter 扩展 `PetConfig` model/default config/resolver，并替换记录入口、相册、洞察/报告展示。
+
+当前实现状态：
+- 后端 `/api/v1/pet-config` 默认配置已包含 `record_categories.expense/event/photo_tags`，保存校验覆盖 id/label/icon/color/sort/enabled/aliases/system/fixed，固定相册标签不可禁用。
+- Web `PetConfig` 类型与 `taxonomyLookup` resolver 已支持配置优先、alias 迁移、禁用过滤、fallback。
+- Web 配置中心新增“记录分类”子面板，可管理花费分类、事件类型、相册标签的 id、名称、图标、颜色、排序、启用和别名；固定相册标签受保护。
+- Web 明细页、洞察页、独立报告页的分类/事件显示已切到配置中心 resolver，旧 mock 常量只作为 resolver fallback。
+- Flutter `PetConfig` 已加入只读 `recordCategories`、taxonomy 排序、alias 查找和 label resolver；默认配置补齐花费/事件/相册标签。
+
+剩余缺口：
+- 记录新增/编辑页的分类选择、相册筛选/标签管理、固定来源 tag 写入仍需逐个替换为 taxonomy resolver。
+- Flutter 记录入口、相册、洞察/报告展示需要继续接入 taxonomy resolver；当前模型已能读取，但 UI 替换未完全完成。
+- 后续需要补 Web 保存配置 -> 后端版本递增 -> Flutter 真实账号拉取 taxonomy 的端到端 smoke。
 
 当前 Flutter 复刻完成状态：
 

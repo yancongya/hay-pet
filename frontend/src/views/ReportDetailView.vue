@@ -23,7 +23,6 @@ import { useWeightStore } from '@/stores/weight'
 import { useExpensesStore } from '@/stores/expenses'
 import { useEventsStore } from '@/stores/events'
 import { usePetStore } from '@/stores/pet'
-import { EXPENSE_CATEGORIES } from '@/mock/data'
 import { usePetConfig } from '@/composables/usePetConfig'
 import { getAgeStage, getCommonEvents, getMonthlyExpenseRange, isWeightInBreedRange } from '@/utils/breedLookup'
 
@@ -35,7 +34,7 @@ const petStore = usePetStore()
 const weightStore = useWeightStore()
 const expensesStore = useExpensesStore()
 const eventsStore = useEventsStore()
-const { loadPetConfig } = usePetConfig()
+const { loadPetConfig, getExpenseCategoryLabel, getEventTypeLabel } = usePetConfig()
 const posterRef = ref<HTMLElement | null>(null)
 
 onMounted(() => {
@@ -175,7 +174,7 @@ const topExpenseCategories = computed(() => {
   return [...map.entries()]
     .map(([category, amount]) => ({
       category,
-      label: EXPENSE_CATEGORIES.find((item) => item.value === category)?.label || category,
+      label: getExpenseCategoryLabel(category),
       amount,
       ratio: totalExpense.value ? Math.round((amount / totalExpense.value) * 100) : 0,
     }))
@@ -194,7 +193,7 @@ const commonEventHits = computed(() => {
   if (!common.size) return []
   return eventRecords.value
     .filter((record) => common.has(record.record_type))
-    .map((record) => eventsStore.getTypeLabel(record.record_type))
+    .map((record) => getEventTypeLabel(record.record_type))
 })
 const eventBaselineNote = computed(() => {
   const uniqueHits = [...new Set(commonEventHits.value)]

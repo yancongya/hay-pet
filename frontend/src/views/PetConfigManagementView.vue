@@ -11,6 +11,7 @@ import {
   Plus,
   RefreshCw,
   Save,
+  Tags,
   Trash2,
   Upload,
 } from 'lucide-vue-next'
@@ -19,7 +20,8 @@ import { useAuthStore } from '@/stores/auth'
 import { petConfigApi, type PetConfig } from '@/api/petConfig'
 import { isDemoMode } from '@/api/client'
 
-type ConfigTab = 'types' | 'breeds' | 'avatars' | 'json'
+type ConfigTab = 'types' | 'breeds' | 'taxonomy' | 'avatars' | 'json'
+type RecordCategoryGroup = 'expense' | 'event' | 'photo_tags'
 
 const authStore = useAuthStore()
 const loading = ref(false)
@@ -33,6 +35,7 @@ const isReadonly = computed(() => isDemoMode() || !authStore.isAdmin)
 const petTypes = computed(() => config.value?.types || [])
 const breeds = computed(() => config.value?.breeds || [])
 const avatars = computed(() => config.value?.avatar_presets || [])
+const recordCategories = computed(() => config.value?.record_categories || { expense: [], event: [], photo_tags: [] })
 const enabledTypes = computed(() => petTypes.value.filter(item => item.enabled !== false))
 const enabledBreeds = computed(() => breeds.value.filter(item => item.enabled !== false))
 const weightUnit = computed(() => config.value?.units?.weight || 'g')
@@ -41,8 +44,15 @@ const currencyUnit = computed(() => config.value?.units?.currency || 'CNY')
 const tabs: Array<{ key: ConfigTab; label: string; icon: any }> = [
   { key: 'types', label: '宠物类型', icon: Bird },
   { key: 'breeds', label: '品种基准', icon: Gauge },
+  { key: 'taxonomy', label: '记录分类', icon: Tags },
   { key: 'avatars', label: '默认头像', icon: Palette },
   { key: 'json', label: '高级 JSON', icon: Braces },
+]
+
+const taxonomyGroups: Array<{ key: RecordCategoryGroup; label: string; description: string }> = [
+  { key: 'expense', label: '花费分类', description: '用于记录花费、明细筛选和花费报告聚合。' },
+  { key: 'event', label: '事件类型', description: '用于打卡事件、系统日志和事件报告聚合。' },
+  { key: 'photo_tags', label: '相册标签', description: '固定来源标签用于识别体重、花费、事件记录上传的媒体。' },
 ]
 
 function pretty(value: unknown) {
@@ -54,6 +64,23 @@ function validateConfig(raw: unknown): PetConfig {
   const data = raw as PetConfig
   for (const key of ['types', 'breeds', 'colors', 'avatar_presets'] as const) {
     if (!Array.isArray(data[key])) throw new Error(`${key} 必须是数组`)
+  }
+  if (data.record_categories) {
+    for (const group of ['expense', 'event', 'photo_tags'] as const) {
+      if (!Array.isArray(data.record_categories[group])) throw new Error(`record_categories.${group} 必须是数组`)
+      const ids = data.record_categories[group].map(item => item.id).filter(Boolean)
+      if (new Set(ids).size !== ids.length) throw new Error(`${group} 分类 id 不能重复`)
+      data.record_categories[group].forEach(item => {
+        if (!item.id || !item.label) throw new Error(`${group} 分类必须填写 id 和名称`)
+        if (!/^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$/.test(String(item.color || ''))) {
+          throw new Error(`${item.label || item.id} 的颜色必须是 #RGB 或 #RRGGBB`)
+        }
+        if (!Number.isFinite(Number(item.sort))) throw new Error(`${item.label || item.id} 的排序必须是数字`)
+        if (group === 'photo_tags' && item.fixed && item.enabled === false) {
+          throw new Error(`固定相册标签 ${item.label || item.id} 不可禁用`)
+        }
+      })
+    }
   }
 
   const typeIds = data.types.map(item => item.id).filter(Boolean)
@@ -81,6 +108,67 @@ function patchListItem(listKey: 'types' | 'breeds' | 'avatar_presets', index: nu
   const list = [...config.value[listKey]]
   list[index] = { ...list[index], ...patch }
   setDraft({ ...config.value, [listKey]: list })
+}
+
+function ensureRecordCategories(configValue: PetConfig): NonNullable<PetConfig['record_categories']> {
+  return {
+    expense: [...(configValue.record_categories?.expense || [])],
+    event: [...(configValue.record_categories?.event || [])],
+    photo_tags: [...(configValue.record_categories?.photo_tags || [])],
+  }
+}
+
+function patchTaxonomyItem(group: RecordCategoryGroup, index: number, patch: Record<string, any>) {
+  if (!config.value) return
+  const nextGroups = ensureRecordCategories(config.value)
+  const list = [...nextGroups[group]]
+  list[index] = { ...list[index], ...patch }
+  nextGroups[group] = list
+  setDraft({ ...config.value, record_categories: nextGroups })
+}
+
+function patchTaxonomyAliases(group: RecordCategoryGroup, index: number, value: string) {
+  patchTaxonomyItem(group, index, {
+    aliases: value.split(',').map(item => item.trim()).filter(Boolean),
+  })
+}
+
+function addTaxonomyItem(group: RecordCategoryGroup) {
+  if (!config.value || isReadonly.value) return
+  const nextGroups = ensureRecordCategories(config.value)
+  const index = nextGroups[group].length + 1
+  const defaultLabels: Record<RecordCategoryGroup, string> = {
+    expense: '花费分类',
+    event: '事件类型',
+    photo_tags: '相册标签',
+  }
+  nextGroups[group] = [
+    ...nextGroups[group],
+    {
+      id: `custom_${group}_${index}`,
+      label: `${defaultLabels[group]} ${index}`,
+      icon: 'Tag',
+      color: '#64748b',
+      sort: index * 10,
+      enabled: true,
+      aliases: [],
+      ...(group === 'event' ? { system: false } : {}),
+      ...(group === 'photo_tags' ? { fixed: false } : {}),
+    },
+  ]
+  setDraft({ ...config.value, record_categories: nextGroups })
+}
+
+function removeTaxonomyItem(group: RecordCategoryGroup, index: number) {
+  if (!config.value || isReadonly.value) return
+  const item = recordCategories.value[group]?.[index]
+  if (group === 'photo_tags' && item?.fixed) {
+    message.warning('固定相册标签不能删除')
+    return
+  }
+  const nextGroups = ensureRecordCategories(config.value)
+  nextGroups[group] = nextGroups[group].filter((_, itemIndex) => itemIndex !== index)
+  setDraft({ ...config.value, record_categories: nextGroups })
 }
 
 function removeListItem(listKey: 'types' | 'breeds' | 'avatar_presets', index: number) {
@@ -304,6 +392,11 @@ onMounted(loadConfig)
         <strong>{{ avatars.length }}</strong>
         <small>头像名和文件路径</small>
       </article>
+      <article class="summary-card">
+        <span>记录分类</span>
+        <strong>{{ (recordCategories.expense?.length || 0) + (recordCategories.event?.length || 0) + (recordCategories.photo_tags?.length || 0) }}</strong>
+        <small>花费、事件、相册标签统一配置</small>
+      </article>
     </section>
 
     <nav class="config-tabs">
@@ -421,6 +514,70 @@ onMounted(loadConfig)
       </div>
     </section>
 
+    <section v-else-if="activeTab === 'taxonomy'" class="panel-shell">
+      <div class="panel-header">
+        <div>
+          <h2>记录分类与标签</h2>
+          <p>Web 在这里统一管理分类、图标、颜色、排序和别名；Flutter 只读取这份配置。</p>
+        </div>
+      </div>
+
+      <div class="taxonomy-board">
+        <article v-for="group in taxonomyGroups" :key="group.key" class="taxonomy-group">
+          <div class="taxonomy-group-head">
+            <div>
+              <h3>{{ group.label }}</h3>
+              <p>{{ group.description }}</p>
+            </div>
+            <button class="btn-action" :disabled="isReadonly" @click="addTaxonomyItem(group.key)">
+              <Plus :size="14" />
+              新增
+            </button>
+          </div>
+
+          <div class="taxonomy-table">
+            <div class="taxonomy-head taxonomy-grid">
+              <span>ID</span>
+              <span>名称</span>
+              <span>图标</span>
+              <span>颜色</span>
+              <span>排序</span>
+              <span>别名</span>
+              <span>启用</span>
+              <span></span>
+            </div>
+            <div
+              v-for="(item, index) in recordCategories[group.key] || []"
+              :key="`${group.key}-${item.id}-${index}`"
+              class="taxonomy-row taxonomy-grid"
+            >
+              <input :value="item.id" :disabled="isReadonly || item.fixed" @input="patchTaxonomyItem(group.key, index, { id: ($event.target as HTMLInputElement).value })">
+              <input :value="item.label" :disabled="isReadonly" @input="patchTaxonomyItem(group.key, index, { label: ($event.target as HTMLInputElement).value })">
+              <input :value="item.icon" :disabled="isReadonly" @input="patchTaxonomyItem(group.key, index, { icon: ($event.target as HTMLInputElement).value })">
+              <label class="color-cell">
+                <input type="color" :value="item.color || '#64748b'" :disabled="isReadonly" @input="patchTaxonomyItem(group.key, index, { color: ($event.target as HTMLInputElement).value })">
+                <input :value="item.color" :disabled="isReadonly" @input="patchTaxonomyItem(group.key, index, { color: ($event.target as HTMLInputElement).value })">
+              </label>
+              <input type="number" :value="item.sort || 0" :disabled="isReadonly" @input="patchTaxonomyItem(group.key, index, { sort: Number(($event.target as HTMLInputElement).value) || 0 })">
+              <input :value="(item.aliases || []).join(', ')" :disabled="isReadonly" placeholder="旧 id，逗号分隔" @input="patchTaxonomyAliases(group.key, index, ($event.target as HTMLInputElement).value)">
+              <label class="switch-line">
+                <input
+                  type="checkbox"
+                  :checked="item.enabled !== false"
+                  :disabled="isReadonly || (group.key === 'photo_tags' && item.fixed)"
+                  @change="patchTaxonomyItem(group.key, index, { enabled: ($event.target as HTMLInputElement).checked })"
+                >
+                <span>{{ item.enabled === false ? '关闭' : '启用' }}</span>
+              </label>
+              <button class="icon-action danger" :disabled="isReadonly || (group.key === 'photo_tags' && item.fixed)" @click="removeTaxonomyItem(group.key, index)">
+                <Trash2 :size="14" />
+              </button>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
     <section v-else class="panel-shell">
       <div class="panel-header">
         <div>
@@ -488,7 +645,7 @@ onMounted(loadConfig)
 
 .summary-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 12px;
 }
 
@@ -513,7 +670,7 @@ onMounted(loadConfig)
 
 .config-tabs {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 10px;
 }
 
@@ -559,7 +716,8 @@ onMounted(loadConfig)
 
 .table-list,
 .breed-list,
-.avatar-list {
+.avatar-list,
+.taxonomy-board {
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -580,11 +738,69 @@ onMounted(loadConfig)
 
 .table-row,
 .breed-card,
-.avatar-row {
+.avatar-row,
+.taxonomy-group {
   border: 1.5px solid var(--color-border);
   border-radius: var(--sketch-radius-sm);
   background: var(--color-bg);
   padding: 10px;
+}
+
+.taxonomy-group-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 10px;
+}
+
+.taxonomy-group-head h3 {
+  color: var(--color-text);
+  margin: 0 0 4px;
+}
+
+.taxonomy-group-head p {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  margin: 0;
+}
+
+.taxonomy-table {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-x: auto;
+}
+
+.taxonomy-grid {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) minmax(110px, 1fr) minmax(110px, 1fr) minmax(150px, 1.2fr) 84px minmax(150px, 1.2fr) 92px 36px;
+  gap: 8px;
+  align-items: center;
+  min-width: 980px;
+}
+
+.taxonomy-head {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  padding: 0 8px;
+}
+
+.taxonomy-row {
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--sketch-radius-sm);
+  background: var(--color-bg-elevated);
+  padding: 8px;
+}
+
+.color-cell {
+  display: grid;
+  grid-template-columns: 38px 1fr;
+  gap: 6px;
+}
+
+.color-cell input[type="color"] {
+  padding: 3px;
 }
 
 input,

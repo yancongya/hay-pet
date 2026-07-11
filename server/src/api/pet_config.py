@@ -59,6 +59,55 @@ def _validate_config(config: dict[str, Any]) -> None:
             detail=f"breeds 引用了不存在的 type: {', '.join(invalid_breeds)}",
         )
 
+    record_categories = config.get("record_categories")
+    if record_categories is None:
+        config["record_categories"] = {}
+        record_categories = config["record_categories"]
+    if not isinstance(record_categories, dict):
+        raise HTTPException(status_code=400, detail="record_categories 必须是对象")
+    for group in ("expense", "event", "photo_tags"):
+        items = record_categories.get(group)
+        if items is None:
+            record_categories[group] = []
+            items = record_categories[group]
+        if not isinstance(items, list):
+            raise HTTPException(status_code=400, detail=f"record_categories.{group} 必须是数组")
+        _validate_taxonomy_items(group, items)
+
+
+def _validate_taxonomy_items(group: str, items: list[dict[str, Any]]) -> None:
+    ids: list[str] = []
+    aliases: list[str] = []
+    for item in items:
+        if not isinstance(item, dict):
+            raise HTTPException(status_code=400, detail=f"{group} 分类项必须是对象")
+        item_id = str(item.get("id") or "").strip()
+        if not item_id:
+            raise HTTPException(status_code=400, detail=f"{group} 分类项需要有效 id")
+        ids.append(item_id)
+        if not str(item.get("label") or "").strip():
+            raise HTTPException(status_code=400, detail=f"{group}.{item_id} 需要 label")
+        if not str(item.get("icon") or "").strip():
+            raise HTTPException(status_code=400, detail=f"{group}.{item_id} 需要 icon")
+        color = str(item.get("color") or "").strip()
+        if not color.startswith("#") or len(color) not in (4, 7):
+            raise HTTPException(status_code=400, detail=f"{group}.{item_id} 需要合法 color")
+        if not isinstance(item.get("sort"), int):
+            raise HTTPException(status_code=400, detail=f"{group}.{item_id} 需要整数 sort")
+        if item.get("enabled") is not None and not isinstance(item.get("enabled"), bool):
+            raise HTTPException(status_code=400, detail=f"{group}.{item_id} enabled 必须是布尔值")
+        if group == "photo_tags" and item.get("fixed") is True and item.get("enabled") is False:
+            raise HTTPException(status_code=400, detail=f"固定相册标签 {item_id} 不能禁用")
+        raw_aliases = item.get("aliases") or []
+        if not isinstance(raw_aliases, list):
+            raise HTTPException(status_code=400, detail=f"{group}.{item_id} aliases 必须是数组")
+        aliases.extend(str(alias).strip() for alias in raw_aliases if str(alias).strip())
+    if len(ids) != len(set(ids)):
+        raise HTTPException(status_code=400, detail=f"{group} id 不能重复")
+    overlap = set(ids).intersection(aliases)
+    if overlap:
+        raise HTTPException(status_code=400, detail=f"{group} aliases 不能和 id 重复: {', '.join(sorted(overlap))}")
+
 
 @router.get("", response_model=PetConfigResponse)
 def get_pet_config(

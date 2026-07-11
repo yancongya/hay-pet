@@ -9,7 +9,20 @@ export interface PetConfig {
   age_stages: Array<Record<string, any>>
   breeds: Array<Record<string, any>>
   colors: Array<Record<string, any>>
+  record_categories?: Record<string, TaxonomyItem[]>
   avatar_presets: Array<Record<string, any>>
+}
+
+export interface TaxonomyItem {
+  id: string
+  label: string
+  icon: string
+  color: string
+  sort: number
+  enabled?: boolean
+  aliases?: string[]
+  system?: boolean
+  fixed?: boolean
 }
 
 export const petConfigApi = {

@@ -7,7 +7,6 @@ import { useExpensesStore } from '@/stores/expenses'
 import { useEventsStore } from '@/stores/events'
 import { usePetStore } from '@/stores/pet'
 import { useSettingsStore } from '@/stores/settings'
-import { EXPENSE_CATEGORIES, EVENT_TYPES } from '@/mock/data'
 import { type Component } from 'vue'
 import {
   Scale,
@@ -28,6 +27,7 @@ import TimeScopeSelector from '@/components/common/TimeScopeSelector.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import { useRecordForm } from '@/composables/useRecordForm'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
+import { usePetConfig } from '@/composables/usePetConfig'
 import { Modal, message } from 'ant-design-vue'
 
 const { t, locale } = useI18n()
@@ -38,6 +38,7 @@ const petStore = usePetStore()
 const weightStore = useWeightStore()
 const expensesStore = useExpensesStore()
 const eventsStore = useEventsStore()
+const { loadPetConfig, getExpenseCategoryLabel, getEventTypeLabel } = usePetConfig()
 
 // RecordForm 全局状态
 const { openEdit } = useRecordForm()
@@ -169,6 +170,7 @@ const currentMonthRange = computed(() => {
 
 // 初始化：当月没数据就跳到最近有数据的月份
 onMounted(() => {
+  void loadPetConfig()
   initMonthIfNeeded()
 })
 
@@ -236,11 +238,11 @@ interface UnifiedRecord {
 
 // 获取分类/类型标签
 function getCategoryLabel(category: string): string {
-  return EXPENSE_CATEGORIES.find(c => c.value === category)?.label || category
+  return getExpenseCategoryLabel(category)
 }
 
 function getEventLabel(type: string): string {
-  return EVENT_TYPES.find(t => t.value === type)?.label || type
+  return getEventTypeLabel(type)
 }
 
 const allRecords = computed<UnifiedRecord[]>(() => {

@@ -31,6 +31,13 @@ def test_pet_config_read_and_admin_update_contract():
     assert all({"id", "name", "asset"}.issubset(item) for item in config["avatar_presets"])
     assert all("type" not in item and "species" not in item for item in config["avatar_presets"])
     assert all("avatar_preset_ids" not in item for item in config["breeds"])
+    assert {"expense", "event", "photo_tags"}.issubset(config["record_categories"])
+    assert any(item["id"] == "food" for item in config["record_categories"]["expense"])
+    assert any(item["id"] == "checkup" for item in config["record_categories"]["event"])
+    assert any(
+        item["id"] == "weight" and item["fixed"] is True
+        for item in config["record_categories"]["photo_tags"]
+    )
 
     forbidden = client.put(
         "/api/v1/pet-config",
@@ -38,6 +45,20 @@ def test_pet_config_read_and_admin_update_contract():
         json={"config": config},
     )
     assert forbidden.status_code == 403
+
+    invalid_config = dict(config)
+    invalid_config["record_categories"] = {
+        **config["record_categories"],
+        "photo_tags": [
+            {**config["record_categories"]["photo_tags"][0], "enabled": False}
+        ],
+    }
+    invalid_response = client.put(
+        "/api/v1/pet-config",
+        headers=admin_headers,
+        json={"config": invalid_config},
+    )
+    assert invalid_response.status_code == 400
 
     config["types"].append(
         {"id": "turtle", "label": "龟", "icon": "Shell", "enabled": True}

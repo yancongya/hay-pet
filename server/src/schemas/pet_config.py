@@ -12,6 +12,7 @@ class PetConfigResponse(BaseModel):
     age_stages: list[dict[str, Any]] = Field(default_factory=list)
     breeds: list[dict[str, Any]] = Field(default_factory=list)
     colors: list[dict[str, Any]] = Field(default_factory=list)
+    record_categories: dict[str, list[dict[str, Any]]] = Field(default_factory=dict)
     avatar_presets: list[dict[str, Any]] = Field(default_factory=list)
 
 

@@ -8,7 +8,6 @@ import { useExpensesStore } from '@/stores/expenses'
 import { useEventsStore } from '@/stores/events'
 import { usePetStore } from '@/stores/pet'
 import { useSettingsStore } from '@/stores/settings'
-import { EXPENSE_CATEGORIES, EVENT_TYPES } from '@/mock/data'
 import LineChart from '@/components/charts/LineChart.vue'
 import PieChart from '@/components/charts/PieChart.vue'
 import MonthlyTrend from '@/components/insights/MonthlyTrend.vue'
@@ -41,7 +40,7 @@ const weightStore = useWeightStore()
 const expensesStore = useExpensesStore()
 const eventsStore = useEventsStore()
 const settingsStore = useSettingsStore()
-const { loadPetConfig } = usePetConfig()
+const { loadPetConfig, getExpenseCategoryLabel, getEventTypeLabel } = usePetConfig()
 
 onMounted(() => {
   void loadPetConfig()
@@ -115,7 +114,7 @@ const reportExpenseBenchmark = computed(() => {
 const reportCategoryRanking = computed(() => {
   const map: Record<string, { amount: number; count: number }> = {}
   reportExpenses.value.forEach(r => {
-    const label = EXPENSE_CATEGORIES.find(c => c.value === r.category)?.label || r.category
+    const label = getExpenseCategoryLabel(r.category)
     if (!map[label]) map[label] = { amount: 0, count: 0 }
     map[label].amount += r.amount
     map[label].count++
@@ -124,12 +123,11 @@ const reportCategoryRanking = computed(() => {
 })
 
 const reportTopExpenses = computed(() => {
-  const categoryLabel = (cat: string) => EXPENSE_CATEGORIES.find(c => c.value === cat)?.label || cat
   return [...reportExpenses.value]
     .sort((a, b) => b.amount - a.amount)
     .slice(0, 6)
     .map(r => ({
-      category: categoryLabel(r.category),
+      category: getExpenseCategoryLabel(r.category),
       amount: r.amount,
       date: r.date,
       description: r.description,
@@ -139,7 +137,7 @@ const reportTopExpenses = computed(() => {
 const reportEventRanking = computed(() => {
   const map: Record<string, number> = {}
   reportEvents.value.forEach(r => {
-    const label = EVENT_TYPES.find(t => t.value === r.record_type)?.label || r.record_type
+    const label = getEventTypeLabel(r.record_type)
     map[label] = (map[label] || 0) + 1
   })
   return Object.entries(map).map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count)
@@ -349,7 +347,7 @@ const expenseTrend = computed(() => {
 const categoryRanking = computed(() => {
   const map: Record<string, { amount: number; count: number }> = {}
   filteredExpenses.value.forEach(r => {
-    const label = EXPENSE_CATEGORIES.find(c => c.value === r.category)?.label || r.category
+    const label = getExpenseCategoryLabel(r.category)
     if (!map[label]) map[label] = { amount: 0, count: 0 }
     map[label].amount += r.amount; map[label].count++
   })
@@ -362,7 +360,7 @@ const pieData = computed(() => categoryRanking.value.map(c => ({ name: c.name, v
 const eventRanking = computed(() => {
   const map: Record<string, number> = {}
   filteredEvents.value.forEach(r => {
-    const label = EVENT_TYPES.find(t => t.value === r.record_type)?.label || r.record_type
+    const label = getEventTypeLabel(r.record_type)
     map[label] = (map[label] || 0) + 1
   })
   return Object.entries(map).map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count)
@@ -452,12 +450,11 @@ const expenseHeatmapData = computed(() => {
 })
 
 const topExpenses = computed(() => {
-  const categoryLabel = (cat: string) => EXPENSE_CATEGORIES.find(c => c.value === cat)?.label || cat
   return [...expensesStore.sortedRecords.value]
     .sort((a, b) => b.amount - a.amount)
     .slice(0, 5)
     .map(r => ({
-      category: categoryLabel(r.category),
+      category: getExpenseCategoryLabel(r.category),
       amount: r.amount,
       date: r.date,
       description: r.description,

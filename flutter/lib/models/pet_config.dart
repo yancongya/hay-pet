@@ -8,6 +8,7 @@ class PetConfig {
     required this.breeds,
     required this.colors,
     required this.avatarPresets,
+    this.recordCategories = const {},
   });
 
   final String schemaVersion;
@@ -18,6 +19,7 @@ class PetConfig {
   final List<PetBreedConfig> breeds;
   final List<PetColorConfig> colors;
   final List<PetAvatarPreset> avatarPresets;
+  final Map<String, List<TaxonomyItemConfig>> recordCategories;
 
   factory PetConfig.fromJson(Map<String, dynamic> json) {
     return PetConfig(
@@ -30,6 +32,7 @@ class PetConfig {
       colors: _list(json['colors']).map(PetColorConfig.fromJson).toList(),
       avatarPresets:
           _list(json['avatar_presets']).map(PetAvatarPreset.fromJson).toList(),
+      recordCategories: _taxonomyMap(json['record_categories']),
     );
   }
 
@@ -43,6 +46,10 @@ class PetConfig {
       'breeds': breeds.map((item) => item.toJson()).toList(),
       'colors': colors.map((item) => item.toJson()).toList(),
       'avatar_presets': avatarPresets.map((item) => item.toJson()).toList(),
+      'record_categories': recordCategories.map(
+        (key, value) =>
+            MapEntry(key, value.map((item) => item.toJson()).toList()),
+      ),
     };
   }
 
@@ -82,6 +89,31 @@ class PetConfig {
       if (item.id == id) return item;
     }
     return null;
+  }
+
+  List<TaxonomyItemConfig> taxonomyItems(String group,
+      {bool includeDisabled = false}) {
+    final items = recordCategories[group] ?? const <TaxonomyItemConfig>[];
+    final filtered = includeDisabled
+        ? items
+        : items.where((item) => item.enabled).toList(growable: false);
+    return [...filtered]..sort((a, b) {
+        final sortCompare = a.sort.compareTo(b.sort);
+        if (sortCompare != 0) return sortCompare;
+        return a.label.compareTo(b.label);
+      });
+  }
+
+  TaxonomyItemConfig? taxonomyItemById(String group, String? id) {
+    if (id == null || id.isEmpty) return null;
+    for (final item in taxonomyItems(group, includeDisabled: true)) {
+      if (item.id == id || item.aliases.contains(id)) return item;
+    }
+    return null;
+  }
+
+  String taxonomyLabel(String group, String? id) {
+    return taxonomyItemById(group, id)?.label ?? id ?? '';
   }
 }
 
@@ -287,6 +319,68 @@ class PetAvatarPreset {
       'asset': asset,
     };
   }
+}
+
+class TaxonomyItemConfig {
+  const TaxonomyItemConfig({
+    required this.id,
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.sort,
+    this.enabled = true,
+    this.aliases = const [],
+    this.system = false,
+    this.fixed = false,
+  });
+
+  final String id;
+  final String label;
+  final String icon;
+  final String color;
+  final int sort;
+  final bool enabled;
+  final List<String> aliases;
+  final bool system;
+  final bool fixed;
+
+  factory TaxonomyItemConfig.fromJson(Map<String, dynamic> json) {
+    return TaxonomyItemConfig(
+      id: json['id']?.toString() ?? '',
+      label: json['label']?.toString() ?? json['id']?.toString() ?? '',
+      icon: json['icon']?.toString() ?? 'MoreHorizontal',
+      color: json['color']?.toString() ?? '#64748b',
+      sort: (json['sort'] as num?)?.toInt() ?? 999,
+      enabled: json['enabled'] != false,
+      aliases: _stringList(json['aliases']),
+      system: json['system'] == true,
+      fixed: json['fixed'] == true,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'label': label,
+      'icon': icon,
+      'color': color,
+      'sort': sort,
+      'enabled': enabled,
+      if (aliases.isNotEmpty) 'aliases': aliases,
+      if (system) 'system': system,
+      if (fixed) 'fixed': fixed,
+    };
+  }
+}
+
+Map<String, List<TaxonomyItemConfig>> _taxonomyMap(Object? value) {
+  final raw = _map(value);
+  return raw.map(
+    (key, value) => MapEntry(
+      key,
+      _list(value).map(TaxonomyItemConfig.fromJson).toList(growable: false),
+    ),
+  );
 }
 
 Map<String, dynamic> _map(Object? value) {
