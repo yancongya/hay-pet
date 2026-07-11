@@ -15,6 +15,22 @@ class SyncingPhotoRepository implements PhotoRepository {
   final Future<bool> Function() _hasRemoteSession;
 
   @override
+  Future<Map<String, dynamic>> uploadMedia(
+    String petId, {
+    required String filename,
+    required List<int> bytes,
+  }) async {
+    if (!await _hasRemoteSession()) {
+      return _local.uploadMedia(petId, filename: filename, bytes: bytes);
+    }
+    try {
+      return _remote.uploadMedia(petId, filename: filename, bytes: bytes);
+    } catch (_) {
+      return _local.uploadMedia(petId, filename: filename, bytes: bytes);
+    }
+  }
+
+  @override
   Future<List<PetPhoto>> listPhotos(String petId) async {
     if (!await _hasRemoteSession()) {
       return _local.listPhotos(petId);

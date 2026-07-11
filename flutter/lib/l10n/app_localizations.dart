@@ -122,6 +122,12 @@ abstract class AppLocalizations {
   /// **'洞察'**
   String get tabInsights;
 
+  /// No description provided for @tabOnlineLessons.
+  ///
+  /// In zh, this message translates to:
+  /// **'网课'**
+  String get tabOnlineLessons;
+
   /// No description provided for @tabPhotos.
   ///
   /// In zh, this message translates to:

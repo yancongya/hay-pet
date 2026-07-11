@@ -348,6 +348,67 @@ Flutter 首批完成：
 - 档案/设置存储统计需要升级：Flutter 档案页补齐 Web 档案页存储分类信息；Web 和 Flutter 设置页都能查看当前账号下各宠物的数据大小、媒体大小和缓存信息。
 - 管理员存储统计需要升级：管理员账号可查看各账号的数据大小、宠物数量、记录数量、媒体大小和最近同步时间；该能力需要后端权限与统计 API 支持。
 
+#### 20.14 网课 / 音频训练 tab
+
+用户目标：Web 和 Flutter 都新增“网课”tab，用于给鹦鹉播放学唱音频。用户可上传音频文件，客户端手动设置循环次数、播放时长、定时关闭；播放结束后写入事件记录，并在网课页显示播放次数、总时长、打卡天数、常播音频等统计。Web 与 Flutter 必须能同步看到同一批音频文件和播放事件。
+
+边界决策：
+- 音频不是配置中心数据，不放 `pet-config`；它是用户/宠物级媒体资产，参考相册附件体系进行上传、读取、下载、删除和同步。
+- 配置中心只补事件 taxonomy：`record_type = online_lesson`，显示为“网课”，用于事件 tab、洞察、报告、AI 摘要识别。
+- MVP 不合并现有打卡任务；播放 session 与 checkin task 解耦。后续如要每日定时练歌，再复用 `checkin_task/checkin_record`。
+- 播放设置（循环次数、定时关闭、本次目标时长）属于客户端临时操作，不作为配置中心同步。
+- 播放统计来自事件记录，不另建统计表。
+- Web/Flutter 前端必须复用现有页面壳、媒体列表、上传、空态、统计卡和事件写入组件模式；如果现有组件只绑定图片/视频语义，先抽通用 `library/media` 组件，再由相册和网课分别套业务字段，避免复制一套样式和交互。
+
+推荐数据结构：
+- 媒体资产：
+  - `kind/type = audio`
+  - `pet_id/user_id/name/mime_type/size_bytes/duration_seconds/storage_key/url/created_at`
+  - 后端当前 `photos` 表/API 是媒体索引但命名偏相册；短期可扩展 `type=audio`、`category=course_audio`、`source=course` 并补真实上传 endpoint，长期如课程音频字段继续膨胀再抽 `media_assets`。
+  - 不允许用 `blob:` URL 或 Flutter 本地 `file.path` 作为跨设备同步地址；必须上传到后端可访问存储后再写入记录/媒体索引。
+- 播放事件：
+  - `record_type = online_lesson`
+  - `event_category = normal`
+  - `description = 播放《音频名》N 分钟`
+  - metadata 建议字段：`audio_id/audio_name/played_seconds/loop_count/completed/stopped_reason`
+  - 后端事件表需要补 `metadata`/`extra` JSON 字段；不要把音频播放信息塞进 `images`。
+
+Web 实现要求：
+- 新增主 tab “网课”，复用现有 `AppShell`、`MobileBottomNav`、手绘风格 tokens 和相册上传/列表/空态组件模式。
+- 页面包含：音频库、上传/重命名/删除/下载、播放器、循环次数、定时关闭、今日/累计统计、最近播放记录。
+- 不重复造上传组件；优先改造或抽取 `ImageUpload`/相册上传能力为通用媒体上传组件。
+- 建议抽取：
+  - `components/library/LibraryHero.vue`：统计、视图切换、tag chips、主操作按钮。
+  - `components/library/LibraryGrid.vue` / `LibraryTimeline.vue`：列表和按月分组。
+  - `components/library/MediaUpload.vue`：统一 `accept`、大小限制、真实上传、预览类型。
+  - `components/online-lessons/AudioLessonCard.vue`、`AudioPreviewDialog.vue`、`AudioPlayerPanel.vue`。
+- 新 tab 导航接入 `router/index.ts` 与 `MobileBottomNav.vue`；底栏从 5 项变 6 项后必须做窄屏布局检查。
+- 事件展示层需要把 `eventsStore` 的硬编码事件类型逐步切到 `usePetConfig().getEventTypeLabel/Color/Icon`，否则 `online_lesson` 会显示原始 id。
+
+Flutter 实现要求：
+- 新增主 tab “网课”，页面壳层对齐现有首页/明细/洞察/相册的主 tab 规范。
+- 播放建议使用 `just_audio`；文件选择建议使用 `file_picker`。后台播放/锁屏播放不进入 MVP。
+- 复用现有 repository/provider/sync 模式；音频列表和播放事件都走真实账号 API，demo/visitor 走本地/mock fallback。
+- 不复制 Web UI；按 BeeCount 移动端层级和 Hay!Pet MD3 组件实现。
+- 当前 Flutter 主入口不是 `go_router` shell，而是 `HomeScreen` 的 `IndexedStack` + `HayPetBottomBar`；新增 tab 应改这两处，不进行路由重构。
+- Flutter 播放记录复用 `EventRepository`，派生 `online_lesson` 列表和统计；不新增“网课事件仓库”。
+- `file_picker` 已存在；如果实现真实播放再新增 `just_audio`。后台播放、锁屏控制、系统媒体通知暂不纳入 MVP。
+- Flutter taxonomy 只能只读后端配置；本地 `default_pet_config.dart` 只做 fallback。
+
+实施顺序：
+1. 代码调查：✅ 已完成只读调查，确认当前最大缺口是真实音频上传/跨设备 URL、事件 metadata、Web/Flutter 新 tab 接入点。
+2. 后端：新增/扩展 audio media API、事件 metadata、`online_lesson` 默认 taxonomy、契约测试。
+3. Web：新增网课 tab，先抽通用媒体/库组件，复用上传/列表/播放器，播放完成写事件并显示统计。
+4. Flutter：新增网课 tab，接入音频列表、上传、播放、定时关闭、播放事件写入和统计。
+5. 集成验证：Web 上传音频 Flutter 可见；Flutter 上传音频 Web 可见；Web 播放写事件 Flutter 明细可见；Flutter 播放写事件 Web 明细可见。
+
+需要使用/遵守的 skills：
+- `haypet-flutter`：Flutter 数据源、tab 页面、repository/provider、预览与 analyze/test。
+- `haypet-design`：Web 手绘风格、暗色模式、组件复用、统一样式。
+- `haypet-check`：记录/事件/附件保存流程回归。
+- `beecount-align`：移动端页面层级、密度、同步与媒体思路。
+- `haypet-config-taxonomy`：仅用于新增 `online_lesson` 事件类型，禁止把音频文件放进配置中心。
+
 #### 20.1 已完成内容
 - [x] 创建 Flutter 项目结构 (`flutter/`)
 - [x] 创建 `pubspec.yaml` 配置（依赖：flutter_riverpod, go_router, http, fl_chart, lucide_icons）

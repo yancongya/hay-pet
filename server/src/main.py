@@ -3,8 +3,10 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from .config import settings
 from .database import engine, SessionLocal, Base
+from .migrations.runtime_schema import ensure_runtime_schema
 from .bootstrap import get_or_create_jwt_secret
 from .bootstrap_admin import bootstrap_admin
 from .api import (
@@ -31,6 +33,7 @@ os.environ["JWT_SECRET"] = jwt_secret
 
 # Create tables
 Base.metadata.create_all(bind=engine)
+ensure_runtime_schema(engine)
 
 # Bootstrap admin user
 db = SessionLocal()
@@ -66,6 +69,7 @@ app.include_router(weights.router)
 app.include_router(expenses.router)
 app.include_router(events.router)
 app.include_router(photos.router)
+app.include_router(photos.media_router)
 app.include_router(ai.router)
 app.include_router(ai_chat.router)
 app.include_router(pats.router)
@@ -86,6 +90,9 @@ if os.getenv("HAYPET_DISABLE_MCP") != "1":
 
 # Static files & SPA
 static_dir = Path(settings.WEB_STATIC_DIR)
+uploads_dir = Path(settings.DATA_DIR) / "uploads"
+uploads_dir.mkdir(parents=True, exist_ok=True)
+app.mount("/uploads", StaticFiles(directory=str(uploads_dir)), name="uploads")
 
 
 @app.get("/", include_in_schema=False)

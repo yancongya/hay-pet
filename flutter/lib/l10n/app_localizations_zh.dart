@@ -21,6 +21,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tabInsights => '洞察';
 
   @override
+  String get tabOnlineLessons => '网课';
+
+  @override
   String get tabPhotos => '相册';
 
   @override

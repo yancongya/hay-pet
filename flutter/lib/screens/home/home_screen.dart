@@ -14,6 +14,7 @@ import '../../utils/insights_metrics.dart';
 import '../ai/ai_chat_screen.dart';
 import '../details_screen.dart';
 import '../insights/insights_placeholder.dart';
+import '../online_lessons/online_lessons_screen.dart';
 import '../pet_profile/pet_profile_screen.dart';
 import '../photos/photos_screen.dart';
 import '../reports/annual_report_story_screen.dart';
@@ -218,6 +219,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ),
       DetailsScreen(onAddWeight: _openWeightComposer),
       const InsightsPlaceholder(),
+      const OnlineLessonsScreen(),
       const PhotosScreen(),
     ];
 

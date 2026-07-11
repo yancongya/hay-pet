@@ -12,6 +12,22 @@ class DriftPhotoRepository implements PhotoRepository {
   final AppDatabase _database;
 
   @override
+  Future<Map<String, dynamic>> uploadMedia(
+    String petId, {
+    required String filename,
+    required List<int> bytes,
+  }) async {
+    return {
+      'name': filename,
+      'url': 'local://$petId/$filename',
+      'type': 'audio',
+      'mime_type': 'audio/mpeg',
+      'size_bytes': bytes.length,
+      'storage_key': 'local/$petId/$filename',
+    };
+  }
+
+  @override
   Future<List<PetPhoto>> listPhotos(String petId) async {
     final rows = await (_database.select(_database.photoRows)
           ..where((row) => row.petId.equals(petId))

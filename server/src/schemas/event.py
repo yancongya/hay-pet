@@ -1,6 +1,6 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from datetime import datetime
-from typing import Optional, List
+from typing import Any, Optional, List
 
 
 class EventCreate(BaseModel):
@@ -9,6 +9,7 @@ class EventCreate(BaseModel):
     date: str
     notes: Optional[str] = None
     images: Optional[List[str]] = None
+    metadata: Optional[dict[str, Any]] = None
     event_category: str = "normal"
     recurrence_type: str = "none"
     recurrence_interval: int = 1
@@ -22,6 +23,7 @@ class EventUpdate(BaseModel):
     date: Optional[str] = None
     notes: Optional[str] = None
     images: Optional[List[str]] = None
+    metadata: Optional[dict[str, Any]] = None
     event_category: Optional[str] = None
     recurrence_type: Optional[str] = None
     recurrence_interval: Optional[int] = None
@@ -36,7 +38,8 @@ class EventResponse(BaseModel):
     description: str
     date: str
     notes: Optional[str]
-    images: Optional[str]
+    images: Optional[List[str]]
+    metadata: Optional[dict[str, Any]] = Field(default=None, validation_alias="metadata_json")
     event_category: str
     recurrence_type: str
     recurrence_interval: int

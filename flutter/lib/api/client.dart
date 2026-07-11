@@ -57,6 +57,27 @@ class ApiClient {
     return _handleResponse(response);
   }
 
+  Future<dynamic> uploadBytes(
+    String path, {
+    required String fieldName,
+    required String filename,
+    required List<int> bytes,
+  }) async {
+    final token = await _getToken();
+    final request = http.MultipartRequest('POST', Uri.parse('$baseUrl$path'));
+    if (token != null) {
+      request.headers['Authorization'] = 'Bearer $token';
+    }
+    request.files.add(http.MultipartFile.fromBytes(
+      fieldName,
+      bytes,
+      filename: filename,
+    ));
+    final streamed = await _httpClient.send(request);
+    final response = await http.Response.fromStream(streamed);
+    return _handleResponse(response);
+  }
+
   Future<dynamic> put(String path, {Map<String, dynamic>? body}) async {
     final headers = await _getHeaders();
     final response = await _httpClient.put(

@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Boolean, DateTime, ForeignKey
+from sqlalchemy import Column, String, Boolean, DateTime, ForeignKey, Integer
 from datetime import datetime
 import uuid
 from ..database import Base
@@ -17,6 +17,11 @@ class Photo(Base):
     record_type = Column(String(20), nullable=True)
     category = Column(String(50), nullable=True)
     tags = Column(String, nullable=True)  # JSON array of strings
+    mime_type = Column(String(100), nullable=True)
+    size_bytes = Column(Integer, nullable=True)
+    duration_seconds = Column(Integer, nullable=True)
+    storage_key = Column(String, nullable=True)
+    metadata_json = Column("metadata", String, nullable=True)  # JSON object for media-specific metadata
     is_favorite = Column(Boolean, default=False)
     taken_at = Column(String, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)

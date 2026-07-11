@@ -64,7 +64,7 @@ export default {
 
   nav: {
     home: '概览', profile: '档案', details: '明细', insights: '洞察',
-    photos: '相册', reminders: '提醒', settings: '设置', record: '记录',
+    photos: '相册', onlineLessons: '网课', reminders: '提醒', settings: '设置', record: '记录',
     sync: '同步',
     developer: '开发者设置',
     devices: '设备管理',
@@ -237,6 +237,22 @@ export default {
     card: { sourceManual: '手动', sourceRecord: '记录' },
     batch: { selected: '已选 {count} 张', favorite: '收藏', tag: '标签', delete: '删除' },
     empty: { noPhotos: '还没有照片，上传第一张吧', uploadFirst: '上传第一张照片' },
+  },
+
+  onlineLessons: {
+    eyebrow: '音频训练',
+    title: '网课',
+    subtitle: '上传学唱音频，设置循环和定时关闭，播放完成后自动写入事件记录。',
+    uploadHint: '支持 MP3、M4A、WAV 等音频，最大 100MB',
+    library: '音频库',
+    recent: '最近播放',
+    action: { upload: '上传音频' },
+    stats: { audio: '音频', sessions: '播放', minutes: '分钟', days: '打卡天数' },
+    empty: {
+      title: '还没有网课音频',
+      desc: '上传第一段音频，让小朋友开始练歌。',
+      noSessions: '播放完成后会出现在这里',
+    },
   },
 
   reminders: {

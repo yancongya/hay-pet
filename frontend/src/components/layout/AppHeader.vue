@@ -10,6 +10,7 @@ import {
   BarChart3,
   Lightbulb,
   Image,
+  BookOpen,
   Settings,
   Plus,
   ChevronDown,
@@ -95,6 +96,7 @@ const navItems = computed(() => [
   { path: '/profile', label: t('nav.profile'), icon: FileText },
   { path: '/details', label: t('nav.details'), icon: BarChart3 },
   { path: '/insights', label: t('nav.insights'), icon: Lightbulb },
+  { path: '/online-lessons', label: t('nav.onlineLessons'), icon: BookOpen },
   { path: '/photos', label: t('nav.photos'), icon: Image },
 ])
 

@@ -64,7 +64,7 @@ export default {
 
   nav: {
     home: 'Overview', profile: 'Profile', details: 'Details', insights: 'Insights',
-    photos: 'Photos', reminders: 'Reminders', settings: 'Settings', record: 'Record',
+    photos: 'Photos', onlineLessons: 'Lessons', reminders: 'Reminders', settings: 'Settings', record: 'Record',
     sync: 'Sync',
     developer: 'Developer Settings',
     devices: 'Device Management',
@@ -233,6 +233,22 @@ export default {
     card: { sourceManual: 'Manual', sourceRecord: 'Record' },
     batch: { selected: '{count} selected', favorite: 'Favorite', tag: 'Tag', delete: 'Delete' },
     empty: { noPhotos: 'No photos yet. Upload your first one!', uploadFirst: 'Upload your first photo' },
+  },
+
+  onlineLessons: {
+    eyebrow: 'Audio Training',
+    title: 'Lessons',
+    subtitle: 'Upload audio, set loops and a sleep timer, then save completed sessions as event records.',
+    uploadHint: 'Supports MP3, M4A, WAV and other audio up to 100MB',
+    library: 'Audio Library',
+    recent: 'Recent Plays',
+    action: { upload: 'Upload Audio' },
+    stats: { audio: 'Audio', sessions: 'Plays', minutes: 'Minutes', days: 'Active Days' },
+    empty: {
+      title: 'No lesson audio yet',
+      desc: 'Upload the first track to start training.',
+      noSessions: 'Completed playback sessions will appear here',
+    },
   },
 
   reminders: {

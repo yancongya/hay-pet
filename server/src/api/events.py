@@ -35,6 +35,8 @@ def list_events(
     for r in records:
         if r.images:
             r.images = json.loads(r.images)
+        if r.metadata_json:
+            r.metadata_json = json.loads(r.metadata_json)
     return records
 
 
@@ -53,6 +55,7 @@ def create_event(
         date=data.date,
         notes=data.notes,
         images=json.dumps(data.images) if data.images else None,
+        metadata_json=json.dumps(data.metadata) if data.metadata else None,
         event_category=data.event_category,
         recurrence_type=data.recurrence_type,
         recurrence_interval=data.recurrence_interval,
@@ -64,6 +67,8 @@ def create_event(
     db.refresh(record)
     if record.images:
         record.images = json.loads(record.images)
+    if record.metadata_json:
+        record.metadata_json = json.loads(record.metadata_json)
     return record
 
 
@@ -84,6 +89,8 @@ def get_event(
         raise HTTPException(status_code=404, detail="Record not found")
     if record.images:
         record.images = json.loads(record.images)
+    if record.metadata_json:
+        record.metadata_json = json.loads(record.metadata_json)
     return record
 
 
@@ -109,6 +116,11 @@ def update_event(
         update_data["images"] = (
             json.dumps(update_data["images"]) if update_data["images"] else None
         )
+    if "metadata" in update_data:
+        update_data["metadata_json"] = (
+            json.dumps(update_data["metadata"]) if update_data["metadata"] else None
+        )
+        del update_data["metadata"]
 
     for key, value in update_data.items():
         setattr(record, key, value)
@@ -117,6 +129,8 @@ def update_event(
     db.refresh(record)
     if record.images:
         record.images = json.loads(record.images)
+    if record.metadata_json:
+        record.metadata_json = json.loads(record.metadata_json)
     return record
 
 

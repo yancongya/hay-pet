@@ -11,6 +11,22 @@ class InMemoryPhotoRepository implements PhotoRepository {
   final List<PetPhoto> _photos = [];
 
   @override
+  Future<Map<String, dynamic>> uploadMedia(
+    String petId, {
+    required String filename,
+    required List<int> bytes,
+  }) async {
+    return {
+      'name': filename,
+      'url': 'memory://$petId/$filename',
+      'type': 'audio',
+      'mime_type': 'audio/mpeg',
+      'size_bytes': bytes.length,
+      'storage_key': 'memory/$petId/$filename',
+    };
+  }
+
+  @override
   Future<List<PetPhoto>> listPhotos(String petId) async {
     if (_photos.where((photo) => photo.petId == petId).isEmpty &&
         _photos.isNotEmpty) {

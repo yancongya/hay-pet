@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 class EventRecord {
   final String id;
   final String petId;
@@ -6,6 +8,7 @@ class EventRecord {
   final String date;
   final String? notes;
   final List<String> images;
+  final Map<String, dynamic> metadata;
   final String eventCategory;
   final String recurrenceType;
   final int recurrenceInterval;
@@ -28,6 +31,7 @@ class EventRecord {
     required this.date,
     this.notes,
     this.images = const [],
+    this.metadata = const {},
     this.eventCategory = 'normal',
     this.recurrenceType = 'none',
     this.recurrenceInterval = 1,
@@ -56,6 +60,7 @@ class EventRecord {
     String? date,
     String? notes,
     List<String>? images,
+    Map<String, dynamic>? metadata,
     String? eventCategory,
     String? recurrenceType,
     int? recurrenceInterval,
@@ -78,6 +83,7 @@ class EventRecord {
       date: date ?? this.date,
       notes: notes ?? this.notes,
       images: images ?? this.images,
+      metadata: metadata ?? this.metadata,
       eventCategory: eventCategory ?? this.eventCategory,
       recurrenceType: recurrenceType ?? this.recurrenceType,
       recurrenceInterval: recurrenceInterval ?? this.recurrenceInterval,
@@ -108,6 +114,7 @@ class EventRecord {
       images: rawImages is List
           ? rawImages.map((image) => image.toString()).toList()
           : const [],
+      metadata: _parseMetadata(json['metadata']),
       eventCategory: json['event_category'] as String? ?? 'normal',
       recurrenceType: json['recurrence_type'] as String? ?? 'none',
       recurrenceInterval: json['recurrence_interval'] as int? ?? 1,
@@ -132,6 +139,7 @@ class EventDraft {
   final String date;
   final String? notes;
   final List<String> images;
+  final Map<String, dynamic> metadata;
   final String eventCategory;
   final String recurrenceType;
   final int recurrenceInterval;
@@ -150,6 +158,7 @@ class EventDraft {
     required this.date,
     this.notes,
     this.images = const [],
+    this.metadata = const {},
     this.eventCategory = 'normal',
     this.recurrenceType = 'none',
     this.recurrenceInterval = 1,
@@ -173,6 +182,7 @@ class EventDraft {
       'date': date,
       'notes': notes,
       'images': images,
+      'metadata': metadata,
       'event_category': eventCategory,
       'recurrence_type': recurrenceType,
       'recurrence_interval': recurrenceInterval,
@@ -186,4 +196,17 @@ class EventDraft {
       'checkin_date': checkinDate,
     };
   }
+}
+
+Map<String, dynamic> _parseMetadata(dynamic value) {
+  if (value is Map<String, dynamic>) return value;
+  if (value is String && value.trim().isNotEmpty) {
+    try {
+      final parsed = jsonDecode(value);
+      if (parsed is Map<String, dynamic>) return parsed;
+    } catch (_) {
+      return const {};
+    }
+  }
+  return const {};
 }

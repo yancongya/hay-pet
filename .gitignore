@@ -65,6 +65,7 @@ build/
 # Server
 server/alembic/versions/*.py
 server/.env
+server/data/uploads/
 
 # Flutter
 flutter/.dart_tool/

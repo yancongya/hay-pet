@@ -254,6 +254,16 @@ DEFAULT_PET_CONFIG: dict[str, Any] = {
                 "aliases": [],
             },
             {
+                "id": "online_lesson",
+                "label": "网课",
+                "icon": "GraduationCap",
+                "color": "#14b8a6",
+                "sort": 70,
+                "enabled": True,
+                "system": False,
+                "aliases": ["lesson", "audio_training"],
+            },
+            {
                 "id": "profile_change",
                 "label": "档案更新",
                 "icon": "FilePenLine",

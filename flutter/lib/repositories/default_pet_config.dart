@@ -221,6 +221,15 @@ const _defaultPetConfigJson = {
         'aliases': [],
       },
       {
+        'id': 'online_lesson',
+        'label': '网课',
+        'icon': 'GraduationCap',
+        'color': '#14b8a6',
+        'sort': 70,
+        'enabled': true,
+        'aliases': ['lesson', 'audio_training'],
+      },
+      {
         'id': 'profile_change',
         'label': '档案更新',
         'icon': 'UserRoundCog',

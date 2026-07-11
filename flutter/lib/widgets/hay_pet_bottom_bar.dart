@@ -72,10 +72,19 @@ class HayPetBottomBar extends StatelessWidget {
               ),
               _buildTabItem(
                 index: 3,
+                icon: Icons.school_outlined,
+                activeIcon: Icons.school,
+                label: l10n.tabOnlineLessons,
+                isActive: currentIndex == 3,
+                primaryColor: primaryColor,
+                inactiveColor: inactiveColor,
+              ),
+              _buildTabItem(
+                index: 4,
                 icon: Icons.photo_library_outlined,
                 activeIcon: Icons.photo_library,
                 label: l10n.tabPhotos,
-                isActive: currentIndex == 3,
+                isActive: currentIndex == 4,
                 primaryColor: primaryColor,
                 inactiveColor: inactiveColor,
               ),
@@ -108,8 +117,8 @@ class HayPetBottomBar extends StatelessWidget {
             children: [
               AnimatedContainer(
                 duration: HayPetDuration.fast,
-                width: 44,
-                height: 44,
+                width: 40,
+                height: 40,
                 decoration: BoxDecoration(
                   color: isActive
                       ? primaryColor.withValues(alpha: 0.10)
@@ -119,7 +128,7 @@ class HayPetBottomBar extends StatelessWidget {
                 child: Icon(
                   isActive ? activeIcon : icon,
                   color: iconColor,
-                  size: 22,
+                  size: 21,
                 ),
               ),
               const SizedBox(height: 1),
@@ -130,7 +139,7 @@ class HayPetBottomBar extends StatelessWidget {
                 softWrap: false,
                 textScaler: TextScaler.noScaling,
                 style: TextStyle(
-                  fontSize: 10,
+                  fontSize: 9,
                   color: iconColor,
                   fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
                 ),
@@ -157,8 +166,8 @@ class HayPetBottomBar extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Container(
-                width: 44,
-                height: 44,
+                width: 40,
+                height: 40,
                 decoration: BoxDecoration(
                   color: primaryColor,
                   shape: BoxShape.circle,
@@ -180,7 +189,7 @@ class HayPetBottomBar extends StatelessWidget {
                 softWrap: false,
                 textScaler: TextScaler.noScaling,
                 style: TextStyle(
-                  fontSize: 10,
+                  fontSize: 9,
                   color: inactiveColor,
                   fontWeight: FontWeight.w500,
                 ),

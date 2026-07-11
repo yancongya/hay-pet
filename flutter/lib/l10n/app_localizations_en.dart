@@ -21,6 +21,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tabInsights => 'Insights';
 
   @override
+  String get tabOnlineLessons => 'Lessons';
+
+  @override
   String get tabPhotos => 'Photos';
 
   @override

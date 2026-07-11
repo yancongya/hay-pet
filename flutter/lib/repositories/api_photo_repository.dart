@@ -8,6 +8,20 @@ class ApiPhotoRepository implements PhotoRepository {
   final ApiClient _apiClient;
 
   @override
+  Future<Map<String, dynamic>> uploadMedia(
+    String petId, {
+    required String filename,
+    required List<int> bytes,
+  }) async {
+    return await _apiClient.uploadBytes(
+      '/pets/$petId/media/upload',
+      fieldName: 'file',
+      filename: filename,
+      bytes: bytes,
+    ) as Map<String, dynamic>;
+  }
+
+  @override
   Future<List<PetPhoto>> listPhotos(String petId) async {
     final response =
         await _apiClient.get('/pets/$petId/photos') as List<dynamic>;

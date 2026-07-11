@@ -1,0 +1,545 @@
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:just_audio/just_audio.dart';
+
+import '../../api/client.dart';
+import '../../models/event_record.dart';
+import '../../models/photo.dart';
+import '../../providers/event_providers.dart';
+import '../../providers/pet_providers.dart';
+import '../../providers/photo_providers.dart';
+import '../../theme/tokens.dart';
+import '../../widgets/common/app_empty.dart';
+
+class OnlineLessonsScreen extends ConsumerStatefulWidget {
+  const OnlineLessonsScreen({super.key});
+
+  @override
+  ConsumerState<OnlineLessonsScreen> createState() =>
+      _OnlineLessonsScreenState();
+}
+
+class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
+  final AudioPlayer _player = AudioPlayer();
+  String? _loadedPetId;
+  PetPhoto? _activeAudio;
+  int _loopCount = 1;
+  int _timerMinutes = 10;
+  DateTime? _startedAt;
+  int _completedLoops = 0;
+  bool _uploading = false;
+
+  @override
+  void dispose() {
+    _player.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pet = ref.watch(petStateProvider).activePet;
+    final photoState = ref.watch(photoStateProvider);
+    final eventState = ref.watch(eventStateProvider);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) => _syncPhotoState());
+
+    if (pet == null) {
+      return const AppEmpty(
+        icon: Icons.school_outlined,
+        title: '先选择一只宠物，再打开网课。',
+      );
+    }
+
+    final audioItems = photoState.photos
+        .where((item) => item.isAudio && item.category == 'course_audio')
+        .toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final lessonEvents = eventState.records
+        .where((item) => item.recordType == 'online_lesson')
+        .toList()
+      ..sort((a, b) => b.date.compareTo(a.date));
+    final totalSeconds = lessonEvents.fold<int>(
+      0,
+      (sum, item) =>
+          sum + ((item.metadata['played_seconds'] as num?)?.round() ?? 0),
+    );
+    final activeDays = lessonEvents
+        .map((item) =>
+            item.date.length >= 10 ? item.date.substring(0, 10) : item.date)
+        .toSet()
+        .length;
+
+    return ListView(
+      padding: HayPetTabLayout.scrollPadding,
+      children: [
+        _LessonHero(
+          petName: pet.name,
+          uploading: _uploading,
+          onUpload: _pickAndUploadAudio,
+        ),
+        const SizedBox(height: HayPetSpacing.md),
+        _StatsRow(
+          audioCount: audioItems.length,
+          playCount: lessonEvents.length,
+          minutes: (totalSeconds / 60).round(),
+          activeDays: activeDays,
+        ),
+        const SizedBox(height: HayPetSpacing.md),
+        if (_activeAudio != null)
+          _PlayerCard(
+            audio: _activeAudio!,
+            loopCount: _loopCount,
+            timerMinutes: _timerMinutes,
+            onLoopChanged: (value) => setState(() => _loopCount = value),
+            onTimerChanged: (value) => setState(() => _timerMinutes = value),
+            onPlay: _startPlayback,
+            onStop: () => _commitPlayback(completed: false, reason: 'manual'),
+          ),
+        if (_activeAudio != null) const SizedBox(height: HayPetSpacing.md),
+        _Panel(
+          title: '音频库',
+          trailing: '${audioItems.length} 个音频',
+          child: audioItems.isEmpty
+              ? const AppEmpty(
+                  icon: Icons.headphones_outlined,
+                  title: '还没有网课音频',
+                  description: '上传第一段音频，让小朋友开始练歌。',
+                )
+              : Column(
+                  children: [
+                    for (final item in audioItems) ...[
+                      _AudioTile(
+                        item: item,
+                        selected: _activeAudio?.id == item.id,
+                        onTap: () => setState(() => _activeAudio = item),
+                      ),
+                      const SizedBox(height: HayPetSpacing.sm),
+                    ],
+                  ],
+                ),
+        ),
+        const SizedBox(height: HayPetSpacing.md),
+        _Panel(
+          title: '最近播放',
+          trailing: '${lessonEvents.length} 条记录',
+          child: lessonEvents.isEmpty
+              ? const AppEmpty(
+                  icon: Icons.history_outlined,
+                  title: '播放完成后会出现在这里',
+                )
+              : Column(
+                  children: [
+                    for (final item in lessonEvents.take(8)) ...[
+                      _EventTile(item: item),
+                      const SizedBox(height: HayPetSpacing.sm),
+                    ],
+                  ],
+                ),
+        ),
+      ],
+    );
+  }
+
+  void _syncPhotoState() {
+    final petId = ref.read(petStateProvider).activePet?.id;
+    if (petId == null || petId == _loadedPetId) return;
+    _loadedPetId = petId;
+    ref.read(photoStateProvider.notifier).load(petId);
+  }
+
+  Future<void> _pickAndUploadAudio() async {
+    final petId = ref.read(petStateProvider).activePet?.id;
+    if (petId == null) return;
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.audio,
+      withData: true,
+    );
+    final file =
+        result == null || result.files.isEmpty ? null : result.files.first;
+    final bytes = file?.bytes;
+    if (file == null || bytes == null) return;
+
+    setState(() => _uploading = true);
+    try {
+      final uploaded = await ref.read(photoRepositoryProvider).uploadMedia(
+            petId,
+            filename: file.name,
+            bytes: bytes,
+          );
+      final photo = PetPhoto(
+        id: '',
+        petId: petId,
+        name: (uploaded['name'] as String?) ?? file.name,
+        url: (uploaded['url'] as String?) ?? '',
+        type: 'audio',
+        source: 'course',
+        category: 'course_audio',
+        tags: const ['网课', '事件记录'],
+        mimeType: uploaded['mime_type'] as String?,
+        sizeBytes: uploaded['size_bytes'] as int?,
+        storageKey: uploaded['storage_key'] as String?,
+        createdAt: DateTime.now(),
+      );
+      await ref.read(photoStateProvider.notifier).addPhoto(photo);
+      setState(() => _activeAudio = photo);
+    } finally {
+      if (mounted) setState(() => _uploading = false);
+    }
+  }
+
+  Future<void> _startPlayback() async {
+    final audio = _activeAudio;
+    if (audio == null) return;
+    _completedLoops = 0;
+    _startedAt = DateTime.now();
+    await _player.setUrl(_resolveMediaUrl(audio.url));
+    await _player.play();
+    _player.playerStateStream.listen((state) {
+      if (state.processingState == ProcessingState.completed) {
+        _handleCompletedLoop();
+      }
+    });
+    if (_timerMinutes > 0) {
+      Future<void>.delayed(Duration(minutes: _timerMinutes), () {
+        if (_player.playing) {
+          _player.pause();
+          _commitPlayback(completed: false, reason: 'timer');
+        }
+      });
+    }
+  }
+
+  Future<void> _handleCompletedLoop() async {
+    _completedLoops += 1;
+    if (_completedLoops < _loopCount) {
+      await _player.seek(Duration.zero);
+      await _player.play();
+      return;
+    }
+    await _commitPlayback(completed: true, reason: 'completed');
+  }
+
+  Future<void> _commitPlayback({
+    required bool completed,
+    required String reason,
+  }) async {
+    final audio = _activeAudio;
+    if (audio == null || _startedAt == null) return;
+    final playedSeconds =
+        DateTime.now().difference(_startedAt!).inSeconds.clamp(1, 86400);
+    _startedAt = null;
+    await _player.pause();
+    await ref.read(eventStateProvider.notifier).addRecord(
+          EventDraft(
+            recordType: 'online_lesson',
+            description:
+                '播放《${audio.name}》${(playedSeconds / 60).round().clamp(1, 1440)} 分钟',
+            date: DateTime.now().toIso8601String(),
+            notes: completed ? '网课播放完成' : '网课播放中止',
+            metadata: {
+              'audio_id': audio.id,
+              'audio_name': audio.name,
+              'played_seconds': playedSeconds,
+              'loop_count': _completedLoops == 0 ? _loopCount : _completedLoops,
+              'completed': completed,
+              'stopped_reason': reason,
+            },
+          ),
+        );
+  }
+
+  String _resolveMediaUrl(String url) {
+    if (url.startsWith('/uploads/')) {
+      final apiOrigin = Uri.parse(apiClient.baseUrl).replace(path: '');
+      return '${apiOrigin.toString().replaceAll(RegExp(r'/$'), '')}$url';
+    }
+    return url;
+  }
+}
+
+class _LessonHero extends StatelessWidget {
+  const _LessonHero({
+    required this.petName,
+    required this.uploading,
+    required this.onUpload,
+  });
+
+  final String petName;
+  final bool uploading;
+  final VoidCallback onUpload;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: _cardDecoration(context),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('音频训练',
+                    style: TextStyle(
+                        color: Theme.of(context).colorScheme.primary,
+                        fontWeight: FontWeight.w900)),
+                const SizedBox(height: 4),
+                Text('网课', style: HayPetTextStyles.title(context)),
+                const SizedBox(height: 6),
+                Text('$petName 的学唱音频、循环播放和播放记录。',
+                    style: TextStyle(color: HayPetText.secondary(context))),
+              ],
+            ),
+          ),
+          FilledButton.icon(
+            onPressed: uploading ? null : onUpload,
+            icon: const Icon(Icons.upload_file),
+            label: Text(uploading ? '上传中' : '上传音频'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatsRow extends StatelessWidget {
+  const _StatsRow({
+    required this.audioCount,
+    required this.playCount,
+    required this.minutes,
+    required this.activeDays,
+  });
+
+  final int audioCount;
+  final int playCount;
+  final int minutes;
+  final int activeDays;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        _StatCard(
+            icon: Icons.library_music_outlined,
+            value: '$audioCount',
+            label: '音频'),
+        _StatCard(
+            icon: Icons.play_circle_outline, value: '$playCount', label: '播放'),
+        _StatCard(icon: Icons.timer_outlined, value: '$minutes', label: '分钟'),
+        _StatCard(
+            icon: Icons.local_fire_department_outlined,
+            value: '$activeDays',
+            label: '打卡天数'),
+      ],
+    );
+  }
+}
+
+class _StatCard extends StatelessWidget {
+  const _StatCard(
+      {required this.icon, required this.value, required this.label});
+
+  final IconData icon;
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Container(
+        margin: const EdgeInsets.only(right: 8),
+        padding: const EdgeInsets.all(12),
+        decoration: _cardDecoration(context),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, size: 18, color: Theme.of(context).colorScheme.primary),
+            const SizedBox(height: 6),
+            Text(value, style: HayPetTextStyles.title(context)),
+            Text(label,
+                style: TextStyle(
+                    color: HayPetText.secondary(context), fontSize: 12)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PlayerCard extends StatelessWidget {
+  const _PlayerCard({
+    required this.audio,
+    required this.loopCount,
+    required this.timerMinutes,
+    required this.onLoopChanged,
+    required this.onTimerChanged,
+    required this.onPlay,
+    required this.onStop,
+  });
+
+  final PetPhoto audio;
+  final int loopCount;
+  final int timerMinutes;
+  final ValueChanged<int> onLoopChanged;
+  final ValueChanged<int> onTimerChanged;
+  final VoidCallback onPlay;
+  final VoidCallback onStop;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: _cardDecoration(context),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(audio.name, style: HayPetTextStyles.title(context)),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                  child: _NumberField(
+                      label: '循环次数',
+                      value: loopCount,
+                      onChanged: onLoopChanged)),
+              const SizedBox(width: 10),
+              Expanded(
+                  child: _NumberField(
+                      label: '定时关闭',
+                      value: timerMinutes,
+                      onChanged: onTimerChanged)),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                  child: FilledButton.icon(
+                      onPressed: onPlay,
+                      icon: const Icon(Icons.play_arrow),
+                      label: const Text('开始播放'))),
+              const SizedBox(width: 10),
+              OutlinedButton.icon(
+                  onPressed: onStop,
+                  icon: const Icon(Icons.stop),
+                  label: const Text('记录停止')),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NumberField extends StatelessWidget {
+  const _NumberField(
+      {required this.label, required this.value, required this.onChanged});
+
+  final String label;
+  final int value;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextFormField(
+      initialValue: '$value',
+      keyboardType: TextInputType.number,
+      decoration: InputDecoration(
+          labelText: label, suffixText: label == '定时关闭' ? '分钟' : '次'),
+      onChanged: (text) => onChanged(int.tryParse(text) ?? 1),
+    );
+  }
+}
+
+class _Panel extends StatelessWidget {
+  const _Panel(
+      {required this.title, required this.trailing, required this.child});
+
+  final String title;
+  final String trailing;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: _cardDecoration(context),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                  child: Text(title, style: HayPetTextStyles.title(context))),
+              Text(trailing,
+                  style: TextStyle(color: HayPetText.secondary(context))),
+            ],
+          ),
+          const SizedBox(height: 12),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+class _AudioTile extends StatelessWidget {
+  const _AudioTile(
+      {required this.item, required this.selected, required this.onTap});
+
+  final PetPhoto item;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      onTap: onTap,
+      selected: selected,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(
+            color: selected
+                ? Theme.of(context).colorScheme.primary
+                : HayPetBorder.divider(context)),
+      ),
+      leading:
+          Icon(Icons.headphones, color: Theme.of(context).colorScheme.primary),
+      title: Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text(item.sizeBytes == null
+          ? '音频文件'
+          : '${(item.sizeBytes! / 1024 / 1024).toStringAsFixed(1)} MB'),
+    );
+  }
+}
+
+class _EventTile extends StatelessWidget {
+  const _EventTile({required this.item});
+
+  final EventRecord item;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: HayPetBorder.divider(context)),
+      ),
+      leading: const Icon(Icons.history),
+      title: Text(item.description),
+      subtitle: Text(item.date),
+    );
+  }
+}
+
+BoxDecoration _cardDecoration(BuildContext context) {
+  return BoxDecoration(
+    color: HayPetSurface.card(context),
+    borderRadius: BorderRadius.circular(18),
+    border: Border.all(color: HayPetBorder.card(context)),
+    boxShadow: Theme.of(context).brightness == Brightness.dark
+        ? null
+        : HayPetShadows.card,
+  );
+}

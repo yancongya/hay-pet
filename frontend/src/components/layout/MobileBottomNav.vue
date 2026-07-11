@@ -8,6 +8,7 @@ import {
   PlusCircle,
   Lightbulb,
   Image,
+  BookOpen,
 } from 'lucide-vue-next'
 import { useRecordForm } from '@/composables/useRecordForm'
 import { useAiOverlay } from '@/composables/useAiOverlay'
@@ -24,6 +25,7 @@ const tabs = computed(() => [
   { path: '/details', label: t('nav.details'), icon: BarChart3 },
   { path: '__record__', label: t('nav.record'), icon: PlusCircle, isAction: true },
   { path: '/insights', label: t('nav.insights'), icon: Lightbulb },
+  { path: '/online-lessons', label: t('nav.onlineLessons'), icon: BookOpen },
   { path: '/photos', label: t('nav.photos'), icon: Image },
 ])
 
@@ -72,7 +74,7 @@ function handleTabClick(tab: { path: string; label: string; icon: any; isAction?
   align-items: center;
   justify-content: center;
   gap: 2px;
-  width: 44px;
+  width: 40px;
   height: 48px;
   border: none;
   background: none;
@@ -125,7 +127,7 @@ function handleTabClick(tab: { path: string; label: string; icon: any; isAction?
 }
 
 .tab-label {
-  font-size: 9px;
+  font-size: 8px;
   font-weight: 600;
   line-height: 1;
 }

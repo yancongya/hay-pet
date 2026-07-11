@@ -30,6 +30,7 @@ const routes = [
       { path: 'profile', name: 'Profile', component: () => import('@/views/PetProfileView.vue'), meta: { titleKey: 'nav.profile' } },
       { path: 'details', name: 'Details', component: () => import('@/views/DetailsView.vue'), meta: { titleKey: 'nav.details' } },
       { path: 'insights', name: 'Insights', component: () => import('@/views/InsightsView.vue'), meta: { titleKey: 'nav.insights' } },
+      { path: 'online-lessons', name: 'OnlineLessons', component: () => import('@/views/OnlineLessonsView.vue'), meta: { titleKey: 'nav.onlineLessons' } },
       { path: 'photos', name: 'Photos', component: () => import('@/views/PhotosView.vue'), meta: { titleKey: 'nav.photos' } },
       { path: 'ai', name: 'AiAssistant', component: () => import('@/views/AiAssistantView.vue'), meta: { titleKey: 'ai.title' } },
       { path: 'settings', name: 'Settings', component: () => import('@/views/SettingsView.vue'), meta: { titleKey: 'nav.settings' } },
