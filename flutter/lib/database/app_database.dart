@@ -67,6 +67,7 @@ class EventRows extends Table {
   TextColumn get date => text()();
   TextColumn get notes => text().nullable()();
   TextColumn get imagesJson => text().nullable()();
+  TextColumn get metadataJson => text().nullable()();
   TextColumn get eventCategory =>
       text().withDefault(const Constant('normal'))();
   TextColumn get recurrenceType => text().withDefault(const Constant('none'))();
@@ -98,6 +99,11 @@ class PhotoRows extends Table {
   TextColumn get recordType => text().nullable()();
   TextColumn get category => text().nullable()();
   TextColumn get tagsJson => text().nullable()();
+  TextColumn get mimeType => text().nullable()();
+  IntColumn get sizeBytes => integer().nullable()();
+  IntColumn get durationSeconds => integer().nullable()();
+  TextColumn get storageKey => text().nullable()();
+  TextColumn get metadataJson => text().nullable()();
   BoolColumn get isFavorite => boolean().withDefault(const Constant(false))();
   TextColumn get takenAt => text().nullable()();
   DateTimeColumn get createdAt => dateTime()();
@@ -125,7 +131,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -137,6 +143,14 @@ class AppDatabase extends _$AppDatabase {
           }
           if (from < 4) {
             await m.createTable(photoRows);
+          }
+          if (from < 5) {
+            await m.addColumn(eventRows, eventRows.metadataJson);
+            await m.addColumn(photoRows, photoRows.mimeType);
+            await m.addColumn(photoRows, photoRows.sizeBytes);
+            await m.addColumn(photoRows, photoRows.durationSeconds);
+            await m.addColumn(photoRows, photoRows.storageKey);
+            await m.addColumn(photoRows, photoRows.metadataJson);
           }
         },
       );

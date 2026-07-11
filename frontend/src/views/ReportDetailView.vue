@@ -351,7 +351,7 @@ async function downloadPoster() {
           <div v-for="record in eventRecords.slice(0, 5)" :key="record.id" class="note-row">
             <span>{{ formatDate(record.date) }}</span>
             <strong>{{ record.description }}</strong>
-            <p>{{ record.notes || eventsStore.getTypeLabel(record.record_type) }}</p>
+            <p>{{ record.notes || getEventTypeLabel(record.record_type) }}</p>
           </div>
         </div>
       </template>

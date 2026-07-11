@@ -184,6 +184,7 @@ export const useOnlineLessonsStore = defineStore('onlineLessons', () => {
         mime_type: uploaded.mime_type,
         size_bytes: uploaded.size_bytes,
         storage_key: uploaded.storage_key,
+        metadata: { origin: 'online_lessons' },
         is_favorite: false,
       })
       audioItems.value.unshift(item)

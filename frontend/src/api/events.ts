@@ -6,6 +6,10 @@ export interface EventRecord {
   date: string
   record_type: string
   description?: string
+  notes?: string
+  images?: string[] | string
+  metadata?: Record<string, unknown> | string
+  event_category?: string
   next_due_date?: string
   created_at: string
 }
@@ -23,20 +27,25 @@ export interface CreateEventRequest {
   date: string
   record_type: string
   description?: string
+  notes?: string
+  images?: string[]
+  metadata?: Record<string, unknown>
+  event_category?: string
   next_due_date?: string
 }
 
 export const eventsApi = {
   list(petId: string): Promise<EventRecord[]> {
-    return client.get(`/events?pet_id=${petId}`)
+    return client.get(`/pets/${petId}/events`)
   },
 
   create(data: CreateEventRequest): Promise<EventRecord> {
-    return client.post('/events', data)
+    const { pet_id, ...payload } = data
+    return client.post(`/pets/${pet_id}/events`, payload)
   },
 
-  delete(id: string): Promise<void> {
-    return client.delete(`/events/${id}`)
+  delete(petId: string, id: string): Promise<void> {
+    return client.delete(`/pets/${petId}/events/${id}`)
   },
 
   getTypes(): Promise<RecordType[]> {

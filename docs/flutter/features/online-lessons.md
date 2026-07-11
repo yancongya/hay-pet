@@ -39,3 +39,34 @@ Add a first-class `网课` tab for audio training. The tab lists pet-scoped audi
   - Upload/select audio.
   - Play or record a session.
   - Confirm the session appears in event/detail data as `online_lesson`.
+
+## 2026-07-11 Integration Closure
+
+- Backend media upload now returns `401` for missing auth instead of the FastAPI bearer default `403`.
+- Backend CSV export is account-scoped by the user's pets, includes event metadata, and includes media rows with storage key, size, type, tags, and metadata.
+- Contract coverage:
+  - audio upload + media index + `online_lesson` event metadata
+  - unauthenticated upload rejection
+  - unsupported upload rejection
+  - CSV export containing online lesson audio and playback metadata
+- Web events now use the pet-scoped `/pets/{pet_id}/events` API and event labels/colors/icons resolve from pet config instead of mock `EVENT_TYPES`.
+- Web online lesson uploads persist `metadata.origin = online_lessons`.
+- Flutter online lesson upload uses the created media record returned by the repository, so playback events keep the real `audio_id`.
+- Flutter playback cancels old player subscriptions before starting a new session, preventing duplicate event writes.
+- Flutter local Drift cache schema version is `5`:
+  - `EventRows.metadataJson`
+  - `PhotoRows.mimeType`, `sizeBytes`, `durationSeconds`, `storageKey`, `metadataJson`
+- Local/demo event repositories preserve `EventDraft.metadata`, so visitor/demo playback statistics do not collapse to zero.
+
+### Verified Commands
+
+- `server/.venv/bin/python -m pytest tests/test_online_lessons_contract.py -q`
+- `server/.venv/bin/python -m pytest tests -q`
+- `frontend npm run typecheck`
+- `flutter dart format` on touched Flutter files
+- `flutter analyze` on touched Flutter files
+
+### Remaining Follow-Up
+
+- Real-device playback of uploaded audio still needs a manual browser/mobile smoke against a real backend account because web-server preview cannot validate native audio focus/lock-screen behavior.
+- Full sync-engine automatic conflict tests for audio media are still separate from this feature contract; this phase confirms REST + local cache + export semantics.

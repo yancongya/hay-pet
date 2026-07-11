@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,7 +23,10 @@ class OnlineLessonsScreen extends ConsumerStatefulWidget {
 }
 
 class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
+  static const int _maxAudioBytes = 100 * 1024 * 1024;
+
   final AudioPlayer _player = AudioPlayer();
+  StreamSubscription<PlayerState>? _playerStateSubscription;
   String? _loadedPetId;
   PetPhoto? _activeAudio;
   int _loopCount = 1;
@@ -32,6 +37,7 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
 
   @override
   void dispose() {
+    _playerStateSubscription?.cancel();
     _player.dispose();
     super.dispose();
   }
@@ -159,6 +165,13 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
         result == null || result.files.isEmpty ? null : result.files.first;
     final bytes = file?.bytes;
     if (file == null || bytes == null) return;
+    if (file.size > _maxAudioBytes) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('音频不能超过 100 MB')),
+      );
+      return;
+    }
 
     setState(() => _uploading = true);
     try {
@@ -179,10 +192,12 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
         mimeType: uploaded['mime_type'] as String?,
         sizeBytes: uploaded['size_bytes'] as int?,
         storageKey: uploaded['storage_key'] as String?,
+        metadata: const {'origin': 'online_lessons'},
         createdAt: DateTime.now(),
       );
-      await ref.read(photoStateProvider.notifier).addPhoto(photo);
-      setState(() => _activeAudio = photo);
+      final created =
+          await ref.read(photoStateProvider.notifier).addPhoto(photo);
+      setState(() => _activeAudio = created ?? photo);
     } finally {
       if (mounted) setState(() => _uploading = false);
     }
@@ -191,11 +206,19 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
   Future<void> _startPlayback() async {
     final audio = _activeAudio;
     if (audio == null) return;
+    final url = _resolveMediaUrl(audio.url);
+    if (url.startsWith('memory://') || url.startsWith('local://')) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('本地预览音频暂不支持播放，请使用真实账号上传后播放')),
+      );
+      return;
+    }
     _completedLoops = 0;
     _startedAt = DateTime.now();
-    await _player.setUrl(_resolveMediaUrl(audio.url));
+    await _playerStateSubscription?.cancel();
+    await _player.setUrl(url);
     await _player.play();
-    _player.playerStateStream.listen((state) {
+    _playerStateSubscription = _player.playerStateStream.listen((state) {
       if (state.processingState == ProcessingState.completed) {
         _handleCompletedLoop();
       }
@@ -226,6 +249,8 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
   }) async {
     final audio = _activeAudio;
     if (audio == null || _startedAt == null) return;
+    await _playerStateSubscription?.cancel();
+    _playerStateSubscription = null;
     final playedSeconds =
         DateTime.now().difference(_startedAt!).inSeconds.clamp(1, 86400);
     _startedAt = null;

@@ -1729,6 +1729,12 @@ class $EventRowsTable extends EventRows
   late final GeneratedColumn<String> imagesJson = GeneratedColumn<String>(
       'images_json', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _metadataJsonMeta =
+      const VerificationMeta('metadataJson');
+  @override
+  late final GeneratedColumn<String> metadataJson = GeneratedColumn<String>(
+      'metadata_json', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _eventCategoryMeta =
       const VerificationMeta('eventCategory');
   @override
@@ -1827,6 +1833,7 @@ class $EventRowsTable extends EventRows
         date,
         notes,
         imagesJson,
+        metadataJson,
         eventCategory,
         recurrenceType,
         recurrenceInterval,
@@ -1893,6 +1900,12 @@ class $EventRowsTable extends EventRows
           _imagesJsonMeta,
           imagesJson.isAcceptableOrUnknown(
               data['images_json']!, _imagesJsonMeta));
+    }
+    if (data.containsKey('metadata_json')) {
+      context.handle(
+          _metadataJsonMeta,
+          metadataJson.isAcceptableOrUnknown(
+              data['metadata_json']!, _metadataJsonMeta));
     }
     if (data.containsKey('event_category')) {
       context.handle(
@@ -1993,6 +2006,8 @@ class $EventRowsTable extends EventRows
           .read(DriftSqlType.string, data['${effectivePrefix}notes']),
       imagesJson: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}images_json']),
+      metadataJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}metadata_json']),
       eventCategory: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}event_category'])!,
       recurrenceType: attachedDatabase.typeMapping.read(
@@ -2036,6 +2051,7 @@ class EventRow extends DataClass implements Insertable<EventRow> {
   final String date;
   final String? notes;
   final String? imagesJson;
+  final String? metadataJson;
   final String eventCategory;
   final String recurrenceType;
   final int recurrenceInterval;
@@ -2057,6 +2073,7 @@ class EventRow extends DataClass implements Insertable<EventRow> {
       required this.date,
       this.notes,
       this.imagesJson,
+      this.metadataJson,
       required this.eventCategory,
       required this.recurrenceType,
       required this.recurrenceInterval,
@@ -2083,6 +2100,9 @@ class EventRow extends DataClass implements Insertable<EventRow> {
     }
     if (!nullToAbsent || imagesJson != null) {
       map['images_json'] = Variable<String>(imagesJson);
+    }
+    if (!nullToAbsent || metadataJson != null) {
+      map['metadata_json'] = Variable<String>(metadataJson);
     }
     map['event_category'] = Variable<String>(eventCategory);
     map['recurrence_type'] = Variable<String>(recurrenceType);
@@ -2122,6 +2142,9 @@ class EventRow extends DataClass implements Insertable<EventRow> {
       imagesJson: imagesJson == null && nullToAbsent
           ? const Value.absent()
           : Value(imagesJson),
+      metadataJson: metadataJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(metadataJson),
       eventCategory: Value(eventCategory),
       recurrenceType: Value(recurrenceType),
       recurrenceInterval: Value(recurrenceInterval),
@@ -2159,6 +2182,7 @@ class EventRow extends DataClass implements Insertable<EventRow> {
       date: serializer.fromJson<String>(json['date']),
       notes: serializer.fromJson<String?>(json['notes']),
       imagesJson: serializer.fromJson<String?>(json['imagesJson']),
+      metadataJson: serializer.fromJson<String?>(json['metadataJson']),
       eventCategory: serializer.fromJson<String>(json['eventCategory']),
       recurrenceType: serializer.fromJson<String>(json['recurrenceType']),
       recurrenceInterval: serializer.fromJson<int>(json['recurrenceInterval']),
@@ -2185,6 +2209,7 @@ class EventRow extends DataClass implements Insertable<EventRow> {
       'date': serializer.toJson<String>(date),
       'notes': serializer.toJson<String?>(notes),
       'imagesJson': serializer.toJson<String?>(imagesJson),
+      'metadataJson': serializer.toJson<String?>(metadataJson),
       'eventCategory': serializer.toJson<String>(eventCategory),
       'recurrenceType': serializer.toJson<String>(recurrenceType),
       'recurrenceInterval': serializer.toJson<int>(recurrenceInterval),
@@ -2209,6 +2234,7 @@ class EventRow extends DataClass implements Insertable<EventRow> {
           String? date,
           Value<String?> notes = const Value.absent(),
           Value<String?> imagesJson = const Value.absent(),
+          Value<String?> metadataJson = const Value.absent(),
           String? eventCategory,
           String? recurrenceType,
           int? recurrenceInterval,
@@ -2230,6 +2256,8 @@ class EventRow extends DataClass implements Insertable<EventRow> {
         date: date ?? this.date,
         notes: notes.present ? notes.value : this.notes,
         imagesJson: imagesJson.present ? imagesJson.value : this.imagesJson,
+        metadataJson:
+            metadataJson.present ? metadataJson.value : this.metadataJson,
         eventCategory: eventCategory ?? this.eventCategory,
         recurrenceType: recurrenceType ?? this.recurrenceType,
         recurrenceInterval: recurrenceInterval ?? this.recurrenceInterval,
@@ -2260,6 +2288,9 @@ class EventRow extends DataClass implements Insertable<EventRow> {
       notes: data.notes.present ? data.notes.value : this.notes,
       imagesJson:
           data.imagesJson.present ? data.imagesJson.value : this.imagesJson,
+      metadataJson: data.metadataJson.present
+          ? data.metadataJson.value
+          : this.metadataJson,
       eventCategory: data.eventCategory.present
           ? data.eventCategory.value
           : this.eventCategory,
@@ -2303,6 +2334,7 @@ class EventRow extends DataClass implements Insertable<EventRow> {
           ..write('date: $date, ')
           ..write('notes: $notes, ')
           ..write('imagesJson: $imagesJson, ')
+          ..write('metadataJson: $metadataJson, ')
           ..write('eventCategory: $eventCategory, ')
           ..write('recurrenceType: $recurrenceType, ')
           ..write('recurrenceInterval: $recurrenceInterval, ')
@@ -2321,27 +2353,29 @@ class EventRow extends DataClass implements Insertable<EventRow> {
   }
 
   @override
-  int get hashCode => Object.hash(
-      id,
-      petId,
-      recordType,
-      description,
-      date,
-      notes,
-      imagesJson,
-      eventCategory,
-      recurrenceType,
-      recurrenceInterval,
-      reminderTime,
-      totalCheckins,
-      missedCount,
-      streak,
-      lastCheckinDate,
-      parentTaskId,
-      checkinDate,
-      nextDueDate,
-      createdAt,
-      updatedAt);
+  int get hashCode => Object.hashAll([
+        id,
+        petId,
+        recordType,
+        description,
+        date,
+        notes,
+        imagesJson,
+        metadataJson,
+        eventCategory,
+        recurrenceType,
+        recurrenceInterval,
+        reminderTime,
+        totalCheckins,
+        missedCount,
+        streak,
+        lastCheckinDate,
+        parentTaskId,
+        checkinDate,
+        nextDueDate,
+        createdAt,
+        updatedAt
+      ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -2353,6 +2387,7 @@ class EventRow extends DataClass implements Insertable<EventRow> {
           other.date == this.date &&
           other.notes == this.notes &&
           other.imagesJson == this.imagesJson &&
+          other.metadataJson == this.metadataJson &&
           other.eventCategory == this.eventCategory &&
           other.recurrenceType == this.recurrenceType &&
           other.recurrenceInterval == this.recurrenceInterval &&
@@ -2376,6 +2411,7 @@ class EventRowsCompanion extends UpdateCompanion<EventRow> {
   final Value<String> date;
   final Value<String?> notes;
   final Value<String?> imagesJson;
+  final Value<String?> metadataJson;
   final Value<String> eventCategory;
   final Value<String> recurrenceType;
   final Value<int> recurrenceInterval;
@@ -2398,6 +2434,7 @@ class EventRowsCompanion extends UpdateCompanion<EventRow> {
     this.date = const Value.absent(),
     this.notes = const Value.absent(),
     this.imagesJson = const Value.absent(),
+    this.metadataJson = const Value.absent(),
     this.eventCategory = const Value.absent(),
     this.recurrenceType = const Value.absent(),
     this.recurrenceInterval = const Value.absent(),
@@ -2421,6 +2458,7 @@ class EventRowsCompanion extends UpdateCompanion<EventRow> {
     required String date,
     this.notes = const Value.absent(),
     this.imagesJson = const Value.absent(),
+    this.metadataJson = const Value.absent(),
     this.eventCategory = const Value.absent(),
     this.recurrenceType = const Value.absent(),
     this.recurrenceInterval = const Value.absent(),
@@ -2450,6 +2488,7 @@ class EventRowsCompanion extends UpdateCompanion<EventRow> {
     Expression<String>? date,
     Expression<String>? notes,
     Expression<String>? imagesJson,
+    Expression<String>? metadataJson,
     Expression<String>? eventCategory,
     Expression<String>? recurrenceType,
     Expression<int>? recurrenceInterval,
@@ -2473,6 +2512,7 @@ class EventRowsCompanion extends UpdateCompanion<EventRow> {
       if (date != null) 'date': date,
       if (notes != null) 'notes': notes,
       if (imagesJson != null) 'images_json': imagesJson,
+      if (metadataJson != null) 'metadata_json': metadataJson,
       if (eventCategory != null) 'event_category': eventCategory,
       if (recurrenceType != null) 'recurrence_type': recurrenceType,
       if (recurrenceInterval != null) 'recurrence_interval': recurrenceInterval,
@@ -2498,6 +2538,7 @@ class EventRowsCompanion extends UpdateCompanion<EventRow> {
       Value<String>? date,
       Value<String?>? notes,
       Value<String?>? imagesJson,
+      Value<String?>? metadataJson,
       Value<String>? eventCategory,
       Value<String>? recurrenceType,
       Value<int>? recurrenceInterval,
@@ -2520,6 +2561,7 @@ class EventRowsCompanion extends UpdateCompanion<EventRow> {
       date: date ?? this.date,
       notes: notes ?? this.notes,
       imagesJson: imagesJson ?? this.imagesJson,
+      metadataJson: metadataJson ?? this.metadataJson,
       eventCategory: eventCategory ?? this.eventCategory,
       recurrenceType: recurrenceType ?? this.recurrenceType,
       recurrenceInterval: recurrenceInterval ?? this.recurrenceInterval,
@@ -2560,6 +2602,9 @@ class EventRowsCompanion extends UpdateCompanion<EventRow> {
     }
     if (imagesJson.present) {
       map['images_json'] = Variable<String>(imagesJson.value);
+    }
+    if (metadataJson.present) {
+      map['metadata_json'] = Variable<String>(metadataJson.value);
     }
     if (eventCategory.present) {
       map['event_category'] = Variable<String>(eventCategory.value);
@@ -2616,6 +2661,7 @@ class EventRowsCompanion extends UpdateCompanion<EventRow> {
           ..write('date: $date, ')
           ..write('notes: $notes, ')
           ..write('imagesJson: $imagesJson, ')
+          ..write('metadataJson: $metadataJson, ')
           ..write('eventCategory: $eventCategory, ')
           ..write('recurrenceType: $recurrenceType, ')
           ..write('recurrenceInterval: $recurrenceInterval, ')
@@ -2699,6 +2745,36 @@ class $PhotoRowsTable extends PhotoRows
   late final GeneratedColumn<String> tagsJson = GeneratedColumn<String>(
       'tags_json', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _mimeTypeMeta =
+      const VerificationMeta('mimeType');
+  @override
+  late final GeneratedColumn<String> mimeType = GeneratedColumn<String>(
+      'mime_type', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _sizeBytesMeta =
+      const VerificationMeta('sizeBytes');
+  @override
+  late final GeneratedColumn<int> sizeBytes = GeneratedColumn<int>(
+      'size_bytes', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _durationSecondsMeta =
+      const VerificationMeta('durationSeconds');
+  @override
+  late final GeneratedColumn<int> durationSeconds = GeneratedColumn<int>(
+      'duration_seconds', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _storageKeyMeta =
+      const VerificationMeta('storageKey');
+  @override
+  late final GeneratedColumn<String> storageKey = GeneratedColumn<String>(
+      'storage_key', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _metadataJsonMeta =
+      const VerificationMeta('metadataJson');
+  @override
+  late final GeneratedColumn<String> metadataJson = GeneratedColumn<String>(
+      'metadata_json', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _isFavoriteMeta =
       const VerificationMeta('isFavorite');
   @override
@@ -2733,6 +2809,11 @@ class $PhotoRowsTable extends PhotoRows
         recordType,
         category,
         tagsJson,
+        mimeType,
+        sizeBytes,
+        durationSeconds,
+        storageKey,
+        metadataJson,
         isFavorite,
         takenAt,
         createdAt
@@ -2796,6 +2877,32 @@ class $PhotoRowsTable extends PhotoRows
       context.handle(_tagsJsonMeta,
           tagsJson.isAcceptableOrUnknown(data['tags_json']!, _tagsJsonMeta));
     }
+    if (data.containsKey('mime_type')) {
+      context.handle(_mimeTypeMeta,
+          mimeType.isAcceptableOrUnknown(data['mime_type']!, _mimeTypeMeta));
+    }
+    if (data.containsKey('size_bytes')) {
+      context.handle(_sizeBytesMeta,
+          sizeBytes.isAcceptableOrUnknown(data['size_bytes']!, _sizeBytesMeta));
+    }
+    if (data.containsKey('duration_seconds')) {
+      context.handle(
+          _durationSecondsMeta,
+          durationSeconds.isAcceptableOrUnknown(
+              data['duration_seconds']!, _durationSecondsMeta));
+    }
+    if (data.containsKey('storage_key')) {
+      context.handle(
+          _storageKeyMeta,
+          storageKey.isAcceptableOrUnknown(
+              data['storage_key']!, _storageKeyMeta));
+    }
+    if (data.containsKey('metadata_json')) {
+      context.handle(
+          _metadataJsonMeta,
+          metadataJson.isAcceptableOrUnknown(
+              data['metadata_json']!, _metadataJsonMeta));
+    }
     if (data.containsKey('is_favorite')) {
       context.handle(
           _isFavoriteMeta,
@@ -2841,6 +2948,16 @@ class $PhotoRowsTable extends PhotoRows
           .read(DriftSqlType.string, data['${effectivePrefix}category']),
       tagsJson: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}tags_json']),
+      mimeType: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}mime_type']),
+      sizeBytes: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}size_bytes']),
+      durationSeconds: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}duration_seconds']),
+      storageKey: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}storage_key']),
+      metadataJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}metadata_json']),
       isFavorite: attachedDatabase.typeMapping
           .read(DriftSqlType.bool, data['${effectivePrefix}is_favorite'])!,
       takenAt: attachedDatabase.typeMapping
@@ -2867,6 +2984,11 @@ class PhotoRow extends DataClass implements Insertable<PhotoRow> {
   final String? recordType;
   final String? category;
   final String? tagsJson;
+  final String? mimeType;
+  final int? sizeBytes;
+  final int? durationSeconds;
+  final String? storageKey;
+  final String? metadataJson;
   final bool isFavorite;
   final String? takenAt;
   final DateTime createdAt;
@@ -2881,6 +3003,11 @@ class PhotoRow extends DataClass implements Insertable<PhotoRow> {
       this.recordType,
       this.category,
       this.tagsJson,
+      this.mimeType,
+      this.sizeBytes,
+      this.durationSeconds,
+      this.storageKey,
+      this.metadataJson,
       required this.isFavorite,
       this.takenAt,
       required this.createdAt});
@@ -2904,6 +3031,21 @@ class PhotoRow extends DataClass implements Insertable<PhotoRow> {
     }
     if (!nullToAbsent || tagsJson != null) {
       map['tags_json'] = Variable<String>(tagsJson);
+    }
+    if (!nullToAbsent || mimeType != null) {
+      map['mime_type'] = Variable<String>(mimeType);
+    }
+    if (!nullToAbsent || sizeBytes != null) {
+      map['size_bytes'] = Variable<int>(sizeBytes);
+    }
+    if (!nullToAbsent || durationSeconds != null) {
+      map['duration_seconds'] = Variable<int>(durationSeconds);
+    }
+    if (!nullToAbsent || storageKey != null) {
+      map['storage_key'] = Variable<String>(storageKey);
+    }
+    if (!nullToAbsent || metadataJson != null) {
+      map['metadata_json'] = Variable<String>(metadataJson);
     }
     map['is_favorite'] = Variable<bool>(isFavorite);
     if (!nullToAbsent || takenAt != null) {
@@ -2933,6 +3075,21 @@ class PhotoRow extends DataClass implements Insertable<PhotoRow> {
       tagsJson: tagsJson == null && nullToAbsent
           ? const Value.absent()
           : Value(tagsJson),
+      mimeType: mimeType == null && nullToAbsent
+          ? const Value.absent()
+          : Value(mimeType),
+      sizeBytes: sizeBytes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sizeBytes),
+      durationSeconds: durationSeconds == null && nullToAbsent
+          ? const Value.absent()
+          : Value(durationSeconds),
+      storageKey: storageKey == null && nullToAbsent
+          ? const Value.absent()
+          : Value(storageKey),
+      metadataJson: metadataJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(metadataJson),
       isFavorite: Value(isFavorite),
       takenAt: takenAt == null && nullToAbsent
           ? const Value.absent()
@@ -2955,6 +3112,11 @@ class PhotoRow extends DataClass implements Insertable<PhotoRow> {
       recordType: serializer.fromJson<String?>(json['recordType']),
       category: serializer.fromJson<String?>(json['category']),
       tagsJson: serializer.fromJson<String?>(json['tagsJson']),
+      mimeType: serializer.fromJson<String?>(json['mimeType']),
+      sizeBytes: serializer.fromJson<int?>(json['sizeBytes']),
+      durationSeconds: serializer.fromJson<int?>(json['durationSeconds']),
+      storageKey: serializer.fromJson<String?>(json['storageKey']),
+      metadataJson: serializer.fromJson<String?>(json['metadataJson']),
       isFavorite: serializer.fromJson<bool>(json['isFavorite']),
       takenAt: serializer.fromJson<String?>(json['takenAt']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
@@ -2974,6 +3136,11 @@ class PhotoRow extends DataClass implements Insertable<PhotoRow> {
       'recordType': serializer.toJson<String?>(recordType),
       'category': serializer.toJson<String?>(category),
       'tagsJson': serializer.toJson<String?>(tagsJson),
+      'mimeType': serializer.toJson<String?>(mimeType),
+      'sizeBytes': serializer.toJson<int?>(sizeBytes),
+      'durationSeconds': serializer.toJson<int?>(durationSeconds),
+      'storageKey': serializer.toJson<String?>(storageKey),
+      'metadataJson': serializer.toJson<String?>(metadataJson),
       'isFavorite': serializer.toJson<bool>(isFavorite),
       'takenAt': serializer.toJson<String?>(takenAt),
       'createdAt': serializer.toJson<DateTime>(createdAt),
@@ -2991,6 +3158,11 @@ class PhotoRow extends DataClass implements Insertable<PhotoRow> {
           Value<String?> recordType = const Value.absent(),
           Value<String?> category = const Value.absent(),
           Value<String?> tagsJson = const Value.absent(),
+          Value<String?> mimeType = const Value.absent(),
+          Value<int?> sizeBytes = const Value.absent(),
+          Value<int?> durationSeconds = const Value.absent(),
+          Value<String?> storageKey = const Value.absent(),
+          Value<String?> metadataJson = const Value.absent(),
           bool? isFavorite,
           Value<String?> takenAt = const Value.absent(),
           DateTime? createdAt}) =>
@@ -3005,6 +3177,14 @@ class PhotoRow extends DataClass implements Insertable<PhotoRow> {
         recordType: recordType.present ? recordType.value : this.recordType,
         category: category.present ? category.value : this.category,
         tagsJson: tagsJson.present ? tagsJson.value : this.tagsJson,
+        mimeType: mimeType.present ? mimeType.value : this.mimeType,
+        sizeBytes: sizeBytes.present ? sizeBytes.value : this.sizeBytes,
+        durationSeconds: durationSeconds.present
+            ? durationSeconds.value
+            : this.durationSeconds,
+        storageKey: storageKey.present ? storageKey.value : this.storageKey,
+        metadataJson:
+            metadataJson.present ? metadataJson.value : this.metadataJson,
         isFavorite: isFavorite ?? this.isFavorite,
         takenAt: takenAt.present ? takenAt.value : this.takenAt,
         createdAt: createdAt ?? this.createdAt,
@@ -3022,6 +3202,16 @@ class PhotoRow extends DataClass implements Insertable<PhotoRow> {
           data.recordType.present ? data.recordType.value : this.recordType,
       category: data.category.present ? data.category.value : this.category,
       tagsJson: data.tagsJson.present ? data.tagsJson.value : this.tagsJson,
+      mimeType: data.mimeType.present ? data.mimeType.value : this.mimeType,
+      sizeBytes: data.sizeBytes.present ? data.sizeBytes.value : this.sizeBytes,
+      durationSeconds: data.durationSeconds.present
+          ? data.durationSeconds.value
+          : this.durationSeconds,
+      storageKey:
+          data.storageKey.present ? data.storageKey.value : this.storageKey,
+      metadataJson: data.metadataJson.present
+          ? data.metadataJson.value
+          : this.metadataJson,
       isFavorite:
           data.isFavorite.present ? data.isFavorite.value : this.isFavorite,
       takenAt: data.takenAt.present ? data.takenAt.value : this.takenAt,
@@ -3042,6 +3232,11 @@ class PhotoRow extends DataClass implements Insertable<PhotoRow> {
           ..write('recordType: $recordType, ')
           ..write('category: $category, ')
           ..write('tagsJson: $tagsJson, ')
+          ..write('mimeType: $mimeType, ')
+          ..write('sizeBytes: $sizeBytes, ')
+          ..write('durationSeconds: $durationSeconds, ')
+          ..write('storageKey: $storageKey, ')
+          ..write('metadataJson: $metadataJson, ')
           ..write('isFavorite: $isFavorite, ')
           ..write('takenAt: $takenAt, ')
           ..write('createdAt: $createdAt')
@@ -3050,8 +3245,25 @@ class PhotoRow extends DataClass implements Insertable<PhotoRow> {
   }
 
   @override
-  int get hashCode => Object.hash(id, petId, name, url, type, source, recordId,
-      recordType, category, tagsJson, isFavorite, takenAt, createdAt);
+  int get hashCode => Object.hash(
+      id,
+      petId,
+      name,
+      url,
+      type,
+      source,
+      recordId,
+      recordType,
+      category,
+      tagsJson,
+      mimeType,
+      sizeBytes,
+      durationSeconds,
+      storageKey,
+      metadataJson,
+      isFavorite,
+      takenAt,
+      createdAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -3066,6 +3278,11 @@ class PhotoRow extends DataClass implements Insertable<PhotoRow> {
           other.recordType == this.recordType &&
           other.category == this.category &&
           other.tagsJson == this.tagsJson &&
+          other.mimeType == this.mimeType &&
+          other.sizeBytes == this.sizeBytes &&
+          other.durationSeconds == this.durationSeconds &&
+          other.storageKey == this.storageKey &&
+          other.metadataJson == this.metadataJson &&
           other.isFavorite == this.isFavorite &&
           other.takenAt == this.takenAt &&
           other.createdAt == this.createdAt);
@@ -3082,6 +3299,11 @@ class PhotoRowsCompanion extends UpdateCompanion<PhotoRow> {
   final Value<String?> recordType;
   final Value<String?> category;
   final Value<String?> tagsJson;
+  final Value<String?> mimeType;
+  final Value<int?> sizeBytes;
+  final Value<int?> durationSeconds;
+  final Value<String?> storageKey;
+  final Value<String?> metadataJson;
   final Value<bool> isFavorite;
   final Value<String?> takenAt;
   final Value<DateTime> createdAt;
@@ -3097,6 +3319,11 @@ class PhotoRowsCompanion extends UpdateCompanion<PhotoRow> {
     this.recordType = const Value.absent(),
     this.category = const Value.absent(),
     this.tagsJson = const Value.absent(),
+    this.mimeType = const Value.absent(),
+    this.sizeBytes = const Value.absent(),
+    this.durationSeconds = const Value.absent(),
+    this.storageKey = const Value.absent(),
+    this.metadataJson = const Value.absent(),
     this.isFavorite = const Value.absent(),
     this.takenAt = const Value.absent(),
     this.createdAt = const Value.absent(),
@@ -3113,6 +3340,11 @@ class PhotoRowsCompanion extends UpdateCompanion<PhotoRow> {
     this.recordType = const Value.absent(),
     this.category = const Value.absent(),
     this.tagsJson = const Value.absent(),
+    this.mimeType = const Value.absent(),
+    this.sizeBytes = const Value.absent(),
+    this.durationSeconds = const Value.absent(),
+    this.storageKey = const Value.absent(),
+    this.metadataJson = const Value.absent(),
     this.isFavorite = const Value.absent(),
     this.takenAt = const Value.absent(),
     required DateTime createdAt,
@@ -3133,6 +3365,11 @@ class PhotoRowsCompanion extends UpdateCompanion<PhotoRow> {
     Expression<String>? recordType,
     Expression<String>? category,
     Expression<String>? tagsJson,
+    Expression<String>? mimeType,
+    Expression<int>? sizeBytes,
+    Expression<int>? durationSeconds,
+    Expression<String>? storageKey,
+    Expression<String>? metadataJson,
     Expression<bool>? isFavorite,
     Expression<String>? takenAt,
     Expression<DateTime>? createdAt,
@@ -3149,6 +3386,11 @@ class PhotoRowsCompanion extends UpdateCompanion<PhotoRow> {
       if (recordType != null) 'record_type': recordType,
       if (category != null) 'category': category,
       if (tagsJson != null) 'tags_json': tagsJson,
+      if (mimeType != null) 'mime_type': mimeType,
+      if (sizeBytes != null) 'size_bytes': sizeBytes,
+      if (durationSeconds != null) 'duration_seconds': durationSeconds,
+      if (storageKey != null) 'storage_key': storageKey,
+      if (metadataJson != null) 'metadata_json': metadataJson,
       if (isFavorite != null) 'is_favorite': isFavorite,
       if (takenAt != null) 'taken_at': takenAt,
       if (createdAt != null) 'created_at': createdAt,
@@ -3167,6 +3409,11 @@ class PhotoRowsCompanion extends UpdateCompanion<PhotoRow> {
       Value<String?>? recordType,
       Value<String?>? category,
       Value<String?>? tagsJson,
+      Value<String?>? mimeType,
+      Value<int?>? sizeBytes,
+      Value<int?>? durationSeconds,
+      Value<String?>? storageKey,
+      Value<String?>? metadataJson,
       Value<bool>? isFavorite,
       Value<String?>? takenAt,
       Value<DateTime>? createdAt,
@@ -3182,6 +3429,11 @@ class PhotoRowsCompanion extends UpdateCompanion<PhotoRow> {
       recordType: recordType ?? this.recordType,
       category: category ?? this.category,
       tagsJson: tagsJson ?? this.tagsJson,
+      mimeType: mimeType ?? this.mimeType,
+      sizeBytes: sizeBytes ?? this.sizeBytes,
+      durationSeconds: durationSeconds ?? this.durationSeconds,
+      storageKey: storageKey ?? this.storageKey,
+      metadataJson: metadataJson ?? this.metadataJson,
       isFavorite: isFavorite ?? this.isFavorite,
       takenAt: takenAt ?? this.takenAt,
       createdAt: createdAt ?? this.createdAt,
@@ -3222,6 +3474,21 @@ class PhotoRowsCompanion extends UpdateCompanion<PhotoRow> {
     if (tagsJson.present) {
       map['tags_json'] = Variable<String>(tagsJson.value);
     }
+    if (mimeType.present) {
+      map['mime_type'] = Variable<String>(mimeType.value);
+    }
+    if (sizeBytes.present) {
+      map['size_bytes'] = Variable<int>(sizeBytes.value);
+    }
+    if (durationSeconds.present) {
+      map['duration_seconds'] = Variable<int>(durationSeconds.value);
+    }
+    if (storageKey.present) {
+      map['storage_key'] = Variable<String>(storageKey.value);
+    }
+    if (metadataJson.present) {
+      map['metadata_json'] = Variable<String>(metadataJson.value);
+    }
     if (isFavorite.present) {
       map['is_favorite'] = Variable<bool>(isFavorite.value);
     }
@@ -3250,6 +3517,11 @@ class PhotoRowsCompanion extends UpdateCompanion<PhotoRow> {
           ..write('recordType: $recordType, ')
           ..write('category: $category, ')
           ..write('tagsJson: $tagsJson, ')
+          ..write('mimeType: $mimeType, ')
+          ..write('sizeBytes: $sizeBytes, ')
+          ..write('durationSeconds: $durationSeconds, ')
+          ..write('storageKey: $storageKey, ')
+          ..write('metadataJson: $metadataJson, ')
           ..write('isFavorite: $isFavorite, ')
           ..write('takenAt: $takenAt, ')
           ..write('createdAt: $createdAt, ')
@@ -4066,6 +4338,7 @@ typedef $$EventRowsTableCreateCompanionBuilder = EventRowsCompanion Function({
   required String date,
   Value<String?> notes,
   Value<String?> imagesJson,
+  Value<String?> metadataJson,
   Value<String> eventCategory,
   Value<String> recurrenceType,
   Value<int> recurrenceInterval,
@@ -4089,6 +4362,7 @@ typedef $$EventRowsTableUpdateCompanionBuilder = EventRowsCompanion Function({
   Value<String> date,
   Value<String?> notes,
   Value<String?> imagesJson,
+  Value<String?> metadataJson,
   Value<String> eventCategory,
   Value<String> recurrenceType,
   Value<int> recurrenceInterval,
@@ -4134,6 +4408,9 @@ class $$EventRowsTableFilterComposer
 
   ColumnFilters<String> get imagesJson => $composableBuilder(
       column: $table.imagesJson, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get metadataJson => $composableBuilder(
+      column: $table.metadataJson, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<String> get eventCategory => $composableBuilder(
       column: $table.eventCategory, builder: (column) => ColumnFilters(column));
@@ -4207,6 +4484,10 @@ class $$EventRowsTableOrderingComposer
 
   ColumnOrderings<String> get imagesJson => $composableBuilder(
       column: $table.imagesJson, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get metadataJson => $composableBuilder(
+      column: $table.metadataJson,
+      builder: (column) => ColumnOrderings(column));
 
   ColumnOrderings<String> get eventCategory => $composableBuilder(
       column: $table.eventCategory,
@@ -4285,6 +4566,9 @@ class $$EventRowsTableAnnotationComposer
   GeneratedColumn<String> get imagesJson => $composableBuilder(
       column: $table.imagesJson, builder: (column) => column);
 
+  GeneratedColumn<String> get metadataJson => $composableBuilder(
+      column: $table.metadataJson, builder: (column) => column);
+
   GeneratedColumn<String> get eventCategory => $composableBuilder(
       column: $table.eventCategory, builder: (column) => column);
 
@@ -4355,6 +4639,7 @@ class $$EventRowsTableTableManager extends RootTableManager<
             Value<String> date = const Value.absent(),
             Value<String?> notes = const Value.absent(),
             Value<String?> imagesJson = const Value.absent(),
+            Value<String?> metadataJson = const Value.absent(),
             Value<String> eventCategory = const Value.absent(),
             Value<String> recurrenceType = const Value.absent(),
             Value<int> recurrenceInterval = const Value.absent(),
@@ -4378,6 +4663,7 @@ class $$EventRowsTableTableManager extends RootTableManager<
             date: date,
             notes: notes,
             imagesJson: imagesJson,
+            metadataJson: metadataJson,
             eventCategory: eventCategory,
             recurrenceType: recurrenceType,
             recurrenceInterval: recurrenceInterval,
@@ -4401,6 +4687,7 @@ class $$EventRowsTableTableManager extends RootTableManager<
             required String date,
             Value<String?> notes = const Value.absent(),
             Value<String?> imagesJson = const Value.absent(),
+            Value<String?> metadataJson = const Value.absent(),
             Value<String> eventCategory = const Value.absent(),
             Value<String> recurrenceType = const Value.absent(),
             Value<int> recurrenceInterval = const Value.absent(),
@@ -4424,6 +4711,7 @@ class $$EventRowsTableTableManager extends RootTableManager<
             date: date,
             notes: notes,
             imagesJson: imagesJson,
+            metadataJson: metadataJson,
             eventCategory: eventCategory,
             recurrenceType: recurrenceType,
             recurrenceInterval: recurrenceInterval,
@@ -4469,6 +4757,11 @@ typedef $$PhotoRowsTableCreateCompanionBuilder = PhotoRowsCompanion Function({
   Value<String?> recordType,
   Value<String?> category,
   Value<String?> tagsJson,
+  Value<String?> mimeType,
+  Value<int?> sizeBytes,
+  Value<int?> durationSeconds,
+  Value<String?> storageKey,
+  Value<String?> metadataJson,
   Value<bool> isFavorite,
   Value<String?> takenAt,
   required DateTime createdAt,
@@ -4485,6 +4778,11 @@ typedef $$PhotoRowsTableUpdateCompanionBuilder = PhotoRowsCompanion Function({
   Value<String?> recordType,
   Value<String?> category,
   Value<String?> tagsJson,
+  Value<String?> mimeType,
+  Value<int?> sizeBytes,
+  Value<int?> durationSeconds,
+  Value<String?> storageKey,
+  Value<String?> metadataJson,
   Value<bool> isFavorite,
   Value<String?> takenAt,
   Value<DateTime> createdAt,
@@ -4529,6 +4827,22 @@ class $$PhotoRowsTableFilterComposer
 
   ColumnFilters<String> get tagsJson => $composableBuilder(
       column: $table.tagsJson, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get mimeType => $composableBuilder(
+      column: $table.mimeType, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get sizeBytes => $composableBuilder(
+      column: $table.sizeBytes, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get durationSeconds => $composableBuilder(
+      column: $table.durationSeconds,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get storageKey => $composableBuilder(
+      column: $table.storageKey, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get metadataJson => $composableBuilder(
+      column: $table.metadataJson, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<bool> get isFavorite => $composableBuilder(
       column: $table.isFavorite, builder: (column) => ColumnFilters(column));
@@ -4579,6 +4893,23 @@ class $$PhotoRowsTableOrderingComposer
   ColumnOrderings<String> get tagsJson => $composableBuilder(
       column: $table.tagsJson, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get mimeType => $composableBuilder(
+      column: $table.mimeType, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get sizeBytes => $composableBuilder(
+      column: $table.sizeBytes, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get durationSeconds => $composableBuilder(
+      column: $table.durationSeconds,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get storageKey => $composableBuilder(
+      column: $table.storageKey, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get metadataJson => $composableBuilder(
+      column: $table.metadataJson,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<bool> get isFavorite => $composableBuilder(
       column: $table.isFavorite, builder: (column) => ColumnOrderings(column));
 
@@ -4628,6 +4959,21 @@ class $$PhotoRowsTableAnnotationComposer
   GeneratedColumn<String> get tagsJson =>
       $composableBuilder(column: $table.tagsJson, builder: (column) => column);
 
+  GeneratedColumn<String> get mimeType =>
+      $composableBuilder(column: $table.mimeType, builder: (column) => column);
+
+  GeneratedColumn<int> get sizeBytes =>
+      $composableBuilder(column: $table.sizeBytes, builder: (column) => column);
+
+  GeneratedColumn<int> get durationSeconds => $composableBuilder(
+      column: $table.durationSeconds, builder: (column) => column);
+
+  GeneratedColumn<String> get storageKey => $composableBuilder(
+      column: $table.storageKey, builder: (column) => column);
+
+  GeneratedColumn<String> get metadataJson => $composableBuilder(
+      column: $table.metadataJson, builder: (column) => column);
+
   GeneratedColumn<bool> get isFavorite => $composableBuilder(
       column: $table.isFavorite, builder: (column) => column);
 
@@ -4671,6 +5017,11 @@ class $$PhotoRowsTableTableManager extends RootTableManager<
             Value<String?> recordType = const Value.absent(),
             Value<String?> category = const Value.absent(),
             Value<String?> tagsJson = const Value.absent(),
+            Value<String?> mimeType = const Value.absent(),
+            Value<int?> sizeBytes = const Value.absent(),
+            Value<int?> durationSeconds = const Value.absent(),
+            Value<String?> storageKey = const Value.absent(),
+            Value<String?> metadataJson = const Value.absent(),
             Value<bool> isFavorite = const Value.absent(),
             Value<String?> takenAt = const Value.absent(),
             Value<DateTime> createdAt = const Value.absent(),
@@ -4687,6 +5038,11 @@ class $$PhotoRowsTableTableManager extends RootTableManager<
             recordType: recordType,
             category: category,
             tagsJson: tagsJson,
+            mimeType: mimeType,
+            sizeBytes: sizeBytes,
+            durationSeconds: durationSeconds,
+            storageKey: storageKey,
+            metadataJson: metadataJson,
             isFavorite: isFavorite,
             takenAt: takenAt,
             createdAt: createdAt,
@@ -4703,6 +5059,11 @@ class $$PhotoRowsTableTableManager extends RootTableManager<
             Value<String?> recordType = const Value.absent(),
             Value<String?> category = const Value.absent(),
             Value<String?> tagsJson = const Value.absent(),
+            Value<String?> mimeType = const Value.absent(),
+            Value<int?> sizeBytes = const Value.absent(),
+            Value<int?> durationSeconds = const Value.absent(),
+            Value<String?> storageKey = const Value.absent(),
+            Value<String?> metadataJson = const Value.absent(),
             Value<bool> isFavorite = const Value.absent(),
             Value<String?> takenAt = const Value.absent(),
             required DateTime createdAt,
@@ -4719,6 +5080,11 @@ class $$PhotoRowsTableTableManager extends RootTableManager<
             recordType: recordType,
             category: category,
             tagsJson: tagsJson,
+            mimeType: mimeType,
+            sizeBytes: sizeBytes,
+            durationSeconds: durationSeconds,
+            storageKey: storageKey,
+            metadataJson: metadataJson,
             isFavorite: isFavorite,
             takenAt: takenAt,
             createdAt: createdAt,

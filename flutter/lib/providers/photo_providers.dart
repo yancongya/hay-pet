@@ -247,13 +247,14 @@ class PhotoNotifier extends StateNotifier<PhotoState> {
     }
   }
 
-  Future<void> addPhoto(PetPhoto photo) async {
+  Future<PetPhoto?> addPhoto(PetPhoto photo) async {
     final petId = state.petId;
-    if (petId == null) return;
+    if (petId == null) return null;
     final created =
         await _ref.read(photoRepositoryProvider).createPhoto(petId, photo);
     await _enqueuePhotoChange(created, 'create');
     state = state.copyWith(photos: [created, ...state.photos]);
+    return created;
   }
 
   Future<void> deletePhoto(PetPhoto photo) async {

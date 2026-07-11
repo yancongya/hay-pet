@@ -1,8 +1,10 @@
 import { computed } from 'vue'
 import { useRecordStore } from '@/composables/useRecordStore'
 import type { BaseRecord } from '@/composables/useRecordStore'
-import { MOCK_EVENTS, EVENT_TYPES } from '@/mock/data'
+import { MOCK_EVENTS } from '@/mock/data'
 import { eventsApi } from '@/api/events'
+import { usePetStore } from '@/stores/pet'
+import { usePetConfig } from '@/composables/usePetConfig'
 
 // 事件分类
 export type EventCategory = 'normal' | 'system' | 'checkin_task' | 'checkin_record'
@@ -41,6 +43,10 @@ export interface EventType {
 }
 
 export const useEventsStore = () => {
+  const petStore = usePetStore()
+  const petConfig = usePetConfig()
+  void petConfig.loadPetConfig()
+
   const store = useRecordStore<EventRecord>({
     type: 'event',
     mockData: MOCK_EVENTS as any,
@@ -48,31 +54,48 @@ export const useEventsStore = () => {
     api: {
       list: eventsApi.list,
       create: eventsApi.create,
-      delete: eventsApi.delete,
+      delete: (id: string) => {
+        const petId = petStore.activePetId
+        if (!petId) return Promise.resolve()
+        return eventsApi.delete(petId, id)
+      },
     },
   })
 
   // 事件类型列表
   const eventTypes = computed<EventType[]>(() => {
-    return EVENT_TYPES.map(t => ({
-      ...t,
-      is_system: true,
+    const items = petConfig.eventTypes.value
+    if (!items.length) {
+      return [{
+        value: 'online_lesson',
+        label: '网课',
+        color: '#ff9f68',
+        icon: 'GraduationCap',
+        is_system: true,
+      }]
+    }
+    return items.map(t => ({
+      value: t.id,
+      label: t.label,
+      color: t.color || '#909399',
+      icon: t.icon || 'NotebookTabs',
+      is_system: t.system === true,
     }))
   })
 
   // 获取类型标签
   function getTypeLabel(value: string): string {
-    return EVENT_TYPES.find(t => t.value === value)?.label || value
+    return petConfig.getEventTypeLabel(value) || value
   }
 
   // 获取类型颜色
   function getTypeColor(value: string): string {
-    return EVENT_TYPES.find(t => t.value === value)?.color || '#909399'
+    return petConfig.getEventTypeColor(value) || '#909399'
   }
 
   // 获取类型图标
   function getTypeIcon(value: string): string {
-    return EVENT_TYPES.find(t => t.value === value)?.icon || '📋'
+    return petConfig.getEventTypeIcon(value) || 'NotebookTabs'
   }
 
   // 按类型统计

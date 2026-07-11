@@ -89,6 +89,13 @@ class DriftPhotoRepository implements PhotoRepository {
       recordType: row.recordType,
       category: row.category,
       tags: tags,
+      mimeType: row.mimeType,
+      sizeBytes: row.sizeBytes,
+      durationSeconds: row.durationSeconds,
+      storageKey: row.storageKey,
+      metadata: row.metadataJson == null
+          ? const {}
+          : (jsonDecode(row.metadataJson!) as Map<String, dynamic>),
       isFavorite: row.isFavorite,
       takenAt: row.takenAt,
       createdAt: row.createdAt,
@@ -107,6 +114,12 @@ class DriftPhotoRepository implements PhotoRepository {
       recordType: Value(photo.recordType),
       category: Value(photo.category),
       tagsJson: Value(photo.tags.isEmpty ? null : jsonEncode(photo.tags)),
+      mimeType: Value(photo.mimeType),
+      sizeBytes: Value(photo.sizeBytes),
+      durationSeconds: Value(photo.durationSeconds),
+      storageKey: Value(photo.storageKey),
+      metadataJson:
+          Value(photo.metadata.isEmpty ? null : jsonEncode(photo.metadata)),
       isFavorite: Value(photo.isFavorite),
       takenAt: Value(photo.takenAt),
       createdAt: Value(photo.createdAt),
