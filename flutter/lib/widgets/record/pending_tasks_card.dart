@@ -4,9 +4,10 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../providers/event_providers.dart';
+import '../../providers/pet_config_provider.dart';
 import '../../theme/theme.dart';
 import '../../theme/tokens.dart';
-import '../../utils/pet_utils.dart';
+import '../../utils/taxonomy_resolver.dart';
 import 'checkin_button.dart';
 
 class PendingTasksCard extends ConsumerWidget {
@@ -23,6 +24,7 @@ class PendingTasksCard extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final eventState = ref.watch(eventStateProvider);
     final pendingTasks = eventState.pendingTasks;
+    final taxonomy = TaxonomyResolver(ref.watch(petConfigProvider).config);
 
     if (pendingTasks.isEmpty) return const SizedBox.shrink();
 
@@ -106,7 +108,7 @@ class PendingTasksCard extends ConsumerWidget {
                         Text(
                           task.description.isNotEmpty
                               ? task.description
-                              : displayEventType(task.recordType),
+                              : taxonomy.eventLabel(task.recordType),
                           style: const TextStyle(
                             fontWeight: FontWeight.w600,
                             fontSize: 14,

@@ -7,9 +7,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api/client.dart';
 import '../models/ai_chat.dart';
+import '../utils/taxonomy_resolver.dart';
 import 'ai_settings_provider.dart';
 import 'event_providers.dart';
 import 'expense_providers.dart';
+import 'pet_config_provider.dart';
 import 'pet_providers.dart';
 import 'photo_providers.dart';
 import 'session_providers.dart';
@@ -320,13 +322,14 @@ class AIChatNotifier extends StateNotifier<AIChatState> {
     final expense = _ref.read(expenseStateProvider);
     final event = _ref.read(eventStateProvider);
     final photo = _ref.read(photoStateProvider);
+    final taxonomy = TaxonomyResolver(_ref.read(petConfigProvider).config);
 
     final latestWeight = weight.latest;
     final recentWeights = weight.records.take(5).map((record) {
       return '${record.date}: ${record.weight.toStringAsFixed(1)}${record.unit}';
     }).join('；');
     final topExpenses = expense.byCategory.take(3).map((item) {
-      return '${item.category} ¥${item.amount.toStringAsFixed(2)}';
+      return '${taxonomy.expenseLabel(item.category)} ¥${item.amount.toStringAsFixed(2)}';
     }).join('；');
     final pending = event.pendingTasks.take(5).map((task) {
       final due = task.nextDueDate == null ? '' : '，到期 ${task.nextDueDate}';
@@ -365,6 +368,7 @@ class AIChatNotifier extends StateNotifier<AIChatState> {
     final expense = _ref.read(expenseStateProvider);
     final event = _ref.read(eventStateProvider);
     final photo = _ref.read(photoStateProvider);
+    final taxonomy = TaxonomyResolver(_ref.read(petConfigProvider).config);
     final name = pet?.name ?? '当前宠物';
 
     if (lower.contains('体重') || prompt.contains('趋势')) {
@@ -379,7 +383,7 @@ class AIChatNotifier extends StateNotifier<AIChatState> {
     }
     if (lower.contains('花费') || prompt.contains('支出')) {
       final top = expense.byCategory.take(3).map((item) {
-        return '${item.category} ¥${item.amount.toStringAsFixed(2)}';
+        return '${taxonomy.expenseLabel(item.category)} ¥${item.amount.toStringAsFixed(2)}';
       }).join('、');
       return [
         '$reason。',

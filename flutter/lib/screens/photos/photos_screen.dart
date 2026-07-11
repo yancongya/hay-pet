@@ -6,9 +6,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../models/photo.dart';
+import '../../providers/pet_config_provider.dart';
 import '../../providers/pet_providers.dart';
 import '../../providers/photo_providers.dart';
 import '../../theme/tokens.dart';
+import '../../utils/taxonomy_resolver.dart';
 import '../../widgets/common/app_empty.dart';
 
 class PhotosScreen extends ConsumerStatefulWidget {
@@ -32,7 +34,11 @@ class _PhotosScreenState extends ConsumerState<PhotosScreen> {
   Widget build(BuildContext context) {
     final pet = ref.watch(petStateProvider).activePet;
     final state = ref.watch(photoStateProvider);
+    final taxonomy = TaxonomyResolver(ref.watch(petConfigProvider).config);
     final recordPhotos = ref.watch(recordAttachmentPhotosProvider);
+    final displayedPhotos = state.displayedPhotos(taxonomy);
+    final filteredPhotos = state.filteredPhotos(taxonomy);
+    final tagInfos = state.tagsWithInfo(taxonomy);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _syncPhotoState();
@@ -62,6 +68,7 @@ class _PhotosScreenState extends ConsumerState<PhotosScreen> {
         const SizedBox(height: HayPetSpacing.md),
         _PhotoSearchAndFilters(
           state: state,
+          tagInfos: tagInfos,
           onSearch: (value) =>
               ref.read(photoStateProvider.notifier).setSearchQuery(value),
           onSourceChanged: (source) =>
@@ -79,23 +86,23 @@ class _PhotosScreenState extends ConsumerState<PhotosScreen> {
             padding: EdgeInsets.all(48),
             child: Center(child: CircularProgressIndicator()),
           )
-        else if (state.displayedPhotos.isEmpty)
+        else if (displayedPhotos.isEmpty)
           _AlbumEmpty(onUpload: _showUploadSheet)
         else ...[
           if (state.viewMode == PhotoViewMode.timeline)
             _PhotoTimeline(
-              photos: state.displayedPhotos,
+              photos: displayedPhotos,
               onOpen: _openLightbox,
               onFavorite: _toggleFavorite,
             )
           else
             _PhotoGrid(
-              photos: state.displayedPhotos,
+              photos: displayedPhotos,
               waterfall: state.viewMode == PhotoViewMode.waterfall,
               onOpen: _openLightbox,
               onFavorite: _toggleFavorite,
             ),
-          if (state.hasMore) ...[
+          if (state.hasMore(taxonomy)) ...[
             const SizedBox(height: HayPetSpacing.lg),
             Center(
               child: FilledButton.tonalIcon(
@@ -103,7 +110,7 @@ class _PhotosScreenState extends ConsumerState<PhotosScreen> {
                     ref.read(photoStateProvider.notifier).loadMore(),
                 icon: const Icon(Icons.expand_more),
                 label: Text(
-                    '加载更多 (${state.displayedPhotos.length}/${state.filteredPhotos.length})'),
+                    '加载更多 (${displayedPhotos.length}/${filteredPhotos.length})'),
               ),
             ),
           ],
@@ -236,7 +243,8 @@ class _PhotosScreenState extends ConsumerState<PhotosScreen> {
   }
 
   void _openLightbox(PetPhoto photo) {
-    final photos = ref.read(photoStateProvider).filteredPhotos;
+    final taxonomy = TaxonomyResolver(ref.read(petConfigProvider).config);
+    final photos = ref.read(photoStateProvider).filteredPhotos(taxonomy);
     final index = photos.indexWhere((item) => item.id == photo.id);
     showDialog<void>(
       context: context,
@@ -524,6 +532,7 @@ class _HeroMetric extends StatelessWidget {
 class _PhotoSearchAndFilters extends StatelessWidget {
   const _PhotoSearchAndFilters({
     required this.state,
+    required this.tagInfos,
     required this.onSearch,
     required this.onSourceChanged,
     required this.onTagToggle,
@@ -531,6 +540,7 @@ class _PhotoSearchAndFilters extends StatelessWidget {
   });
 
   final PhotoState state;
+  final List<PhotoTagInfo> tagInfos;
   final ValueChanged<String> onSearch;
   final ValueChanged<PhotoSourceFilter> onSourceChanged;
   final ValueChanged<String> onTagToggle;
@@ -574,18 +584,18 @@ class _PhotoSearchAndFilters extends StatelessWidget {
             ],
           ),
         ),
-        if (state.tagsWithInfo.isNotEmpty) ...[
+        if (tagInfos.isNotEmpty) ...[
           const SizedBox(height: HayPetSpacing.sm),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                for (final tag in state.tagsWithInfo)
+                for (final tag in tagInfos)
                   Padding(
                     padding: const EdgeInsets.only(right: HayPetSpacing.sm),
                     child: FilterChip(
                       selected: state.activeTags.contains(tag.name),
-                      label: Text('${tag.name} ${tag.count}'),
+                      label: Text('${tag.label} ${tag.count}'),
                       labelStyle: TextStyle(
                         color: HayPetText.primary(context),
                         fontWeight: FontWeight.w700,
@@ -1161,6 +1171,8 @@ class _TagManagerSheetState extends ConsumerState<_TagManagerSheet> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(photoStateProvider);
+    final taxonomy = TaxonomyResolver(ref.watch(petConfigProvider).config);
+    final tagInfos = state.tagsWithInfo(taxonomy);
     final notifier = ref.read(photoStateProvider.notifier);
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -1196,11 +1208,11 @@ class _TagManagerSheetState extends ConsumerState<_TagManagerSheet> {
             child: ListView(
               shrinkWrap: true,
               children: [
-                for (final tag in state.tagsWithInfo)
+                for (final tag in tagInfos)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: CircleAvatar(backgroundColor: Color(tag.color)),
-                    title: Text(tag.name),
+                    title: Text(tag.label),
                     subtitle: Text('${tag.count} 张照片'),
                     trailing: tag.count == 0
                         ? IconButton(

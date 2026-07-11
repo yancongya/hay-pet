@@ -3,7 +3,6 @@ import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { X, ChevronLeft, ChevronRight, Heart, Trash2, Download, Plus } from 'lucide-vue-next'
 import type { Photo, TagInfo } from '@/stores/photos'
-import { getTagColor } from '@/utils/tagColors'
 
 const { t } = useI18n()
 
@@ -153,8 +152,13 @@ function handleTagKeydown(e: KeyboardEvent) {
 }
 
 function getTagColorForTag(tagName: string): string {
-  const found = props.allTags.find(t => t.name === tagName)
-  return found?.color || getTagColor(tagName)
+  const found = props.allTags.find(t => t.name === tagName || t.id === tagName || t.sourceNames.includes(tagName))
+  return found?.color || '#64748b'
+}
+
+function getTagLabel(tagName: string): string {
+  const found = props.allTags.find(t => t.name === tagName || t.id === tagName || t.sourceNames.includes(tagName))
+  return found?.name || tagName
 }
 
 onMounted(() => {
@@ -240,7 +244,7 @@ onUnmounted(() => {
                 }"
               >
                 <span class="lb-tag-dot" :style="{ background: getTagColorForTag(tag) }"></span>
-                {{ tag }}
+                {{ getTagLabel(tag) }}
                 <button class="lb-tag-remove" @click="handleRemoveTag(tag)">
                   <X :size="10" />
                 </button>

@@ -11,6 +11,7 @@ import '../../models/expense_record.dart';
 import '../../models/weight_record.dart';
 import '../../providers/event_providers.dart';
 import '../../providers/expense_providers.dart';
+import '../../providers/pet_config_provider.dart';
 import '../../providers/pet_providers.dart';
 import '../../providers/settings_providers.dart';
 import '../../providers/sync_backup_provider.dart';
@@ -20,6 +21,7 @@ import '../../utils/data_import_package.dart';
 import '../../utils/export_downloader.dart';
 import '../../utils/media_cleanup.dart';
 import '../../utils/media_size.dart';
+import '../../utils/taxonomy_resolver.dart';
 import '../../utils/weight_units.dart';
 import 'settings_subpage_widgets.dart';
 
@@ -574,6 +576,7 @@ List<_AttachmentInfo> _collectAttachments(WidgetRef ref) {
   final weightState = ref.watch(weightStateProvider);
   final expenseState = ref.watch(expenseStateProvider);
   final eventState = ref.watch(eventStateProvider);
+  final taxonomy = TaxonomyResolver(ref.watch(petConfigProvider).config);
 
   final items = <_AttachmentInfo>[];
   for (final record in weightState.records) {
@@ -593,7 +596,7 @@ List<_AttachmentInfo> _collectAttachments(WidgetRef ref) {
       items.add(
         _AttachmentInfo(
           icon: Icons.payments_outlined,
-          title: '${_expenseCategoryLabel(record.category)}附件',
+          title: '${taxonomy.expenseLabel(record.category)}附件',
           dateText: _dateText(record.date),
           path: image,
         ),
@@ -691,17 +694,6 @@ String _languageLabel(HayPetLanguage language) {
   return switch (language) {
     HayPetLanguage.zhCN => '简体中文',
     HayPetLanguage.en => 'English',
-  };
-}
-
-String _expenseCategoryLabel(String category) {
-  return switch (category) {
-    'food' => '食物',
-    'medical' => '医疗',
-    'grooming' => '美容',
-    'toy' => '玩具',
-    'other' => '其他',
-    _ => category,
   };
 }
 

@@ -3,6 +3,9 @@ import { ref, computed, watch } from 'vue'
 import { usePetStore } from './pet'
 import { MOCK_PHOTOS } from '@/mock/data'
 import { getTagColor } from '@/utils/tagColors'
+import { usePetConfig } from '@/composables/usePetConfig'
+import { normalizePhotoTagValue, photoTagsMatch, resolvePhotoTag } from '@/utils/photoTaxonomy'
+import type { PetConfig } from '@/api/petConfig'
 
 export interface Photo {
   id: string
@@ -21,9 +24,12 @@ export interface Photo {
 }
 
 export interface TagInfo {
+  id: string
   name: string
   color: string
   count: number
+  sourceNames: string[]
+  fixed: boolean
 }
 
 interface AggregateResult {
@@ -41,8 +47,12 @@ function isDemoMode(): boolean {
   return !localStorage.getItem('access_token') || localStorage.getItem('access_token') === 'demo-token'
 }
 
-function buildAggregate(photos: Photo[], tagColorOverrides: Map<string, string>): AggregateResult {
-  const tagCountMap = new Map<string, number>()
+function buildAggregate(
+  photos: Photo[],
+  tagColorOverrides: Map<string, string>,
+  config: PetConfig | null,
+): AggregateResult {
+  const tagCountMap = new Map<string, { resolved: ReturnType<typeof resolvePhotoTag>, count: number, sourceNames: Set<string> }>()
   const byMonth: Record<string, Photo[]> = {}
   const byCategory: Record<string, Photo[]> = {}
   const favoritePhotos: Photo[] = []
@@ -70,17 +80,31 @@ function buildAggregate(photos: Photo[], tagColorOverrides: Map<string, string>)
 
     if (p.tags) {
       for (const t of p.tags) {
-        tagCountMap.set(t, (tagCountMap.get(t) || 0) + 1)
+        const override = tagColorOverrides.get(t)
+        const resolved = resolvePhotoTag(config, t, override || getTagColor(t))
+        const key = resolved.configured ? resolved.id : resolved.label
+        const existing = tagCountMap.get(key)
+        if (existing) {
+          existing.count += 1
+          existing.sourceNames.add(t)
+        } else {
+          tagCountMap.set(key, { resolved, count: 1, sourceNames: new Set([t]) })
+        }
       }
     }
   }
 
-  const allTags = Array.from(tagCountMap.keys()).sort()
-  const tagsWithInfo: TagInfo[] = allTags.map(name => ({
-    name,
-    color: tagColorOverrides.get(name) || getTagColor(name),
-    count: tagCountMap.get(name) || 0,
-  }))
+  const tagsWithInfo: TagInfo[] = Array.from(tagCountMap.values())
+    .map(({ resolved, count, sourceNames }) => ({
+      id: resolved.id,
+      name: resolved.label,
+      color: resolved.color,
+      count,
+      sourceNames: Array.from(sourceNames),
+      fixed: resolved.fixed,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'))
+  const allTags = tagsWithInfo.map(tag => tag.name)
 
   return { allTags, tagsWithInfo, byMonth, byCategory, favoritePhotos, photoIndexMap, totalCount: photos.length, thisMonthCount }
 }
@@ -100,6 +124,8 @@ export const usePhotosStore = defineStore('photos', () => {
   const photos = ref<Photo[]>([])
   const loading = ref(false)
   const petStore = usePetStore()
+  const petConfig = usePetConfig()
+  void petConfig.loadPetConfig()
 
   const searchQuery = ref('')
   const filterSource = ref<'all' | 'manual' | 'record'>('all')
@@ -145,7 +171,7 @@ export const usePhotosStore = defineStore('photos', () => {
   const aggregate = computed<AggregateResult>(() => {
     const list = currentPhotos.value
     if (list.length === 0) return EMPTY_AGGREGATE
-    return buildAggregate(list, tagColorOverrides.value)
+    return buildAggregate(list, tagColorOverrides.value, petConfig.config.value)
   })
 
   const allTags = computed(() => aggregate.value.allTags)
@@ -174,7 +200,7 @@ export const usePhotosStore = defineStore('photos', () => {
 
     if (filterTags.value.length > 0) {
       const tags = filterTags.value
-      result = result.filter(p => tags.some(tag => p.tags?.includes(tag)))
+      result = result.filter(p => tags.some(tag => p.tags?.some(photoTag => photoTagsMatch(petConfig.config.value, photoTag, tag))))
     }
 
     // Time scope filtering
@@ -207,7 +233,7 @@ export const usePhotosStore = defineStore('photos', () => {
       const q = searchQuery.value.toLowerCase()
       result = result.filter(p =>
         p.name.toLowerCase().includes(q) ||
-        p.tags?.some(t => t.toLowerCase().includes(q)),
+        p.tags?.some(t => resolvePhotoTag(petConfig.config.value, t).label.toLowerCase().includes(q)),
       )
     }
 
@@ -278,7 +304,11 @@ export const usePhotosStore = defineStore('photos', () => {
   }
 
   function getTagColorFromStore(tagName: string): string {
-    return tagColorOverrides.value.get(tagName) || getTagColor(tagName)
+    return resolvePhotoTag(petConfig.config.value, tagName, tagColorOverrides.value.get(tagName) || getTagColor(tagName)).color
+  }
+
+  function getTagDisplayName(tagName: string): string {
+    return resolvePhotoTag(petConfig.config.value, tagName).label
   }
 
   // --- Mutations ---
@@ -310,9 +340,7 @@ export const usePhotosStore = defineStore('photos', () => {
   }): Promise<void> {
     const autoTags: string[] = []
 
-    if (params.record_type === 'weight') autoTags.push('体重记录')
-    if (params.record_type === 'expense') autoTags.push('花费记录')
-    if (params.record_type === 'event') autoTags.push('事件记录')
+    autoTags.push(params.record_type)
 
     if (params.category) {
       autoTags.push(params.category)
@@ -354,12 +382,15 @@ export const usePhotosStore = defineStore('photos', () => {
 
   async function addTagToPhoto(id: string, tag: string): Promise<void> {
     const photo = currentPhotos.value.find(p => p.id === id)
-    if (photo && !photo.tags.includes(tag)) photo.tags.push(tag)
+    const normalized = normalizePhotoTagValue(petConfig.config.value, tag)
+    if (photo && !photo.tags.some(existing => photoTagsMatch(petConfig.config.value, existing, normalized))) {
+      photo.tags.push(normalized)
+    }
   }
 
   async function removeTagFromPhoto(id: string, tag: string): Promise<void> {
     const photo = currentPhotos.value.find(p => p.id === id)
-    if (photo) photo.tags = photo.tags.filter(t => t !== tag)
+    if (photo) photo.tags = photo.tags.filter(t => !photoTagsMatch(petConfig.config.value, t, tag))
   }
 
   function addCustomTag(tag: string): void {
@@ -372,25 +403,26 @@ export const usePhotosStore = defineStore('photos', () => {
 
   function renameTag(oldName: string, newName: string): void {
     if (!oldName || !newName || oldName === newName) return
+    const normalizedNewName = normalizePhotoTagValue(petConfig.config.value, newName)
     currentPhotos.value.forEach(photo => {
-      const idx = photo.tags.indexOf(oldName)
+      const idx = photo.tags.findIndex(tag => photoTagsMatch(petConfig.config.value, tag, oldName))
       if (idx !== -1) {
-        photo.tags[idx] = newName
+        photo.tags[idx] = normalizedNewName
       }
     })
     const color = tagColorOverrides.value.get(oldName)
     if (color) {
       tagColorOverrides.value.delete(oldName)
-      tagColorOverrides.value.set(newName, color)
+      tagColorOverrides.value.set(normalizedNewName, color)
     }
     const customIdx = customTags.value.indexOf(oldName)
     if (customIdx !== -1) {
-      customTags.value[customIdx] = newName
+      customTags.value[customIdx] = normalizedNewName
     }
   }
 
   function setTagColor(tagName: string, color: string): void {
-    tagColorOverrides.value.set(tagName, color)
+    tagColorOverrides.value.set(normalizePhotoTagValue(petConfig.config.value, tagName), color)
   }
 
   function toggleTag(tag: string): void {
@@ -438,6 +470,7 @@ export const usePhotosStore = defineStore('photos', () => {
     displayCount,
     hasMore,
     getTagColorFromStore,
+    getTagDisplayName,
     addPhoto,
     syncFromRecord,
     deletePhoto,

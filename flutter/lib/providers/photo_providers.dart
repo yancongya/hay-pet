@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/photo.dart';
@@ -7,6 +8,7 @@ import '../repositories/photo_repository_provider.dart'
 import '../services/sync_change_builder.dart';
 import '../services/sync_change_store.dart';
 import '../utils/record_projection.dart';
+import '../utils/taxonomy_resolver.dart';
 import 'data_mode_provider.dart';
 import 'pet_providers.dart';
 import 'unified_records_provider.dart';
@@ -24,11 +26,13 @@ enum PhotoTimeScope { month, quarter, year, all }
 class PhotoTagInfo {
   const PhotoTagInfo({
     required this.name,
+    required this.label,
     required this.color,
     required this.count,
   });
 
   final String name;
+  final String label;
   final int color;
   final int count;
 }
@@ -96,7 +100,7 @@ class PhotoState {
     );
   }
 
-  List<PetPhoto> get filteredPhotos {
+  List<PetPhoto> filteredPhotos(TaxonomyResolver taxonomy) {
     var result = photos;
     if (sourceFilter != PhotoSourceFilter.all) {
       final source =
@@ -105,7 +109,14 @@ class PhotoState {
     }
     if (activeTags.isNotEmpty) {
       result = result
-          .where((photo) => activeTags.any((tag) => photo.tags.contains(tag)))
+          .where(
+            (photo) => activeTags.any(
+              (tag) => photo.tags.any(
+                (photoTag) =>
+                    photoTag == tag || taxonomy.photoTagId(photoTag) == tag,
+              ),
+            ),
+          )
           .toList();
     }
     if (timeScope != PhotoTimeScope.all) {
@@ -115,15 +126,18 @@ class PhotoState {
     if (query.isNotEmpty) {
       result = result.where((photo) {
         return photo.name.toLowerCase().contains(query) ||
-            photo.tags.any((tag) => tag.toLowerCase().contains(query));
+            photo.tags.any((tag) =>
+                tag.toLowerCase().contains(query) ||
+                taxonomy.photoTagLabel(tag).toLowerCase().contains(query));
       }).toList();
     }
     return result;
   }
 
-  List<PetPhoto> get displayedPhotos =>
-      filteredPhotos.take(displayCount).toList();
-  bool get hasMore => displayCount < filteredPhotos.length;
+  List<PetPhoto> displayedPhotos(TaxonomyResolver taxonomy) =>
+      filteredPhotos(taxonomy).take(displayCount).toList();
+  bool hasMore(TaxonomyResolver taxonomy) =>
+      displayCount < filteredPhotos(taxonomy).length;
   int get totalCount => photos.length;
   int get videoCount => photos.where((photo) => photo.isVideo).length;
   int get favoriteCount => photos.where((photo) => photo.isFavorite).length;
@@ -136,25 +150,41 @@ class PhotoState {
         .length;
   }
 
-  List<PhotoTagInfo> get tagsWithInfo {
+  List<PhotoTagInfo> tagsWithInfo(TaxonomyResolver taxonomy) {
     final counts = <String, int>{};
-    for (final tag in fixedRecordTags) {
-      counts[tag] = 0;
+    final labels = <String, String>{};
+    final colors = <String, int>{};
+    for (final tag in taxonomy.fixedPhotoTags) {
+      counts[tag.id] = 0;
+      labels[tag.id] = tag.label;
+      colors[tag.id] = taxonomy.colorOf('photo_tags', tag.id).toARGB32();
     }
     for (final photo in photos) {
       for (final tag in photo.tags) {
-        counts[tag] = (counts[tag] ?? 0) + 1;
+        final id = taxonomy.photoTagId(tag);
+        counts[id] = (counts[id] ?? 0) + 1;
+        labels[id] = taxonomy.photoTagLabel(tag);
+        colors[id] = taxonomy
+            .colorOf(
+              'photo_tags',
+              id,
+              fallback: Color(tagColor(id)),
+            )
+            .toARGB32();
       }
     }
     for (final tag in customTags) {
       counts.putIfAbsent(tag, () => 0);
+      labels.putIfAbsent(tag, () => tag);
+      colors.putIfAbsent(tag, () => tagColor(tag));
     }
     final tags = counts.entries
         .map(
           (entry) => PhotoTagInfo(
             name: entry.key,
+            label: labels[entry.key] ?? entry.key,
             count: entry.value,
-            color: tagColor(entry.key),
+            color: colors[entry.key] ?? tagColor(entry.key),
           ),
         )
         .toList();
@@ -162,9 +192,9 @@ class PhotoState {
     return tags;
   }
 
-  Map<String, List<PetPhoto>> get byMonth {
+  Map<String, List<PetPhoto>> byMonth(TaxonomyResolver taxonomy) {
     final grouped = <String, List<PetPhoto>>{};
-    for (final photo in filteredPhotos) {
+    for (final photo in filteredPhotos(taxonomy)) {
       final key =
           '${photo.createdAt.year}-${photo.createdAt.month.toString().padLeft(2, '0')}';
       grouped.putIfAbsent(key, () => []).add(photo);
@@ -188,8 +218,6 @@ class PhotoState {
     return true;
   }
 }
-
-const fixedRecordTags = ['体重记录', '花费记录', '事件记录'];
 
 class PhotoNotifier extends StateNotifier<PhotoState> {
   PhotoNotifier(this._ref)
@@ -388,7 +416,6 @@ class PhotoNotifier extends StateNotifier<PhotoState> {
   }
 
   void loadMore() {
-    if (!state.hasMore) return;
     state = state.copyWith(displayCount: state.displayCount + 30);
   }
 
@@ -446,7 +473,7 @@ List<PetPhoto> recordsToPhotos(String petId, List<UnifiedRecord> records) {
 }
 
 List<String> _recordTags(UnifiedRecord record) {
-  final tags = <String>[_recordTypeLabel(record.type)];
+  final tags = <String>[record.type];
   if (record.title.trim().isNotEmpty) tags.add(record.title.trim());
   if (record.type == 'event' &&
       (record.title.contains('体检') ||

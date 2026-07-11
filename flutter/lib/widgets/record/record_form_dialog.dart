@@ -9,9 +9,11 @@ import '../../models/record_type.dart';
 import '../../providers/expense_providers.dart';
 import '../../providers/event_providers.dart';
 import '../../providers/weight_providers.dart';
+import '../../providers/pet_config_provider.dart';
 import '../../providers/record_form_provider.dart';
 import '../../theme/theme.dart';
 import '../../theme/tokens.dart';
+import '../../utils/taxonomy_resolver.dart';
 import '../../utils/weight_units.dart';
 import 'image_upload_widget.dart';
 import 'category_icon_widget.dart';
@@ -54,28 +56,24 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
 
   bool get _editing => ref.read(recordFormProvider).isEditing;
 
-  static const _expenseCategories = [
-    ('food', '\u996e\u98df', 'UtensilsCrossed', Color(0xFFf59e0b)),
-    ('medical', '\u533b\u7597', 'Stethoscope', Color(0xFFef4444)),
-    ('grooming', '\u7f8e\u5bb9', 'Scissors', Color(0xFF8b5cf6)),
-    ('toys', '\u73a9\u5177', 'Footprints', Color(0xFF10b981)),
-    ('supplies', '\u7528\u54c1', 'Package', Color(0xFF3b82f6)),
-    ('other', '\u5176\u4ed6', 'Box', Color(0xFF6b7280)),
-  ];
-
-  static const _eventTypes = [
-    ('vaccination', '\u75ab\u82d7', 'Syringe', Color(0xFF3b82f6)),
-    ('checkup', '\u4f53\u68c0', 'Stethoscope', Color(0xFF10b981)),
-    ('deworming', '\u9a71\u866b', 'Bug', Color(0xFFf59e0b)),
-    ('illness', '\u751f\u75c5', 'Thermometer', Color(0xFFef4444)),
-    ('surgery', '\u624b\u672f', 'Scissors', Color(0xFF8b5cf6)),
-    ('other', '\u5176\u4ed6', 'Box', Color(0xFF6b7280)),
-  ];
-
-  List<_CategoryItem> get _categories =>
-      (_activeType == RecordType.expense ? _expenseCategories : _eventTypes)
-          .map((c) => _CategoryItem(c.$1, c.$2, c.$3, c.$4))
-          .toList();
+  List<_CategoryItem> _categories(TaxonomyResolver taxonomy) {
+    final group = _activeType == RecordType.expense ? 'expense' : 'event';
+    return taxonomy
+        .items(group)
+        .where((item) => !item.system)
+        .map(
+          (item) => _CategoryItem(
+            item.id,
+            item.label,
+            item.icon,
+            parseTaxonomyColor(
+              item.color,
+              fallback: const Color(0xFF6b7280),
+            ),
+          ),
+        )
+        .toList();
+  }
 
   String get _selectedCategory =>
       _activeType == RecordType.expense ? _category : _eventType;
@@ -265,6 +263,7 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
   @override
   Widget build(BuildContext context) {
     final formState = ref.watch(recordFormProvider);
+    final taxonomy = TaxonomyResolver(ref.watch(petConfigProvider).config);
     if (_editing && !_autoOpenedEditor) {
       _autoOpenedEditor = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -302,7 +301,7 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
                                     )
                                   : _ComposerSelector(
                                       activeType: _activeType,
-                                      categories: _categories,
+                                      categories: _categories(taxonomy),
                                       selectedCategory: _selectedCategory,
                                       isCheckinTask: _isCheckinTask,
                                       recurrence: _recurrence,

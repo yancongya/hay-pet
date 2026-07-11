@@ -40,6 +40,8 @@ const canAddTag = computed(() => {
   const name = newTagInput.value.trim()
   return name && !props.tags.some(t => t.name === name)
 })
+const selectedTagInfo = computed(() => props.tags.find(t => t.name === selectedTag.value) || null)
+const selectedTagFixed = computed(() => selectedTagInfo.value?.fixed === true)
 
 function close() {
   emit('update:visible', false)
@@ -59,6 +61,7 @@ function handleAddTag() {
 }
 
 function handleRemoveTag(tag: string) {
+  if (props.tags.find(item => item.name === tag)?.fixed) return
   emit('removeTag', tag)
   if (selectedTag.value === tag) {
     selectedTag.value = null
@@ -77,7 +80,7 @@ function handleSelectTag(tag: string) {
 }
 
 function startRename() {
-  if (!selectedTag.value) return
+  if (!selectedTag.value || selectedTagFixed.value) return
   renameInput.value = selectedTag.value
   isRenaming.value = true
   nextTick(() => renameInputRef.value?.focus())
@@ -98,6 +101,7 @@ function cancelRename() {
 }
 
 function toggleColorPicker(tag: string) {
+  if (props.tags.find(item => item.name === tag)?.fixed) return
   if (colorPickerTarget.value === tag) {
     showColorPicker.value = false
     colorPickerTarget.value = null
@@ -208,6 +212,7 @@ watch(() => props.visible, (val) => {
               <button
                 class="color-btn"
                 :title="t('photos.tag.colorPicker')"
+                :disabled="tag.fixed"
                 @click.stop="toggleColorPicker(tag.name)"
               >
                 <span class="color-preview" :style="{ background: tag.color }"></span>
@@ -254,7 +259,7 @@ watch(() => props.visible, (val) => {
             />
           </div>
           <div class="footer-actions">
-            <button v-if="!isRenaming" class="btn-action rename" @click="startRename">
+            <button v-if="!isRenaming" class="btn-action rename" :disabled="selectedTagFixed" @click="startRename">
               <Edit3 :size="12" />
               <span>{{ t('photos.tag.rename') }}</span>
             </button>
@@ -262,7 +267,7 @@ watch(() => props.visible, (val) => {
               <Check :size="12" />
               <span>{{ t('photos.tag.done') }}</span>
             </button>
-            <button class="btn-action delete" @click="handleRemoveTag(selectedTag!)">
+            <button class="btn-action delete" :disabled="selectedTagFixed" @click="handleRemoveTag(selectedTag!)">
               <Trash2 :size="12" />
               <span>{{ t('photos.action.batchDelete') }}</span>
             </button>

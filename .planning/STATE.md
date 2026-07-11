@@ -291,20 +291,23 @@ Flutter 首批完成：
 后续执行建议：
 1. ✅ 先扩展后端默认配置和 schema，补 `record_categories` contract test。
 2. ✅ Web 新增 `taxonomyLookup` 和配置中心子面板。
-3. 🔄 替换记录入口、明细筛选、相册标签、洞察/报告中的分类硬编码。
-4. 🔄 Flutter 扩展 `PetConfig` model/default config/resolver，并替换记录入口、相册、洞察/报告展示。
+3. ✅ 替换记录入口、明细筛选、相册标签、洞察/报告中的分类硬编码。
+4. ✅ Flutter 扩展 `PetConfig` model/default config/resolver，并替换记录入口、相册、洞察/报告展示。
 
 当前实现状态：
 - 后端 `/api/v1/pet-config` 默认配置已包含 `record_categories.expense/event/photo_tags`，保存校验覆盖 id/label/icon/color/sort/enabled/aliases/system/fixed，固定相册标签不可禁用。
 - Web `PetConfig` 类型与 `taxonomyLookup` resolver 已支持配置优先、alias 迁移、禁用过滤、fallback。
 - Web 配置中心新增“记录分类”子面板，可管理花费分类、事件类型、相册标签的 id、名称、图标、颜色、排序、启用和别名；固定相册标签受保护。
 - Web 明细页、洞察页、独立报告页的分类/事件显示已切到配置中心 resolver，旧 mock 常量只作为 resolver fallback。
+- Web 记录新增/编辑页已从配置中心读取花费分类和事件类型；旧 `bird_food/vaccine` 等历史值通过 aliases 归一到稳定 id。
+- Web 相册自动来源 tag 已改为稳定 id：`weight/expense/event`；筛选、搜索、颜色、Lightbox 展示读取 `photo_tags` resolver，并兼容历史中文 tag。
+- Web 相册管理面板对配置中心固定来源 tag 做只读保护，不能在相册本地面板重命名、改色或删除。
 - Flutter `PetConfig` 已加入只读 `recordCategories`、taxonomy 排序、alias 查找和 label resolver；默认配置补齐花费/事件/相册标签。
+- Flutter 记录入口、相册固定 tag、洞察指标、报告摘要、统一记录投射、AI 摘要已接入 taxonomy resolver；demo/visitor 使用内置默认配置，真实账号读取后端配置。
 
 剩余缺口：
-- 记录新增/编辑页的分类选择、相册筛选/标签管理、固定来源 tag 写入仍需逐个替换为 taxonomy resolver。
-- Flutter 记录入口、相册、洞察/报告展示需要继续接入 taxonomy resolver；当前模型已能读取，但 UI 替换未完全完成。
-- 后续需要补 Web 保存配置 -> 后端版本递增 -> Flutter 真实账号拉取 taxonomy 的端到端 smoke。
+- 历史照片里已经持久化的中文来源 tag 暂时做运行时兼容解析，尚未做数据库/后端层批量迁移；如需要清洗数据，可单独做迁移脚本。
+- `scripts/smoke-pet-config-sync.sh` 已覆盖 Web/后端保存配置版本递增与 Flutter 真实账号拉取；后续还可补浏览器级 UI journey，检查 Web 配置中心改名后 Flutter Web 页面视觉同步。
 
 当前 Flutter 复刻完成状态：
 

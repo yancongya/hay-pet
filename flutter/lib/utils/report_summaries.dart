@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'insights_metrics.dart';
-import 'pet_utils.dart';
 import 'weight_units.dart';
 
 class WeightReportSummary {
@@ -150,11 +149,6 @@ WeightReportSummary buildWeightReportSummary(InsightMetrics metrics) {
 
 ExpenseReportSummary buildExpenseReportSummary(InsightMetrics metrics) {
   final expense = metrics.expense;
-  final counts = <String, int>{};
-  for (final record in expense.records) {
-    final label = displayExpenseCategory(record.category);
-    counts[label] = (counts[label] ?? 0) + 1;
-  }
   final top = expense.categoryRanking.isEmpty
       ? const InsightRankItem(label: '暂无分类', value: 0, percent: 0)
       : expense.categoryRanking.first;
@@ -162,7 +156,7 @@ ExpenseReportSummary buildExpenseReportSummary(InsightMetrics metrics) {
     for (final row in expense.categoryRanking.take(7))
       ExpenseReportRow(
         label: row.label,
-        count: counts[row.label] ?? 0,
+        count: row.count,
         amountText: '¥${row.value.toStringAsFixed(0)}',
         amount: row.value,
         percent: row.percent,

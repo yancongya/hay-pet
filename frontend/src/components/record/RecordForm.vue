@@ -7,6 +7,7 @@ import { useExpensesStore } from '@/stores/expenses'
 import { useEventsStore } from '@/stores/events'
 import { usePhotosStore } from '@/stores/photos'
 import { useSettingsStore } from '@/stores/settings'
+import { usePetConfig } from '@/composables/usePetConfig'
 import ImageUpload from './ImageUpload.vue'
 import DateTimePickerInput from '@/components/common/DateTimePickerInput.vue'
 import {
@@ -15,7 +16,8 @@ import {
   Syringe, HeartPulse, Bug, Thermometer, Pill, Sparkles, Dumbbell,
   Home, Car, Film, ShoppingBag, BookOpen, Coffee, Music, Camera,
   Gift, TreePine, Droplets, Zap, Shield, Clock, Tag,
-  Repeat, CalendarCheck,
+  Repeat, CalendarCheck, MoreHorizontal, Bowl, BriefcaseMedical, ReceiptText,
+  NotebookTabs, Puzzle, Medal, Settings, UserRoundCog,
   type LucideIcon,
 } from 'lucide-vue-next'
 
@@ -38,6 +40,11 @@ const expensesStore = useExpensesStore()
 const eventsStore = useEventsStore()
 const photosStore = usePhotosStore()
 const settingsStore = useSettingsStore()
+const {
+  loadPetConfig,
+  expenseCategories: configuredExpenseCategories,
+  eventTypes: configuredEventTypes,
+} = usePetConfig()
 
 const activeType = ref<RecordType>(props.defaultType)
 
@@ -71,14 +78,23 @@ const typeTabs = computed(() => [
 // ========= Icon library (BeeCount uses Material Symbols, we use Lucide) =========
 const iconLibrary: Array<{ name: string; component: LucideIcon }> = [
   { name: 'UtensilsCrossed', component: UtensilsCrossed },
+  { name: 'Bowl', component: Bowl },
   { name: 'Stethoscope', component: Stethoscope },
+  { name: 'BriefcaseMedical', component: BriefcaseMedical },
   { name: 'Scissors', component: Scissors },
   { name: 'Package', component: Package },
+  { name: 'ReceiptText', component: ReceiptText },
+  { name: 'NotebookTabs', component: NotebookTabs },
   { name: 'PawPrint', component: PawPrint },
   { name: 'Box', component: Box },
+  { name: 'MoreHorizontal', component: MoreHorizontal },
   { name: 'Pill', component: Pill },
   { name: 'Sparkles', component: Sparkles },
   { name: 'Dumbbell', component: Dumbbell },
+  { name: 'Puzzle', component: Puzzle },
+  { name: 'Medal', component: Medal },
+  { name: 'Settings', component: Settings },
+  { name: 'UserRoundCog', component: UserRoundCog },
   { name: 'Home', component: Home },
   { name: 'Car', component: Car },
   { name: 'Film', component: Film },
@@ -101,7 +117,7 @@ const iconLibrary: Array<{ name: string; component: LucideIcon }> = [
 ]
 
 function resolveIcon(name: string): LucideIcon {
-  return iconLibrary.find(i => i.name === name)?.component || Box
+  return iconLibrary.find(i => i.name === name)?.component || MoreHorizontal
 }
 
 // ========= Categories =========
@@ -119,7 +135,7 @@ function saveCustomCategories(key: string, cats: StoredCategory[]) {
 
 const autoColors = ['#f59e0b', '#ef4444', '#8b5cf6', '#10b981', '#3b82f6', '#ec4899', '#f97316', '#06b6d4', '#84cc16', '#636e72']
 
-interface CategoryItem { value: string; label: string; icon: LucideIcon; color: string }
+interface CategoryItem { value: string; label: string; icon: LucideIcon; color: string; aliases?: string[] }
 
 const defaultExpenseCategories = computed<CategoryItem[]>(() => [
   { value: 'food', label: t('record.category.food'), icon: UtensilsCrossed, color: '#f59e0b' },
@@ -143,13 +159,37 @@ const customExpenseCats = ref(loadCustomCategories(CUSTOM_EXPENSE_KEY))
 const customEventTypes = ref(loadCustomCategories(CUSTOM_EVENT_KEY))
 
 function mapStored(stored: StoredCategory[]): CategoryItem[] {
-  return stored.map(c => ({ value: c.value, label: c.label, icon: resolveIcon(c.iconName), color: c.color }))
+  return stored.map(c => ({ value: c.value, label: c.label, icon: resolveIcon(c.iconName), color: c.color, aliases: [] }))
 }
 
-const expenseCategories = computed(() => [...defaultExpenseCategories.value, ...mapStored(customExpenseCats.value)])
-const eventTypes = computed(() => [...defaultEventTypes.value, ...mapStored(customEventTypes.value)])
+function mapTaxonomyItems(items: typeof configuredExpenseCategories.value): CategoryItem[] {
+  return items.map(item => ({
+    value: item.id,
+    label: item.label,
+    icon: resolveIcon(item.icon),
+    color: item.color,
+    aliases: item.aliases || [],
+  }))
+}
+
+const expenseCategories = computed(() => {
+  const configured = mapTaxonomyItems(configuredExpenseCategories.value)
+  return configured.length ? configured : [...defaultExpenseCategories.value, ...mapStored(customExpenseCats.value)]
+})
+const eventTypes = computed(() => {
+  const configured = mapTaxonomyItems(configuredEventTypes.value.filter(item => !item.system))
+  return configured.length ? configured : [...defaultEventTypes.value, ...mapStored(customEventTypes.value)]
+})
 const currentCategories = computed(() => activeType.value === 'expense' ? expenseCategories.value : eventTypes.value)
 const currentSelection = computed(() => activeType.value === 'expense' ? formData.value.category : formData.value.eventType)
+
+function isCategorySelected(cat: CategoryItem): boolean {
+  return currentSelection.value === cat.value || (cat.aliases || []).includes(currentSelection.value)
+}
+
+function normalizeSelection(items: CategoryItem[], value: string): string {
+  return items.find(item => item.value === value || (item.aliases || []).includes(value))?.value || value
+}
 
 // ========= Recurrence options =========
 const recurrenceOptions = computed(() => [
@@ -173,8 +213,8 @@ const reminderTimeObj = computed({
 })
 
 function setCurrentSelection(value: string) {
-  if (activeType.value === 'expense') formData.value.category = value
-  else if (activeType.value === 'event') formData.value.eventType = value
+  if (activeType.value === 'expense') formData.value.category = normalizeSelection(expenseCategories.value, value)
+  else if (activeType.value === 'event') formData.value.eventType = normalizeSelection(eventTypes.value, value)
 }
 
 // ========= Custom category modal =========
@@ -228,7 +268,12 @@ function initForm() {
   }
 }
 
-watch(() => props.open, (val) => { if (val) initForm() })
+watch(() => props.open, (val) => {
+  if (val) {
+    void loadPetConfig()
+    initForm()
+  }
+})
 watch(() => props.editRecord, () => { if (props.open) initForm() })
 
 function handleTypeChange(type: RecordType) { if (!isEditing.value) activeType.value = type }
@@ -237,10 +282,12 @@ function validate(): boolean {
   if (!formData.value.date) { message.warning(t('record.warning.selectDateTime')); return false }
   if (activeType.value === 'weight' && (!formData.value.weight || formData.value.weight <= 0)) { message.warning(t('record.warning.invalidWeight')); return false }
   if (activeType.value === 'expense') {
+    formData.value.category = normalizeSelection(expenseCategories.value, formData.value.category)
     if (!formData.value.amount || formData.value.amount <= 0) { message.warning(t('record.warning.invalidAmount')); return false }
     if (!formData.value.category) { message.warning(t('record.warning.selectCategory')); return false }
   }
   if (activeType.value === 'event') {
+    formData.value.eventType = normalizeSelection(eventTypes.value, formData.value.eventType)
     if (!formData.value.eventType) { message.warning(t('record.warning.selectEventType')); return false }
     if (formData.value.isCheckinTask && formData.value.recurrenceType === 'none') { message.warning(t('record.warning.selectRecurrence')); return false }
   }
@@ -280,7 +327,12 @@ async function handleSave() {
   }
   if (success) {
     if (formData.value.images.length > 0) {
-      await photosStore.syncFromRecord({ record_id: isEditing.value ? props.editRecord.id : `new-${Date.now()}`, record_type: activeType.value, images: formData.value.images })
+      await photosStore.syncFromRecord({
+        record_id: isEditing.value ? props.editRecord.id : `new-${Date.now()}`,
+        record_type: activeType.value,
+        category: activeType.value === 'expense' ? formData.value.category : activeType.value === 'event' ? formData.value.eventType : undefined,
+        images: formData.value.images,
+      })
     }
     message.success(isEditing.value ? t('record.success.updated') : t('record.success.saved'))
     emit('update:open', false)
@@ -334,15 +386,11 @@ function handleCancel() { emit('update:open', false) }
               <div v-if="activeType !== 'weight'" class="tx-section">
                 <label class="tx-section-label">{{ activeType === 'expense' ? t('record.section.category') : t('record.section.eventType') }}</label>
                 <div class="tx-cat-grid">
-                  <button v-for="cat in currentCategories" :key="activeType + '_' + cat.value" class="tx-cat" :class="{ selected: currentSelection === cat.value }" type="button" @click="setCurrentSelection(cat.value)">
-                    <div class="tx-cat-icon" :style="currentSelection === cat.value ? { background: cat.color + '18', color: cat.color, boxShadow: `0 0 0 2px ${cat.color}` } : {}">
+                  <button v-for="cat in currentCategories" :key="activeType + '_' + cat.value" class="tx-cat" :class="{ selected: isCategorySelected(cat) }" type="button" @click="setCurrentSelection(cat.value)">
+                    <div class="tx-cat-icon" :style="isCategorySelected(cat) ? { background: cat.color + '18', color: cat.color, boxShadow: `0 0 0 2px ${cat.color}` } : {}">
                       <component :is="cat.icon" :size="22" :stroke-width="2" />
                     </div>
                     <span class="tx-cat-text">{{ cat.label }}</span>
-                  </button>
-                  <button type="button" class="tx-cat tx-cat-add" @click="showCustomCatModal = true">
-                    <div class="tx-cat-icon tx-cat-icon-add"><Plus :size="22" :stroke-width="2" /></div>
-                    <span class="tx-cat-text">{{ t('record.action.custom') }}</span>
                   </button>
                 </div>
               </div>

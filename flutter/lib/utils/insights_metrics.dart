@@ -6,7 +6,8 @@ import '../models/weight_record.dart';
 import '../providers/event_providers.dart';
 import '../providers/expense_providers.dart';
 import '../providers/weight_providers.dart';
-import '../utils/pet_utils.dart';
+import '../repositories/default_pet_config.dart';
+import '../utils/taxonomy_resolver.dart';
 import '../utils/weight_units.dart';
 
 enum InsightType {
@@ -187,11 +188,13 @@ class InsightRankItem {
     required this.label,
     required this.value,
     required this.percent,
+    this.count = 0,
   });
 
   final String label;
   final double value;
   final double percent;
+  final int count;
 }
 
 class InsightTrendPoint {
@@ -241,6 +244,7 @@ InsightMetrics buildInsightMetrics({
   }
 
   final breed = petConfig?.breedById(pet?.species);
+  final taxonomy = TaxonomyResolver(petConfig ?? defaultPetConfig);
   return InsightMetrics(
     period: period,
     weight: _buildWeightMetrics(
@@ -250,12 +254,19 @@ InsightMetrics buildInsightMetrics({
       pet: pet,
       breed: breed,
     ),
-    expense: _buildExpenseMetrics(expenses, period, scope, breed: breed),
+    expense: _buildExpenseMetrics(
+      expenses,
+      period,
+      scope,
+      breed: breed,
+      taxonomy: taxonomy,
+    ),
     event: _buildEventMetrics(
       events,
       eventState.checkinTasks,
       scope,
       breed: breed,
+      taxonomy: taxonomy,
     ),
     totalRecords: weights.length + expenses.length + events.length,
     activeDays: allDates.length,
@@ -366,13 +377,16 @@ ExpenseInsightMetrics _buildExpenseMetrics(
   InsightPeriod period,
   InsightScope scope, {
   PetBreedConfig? breed,
+  required TaxonomyResolver taxonomy,
 }) {
   final total = records.fold<double>(0, (sum, record) => sum + record.amount);
   final days = _periodDays(period);
   final byCategory = <String, double>{};
+  final byCategoryCount = <String, int>{};
   for (final record in records) {
-    final label = displayExpenseCategory(record.category);
+    final label = taxonomy.expenseLabel(record.category);
     byCategory[label] = (byCategory[label] ?? 0) + record.amount;
+    byCategoryCount[label] = (byCategoryCount[label] ?? 0) + 1;
   }
   final ranking = byCategory.entries.toList()
     ..sort((a, b) => b.value.compareTo(a.value));
@@ -387,6 +401,7 @@ ExpenseInsightMetrics _buildExpenseMetrics(
           label: entry.key,
           value: entry.value,
           percent: total == 0 ? 0 : entry.value / total,
+          count: byCategoryCount[entry.key] ?? 0,
         ),
     ],
     trend: _sumTrend(
@@ -404,11 +419,12 @@ EventInsightMetrics _buildEventMetrics(
   List<EventRecord> tasks,
   InsightScope scope, {
   PetBreedConfig? breed,
+  required TaxonomyResolver taxonomy,
 }) {
   final byType = <String, int>{};
   for (final record in records) {
     final label =
-        record.isCheckinRecord ? '打卡' : displayEventType(record.recordType);
+        record.isCheckinRecord ? '打卡' : taxonomy.eventLabel(record.recordType);
     byType[label] = (byType[label] ?? 0) + 1;
   }
   final ranking = byType.entries.toList()
@@ -431,6 +447,7 @@ EventInsightMetrics _buildEventMetrics(
           label: entry.key,
           value: entry.value.toDouble(),
           percent: records.isEmpty ? 0 : entry.value / records.length,
+          count: entry.value,
         ),
     ],
     taskCount: tasks.length,
@@ -440,7 +457,7 @@ EventInsightMetrics _buildEventMetrics(
         ? 0
         : (totalCheckins / completionBase * 100).round(),
     trend: _sumTrend(records, scope, (record) => record.date, (_) => 1),
-    commonEventHits: _commonEventHits(records, breed),
+    commonEventHits: _commonEventHits(records, breed, taxonomy),
   );
 }
 
@@ -480,6 +497,7 @@ ExpenseBenchmark? _buildExpenseBenchmark(PetBreedConfig? breed) {
 List<String> _commonEventHits(
   List<EventRecord> records,
   PetBreedConfig? breed,
+  TaxonomyResolver taxonomy,
 ) {
   if (breed == null || breed.commonEvents.isEmpty) return const [];
   final common = breed.commonEvents.toSet();
@@ -487,7 +505,7 @@ List<String> _commonEventHits(
   for (final record in records) {
     if (common.contains(record.recordType)) {
       hits.add(
-        record.isCheckinRecord ? '打卡' : displayEventType(record.recordType),
+        record.isCheckinRecord ? '打卡' : taxonomy.eventLabel(record.recordType),
       );
     }
   }

@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../providers/event_providers.dart';
 import '../providers/expense_providers.dart';
 import '../providers/weight_providers.dart';
-import '../utils/pet_utils.dart';
+import '../utils/taxonomy_resolver.dart';
 import '../utils/weight_units.dart';
 
 class UnifiedRecord {
@@ -44,6 +44,7 @@ List<UnifiedRecord> buildUnifiedRecords({
   required WeightState weightState,
   required ExpenseState expenseState,
   required EventState eventState,
+  required TaxonomyResolver taxonomy,
 }) {
   final records = <UnifiedRecord>[];
 
@@ -78,7 +79,7 @@ List<UnifiedRecord> buildUnifiedRecords({
   for (final record in expenseState.sortedRecords) {
     final parsed = DateTime.tryParse(record.date);
     if (parsed == null) continue;
-    final categoryLabel = displayExpenseCategory(record.category);
+    final categoryLabel = taxonomy.expenseLabel(record.category);
     records.add(
       UnifiedRecord(
         id: record.id,
@@ -107,7 +108,7 @@ List<UnifiedRecord> buildUnifiedRecords({
     if (parsed == null) continue;
     final isCheckin = record.isCheckinRecord;
     final isSystem = record.isSystem;
-    final typeLabel = displayEventType(record.recordType);
+    final typeLabel = taxonomy.eventLabel(record.recordType);
     final title = record.description.trim().isEmpty
         ? (isCheckin ? '打卡记录' : typeLabel)
         : record.description.trim();

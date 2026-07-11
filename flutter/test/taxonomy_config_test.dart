@@ -1,6 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:haypet_mobile/models/expense_record.dart';
 import 'package:haypet_mobile/models/pet_config.dart';
+import 'package:haypet_mobile/models/photo.dart';
+import 'package:haypet_mobile/providers/event_providers.dart';
+import 'package:haypet_mobile/providers/expense_providers.dart';
+import 'package:haypet_mobile/providers/photo_providers.dart';
+import 'package:haypet_mobile/providers/weight_providers.dart';
 import 'package:haypet_mobile/repositories/default_pet_config.dart';
+import 'package:haypet_mobile/utils/insights_metrics.dart';
+import 'package:haypet_mobile/utils/taxonomy_resolver.dart';
 
 void main() {
   test('default pet config includes record taxonomy groups', () {
@@ -61,5 +69,96 @@ void main() {
     expect(config.taxonomyItems('expense', includeDisabled: true).first.id,
         'hidden');
     expect(config.taxonomyItemById('expense', 'bird_food')?.label, '口粮');
+  });
+
+  test('taxonomy resolver labels aliases and legacy photo tags', () {
+    final resolver = TaxonomyResolver(defaultPetConfig);
+
+    expect(resolver.expenseLabel('bird_food'), '食物');
+    expect(resolver.eventLabel('vaccine'), '疫苗');
+    expect(resolver.photoTagId('体重记录'), 'weight');
+    expect(resolver.photoTagLabel('expense'), '花费记录');
+  });
+
+  test('photo tag summary reads fixed tags from taxonomy', () {
+    final resolver = TaxonomyResolver(defaultPetConfig);
+    final now = DateTime(2026, 7, 11);
+    final state = PhotoState(
+      photos: [
+        PetPhoto(
+          id: 'p1',
+          petId: 'pet-1',
+          name: 'old',
+          url: '/tmp/old.jpg',
+          tags: const ['体重记录'],
+          createdAt: now,
+        ),
+        PetPhoto(
+          id: 'p2',
+          petId: 'pet-1',
+          name: 'new',
+          url: '/tmp/new.jpg',
+          tags: const ['weight'],
+          createdAt: now,
+        ),
+      ],
+    );
+
+    final weightTag =
+        state.tagsWithInfo(resolver).singleWhere((tag) => tag.name == 'weight');
+
+    expect(weightTag.label, '体重记录');
+    expect(weightTag.count, 2);
+  });
+
+  test('insight metrics resolves expense category labels from taxonomy', () {
+    final now = DateTime(2026, 7, 11);
+    final config = PetConfig.fromJson({
+      'schema_version': '1.0.0',
+      'version': 9,
+      'updated_at': '2026-07-11T00:00:00Z',
+      'units': {'weight': 'g', 'length': 'cm', 'currency': 'CNY'},
+      'types': [],
+      'breeds': [],
+      'colors': [],
+      'avatar_presets': [],
+      'record_categories': {
+        'expense': [
+          {
+            'id': 'food',
+            'label': '口粮',
+            'icon': 'Bowl',
+            'color': '#8b5cf6',
+            'sort': 10,
+            'enabled': true,
+            'aliases': ['bird_food'],
+          },
+        ],
+      },
+    });
+
+    final metrics = buildInsightMetrics(
+      weightState: const WeightState(),
+      expenseState: ExpenseState(
+        records: [
+          ExpenseRecord(
+            id: 'e1',
+            petId: 'pet-1',
+            amount: 88,
+            category: 'bird_food',
+            date: '2026-07-11',
+            createdAt: now,
+            updatedAt: now,
+          ),
+        ],
+      ),
+      eventState: const EventState(),
+      scope: InsightScope.month,
+      focusDate: now,
+      petConfig: config,
+    );
+
+    expect(metrics.expense.categoryRanking.single.label, '口粮');
+    expect(metrics.expense.categoryRanking.single.count, 1);
   });
 }
