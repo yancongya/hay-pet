@@ -28,6 +28,7 @@ import EmptyState from '@/components/common/EmptyState.vue'
 import { useRecordForm } from '@/composables/useRecordForm'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { usePetConfig } from '@/composables/usePetConfig'
+import { useUserTags } from '@/composables/useUserTags'
 import { Modal, message } from 'ant-design-vue'
 
 const { t, locale } = useI18n()
@@ -39,6 +40,8 @@ const weightStore = useWeightStore()
 const expensesStore = useExpensesStore()
 const eventsStore = useEventsStore()
 const { loadPetConfig, getExpenseCategoryLabel, getEventTypeLabel } = usePetConfig()
+const eventUserTags = useUserTags('event')
+void eventUserTags.load()
 
 // RecordForm 全局状态
 const { openEdit } = useRecordForm()
@@ -292,7 +295,7 @@ const allRecords = computed<UnifiedRecord[]>(() => {
       type: 'event',
       date: e.date,
       title: e.description,
-      subtitle: isCheckin ? t('details.record.checkin') : getEventLabel(e.record_type),
+      subtitle: [isCheckin ? t('details.record.checkin') : getEventLabel(e.record_type), ...(e.tag_ids || []).map(id => eventUserTags.resolve(id).label)].filter(Boolean).join(' · '),
       value: '',
       icon: ClipboardList,
       iconColor: isCheckin ? '#ef4444' : '#06b6d4',

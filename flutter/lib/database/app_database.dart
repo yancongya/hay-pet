@@ -68,6 +68,7 @@ class EventRows extends Table {
   TextColumn get notes => text().nullable()();
   TextColumn get imagesJson => text().nullable()();
   TextColumn get metadataJson => text().nullable()();
+  TextColumn get tagIdsJson => text().nullable()();
   TextColumn get eventCategory =>
       text().withDefault(const Constant('normal'))();
   TextColumn get recurrenceType => text().withDefault(const Constant('none'))();
@@ -83,6 +84,25 @@ class EventRows extends Table {
   TextColumn get nextDueDate => text().nullable()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+class UserTagRows extends Table {
+  TextColumn get id => text()();
+  TextColumn get userId => text()();
+  TextColumn get scope => text()();
+  TextColumn get name => text()();
+  TextColumn get normalizedName => text()();
+  TextColumn get icon => text().nullable()();
+  TextColumn get color => text().nullable()();
+  IntColumn get sort => integer().withDefault(const Constant(0))();
+  BoolColumn get enabled => boolean().withDefault(const Constant(true))();
+  IntColumn get version => integer().withDefault(const Constant(1))();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -113,7 +133,14 @@ class PhotoRows extends Table {
 }
 
 @DriftDatabase(
-  tables: [PetRows, WeightRows, ExpenseRows, EventRows, PhotoRows],
+  tables: [
+    PetRows,
+    WeightRows,
+    ExpenseRows,
+    EventRows,
+    PhotoRows,
+    UserTagRows,
+  ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
@@ -131,7 +158,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -151,6 +178,10 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(photoRows, photoRows.durationSeconds);
             await m.addColumn(photoRows, photoRows.storageKey);
             await m.addColumn(photoRows, photoRows.metadataJson);
+          }
+          if (from < 6) {
+            await m.addColumn(eventRows, eventRows.tagIdsJson);
+            await m.createTable(userTagRows);
           }
         },
       );

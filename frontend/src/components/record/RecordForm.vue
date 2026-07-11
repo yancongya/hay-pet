@@ -10,13 +10,15 @@ import { useSettingsStore } from '@/stores/settings'
 import { usePetConfig } from '@/composables/usePetConfig'
 import ImageUpload from './ImageUpload.vue'
 import DateTimePickerInput from '@/components/common/DateTimePickerInput.vue'
+import TagSelector from '@/components/tags/TagSelector.vue'
+import { useUserTags } from '@/composables/useUserTags'
 import {
   Scale, DollarSign, ClipboardList, X, Plus,
   UtensilsCrossed, Stethoscope, Scissors, Package, Box, PawPrint,
   Syringe, HeartPulse, Bug, Thermometer, Pill, Sparkles, Dumbbell,
   Home, Car, Film, ShoppingBag, BookOpen, Coffee, Music, Camera,
   Gift, TreePine, Droplets, Zap, Shield, Clock, Tag,
-  Repeat, CalendarCheck, MoreHorizontal, Bowl, BriefcaseMedical, ReceiptText,
+  Repeat, CalendarCheck, MoreHorizontal, BriefcaseMedical, ReceiptText,
   NotebookTabs, Puzzle, Medal, Settings, UserRoundCog,
   type LucideIcon,
 } from 'lucide-vue-next'
@@ -40,6 +42,7 @@ const expensesStore = useExpensesStore()
 const eventsStore = useEventsStore()
 const photosStore = usePhotosStore()
 const settingsStore = useSettingsStore()
+const eventUserTags = useUserTags('event')
 const {
   loadPetConfig,
   expenseCategories: configuredExpenseCategories,
@@ -60,6 +63,7 @@ const formData = ref({
   recurrenceType: 'none' as 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly',
   recurrenceInterval: 1,
   reminderTime: '',
+  tagIds: [] as string[],
 })
 
 const isEditing = computed(() => !!props.editRecord)
@@ -78,7 +82,7 @@ const typeTabs = computed(() => [
 // ========= Icon library (BeeCount uses Material Symbols, we use Lucide) =========
 const iconLibrary: Array<{ name: string; component: LucideIcon }> = [
   { name: 'UtensilsCrossed', component: UtensilsCrossed },
-  { name: 'Bowl', component: Bowl },
+  { name: 'Bowl', component: UtensilsCrossed },
   { name: 'Stethoscope', component: Stethoscope },
   { name: 'BriefcaseMedical', component: BriefcaseMedical },
   { name: 'Scissors', component: Scissors },
@@ -262,15 +266,17 @@ function initForm() {
       recurrenceType: r.recurrence_type || 'none',
       recurrenceInterval: r.recurrence_interval || 1,
       reminderTime: r.reminder_time || '',
+      tagIds: Array.isArray(r.tag_ids) ? r.tag_ids : [],
     }
   } else {
-    formData.value = { weight: null, amount: null, category: '', eventType: '', date: nowLocal(), notes: '', images: [], isCheckinTask: false, recurrenceType: 'none', recurrenceInterval: 1, reminderTime: '' }
+    formData.value = { weight: null, amount: null, category: '', eventType: '', date: nowLocal(), notes: '', images: [], isCheckinTask: false, recurrenceType: 'none', recurrenceInterval: 1, reminderTime: '', tagIds: [] }
   }
 }
 
 watch(() => props.open, (val) => {
   if (val) {
     void loadPetConfig()
+    void eventUserTags.load()
     initForm()
   }
 })
@@ -320,9 +326,9 @@ async function handleSave() {
     } : { event_category: eventCategory }
 
     if (isEditing.value) {
-      success = !!(await eventsStore.updateRecord(props.editRecord.id, { ...baseData, record_type: formData.value.eventType, description: formData.value.notes, ...recurrenceData }))
+      success = !!(await eventsStore.updateRecord(props.editRecord.id, { ...baseData, record_type: formData.value.eventType, description: formData.value.notes, tag_ids: formData.value.tagIds, ...recurrenceData }))
     } else {
-      success = !!(await eventsStore.addRecord({ ...baseData, record_type: formData.value.eventType, description: formData.value.notes, ...recurrenceData } as any))
+      success = !!(await eventsStore.addRecord({ ...baseData, record_type: formData.value.eventType, description: formData.value.notes, tag_ids: formData.value.tagIds, ...recurrenceData } as any))
     }
   }
   if (success) {
@@ -393,6 +399,11 @@ function handleCancel() { emit('update:open', false) }
                     <span class="tx-cat-text">{{ cat.label }}</span>
                   </button>
                 </div>
+              </div>
+
+              <div v-if="activeType === 'event'" class="tx-section">
+                <label class="tx-section-label">标签</label>
+                <TagSelector v-model="formData.tagIds" :tags="eventUserTags.tags.value" />
               </div>
 
               <!-- Task/Event Toggle (events only) -->

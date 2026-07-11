@@ -1,0 +1,159 @@
+import json
+import unicodedata
+from datetime import datetime
+
+from sqlalchemy import func
+from sqlalchemy.orm import Session
+
+from ..models.sync import SyncChange
+from ..models.user_tag import UserTag
+
+
+class UserTagError(ValueError):
+    def __init__(self, detail: str, status_code: int = 400):
+        super().__init__(detail)
+        self.detail = detail
+        self.status_code = status_code
+
+
+def normalize_tag_name(name: str) -> str:
+    return " ".join(unicodedata.normalize("NFKC", name).strip().casefold().split())
+
+
+def serialize_user_tag(tag: UserTag) -> dict:
+    return {
+        "id": tag.id,
+        "user_id": tag.user_id,
+        "scope": tag.scope,
+        "name": tag.name,
+        "normalized_name": tag.normalized_name,
+        "icon": tag.icon,
+        "color": tag.color,
+        "sort": tag.sort,
+        "enabled": tag.enabled,
+        "version": tag.version,
+        "created_at": tag.created_at.isoformat(),
+        "updated_at": tag.updated_at.isoformat(),
+        "deleted_at": tag.deleted_at.isoformat() if tag.deleted_at else None,
+    }
+
+
+def _ensure_unique(db: Session, tag: UserTag) -> None:
+    duplicate = (
+        db.query(UserTag.id)
+        .filter(
+            UserTag.user_id == tag.user_id,
+            UserTag.scope == tag.scope,
+            UserTag.normalized_name == tag.normalized_name,
+            UserTag.deleted_at.is_(None),
+            UserTag.id != tag.id,
+        )
+        .first()
+    )
+    if duplicate:
+        raise UserTagError("An active tag with this name already exists", 409)
+
+
+def _append_change(
+    db: Session,
+    tag: UserTag,
+    action: str,
+    device_id: str | None,
+) -> None:
+    next_change_id = (db.query(func.max(SyncChange.change_id)).scalar() or 0) + 1
+    db.add(
+        SyncChange(
+            change_id=next_change_id,
+            user_id=tag.user_id,
+            entity_type="user_tag",
+            entity_id=tag.id,
+            action=action,
+            data=json.dumps(serialize_user_tag(tag)),
+            device_id=device_id,
+            updated_at=tag.updated_at,
+        )
+    )
+
+
+def create_user_tag(
+    db: Session,
+    user_id: str,
+    payload: dict,
+    *,
+    entity_id: str | None = None,
+    updated_at: datetime | None = None,
+    device_id: str | None = None,
+) -> UserTag:
+    tag_id = entity_id or payload.get("id")
+    if tag_id and db.query(UserTag).filter(UserTag.id == tag_id).first():
+        raise UserTagError("Tag id already exists", 409)
+    now = updated_at or datetime.utcnow()
+    tag = UserTag(
+        id=tag_id,
+        user_id=user_id,
+        scope=payload["scope"],
+        name=payload["name"],
+        normalized_name=normalize_tag_name(payload["name"]),
+        icon=payload.get("icon"),
+        color=payload.get("color"),
+        sort=payload.get("sort", 0),
+        enabled=payload.get("enabled", True),
+        version=payload.get("version", 1),
+        created_at=now,
+        updated_at=now,
+    )
+    _ensure_unique(db, tag)
+    db.add(tag)
+    db.flush()
+    _append_change(db, tag, "create", device_id)
+    return tag
+
+
+def update_user_tag(
+    db: Session,
+    user_id: str,
+    tag_id: str,
+    payload: dict,
+    *,
+    updated_at: datetime | None = None,
+    device_id: str | None = None,
+) -> UserTag:
+    tag = db.query(UserTag).filter(UserTag.id == tag_id, UserTag.user_id == user_id).first()
+    if not tag or tag.deleted_at is not None:
+        raise UserTagError("Tag not found", 404)
+    incoming_version = payload.pop("version", None)
+    if incoming_version is not None and incoming_version <= tag.version:
+        raise UserTagError("Tag version is not newer", 409)
+    for field in ("scope", "name", "icon", "color", "sort", "enabled"):
+        if field in payload:
+            setattr(tag, field, payload[field])
+    if "name" in payload:
+        tag.normalized_name = normalize_tag_name(payload["name"])
+    tag.version = incoming_version or tag.version + 1
+    tag.updated_at = updated_at or datetime.utcnow()
+    _ensure_unique(db, tag)
+    db.flush()
+    _append_change(db, tag, "update", device_id)
+    return tag
+
+
+def delete_user_tag(
+    db: Session,
+    user_id: str,
+    tag_id: str,
+    *,
+    updated_at: datetime | None = None,
+    device_id: str | None = None,
+) -> UserTag:
+    tag = db.query(UserTag).filter(UserTag.id == tag_id, UserTag.user_id == user_id).first()
+    if not tag:
+        raise UserTagError("Tag not found", 404)
+    if tag.deleted_at is not None:
+        return tag
+    tag.updated_at = updated_at or datetime.utcnow()
+    tag.deleted_at = tag.updated_at
+    tag.enabled = False
+    tag.version += 1
+    db.flush()
+    _append_change(db, tag, "delete", device_id)
+    return tag

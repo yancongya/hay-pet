@@ -6,9 +6,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../models/photo.dart';
+import '../../models/user_tag.dart';
 import '../../providers/pet_config_provider.dart';
 import '../../providers/pet_providers.dart';
 import '../../providers/photo_providers.dart';
+import '../../providers/user_tag_providers.dart';
 import '../../theme/tokens.dart';
 import '../../utils/taxonomy_resolver.dart';
 import '../../widgets/common/app_empty.dart';
@@ -38,7 +40,8 @@ class _PhotosScreenState extends ConsumerState<PhotosScreen> {
     final recordPhotos = ref.watch(recordAttachmentPhotosProvider);
     final displayedPhotos = state.displayedPhotos(taxonomy);
     final filteredPhotos = state.filteredPhotos(taxonomy);
-    final tagInfos = state.tagsWithInfo(taxonomy);
+    final userTags = ref.watch(userTagsByScopeProvider(UserTagScope.photo));
+    final tagInfos = state.tagsWithInfo(taxonomy, userTags);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _syncPhotoState();
@@ -951,7 +954,7 @@ class _AlbumEmpty extends StatelessWidget {
   }
 }
 
-class _PhotoLightbox extends StatefulWidget {
+class _PhotoLightbox extends ConsumerStatefulWidget {
   const _PhotoLightbox({
     required this.photos,
     required this.initialIndex,
@@ -969,13 +972,12 @@ class _PhotoLightbox extends StatefulWidget {
   final Future<void> Function(String photoId, String tag) onRemoveTag;
 
   @override
-  State<_PhotoLightbox> createState() => _PhotoLightboxState();
+  ConsumerState<_PhotoLightbox> createState() => _PhotoLightboxState();
 }
 
-class _PhotoLightboxState extends State<_PhotoLightbox> {
+class _PhotoLightboxState extends ConsumerState<_PhotoLightbox> {
   late final PageController _controller;
   late int _index;
-  final _tagController = TextEditingController();
 
   PetPhoto get _photo => widget.photos[_index];
 
@@ -989,12 +991,17 @@ class _PhotoLightboxState extends State<_PhotoLightbox> {
   @override
   void dispose() {
     _controller.dispose();
-    _tagController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final photoUserTags = {
+      for (final tag in ref.watch(
+        userTagsByScopeProvider(UserTagScope.photo),
+      ))
+        tag.id: tag,
+    };
     return Scaffold(
       backgroundColor: Colors.black,
       body: Stack(
@@ -1083,7 +1090,7 @@ class _PhotoLightboxState extends State<_PhotoLightbox> {
                         children: [
                           for (final tag in _photo.tags)
                             InputChip(
-                              label: Text(tag),
+                              label: Text(photoUserTags[tag]?.name ?? tag),
                               labelStyle: const TextStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w700,
@@ -1103,41 +1110,26 @@ class _PhotoLightboxState extends State<_PhotoLightbox> {
                       Row(
                         children: [
                           Expanded(
-                            child: TextField(
-                              controller: _tagController,
-                              style: const TextStyle(color: Colors.white),
-                              cursorColor: Colors.white,
-                              decoration: InputDecoration(
-                                hintText: '添加标签',
-                                hintStyle:
-                                    const TextStyle(color: Colors.white70),
-                                filled: true,
-                                fillColor: Colors.white.withValues(alpha: 0.10),
-                                enabledBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                  borderSide: BorderSide(
-                                    color: Colors.white.withValues(alpha: 0.18),
-                                  ),
-                                ),
-                                focusedBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                  borderSide: const BorderSide(
-                                    color: Colors.white,
-                                    width: 1.5,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          IconButton.filled(
-                            onPressed: () async {
-                              final tag = _tagController.text.trim();
-                              if (tag.isEmpty) return;
-                              await widget.onAddTag(_photo.id, tag);
-                              _tagController.clear();
+                              child: DropdownButtonFormField<String>(
+                            dropdownColor: Colors.black87,
+                            decoration:
+                                const InputDecoration(labelText: '添加账号标签'),
+                            items: ref
+                                .watch(
+                                    userTagsByScopeProvider(UserTagScope.photo))
+                                .where((tag) => !_photo.tags.contains(tag.id))
+                                .map((tag) => DropdownMenuItem(
+                                    value: tag.id,
+                                    child: Text(tag.name,
+                                        style: const TextStyle(
+                                            color: Colors.white))))
+                                .toList(),
+                            onChanged: (id) async {
+                              if (id != null) {
+                                await widget.onAddTag(_photo.id, id);
+                              }
                             },
-                            icon: const Icon(Icons.add),
-                          ),
+                          )),
                         ],
                       ),
                     ],
@@ -1172,8 +1164,8 @@ class _TagManagerSheetState extends ConsumerState<_TagManagerSheet> {
   Widget build(BuildContext context) {
     final state = ref.watch(photoStateProvider);
     final taxonomy = TaxonomyResolver(ref.watch(petConfigProvider).config);
-    final tagInfos = state.tagsWithInfo(taxonomy);
-    final notifier = ref.read(photoStateProvider.notifier);
+    final userTags = ref.watch(userTagsByScopeProvider(UserTagScope.photo));
+    final tagInfos = state.tagsWithInfo(taxonomy, userTags);
     return Padding(
       padding: EdgeInsets.fromLTRB(
         16,
@@ -1193,12 +1185,12 @@ class _TagManagerSheetState extends ConsumerState<_TagManagerSheet> {
                 child: TextField(
                   controller: _controller,
                   decoration: const InputDecoration(labelText: '新增标签'),
-                  onSubmitted: (_) => _addTag(notifier),
+                  onSubmitted: (_) => _addTag(),
                 ),
               ),
               const SizedBox(width: HayPetSpacing.sm),
               FilledButton(
-                onPressed: () => _addTag(notifier),
+                onPressed: _addTag,
                 child: const Text('添加'),
               ),
             ],
@@ -1214,12 +1206,14 @@ class _TagManagerSheetState extends ConsumerState<_TagManagerSheet> {
                     leading: CircleAvatar(backgroundColor: Color(tag.color)),
                     title: Text(tag.label),
                     subtitle: Text('${tag.count} 张照片'),
-                    trailing: tag.count == 0
+                    trailing: userTags.any((item) => item.id == tag.name)
                         ? IconButton(
-                            onPressed: () => notifier.removeCustomTag(tag.name),
+                            onPressed: () => ref
+                                .read(userTagsProvider.notifier)
+                                .delete(tag.name),
                             icon: const Icon(Icons.delete_outline),
                           )
-                        : null,
+                        : const Icon(Icons.lock_outline, size: 18),
                   ),
               ],
             ),
@@ -1229,8 +1223,12 @@ class _TagManagerSheetState extends ConsumerState<_TagManagerSheet> {
     );
   }
 
-  void _addTag(PhotoNotifier notifier) {
-    notifier.addCustomTag(_controller.text);
+  Future<void> _addTag() async {
+    final name = _controller.text.trim();
+    if (name.isEmpty) return;
+    await ref
+        .read(userTagsProvider.notifier)
+        .create(UserTagDraft(scope: UserTagScope.photo, name: name));
     _controller.clear();
   }
 }

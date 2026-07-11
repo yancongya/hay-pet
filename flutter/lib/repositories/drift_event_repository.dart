@@ -40,6 +40,7 @@ class DriftEventRepository implements EventRepository {
       notes: draft.notes,
       images: draft.images,
       metadata: draft.metadata,
+      tagIds: draft.tagIds,
       eventCategory: draft.eventCategory,
       recurrenceType: draft.recurrenceType,
       recurrenceInterval: draft.recurrenceInterval,
@@ -67,6 +68,7 @@ class DriftEventRepository implements EventRepository {
       notes: draft.notes,
       images: draft.images,
       metadata: draft.metadata,
+      tagIds: draft.tagIds,
       eventCategory: draft.eventCategory,
       recurrenceType: draft.recurrenceType,
       recurrenceInterval: draft.recurrenceInterval,
@@ -113,6 +115,11 @@ class DriftEventRepository implements EventRepository {
     final metadata = row.metadataJson == null
         ? <String, dynamic>{}
         : (jsonDecode(row.metadataJson!) as Map<String, dynamic>);
+    final tagIds = row.tagIdsJson == null
+        ? <String>[]
+        : (jsonDecode(row.tagIdsJson!) as List<dynamic>)
+            .map((item) => item.toString())
+            .toList();
     return EventRecord(
       id: row.id,
       petId: row.petId,
@@ -122,6 +129,7 @@ class DriftEventRepository implements EventRepository {
       notes: row.notes,
       images: images,
       metadata: metadata,
+      tagIds: tagIds,
       eventCategory: row.eventCategory,
       recurrenceType: row.recurrenceType,
       recurrenceInterval: row.recurrenceInterval,
@@ -150,6 +158,8 @@ class DriftEventRepository implements EventRepository {
           Value(record.images.isEmpty ? null : jsonEncode(record.images)),
       metadataJson:
           Value(record.metadata.isEmpty ? null : jsonEncode(record.metadata)),
+      tagIdsJson:
+          Value(record.tagIds.isEmpty ? null : jsonEncode(record.tagIds)),
       eventCategory: Value(record.eventCategory),
       recurrenceType: Value(record.recurrenceType),
       recurrenceInterval: Value(record.recurrenceInterval),

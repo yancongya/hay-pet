@@ -8,9 +8,11 @@ import 'package:just_audio/just_audio.dart';
 import '../../api/client.dart';
 import '../../models/event_record.dart';
 import '../../models/photo.dart';
+import '../../models/user_tag.dart';
 import '../../providers/event_providers.dart';
 import '../../providers/pet_providers.dart';
 import '../../providers/photo_providers.dart';
+import '../../providers/user_tag_providers.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/common/app_empty.dart';
 
@@ -34,6 +36,7 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
   DateTime? _startedAt;
   int _completedLoops = 0;
   bool _uploading = false;
+  final Set<String> _selectedLessonTagIds = {};
 
   @override
   void dispose() {
@@ -47,6 +50,9 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
     final pet = ref.watch(petStateProvider).activePet;
     final photoState = ref.watch(photoStateProvider);
     final eventState = ref.watch(eventStateProvider);
+    final lessonTags = ref.watch(
+      userTagsByScopeProvider(UserTagScope.onlineLesson),
+    );
 
     WidgetsBinding.instance.addPostFrameCallback((_) => _syncPhotoState());
 
@@ -85,6 +91,25 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
           onUpload: _pickAndUploadAudio,
         ),
         const SizedBox(height: HayPetSpacing.md),
+        if (lessonTags.isNotEmpty) ...[
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final tag in lessonTags)
+                FilterChip(
+                  label: Text(tag.name),
+                  selected: _selectedLessonTagIds.contains(tag.id),
+                  onSelected: (selected) => setState(() {
+                    selected
+                        ? _selectedLessonTagIds.add(tag.id)
+                        : _selectedLessonTagIds.remove(tag.id);
+                  }),
+                ),
+            ],
+          ),
+          const SizedBox(height: HayPetSpacing.md),
+        ],
         _StatsRow(
           audioCount: audioItems.length,
           playCount: lessonEvents.length,
@@ -188,7 +213,7 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
         type: 'audio',
         source: 'course',
         category: 'course_audio',
-        tags: const ['网课', '事件记录'],
+        tags: _selectedLessonTagIds.toList(),
         mimeType: uploaded['mime_type'] as String?,
         sizeBytes: uploaded['size_bytes'] as int?,
         storageKey: uploaded['storage_key'] as String?,
@@ -270,6 +295,7 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
               'completed': completed,
               'stopped_reason': reason,
             },
+            tagIds: _selectedLessonTagIds.toList(),
           ),
         );
   }
@@ -539,13 +565,23 @@ class _AudioTile extends StatelessWidget {
   }
 }
 
-class _EventTile extends StatelessWidget {
+class _EventTile extends ConsumerWidget {
   const _EventTile({required this.item});
 
   final EventRecord item;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tags = {
+      for (final tag in ref.watch(
+        userTagsByScopeProvider(UserTagScope.onlineLesson),
+      ))
+        tag.id: tag,
+    };
+    final tagNames = item.tagIds
+        .map((id) => tags[id]?.name ?? id)
+        .where((name) => name.isNotEmpty)
+        .join(' · ');
     return ListTile(
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
@@ -553,7 +589,7 @@ class _EventTile extends StatelessWidget {
       ),
       leading: const Icon(Icons.history),
       title: Text(item.description),
-      subtitle: Text(item.date),
+      subtitle: Text(tagNames.isEmpty ? item.date : '${item.date}\n$tagNames'),
     );
   }
 }

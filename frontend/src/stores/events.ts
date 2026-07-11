@@ -16,6 +16,7 @@ export interface EventRecord extends BaseRecord {
   record_type: string
   description: string
   next_due_date?: string
+  tag_ids?: string[]
   
   // 事件分类
   event_category?: EventCategory

@@ -48,6 +48,10 @@ export const mediaApi = {
     return client.post(`/pets/${petId}/photos`, data)
   },
 
+  update(petId: string, id: string, data: Partial<MediaItem>): Promise<MediaItem> {
+    return client.put(`/pets/${petId}/photos/${id}`, data)
+  },
+
   delete(petId: string, id: string): Promise<void> {
     return client.delete(`/pets/${petId}/photos/${id}`)
   },

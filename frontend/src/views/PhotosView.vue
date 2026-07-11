@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { usePhotosStore } from '@/stores/photos'
 import type { Photo } from '@/stores/photos'
@@ -9,11 +9,15 @@ import PhotoGrid from '@/components/photo/PhotoGrid.vue'
 import PhotoTimeline from '@/components/photo/PhotoTimeline.vue'
 import PhotoWaterfall from '@/components/photo/PhotoWaterfall.vue'
 import PhotoLightbox from '@/components/photo/PhotoLightbox.vue'
-import PhotoTagManager from '@/components/photo/PhotoTagManager.vue'
+import TagManager from '@/components/tags/TagManager.vue'
+import { useUserTags } from '@/composables/useUserTags'
+import { usePetStore } from '@/stores/pet'
 import TimeScopeSelector from '@/components/common/TimeScopeSelector.vue'
 
 const { t } = useI18n()
 const photosStore = usePhotosStore()
+const petStore = usePetStore()
+const userTags = useUserTags('photo')
 
 type ViewMode = 'grid' | 'timeline' | 'waterfall'
 
@@ -25,6 +29,8 @@ const fileInputRef = ref<HTMLInputElement | null>(null)
 
 const videoCount = computed(() => photosStore.currentPhotos.filter(p => p.type === 'video').length)
 const favoriteCount = computed(() => photosStore.favoritePhotos.length)
+onMounted(() => { void Promise.all([photosStore.fetchPhotos(), userTags.load()]) })
+watch(() => petStore.activePetId, () => { void photosStore.fetchPhotos() })
 
 function openLightbox(index: number) {
   lightboxIndex.value = index
@@ -47,19 +53,12 @@ function handleViewModeChange(mode: ViewMode) {
   viewMode.value = mode
 }
 
-function handleFileChange(e: Event) {
+async function handleFileChange(e: Event) {
   const input = e.target as HTMLInputElement
   const file = input.files?.[0]
   if (!file) return
 
-  photosStore.addPhoto({
-    name: file.name,
-    url: `https://picsum.photos/seed/upload-${Date.now()}/400/300`,
-    type: 'image',
-    source: 'manual',
-    tags: [],
-    is_favorite: false,
-  })
+  await photosStore.uploadPhoto(file)
 
   input.value = ''
 }
@@ -165,15 +164,16 @@ function handleToggleFavorite(photo: Photo) {
       @remove-tag="handleLightboxRemoveTag"
     />
 
-    <PhotoTagManager
+    <TagManager
       :visible="tagManagerVisible"
-      :tags="photosStore.tagsWithInfo"
-      :custom-tags="photosStore.customTags"
+      scope="photo"
+      :tags="userTags.allTags.value"
+      title="管理相册标签"
       @update:visible="tagManagerVisible = $event"
-      @add-tag="photosStore.addCustomTag"
-      @remove-tag="photosStore.removeCustomTag"
-      @rename-tag="photosStore.renameTag"
-      @set-tag-color="photosStore.setTagColor"
+      @create="userTags.create"
+      @update="userTags.update"
+      @remove="userTags.remove"
+      @reorder="userTags.store.reorder('photo', $event)"
     />
   </div>
 </template>

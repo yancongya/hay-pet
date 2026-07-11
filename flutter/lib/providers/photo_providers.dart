@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/photo.dart';
+import '../models/user_tag.dart';
 import '../repositories/photo_repository.dart';
 import '../repositories/photo_repository_provider.dart'
     if (dart.library.io) '../repositories/photo_repository_provider_io.dart';
@@ -46,7 +47,6 @@ class PhotoState {
     this.searchQuery = '',
     this.sourceFilter = PhotoSourceFilter.all,
     this.activeTags = const [],
-    this.customTags = const [],
     this.timeScope = PhotoTimeScope.all,
     this.currentMonth = 1,
     this.currentYear = 2026,
@@ -61,7 +61,6 @@ class PhotoState {
   final String searchQuery;
   final PhotoSourceFilter sourceFilter;
   final List<String> activeTags;
-  final List<String> customTags;
   final PhotoTimeScope timeScope;
   final int currentMonth;
   final int currentYear;
@@ -76,7 +75,6 @@ class PhotoState {
     String? searchQuery,
     PhotoSourceFilter? sourceFilter,
     List<String>? activeTags,
-    List<String>? customTags,
     PhotoTimeScope? timeScope,
     int? currentMonth,
     int? currentYear,
@@ -91,7 +89,6 @@ class PhotoState {
       searchQuery: searchQuery ?? this.searchQuery,
       sourceFilter: sourceFilter ?? this.sourceFilter,
       activeTags: activeTags ?? this.activeTags,
-      customTags: customTags ?? this.customTags,
       timeScope: timeScope ?? this.timeScope,
       currentMonth: currentMonth ?? this.currentMonth,
       currentYear: currentYear ?? this.currentYear,
@@ -150,7 +147,10 @@ class PhotoState {
         .length;
   }
 
-  List<PhotoTagInfo> tagsWithInfo(TaxonomyResolver taxonomy) {
+  List<PhotoTagInfo> tagsWithInfo(
+    TaxonomyResolver taxonomy, [
+    List<UserTag> userTags = const [],
+  ]) {
     final counts = <String, int>{};
     final labels = <String, String>{};
     final colors = <String, int>{};
@@ -173,10 +173,10 @@ class PhotoState {
             .toARGB32();
       }
     }
-    for (final tag in customTags) {
-      counts.putIfAbsent(tag, () => 0);
-      labels.putIfAbsent(tag, () => tag);
-      colors.putIfAbsent(tag, () => tagColor(tag));
+    for (final tag in userTags) {
+      counts.putIfAbsent(tag.id, () => 0);
+      labels.putIfAbsent(tag.id, () => tag.name);
+      colors.putIfAbsent(tag.id, () => tagColor(tag.color ?? tag.id));
     }
     final tags = counts.entries
         .map(
@@ -336,45 +336,6 @@ class PhotoNotifier extends StateNotifier<PhotoState> {
 
   void clearTagFilter() {
     state = state.copyWith(activeTags: const [], displayCount: 30);
-  }
-
-  void addCustomTag(String tag) {
-    if (tag.trim().isEmpty || state.customTags.contains(tag.trim())) return;
-    state = state.copyWith(customTags: [...state.customTags, tag.trim()]);
-  }
-
-  void removeCustomTag(String tag) {
-    state = state.copyWith(
-      customTags: state.customTags.where((item) => item != tag).toList(),
-    );
-  }
-
-  Future<void> renameTag(String oldName, String newName) async {
-    final trimmed = newName.trim();
-    if (oldName == trimmed || trimmed.isEmpty) return;
-    final updated = <PetPhoto>[];
-    for (final photo in state.photos) {
-      if (!photo.tags.contains(oldName)) {
-        updated.add(photo);
-        continue;
-      }
-      final nextTags =
-          photo.tags.map((tag) => tag == oldName ? trimmed : tag).toList();
-      final next = photo.copyWith(tags: nextTags);
-      updated.add(next);
-      if (!photo.isRecordAttachment && state.petId != null) {
-        await _ref
-            .read(photoRepositoryProvider)
-            .updatePhoto(state.petId!, next);
-        await _enqueuePhotoChange(next, 'update');
-      }
-    }
-    state = state.copyWith(
-      photos: updated,
-      customTags: [
-        for (final tag in state.customTags) tag == oldName ? trimmed : tag,
-      ],
-    );
   }
 
   void setTimeScope(PhotoTimeScope scope) {

@@ -289,6 +289,14 @@ class _StaticPhotoRepository implements PhotoRepository {
 
   @override
   Future<PetPhoto> updatePhoto(String petId, PetPhoto photo) async => photo;
+
+  @override
+  Future<Map<String, dynamic>> uploadMedia(
+    String petId, {
+    required String filename,
+    required List<int> bytes,
+  }) async =>
+      {'name': filename};
 }
 
 class _FakeClient extends http.BaseClient {

@@ -5,11 +5,13 @@ import '../models/photo.dart';
 import '../models/pet.dart';
 import '../models/sync_apply_result.dart';
 import '../models/weight_record.dart';
+import '../models/user_tag.dart';
 import '../repositories/drift_event_repository.dart';
 import '../repositories/drift_expense_repository.dart';
 import '../repositories/drift_pet_repository.dart';
 import '../repositories/drift_photo_repository.dart';
 import '../repositories/drift_weight_repository.dart';
+import '../repositories/drift_user_tag_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class SyncPullApplier {
@@ -50,6 +52,15 @@ class SyncPullApplier {
       return false;
     }
     if (action == 'delete') {
+      if (entityType == 'user_tag' && data is Map<String, dynamic>) {
+        try {
+          await DriftUserTagRepository(database)
+              .upsertTag(UserTag.fromJson(data));
+          return true;
+        } catch (_) {
+          return false;
+        }
+      }
       return _deleteEntity(database, entityType, entityId);
     }
     if (data is! Map<String, dynamic>) return false;
@@ -73,6 +84,10 @@ class SyncPullApplier {
         case 'photo':
           await DriftPhotoRepository(database)
               .upsertPhoto(PetPhoto.fromJson(data));
+          return true;
+        case 'user_tag':
+          await DriftUserTagRepository(database)
+              .upsertTag(UserTag.fromJson(data));
           return true;
         case 'settings':
           await _applySettings(data);
@@ -114,6 +129,9 @@ class SyncPullApplier {
         await (database.delete(database.photoRows)
               ..where((row) => row.id.equals(entityId)))
             .go();
+        return true;
+      case 'user_tag':
+        await DriftUserTagRepository(database).deleteTag(entityId);
         return true;
     }
     return false;

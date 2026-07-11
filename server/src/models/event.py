@@ -15,6 +15,7 @@ class EventRecord(Base):
     notes = Column(String, nullable=True)
     images = Column(String, nullable=True)  # JSON array of URLs
     metadata_json = Column("metadata", String, nullable=True)  # JSON object for feature-specific data
+    tag_ids = Column(String, nullable=True)  # JSON array of stable user tag IDs
     event_category = Column(String(20), default="normal")
     recurrence_type = Column(String(20), default="none")
     recurrence_interval = Column(Integer, default=1)

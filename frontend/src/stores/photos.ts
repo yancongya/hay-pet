@@ -6,6 +6,9 @@ import { getTagColor } from '@/utils/tagColors'
 import { usePetConfig } from '@/composables/usePetConfig'
 import { normalizePhotoTagValue, photoTagsMatch, resolvePhotoTag } from '@/utils/photoTaxonomy'
 import type { PetConfig } from '@/api/petConfig'
+import { mediaApi, type MediaItem } from '@/api/media'
+import { useUserTagsStore } from '@/stores/userTags'
+import { resolveScopedTag } from '@/utils/userTagResolver'
 
 export interface Photo {
   id: string
@@ -125,12 +128,13 @@ export const usePhotosStore = defineStore('photos', () => {
   const loading = ref(false)
   const petStore = usePetStore()
   const petConfig = usePetConfig()
+  const userTagsStore = useUserTagsStore()
   void petConfig.loadPetConfig()
+  void userTagsStore.fetchAll()
 
   const searchQuery = ref('')
   const filterSource = ref<'all' | 'manual' | 'record'>('all')
   const filterTags = ref<string[]>([])
-  const customTags = ref<string[]>([])
   const filterMonth = ref<string | null>(null)
   const filterYear = ref<number | null>(null)
   const dateRange = ref<[string, string] | null>(null)
@@ -175,7 +179,17 @@ export const usePhotosStore = defineStore('photos', () => {
   })
 
   const allTags = computed(() => aggregate.value.allTags)
-  const tagsWithInfo = computed<TagInfo[]>(() => aggregate.value.tagsWithInfo)
+  const tagsWithInfo = computed<TagInfo[]>(() => {
+    const counts = new Map(aggregate.value.tagsWithInfo.map(tag => [tag.id, tag]))
+    return userTagsStore.byScope('photo', true).value.map(tag => ({
+      id: tag.id,
+      name: tag.name,
+      color: tag.color || getTagColor(tag.name),
+      count: counts.get(tag.id)?.count || 0,
+      sourceNames: counts.get(tag.id)?.sourceNames || [tag.id],
+      fixed: false,
+    })).concat(aggregate.value.tagsWithInfo.filter(tag => !userTagsStore.activeTags.some(userTag => userTag.id === tag.id)))
+  })
   const byMonth = computed(() => aggregate.value.byMonth)
   const byCategory = computed(() => aggregate.value.byCategory)
   const favoritePhotos = computed(() => aggregate.value.favoritePhotos)
@@ -308,7 +322,28 @@ export const usePhotosStore = defineStore('photos', () => {
   }
 
   function getTagDisplayName(tagName: string): string {
-    return resolvePhotoTag(petConfig.config.value, tagName).label
+    return resolveScopedTag('photo', tagName, userTagsStore.activeTags, petConfig.config.value).label
+  }
+
+  function normalizeMedia(item: MediaItem): Photo | null {
+    if (item.type !== 'image' && item.type !== 'video') return null
+    const recordType = item.record_type === 'weight' || item.record_type === 'expense' || item.record_type === 'event'
+      ? item.record_type
+      : undefined
+    let tags: string[] = []
+    if (Array.isArray(item.tags)) tags = item.tags
+    else if (item.tags) { try { tags = JSON.parse(item.tags) } catch { tags = [item.tags] } }
+    return { ...item, type: item.type, source: item.source === 'record' ? 'record' : 'manual', record_type: recordType, tags }
+  }
+
+  async function fetchPhotos(): Promise<void> {
+    const petId = petStore.activePetId
+    if (!petId || isDemoMode()) return
+    loading.value = true
+    try {
+      const media = await mediaApi.list(petId)
+      photos.value = [...photos.value.filter(photo => photo.pet_id !== petId), ...media.map(normalizeMedia).filter((item): item is Photo => item !== null)]
+    } finally { loading.value = false }
   }
 
   // --- Mutations ---
@@ -328,8 +363,38 @@ export const usePhotosStore = defineStore('photos', () => {
       return newPhoto
     }
 
-    photos.value.unshift(newPhoto)
-    return newPhoto
+    const created = await mediaApi.create(petId, photo)
+    const persisted = normalizeMedia(created)
+    if (!persisted) return null
+    photos.value.unshift(persisted)
+    return persisted
+  }
+
+  async function uploadPhoto(file: File): Promise<Photo | null> {
+    const petId = petStore.activePetId
+    if (!petId) return null
+    if (isDemoMode()) {
+      return addPhoto({
+        name: file.name,
+        url: URL.createObjectURL(file),
+        type: 'image',
+        source: 'manual',
+        tags: [],
+        is_favorite: false,
+      })
+    }
+    const uploaded = await mediaApi.upload(petId, file)
+    return addPhoto({
+      name: uploaded.name,
+      url: uploaded.url,
+      type: uploaded.type === 'video' ? 'video' : 'image',
+      source: 'manual',
+      tags: [],
+      mime_type: uploaded.mime_type,
+      size_bytes: uploaded.size_bytes,
+      storage_key: uploaded.storage_key,
+      is_favorite: false,
+    })
   }
 
   async function syncFromRecord(params: {
@@ -382,47 +447,23 @@ export const usePhotosStore = defineStore('photos', () => {
 
   async function addTagToPhoto(id: string, tag: string): Promise<void> {
     const photo = currentPhotos.value.find(p => p.id === id)
-    const normalized = normalizePhotoTagValue(petConfig.config.value, tag)
+    const resolved = resolveScopedTag('photo', tag, userTagsStore.activeTags, petConfig.config.value)
+    const normalized = resolved.source === 'user' ? resolved.id : normalizePhotoTagValue(petConfig.config.value, tag)
     if (photo && !photo.tags.some(existing => photoTagsMatch(petConfig.config.value, existing, normalized))) {
-      photo.tags.push(normalized)
+      const tags = [...photo.tags, normalized]
+      if (!isDemoMode()) await mediaApi.update(photo.pet_id, photo.id, { tags })
+      photo.tags = tags
     }
   }
 
   async function removeTagFromPhoto(id: string, tag: string): Promise<void> {
     const photo = currentPhotos.value.find(p => p.id === id)
-    if (photo) photo.tags = photo.tags.filter(t => !photoTagsMatch(petConfig.config.value, t, tag))
-  }
-
-  function addCustomTag(tag: string): void {
-    if (!customTags.value.includes(tag)) customTags.value.push(tag)
-  }
-
-  function removeCustomTag(tag: string): void {
-    customTags.value = customTags.value.filter(t => t !== tag)
-  }
-
-  function renameTag(oldName: string, newName: string): void {
-    if (!oldName || !newName || oldName === newName) return
-    const normalizedNewName = normalizePhotoTagValue(petConfig.config.value, newName)
-    currentPhotos.value.forEach(photo => {
-      const idx = photo.tags.findIndex(tag => photoTagsMatch(petConfig.config.value, tag, oldName))
-      if (idx !== -1) {
-        photo.tags[idx] = normalizedNewName
-      }
-    })
-    const color = tagColorOverrides.value.get(oldName)
-    if (color) {
-      tagColorOverrides.value.delete(oldName)
-      tagColorOverrides.value.set(normalizedNewName, color)
+    if (photo) {
+      const resolved = resolveScopedTag('photo', tag, userTagsStore.activeTags, petConfig.config.value)
+      const tags = photo.tags.filter(value => value !== resolved.id && !photoTagsMatch(petConfig.config.value, value, tag))
+      if (!isDemoMode()) await mediaApi.update(photo.pet_id, photo.id, { tags })
+      photo.tags = tags
     }
-    const customIdx = customTags.value.indexOf(oldName)
-    if (customIdx !== -1) {
-      customTags.value[customIdx] = normalizedNewName
-    }
-  }
-
-  function setTagColor(tagName: string, color: string): void {
-    tagColorOverrides.value.set(normalizePhotoTagValue(petConfig.config.value, tagName), color)
   }
 
   function toggleTag(tag: string): void {
@@ -451,7 +492,6 @@ export const usePhotosStore = defineStore('photos', () => {
     searchQuery,
     filterSource,
     filterTags,
-    customTags,
     allTags,
     tagsWithInfo,
     filteredPhotos,
@@ -472,15 +512,12 @@ export const usePhotosStore = defineStore('photos', () => {
     getTagColorFromStore,
     getTagDisplayName,
     addPhoto,
+    uploadPhoto,
     syncFromRecord,
     deletePhoto,
     toggleFavorite,
     addTagToPhoto,
     removeTagFromPhoto,
-    addCustomTag,
-    removeCustomTag,
-    renameTag,
-    setTagColor,
     toggleTag,
     clearTagFilter,
     loadMore,
@@ -491,5 +528,6 @@ export const usePhotosStore = defineStore('photos', () => {
     setFilterYear,
     setCurrentMonth,
     goToLatest,
+    fetchPhotos,
   }
 })

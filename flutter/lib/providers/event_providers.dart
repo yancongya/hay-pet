@@ -28,26 +28,23 @@ class EventState {
     final today = _dateOnly(DateTime.now());
     return checkinTasks
         .where((t) =>
-            t.nextDueDate != null && _dateOnly(DateTime.parse(t.nextDueDate!)).compareTo(today) <= 0)
+            t.nextDueDate != null &&
+            _dateOnly(DateTime.parse(t.nextDueDate!)).compareTo(today) <= 0)
         .toList()
-      ..sort((a, b) =>
-          (a.nextDueDate ?? '').compareTo(b.nextDueDate ?? ''));
+      ..sort((a, b) => (a.nextDueDate ?? '').compareTo(b.nextDueDate ?? ''));
   }
 
   List<EventRecord> get upcomingTasks {
     final today = _dateOnly(DateTime.now());
     final weekLater = today.add(const Duration(days: 7));
-    return checkinTasks
-        .where((t) {
-          if (t.nextDueDate == null) return false;
-          final due = DateTime.tryParse(t.nextDueDate!);
-          if (due == null) return false;
-          final dueDate = _dateOnly(due);
-          return dueDate.isAfter(today) && !dueDate.isAfter(weekLater);
-        })
-        .toList()
-      ..sort((a, b) =>
-          (a.nextDueDate ?? '').compareTo(b.nextDueDate ?? ''));
+    return checkinTasks.where((t) {
+      if (t.nextDueDate == null) return false;
+      final due = DateTime.tryParse(t.nextDueDate!);
+      if (due == null) return false;
+      final dueDate = _dateOnly(due);
+      return dueDate.isAfter(today) && !dueDate.isAfter(weekLater);
+    }).toList()
+      ..sort((a, b) => (a.nextDueDate ?? '').compareTo(b.nextDueDate ?? ''));
   }
 
   List<EventRecord> get sortedRecords =>
@@ -124,7 +121,8 @@ class EventNotifier extends StateNotifier<EventState> {
     final petId = _activePetId;
     if (petId == null) return;
     final record = await _repository.createEvent(petId, draft);
-    state = state.copyWith(records: [record, ...state.records]..sort(_sortDesc));
+    state =
+        state.copyWith(records: [record, ...state.records]..sort(_sortDesc));
   }
 
   Future<void> updateRecord(String id, EventDraft draft) async {
@@ -170,6 +168,7 @@ class EventNotifier extends StateNotifier<EventState> {
       eventCategory: 'checkin_record',
       parentTaskId: taskId,
       checkinDate: today,
+      tagIds: task.tagIds,
     );
     final checkinRecord = await _repository.createEvent(petId, checkinDraft);
 
@@ -181,6 +180,7 @@ class EventNotifier extends StateNotifier<EventState> {
       date: task.date,
       notes: task.notes,
       images: task.images,
+      tagIds: task.tagIds,
       eventCategory: task.eventCategory,
       recurrenceType: task.recurrenceType,
       recurrenceInterval: task.recurrenceInterval,
@@ -193,7 +193,8 @@ class EventNotifier extends StateNotifier<EventState> {
       lastCheckinDate: today,
       nextDueDate: nextDue,
     );
-    final updatedTask = await _repository.updateEvent(petId, taskId, updateDraft);
+    final updatedTask =
+        await _repository.updateEvent(petId, taskId, updateDraft);
 
     state = state.copyWith(
       records: [
@@ -250,7 +251,8 @@ class EventNotifier extends StateNotifier<EventState> {
       nextDueDate: today,
     );
     final record = await _repository.createEvent(petId, taskDraft);
-    state = state.copyWith(records: [record, ...state.records]..sort(_sortDesc));
+    state =
+        state.copyWith(records: [record, ...state.records]..sort(_sortDesc));
     return record;
   }
 }

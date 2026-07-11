@@ -10,6 +10,7 @@ class EventCreate(BaseModel):
     notes: Optional[str] = None
     images: Optional[List[str]] = None
     metadata: Optional[dict[str, Any]] = None
+    tag_ids: List[str] = Field(default_factory=list)
     event_category: str = "normal"
     recurrence_type: str = "none"
     recurrence_interval: int = 1
@@ -24,6 +25,7 @@ class EventUpdate(BaseModel):
     notes: Optional[str] = None
     images: Optional[List[str]] = None
     metadata: Optional[dict[str, Any]] = None
+    tag_ids: Optional[List[str]] = None
     event_category: Optional[str] = None
     recurrence_type: Optional[str] = None
     recurrence_interval: Optional[int] = None
@@ -40,6 +42,7 @@ class EventResponse(BaseModel):
     notes: Optional[str]
     images: Optional[List[str]]
     metadata: Optional[dict[str, Any]] = Field(default=None, validation_alias="metadata_json")
+    tag_ids: List[str] = Field(default_factory=list)
     event_category: str
     recurrence_type: str
     recurrence_interval: int

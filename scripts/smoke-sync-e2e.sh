@@ -85,16 +85,19 @@ EOF
 fi
 
 run_step "Server sync contract tests" \
-  bash -lc "cd server && '$SERVER_PYTHON' -m pytest tests/test_sync_contract.py tests/test_sync_e2e_contract.py"
+  bash -lc "cd server && '$SERVER_PYTHON' -m pytest tests/test_sync_contract.py tests/test_sync_e2e_contract.py tests/test_user_tags_contract.py tests/test_event_tag_ids_contract.py"
 
 run_step "Flutter sync and AI tests" \
-  bash -lc "cd flutter && flutter test test/sync_engine_test.dart test/sync_realtime_service_test.dart test/ai_chat_provider_test.dart test/pet_config_repository_test.dart test/media_resolver_test.dart"
+  bash -lc "cd flutter && flutter test test/sync_engine_test.dart test/sync_realtime_service_test.dart test/ai_chat_provider_test.dart test/pet_config_repository_test.dart test/media_resolver_test.dart test/user_tag_sync_test.dart"
 
 run_step "Pet config real-account pull smoke" \
   bash scripts/smoke-pet-config-sync.sh
 
+run_step "User tags real-account cross-client smoke" \
+  bash scripts/smoke-user-tags-sync.sh
+
 run_step "Flutter sync analyze" \
-  bash -lc "cd flutter && flutter analyze lib/database/app_database.dart lib/repositories/drift_photo_repository.dart lib/repositories/photo_repository_provider.dart lib/repositories/photo_repository_provider_io.dart lib/repositories/syncing_photo_repository.dart lib/providers/photo_providers.dart lib/services/sync_pull_applier_io.dart lib/screens/settings/sync_backup_screen.dart lib/screens/settings/sync_detail_screen.dart lib/models/pet_config.dart lib/repositories/api_pet_config_repository.dart lib/providers/pet_config_provider.dart lib/utils/media_resolver.dart lib/screens/pet_profile/pet_profile_screen.dart test/sync_engine_test.dart test/sync_realtime_service_test.dart test/ai_chat_provider_test.dart test/pet_config_repository_test.dart test/media_resolver_test.dart test/pet_config_real_account_smoke_test.dart"
+  bash -lc "cd flutter && flutter analyze lib/database/app_database.dart lib/repositories/drift_photo_repository.dart lib/repositories/photo_repository_provider.dart lib/repositories/photo_repository_provider_io.dart lib/repositories/syncing_photo_repository.dart lib/providers/photo_providers.dart lib/services/sync_pull_applier_io.dart lib/screens/settings/sync_backup_screen.dart lib/screens/settings/sync_detail_screen.dart lib/models/pet_config.dart lib/repositories/api_pet_config_repository.dart lib/providers/pet_config_provider.dart lib/utils/media_resolver.dart lib/screens/pet_profile/pet_profile_screen.dart lib/models/user_tag.dart lib/repositories/user_tag_repository.dart lib/repositories/api_user_tag_repository.dart lib/repositories/drift_user_tag_repository.dart lib/repositories/syncing_user_tag_repository.dart lib/providers/user_tag_providers.dart test/sync_engine_test.dart test/sync_realtime_service_test.dart test/ai_chat_provider_test.dart test/pet_config_repository_test.dart test/media_resolver_test.dart test/pet_config_real_account_smoke_test.dart test/user_tag_sync_test.dart test/user_tag_real_account_smoke_test.dart"
 
 run_step "Whitespace check" git diff --check
 

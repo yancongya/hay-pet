@@ -6,11 +6,13 @@ import '../../models/event_record.dart';
 import '../../models/expense_record.dart';
 import '../../models/weight_record.dart';
 import '../../models/record_type.dart';
+import '../../models/user_tag.dart';
 import '../../providers/expense_providers.dart';
 import '../../providers/event_providers.dart';
 import '../../providers/weight_providers.dart';
 import '../../providers/pet_config_provider.dart';
 import '../../providers/record_form_provider.dart';
+import '../../providers/user_tag_providers.dart';
 import '../../theme/theme.dart';
 import '../../theme/tokens.dart';
 import '../../utils/taxonomy_resolver.dart';
@@ -50,6 +52,7 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
   String _reminderTime = '';
   WeightUnit _weightUnit = WeightUnit.gram;
   List<String> _images = [];
+  List<String> _eventTagIds = [];
   bool _saving = false;
   bool _autoOpenedEditor = false;
   bool _detailOpen = false;
@@ -126,6 +129,7 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
       _date = _normalizeDateTimeLocal(r.date);
       _notesCtrl.text = r.notes ?? r.description;
       _images = List.of(r.images);
+      _eventTagIds = List.of(r.tagIds);
     }
   }
 
@@ -223,6 +227,7 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
               recurrenceInterval: _recurrenceInterval,
               reminderTime: _isCheckinTask ? _reminderTime : null,
               images: _images,
+              tagIds: _eventTagIds,
             ));
       } else if (_activeType == RecordType.expense) {
         await ref.read(expenseStateProvider.notifier).addRecord(ExpenseDraft(
@@ -242,6 +247,7 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
               recurrenceInterval: _recurrenceInterval,
               reminderTime: _isCheckinTask ? _reminderTime : null,
               images: _images,
+              tagIds: _eventTagIds,
             ));
       }
       ref.read(recordFormProvider.notifier).closeForm();
@@ -414,6 +420,7 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
       notesCtrl: _notesCtrl,
       date: _date,
       images: _images,
+      eventTagIds: _eventTagIds,
       isCheckinTask: _isCheckinTask,
       recurrence: _recurrence,
       recurrenceInterval: _recurrenceInterval,
@@ -421,6 +428,7 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
       intervalCtrl: _intervalCtrl,
       onDateChanged: (value) => setState(() => _date = value),
       onImagesChanged: (value) => setState(() => _images = value),
+      onEventTagIdsChanged: (value) => setState(() => _eventTagIds = value),
       onTaskModeChanged: (value) => setState(() => _isCheckinTask = value),
       onRecurrenceChanged: (value) => setState(() => _recurrence = value),
       onIntervalChanged: (value) => setState(() => _recurrenceInterval = value),
@@ -681,7 +689,7 @@ class _EditingPlaceholder extends StatelessWidget {
   }
 }
 
-class _RecordDetailSheet extends StatelessWidget {
+class _RecordDetailSheet extends ConsumerWidget {
   const _RecordDetailSheet({
     required this.activeType,
     required this.editing,
@@ -692,6 +700,7 @@ class _RecordDetailSheet extends StatelessWidget {
     required this.notesCtrl,
     required this.date,
     required this.images,
+    required this.eventTagIds,
     required this.isCheckinTask,
     required this.recurrence,
     required this.recurrenceInterval,
@@ -699,6 +708,7 @@ class _RecordDetailSheet extends StatelessWidget {
     required this.intervalCtrl,
     required this.onDateChanged,
     required this.onImagesChanged,
+    required this.onEventTagIdsChanged,
     required this.onTaskModeChanged,
     required this.onRecurrenceChanged,
     required this.onIntervalChanged,
@@ -715,6 +725,7 @@ class _RecordDetailSheet extends StatelessWidget {
   final TextEditingController notesCtrl;
   final String date;
   final List<String> images;
+  final List<String> eventTagIds;
   final bool isCheckinTask;
   final String recurrence;
   final int recurrenceInterval;
@@ -722,6 +733,7 @@ class _RecordDetailSheet extends StatelessWidget {
   final TextEditingController intervalCtrl;
   final ValueChanged<String> onDateChanged;
   final ValueChanged<List<String>> onImagesChanged;
+  final ValueChanged<List<String>> onEventTagIdsChanged;
   final ValueChanged<bool> onTaskModeChanged;
   final ValueChanged<String> onRecurrenceChanged;
   final ValueChanged<int> onIntervalChanged;
@@ -729,7 +741,7 @@ class _RecordDetailSheet extends StatelessWidget {
   final Future<void> Function() onSubmit;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final maxHeight = MediaQuery.sizeOf(context).height * 0.86;
     return SafeArea(
@@ -785,6 +797,26 @@ class _RecordDetailSheet extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 10),
+                    if (activeType == RecordType.event) ...[
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final tag in ref.watch(
+                              userTagsByScopeProvider(UserTagScope.event)))
+                            FilterChip(
+                              label: Text(tag.name),
+                              selected: eventTagIds.contains(tag.id),
+                              onSelected: (selected) {
+                                final ids = [...eventTagIds];
+                                selected ? ids.add(tag.id) : ids.remove(tag.id);
+                                onEventTagIdsChanged(ids);
+                              },
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                    ],
                     _SheetMetaRow(
                       date: date,
                       images: images,

@@ -1,13 +1,18 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { BookOpen, Clock3, Headphones, Play, RotateCcw, Trash2 } from 'lucide-vue-next'
+import { BookOpen, Clock3, Headphones, Play, RotateCcw, Settings, Trash2 } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
 import MediaUpload from '@/components/library/MediaUpload.vue'
 import { useOnlineLessonsStore } from '@/stores/onlineLessons'
 import type { MediaItem } from '@/api/media'
+import TagSelector from '@/components/tags/TagSelector.vue'
+import TagChips from '@/components/tags/TagChips.vue'
+import TagManager from '@/components/tags/TagManager.vue'
+import { useUserTags } from '@/composables/useUserTags'
 
 const { t } = useI18n()
 const lessonsStore = useOnlineLessonsStore()
+const userTags = useUserTags('online_lesson')
 
 const activeAudio = ref<MediaItem | null>(null)
 const loopCount = ref(1)
@@ -15,12 +20,14 @@ const timerMinutes = ref(10)
 const playerRef = ref<HTMLAudioElement | null>(null)
 const playingStartedAt = ref<number | null>(null)
 const completedLoops = ref(0)
+const selectedTagIds = ref<string[]>([])
+const managerVisible = ref(false)
 
 const totalMinutes = computed(() => Math.round(lessonsStore.stats.totalSeconds / 60))
 const activeSrc = computed(() => activeAudio.value?.url || '')
 
 onMounted(() => {
-  void lessonsStore.fetchAll()
+  void Promise.all([lessonsStore.fetchAll(), userTags.load()])
 })
 
 function formatSize(bytes?: number): string {
@@ -41,7 +48,7 @@ function onUploadError(message: string) {
 }
 
 async function handleUpload(file: File) {
-  const item = await lessonsStore.uploadAudio(file)
+  const item = await lessonsStore.uploadAudio(file, selectedTagIds.value)
   if (item) activeAudio.value = item
 }
 
@@ -49,6 +56,12 @@ function selectAudio(item: MediaItem) {
   activeAudio.value = item
   completedLoops.value = 0
   playingStartedAt.value = null
+  selectedTagIds.value = Array.isArray(item.tags) ? [...item.tags] : []
+}
+
+async function saveAudioTags() {
+  if (!activeAudio.value) return
+  await lessonsStore.updateAudioTags(activeAudio.value.id, selectedTagIds.value)
 }
 
 async function startPlayback() {
@@ -135,6 +148,11 @@ async function commitPlayback(completed: boolean, stoppedReason: 'completed' | '
 
     <p v-if="lessonsStore.error" class="error-text">{{ lessonsStore.error }}</p>
 
+    <section class="tag-tools">
+      <div><strong>网课标签</strong><TagSelector v-model="selectedTagIds" :tags="userTags.tags.value" /></div>
+      <button type="button" class="icon-action" title="管理网课标签" @click="managerVisible = true"><Settings :size="18" /></button>
+    </section>
+
     <section v-if="activeAudio" class="player-card">
       <div class="player-title">
         <Headphones :size="22" />
@@ -144,6 +162,7 @@ async function commitPlayback(completed: boolean, stoppedReason: 'completed' | '
         </div>
       </div>
       <audio ref="playerRef" :src="activeSrc" controls @ended="handleEnded" />
+      <TagChips :tags="selectedTagIds.map(userTags.resolve)" />
       <div class="player-controls">
         <label>
           循环次数
@@ -157,6 +176,7 @@ async function commitPlayback(completed: boolean, stoppedReason: 'completed' | '
           <Play :size="18" />
           开始播放
         </button>
+        <button type="button" class="primary-action" @click="saveAudioTags">保存标签</button>
       </div>
     </section>
 
@@ -178,6 +198,7 @@ async function commitPlayback(completed: boolean, stoppedReason: 'completed' | '
             <div>
               <strong>{{ item.name }}</strong>
               <span>{{ formatSize(item.size_bytes) }} · {{ item.mime_type || 'audio' }}</span>
+              <TagChips :tags="(Array.isArray(item.tags) ? item.tags : []).map(userTags.resolve)" />
             </div>
             <button type="button" class="icon-action" @click.stop="lessonsStore.deleteAudio(item.id)">
               <Trash2 :size="17" />
@@ -208,6 +229,7 @@ async function commitPlayback(completed: boolean, stoppedReason: 'completed' | '
         </div>
       </div>
     </section>
+    <TagManager :visible="managerVisible" scope="online_lesson" :tags="userTags.allTags.value" title="管理网课标签" @update:visible="managerVisible = $event" @create="userTags.create" @update="userTags.update" @remove="userTags.remove" @reorder="userTags.store.reorder('online_lesson', $event)" />
   </main>
 </template>
 
@@ -274,6 +296,7 @@ async function commitPlayback(completed: boolean, stoppedReason: 'completed' | '
 .panel {
   padding: 18px;
 }
+.tag-tools{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px;border:2px solid var(--color-border);border-radius:8px;background:var(--color-bg-elevated)}.tag-tools>div{display:grid;gap:8px}
 
 .player-title,
 .audio-card {

@@ -11,6 +11,7 @@ export interface EventRecord {
   metadata?: Record<string, unknown> | string
   event_category?: string
   next_due_date?: string
+  tag_ids: string[]
   created_at: string
 }
 
@@ -32,6 +33,7 @@ export interface CreateEventRequest {
   metadata?: Record<string, unknown>
   event_category?: string
   next_due_date?: string
+  tag_ids?: string[]
 }
 
 export const eventsApi = {

@@ -14,7 +14,7 @@ vi.stubGlobal('window', {
   ...window,
   location: {
     ...window.location,
-    href: '/',
+    href: 'http://localhost/',
     assign: vi.fn(),
     replace: vi.fn(),
   },

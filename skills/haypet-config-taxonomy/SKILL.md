@@ -7,7 +7,12 @@ description: Hay!Pet 配置中心/分类标签治理技能。凡是修改 Web �
 
 ## 目标
 
-Hay!Pet 的分类、标签、图标、颜色、排序必须以 Web 配置中心为唯一管理入口。其他 Web 页面和 Flutter 客户端只读取配置，不再各自维护一份硬编码分类表。
+Hay!Pet 必须明确区分两类数据：
+
+- **系统 taxonomy**：宠物类型、记录分类、固定来源标签等产品预设，由 Web 配置中心统一管理，Flutter 只读。
+- **账号私有标签**：用户为相册、事件和网课创建的标签，由后端 `user_tags` 持久化，Web 与 Flutter 都可编辑并通过账号同步。
+
+两类数据共享图标、颜色、排序和 resolver 规范，但不能存进同一个配置版本，也不能互相覆盖。
 
 这个 skill 适用于：
 
@@ -19,25 +24,30 @@ Hay!Pet 的分类、标签、图标、颜色、排序必须以 Web 配置中心�
 
 ## 核心原则
 
-1. **Web 是管理后台**
+1. **Web 是系统 taxonomy 管理后台**
    - 配置新增、编辑、排序、启用/禁用、导入/导出都在 Web 设置页完成。
-   - Flutter 是只读客户端，只读取登录账号的后端配置并缓存。
+   - Flutter 是系统 taxonomy 的只读客户端，只读取登录账号的后端配置并缓存。
 
-2. **后端 `/api/v1/pet-config` 是唯一真实配置源**
+2. **用户标签是双端同步实体**
+   - Web 与 Flutter 都允许创建、改名、改色、排序和停用账号私有标签。
+   - 用户标签必须写入后端 `user_tags`，并进入 sync push/pull/realtime 变更流。
+   - 不要把用户标签写入 `pet_config.record_categories.photo_tags`。
+
+3. **后端 `/api/v1/pet-config` 是唯一真实系统配置源**
    - 先扩展后端默认配置和 schema，再改前端/Flutter。
    - 本地静态文件只能作为 fallback 或迁移参考。
 
-3. **分类/标签必须是结构化对象**
+4. **分类/标签必须是结构化对象**
    - 不要只存字符串数组。
    - 每个分类/标签至少要有 `id`、`label`、`icon`、`color`、`sort`、`enabled`。
    - 需要迁移旧值时使用 `aliases`，不要在 UI 里写 if/else 映射。
 
-4. **图标名称要跨端可解析**
+5. **图标名称要跨端可解析**
    - Web 使用 lucide 图标名。
    - Flutter 通过固定 resolver 映射同名图标。
    - 新增图标必须同时检查 Web 和 Flutter resolver。
 
-5. **硬编码只能 fallback**
+6. **硬编码只能 fallback**
    - `displayEventType()`、`displayExpenseCategory()`、`EVENT_TYPES`、`EXPENSE_CATEGORIES`、tag color map 等只能作为兜底。
    - 新功能和主路径必须从配置中心读取。
 
@@ -153,7 +163,7 @@ Hay!Pet 的分类、标签、图标、颜色、排序必须以 Web 配置中心�
 - UI 只读 resolver，不直接读原始 JSON 字段。
 - 旧硬编码函数保留 fallback，但主路径不得依赖它。
 
-### 5. Flutter 只读同步
+### 5. Flutter 系统 taxonomy 只读同步
 
 再改：
 
@@ -169,7 +179,18 @@ Hay!Pet 的分类、标签、图标、颜色、排序必须以 Web 配置中心�
 - 记录入口、洞察、报告、相册标签读取同一套配置。
 - Flutter 不提供编辑配置入口。
 
-### 6. 固定验证
+### 6. 账号私有标签双端同步
+
+先完成后端 `user_tags` 契约，再分别接入 Web 和 Flutter：
+
+- 标签字段至少包含 `id/user_id/scope/name/normalized_name/icon/color/sort/enabled/version/created_at/updated_at/deleted_at`。
+- `scope` 首批支持 `photo/event/online_lesson`。
+- REST CRUD 和 sync push 必须复用同一业务服务，在同一事务内写业务表并追加 `SyncChange(entity_type=user_tag)`。
+- 删除使用 tombstone/软删除，避免离线设备把标签复活。
+- Web 与 Flutter 记录引用保存稳定 tag id；历史 label 由 resolver 兼容，不在客户端启动时批量重写远端数据。
+- 固定 taxonomy 标签只读，账号私有标签可编辑；统一选择器需要合并展示并保留来源信息。
+
+### 7. 固定验证
 
 每批改动至少运行：
 
@@ -191,6 +212,8 @@ git diff --check
 
 - 不要先改 Flutter UI，再回头补 Web 配置。
 - 不要让 Flutter 编辑配置。
+- 不要把“Flutter 不编辑系统配置”误解为“Flutter 不能编辑账号私有标签”。
+- 不要把账号私有标签保存到 `/pet-config`。
 - 不要把新分类只写进 `mock/data` 或本地常量。
 - 不要用中文 label 作为数据库值；记录值必须是稳定 `id`。
 - 不要删除旧 id；需要迁移时用 `aliases` 或迁移脚本。

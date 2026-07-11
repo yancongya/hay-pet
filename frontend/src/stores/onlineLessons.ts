@@ -30,7 +30,7 @@ const DEMO_AUDIO: Record<string, MediaItem[]> = {
       type: 'audio',
       source: 'course',
       category: 'course_audio',
-      tags: ['网课'],
+      tags: [],
       mime_type: 'audio/mpeg',
       size_bytes: 2480000,
       duration_seconds: 96,
@@ -128,10 +128,11 @@ export const useOnlineLessonsStore = defineStore('onlineLessons', () => {
     loading.value = true
     error.value = null
     try {
-      const [media, events] = await Promise.all([
+      const [media, eventsResponse] = await Promise.all([
         mediaApi.list(petId),
         client.get(`/pets/${petId}/events`),
       ])
+      const events = eventsResponse as unknown as PlaybackEvent[]
       audioItems.value = [
         ...audioItems.value.filter(item => item.pet_id !== petId),
         ...media.filter(item => item.type === 'audio' && item.category === 'course_audio'),
@@ -147,7 +148,7 @@ export const useOnlineLessonsStore = defineStore('onlineLessons', () => {
     }
   }
 
-  async function uploadAudio(file: File): Promise<MediaItem | null> {
+  async function uploadAudio(file: File, tagIds: string[] = []): Promise<MediaItem | null> {
     const petId = petStore.activePetId
     if (!petId) return null
     loading.value = true
@@ -162,7 +163,7 @@ export const useOnlineLessonsStore = defineStore('onlineLessons', () => {
           type: 'audio',
           source: 'course',
           category: 'course_audio',
-          tags: ['网课'],
+          tags: tagIds,
           mime_type: file.type || 'audio/mpeg',
           size_bytes: file.size,
           storage_key: `demo/${file.name}`,
@@ -180,7 +181,7 @@ export const useOnlineLessonsStore = defineStore('onlineLessons', () => {
         type: 'audio',
         source: 'course',
         category: 'course_audio',
-        tags: ['网课', '事件记录'],
+        tags: tagIds,
         mime_type: uploaded.mime_type,
         size_bytes: uploaded.size_bytes,
         storage_key: uploaded.storage_key,
@@ -236,6 +237,13 @@ export const useOnlineLessonsStore = defineStore('onlineLessons', () => {
     audioItems.value = audioItems.value.filter(item => item.id !== id)
   }
 
+  async function updateAudioTags(id: string, tagIds: string[]): Promise<void> {
+    const item = audioItems.value.find(audio => audio.id === id)
+    if (!item) return
+    if (!isDemoMode()) await mediaApi.update(item.pet_id, id, { tags: tagIds })
+    item.tags = tagIds
+  }
+
   return {
     loading,
     error,
@@ -246,5 +254,6 @@ export const useOnlineLessonsStore = defineStore('onlineLessons', () => {
     uploadAudio,
     recordPlayback,
     deleteAudio,
+    updateAudioTags,
   }
 })

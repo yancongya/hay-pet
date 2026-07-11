@@ -13,6 +13,7 @@ SQLITE_OPTIONAL_COLUMNS: dict[str, list[tuple[str, str]]] = {
     ],
     "event_records": [
         ("metadata", "VARCHAR"),
+        ("tag_ids", "VARCHAR"),
     ],
 }
 

@@ -9,6 +9,7 @@ class EventRecord {
   final String? notes;
   final List<String> images;
   final Map<String, dynamic> metadata;
+  final List<String> tagIds;
   final String eventCategory;
   final String recurrenceType;
   final int recurrenceInterval;
@@ -32,6 +33,7 @@ class EventRecord {
     this.notes,
     this.images = const [],
     this.metadata = const {},
+    this.tagIds = const [],
     this.eventCategory = 'normal',
     this.recurrenceType = 'none',
     this.recurrenceInterval = 1,
@@ -61,6 +63,7 @@ class EventRecord {
     String? notes,
     List<String>? images,
     Map<String, dynamic>? metadata,
+    List<String>? tagIds,
     String? eventCategory,
     String? recurrenceType,
     int? recurrenceInterval,
@@ -84,6 +87,7 @@ class EventRecord {
       notes: notes ?? this.notes,
       images: images ?? this.images,
       metadata: metadata ?? this.metadata,
+      tagIds: tagIds ?? this.tagIds,
       eventCategory: eventCategory ?? this.eventCategory,
       recurrenceType: recurrenceType ?? this.recurrenceType,
       recurrenceInterval: recurrenceInterval ?? this.recurrenceInterval,
@@ -115,6 +119,7 @@ class EventRecord {
           ? rawImages.map((image) => image.toString()).toList()
           : const [],
       metadata: _parseMetadata(json['metadata']),
+      tagIds: _parseStringList(json['tag_ids']),
       eventCategory: json['event_category'] as String? ?? 'normal',
       recurrenceType: json['recurrence_type'] as String? ?? 'none',
       recurrenceInterval: json['recurrence_interval'] as int? ?? 1,
@@ -140,6 +145,7 @@ class EventDraft {
   final String? notes;
   final List<String> images;
   final Map<String, dynamic> metadata;
+  final List<String> tagIds;
   final String eventCategory;
   final String recurrenceType;
   final int recurrenceInterval;
@@ -159,6 +165,7 @@ class EventDraft {
     this.notes,
     this.images = const [],
     this.metadata = const {},
+    this.tagIds = const [],
     this.eventCategory = 'normal',
     this.recurrenceType = 'none',
     this.recurrenceInterval = 1,
@@ -183,6 +190,7 @@ class EventDraft {
       'notes': notes,
       'images': images,
       'metadata': metadata,
+      'tag_ids': tagIds,
       'event_category': eventCategory,
       'recurrence_type': recurrenceType,
       'recurrence_interval': recurrenceInterval,
@@ -197,6 +205,9 @@ class EventDraft {
     };
   }
 }
+
+List<String> _parseStringList(dynamic value) =>
+    value is List ? value.map((item) => item.toString()).toList() : const [];
 
 Map<String, dynamic> _parseMetadata(dynamic value) {
   if (value is Map<String, dynamic>) return value;

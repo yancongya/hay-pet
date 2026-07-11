@@ -1735,6 +1735,12 @@ class $EventRowsTable extends EventRows
   late final GeneratedColumn<String> metadataJson = GeneratedColumn<String>(
       'metadata_json', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _tagIdsJsonMeta =
+      const VerificationMeta('tagIdsJson');
+  @override
+  late final GeneratedColumn<String> tagIdsJson = GeneratedColumn<String>(
+      'tag_ids_json', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _eventCategoryMeta =
       const VerificationMeta('eventCategory');
   @override
@@ -1834,6 +1840,7 @@ class $EventRowsTable extends EventRows
         notes,
         imagesJson,
         metadataJson,
+        tagIdsJson,
         eventCategory,
         recurrenceType,
         recurrenceInterval,
@@ -1906,6 +1913,12 @@ class $EventRowsTable extends EventRows
           _metadataJsonMeta,
           metadataJson.isAcceptableOrUnknown(
               data['metadata_json']!, _metadataJsonMeta));
+    }
+    if (data.containsKey('tag_ids_json')) {
+      context.handle(
+          _tagIdsJsonMeta,
+          tagIdsJson.isAcceptableOrUnknown(
+              data['tag_ids_json']!, _tagIdsJsonMeta));
     }
     if (data.containsKey('event_category')) {
       context.handle(
@@ -2008,6 +2021,8 @@ class $EventRowsTable extends EventRows
           .read(DriftSqlType.string, data['${effectivePrefix}images_json']),
       metadataJson: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}metadata_json']),
+      tagIdsJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}tag_ids_json']),
       eventCategory: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}event_category'])!,
       recurrenceType: attachedDatabase.typeMapping.read(
@@ -2052,6 +2067,7 @@ class EventRow extends DataClass implements Insertable<EventRow> {
   final String? notes;
   final String? imagesJson;
   final String? metadataJson;
+  final String? tagIdsJson;
   final String eventCategory;
   final String recurrenceType;
   final int recurrenceInterval;
@@ -2074,6 +2090,7 @@ class EventRow extends DataClass implements Insertable<EventRow> {
       this.notes,
       this.imagesJson,
       this.metadataJson,
+      this.tagIdsJson,
       required this.eventCategory,
       required this.recurrenceType,
       required this.recurrenceInterval,
@@ -2103,6 +2120,9 @@ class EventRow extends DataClass implements Insertable<EventRow> {
     }
     if (!nullToAbsent || metadataJson != null) {
       map['metadata_json'] = Variable<String>(metadataJson);
+    }
+    if (!nullToAbsent || tagIdsJson != null) {
+      map['tag_ids_json'] = Variable<String>(tagIdsJson);
     }
     map['event_category'] = Variable<String>(eventCategory);
     map['recurrence_type'] = Variable<String>(recurrenceType);
@@ -2145,6 +2165,9 @@ class EventRow extends DataClass implements Insertable<EventRow> {
       metadataJson: metadataJson == null && nullToAbsent
           ? const Value.absent()
           : Value(metadataJson),
+      tagIdsJson: tagIdsJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(tagIdsJson),
       eventCategory: Value(eventCategory),
       recurrenceType: Value(recurrenceType),
       recurrenceInterval: Value(recurrenceInterval),
@@ -2183,6 +2206,7 @@ class EventRow extends DataClass implements Insertable<EventRow> {
       notes: serializer.fromJson<String?>(json['notes']),
       imagesJson: serializer.fromJson<String?>(json['imagesJson']),
       metadataJson: serializer.fromJson<String?>(json['metadataJson']),
+      tagIdsJson: serializer.fromJson<String?>(json['tagIdsJson']),
       eventCategory: serializer.fromJson<String>(json['eventCategory']),
       recurrenceType: serializer.fromJson<String>(json['recurrenceType']),
       recurrenceInterval: serializer.fromJson<int>(json['recurrenceInterval']),
@@ -2210,6 +2234,7 @@ class EventRow extends DataClass implements Insertable<EventRow> {
       'notes': serializer.toJson<String?>(notes),
       'imagesJson': serializer.toJson<String?>(imagesJson),
       'metadataJson': serializer.toJson<String?>(metadataJson),
+      'tagIdsJson': serializer.toJson<String?>(tagIdsJson),
       'eventCategory': serializer.toJson<String>(eventCategory),
       'recurrenceType': serializer.toJson<String>(recurrenceType),
       'recurrenceInterval': serializer.toJson<int>(recurrenceInterval),
@@ -2235,6 +2260,7 @@ class EventRow extends DataClass implements Insertable<EventRow> {
           Value<String?> notes = const Value.absent(),
           Value<String?> imagesJson = const Value.absent(),
           Value<String?> metadataJson = const Value.absent(),
+          Value<String?> tagIdsJson = const Value.absent(),
           String? eventCategory,
           String? recurrenceType,
           int? recurrenceInterval,
@@ -2258,6 +2284,7 @@ class EventRow extends DataClass implements Insertable<EventRow> {
         imagesJson: imagesJson.present ? imagesJson.value : this.imagesJson,
         metadataJson:
             metadataJson.present ? metadataJson.value : this.metadataJson,
+        tagIdsJson: tagIdsJson.present ? tagIdsJson.value : this.tagIdsJson,
         eventCategory: eventCategory ?? this.eventCategory,
         recurrenceType: recurrenceType ?? this.recurrenceType,
         recurrenceInterval: recurrenceInterval ?? this.recurrenceInterval,
@@ -2291,6 +2318,8 @@ class EventRow extends DataClass implements Insertable<EventRow> {
       metadataJson: data.metadataJson.present
           ? data.metadataJson.value
           : this.metadataJson,
+      tagIdsJson:
+          data.tagIdsJson.present ? data.tagIdsJson.value : this.tagIdsJson,
       eventCategory: data.eventCategory.present
           ? data.eventCategory.value
           : this.eventCategory,
@@ -2335,6 +2364,7 @@ class EventRow extends DataClass implements Insertable<EventRow> {
           ..write('notes: $notes, ')
           ..write('imagesJson: $imagesJson, ')
           ..write('metadataJson: $metadataJson, ')
+          ..write('tagIdsJson: $tagIdsJson, ')
           ..write('eventCategory: $eventCategory, ')
           ..write('recurrenceType: $recurrenceType, ')
           ..write('recurrenceInterval: $recurrenceInterval, ')
@@ -2362,6 +2392,7 @@ class EventRow extends DataClass implements Insertable<EventRow> {
         notes,
         imagesJson,
         metadataJson,
+        tagIdsJson,
         eventCategory,
         recurrenceType,
         recurrenceInterval,
@@ -2388,6 +2419,7 @@ class EventRow extends DataClass implements Insertable<EventRow> {
           other.notes == this.notes &&
           other.imagesJson == this.imagesJson &&
           other.metadataJson == this.metadataJson &&
+          other.tagIdsJson == this.tagIdsJson &&
           other.eventCategory == this.eventCategory &&
           other.recurrenceType == this.recurrenceType &&
           other.recurrenceInterval == this.recurrenceInterval &&
@@ -2412,6 +2444,7 @@ class EventRowsCompanion extends UpdateCompanion<EventRow> {
   final Value<String?> notes;
   final Value<String?> imagesJson;
   final Value<String?> metadataJson;
+  final Value<String?> tagIdsJson;
   final Value<String> eventCategory;
   final Value<String> recurrenceType;
   final Value<int> recurrenceInterval;
@@ -2435,6 +2468,7 @@ class EventRowsCompanion extends UpdateCompanion<EventRow> {
     this.notes = const Value.absent(),
     this.imagesJson = const Value.absent(),
     this.metadataJson = const Value.absent(),
+    this.tagIdsJson = const Value.absent(),
     this.eventCategory = const Value.absent(),
     this.recurrenceType = const Value.absent(),
     this.recurrenceInterval = const Value.absent(),
@@ -2459,6 +2493,7 @@ class EventRowsCompanion extends UpdateCompanion<EventRow> {
     this.notes = const Value.absent(),
     this.imagesJson = const Value.absent(),
     this.metadataJson = const Value.absent(),
+    this.tagIdsJson = const Value.absent(),
     this.eventCategory = const Value.absent(),
     this.recurrenceType = const Value.absent(),
     this.recurrenceInterval = const Value.absent(),
@@ -2489,6 +2524,7 @@ class EventRowsCompanion extends UpdateCompanion<EventRow> {
     Expression<String>? notes,
     Expression<String>? imagesJson,
     Expression<String>? metadataJson,
+    Expression<String>? tagIdsJson,
     Expression<String>? eventCategory,
     Expression<String>? recurrenceType,
     Expression<int>? recurrenceInterval,
@@ -2513,6 +2549,7 @@ class EventRowsCompanion extends UpdateCompanion<EventRow> {
       if (notes != null) 'notes': notes,
       if (imagesJson != null) 'images_json': imagesJson,
       if (metadataJson != null) 'metadata_json': metadataJson,
+      if (tagIdsJson != null) 'tag_ids_json': tagIdsJson,
       if (eventCategory != null) 'event_category': eventCategory,
       if (recurrenceType != null) 'recurrence_type': recurrenceType,
       if (recurrenceInterval != null) 'recurrence_interval': recurrenceInterval,
@@ -2539,6 +2576,7 @@ class EventRowsCompanion extends UpdateCompanion<EventRow> {
       Value<String?>? notes,
       Value<String?>? imagesJson,
       Value<String?>? metadataJson,
+      Value<String?>? tagIdsJson,
       Value<String>? eventCategory,
       Value<String>? recurrenceType,
       Value<int>? recurrenceInterval,
@@ -2562,6 +2600,7 @@ class EventRowsCompanion extends UpdateCompanion<EventRow> {
       notes: notes ?? this.notes,
       imagesJson: imagesJson ?? this.imagesJson,
       metadataJson: metadataJson ?? this.metadataJson,
+      tagIdsJson: tagIdsJson ?? this.tagIdsJson,
       eventCategory: eventCategory ?? this.eventCategory,
       recurrenceType: recurrenceType ?? this.recurrenceType,
       recurrenceInterval: recurrenceInterval ?? this.recurrenceInterval,
@@ -2605,6 +2644,9 @@ class EventRowsCompanion extends UpdateCompanion<EventRow> {
     }
     if (metadataJson.present) {
       map['metadata_json'] = Variable<String>(metadataJson.value);
+    }
+    if (tagIdsJson.present) {
+      map['tag_ids_json'] = Variable<String>(tagIdsJson.value);
     }
     if (eventCategory.present) {
       map['event_category'] = Variable<String>(eventCategory.value);
@@ -2662,6 +2704,7 @@ class EventRowsCompanion extends UpdateCompanion<EventRow> {
           ..write('notes: $notes, ')
           ..write('imagesJson: $imagesJson, ')
           ..write('metadataJson: $metadataJson, ')
+          ..write('tagIdsJson: $tagIdsJson, ')
           ..write('eventCategory: $eventCategory, ')
           ..write('recurrenceType: $recurrenceType, ')
           ..write('recurrenceInterval: $recurrenceInterval, ')
@@ -3531,6 +3574,622 @@ class PhotoRowsCompanion extends UpdateCompanion<PhotoRow> {
   }
 }
 
+class $UserTagRowsTable extends UserTagRows
+    with TableInfo<$UserTagRowsTable, UserTagRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $UserTagRowsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
+  @override
+  late final GeneratedColumn<String> userId = GeneratedColumn<String>(
+      'user_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _scopeMeta = const VerificationMeta('scope');
+  @override
+  late final GeneratedColumn<String> scope = GeneratedColumn<String>(
+      'scope', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+      'name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _normalizedNameMeta =
+      const VerificationMeta('normalizedName');
+  @override
+  late final GeneratedColumn<String> normalizedName = GeneratedColumn<String>(
+      'normalized_name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _iconMeta = const VerificationMeta('icon');
+  @override
+  late final GeneratedColumn<String> icon = GeneratedColumn<String>(
+      'icon', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _colorMeta = const VerificationMeta('color');
+  @override
+  late final GeneratedColumn<String> color = GeneratedColumn<String>(
+      'color', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _sortMeta = const VerificationMeta('sort');
+  @override
+  late final GeneratedColumn<int> sort = GeneratedColumn<int>(
+      'sort', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _enabledMeta =
+      const VerificationMeta('enabled');
+  @override
+  late final GeneratedColumn<bool> enabled = GeneratedColumn<bool>(
+      'enabled', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("enabled" IN (0, 1))'),
+      defaultValue: const Constant(true));
+  static const VerificationMeta _versionMeta =
+      const VerificationMeta('version');
+  @override
+  late final GeneratedColumn<int> version = GeneratedColumn<int>(
+      'version', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(1));
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+      'created_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _updatedAtMeta =
+      const VerificationMeta('updatedAt');
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+      'updated_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _deletedAtMeta =
+      const VerificationMeta('deletedAt');
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+      'deleted_at', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        userId,
+        scope,
+        name,
+        normalizedName,
+        icon,
+        color,
+        sort,
+        enabled,
+        version,
+        createdAt,
+        updatedAt,
+        deletedAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'user_tag_rows';
+  @override
+  VerificationContext validateIntegrity(Insertable<UserTagRow> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('user_id')) {
+      context.handle(_userIdMeta,
+          userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta));
+    } else if (isInserting) {
+      context.missing(_userIdMeta);
+    }
+    if (data.containsKey('scope')) {
+      context.handle(
+          _scopeMeta, scope.isAcceptableOrUnknown(data['scope']!, _scopeMeta));
+    } else if (isInserting) {
+      context.missing(_scopeMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+          _nameMeta, name.isAcceptableOrUnknown(data['name']!, _nameMeta));
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('normalized_name')) {
+      context.handle(
+          _normalizedNameMeta,
+          normalizedName.isAcceptableOrUnknown(
+              data['normalized_name']!, _normalizedNameMeta));
+    } else if (isInserting) {
+      context.missing(_normalizedNameMeta);
+    }
+    if (data.containsKey('icon')) {
+      context.handle(
+          _iconMeta, icon.isAcceptableOrUnknown(data['icon']!, _iconMeta));
+    }
+    if (data.containsKey('color')) {
+      context.handle(
+          _colorMeta, color.isAcceptableOrUnknown(data['color']!, _colorMeta));
+    }
+    if (data.containsKey('sort')) {
+      context.handle(
+          _sortMeta, sort.isAcceptableOrUnknown(data['sort']!, _sortMeta));
+    }
+    if (data.containsKey('enabled')) {
+      context.handle(_enabledMeta,
+          enabled.isAcceptableOrUnknown(data['enabled']!, _enabledMeta));
+    }
+    if (data.containsKey('version')) {
+      context.handle(_versionMeta,
+          version.isAcceptableOrUnknown(data['version']!, _versionMeta));
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(_updatedAtMeta,
+          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(_deletedAtMeta,
+          deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  UserTagRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return UserTagRow(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      userId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}user_id'])!,
+      scope: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}scope'])!,
+      name: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}name'])!,
+      normalizedName: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}normalized_name'])!,
+      icon: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}icon']),
+      color: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}color']),
+      sort: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}sort'])!,
+      enabled: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}enabled'])!,
+      version: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}version'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+      updatedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
+      deletedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}deleted_at']),
+    );
+  }
+
+  @override
+  $UserTagRowsTable createAlias(String alias) {
+    return $UserTagRowsTable(attachedDatabase, alias);
+  }
+}
+
+class UserTagRow extends DataClass implements Insertable<UserTagRow> {
+  final String id;
+  final String userId;
+  final String scope;
+  final String name;
+  final String normalizedName;
+  final String? icon;
+  final String? color;
+  final int sort;
+  final bool enabled;
+  final int version;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  const UserTagRow(
+      {required this.id,
+      required this.userId,
+      required this.scope,
+      required this.name,
+      required this.normalizedName,
+      this.icon,
+      this.color,
+      required this.sort,
+      required this.enabled,
+      required this.version,
+      required this.createdAt,
+      required this.updatedAt,
+      this.deletedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['user_id'] = Variable<String>(userId);
+    map['scope'] = Variable<String>(scope);
+    map['name'] = Variable<String>(name);
+    map['normalized_name'] = Variable<String>(normalizedName);
+    if (!nullToAbsent || icon != null) {
+      map['icon'] = Variable<String>(icon);
+    }
+    if (!nullToAbsent || color != null) {
+      map['color'] = Variable<String>(color);
+    }
+    map['sort'] = Variable<int>(sort);
+    map['enabled'] = Variable<bool>(enabled);
+    map['version'] = Variable<int>(version);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    return map;
+  }
+
+  UserTagRowsCompanion toCompanion(bool nullToAbsent) {
+    return UserTagRowsCompanion(
+      id: Value(id),
+      userId: Value(userId),
+      scope: Value(scope),
+      name: Value(name),
+      normalizedName: Value(normalizedName),
+      icon: icon == null && nullToAbsent ? const Value.absent() : Value(icon),
+      color:
+          color == null && nullToAbsent ? const Value.absent() : Value(color),
+      sort: Value(sort),
+      enabled: Value(enabled),
+      version: Value(version),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+    );
+  }
+
+  factory UserTagRow.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return UserTagRow(
+      id: serializer.fromJson<String>(json['id']),
+      userId: serializer.fromJson<String>(json['userId']),
+      scope: serializer.fromJson<String>(json['scope']),
+      name: serializer.fromJson<String>(json['name']),
+      normalizedName: serializer.fromJson<String>(json['normalizedName']),
+      icon: serializer.fromJson<String?>(json['icon']),
+      color: serializer.fromJson<String?>(json['color']),
+      sort: serializer.fromJson<int>(json['sort']),
+      enabled: serializer.fromJson<bool>(json['enabled']),
+      version: serializer.fromJson<int>(json['version']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'userId': serializer.toJson<String>(userId),
+      'scope': serializer.toJson<String>(scope),
+      'name': serializer.toJson<String>(name),
+      'normalizedName': serializer.toJson<String>(normalizedName),
+      'icon': serializer.toJson<String?>(icon),
+      'color': serializer.toJson<String?>(color),
+      'sort': serializer.toJson<int>(sort),
+      'enabled': serializer.toJson<bool>(enabled),
+      'version': serializer.toJson<int>(version),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+    };
+  }
+
+  UserTagRow copyWith(
+          {String? id,
+          String? userId,
+          String? scope,
+          String? name,
+          String? normalizedName,
+          Value<String?> icon = const Value.absent(),
+          Value<String?> color = const Value.absent(),
+          int? sort,
+          bool? enabled,
+          int? version,
+          DateTime? createdAt,
+          DateTime? updatedAt,
+          Value<DateTime?> deletedAt = const Value.absent()}) =>
+      UserTagRow(
+        id: id ?? this.id,
+        userId: userId ?? this.userId,
+        scope: scope ?? this.scope,
+        name: name ?? this.name,
+        normalizedName: normalizedName ?? this.normalizedName,
+        icon: icon.present ? icon.value : this.icon,
+        color: color.present ? color.value : this.color,
+        sort: sort ?? this.sort,
+        enabled: enabled ?? this.enabled,
+        version: version ?? this.version,
+        createdAt: createdAt ?? this.createdAt,
+        updatedAt: updatedAt ?? this.updatedAt,
+        deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+      );
+  UserTagRow copyWithCompanion(UserTagRowsCompanion data) {
+    return UserTagRow(
+      id: data.id.present ? data.id.value : this.id,
+      userId: data.userId.present ? data.userId.value : this.userId,
+      scope: data.scope.present ? data.scope.value : this.scope,
+      name: data.name.present ? data.name.value : this.name,
+      normalizedName: data.normalizedName.present
+          ? data.normalizedName.value
+          : this.normalizedName,
+      icon: data.icon.present ? data.icon.value : this.icon,
+      color: data.color.present ? data.color.value : this.color,
+      sort: data.sort.present ? data.sort.value : this.sort,
+      enabled: data.enabled.present ? data.enabled.value : this.enabled,
+      version: data.version.present ? data.version.value : this.version,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('UserTagRow(')
+          ..write('id: $id, ')
+          ..write('userId: $userId, ')
+          ..write('scope: $scope, ')
+          ..write('name: $name, ')
+          ..write('normalizedName: $normalizedName, ')
+          ..write('icon: $icon, ')
+          ..write('color: $color, ')
+          ..write('sort: $sort, ')
+          ..write('enabled: $enabled, ')
+          ..write('version: $version, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, userId, scope, name, normalizedName, icon,
+      color, sort, enabled, version, createdAt, updatedAt, deletedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is UserTagRow &&
+          other.id == this.id &&
+          other.userId == this.userId &&
+          other.scope == this.scope &&
+          other.name == this.name &&
+          other.normalizedName == this.normalizedName &&
+          other.icon == this.icon &&
+          other.color == this.color &&
+          other.sort == this.sort &&
+          other.enabled == this.enabled &&
+          other.version == this.version &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
+}
+
+class UserTagRowsCompanion extends UpdateCompanion<UserTagRow> {
+  final Value<String> id;
+  final Value<String> userId;
+  final Value<String> scope;
+  final Value<String> name;
+  final Value<String> normalizedName;
+  final Value<String?> icon;
+  final Value<String?> color;
+  final Value<int> sort;
+  final Value<bool> enabled;
+  final Value<int> version;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
+  final Value<int> rowid;
+  const UserTagRowsCompanion({
+    this.id = const Value.absent(),
+    this.userId = const Value.absent(),
+    this.scope = const Value.absent(),
+    this.name = const Value.absent(),
+    this.normalizedName = const Value.absent(),
+    this.icon = const Value.absent(),
+    this.color = const Value.absent(),
+    this.sort = const Value.absent(),
+    this.enabled = const Value.absent(),
+    this.version = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  UserTagRowsCompanion.insert({
+    required String id,
+    required String userId,
+    required String scope,
+    required String name,
+    required String normalizedName,
+    this.icon = const Value.absent(),
+    this.color = const Value.absent(),
+    this.sort = const Value.absent(),
+    this.enabled = const Value.absent(),
+    this.version = const Value.absent(),
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        userId = Value(userId),
+        scope = Value(scope),
+        name = Value(name),
+        normalizedName = Value(normalizedName),
+        createdAt = Value(createdAt),
+        updatedAt = Value(updatedAt);
+  static Insertable<UserTagRow> custom({
+    Expression<String>? id,
+    Expression<String>? userId,
+    Expression<String>? scope,
+    Expression<String>? name,
+    Expression<String>? normalizedName,
+    Expression<String>? icon,
+    Expression<String>? color,
+    Expression<int>? sort,
+    Expression<bool>? enabled,
+    Expression<int>? version,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (userId != null) 'user_id': userId,
+      if (scope != null) 'scope': scope,
+      if (name != null) 'name': name,
+      if (normalizedName != null) 'normalized_name': normalizedName,
+      if (icon != null) 'icon': icon,
+      if (color != null) 'color': color,
+      if (sort != null) 'sort': sort,
+      if (enabled != null) 'enabled': enabled,
+      if (version != null) 'version': version,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  UserTagRowsCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? userId,
+      Value<String>? scope,
+      Value<String>? name,
+      Value<String>? normalizedName,
+      Value<String?>? icon,
+      Value<String?>? color,
+      Value<int>? sort,
+      Value<bool>? enabled,
+      Value<int>? version,
+      Value<DateTime>? createdAt,
+      Value<DateTime>? updatedAt,
+      Value<DateTime?>? deletedAt,
+      Value<int>? rowid}) {
+    return UserTagRowsCompanion(
+      id: id ?? this.id,
+      userId: userId ?? this.userId,
+      scope: scope ?? this.scope,
+      name: name ?? this.name,
+      normalizedName: normalizedName ?? this.normalizedName,
+      icon: icon ?? this.icon,
+      color: color ?? this.color,
+      sort: sort ?? this.sort,
+      enabled: enabled ?? this.enabled,
+      version: version ?? this.version,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (userId.present) {
+      map['user_id'] = Variable<String>(userId.value);
+    }
+    if (scope.present) {
+      map['scope'] = Variable<String>(scope.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (normalizedName.present) {
+      map['normalized_name'] = Variable<String>(normalizedName.value);
+    }
+    if (icon.present) {
+      map['icon'] = Variable<String>(icon.value);
+    }
+    if (color.present) {
+      map['color'] = Variable<String>(color.value);
+    }
+    if (sort.present) {
+      map['sort'] = Variable<int>(sort.value);
+    }
+    if (enabled.present) {
+      map['enabled'] = Variable<bool>(enabled.value);
+    }
+    if (version.present) {
+      map['version'] = Variable<int>(version.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('UserTagRowsCompanion(')
+          ..write('id: $id, ')
+          ..write('userId: $userId, ')
+          ..write('scope: $scope, ')
+          ..write('name: $name, ')
+          ..write('normalizedName: $normalizedName, ')
+          ..write('icon: $icon, ')
+          ..write('color: $color, ')
+          ..write('sort: $sort, ')
+          ..write('enabled: $enabled, ')
+          ..write('version: $version, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -3539,12 +4198,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ExpenseRowsTable expenseRows = $ExpenseRowsTable(this);
   late final $EventRowsTable eventRows = $EventRowsTable(this);
   late final $PhotoRowsTable photoRows = $PhotoRowsTable(this);
+  late final $UserTagRowsTable userTagRows = $UserTagRowsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
   List<DatabaseSchemaEntity> get allSchemaEntities =>
-      [petRows, weightRows, expenseRows, eventRows, photoRows];
+      [petRows, weightRows, expenseRows, eventRows, photoRows, userTagRows];
 }
 
 typedef $$PetRowsTableCreateCompanionBuilder = PetRowsCompanion Function({
@@ -4339,6 +4999,7 @@ typedef $$EventRowsTableCreateCompanionBuilder = EventRowsCompanion Function({
   Value<String?> notes,
   Value<String?> imagesJson,
   Value<String?> metadataJson,
+  Value<String?> tagIdsJson,
   Value<String> eventCategory,
   Value<String> recurrenceType,
   Value<int> recurrenceInterval,
@@ -4363,6 +5024,7 @@ typedef $$EventRowsTableUpdateCompanionBuilder = EventRowsCompanion Function({
   Value<String?> notes,
   Value<String?> imagesJson,
   Value<String?> metadataJson,
+  Value<String?> tagIdsJson,
   Value<String> eventCategory,
   Value<String> recurrenceType,
   Value<int> recurrenceInterval,
@@ -4411,6 +5073,9 @@ class $$EventRowsTableFilterComposer
 
   ColumnFilters<String> get metadataJson => $composableBuilder(
       column: $table.metadataJson, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get tagIdsJson => $composableBuilder(
+      column: $table.tagIdsJson, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<String> get eventCategory => $composableBuilder(
       column: $table.eventCategory, builder: (column) => ColumnFilters(column));
@@ -4488,6 +5153,9 @@ class $$EventRowsTableOrderingComposer
   ColumnOrderings<String> get metadataJson => $composableBuilder(
       column: $table.metadataJson,
       builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get tagIdsJson => $composableBuilder(
+      column: $table.tagIdsJson, builder: (column) => ColumnOrderings(column));
 
   ColumnOrderings<String> get eventCategory => $composableBuilder(
       column: $table.eventCategory,
@@ -4569,6 +5237,9 @@ class $$EventRowsTableAnnotationComposer
   GeneratedColumn<String> get metadataJson => $composableBuilder(
       column: $table.metadataJson, builder: (column) => column);
 
+  GeneratedColumn<String> get tagIdsJson => $composableBuilder(
+      column: $table.tagIdsJson, builder: (column) => column);
+
   GeneratedColumn<String> get eventCategory => $composableBuilder(
       column: $table.eventCategory, builder: (column) => column);
 
@@ -4640,6 +5311,7 @@ class $$EventRowsTableTableManager extends RootTableManager<
             Value<String?> notes = const Value.absent(),
             Value<String?> imagesJson = const Value.absent(),
             Value<String?> metadataJson = const Value.absent(),
+            Value<String?> tagIdsJson = const Value.absent(),
             Value<String> eventCategory = const Value.absent(),
             Value<String> recurrenceType = const Value.absent(),
             Value<int> recurrenceInterval = const Value.absent(),
@@ -4664,6 +5336,7 @@ class $$EventRowsTableTableManager extends RootTableManager<
             notes: notes,
             imagesJson: imagesJson,
             metadataJson: metadataJson,
+            tagIdsJson: tagIdsJson,
             eventCategory: eventCategory,
             recurrenceType: recurrenceType,
             recurrenceInterval: recurrenceInterval,
@@ -4688,6 +5361,7 @@ class $$EventRowsTableTableManager extends RootTableManager<
             Value<String?> notes = const Value.absent(),
             Value<String?> imagesJson = const Value.absent(),
             Value<String?> metadataJson = const Value.absent(),
+            Value<String?> tagIdsJson = const Value.absent(),
             Value<String> eventCategory = const Value.absent(),
             Value<String> recurrenceType = const Value.absent(),
             Value<int> recurrenceInterval = const Value.absent(),
@@ -4712,6 +5386,7 @@ class $$EventRowsTableTableManager extends RootTableManager<
             notes: notes,
             imagesJson: imagesJson,
             metadataJson: metadataJson,
+            tagIdsJson: tagIdsJson,
             eventCategory: eventCategory,
             recurrenceType: recurrenceType,
             recurrenceInterval: recurrenceInterval,
@@ -5109,6 +5784,295 @@ typedef $$PhotoRowsTableProcessedTableManager = ProcessedTableManager<
     (PhotoRow, BaseReferences<_$AppDatabase, $PhotoRowsTable, PhotoRow>),
     PhotoRow,
     PrefetchHooks Function()>;
+typedef $$UserTagRowsTableCreateCompanionBuilder = UserTagRowsCompanion
+    Function({
+  required String id,
+  required String userId,
+  required String scope,
+  required String name,
+  required String normalizedName,
+  Value<String?> icon,
+  Value<String?> color,
+  Value<int> sort,
+  Value<bool> enabled,
+  Value<int> version,
+  required DateTime createdAt,
+  required DateTime updatedAt,
+  Value<DateTime?> deletedAt,
+  Value<int> rowid,
+});
+typedef $$UserTagRowsTableUpdateCompanionBuilder = UserTagRowsCompanion
+    Function({
+  Value<String> id,
+  Value<String> userId,
+  Value<String> scope,
+  Value<String> name,
+  Value<String> normalizedName,
+  Value<String?> icon,
+  Value<String?> color,
+  Value<int> sort,
+  Value<bool> enabled,
+  Value<int> version,
+  Value<DateTime> createdAt,
+  Value<DateTime> updatedAt,
+  Value<DateTime?> deletedAt,
+  Value<int> rowid,
+});
+
+class $$UserTagRowsTableFilterComposer
+    extends Composer<_$AppDatabase, $UserTagRowsTable> {
+  $$UserTagRowsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get userId => $composableBuilder(
+      column: $table.userId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get scope => $composableBuilder(
+      column: $table.scope, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get name => $composableBuilder(
+      column: $table.name, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get normalizedName => $composableBuilder(
+      column: $table.normalizedName,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get icon => $composableBuilder(
+      column: $table.icon, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get color => $composableBuilder(
+      column: $table.color, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get sort => $composableBuilder(
+      column: $table.sort, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get enabled => $composableBuilder(
+      column: $table.enabled, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get version => $composableBuilder(
+      column: $table.version, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+      column: $table.deletedAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$UserTagRowsTableOrderingComposer
+    extends Composer<_$AppDatabase, $UserTagRowsTable> {
+  $$UserTagRowsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get userId => $composableBuilder(
+      column: $table.userId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get scope => $composableBuilder(
+      column: $table.scope, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get name => $composableBuilder(
+      column: $table.name, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get normalizedName => $composableBuilder(
+      column: $table.normalizedName,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get icon => $composableBuilder(
+      column: $table.icon, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get color => $composableBuilder(
+      column: $table.color, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get sort => $composableBuilder(
+      column: $table.sort, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get enabled => $composableBuilder(
+      column: $table.enabled, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get version => $composableBuilder(
+      column: $table.version, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+      column: $table.deletedAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$UserTagRowsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $UserTagRowsTable> {
+  $$UserTagRowsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get userId =>
+      $composableBuilder(column: $table.userId, builder: (column) => column);
+
+  GeneratedColumn<String> get scope =>
+      $composableBuilder(column: $table.scope, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get normalizedName => $composableBuilder(
+      column: $table.normalizedName, builder: (column) => column);
+
+  GeneratedColumn<String> get icon =>
+      $composableBuilder(column: $table.icon, builder: (column) => column);
+
+  GeneratedColumn<String> get color =>
+      $composableBuilder(column: $table.color, builder: (column) => column);
+
+  GeneratedColumn<int> get sort =>
+      $composableBuilder(column: $table.sort, builder: (column) => column);
+
+  GeneratedColumn<bool> get enabled =>
+      $composableBuilder(column: $table.enabled, builder: (column) => column);
+
+  GeneratedColumn<int> get version =>
+      $composableBuilder(column: $table.version, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+}
+
+class $$UserTagRowsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $UserTagRowsTable,
+    UserTagRow,
+    $$UserTagRowsTableFilterComposer,
+    $$UserTagRowsTableOrderingComposer,
+    $$UserTagRowsTableAnnotationComposer,
+    $$UserTagRowsTableCreateCompanionBuilder,
+    $$UserTagRowsTableUpdateCompanionBuilder,
+    (UserTagRow, BaseReferences<_$AppDatabase, $UserTagRowsTable, UserTagRow>),
+    UserTagRow,
+    PrefetchHooks Function()> {
+  $$UserTagRowsTableTableManager(_$AppDatabase db, $UserTagRowsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$UserTagRowsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$UserTagRowsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$UserTagRowsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> userId = const Value.absent(),
+            Value<String> scope = const Value.absent(),
+            Value<String> name = const Value.absent(),
+            Value<String> normalizedName = const Value.absent(),
+            Value<String?> icon = const Value.absent(),
+            Value<String?> color = const Value.absent(),
+            Value<int> sort = const Value.absent(),
+            Value<bool> enabled = const Value.absent(),
+            Value<int> version = const Value.absent(),
+            Value<DateTime> createdAt = const Value.absent(),
+            Value<DateTime> updatedAt = const Value.absent(),
+            Value<DateTime?> deletedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              UserTagRowsCompanion(
+            id: id,
+            userId: userId,
+            scope: scope,
+            name: name,
+            normalizedName: normalizedName,
+            icon: icon,
+            color: color,
+            sort: sort,
+            enabled: enabled,
+            version: version,
+            createdAt: createdAt,
+            updatedAt: updatedAt,
+            deletedAt: deletedAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String userId,
+            required String scope,
+            required String name,
+            required String normalizedName,
+            Value<String?> icon = const Value.absent(),
+            Value<String?> color = const Value.absent(),
+            Value<int> sort = const Value.absent(),
+            Value<bool> enabled = const Value.absent(),
+            Value<int> version = const Value.absent(),
+            required DateTime createdAt,
+            required DateTime updatedAt,
+            Value<DateTime?> deletedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              UserTagRowsCompanion.insert(
+            id: id,
+            userId: userId,
+            scope: scope,
+            name: name,
+            normalizedName: normalizedName,
+            icon: icon,
+            color: color,
+            sort: sort,
+            enabled: enabled,
+            version: version,
+            createdAt: createdAt,
+            updatedAt: updatedAt,
+            deletedAt: deletedAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$UserTagRowsTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $UserTagRowsTable,
+    UserTagRow,
+    $$UserTagRowsTableFilterComposer,
+    $$UserTagRowsTableOrderingComposer,
+    $$UserTagRowsTableAnnotationComposer,
+    $$UserTagRowsTableCreateCompanionBuilder,
+    $$UserTagRowsTableUpdateCompanionBuilder,
+    (UserTagRow, BaseReferences<_$AppDatabase, $UserTagRowsTable, UserTagRow>),
+    UserTagRow,
+    PrefetchHooks Function()>;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -5123,4 +6087,6 @@ class $AppDatabaseManager {
       $$EventRowsTableTableManager(_db, _db.eventRows);
   $$PhotoRowsTableTableManager get photoRows =>
       $$PhotoRowsTableTableManager(_db, _db.photoRows);
+  $$UserTagRowsTableTableManager get userTagRows =>
+      $$UserTagRowsTableTableManager(_db, _db.userTagRows);
 }

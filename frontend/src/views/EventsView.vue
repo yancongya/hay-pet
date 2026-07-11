@@ -2,9 +2,13 @@
 import { useEventsStore } from '@/stores/events'
 import { usePetStore } from '@/stores/pet'
 import { PlusOutlined, DeleteOutlined } from '@ant-design/icons-vue'
+import TagChips from '@/components/tags/TagChips.vue'
+import { useUserTags } from '@/composables/useUserTags'
 
 const eventsStore = useEventsStore()
 const petStore = usePetStore()
+const userTags = useUserTags('event')
+void userTags.load()
 </script>
 
 <template>
@@ -34,6 +38,9 @@ const petStore = usePetStore()
               {{ eventsStore.getTypeLabel(record.record_type) }}
             </a-tag>
           </template>
+        </a-table-column>
+        <a-table-column title="标签" key="tags">
+          <template #default="{ record }"><TagChips :tags="(record.tag_ids || []).map(userTags.resolve)" /></template>
         </a-table-column>
         <a-table-column title="描述" dataIndex="description" key="description" />
         <a-table-column title="下次到期" dataIndex="next_due_date" key="next_due_date" />

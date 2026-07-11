@@ -309,6 +309,59 @@ Flutter 首批完成：
 - 历史照片里已经持久化的中文来源 tag 暂时做运行时兼容解析，尚未做数据库/后端层批量迁移；如需要清洗数据，可单独做迁移脚本。
 - `scripts/smoke-pet-config-sync.sh` 已覆盖 Web/后端保存配置版本递增与 Flutter 真实账号拉取；后续还可补浏览器级 UI journey，检查 Web 配置中心改名后 Flutter Web 页面视觉同步。
 
+#### 20.13.1 账号私有标签双端同步
+
+新决策：系统 taxonomy 继续由 Web 配置中心统一管理、Flutter 只读；相册、事件和网课的账号私有标签从 `pet-config` 拆出，成为 Web 与 Flutter 都可编辑的真实账号同步实体。
+
+目标闭环：
+
+- 新增账号级 `user_tags`，首批 scope 为 `photo/event/online_lesson`。
+- 相册和网课媒体继续复用 `photos.tags`，新写入值改为稳定 tag id；事件新增 tag ids，但不替代 `record_type`。
+- REST 标签 CRUD 与 sync push 复用同一后端事务服务，同时更新业务表和 `SyncChange(entity_type=user_tag)`。
+- Flutter Drift 新增标签表、离线 pending change、pull apply 与 tombstone；Web 使用账号标签 store/API。
+- 双端复用结构化标签管理器、选择器和 chips，固定 taxonomy 只读，账号标签可编辑。
+- 兼容旧中文 label，按 resolver 惰性迁移，不在客户端启动时批量改写远端记录。
+- 使用同一真实账号自动验证 Web -> Flutter、Flutter -> Web、离线重连、删除防复活和账号隔离。
+
+实施波次：
+
+1. 冻结后端实体、权限、同步投影与兼容契约。
+2. 后端完成后，并行接入 Web 与 Flutter，写入范围保持分离。
+3. 主线程完成两端组件集成、真实账号 journey 和回归验证。
+
+当前审计发现：现有 `/sync/push` 只追加 change log，不会投影写入业务表；REST 写入也不会自动追加 sync change。该缺口必须先在 `user_tag` 路径通过统一事务服务解决，不能把仅能 pull 日志视为跨端同步完成。
+
+完成状态（2026-07-12）：
+
+- ✅ 后端新增账号级 `user_tags` 模型、REST CRUD、scope/重名校验、账号隔离、版本与 tombstone。
+- ✅ 标签 REST 写入会在同一业务流程追加 `SyncChange(entity_type=user_tag)` 并广播 WebSocket；`sync/push` 的 `user_tag` 分支会真正投影写入业务表。
+- ✅ 事件模型/API 新增 `tag_ids`，保留 `record_type` 系统 taxonomy 语义。
+- ✅ Web 新增 `userTags` API/store/composable/resolver 和通用 `TagManager/TagSelector/TagChips`；相册、事件、网课均已接入结构化账号标签。
+- ✅ Web 相册真实账号路径使用媒体 upload/create/update API；旧内存 `customTags` 主路径已移除。
+- ✅ Flutter Drift schema v6 新增 `UserTagRows` 和事件 tag IDs；API/Drift/syncing repository、Riverpod provider、pending queue 与 pull tombstone 已接入。
+- ✅ Flutter 相册、事件记录表单和网课使用统一账号标签 provider；固定 taxonomy 保持只读。
+- ✅ realtime pull 应用 `user_tag` 后会刷新 Riverpod provider；Flutter 离线标签使用后端可接受的 UUID v4。
+- ✅ 新增 `scripts/smoke-user-tags-sync.sh` 并纳入 `scripts/smoke-sync-e2e.sh`。
+
+真实账号自动化验收：
+
+- 临时 FastAPI 数据库创建两个一次性真实账号。
+- Web 等价 REST 路径创建相册标签，Flutter API repository 读取、改名、改色并新增事件标签，后端读取确认一致。
+- Flutter 离线等价 `sync/push` 创建网课标签，后端业务表可查询。
+- 第二账号标签列表为空，证明账号隔离。
+
+验证结果：
+
+- `server/.venv/bin/python -m pytest -q`：30 passed。
+- `frontend npm run typecheck`：passed。
+- `frontend npm run test:run`：6 files / 14 tests passed。
+- `flutter test test/user_tag_sync_test.dart test/sync_engine_test.dart`：10 tests passed。
+- focused Flutter analyze：passed。
+- `scripts/smoke-sync-e2e.sh`：passed，包含用户标签真实账号 cross-client smoke。
+- `git diff --check`：passed。
+
+已知非本目标基线：`frontend npm run build` 仍有仓库既有严格 TypeScript/unused 错误；Flutter 全量测试中的年度报告入口测试仍会因 `/defaults/*.svg` 被作为 NetworkImage 请求而失败。标签 focused tests、全量后端和真实账号同步 smoke 均通过。
+
 当前 Flutter 复刻完成状态：
 
 - 首页顶部年度报告入口已从 coming-soon 改为打开原生 Flutter 年度报告打印弹层。

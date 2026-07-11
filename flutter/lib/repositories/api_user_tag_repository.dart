@@ -1,0 +1,33 @@
+import '../api/client.dart';
+import '../models/user_tag.dart';
+import 'user_tag_repository.dart';
+
+class ApiUserTagRepository implements UserTagRepository {
+  ApiUserTagRepository(this._client);
+  final ApiClient _client;
+
+  @override
+  Future<List<UserTag>> listTags(
+      {UserTagScope? scope, bool includeDeleted = false}) async {
+    final query = scope == null ? '' : '?scope=${scope.apiValue}';
+    final response = await _client.get('/tags$query') as List<dynamic>;
+    return response
+        .whereType<Map<String, dynamic>>()
+        .map(UserTag.fromJson)
+        .where((tag) => includeDeleted || !tag.isDeleted)
+        .toList();
+  }
+
+  @override
+  Future<UserTag> createTag(UserTagDraft draft) async =>
+      UserTag.fromJson(await _client.post('/tags', body: draft.toApiJson())
+          as Map<String, dynamic>);
+
+  @override
+  Future<UserTag> updateTag(String id, UserTagDraft draft) async =>
+      UserTag.fromJson(await _client.put('/tags/$id', body: draft.toApiJson())
+          as Map<String, dynamic>);
+
+  @override
+  Future<void> deleteTag(String id) => _client.delete('/tags/$id');
+}

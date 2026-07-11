@@ -37,6 +37,7 @@ def list_events(
             r.images = json.loads(r.images)
         if r.metadata_json:
             r.metadata_json = json.loads(r.metadata_json)
+        r.tag_ids = json.loads(r.tag_ids) if r.tag_ids else []
     return records
 
 
@@ -56,6 +57,7 @@ def create_event(
         notes=data.notes,
         images=json.dumps(data.images) if data.images else None,
         metadata_json=json.dumps(data.metadata) if data.metadata else None,
+        tag_ids=json.dumps(data.tag_ids) if data.tag_ids else None,
         event_category=data.event_category,
         recurrence_type=data.recurrence_type,
         recurrence_interval=data.recurrence_interval,
@@ -69,6 +71,7 @@ def create_event(
         record.images = json.loads(record.images)
     if record.metadata_json:
         record.metadata_json = json.loads(record.metadata_json)
+    record.tag_ids = json.loads(record.tag_ids) if record.tag_ids else []
     return record
 
 
@@ -91,6 +94,7 @@ def get_event(
         record.images = json.loads(record.images)
     if record.metadata_json:
         record.metadata_json = json.loads(record.metadata_json)
+    record.tag_ids = json.loads(record.tag_ids) if record.tag_ids else []
     return record
 
 
@@ -121,6 +125,10 @@ def update_event(
             json.dumps(update_data["metadata"]) if update_data["metadata"] else None
         )
         del update_data["metadata"]
+    if "tag_ids" in update_data:
+        update_data["tag_ids"] = (
+            json.dumps(update_data["tag_ids"]) if update_data["tag_ids"] else None
+        )
 
     for key, value in update_data.items():
         setattr(record, key, value)
@@ -131,6 +139,7 @@ def update_event(
         record.images = json.loads(record.images)
     if record.metadata_json:
         record.metadata_json = json.loads(record.metadata_json)
+    record.tag_ids = json.loads(record.tag_ids) if record.tag_ids else []
     return record
 
 

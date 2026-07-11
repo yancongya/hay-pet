@@ -3,6 +3,7 @@ import '../models/expense_record.dart';
 import '../models/pet.dart';
 import '../models/photo.dart';
 import '../models/sync_change.dart';
+import '../models/user_tag.dart';
 import '../models/weight_record.dart';
 
 PendingSyncChange petSyncChange({
@@ -99,6 +100,7 @@ PendingSyncChange eventSyncChange({
             'date': record.date,
             'notes': record.notes,
             'images': record.images,
+            'tag_ids': record.tagIds,
             'event_category': record.eventCategory,
             'recurrence_type': record.recurrenceType,
             'recurrence_interval': record.recurrenceInterval,
@@ -117,6 +119,16 @@ PendingSyncChange eventSyncChange({
     deviceId: deviceId,
   );
 }
+
+PendingSyncChange userTagSyncChange(
+        {required UserTag tag, required String action, String? deviceId}) =>
+    _change(
+        entityType: 'user_tag',
+        entityId: tag.id,
+        action: action,
+        data: action == 'delete' ? null : tag.toJson(),
+        updatedAt: tag.updatedAt,
+        deviceId: deviceId);
 
 PendingSyncChange tombstoneSyncChange({
   required String entityType,

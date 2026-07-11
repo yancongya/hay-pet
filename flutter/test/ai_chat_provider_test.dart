@@ -191,6 +191,14 @@ class _FakeEventRepository implements EventRepository {
 
 class _FakePhotoRepository implements PhotoRepository {
   @override
+  Future<Map<String, dynamic>> uploadMedia(
+    String petId, {
+    required String filename,
+    required List<int> bytes,
+  }) =>
+      throw UnimplementedError();
+
+  @override
   Future<List<PetPhoto>> listPhotos(String petId) async => [
         PetPhoto(
           id: 'p-1',

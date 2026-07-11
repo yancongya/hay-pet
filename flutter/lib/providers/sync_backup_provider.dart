@@ -8,6 +8,7 @@ import '../services/device_registration_service.dart';
 import '../services/sync_change_store.dart';
 import '../services/sync_engine.dart';
 import '../services/sync_pull_applier.dart';
+import 'user_tag_providers.dart';
 import '../services/sync_realtime_service.dart';
 import '../utils/backup_export_package.dart';
 import 'data_mode_provider.dart';
@@ -515,6 +516,11 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
           ? data['changes'] as List
           : const [];
       final applySummary = await const SyncPullApplier().applyChanges(changes);
+      if (changes.whereType<Map<String, dynamic>>().any(
+            (change) => change['entity_type'] == 'user_tag',
+          )) {
+        _ref.invalidate(userTagsProvider);
+      }
       state = state.copyWith(
         syncing: false,
         lastSyncAt: DateTime.now(),
