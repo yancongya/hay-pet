@@ -74,7 +74,7 @@ async function loadPetConfig(force = false) {
   loading.value = true
   error.value = null
   try {
-    config.value = await petConfigApi.get()
+    config.value = await petConfigApi.getEffective()
     setBreedLookupConfig(config.value)
     loaded.value = true
   } catch (err: any) {

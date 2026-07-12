@@ -24,7 +24,7 @@ class ApiPetConfigRepository implements PetConfigRepository {
     if (await _apiClient.hasToken()) {
       dynamic response;
       try {
-        response = await _apiClient.get('/pet-config');
+        response = await _apiClient.get('/pet-config/effective');
       } catch (_) {
         final cached = await _loadCache();
         if (cached != null) return cached;

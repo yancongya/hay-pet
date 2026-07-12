@@ -30,6 +30,8 @@ const config = ref<PetConfig | null>(null)
 const activeTab = ref<ConfigTab>('types')
 const jsonText = ref('')
 const errorText = ref('')
+const history = ref<Array<Record<string, any>>>([])
+const uploadingAvatar = ref(false)
 
 const isReadonly = computed(() => isDemoMode() || !authStore.isAdmin)
 const petTypes = computed(() => config.value?.types || [])
@@ -261,6 +263,7 @@ async function loadConfig() {
   try {
     const data = await petConfigApi.get()
     setDraft(data)
+    history.value = authStore.isAdmin ? await petConfigApi.history() : []
   } catch (error: any) {
     errorText.value = error.message === 'DEMO_MODE_SKIP'
       ? '演示模式不连接后端配置中心'
@@ -268,6 +271,51 @@ async function loadConfig() {
   } finally {
     loading.value = false
   }
+}
+
+function chooseAvatar(scope: 'global' | 'account') {
+  const input = document.createElement('input')
+  input.type = 'file'
+  input.accept = 'image/png,image/jpeg,image/webp,image/gif,image/svg+xml'
+  input.onchange = async () => {
+    const file = input.files?.[0]
+    if (!file) return
+    const name = window.prompt('头像名称', file.name.replace(/\.[^.]+$/, ''))?.trim()
+    if (!name) return
+    uploadingAvatar.value = true
+    try {
+      const updated = scope === 'global'
+        ? await petConfigApi.uploadAvatar(file, name)
+        : await petConfigApi.uploadAccountAvatar(file, name)
+      if (scope === 'global') {
+        setDraft(updated)
+        history.value = await petConfigApi.history()
+      } else {
+        message.success('账号头像已上传，Web 与 Flutter 将读取账号覆盖配置')
+      }
+      message.success(`头像“${name}”上传成功`)
+    } catch (error: any) {
+      message.error(error.response?.data?.detail || '头像上传失败')
+    } finally {
+      uploadingAvatar.value = false
+    }
+  }
+  input.click()
+}
+
+function rollbackVersion(version: number) {
+  Modal.confirm({
+    title: `回滚到 v${version}`,
+    content: '回滚不会删除历史，而是基于该版本生成一个新的最新版本。',
+    okText: '确认回滚',
+    cancelText: '取消',
+    async onOk() {
+      const updated = await petConfigApi.rollback(version)
+      setDraft(updated)
+      history.value = await petConfigApi.history()
+      message.success(`已生成回滚版本 v${updated.version}`)
+    },
+  })
 }
 
 function applyJsonDraft() {
@@ -491,10 +539,17 @@ onMounted(loadConfig)
           <h2>默认头像列表</h2>
           <p>只维护头像素材池：头像文件和头像名。类型、品种不和头像绑定。</p>
         </div>
-        <button class="btn-action" :disabled="isReadonly" @click="addAvatar">
-          <Plus :size="14" />
-          新增头像
-        </button>
+        <div class="panel-actions">
+          <button class="btn-action" :disabled="uploadingAvatar" @click="chooseAvatar('account')">
+            <Upload :size="14" /> 上传账号头像
+          </button>
+          <button v-if="authStore.isAdmin" class="btn-action primary" :disabled="uploadingAvatar" @click="chooseAvatar('global')">
+            <Upload :size="14" /> 上传全局头像
+          </button>
+          <button class="btn-action" :disabled="isReadonly" @click="addAvatar">
+            <Plus :size="14" /> 新增路径项
+          </button>
+        </div>
       </div>
       <div class="avatar-list">
         <article v-for="(preset, index) in avatars" :key="`${preset.id}-${index}`" class="avatar-row">
@@ -509,6 +564,19 @@ onMounted(loadConfig)
           </div>
           <button class="icon-action danger" :disabled="isReadonly" @click="removeListItem('avatar_presets', index)">
             <Trash2 :size="14" />
+          </button>
+        </article>
+      </div>
+      <div v-if="authStore.isAdmin" class="version-history">
+        <h3>配置版本历史</h3>
+        <article v-for="item in history" :key="item.id" class="version-row">
+          <div>
+            <strong>v{{ item.version }}</strong>
+            <span>{{ new Date(item.created_at).toLocaleString('zh-CN') }}</span>
+            <small>类型 {{ item.summary?.types || 0 }} · 品种 {{ item.summary?.breeds || 0 }} · 头像 {{ item.summary?.avatar_presets || 0 }}</small>
+          </div>
+          <button class="btn-action" :disabled="item.version === config?.version" @click="rollbackVersion(item.version)">
+            {{ item.version === config?.version ? '当前版本' : '回滚到此版本' }}
           </button>
         </article>
       </div>
@@ -613,6 +681,41 @@ onMounted(loadConfig)
   background: var(--color-primary);
   border-color: var(--color-primary);
   color: white;
+}
+
+.panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.version-history {
+  display: grid;
+  gap: 10px;
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--color-border);
+}
+
+.version-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--sketch-radius-sm);
+}
+
+.version-row > div {
+  display: grid;
+  gap: 3px;
+}
+
+.version-row span,
+.version-row small {
+  color: var(--color-text-secondary);
 }
 
 .btn-action:disabled,

@@ -39,6 +39,7 @@ const routes = [
       { path: 'settings/ai', name: 'AISettings', component: () => import('@/views/AISettingsView.vue'), meta: { titleKey: 'settings.section.ai' } },
       { path: 'settings/pet-config', name: 'PetConfigManagement', component: () => import('@/views/PetConfigManagementView.vue'), meta: { titleKey: 'settings.petConfig.title' } },
       { path: 'settings/devices', name: 'DeviceManagement', component: () => import('@/views/DeviceManagementView.vue'), meta: { titleKey: 'nav.devices' } },
+      { path: 'settings/logs', name: 'LogCenter', component: () => import('@/views/LogCenterView.vue'), meta: { titleKey: 'nav.settings' } },
       { path: 'settings/members', name: 'MemberManagement', component: () => import('@/views/MemberManagementView.vue'), meta: { titleKey: 'account.memberManagement' } },
     ]
   },

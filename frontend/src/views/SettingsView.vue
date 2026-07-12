@@ -12,7 +12,7 @@ import {
   Download, Upload, Trash, Bot,
   CheckCircle, XCircle, Edit3, Key, Monitor,
   Users, Lock, HardDrive, RefreshCw, Clock, Cloud,
-  Zap, Database,
+  Zap, Database, History,
 } from 'lucide-vue-next'
 import PasswordChangeDialog from '@/components/account/PasswordChangeDialog.vue'
 import PetAvatar from '@/components/common/PetAvatar.vue'
@@ -820,6 +820,16 @@ function handleClearData() {
           <div class="developer-info">
             <span class="developer-title">{{ t('settings.developer.deviceManagement') }}</span>
             <span class="developer-desc">{{ t('settings.developer.deviceDesc') }}</span>
+          </div>
+          <ChevronRight :size="16" class="arrow-icon" />
+        </div>
+        <div class="developer-link" @click="router.push('/settings/logs')">
+          <div class="developer-icon">
+            <History :size="16" />
+          </div>
+          <div class="developer-info">
+            <span class="developer-title">日志中心</span>
+            <span class="developer-desc">系统审计、同步和 AI/MCP 调用日志</span>
           </div>
           <ChevronRight :size="16" class="arrow-icon" />
         </div>

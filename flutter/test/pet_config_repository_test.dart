@@ -43,7 +43,7 @@ void main() {
     final config = await repository.loadConfig();
 
     expect(capturedRequest?.method, 'GET');
-    expect(capturedRequest?.url.path, '/api/v1/pet-config');
+    expect(capturedRequest?.url.path, '/api/v1/pet-config/effective');
     expect(capturedRequest?.headers['Authorization'], 'Bearer real-token');
     expect(config.version, 7);
     expect(config.typeById('parrot')?.label, '鹦鹉');

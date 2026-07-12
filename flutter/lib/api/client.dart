@@ -49,6 +49,18 @@ class ApiClient {
     return _handleResponse(response);
   }
 
+  Future<List<int>> getBytes(String path) async {
+    final headers = await _getHeaders();
+    final response = await _httpClient.get(
+      Uri.parse('$baseUrl$path'),
+      headers: headers,
+    );
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return response.bodyBytes;
+    }
+    throw ApiException(statusCode: response.statusCode, message: response.body);
+  }
+
   Future<dynamic> post(String path, {Map<String, dynamic>? body}) async {
     final headers = await _getHeaders();
     final response = await _httpClient.post(
@@ -64,6 +76,7 @@ class ApiClient {
     required String fieldName,
     required String filename,
     required List<int> bytes,
+    Map<String, String> fields = const {},
   }) async {
     final token = await _getToken();
     final request = http.MultipartRequest('POST', Uri.parse('$baseUrl$path'));
@@ -75,6 +88,7 @@ class ApiClient {
       bytes,
       filename: filename,
     ));
+    request.fields.addAll(fields);
     final streamed = await _httpClient.send(request);
     final response = await http.Response.fromStream(streamed);
     return _handleResponse(response);

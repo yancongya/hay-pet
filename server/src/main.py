@@ -26,8 +26,9 @@ from .api import (
     pet_config,
     tags,
     storage_stats,
+    logs,
 )
-from .routers import sync, ws, backup, export
+from .routers import sync, ws, backup, export, data_transfer
 from .services.backup.scheduler import backup_scheduler
 
 # Bootstrap: 获取或创建 JWT_SECRET
@@ -83,11 +84,13 @@ app.include_router(pet_config.router)
 app.include_router(tags.router)
 app.include_router(storage_stats.router)
 app.include_router(storage_stats.admin_router)
+app.include_router(logs.router)
 app.include_router(sync.router)
 app.include_router(sync.router, prefix="/api/v1")
 app.include_router(ws.router)
 app.include_router(backup.router, prefix="/api/v1/admin")
 app.include_router(export.router)
+app.include_router(data_transfer.router)
 
 # Mount MCP server
 if os.getenv("HAYPET_DISABLE_MCP") != "1":

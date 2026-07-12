@@ -605,11 +605,14 @@ Flutter 实现要求：
 - [x] 设置二级页：设备管理接 `/devices` 列表/撤销，成员管理接 `/auth/members` 列表/创建/角色/启用/删除
 - [x] 日志中心二级页：系统日志、同步错误、AI/MCP 调用日志
 - [x] 数据管理文件保存/文件选择、记录写入式导入、真实媒体文件体积索引、孤儿媒体删除与清空数据执行逻辑
+- [x] 全账号多宠物 JSON/ZIP v2：后端事务导入导出覆盖宠物、体重、花费、事件、媒体二进制、用户标签和账号配置覆盖；Web/Flutter 真实账号共用 `/data/export` 与 `/data/import`
 - [ ] 完整 BeeCount 风格同步引擎：当前设备注册/心跳、本地变更跟踪、`/sync/push`、pull 落库、WebSocket 变更刷新已进入自动化可测状态；剩余冲突详情 UI 与 Flutter UI click-level journey
 - [x] AI 设置 Flutter 真实页：服务商管理、文本/视觉模型、连接测试、能力绑定、与 Web provider 行为对齐
 - [x] 账号云同步设置面板：显示实时连接、pending changes、last push/pull、accepted/rejected/skipped、pull cursor 和应用范围
 - [x] 开发者设置 Flutter 真实页：PAT 管理、作用域、过期时间、撤销、调用日志入口
 - [x] 日志中心 Flutter 真实页：系统日志、同步日志、AI/MCP 调用日志、筛选和清理策略
+- [x] 统一日志契约：后端 `/logs` 聚合账号范围系统审计、同步变更和 AI/MCP；Web 新增日志中心，Flutter 真实账号优先读取统一日志并保留本地降级
+- [x] 配置版本闭环：全局配置历史/指定版本/回滚生成新版本；管理员上传全局默认头像，账号上传个人头像覆盖；Web 管理面板可操作，Flutter 只读 `/pet-config/effective`
 - [ ] 设置 IA 集成：所有设置二级/三级页有真实内容、权限态、demo/visitor/real 状态，不保留空入口
 - [ ] Web ↔ Flutter UI 互操作自动化：Web 账号/设备/同步页面点击流、Flutter 设置同步页面点击流、跨端 UI 数据刷新断言
 - [x] 验证：新增并通过 `scripts/smoke-sync-e2e.sh`，同时通过 `HAYPET_RUN_WEB_SMOKE=1 scripts/smoke-sync-e2e.sh`

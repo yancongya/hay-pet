@@ -18,7 +18,9 @@ class _LogCenterScreenState extends ConsumerState<LogCenterScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(logCenterProvider);
+    final localState = ref.watch(logCenterProvider);
+    final remoteState = ref.watch(remoteLogCenterProvider);
+    final state = remoteState.valueOrNull ?? localState;
     final developerState = ref.watch(developerSettingsProvider);
     final entries = _filter == LogCenterFilter.all
         ? state.entries
@@ -36,6 +38,20 @@ class _LogCenterScreenState extends ConsumerState<LogCenterScreen> {
               '系统 ${state.systemCount} · 同步 ${state.syncCount} · AI/MCP ${state.aiMcpCount}',
         ),
         const SizedBox(height: 12),
+        if (remoteState.isLoading) const LinearProgressIndicator(),
+        if (remoteState.hasError) ...[
+          SettingsSection(
+            children: [
+              SettingsInfoTile(
+                icon: Icons.cloud_off_outlined,
+                title: '统一日志暂不可用',
+                subtitle: '${remoteState.error}',
+                onTap: () => ref.invalidate(remoteLogCenterProvider),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+        ],
         _FilterSection(
           selected: _filter,
           onChanged: (value) => setState(() => _filter = value),

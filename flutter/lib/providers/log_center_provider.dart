@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../api/client.dart';
 import '../utils/record_projection.dart';
+import 'data_mode_provider.dart';
 import 'developer_settings_provider.dart';
 import 'sync_backup_provider.dart';
 import 'unified_records_provider.dart';
@@ -111,6 +113,36 @@ final logCenterProvider = Provider<LogCenterState>((ref) {
     syncCount:
         entries.where((entry) => entry.category == LogCenterFilter.sync).length,
     aiMcpCount: developer.calls.length,
+  );
+});
+
+final remoteLogCenterProvider = FutureProvider<LogCenterState?>((ref) async {
+  if (!ref.watch(dataModeProvider).isReal) return null;
+  final response =
+      await apiClient.get('/logs?limit=200') as Map<String, dynamic>;
+  final rawItems = (response['items'] as List<dynamic>? ?? const []);
+  final entries = rawItems.map((raw) {
+    final item = Map<String, dynamic>.from(raw as Map);
+    return LogCenterEntry(
+      id: item['id']?.toString() ?? '',
+      category: switch (item['category']?.toString()) {
+        'system' => LogCenterFilter.system,
+        'sync' => LogCenterFilter.sync,
+        _ => LogCenterFilter.aiMcp,
+      },
+      title: item['title']?.toString() ?? '日志',
+      subtitle: item['detail']?.toString() ?? '',
+      timestamp: DateTime.tryParse(item['timestamp']?.toString() ?? '') ??
+          DateTime.now(),
+      status: item['status']?.toString(),
+    );
+  }).toList();
+  final counts = Map<String, dynamic>.from(response['counts'] as Map? ?? {});
+  return LogCenterState(
+    entries: entries,
+    systemCount: (counts['system'] as num?)?.toInt() ?? 0,
+    syncCount: (counts['sync'] as num?)?.toInt() ?? 0,
+    aiMcpCount: (counts['ai_mcp'] as num?)?.toInt() ?? 0,
   );
 });
 

@@ -1,7 +1,7 @@
 from datetime import datetime
 import uuid
 
-from sqlalchemy import Column, DateTime, Integer, JSON, String
+from sqlalchemy import Column, DateTime, ForeignKey, Integer, JSON, String
 
 from ..database import Base
 from ..utils.time import utc_now
@@ -15,3 +15,12 @@ class PetConfigVersion(Base):
     config_json = Column(JSON, nullable=False)
     created_by_user_id = Column(String, nullable=True)
     created_at = Column(DateTime, default=utc_now, nullable=False)
+
+
+class UserPetConfigOverride(Base):
+    __tablename__ = "user_pet_config_overrides"
+
+    user_id = Column(String, ForeignKey("users.id"), primary_key=True)
+    version = Column(Integer, nullable=False, default=1)
+    config_json = Column(JSON, nullable=False, default=dict)
+    updated_at = Column(DateTime, default=utc_now, onupdate=utc_now, nullable=False)

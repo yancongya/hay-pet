@@ -13,6 +13,7 @@ class DataImportPackage {
     required this.events,
     required this.attachments,
     required this.archiveEntryCount,
+    required this.rawBytes,
   });
 
   final String schema;
@@ -23,6 +24,7 @@ class DataImportPackage {
   final List<Map<String, dynamic>> events;
   final List<Map<String, dynamic>> attachments;
   final int archiveEntryCount;
+  final Uint8List rawBytes;
 
   int get recordCount => weights.length + expenses.length + events.length;
 
@@ -51,12 +53,14 @@ DataImportPackage parseDataImportPackage(String fileName, Uint8List bytes) {
       fileName: fileName,
       text: content,
       archiveEntryCount: archive.files.length,
+      rawBytes: bytes,
     );
   }
   return _parseJson(
     fileName: fileName,
     text: utf8.decode(bytes),
     archiveEntryCount: 0,
+    rawBytes: bytes,
   );
 }
 
@@ -64,6 +68,7 @@ DataImportPackage _parseJson({
   required String fileName,
   required String text,
   required int archiveEntryCount,
+  required Uint8List rawBytes,
 }) {
   final decoded = jsonDecode(text);
   if (decoded is! Map<String, dynamic>) {
@@ -78,6 +83,7 @@ DataImportPackage _parseJson({
     events: _mapList(decoded['events']),
     attachments: _mapList(decoded['attachments']),
     archiveEntryCount: archiveEntryCount,
+    rawBytes: rawBytes,
   );
 }
 

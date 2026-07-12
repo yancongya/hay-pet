@@ -46,7 +46,25 @@ function toggleExportPet(id: string) {
   else exportPetIds.value.splice(idx, 1)
 }
 
-function handleExportData() {
+async function handleExportData(format: 'json' | 'zip' = 'json') {
+  if (authStore.isReal) {
+    try {
+      const blob = await client.get(`/data/export?format=${format}`, {
+        responseType: 'blob',
+      }) as unknown as Blob
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `haypet-account-${new Date().toISOString().slice(0, 10)}.${format}`
+      a.click()
+      URL.revokeObjectURL(url)
+      showExportDialog.value = false
+      message.success(t('settings.data.exportSuccess'))
+    } catch {
+      message.error(t('settings.data.exportError'))
+    }
+    return
+  }
   const selectedPets = petStore.pets.filter(p => exportPetIds.value.includes(p.id))
   if (selectedPets.length === 0) {
     message.warning(t('settings.data.selectPetWarning'))
@@ -80,12 +98,33 @@ function handleExportData() {
 function handleImportData() {
   const input = document.createElement('input')
   input.type = 'file'
-  input.accept = '.json'
+  input.accept = '.json,.zip'
   input.onchange = async (e) => {
     const file = (e.target as HTMLInputElement).files?.[0]
     if (!file) return
 
     try {
+      if (authStore.isReal) {
+        Modal.confirm({
+          title: t('settings.data.importConfirm'),
+          content: `将把 ${file.name} 写入当前账号；重复 ID 默认跳过。`,
+          okText: t('common.action.confirm'),
+          cancelText: t('common.action.cancel'),
+          async onOk() {
+            const form = new FormData()
+            form.append('file', file)
+            form.append('strategy', 'skip')
+            const result = await client.post('/data/import', form) as any
+            await petStore.refreshPets()
+            const counts = result.counts || {}
+            message.success(
+              `导入完成：宠物 ${counts.pets || 0} · 记录 ${(counts.weights || 0) + (counts.expenses || 0) + (counts.events || 0)} · 媒体 ${counts.photos || 0}`,
+            )
+          },
+        })
+        return
+      }
+
       const text = await file.text()
       const data = JSON.parse(text)
 
@@ -639,12 +678,16 @@ onMounted(() => {
         <div v-if="showExportDialog" class="modal-overlay" @click.self="showExportDialog = false">
           <div class="modal-dialog">
             <div class="modal-header">
-              <span>{{ t('settings.data.selectPets') }}</span>
+              <span>{{ authStore.isReal ? '导出完整账号数据' : t('settings.data.selectPets') }}</span>
               <button class="modal-close" @click="showExportDialog = false">
                 <X :size="18" />
               </button>
             </div>
-            <div class="modal-body">
+            <div v-if="authStore.isReal" class="modal-body">
+              <p>包含当前账号下全部宠物、体重、花费、事件和媒体元数据。</p>
+              <p>JSON 适合检查数据；ZIP 会同时打包可用媒体文件。</p>
+            </div>
+            <div v-else class="modal-body">
               <label v-for="pet in petStore.pets" :key="pet.id" class="pet-select-item" :class="{ checked: exportPetIds.includes(pet.id) }">
                 <input type="checkbox" :checked="exportPetIds.includes(pet.id)" @change="toggleExportPet(pet.id)" />
                 <span class="pet-select-name">{{ pet.name }}</span>
@@ -652,7 +695,11 @@ onMounted(() => {
             </div>
             <div class="modal-footer">
               <button class="btn-cancel" @click="showExportDialog = false">{{ t('common.action.cancel') }}</button>
-              <button class="btn-save" @click="handleExportData">{{ t('settings.data.exportBtn') }} ({{ exportPetIds.length }})</button>
+              <template v-if="authStore.isReal">
+                <button class="btn-cancel" @click="handleExportData('json')">导出 JSON</button>
+                <button class="btn-save" @click="handleExportData('zip')">导出 ZIP（含媒体）</button>
+              </template>
+              <button v-else class="btn-save" @click="handleExportData('json')">{{ t('settings.data.exportBtn') }} ({{ exportPetIds.length }})</button>
             </div>
           </div>
         </div>

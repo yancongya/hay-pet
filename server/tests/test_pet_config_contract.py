@@ -1,5 +1,6 @@
 from fastapi.testclient import TestClient
 
+from src.config import settings
 from src.main import app
 
 
@@ -76,3 +77,53 @@ def test_pet_config_read_and_admin_update_contract():
     reread_response = client.get("/api/v1/pet-config", headers=user_headers)
     assert reread_response.status_code == 200
     assert reread_response.json()["version"] == updated["version"]
+
+
+def test_pet_config_history_rollback_and_avatar_override(tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
+    client = TestClient(app)
+    admin_headers = _register(client, "avataradmin", "avataradmin@example.com")
+    user_headers = _register(client, "avataruser", "avataruser@example.com")
+    other_headers = _register(client, "avatarother", "avatarother@example.com")
+
+    initial = client.get("/api/v1/pet-config").json()
+    global_upload = client.post(
+        "/api/v1/pet-config/avatars",
+        headers=admin_headers,
+        data={"name": "全局小鸟"},
+        files={"file": ("bird.png", b"png-global", "image/png")},
+    )
+    assert global_upload.status_code == 200, global_upload.text
+    global_config = global_upload.json()
+    assert global_config["version"] > initial["version"]
+    assert any(item["name"] == "全局小鸟" for item in global_config["avatar_presets"])
+
+    account_upload = client.post(
+        "/api/v1/pet-config/me/avatars",
+        headers=user_headers,
+        data={"name": "我的小鸟"},
+        files={"file": ("mine.webp", b"webp-account", "image/webp")},
+    )
+    assert account_upload.status_code == 200, account_upload.text
+    user_effective = client.get(
+        "/api/v1/pet-config/effective", headers=user_headers
+    ).json()
+    other_effective = client.get(
+        "/api/v1/pet-config/effective", headers=other_headers
+    ).json()
+    assert any(item["name"] == "我的小鸟" for item in user_effective["avatar_presets"])
+    assert not any(item["name"] == "我的小鸟" for item in other_effective["avatar_presets"])
+    assert any(item["name"] == "全局小鸟" for item in other_effective["avatar_presets"])
+
+    history = client.get("/api/v1/pet-config/history", headers=admin_headers)
+    assert history.status_code == 200
+    assert history.json()[0]["version"] == global_config["version"]
+    rollback = client.post(
+        f"/api/v1/pet-config/history/{initial['version']}/rollback",
+        headers=admin_headers,
+    )
+    assert rollback.status_code == 200, rollback.text
+    assert rollback.json()["version"] > global_config["version"]
+    assert not any(
+        item["name"] == "全局小鸟" for item in rollback.json()["avatar_presets"]
+    )

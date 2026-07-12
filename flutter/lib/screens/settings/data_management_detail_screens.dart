@@ -12,6 +12,7 @@ import '../../models/expense_record.dart';
 import '../../models/storage_stats.dart';
 import '../../models/weight_record.dart';
 import '../../providers/event_providers.dart';
+import '../../providers/data_mode_provider.dart';
 import '../../providers/expense_providers.dart';
 import '../../providers/pet_config_provider.dart';
 import '../../providers/pet_providers.dart';
@@ -888,8 +889,13 @@ String _prettyJson(Object data) {
 }
 
 Future<void> _exportJsonFile(BuildContext context, WidgetRef ref) async {
-  final bytes =
-      Uint8List.fromList(utf8.encode(_prettyJson(_buildDataExport(ref))));
+  final bytes = ref.read(dataModeProvider).isReal
+      ? Uint8List.fromList(
+          utf8.encode(
+            _prettyJson(await apiClient.get('/data/export?format=json')),
+          ),
+        )
+      : Uint8List.fromList(utf8.encode(_prettyJson(_buildDataExport(ref))));
   final fileName = _exportFileName('json');
   final saved = await saveExportBytes(
     bytes: bytes,
@@ -901,6 +907,17 @@ Future<void> _exportJsonFile(BuildContext context, WidgetRef ref) async {
 }
 
 Future<void> _exportMediaArchive(BuildContext context, WidgetRef ref) async {
+  if (ref.read(dataModeProvider).isReal) {
+    final bytes = await apiClient.getBytes('/data/export?format=zip');
+    final saved = await saveExportBytes(
+      bytes: Uint8List.fromList(bytes),
+      fileName: _exportFileName('zip'),
+      mimeType: 'application/zip',
+    );
+    if (!context.mounted) return;
+    _showInfo(context, '已导出 $saved');
+    return;
+  }
   final archive = Archive();
   final dataBytes = utf8.encode(_prettyJson(_buildDataExport(ref)));
   final mediaBytes = utf8.encode(_prettyJson({
@@ -1086,25 +1103,48 @@ void _showImportPreviewError(BuildContext context, String message) {
 
 class _DataImportApplyResult {
   const _DataImportApplyResult({
+    this.pets = 0,
     required this.weights,
     required this.expenses,
     required this.events,
     required this.skipped,
+    this.photos = 0,
   });
 
+  final int pets;
   final int weights;
   final int expenses;
   final int events;
   final int skipped;
+  final int photos;
 
   String get summaryText =>
-      '导入完成：体重 $weights · 花费 $expenses · 事件 $events · 跳过 $skipped';
+      '导入完成：宠物 $pets · 体重 $weights · 花费 $expenses · 事件 $events · 媒体 $photos · 跳过 $skipped';
 }
 
 Future<_DataImportApplyResult> _applyDataImport(
   WidgetRef ref,
   DataImportPackage package,
 ) async {
+  if (ref.read(dataModeProvider).isReal) {
+    final response = await apiClient.uploadBytes(
+      '/data/import',
+      fieldName: 'file',
+      filename: package.sourceName,
+      bytes: package.rawBytes,
+      fields: const {'strategy': 'skip'},
+    ) as Map<String, dynamic>;
+    final counts = Map<String, dynamic>.from(response['counts'] as Map);
+    await ref.read(petStateProvider.notifier).loadPets();
+    return _DataImportApplyResult(
+      pets: _intValue(counts['pets'], 0),
+      weights: _intValue(counts['weights'], 0),
+      expenses: _intValue(counts['expenses'], 0),
+      events: _intValue(counts['events'], 0),
+      photos: _intValue(counts['photos'], 0),
+      skipped: _intValue(counts['skipped'], 0),
+    );
+  }
   final activePetId = ref.read(petStateProvider).activePet?.id;
   final existingWeights =
       ref.read(weightStateProvider).records.map((record) => record.id).toSet();
