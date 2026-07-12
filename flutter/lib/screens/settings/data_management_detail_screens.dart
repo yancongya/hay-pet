@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 
+import '../../api/client.dart';
 import '../../models/event_record.dart';
 import '../../models/expense_record.dart';
 import '../../models/weight_record.dart';
@@ -261,6 +262,54 @@ class StorageManagementScreen extends ConsumerWidget {
       title: '存储空间管理',
       subtitle: '查看本地数据、附件引用和缓存规模',
       children: [
+        FutureBuilder<_AccountStorageStats>(
+          future: _loadAccountStorageStats(),
+          builder: (context, serverSnapshot) {
+            if (serverSnapshot.hasError) {
+              return const SummaryCard(
+                icon: Icons.cloud_off_outlined,
+                title: '账号云端存储',
+                value: '暂无法读取',
+                subtitle: '请确认已使用真实账号登录并连接后端',
+              );
+            }
+            final server = serverSnapshot.data;
+            return Column(
+              children: [
+                SummaryCard(
+                  icon: Icons.cloud_outlined,
+                  title: '账号云端存储',
+                  value:
+                      server == null ? '读取中' : _formatBytes(server.totalBytes),
+                  subtitle: server == null
+                      ? '正在按真实媒体与数据库记录统计'
+                      : '${server.petCount} 个宠物 · ${server.recordCount} 条记录 · 媒体 ${_formatBytes(server.mediaBytes)}',
+                ),
+                if (server != null && server.pets.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  SettingsSection(
+                    children: [
+                      for (var index = 0;
+                          index < server.pets.length;
+                          index++) ...[
+                        _MetricTile(
+                          icon: Icons.pets_outlined,
+                          title: server.pets[index].name,
+                          value: _formatBytes(server.pets[index].totalBytes),
+                          subtitle:
+                              '${server.pets[index].recordCount} 条记录 · 媒体 ${_formatBytes(server.pets[index].mediaBytes)}',
+                        ),
+                        if (index != server.pets.length - 1)
+                          const SettingsDivider(),
+                      ],
+                    ],
+                  ),
+                ],
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: 12),
         FutureBuilder<_MediaStorageSummary>(
           future: _buildMediaStorageSummary(ref),
           builder: (context, mediaSnapshot) {
@@ -330,6 +379,56 @@ class StorageManagementScreen extends ConsumerWidget {
       ],
     );
   }
+}
+
+class _PetStorageStats {
+  const _PetStorageStats({
+    required this.name,
+    required this.recordCount,
+    required this.mediaBytes,
+    required this.totalBytes,
+  });
+
+  final String name;
+  final int recordCount;
+  final int mediaBytes;
+  final int totalBytes;
+}
+
+class _AccountStorageStats {
+  const _AccountStorageStats({
+    required this.petCount,
+    required this.recordCount,
+    required this.mediaBytes,
+    required this.totalBytes,
+    required this.pets,
+  });
+
+  final int petCount;
+  final int recordCount;
+  final int mediaBytes;
+  final int totalBytes;
+  final List<_PetStorageStats> pets;
+}
+
+Future<_AccountStorageStats> _loadAccountStorageStats() async {
+  final data = await apiClient.get('/storage/me') as Map<String, dynamic>;
+  final pets = (data['pets'] as List<dynamic>? ?? const [])
+      .whereType<Map<String, dynamic>>()
+      .map((item) => _PetStorageStats(
+            name: item['pet_name'] as String? ?? '未命名宠物',
+            recordCount: (item['record_count'] as num?)?.toInt() ?? 0,
+            mediaBytes: (item['media_bytes'] as num?)?.toInt() ?? 0,
+            totalBytes: (item['total_bytes'] as num?)?.toInt() ?? 0,
+          ))
+      .toList();
+  return _AccountStorageStats(
+    petCount: (data['pet_count'] as num?)?.toInt() ?? pets.length,
+    recordCount: (data['record_count'] as num?)?.toInt() ?? 0,
+    mediaBytes: (data['media_bytes'] as num?)?.toInt() ?? 0,
+    totalBytes: (data['total_bytes'] as num?)?.toInt() ?? 0,
+    pets: pets,
+  );
 }
 
 class DataCleanupScreen extends ConsumerWidget {

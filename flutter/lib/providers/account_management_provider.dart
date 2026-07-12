@@ -248,12 +248,14 @@ class MemberManagementState {
     this.mutatingId,
     this.error,
     this.members = const [],
+    this.storageByUser = const {},
   });
 
   final bool loading;
   final String? mutatingId;
   final String? error;
   final List<ManagedMember> members;
+  final Map<String, ManagedAccountStorage> storageByUser;
 
   int get adminCount => members.where((member) => member.isAdmin).length;
   int get enabledCount => members.where((member) => member.isEnabled).length;
@@ -263,12 +265,40 @@ class MemberManagementState {
     String? mutatingId,
     String? error,
     List<ManagedMember>? members,
+    Map<String, ManagedAccountStorage>? storageByUser,
   }) {
     return MemberManagementState(
       loading: loading ?? this.loading,
       mutatingId: mutatingId,
       error: error,
       members: members ?? this.members,
+      storageByUser: storageByUser ?? this.storageByUser,
+    );
+  }
+}
+
+class ManagedAccountStorage {
+  const ManagedAccountStorage({
+    required this.petCount,
+    required this.recordCount,
+    required this.mediaBytes,
+    required this.totalBytes,
+    required this.latestSyncAt,
+  });
+
+  final int petCount;
+  final int recordCount;
+  final int mediaBytes;
+  final int totalBytes;
+  final DateTime? latestSyncAt;
+
+  factory ManagedAccountStorage.fromJson(Map<String, dynamic> json) {
+    return ManagedAccountStorage(
+      petCount: (json['pet_count'] as num?)?.toInt() ?? 0,
+      recordCount: (json['record_count'] as num?)?.toInt() ?? 0,
+      mediaBytes: (json['media_bytes'] as num?)?.toInt() ?? 0,
+      totalBytes: (json['total_bytes'] as num?)?.toInt() ?? 0,
+      latestSyncAt: DateTime.tryParse(json['latest_sync_at']?.toString() ?? ''),
     );
   }
 }
@@ -302,14 +332,32 @@ class MemberManagementNotifier extends StateNotifier<MemberManagementState> {
     }
     state = state.copyWith(loading: true, error: null);
     try {
-      final data = await apiClient.get('/auth/members');
+      final responses = await Future.wait([
+        apiClient.get('/auth/members'),
+        apiClient.get('/admin/storage/accounts?page_size=100'),
+      ]);
+      final data = responses[0];
       final members = data is List
           ? data
               .whereType<Map<String, dynamic>>()
               .map(ManagedMember.fromJson)
               .toList()
           : <ManagedMember>[];
-      state = state.copyWith(loading: false, members: members, error: null);
+      final storagePage = responses[1] as Map<String, dynamic>;
+      final storage = <String, ManagedAccountStorage>{};
+      for (final item in storagePage['items'] as List<dynamic>? ?? const []) {
+        if (item is! Map<String, dynamic>) continue;
+        final userId = item['user_id']?.toString();
+        if (userId != null) {
+          storage[userId] = ManagedAccountStorage.fromJson(item);
+        }
+      }
+      state = state.copyWith(
+        loading: false,
+        members: members,
+        storageByUser: storage,
+        error: null,
+      );
     } catch (error) {
       state = state.copyWith(loading: false, error: error.toString());
     }

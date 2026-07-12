@@ -24,6 +24,7 @@ from .api import (
     health,
     pet_config,
     tags,
+    storage_stats,
 )
 from .routers import sync, ws, backup, export
 from .services.backup.scheduler import backup_scheduler
@@ -78,6 +79,8 @@ app.include_router(mcp_calls.router)
 app.include_router(devices.router)
 app.include_router(pet_config.router)
 app.include_router(tags.router)
+app.include_router(storage_stats.router)
+app.include_router(storage_stats.admin_router)
 app.include_router(sync.router)
 app.include_router(sync.router, prefix="/api/v1")
 app.include_router(ws.router)

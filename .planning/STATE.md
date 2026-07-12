@@ -398,8 +398,9 @@ Flutter 首批完成：
   - ✅ 真实账号配置同步 smoke 已完成：`scripts/smoke-pet-config-sync.sh` 会启动临时后端、登录 bootstrap admin、保存新配置版本，再运行 Flutter VM 测试用真实 token 拉取最新 `/pet-config` version 和新增配置项。
   - ✅ Web 品种基准查询已支持配置中心优先：`breedLookup` 可注入 `/pet-config` 运行时数据，健康分析/报告调用这些工具时会优先使用后端配置，本地 `parrot-standards.json` 仅作为 fallback。
   - 下一步：逐个检查健康分析和报告组件是否都通过 `breedLookup`/配置中心读取基准；把配置 smoke 纳入常规 CI/本地一键验证策略。
-- 档案/设置存储统计需要升级：Flutter 档案页补齐 Web 档案页存储分类信息；Web 和 Flutter 设置页都能查看当前账号下各宠物的数据大小、媒体大小和缓存信息。
-- 管理员存储统计需要升级：管理员账号可查看各账号的数据大小、宠物数量、记录数量、媒体大小和最近同步时间；该能力需要后端权限与统计 API 支持。
+- ✅ 真实存储统计后端契约已接入：`/api/v1/storage/me`、`/api/v1/storage/pets/{pet_id}` 按账号/宠物权限聚合档案、记录和媒体；媒体优先读取服务器文件真实大小，文件不可达时回退 `size_bytes`。
+- ✅ Web 宠物档案的存储组件已从 mock/固定均值切换到真实后端统计；Flutter 数据管理页已显示账号总占用、逐宠物占用、记录数和媒体占用，并将本机缓存/附件扫描作为独立口径。
+- ✅ 管理员分页统计闭环已接入：`/api/v1/admin/storage/accounts` 对普通账号返回 403，Web/Flutter 成员管理列表显示各账号宠物数、记录数、媒体/总占用和最近同步时间；最近同步取 `SyncChange.updated_at` 与设备 `last_seen_at` 的最大值。
 
 #### 20.14 网课 / 音频训练 tab
 
