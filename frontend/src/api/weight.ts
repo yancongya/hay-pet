@@ -18,14 +18,15 @@ export interface CreateWeightRequest {
 
 export const weightApi = {
   list(petId: string): Promise<WeightRecord[]> {
-    return client.get(`/weight?pet_id=${petId}`)
+    return client.get(`/pets/${petId}/weights`)
   },
 
   create(data: CreateWeightRequest): Promise<WeightRecord> {
-    return client.post('/weight', data)
+    const { pet_id, ...payload } = data
+    return client.post(`/pets/${pet_id}/weights`, payload)
   },
 
-  delete(id: string): Promise<void> {
-    return client.delete(`/weight/${id}`)
+  delete(petId: string, id: string): Promise<void> {
+    return client.delete(`/pets/${petId}/weights/${id}`)
   },
 }

@@ -83,6 +83,35 @@ async function uploadAudio(page, petId, token) {
   );
 }
 
+async function streamAi(page, petId, token) {
+  return page.evaluate(
+    async ({ apiBase, petId, token }) => {
+      const response = await fetch(`${apiBase}/ai-chat/chat/stream`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          pet_id: petId,
+          messages: [{ role: 'user', content: '请根据真实记录分析体重' }],
+        }),
+      });
+      const text = await response.text();
+      const events = text
+        .split('\n\n')
+        .filter(Boolean)
+        .map((block) => {
+          const name = block.match(/^event:\s*(.+)$/m)?.[1];
+          const raw = block.match(/^data:\s*(.+)$/m)?.[1];
+          return { name, data: raw ? JSON.parse(raw) : null };
+        });
+      return { ok: response.ok, status: response.status, events };
+    },
+    { apiBase, petId, token },
+  );
+}
+
 function assertOk(response, label) {
   if (!response.ok) {
     throw new Error(`${label} failed: ${response.status} ${JSON.stringify(response.data)}`);
@@ -195,6 +224,53 @@ async function assertVuePetRefresh(client, petName) {
     state: 'visible',
     timeout: 15000,
   });
+}
+
+async function assertVueReports(client, petName) {
+  if (!client) return false;
+  const errors = [];
+  client.page.on('pageerror', (error) => errors.push(error.message));
+  const reports = [
+    ['/reports/weight?scope=year&year=2026', ['43', '品种基准']],
+    ['/reports/expense?scope=year&year=2026', ['98', '财务报告']],
+    ['/reports/event?scope=year&year=2026', ['网课真实验收', '事件']],
+    ['/annual-report?year=2026', [petName, '2026']],
+  ];
+  for (const [path, expected] of reports) {
+    await client.page.goto(`${vueUrl}${path}`, { waitUntil: 'networkidle', timeout: 30000 });
+    for (const text of expected) {
+      try {
+        await client.page.getByText(text, { exact: false }).first().waitFor({
+          state: 'visible',
+          timeout: 15000,
+        });
+      } catch (error) {
+        const snapshot = await client.page.evaluate(() => ({
+          text: document.body.innerText.slice(0, 3000),
+          activePetId: localStorage.getItem('activePetId'),
+          token: Boolean(localStorage.getItem('access_token')),
+        }));
+        throw new Error(`Report ${path} missing ${text}: ${JSON.stringify(snapshot)}`, {
+          cause: error,
+        });
+      }
+    }
+    const layout = await client.page.evaluate(() => ({
+      width: document.documentElement.scrollWidth,
+      viewport: document.documentElement.clientWidth,
+      height: document.body.scrollHeight,
+    }));
+    if (layout.width > layout.viewport + 2 || layout.height < 300) {
+      throw new Error(`Report layout invalid at ${path}: ${JSON.stringify(layout)}`);
+    }
+    if (path.includes('/reports/weight') && (await client.page.locator('body').innerText()).includes('品种基准\n未配置')) {
+      throw new Error('Weight report did not apply the effective pet-config baseline');
+    }
+  }
+  if (errors.some((message) => /overflow|uncaught|failed/i.test(message))) {
+    throw new Error(`Report page errors: ${JSON.stringify(errors)}`);
+  }
+  return true;
 }
 
 async function connectSyncSocket(page, token) {
@@ -423,10 +499,49 @@ try {
     await api(clientA.page, '/pets', {
       method: 'POST',
       token: tokenA,
-      body: { name: '同步鸟', type: 'parrot', avatar_url: '/defaults/bird-avatar-green.svg' },
+      body: {
+        name: '同步鸟',
+        type: 'parrot',
+        species: 'budgerigar',
+        birth_date: '2024-04-12',
+        avatar_url: '/defaults/bird-avatar-green.svg',
+      },
     }),
     'create real-account pet',
   );
+  for (const [weight, date] of [[42, '2026-05-13'], [42.5, '2026-06-13'], [43, '2026-07-13']]) {
+    assertOk(
+      await api(clientA.page, `/pets/${pet.id}/weights`, {
+        method: 'POST', token: tokenA, body: { weight, unit: 'g', date },
+      }),
+      'create report weight',
+    );
+  }
+  for (const [amount, category, date] of [[98, 'food', '2026-06-13'], [128, 'medical', '2026-07-13']]) {
+    assertOk(
+      await api(clientA.page, `/pets/${pet.id}/expenses`, {
+        method: 'POST', token: tokenA, body: { amount, category, date },
+      }),
+      'create report expense',
+    );
+  }
+  assertOk(
+    await api(clientA.page, `/pets/${pet.id}/events`, {
+      method: 'POST', token: tokenA,
+      body: { record_type: 'checkin', description: '网课真实验收', date: '2026-07-13T08:00:00Z' },
+    }),
+    'create report event',
+  );
+  const aiStream = await streamAi(clientA.page, pet.id, tokenA);
+  if (!aiStream.ok) throw new Error(`AI stream failed: ${JSON.stringify(aiStream)}`);
+  const aiDone = aiStream.events.find((event) => event.name === 'done')?.data;
+  const aiMeta = aiStream.events.find((event) => event.name === 'meta')?.data;
+  if (!aiDone?.content?.includes(pet.name) || !aiDone.content.includes('43g')) {
+    throw new Error(`AI stream missed real pet context: ${JSON.stringify(aiStream)}`);
+  }
+  if (aiMeta?.tool_calls?.[0]?.result?.counts?.weights !== 3) {
+    throw new Error(`AI tool details missed real records: ${JSON.stringify(aiMeta)}`);
+  }
   await assertFlutterPetRefresh(clientB.page, tokenB, pet.name);
   await assertVuePetRefresh(vueClient, pet.name);
   const uploaded = assertOk(
@@ -510,6 +625,7 @@ try {
   if (!adminRow || adminRow.media_bytes !== uploaded.size_bytes) {
     throw new Error(`Admin storage missing account: ${JSON.stringify(adminStorage)}`);
   }
+  const reportUiVerified = await assertVueReports(vueClient, pet.name);
 
   console.log(
     JSON.stringify(
@@ -524,6 +640,8 @@ try {
         mediaBytes: petStorage.media_bytes,
         accountBytes: accountStorage.total_bytes,
         vueUiVerified: Boolean(vueClient),
+        reportUiVerified,
+        aiStreamMode: aiMeta?.mode,
       },
       null,
       2,

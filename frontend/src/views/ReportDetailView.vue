@@ -34,11 +34,21 @@ const petStore = usePetStore()
 const weightStore = useWeightStore()
 const expensesStore = useExpensesStore()
 const eventsStore = useEventsStore()
-const { loadPetConfig, getExpenseCategoryLabel, getEventTypeLabel } = usePetConfig()
+const {
+  config: petConfig,
+  loadPetConfig,
+  getExpenseCategoryLabel,
+  getEventTypeLabel,
+} = usePetConfig()
 const posterRef = ref<HTMLElement | null>(null)
 
-onMounted(() => {
-  void loadPetConfig()
+onMounted(async () => {
+  await Promise.all([petStore.refreshPets(), loadPetConfig()])
+  await Promise.all([
+    weightStore.fetchRecords(),
+    expensesStore.fetchRecords(),
+    eventsStore.fetchRecords(),
+  ])
 })
 
 const reportType = computed<ReportType>(() => {
@@ -99,6 +109,7 @@ const minWeight = computed(() => (weightValues.value.length ? Math.min(...weight
 const maxWeight = computed(() => (weightValues.value.length ? Math.max(...weightValues.value) : 0))
 const weightRange = computed(() => Number((maxWeight.value - minWeight.value).toFixed(1)))
 const breedWeightRange = computed(() => {
+  void petConfig.value?.version
   const pet = petStore.currentPet
   if (!pet?.species || !pet.birth_date || latestWeight.value === null) return null
   const stage = getAgeStage(pet.birth_date)
@@ -162,6 +173,7 @@ const totalExpense = computed(() =>
   expenseRecords.value.reduce((sum, record) => sum + Number(record.amount || 0), 0)
 )
 const expenseBenchmark = computed(() => {
+  void petConfig.value?.version
   const breed = petStore.currentPet?.species
   if (!breed) return null
   const range = getMonthlyExpenseRange(breed)
@@ -187,6 +199,7 @@ const eventRecords = computed(() =>
 )
 const eventHighlight = computed(() => eventRecords.value[0]?.description || '还没有写下本期高光事件')
 const commonEventHits = computed(() => {
+  void petConfig.value?.version
   const breed = petStore.currentPet?.species
   if (!breed) return []
   const common = new Set(getCommonEvents(breed))

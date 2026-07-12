@@ -1583,6 +1583,7 @@ class _ReportQr extends StatelessWidget {
       ),
       child: QrImageView(
         data: data,
+        semanticsLabel: '报告二维码：$data',
         version: QrVersions.auto,
         gapless: false,
         padding: EdgeInsets.zero,

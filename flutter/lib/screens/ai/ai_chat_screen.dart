@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -175,6 +177,49 @@ class _StatusBanner extends StatelessWidget {
       ),
     );
   }
+}
+
+Future<void> _showToolCallDetails(BuildContext context, AIToolCall call) {
+  const encoder = JsonEncoder.withIndent('  ');
+  String pretty(Object? value) {
+    try {
+      return encoder.convert(value is String ? jsonDecode(value) : value);
+    } catch (_) {
+      return value?.toString() ?? '-';
+    }
+  }
+
+  return showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (context) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(call.name, style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 6),
+              Text(
+                '${call.status} · ${call.duration}ms',
+                style: TextStyle(color: HayPetText.secondary(context)),
+              ),
+              const SizedBox(height: 18),
+              const Text('调用参数', style: TextStyle(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              SelectableText(pretty(call.arguments)),
+              const SizedBox(height: 18),
+              const Text('执行结果', style: TextStyle(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              SelectableText(pretty(call.result)),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class _QuickCommands extends StatelessWidget {
@@ -371,52 +416,61 @@ class _ToolCallChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final success = call.status != 'error';
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: HayPetSpacing.sm,
-        vertical: HayPetSpacing.xs,
-      ),
-      decoration: BoxDecoration(
-        color: success
-            ? HayPetSemantic.success(context).withValues(alpha: 0.12)
-            : HayPetSemantic.error(context).withValues(alpha: 0.12),
-        borderRadius: HayPetRadius.fullAll,
-        border: Border.all(
-          color: success
-              ? HayPetSemantic.success(context).withValues(alpha: 0.35)
-              : HayPetSemantic.error(context).withValues(alpha: 0.35),
+    return InkWell(
+      borderRadius: HayPetRadius.fullAll,
+      onTap: () => _showToolCallDetails(context, call),
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: HayPetSpacing.sm,
+          vertical: HayPetSpacing.xs,
         ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            success ? Icons.check_circle_outline : Icons.error_outline,
-            size: HayPetIconSize.xs,
+        decoration: BoxDecoration(
+          color: success
+              ? HayPetSemantic.success(context).withValues(alpha: 0.12)
+              : HayPetSemantic.error(context).withValues(alpha: 0.12),
+          borderRadius: HayPetRadius.fullAll,
+          border: Border.all(
             color: success
-                ? HayPetSemantic.success(context)
-                : HayPetSemantic.error(context),
+                ? HayPetSemantic.success(context).withValues(alpha: 0.35)
+                : HayPetSemantic.error(context).withValues(alpha: 0.35),
           ),
-          const SizedBox(width: HayPetSpacing.xs),
-          Text(
-            call.name,
-            style: TextStyle(
-              color: HayPetText.primary(context),
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              success ? Icons.check_circle_outline : Icons.error_outline,
+              size: HayPetIconSize.xs,
+              color: success
+                  ? HayPetSemantic.success(context)
+                  : HayPetSemantic.error(context),
             ),
-          ),
-          if (call.duration > 0) ...[
             const SizedBox(width: HayPetSpacing.xs),
             Text(
-              '${call.duration}ms',
+              call.name,
               style: TextStyle(
-                color: HayPetText.tertiary(context),
-                fontSize: 11,
+                color: HayPetText.primary(context),
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
               ),
             ),
+            if (call.duration > 0) ...[
+              const SizedBox(width: HayPetSpacing.xs),
+              Text(
+                '${call.duration}ms',
+                style: TextStyle(
+                  color: HayPetText.tertiary(context),
+                  fontSize: 11,
+                ),
+              ),
+            ],
+            Icon(
+              Icons.expand_more,
+              size: 14,
+              color: HayPetText.tertiary(context),
+            ),
           ],
-        ],
+        ),
       ),
     );
   }

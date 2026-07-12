@@ -20,14 +20,15 @@ export interface CreateExpenseRequest {
 
 export const expensesApi = {
   list(petId: string): Promise<ExpenseRecord[]> {
-    return client.get(`/expenses?pet_id=${petId}`)
+    return client.get(`/pets/${petId}/expenses`)
   },
 
   create(data: CreateExpenseRequest): Promise<ExpenseRecord> {
-    return client.post('/expenses', data)
+    const { pet_id, ...payload } = data
+    return client.post(`/pets/${pet_id}/expenses`, payload)
   },
 
-  delete(id: string): Promise<void> {
-    return client.delete(`/expenses/${id}`)
+  delete(petId: string, id: string): Promise<void> {
+    return client.delete(`/pets/${petId}/expenses/${id}`)
   },
 }

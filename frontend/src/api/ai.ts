@@ -42,6 +42,53 @@ export async function sendChatMessage(
   return response as unknown as ChatResponse
 }
 
+export async function streamChatMessage(
+  messages: { role: string; content: string }[],
+  petId: string | undefined,
+  handlers: {
+    onDelta: (content: string) => void
+    onMeta?: (meta: { mode?: string; tool_calls?: ToolCall[] }) => void
+  },
+): Promise<ChatResponse> {
+  const apiBase = import.meta.env.VITE_API_BASE_URL || '/api/v1'
+  const token = localStorage.getItem('access_token')
+  const response = await fetch(`${apiBase}/ai-chat/chat/stream`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({ messages, pet_id: petId }),
+  })
+  if (!response.ok || !response.body) {
+    throw new Error(`AI 流式请求失败 (${response.status})`)
+  }
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+  let eventName = ''
+  let finalResponse: ChatResponse = { content: '', tool_calls: [] }
+  while (true) {
+    const { value, done } = await reader.read()
+    buffer += decoder.decode(value || new Uint8Array(), { stream: !done })
+    const blocks = buffer.split('\n\n')
+    buffer = blocks.pop() || ''
+    for (const block of blocks) {
+      for (const line of block.split('\n')) {
+        if (line.startsWith('event:')) eventName = line.slice(6).trim()
+        if (!line.startsWith('data:')) continue
+        const data = JSON.parse(line.slice(5).trim())
+        if (eventName === 'delta') handlers.onDelta(data.content || '')
+        if (eventName === 'meta') handlers.onMeta?.(data)
+        if (eventName === 'done') finalResponse = data
+      }
+      eventName = ''
+    }
+    if (done) break
+  }
+  return finalResponse
+}
+
 /**
  * 健康检查
  */

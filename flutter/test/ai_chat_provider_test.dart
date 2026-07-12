@@ -1,5 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:haypet_mobile/api/client.dart';
 import 'package:haypet_mobile/models/event_record.dart';
 import 'package:haypet_mobile/models/expense_record.dart';
 import 'package:haypet_mobile/models/pet.dart';
@@ -50,6 +55,58 @@ void main() {
     expect(messages.last.localFallback, isTrue);
     expect(messages.last.content, contains('小绿'));
     expect(messages.last.content, contains('43.0g'));
+  });
+
+  test('AI chat applies SSE deltas and tool call details', () async {
+    final sse = [
+      'event: meta',
+      'data: {"mode":"real_local","tool_calls":[{"name":"get_pet_account_context","arguments":{"pet_id":"pet-1"},"result":{"counts":{"weights":1}},"status":"success","duration":4}]}',
+      '',
+      'event: delta',
+      'data: {"content":"小绿"}',
+      '',
+      'event: delta',
+      'data: {"content":" 43g"}',
+      '',
+      'event: done',
+      'data: {"content":"小绿 43g","tool_calls":[{"name":"get_pet_account_context","arguments":{"pet_id":"pet-1"},"result":{"counts":{"weights":1}},"status":"success","duration":4}]}',
+      '',
+    ].join('\n');
+    String? requestedPath;
+    final client = MockClient((request) async {
+      requestedPath = request.url.path;
+      return http.Response.bytes(
+        utf8.encode(sse),
+        200,
+        headers: {'content-type': 'text/event-stream; charset=utf-8'},
+      );
+    });
+    final container = ProviderContainer(
+      overrides: [
+        aiChatHttpClientProvider.overrideWithValue(client),
+        aiChatApiClientProvider.overrideWithValue(
+          ApiClient(baseUrl: 'http://test.local/api/v1'),
+        ),
+        petRepositoryProvider.overrideWithValue(_FakePetRepository()),
+        weightRepositoryProvider.overrideWithValue(_FakeWeightRepository()),
+        expenseRepositoryProvider.overrideWithValue(_FakeExpenseRepository()),
+        eventRepositoryProvider.overrideWithValue(_FakeEventRepository()),
+        photoRepositoryProvider.overrideWithValue(_FakePhotoRepository()),
+      ],
+    );
+    addTearDown(container.dispose);
+    await container.read(aiChatProvider.notifier).load();
+    await container.read(petStateProvider.notifier).loadPets();
+
+    await container.read(aiChatProvider.notifier).send('健康总结');
+
+    expect(requestedPath, '/api/v1/ai-chat/chat/stream');
+    expect(container.read(aiChatProvider).error, isNull);
+    final message = container.read(aiChatProvider).messages.last;
+    expect(message.content, startsWith('小绿 43g'));
+    expect(message.toolCalls, hasLength(1));
+    expect(message.toolCalls.first.name, 'get_pet_account_context');
+    expect(message.toolCalls.first.result, isA<Map<String, dynamic>>());
   });
 }
 

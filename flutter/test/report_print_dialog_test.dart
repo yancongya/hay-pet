@@ -5,6 +5,7 @@ import 'package:haypet_mobile/models/pet.dart';
 import 'package:haypet_mobile/screens/reports/report_print_dialog.dart';
 import 'package:haypet_mobile/utils/insights_metrics.dart';
 import 'package:haypet_mobile/utils/weight_units.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 void main() {
   testWidgets('renders annual and insight print reports', (tester) async {
@@ -35,6 +36,15 @@ void main() {
       expect(find.text(scenario.expectedText), findsOneWidget);
       expect(find.text('下载图片'), findsOneWidget);
       expect(find.text('系统分享'), findsOneWidget);
+      final qrCodes = tester.widgetList<QrImageView>(find.byType(QrImageView));
+      expect(qrCodes, isNotEmpty);
+      expect(
+        qrCodes.every(
+          (qr) => qr.semanticsLabel.startsWith('报告二维码：haypet://'),
+        ),
+        isTrue,
+        reason: '${scenario.kind.name} must encode a real Hay!Pet deep link',
+      );
       expect(
         flutterErrors.where(
           (error) => error.exceptionAsString().contains('overflowed by'),

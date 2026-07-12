@@ -122,3 +122,15 @@ export function getShareLink(petId?: string, year?: number): string {
   }
   return DEFAULT_LINK
 }
+
+export function getAnnualReportLink(petId: string, year: number): string {
+  return `${window.location.origin}/annual-report?year=${year}&pet=${encodeURIComponent(petId)}`
+}
+
+export function getInsightReportLink(
+  petId: string,
+  scope: string,
+  focusDate: string,
+): string {
+  return `${window.location.origin}/insights?pet=${encodeURIComponent(petId)}&scope=${encodeURIComponent(scope)}&date=${encodeURIComponent(focusDate)}`
+}

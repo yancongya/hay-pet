@@ -30,6 +30,7 @@ import EmptyState from '@/components/common/EmptyState.vue'
 import TimeScopeSelector from '@/components/common/TimeScopeSelector.vue'
 import InsightReportPrintDialog from '@/components/share/InsightReportPrintDialog.vue'
 import { usePetConfig } from '@/composables/usePetConfig'
+import { getInsightReportLink } from '@/utils/share'
 import { getMonthlyExpenseRange } from '@/utils/breedLookup'
 
 const { t } = useI18n()
@@ -77,7 +78,11 @@ function getWeightUnit(): string {
 
 // === 分享功能 ===
 const showShareDialog = ref(false)
-const shareLink = ref('https://github.com/haypet/haypet-2.0')
+const shareLink = computed(() => {
+  const petId = petStore.activePetId || ''
+  const focus = `${currentYear.value}-${String(currentMonth.value).padStart(2, '0')}`
+  return getInsightReportLink(petId, timeScope.value, focus)
+})
 
 const reportWeights = computed(() => filteredWeights.value.length > 0 ? filteredWeights.value : weightStore.sortedRecords.value)
 const reportExpenses = computed(() => filteredExpenses.value.length > 0 ? filteredExpenses.value : expensesStore.sortedRecords.value)

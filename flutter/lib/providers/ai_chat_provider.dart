@@ -49,9 +49,21 @@ class AIChatState {
   }
 }
 
+final aiChatHttpClientProvider = Provider<http.Client>((ref) {
+  final client = http.Client();
+  ref.onDispose(client.close);
+  return client;
+});
+
+final aiChatApiClientProvider = Provider<ApiClient>((ref) => apiClient);
+
 final aiChatProvider =
     StateNotifierProvider<AIChatNotifier, AIChatState>((ref) {
-  return AIChatNotifier(ref, http.Client())..load();
+  return AIChatNotifier(
+    ref,
+    ref.watch(aiChatHttpClientProvider),
+    ref.watch(aiChatApiClientProvider),
+  )..load();
 });
 
 const aiQuickCommands = <AIQuickCommand>[
@@ -83,11 +95,12 @@ const aiQuickCommands = <AIQuickCommand>[
 ];
 
 class AIChatNotifier extends StateNotifier<AIChatState> {
-  AIChatNotifier(this._ref, this._client) : super(const AIChatState());
+  AIChatNotifier(this._ref, this._client, this._apiClient)
+      : super(const AIChatState());
 
   final Ref _ref;
   final http.Client _client;
-  final ApiClient _apiClient = ApiClient();
+  final ApiClient _apiClient;
 
   static const _storageKey = 'ai.chat.messages.v1';
 
@@ -125,8 +138,15 @@ class AIChatNotifier extends StateNotifier<AIChatState> {
       content: text,
       createdAt: DateTime.now(),
     );
+    final assistantId = aiChatMessageId();
+    final pendingAssistant = AIChatMessage(
+      id: assistantId,
+      role: AIChatRole.assistant,
+      content: '',
+      createdAt: DateTime.now(),
+    );
     state = state.copyWith(
-      messages: [...state.messages, userMessage],
+      messages: [...state.messages, userMessage, pendingAssistant],
       sending: true,
       error: null,
     );
@@ -138,7 +158,13 @@ class AIChatNotifier extends StateNotifier<AIChatState> {
     var localFallback = false;
 
     try {
-      reply = await _requestBackend(text);
+      reply = await _requestBackend(
+        text,
+        onDelta: (content) => _replaceAssistant(
+          assistantId,
+          content: content,
+        ),
+      );
     } catch (backendError) {
       if (provider == null) {
         reply = _AIChatReply(
@@ -166,7 +192,7 @@ class AIChatNotifier extends StateNotifier<AIChatState> {
     }
 
     final assistant = AIChatMessage(
-      id: aiChatMessageId(),
+      id: assistantId,
       role: AIChatRole.assistant,
       content: reply.content,
       createdAt: DateTime.now(),
@@ -174,7 +200,10 @@ class AIChatNotifier extends StateNotifier<AIChatState> {
       localFallback: localFallback,
     );
     state = state.copyWith(
-      messages: [...state.messages, assistant],
+      messages: [
+        for (final message in state.messages)
+          if (message.id == assistantId) assistant else message,
+      ],
       sending: false,
       usingLocalFallback: localFallback || provider == null,
     );
@@ -207,7 +236,10 @@ class AIChatNotifier extends StateNotifier<AIChatState> {
 
   bool _hasReadyProvider() => _boundTextProvider() != null;
 
-  Future<_AIChatReply> _requestBackend(String userText) async {
+  Future<_AIChatReply> _requestBackend(
+    String userText, {
+    required void Function(String content) onDelta,
+  }) async {
     final session = _ref.read(sessionProvider);
     final pet = _ref.read(petStateProvider).activePet;
     final context = _buildContext();
@@ -228,28 +260,80 @@ class AIChatNotifier extends StateNotifier<AIChatState> {
     });
     messages.add({'role': 'user', 'content': userText});
 
-    final response = await _apiClient.post('/ai-chat/chat', body: {
-      'messages': messages,
-      'pet_id': pet?.id,
-    }).timeout(const Duration(seconds: 20));
-
-    if (response is! Map<String, dynamic>) {
-      throw const FormatException('AI 后端响应格式无效');
+    final request = http.Request(
+      'POST',
+      Uri.parse('${_apiClient.baseUrl}/ai-chat/chat/stream'),
+    )
+      ..headers['Content-Type'] = 'application/json'
+      ..body = jsonEncode({'messages': messages, 'pet_id': pet?.id});
+    if (session.token != null) {
+      request.headers['Authorization'] = 'Bearer ${session.token}';
     }
-    final content = response['content'];
-    if (content is! String || content.trim().isEmpty) {
-      throw const FormatException('AI 后端响应缺少 content');
+    final response = await _client.send(request).timeout(
+          const Duration(seconds: 20),
+        );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw StateError('AI 后端流式请求失败 (${response.statusCode})');
     }
-    final toolCalls = (response['tool_calls'] as List<dynamic>? ?? const [])
-        .whereType<Map<String, dynamic>>()
-        .map(AIToolCall.fromJson)
-        .toList();
+    var eventName = '';
+    var streamedContent = '';
+    Map<String, dynamic>? donePayload;
+    List<AIToolCall> toolCalls = const [];
+    await response.stream
+        .transform(utf8.decoder)
+        .transform(const LineSplitter())
+        .forEach((line) {
+      if (line.startsWith('event:')) {
+        eventName = line.substring(6).trim();
+        return;
+      }
+      if (!line.startsWith('data:')) return;
+      final payload = jsonDecode(line.substring(5).trim());
+      if (payload is! Map<String, dynamic>) return;
+      if (eventName == 'delta') {
+        streamedContent += payload['content']?.toString() ?? '';
+        onDelta(streamedContent);
+      } else if (eventName == 'meta') {
+        toolCalls = _toolCallsFromPayload(payload);
+      } else if (eventName == 'done') {
+        donePayload = payload;
+      }
+    });
+    final content = donePayload?['content']?.toString() ?? streamedContent;
+    if (content.trim().isEmpty) {
+      throw const FormatException('AI 后端流缺少 content');
+    }
+    final doneCalls = _toolCallsFromPayload(donePayload ?? const {});
+    if (doneCalls.isNotEmpty) toolCalls = doneCalls;
 
     return _AIChatReply(
       content: session.isVisitor
           ? '${content.trim()}\n\n提示：当前未登录，后端会按演示数据回答。'
           : content.trim(),
       toolCalls: toolCalls,
+    );
+  }
+
+  void _replaceAssistant(
+    String id, {
+    required String content,
+    List<AIToolCall> toolCalls = const [],
+  }) {
+    state = state.copyWith(
+      messages: [
+        for (final message in state.messages)
+          if (message.id == id)
+            AIChatMessage(
+              id: message.id,
+              role: message.role,
+              content: content,
+              createdAt: message.createdAt,
+              toolCalls: toolCalls.isEmpty ? message.toolCalls : toolCalls,
+              localFallback: message.localFallback,
+            )
+          else
+            message,
+      ],
     );
   }
 
@@ -433,6 +517,13 @@ class _AIChatReply {
 
   final String content;
   final List<AIToolCall> toolCalls;
+}
+
+List<AIToolCall> _toolCallsFromPayload(Map<String, dynamic> payload) {
+  return (payload['tool_calls'] as List<dynamic>? ?? const [])
+      .whereType<Map<String, dynamic>>()
+      .map(AIToolCall.fromJson)
+      .toList();
 }
 
 AIChatMessage _welcomeMessage() {

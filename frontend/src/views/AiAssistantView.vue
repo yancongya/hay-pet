@@ -7,7 +7,7 @@ import { useI18n } from 'vue-i18n'
 import { usePetStore } from '@/stores/pet'
 import { isDemoMode } from '@/api/client'
 import { 
-  sendChatMessage, 
+  streamChatMessage,
   generateMessageId,
   type ChatMessage,
   type ToolCall
@@ -77,18 +77,26 @@ const sendMessage = async (text?: string) => {
     // Get pet context
     const petId = petStore.activePetId || undefined
 
-    // Call API
-    const response = await sendChatMessage(apiMessages, petId)
-
-    // Add assistant message
+    // Keep one assistant bubble and append SSE deltas as they arrive.
     const assistantMessage: ChatMessage = {
       id: generateMessageId(),
       role: 'assistant',
-      content: response.content,
-      toolCalls: response.tool_calls,
+      content: '',
+      toolCalls: [],
       timestamp: new Date()
     }
     messages.value.push(assistantMessage)
+    const response = await streamChatMessage(apiMessages, petId, {
+      onDelta(chunk) {
+        assistantMessage.content += chunk
+        scrollToBottom()
+      },
+      onMeta(meta) {
+        assistantMessage.toolCalls = meta.tool_calls || []
+      },
+    })
+    assistantMessage.content = response.content || assistantMessage.content
+    assistantMessage.toolCalls = response.tool_calls || assistantMessage.toolCalls
   } catch (error: any) {
     // Add error message
     const errorMessage: ChatMessage = {

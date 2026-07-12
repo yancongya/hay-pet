@@ -308,12 +308,13 @@ Completed:
 - If the backend is unavailable, Flutter falls back to configured OpenAI-compatible text provider settings; if no provider is usable, it generates a local Hay!Pet data summary from current pet, weight, expense, event, and photo state.
 - Added `flutter/test/ai_chat_provider_test.dart` to verify the no-model fallback path still produces a data-based answer.
 
-Remaining for full Web/BeeCount parity:
+Full Web/BeeCount parity completed in this slice:
 
-- Add an expanded tool-call detail view like Web `AiAssistantView.vue` so MCP arguments/results can be inspected.
-- Add streaming response support when `/api/v1/ai-chat/chat/stream` becomes real.
+- Tool-call chips now open a detail sheet with arguments, result, status, and duration.
+- Web and Flutter both consume real `/api/v1/ai-chat/chat/stream` SSE meta/delta/done events and update one assistant bubble incrementally.
+- The no-key backend path resolves the authenticated user correctly and builds a deterministic answer from the real pet profile and records instead of mock data.
 - Decide whether mobile real-mode AI secrets should stay server-side only; current backend uses environment variables for real mode, while Flutter provider direct call is only a fallback.
-- Keep expanding `scripts/smoke-sync-e2e.sh` from browser-origin API/WebSocket journey into a true Flutter UI click journey once stable semantics/test hooks exist for canvas-rendered controls.
+- `scripts/smoke-sync-e2e.sh` now has stable Flutter Semantics hooks and verifies Flutter Settings -> Sync -> Cloud Sync, Vue Device Management, cross-client pet refresh, real AI SSE/tool context, and all four Web report routes.
 
 Web/Flutter communication verification boundary:
 

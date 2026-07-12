@@ -4,7 +4,7 @@
 
 **Phase 20: Flutter 移动端 (对齐 BeeCount)** — 🔄 进行中
 
-下一步: Flutter 年度报告多页 story flow 已完成首版并接入最终海报；继续进行真实移动/Web 视觉验收和账号云同步冲突详情 UI、Flutter click-level journey、Web UI 同步状态断言。
+下一步: Phase 20 前四个收尾阶段已完成；继续图片压缩、原生 Android/iOS 发布与真机 AlarmManager/background audio 验收。
 
 ### 路线决策
 - **选定路线:** 路线 B — 独立 Flutter 原生 App
@@ -27,6 +27,15 @@
 | 20.7 | 洞察 + 分享 | 🔄 移动端首版已对齐 |
 | 20.8 | 设置 + 同步 | 🔄 设置页核心层级已对齐 |
 | 20.9 | 认证 + 发布 | 🔄 真实 JWT 认证已接入，原生发布待后续 |
+
+#### Phase 20 前四个收尾阶段（2026-07-13）
+
+- 质量门禁：Web 严格 TypeScript/构建、Flutter 全量 analyze/test、后端全量 pytest 均通过。
+- 点击级真实账号旅程：双 Flutter Web + Vue + FastAPI 共用临时真实账号，已验证设置/云同步导航、Web 设备管理、WebSocket、跨端宠物刷新、媒体、网课和存储统计。
+- 数据管理：全账号多宠物 JSON/ZIP 导入导出、媒体二进制、统一日志、配置版本历史/回滚、默认头像上传和全局/账号覆盖已闭环。
+- AI：Web/Flutter 使用 `/ai-chat/chat/stream` SSE 增量渲染，工具调用显示参数、结果、状态和耗时；无外部模型时仍从真实账号数据生成 `real_local` 回答。
+- 报告：年报与体重/花费/事件链接和二维码改为真实 Hay!Pet 路由；Web standalone 报告会主动加载宠物及记录，体重/花费 API 已统一为 pet-scoped 后端契约。
+- 真实账号自动验收输出：`reportUiVerified=true`、`vueUiVerified=true`、`aiStreamMode=real_local`，体重 3 条、花费 2 条、事件/网课/媒体均从真实 API 写入。
 
 #### 20.8.1 账号云同步设计决策
 

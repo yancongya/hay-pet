@@ -21,6 +21,7 @@ import { fetchAnnualReportData, fetchMockAnnualReportData } from '@/utils/report
 import { useAuthStore } from '@/stores/auth'
 import ShareDialog from '@/components/share/ShareDialog.vue'
 import YearPickerDialog from '@/components/report/YearPickerDialog.vue'
+import { getAnnualReportLink } from '@/utils/share'
 
 type ReportPage = {
   key: string
@@ -40,7 +41,10 @@ const reportData = ref<AnnualReportData | null>(null)
 const showShareDialog = ref(false)
 const showYearPicker = ref(false)
 const reportAvatarFailed = ref(false)
-const shareLink = ref('https://github.com/haypet/haypet-2.0')
+const shareLink = computed(() => {
+  const petId = reportData.value?.petId || ''
+  return getAnnualReportLink(petId, year.value)
+})
 
 const year = computed(() => {
   const yearParam = route.query.year
