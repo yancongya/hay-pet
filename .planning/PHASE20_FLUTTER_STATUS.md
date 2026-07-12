@@ -320,8 +320,7 @@ Web/Flutter communication verification boundary:
 
 - Shared protocol is aligned: Web and Flutter both use `/auth/*`, `/auth/members`, `/devices`, `/sync/push`, `/sync/pull`, and `/ws?token=...`.
 - Current automated coverage is enough for backend contract and client sync engine confidence: server sync/device contract tests, Flutter sync engine tests, two-browser authenticated API/WebSocket journey, and Flutter Web render smoke.
-- Current automated coverage is not yet enough to claim full UI-level parity: Web account/device/sync pages are not clicked end-to-end, Flutter canvas-rendered settings/sync pages are not clicked end-to-end, and cross-client UI refresh is not visually asserted.
-- Next verification slice should add stable Flutter Semantics/test hooks, then implement Web UI journey, Flutter UI journey, and Web ↔ Flutter UI refresh assertions.
+- Click-level real-account coverage now verifies Vue device management, Flutter Settings -> Sync -> Cloud Sync, and Web/Flutter pet refresh. Phase 21.4 will extend the same journey to members, settings, media, tags, revocation, and offline/reconnect edge cases.
 
 ## Flutter Data Management Slice
 
@@ -329,8 +328,8 @@ Status: Settings / Data Management now has executable import, storage, cleanup, 
 
 Completed:
 
-- JSON/ZIP import preflight now parses Hay!Pet export packages and can write eligible current-pet weight, expense, and event records after explicit confirmation.
-- Import conflict safety is deliberately scoped to the current active pet; other pet IDs, missing IDs, and duplicate source IDs are skipped until repository-level multi-pet upsert exists.
+- JSON/ZIP import preflight parses Hay!Pet packages. Real accounts send the package to the transactional full-account backend importer; visitor/local mode keeps the scoped current-pet fallback.
+- The backend importer supports multi-pet records, source-ID preservation, account isolation, collision-safe skip/replace behavior, configuration overrides, and media metadata/binaries.
 - Storage management now includes real media-size indexing for data URI attachments and IO local files, with unknown counts for remote URLs or inaccessible paths.
 - Data cleanup now scans empty attachment references, duplicate references, and IO app-document orphan media files.
 - Empty attachment cleanup rewrites affected records without deleting the records.
@@ -338,11 +337,11 @@ Completed:
 - Clear local data now executes for the current active pet by deleting weight, expense, and event records after a mode-aware confirmation dialog.
 - Added focused tests for JSON/ZIP import parsing and data URI media-size calculation.
 
-Remaining:
+Remaining for Phase 21:
 
-- Full-account multi-pet import that preserves source IDs needs repository-level batch upsert APIs.
-- True media ZIP embedding still requires a normalized app media storage root instead of path/URL references only.
-- UI-level Flutter click automation for Settings / Data Management still needs semantics hooks.
+- Normalize the media storage root and verify complete ZIP binary restore across Web and Flutter.
+- Add malformed/oversized ZIP defenses and large multi-pet transactional stress tests.
+- Extend Flutter click automation from Sync settings into Data Management actions.
 
 Must become true:
 
@@ -356,10 +355,10 @@ Must become true:
 Recommended execution order:
 
 1. ✅ Add a Flutter pending-change store and change model.
-2. 🔄 Wrap pet/weight/expense/event/photo/settings mutations so successful local writes enqueue sync changes. Current coverage: remote-write fallback for pet/weight/expense/event; photo manual changes; settings snapshots.
-3. 🔄 Implement sync payload mappers for pet/weight/expense/event/photo/settings.
+2. ✅ Wrap pet/weight/expense/event/photo/settings mutations so successful local writes enqueue sync changes.
+3. ✅ Implement sync payload mappers for pet/weight/expense/event/photo/settings.
 4. ✅ Replace the current empty `/sync/push` body with real queued changes and remove accepted/skipped changes from the queue.
-5. 🔄 Implement pull appliers for pets, weight, expense, event, photos, settings/system audit. Current coverage: IO pet/weight/expense/event/photo Drift cache apply; settings snapshots write SharedPreferences; system audit is applied through event records; Web preview reports skipped because Drift IO storage is unavailable there. Conflict detail UI now shows per-change push result details and rejected queue reasons. Remaining: Flutter UI click-level fixture verification.
-6. 🔄 Add websocket realtime client and auto-sync debounce. Current coverage: real `/ws?token=...` transport, ping, `sync_change` debounce pull, Settings status row, reconnect backoff, and self-device event filtering. Browser-origin authenticated WebSocket journey is now automated.
+5. ✅ Implement IO pull appliers for pets, weight, expense, event, photos, settings/system audit. Web preview intentionally skips Drift IO apply while retaining protocol/reporting coverage.
+6. ✅ Add websocket realtime client, ping, self-device filtering, reconnect backoff, and debounced pull.
 7. ✅ Add tests/smoke flows for sync engine. Current automation: `scripts/smoke-sync-e2e.sh` runs server sync contract pytest, Flutter sync/AI tests, targeted analyze, `git diff --check`; set `HAYPET_RUN_WEB_SMOKE=1` to also build Flutter Web and verify two preview endpoints render `flutter-view`; set `HAYPET_RUN_AUTH_JOURNEY=1` to start a temporary FastAPI backend and run two-browser authenticated sync/WebSocket/payload/conflict assertions.
-8. 🔄 Add UI-level interoperability tests. Scope: Web account/device/sync click journey, Flutter settings/sync click journey after Semantics hooks, and cross-client UI refresh assertions for devices, members, settings, records, and media.
+8. 🔄 Extend UI-level interoperability tests beyond the completed settings/device/pet path to members, settings, records, media, tags, revocation, and offline/reconnect behavior.
