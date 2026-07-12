@@ -53,8 +53,8 @@ export const useEventsStore = () => {
     mockData: MOCK_EVENTS as any,
     idPrefix: 'e',
     api: {
-      list: eventsApi.list,
-      create: eventsApi.create,
+      list: async (petId: string) => await eventsApi.list(petId) as EventRecord[],
+      create: async (data: any) => await eventsApi.create(data) as EventRecord,
       delete: (id: string) => {
         const petId = petStore.activePetId
         if (!petId) return Promise.resolve()

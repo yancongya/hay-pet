@@ -5,7 +5,7 @@ export interface EventRecord {
   pet_id: string
   date: string
   record_type: string
-  description?: string
+  description: string
   notes?: string
   images?: string[] | string
   metadata?: Record<string, unknown> | string

@@ -10,6 +10,7 @@ from ..database import get_db
 from ..models.user import User
 from ..models.mcp_log import MCPCallLog
 from ..utils.auth import get_current_user
+from ..utils.time import utc_now
 
 router = APIRouter(prefix="/api/v1/mcp-calls", tags=["mcp-calls"])
 
@@ -108,7 +109,7 @@ def get_mcp_call_stats(
     )
 
     # Recent activity (last 24 hours)
-    recent_cutoff = datetime.utcnow() - timedelta(hours=24)
+    recent_cutoff = utc_now() - timedelta(hours=24)
     recent_count = (
         db.query(func.count(MCPCallLog.id))
         .filter(MCPCallLog.user_id == user.id, MCPCallLog.called_at >= recent_cutoff)
@@ -138,7 +139,7 @@ def cleanup_old_calls(
     db: Session = Depends(get_db),
 ):
     """Delete MCP call logs older than specified days (admin/self cleanup)."""
-    cutoff = datetime.utcnow() - timedelta(days=days)
+    cutoff = utc_now() - timedelta(days=days)
 
     deleted = (
         db.query(MCPCallLog)

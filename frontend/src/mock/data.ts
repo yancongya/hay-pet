@@ -206,6 +206,8 @@ export const MOCK_EVENTS: Record<string, Array<{
   streak?: number
   next_due_date?: string
   last_checkin_date?: string
+  parent_task_id?: string
+  checkin_date?: string
 }>> = {
   'pet-001': [
     { id: 'ev1', record_type: 'checkup', description: '年度体检', date: '2026-06-15T10:00:00', notes: '一切正常' },

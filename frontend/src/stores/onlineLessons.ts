@@ -20,6 +20,13 @@ export interface OnlineLessonStats {
   activeDays: number
 }
 
+interface PlaybackEvent {
+  pet_id: string
+  record_type: string
+  date: string
+  metadata?: Record<string, unknown> | string
+}
+
 const DEMO_AUDIO: Record<string, MediaItem[]> = {
   default: [
     {

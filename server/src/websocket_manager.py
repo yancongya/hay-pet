@@ -7,6 +7,7 @@ import json
 from typing import Dict, Set, Optional
 from fastapi import WebSocket
 from datetime import datetime
+from .utils.time import utc_now
 
 
 class WSConnectionManager:
@@ -66,7 +67,7 @@ class WSConnectionManager:
             "entity_id": entity_id,
             "action": action,
             "device_id": device_id,
-            "timestamp": datetime.utcnow().isoformat(),
+            "timestamp": utc_now().isoformat(),
         }
         await self.send_to_user(user_id, message)
     
@@ -76,7 +77,7 @@ class WSConnectionManager:
             "type": "backup_status",
             "run_id": run_id,
             "status": status,
-            "timestamp": datetime.utcnow().isoformat(),
+            "timestamp": utc_now().isoformat(),
         }
         await self.send_to_user(user_id, message)
 

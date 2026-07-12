@@ -144,7 +144,7 @@ class ProfileCard extends StatelessWidget {
                           ],
                         ],
                       ),
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 14,
                         height: 1.35,
                       ),

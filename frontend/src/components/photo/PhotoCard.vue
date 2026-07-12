@@ -51,7 +51,7 @@ function handleTagClick(e: Event, tag: string) {
       <LazyImage
         :src="photo.url"
         :alt="photo.name"
-        :type="photo.type"
+        :type="photo.type === 'video' ? 'video' : 'image'"
         class="media-lazy"
       />
       <!-- Video Play Overlay -->

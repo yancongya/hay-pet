@@ -4,7 +4,7 @@ export interface PetConfig {
   schema_version: string
   version: number
   updated_at: string
-  units: Record<string, unknown>
+  units: { weight?: string; length?: string; currency?: string }
   types: Array<Record<string, any>>
   age_stages: Array<Record<string, any>>
   breeds: Array<Record<string, any>>

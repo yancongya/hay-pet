@@ -1,4 +1,5 @@
 import os
+from contextlib import asynccontextmanager
 from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -44,15 +45,16 @@ try:
 finally:
     db.close()
 
-# 启动备份调度器
-backup_scheduler.start()
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    backup_scheduler.start()
+    try:
+        yield
+    finally:
+        backup_scheduler.stop()
 
-app = FastAPI(title="Hay!Pet API", version="2.0.0")
 
-# 关闭时停止调度器
-@app.on_event("shutdown")
-def shutdown_event():
-    backup_scheduler.stop()
+app = FastAPI(title="Hay!Pet API", version="2.0.0", lifespan=lifespan)
 
 # CORS
 app.add_middleware(

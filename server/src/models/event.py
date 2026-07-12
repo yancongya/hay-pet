@@ -2,6 +2,7 @@ from sqlalchemy import Column, String, Integer, DateTime, ForeignKey
 from datetime import datetime
 import uuid
 from ..database import Base
+from ..utils.time import utc_now
 
 
 class EventRecord(Base):
@@ -27,5 +28,5 @@ class EventRecord(Base):
     parent_task_id = Column(String, nullable=True)
     checkin_date = Column(String, nullable=True)
     next_due_date = Column(String, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=utc_now)
+    updated_at = Column(DateTime, default=utc_now, onupdate=utc_now)

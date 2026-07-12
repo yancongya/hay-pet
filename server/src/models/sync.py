@@ -8,6 +8,7 @@ from sqlalchemy.orm import relationship
 from datetime import datetime
 import uuid
 from ..database import Base
+from ..utils.time import utc_now
 
 
 class SyncChange(Base):
@@ -31,7 +32,7 @@ class SyncChange(Base):
     
     # 时间戳
     updated_at = Column(DateTime, nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=utc_now)
     
     # 索引
     __table_args__ = (
@@ -47,7 +48,7 @@ class SyncCursor(Base):
     id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
     user_id = Column(String, ForeignKey("users.id"), nullable=False, unique=True, index=True)
     last_change_id = Column(Integer, default=0)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    updated_at = Column(DateTime, default=utc_now, onupdate=utc_now)
 
 
 class BackupRemote(Base):
@@ -60,8 +61,8 @@ class BackupRemote(Base):
     provider = Column(String(50), nullable=False)  # s3, b2, gdrive, webdav
     config = Column(Text, nullable=False)  # JSON 格式的配置
     is_enabled = Column(Boolean, default=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=utc_now)
+    updated_at = Column(DateTime, default=utc_now, onupdate=utc_now)
 
 
 class BackupSchedule(Base):
@@ -74,8 +75,8 @@ class BackupSchedule(Base):
     cron_expression = Column(String(50), nullable=False)  # Cron 表达式
     retention_days = Column(Integer, default=30)
     is_enabled = Column(Boolean, default=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=utc_now)
+    updated_at = Column(DateTime, default=utc_now, onupdate=utc_now)
 
 
 class BackupRun(Base):
@@ -89,5 +90,5 @@ class BackupRun(Base):
     file_size = Column(Integer, default=0)
     file_path = Column(String, nullable=True)
     error_message = Column(Text, nullable=True)
-    started_at = Column(DateTime, default=datetime.utcnow)
+    started_at = Column(DateTime, default=utc_now)
     completed_at = Column(DateTime, nullable=True)

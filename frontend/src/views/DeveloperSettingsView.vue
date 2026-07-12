@@ -67,8 +67,7 @@ async function loadPATs() {
   
   patLoading.value = true
   try {
-    const data = await client.get('/pats')
-    pats.value = data as PAT[]
+    pats.value = await client.get<unknown, PAT[]>('/pats')
   } catch (error: any) {
     if (error.message !== 'DEMO_MODE_SKIP') {
       message.error(t('developer.pat.loadError'))

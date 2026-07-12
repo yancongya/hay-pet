@@ -2,6 +2,7 @@ from sqlalchemy import Column, String, Boolean, DateTime
 from datetime import datetime
 import uuid
 from ..database import Base
+from ..utils.time import utc_now
 
 
 class PersonalAccessToken(Base):
@@ -17,4 +18,4 @@ class PersonalAccessToken(Base):
     last_used_at = Column(DateTime, nullable=True)
     last_used_ip = Column(String, nullable=True)
     revoked_at = Column(DateTime, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=utc_now)

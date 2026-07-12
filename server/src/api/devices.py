@@ -11,6 +11,7 @@ from ..models.user import User
 from ..models.device import Device
 from ..schemas.device import DeviceCreate, DeviceResponse, DeviceListResponse
 from ..utils.auth import get_current_user
+from ..utils.time import utc_now
 
 router = APIRouter(prefix="/api/v1/devices", tags=["devices"])
 
@@ -22,7 +23,7 @@ def _is_online(device: Device) -> bool:
     """Check if device is currently online."""
     if not device.last_seen_at:
         return False
-    threshold = datetime.utcnow() - timedelta(minutes=ONLINE_THRESHOLD_MINUTES)
+    threshold = utc_now() - timedelta(minutes=ONLINE_THRESHOLD_MINUTES)
     return device.last_seen_at > threshold
 
 
@@ -54,7 +55,7 @@ def list_devices(
     db: Session = Depends(get_db),
 ):
     """List devices for the current user."""
-    cutoff = datetime.utcnow() - timedelta(days=active_within_days)
+    cutoff = utc_now() - timedelta(days=active_within_days)
 
     query = db.query(Device).filter(
         Device.user_id == user.id,
@@ -115,7 +116,7 @@ def register_device(
         existing.app_version = data.app_version
         existing.os_version = data.os_version
         existing.device_model = data.device_model
-        existing.last_seen_at = datetime.utcnow()
+        existing.last_seen_at = utc_now()
         db.commit()
         db.refresh(existing)
         return _device_to_response(existing)
@@ -128,7 +129,7 @@ def register_device(
         app_version=data.app_version,
         os_version=data.os_version,
         device_model=data.device_model,
-        last_seen_at=datetime.utcnow(),
+        last_seen_at=utc_now(),
     )
     db.add(device)
     db.commit()
@@ -153,7 +154,7 @@ def device_heartbeat(
     if not device:
         raise HTTPException(status_code=404, detail="Device not found")
 
-    device.last_seen_at = datetime.utcnow()
+    device.last_seen_at = utc_now()
     db.commit()
 
     return {"status": "ok"}
@@ -175,7 +176,7 @@ def revoke_device(
     if not device:
         raise HTTPException(status_code=404, detail="Device not found")
 
-    device.revoked_at = datetime.utcnow()
+    device.revoked_at = utc_now()
     db.commit()
 
     return {"status": "revoked", "device_id": device_id}
@@ -187,7 +188,7 @@ def get_online_devices(
     db: Session = Depends(get_db),
 ):
     """Get currently online devices."""
-    threshold = datetime.utcnow() - timedelta(minutes=ONLINE_THRESHOLD_MINUTES)
+    threshold = utc_now() - timedelta(minutes=ONLINE_THRESHOLD_MINUTES)
 
     devices = (
         db.query(Device)

@@ -3,7 +3,7 @@ import 'package:haypet_mobile/providers/session_providers.dart';
 
 void main() {
   test('sessionModeForToken maps empty tokens without preview flag', () {
-    final expected =
+    const expected =
         demoPreviewEnabled ? SessionMode.demo : SessionMode.visitor;
     expect(sessionModeForToken(null), expected);
     expect(sessionModeForToken(''), expected);

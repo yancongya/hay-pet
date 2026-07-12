@@ -5,6 +5,7 @@ import { message } from 'ant-design-vue'
 import { useWeightStore } from '@/stores/weight'
 import { useExpensesStore } from '@/stores/expenses'
 import { useEventsStore } from '@/stores/events'
+import type { EventCategory, RecurrenceType } from '@/stores/events'
 import { usePhotosStore } from '@/stores/photos'
 import { useSettingsStore } from '@/stores/settings'
 import { usePetConfig } from '@/composables/usePetConfig'
@@ -60,7 +61,7 @@ const formData = ref({
   notes: '',
   images: [] as string[],
   isCheckinTask: false,
-  recurrenceType: 'none' as 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly',
+  recurrenceType: 'none' as RecurrenceType,
   recurrenceInterval: 1,
   reminderTime: '',
   tagIds: [] as string[],
@@ -196,7 +197,7 @@ function normalizeSelection(items: CategoryItem[], value: string): string {
 }
 
 // ========= Recurrence options =========
-const recurrenceOptions = computed(() => [
+const recurrenceOptions = computed<Array<{ value: RecurrenceType; label: string; icon: LucideIcon }>>(() => [
   { value: 'none', label: t('record.task.none'), icon: X },
   { value: 'daily', label: t('record.task.daily'), icon: CalendarCheck },
   { value: 'weekly', label: t('record.task.weekly'), icon: CalendarCheck },
@@ -313,7 +314,7 @@ async function handleSave() {
       ? !!(await expensesStore.updateRecord(props.editRecord.id, { ...baseData, amount: formData.value.amount!, category: formData.value.category, description: formData.value.notes }))
       : !!(await expensesStore.addRecord({ ...baseData, amount: formData.value.amount!, category: formData.value.category, description: formData.value.notes } as any))
   } else {
-    const eventCategory = formData.value.isCheckinTask ? 'checkin_task' : 'normal'
+    const eventCategory: EventCategory = formData.value.isCheckinTask ? 'checkin_task' : 'normal'
     const recurrenceData = formData.value.isCheckinTask ? {
       event_category: eventCategory,
       recurrence_type: formData.value.recurrenceType,

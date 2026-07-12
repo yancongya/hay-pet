@@ -20,6 +20,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from ..database import SessionLocal
 from ..models.pat import PersonalAccessToken
 from ..models.user import User
+from ..utils.time import utc_now
 
 logger = logging.getLogger(__name__)
 
@@ -128,7 +129,7 @@ def _resolve_pat_sync(
             raise _AuthError(401, "Invalid or revoked PAT")
 
         # Check expiration
-        if pat.expires_at and pat.expires_at < datetime.utcnow():
+        if pat.expires_at and pat.expires_at < utc_now():
             raise _AuthError(401, "PAT has expired")
 
         # Get user
@@ -140,7 +141,7 @@ def _resolve_pat_sync(
         scopes = set(json.loads(pat.scopes) if pat.scopes else [])
 
         # Update last used
-        pat.last_used_at = datetime.utcnow()
+        pat.last_used_at = utc_now()
         client_ip = request.client.host if request.client else None
         pat.last_used_ip = client_ip
         db.commit()

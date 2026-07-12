@@ -10,6 +10,7 @@ from ..models.user import User
 from ..models.pat import PersonalAccessToken
 from ..schemas.pat import PATCreate, PATResponse, PATCreatedResponse
 from ..utils.auth import get_current_user
+from ..utils.time import utc_now
 
 router = APIRouter(prefix="/api/v1/pats", tags=["pats"])
 
@@ -46,7 +47,7 @@ def create_pat(
 
     expires_at = None
     if data.expires_in_days:
-        expires_at = datetime.utcnow() + timedelta(days=data.expires_in_days)
+        expires_at = utc_now() + timedelta(days=data.expires_in_days)
 
     pat = PersonalAccessToken(
         user_id=user.id,
@@ -86,6 +87,6 @@ def revoke_pat(
     if not pat:
         raise HTTPException(status_code=404, detail="PAT not found")
 
-    pat.revoked_at = datetime.utcnow()
+    pat.revoked_at = utc_now()
     db.commit()
     return {"message": "PAT revoked"}

@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from ..models.sync import SyncChange
 from ..models.user_tag import UserTag
+from ..utils.time import utc_now
 
 
 class UserTagError(ValueError):
@@ -87,7 +88,7 @@ def create_user_tag(
     tag_id = entity_id or payload.get("id")
     if tag_id and db.query(UserTag).filter(UserTag.id == tag_id).first():
         raise UserTagError("Tag id already exists", 409)
-    now = updated_at or datetime.utcnow()
+    now = updated_at or utc_now()
     tag = UserTag(
         id=tag_id,
         user_id=user_id,
@@ -130,7 +131,7 @@ def update_user_tag(
     if "name" in payload:
         tag.normalized_name = normalize_tag_name(payload["name"])
     tag.version = incoming_version or tag.version + 1
-    tag.updated_at = updated_at or datetime.utcnow()
+    tag.updated_at = updated_at or utc_now()
     _ensure_unique(db, tag)
     db.flush()
     _append_change(db, tag, "update", device_id)
@@ -150,7 +151,7 @@ def delete_user_tag(
         raise UserTagError("Tag not found", 404)
     if tag.deleted_at is not None:
         return tag
-    tag.updated_at = updated_at or datetime.utcnow()
+    tag.updated_at = updated_at or utc_now()
     tag.deleted_at = tag.updated_at
     tag.enabled = False
     tag.version += 1

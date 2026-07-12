@@ -120,14 +120,14 @@ class _CustomCategoryDialogState extends State<CustomCategoryDialog> {
                 TextField(
                   controller: _nameController,
                   maxLength: 10,
-                  decoration: InputDecoration(
+                  decoration: const InputDecoration(
                     hintText: '\u8f93\u5165\u5206\u7c7b\u540d\u79f0',
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.all(Radius.circular(10)),
                       borderSide: BorderSide(color: HayPetColors.border),
                     ),
                     counterText: '',
-                    contentPadding: const EdgeInsets.symmetric(
+                    contentPadding: EdgeInsets.symmetric(
                       horizontal: 12,
                       vertical: 10,
                     ),

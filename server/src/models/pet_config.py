@@ -4,6 +4,7 @@ import uuid
 from sqlalchemy import Column, DateTime, Integer, JSON, String
 
 from ..database import Base
+from ..utils.time import utc_now
 
 
 class PetConfigVersion(Base):
@@ -13,4 +14,4 @@ class PetConfigVersion(Base):
     version = Column(Integer, nullable=False, index=True)
     config_json = Column(JSON, nullable=False)
     created_by_user_id = Column(String, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utc_now, nullable=False)

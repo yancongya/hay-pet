@@ -11,6 +11,7 @@ from typing import List, Optional
 from pydantic import BaseModel, ValidationError
 from src.database import get_db
 from src.utils.auth import get_current_user
+from src.utils.time import utc_now
 from src.models.sync import SyncChange, SyncCursor
 from src.schemas.user_tag import UserTagCreate, UserTagUpdate
 from src.services.user_tag_service import (
@@ -56,7 +57,7 @@ async def sync_push(
 ):
     """同步推送 - 批量处理变更"""
     user_id = current_user.id
-    now = datetime.utcnow()
+    now = utc_now()
     results = []
     
     for change in request.changes:

@@ -1,4 +1,4 @@
-import { ref, computed } from 'vue'
+import { ref, computed, type Ref } from 'vue'
 import { usePetStore } from '@/stores/pet'
 
 /**
@@ -33,13 +33,13 @@ function isDemoMode(): boolean {
 }
 
 // 按 type 共享 runtimeRecords，确保所有调用者看到同一份数据
-const runtimeStore = new Map<string, ref<any[]>>()
+const runtimeStore = new Map<string, Ref<any[]>>()
 
-function getRuntimeRecords<T>(type: string): ref<T[]> {
+function getRuntimeRecords<T>(type: string): Ref<T[]> {
   if (!runtimeStore.has(type)) {
     runtimeStore.set(type, ref<T[]>([]) as any)
   }
-  return runtimeStore.get(type) as ref<T[]>
+  return runtimeStore.get(type) as Ref<T[]>
 }
 
 export function useRecordStore<T extends BaseRecord>(config: RecordStoreConfig<T>) {
@@ -119,7 +119,9 @@ export function useRecordStore<T extends BaseRecord>(config: RecordStoreConfig<T
     }
 
     const petId = petStore.activePetId
-    const mockRecord = (config.mockData[petId] || []).find(r => r.id === id)
+    const mockRecord = petId
+      ? (config.mockData[petId] || []).find((record: T) => record.id === id)
+      : undefined
     if (mockRecord) {
       const updated = { ...mockRecord, ...data, pet_id: petId, updated_at: new Date().toISOString() } as T
       runtimeRecords.value.unshift(updated)

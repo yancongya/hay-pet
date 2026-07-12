@@ -2,6 +2,7 @@ from sqlalchemy import Column, String, DateTime, Index
 from datetime import datetime
 import uuid
 from ..database import Base
+from ..utils.time import utc_now
 
 
 class Device(Base):
@@ -19,7 +20,7 @@ class Device(Base):
     last_ip = Column(String(45), nullable=True)  # IPv4 or IPv6
     last_seen_at = Column(DateTime, nullable=True)
     revoked_at = Column(DateTime, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=utc_now)
 
     # Composite indexes for common queries
     __table_args__ = (

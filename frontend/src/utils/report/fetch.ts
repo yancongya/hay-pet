@@ -32,7 +32,7 @@ export async function fetchAnnualReportData(year: number): Promise<AnnualReportD
     weightStore.fetchRecords?.(),
     expensesStore.fetchRecords?.(),
     eventsStore.fetchRecords?.(),
-    photosStore.fetchRecords?.(),
+    photosStore.fetchPhotos?.(),
   ].filter(Boolean))
 
   const filterByDateRange = (records: any[], start: string, end: string) => {
@@ -45,7 +45,7 @@ export async function fetchAnnualReportData(year: number): Promise<AnnualReportD
   const allWeights = weightStore.currentRecords?.value || []
   const allExpenses = expensesStore.currentRecords?.value || []
   const allEvents = eventsStore.currentRecords?.value || []
-  const allPhotos = photosStore.currentRecords?.value || []
+  const allPhotos = photosStore.currentPhotos || []
 
   const yearWeights = filterByDateRange(allWeights, yearStart, yearEnd)
   const yearExpenses = filterByDateRange(allExpenses, yearStart, yearEnd)

@@ -56,7 +56,7 @@ function handleSelectYear(year: number) {
 
 function handleOpenAi() {
   openAiOverlay()
-  const bottomNav = document.querySelector('.bottom-nav')
+  const bottomNav = document.querySelector<HTMLElement>('.bottom-nav')
   if (bottomNav) {
     bottomNav.style.display = 'none'
   }
@@ -64,7 +64,7 @@ function handleOpenAi() {
 
 function handleCloseAi() {
   closeAiOverlay()
-  const bottomNav = document.querySelector('.bottom-nav')
+  const bottomNav = document.querySelector<HTMLElement>('.bottom-nav')
   if (bottomNav) {
     bottomNav.style.display = ''
   }

@@ -201,7 +201,7 @@ class _ImageUploadWidgetState extends State<ImageUploadWidget> {
         const SizedBox(height: HayPetSpacing.xs),
         Text(
           '最多 ${widget.maxCount} 个附件，照片 ${widget.maxPhotoSize} MB 内${widget.allowVideo ? '，视频 ${widget.maxVideoSize} MB 内' : ''}',
-          style: TextStyle(
+          style: const TextStyle(
             fontSize: 12,
             color: HayPetColors.textTertiary,
           ),
@@ -315,14 +315,14 @@ class _EmptyAttachmentButton extends StatelessWidget {
           border: Border.all(color: HayPetColors.border),
           color: HayPetColors.bgSecondary,
         ),
-        child: Row(
+        child: const Row(
           children: [
             Icon(
               LucideIcons.imagePlus,
               size: 18,
               color: HayPetColors.textSecondary,
             ),
-            const SizedBox(width: 8),
+            SizedBox(width: 8),
             Expanded(
               child: Text(
                 '添加照片或视频',
@@ -369,11 +369,12 @@ class _AddButton extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(LucideIcons.plus, size: 20, color: HayPetColors.textTertiary),
+            const Icon(LucideIcons.plus,
+                size: 20, color: HayPetColors.textTertiary),
             const SizedBox(height: 4),
             Text(
               '还可 $remaining',
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 11,
                 color: HayPetColors.textTertiary,
                 fontWeight: FontWeight.w500,

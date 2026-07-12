@@ -2,6 +2,7 @@ from sqlalchemy import Column, String, Integer, DateTime, Index
 from datetime import datetime
 import uuid
 from ..database import Base
+from ..utils.time import utc_now
 
 
 class MCPCallLog(Base):
@@ -18,7 +19,7 @@ class MCPCallLog(Base):
     error_message = Column(String, nullable=True)
     duration_ms = Column(Integer, nullable=True)
     client_ip = Column(String, nullable=True)
-    called_at = Column(DateTime, default=datetime.utcnow, index=True)
+    called_at = Column(DateTime, default=utc_now, index=True)
 
     # Composite index for common queries
     __table_args__ = (

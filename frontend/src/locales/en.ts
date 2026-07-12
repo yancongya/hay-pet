@@ -87,29 +87,6 @@ export default {
     },
   },
 
-  profile: {
-    field: {
-      name: 'Name', type: 'Type', species: 'Breed', gender: 'Gender',
-      birthDate: 'Birthday', contractDate: 'Adoption Date', notes: 'Notes',
-      neutered: 'Spayed/Neutered', allergies: 'Allergies', medicalHistory: 'Medical History',
-    },
-    section: { basicInfo: 'Basic Info', tags: 'Tags', healthInfo: 'Health' },
-    placeholder: {
-      petName: 'Pet name', species: 'e.g. British Shorthair', selectBirthDate: 'Select birthday',
-      selectContractDate: 'Select adoption date', addNotes: 'Add notes', newTag: 'New tag',
-      allergies: 'e.g. Allergic to chicken', medicalHistory: 'Record important medical history',
-    },
-    value: { notFilled: 'Not filled' },
-    neutered: { yes: 'Spayed/Neutered', no: 'Not spayed/neutered', unknown: 'Unknown' },
-    action: { addTag: 'Add Tag' },
-    stats: { age: 'Age', companionDuration: 'Contract for', zodiac: 'Zodiac' },
-    warning: { nameRequired: 'Name is required', tagExists: 'Tag already exists' },
-    success: { saved: 'Saved', healthUpdated: 'Health info updated' },
-    event: { changedLabel: 'Changed {label}' },
-    cover: { clickToChange: 'Click to change cover', blur: 'Blur', position: 'Position' },
-    empty: { addPetFirst: 'Add a pet in Settings first' },
-  },
-
   details: {
     stats: { weight: 'Weight', expenses: 'Expenses', events: 'Diary' },
     action: { thisMonth: 'This Month' },

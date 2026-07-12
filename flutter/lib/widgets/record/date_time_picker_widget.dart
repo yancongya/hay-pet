@@ -91,7 +91,7 @@ class DateTimePickerWidget extends StatelessWidget {
             if (value.isNotEmpty)
               GestureDetector(
                 onTap: () => onChanged(''),
-                child: Icon(
+                child: const Icon(
                   LucideIcons.x,
                   size: 16,
                   color: HayPetColors.textTertiary,

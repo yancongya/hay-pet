@@ -14,15 +14,15 @@ Widget _testApp() {
       petRepositoryProvider.overrideWithValue(InMemoryPetRepository()),
       weightRepositoryProvider.overrideWithValue(InMemoryWeightRepository()),
     ],
-    child: MaterialApp(
+    child: const MaterialApp(
       supportedLocales: AppLocalizations.supportedLocales,
-      localizationsDelegates: const [
+      localizationsDelegates: [
         AppLocalizations.delegate,
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      home: const _TestHomeShell(),
+      home: _TestHomeShell(),
     ),
   );
 }

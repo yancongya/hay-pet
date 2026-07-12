@@ -4,6 +4,7 @@ from datetime import datetime
 from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Index, Integer, String
 
 from ..database import Base
+from ..utils.time import utc_now
 
 
 class UserTag(Base):
@@ -19,8 +20,8 @@ class UserTag(Base):
     sort = Column(Integer, nullable=False, default=0)
     enabled = Column(Boolean, nullable=False, default=True)
     version = Column(Integer, nullable=False, default=1)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
-    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    created_at = Column(DateTime, nullable=False, default=utc_now)
+    updated_at = Column(DateTime, nullable=False, default=utc_now)
     deleted_at = Column(DateTime, nullable=True)
 
     __table_args__ = (

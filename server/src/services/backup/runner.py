@@ -14,6 +14,7 @@ from typing import Optional, List
 from sqlalchemy.orm import Session
 from ...config import settings
 from ...models.sync import BackupRun, BackupRemote
+from ...utils.time import utc_now
 
 
 class BackupRunner:
@@ -73,7 +74,7 @@ class BackupRunner:
             # 4. 写 meta.json
             meta = {
                 "version": "2.0",
-                "created_at": datetime.utcnow().isoformat(),
+                "created_at": utc_now().isoformat(),
                 "user_id": user_id,
                 "include_attachments": include_attachments,
                 "encrypted": encrypt,
@@ -91,7 +92,7 @@ class BackupRunner:
             run.status = "completed"
             run.file_path = str(archive_path)
             run.file_size = archive_path.stat().st_size
-            run.completed_at = datetime.utcnow()
+            run.completed_at = utc_now()
             db.commit()
             
             # 7. 清理 staging
@@ -109,7 +110,7 @@ class BackupRunner:
         except Exception as e:
             run.status = "failed"
             run.error_message = str(e)
-            run.completed_at = datetime.utcnow()
+            run.completed_at = utc_now()
             db.commit()
             raise
     

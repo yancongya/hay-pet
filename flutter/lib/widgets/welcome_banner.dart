@@ -17,9 +17,8 @@ class WelcomeBanner extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primary = Theme.of(context).colorScheme.primary;
     final hasCover = pet?.coverUrl != null && pet!.coverUrl!.isNotEmpty;
-    final subtitle = pet != null
-        ? '今天 ${pet!.name} 一切安好~'
-        : '先添加一只宠物，开始记录它的成长故事';
+    final subtitle =
+        pet != null ? '今天 ${pet!.name} 一切安好~' : '先添加一只宠物，开始记录它的成长故事';
 
     return GestureDetector(
       onTap: onTap,
@@ -76,9 +75,9 @@ class WelcomeBanner extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(
+                    const Text(
                       '你好，铲屎官！',
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: Colors.white,
                         fontSize: 24,
                         fontWeight: FontWeight.w900,

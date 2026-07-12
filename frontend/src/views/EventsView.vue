@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useEventsStore } from '@/stores/events'
 import { usePetStore } from '@/stores/pet'
 import { PlusOutlined, DeleteOutlined } from '@ant-design/icons-vue'
@@ -8,6 +9,7 @@ import { useUserTags } from '@/composables/useUserTags'
 const eventsStore = useEventsStore()
 const petStore = usePetStore()
 const userTags = useUserTags('event')
+const eventTypes = computed(() => eventsStore.eventTypes.value)
 void userTags.load()
 </script>
 
@@ -23,7 +25,7 @@ void userTags.load()
 
     <!-- 事件类型统计 -->
     <div class="type-tags">
-      <a-tag v-for="type in eventsStore.eventTypes" :key="type.value" :color="type.color">
+      <a-tag v-for="type in eventTypes" :key="type.value" :color="type.color">
         {{ type.label }}
       </a-tag>
     </div>

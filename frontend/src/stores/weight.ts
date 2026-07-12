@@ -6,7 +6,7 @@ import { weightApi } from '@/api/weight'
 
 export interface WeightRecord extends BaseRecord {
   weight: number
-  unit?: 'kg' | 'g'
+  unit?: 'kg' | 'g' | 'lb'
 }
 
 export const useWeightStore = () => {

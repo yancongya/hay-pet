@@ -15,15 +15,20 @@ export interface Photo {
   pet_id: string
   name: string
   url: string
-  type: 'image' | 'video'
+  type: 'image' | 'video' | 'audio'
   created_at: string
-  source: 'manual' | 'record'
+  source: 'manual' | 'record' | 'course'
   record_id?: string
   record_type?: 'weight' | 'expense' | 'event'
   category?: string
   tags: string[]
   is_favorite: boolean
   taken_at?: string
+  mime_type?: string
+  size_bytes?: number
+  duration_seconds?: number
+  storage_key?: string
+  metadata?: Record<string, unknown> | string
 }
 
 export interface TagInfo {
@@ -163,7 +168,13 @@ export const usePhotosStore = defineStore('photos', () => {
     if (isDemoMode()) {
       if (cachedMockPetId.value !== petId) {
         cachedMockPetId.value = petId
-        cachedMockPhotos.value = (MOCK_PHOTOS[petId] || []).map(p => ({ ...p, pet_id: petId }))
+        cachedMockPhotos.value = (MOCK_PHOTOS[petId] || []).map(p => ({
+          ...p,
+          pet_id: petId,
+          record_type: p.record_type === 'weight' || p.record_type === 'expense' || p.record_type === 'event'
+            ? p.record_type
+            : undefined,
+        })) as Photo[]
       }
       return cachedMockPhotos.value
     }

@@ -106,7 +106,7 @@ const petDescriptionParts = computed(() => {
 
   // "的"+ 颜色品种(着色) + "一枚"
   const breedParts: string[] = []
-  if (pet.color) breedParts.push(getColorLabel(pet.type, pet.species, pet.color))
+  if (pet.color) breedParts.push(getColorLabel(pet.type, pet.species || '', pet.color))
   if (pet.species) breedParts.push(getSpeciesLabel(pet.type, pet.species))
   if (breedParts.length > 0) {
     if (age.value) parts.push({ text: '的' })
@@ -139,6 +139,7 @@ const profile = computed(() => {
     birth_date: pet.birth_date,
     contract_date: pet.created_at,
     avatar_url: pet.avatar_url,
+    personality_tags: [] as string[],
   }
 })
 

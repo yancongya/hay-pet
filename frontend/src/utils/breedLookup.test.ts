@@ -21,6 +21,7 @@ describe('breedLookup runtime config', () => {
       updated_at: '2026-07-10T00:00:00Z',
       units: { weight: 'g', length: 'cm', currency: 'CNY' },
       types: [{ id: 'tester', label: '测试宠物', enabled: true }],
+      age_stages: [],
       breeds: [
         {
           id: 'tester_breed',
