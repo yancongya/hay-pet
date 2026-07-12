@@ -14,6 +14,7 @@ import '../../providers/event_providers.dart';
 import '../../providers/pet_providers.dart';
 import '../../providers/photo_providers.dart';
 import '../../providers/user_tag_providers.dart';
+import '../../services/lesson_alarm_service.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/common/app_empty.dart';
 
@@ -39,6 +40,7 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
   bool _uploading = false;
   final Set<String> _selectedLessonTagIds = {};
   Timer? _scheduleTimer;
+  Timer? _countdownTimer;
   DateTime? _scheduledAt;
   String? _scheduledAudioId;
 
@@ -52,6 +54,7 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
   void dispose() {
     _playerStateSubscription?.cancel();
     _scheduleTimer?.cancel();
+    _countdownTimer?.cancel();
     _player.dispose();
     super.dispose();
   }
@@ -169,7 +172,11 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
             title: Text(_scheduledAt == null
                 ? '定时开始播放'
                 : '计划：${_scheduledAt!.toLocal().toString().substring(0, 16)}'),
-            subtitle: const Text('计划仅保存在当前设备；应用存活时自动播放'),
+            subtitle: Text(_scheduledAt == null
+                ? (LessonAlarmService.supportsBackgroundPlayback
+                    ? 'Android 系统闹钟可在后台唤醒播放'
+                    : '计划仅保存在当前设备；应用存活时自动播放')
+                : '倒计时 ${_formatScheduleCountdown()}'),
             trailing: _scheduledAt == null
                 ? const Icon(Icons.chevron_right)
                 : IconButton(
@@ -332,6 +339,7 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
     _scheduledAt = at;
     _scheduledAudioId = audioId;
     _armLocalSchedule();
+    _startCountdown();
     if (mounted) setState(() {});
   }
 
@@ -358,17 +366,32 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
     await prefs.setString('online_lessons.schedule.audio_id', _activeAudio!.id);
     await prefs.setInt('online_lessons.schedule.loop_count', _loopCount);
     await prefs.setInt('online_lessons.schedule.timer_minutes', _timerMinutes);
+    final scheduledInBackground = await LessonAlarmService.schedule(
+      at: at,
+      audioUrl: _resolveMediaUrl(_activeAudio!.url),
+      loopCount: _loopCount,
+      timerMinutes: _timerMinutes,
+    );
     setState(() {
       _scheduledAt = at;
       _scheduledAudioId = _activeAudio!.id;
     });
     _armLocalSchedule();
+    _startCountdown();
+    if (!scheduledInBackground &&
+        LessonAlarmService.supportsBackgroundPlayback &&
+        mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('系统闹钟创建失败，请检查精确闹钟权限')),
+      );
+    }
   }
 
   void _armLocalSchedule() {
     _scheduleTimer?.cancel();
     final at = _scheduledAt;
     if (at == null) return;
+    if (LessonAlarmService.supportsBackgroundPlayback) return;
     _scheduleTimer = Timer(at.difference(DateTime.now()), () async {
       if (_activeAudio?.id != _scheduledAudioId) return;
       await _startPlayback();
@@ -378,17 +401,45 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
 
   Future<void> _clearLocalSchedule() async {
     _scheduleTimer?.cancel();
+    _countdownTimer?.cancel();
+    await LessonAlarmService.cancel();
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('online_lessons.schedule.at');
     await prefs.remove('online_lessons.schedule.audio_id');
     await prefs.remove('online_lessons.schedule.loop_count');
     await prefs.remove('online_lessons.schedule.timer_minutes');
+    await prefs.remove('online_lessons.schedule.audio_url');
     if (mounted) {
       setState(() {
         _scheduledAt = null;
         _scheduledAudioId = null;
       });
     }
+  }
+
+  void _startCountdown() {
+    _countdownTimer?.cancel();
+    if (_scheduledAt == null) return;
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      final at = _scheduledAt;
+      if (at == null || !at.isAfter(DateTime.now())) {
+        _countdownTimer?.cancel();
+      }
+      setState(() {});
+    });
+  }
+
+  String _formatScheduleCountdown() {
+    final at = _scheduledAt;
+    if (at == null) return '--:--:--';
+    final remaining = at.difference(DateTime.now());
+    if (remaining.isNegative) return '00:00:00';
+    final hours = remaining.inHours;
+    final minutes = remaining.inMinutes.remainder(60);
+    final seconds = remaining.inSeconds.remainder(60);
+    String twoDigits(int value) => value.toString().padLeft(2, '0');
+    return '${twoDigits(hours)}:${twoDigits(minutes)}:${twoDigits(seconds)}';
   }
 
   Future<void> _editLessonTag(UserTag tag) async {

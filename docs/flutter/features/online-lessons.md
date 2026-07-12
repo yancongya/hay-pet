@@ -17,11 +17,14 @@ Add a first-class `网课` tab for audio training. The tab lists pet-scoped audi
 - Scheduled start plans are device-local settings. Web persists them in
   `localStorage`; Flutter persists them in `SharedPreferences`. They are not
   written to the backend or synced between devices.
-- The current scheduler automatically starts playback while the page/app is
-  alive. Browser autoplay policy may still require a prior user gesture.
-- Waking a force-closed mobile app requires a separate native phase using
-  Android alarm/background audio and iOS notification/background capabilities;
-  do not describe the in-process timer as a system alarm.
+- Android uses `android_alarm_manager_plus` to register an exact, wake-up alarm.
+  The alarm callback resolves the saved audio URL and performs device-local
+  background playback with the selected loop count and stop timer.
+- The schedule row displays a live `HH:mm:ss` countdown. Scheduled settings and
+  the latest background result remain device-local and are not synced.
+- Web and non-Android platforms retain the in-process timer fallback. Browser
+  autoplay policy may still require a prior user gesture. iOS system wake-up
+  playback remains a separate native capability.
 
 ## Flutter Mapping
 
@@ -49,6 +52,9 @@ Add a first-class `网课` tab for audio training. The tab lists pet-scoped audi
   - Confirm the session appears in event/detail data as `online_lesson`.
   - Select an audio item, set a near-future start time, keep the page/app open,
     and confirm playback starts with the saved loop and stop-timer values.
+  - On a physical Android device, grant exact-alarm permission, schedule a
+    near-future lesson, background/terminate the UI, and confirm the alarm wakes
+    playback and the countdown was visible before leaving the app.
 
 ## 2026-07-11 Integration Closure
 
