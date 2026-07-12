@@ -84,5 +84,8 @@ Add a first-class `网课` tab for audio training. The tab lists pet-scoped audi
 
 ### Remaining Follow-Up
 
-- Real-device playback of uploaded audio still needs a manual browser/mobile smoke against a real backend account because web-server preview cannot validate native audio focus/lock-screen behavior.
+- Android SDK 36/JDK 17 native debug build has passed and produced
+  `flutter/build/app/outputs/flutter-apk/app-debug.apk`. A physical-device
+  smoke is still required for exact-alarm permission, audio focus, lock-screen,
+  background, and terminated-UI behavior against a real backend account.
 - Full sync-engine automatic conflict tests for audio media are still separate from this feature contract; this phase confirms REST + local cache + export semantics.

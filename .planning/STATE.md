@@ -409,6 +409,7 @@ Flutter 首批完成：
 
 - ✅ Android 后台定时播放已接入：补齐 Android 平台工程，通过 `android_alarm_manager_plus` 注册精确唤醒闹钟，后台 isolate 按设备本地的音频 URL、循环次数和定时关闭参数播放。
 - ✅ Flutter 网课计划卡已增加秒级 `HH:mm:ss` 倒计时；Android 显示后台唤醒能力，Web/其他平台保留应用存活时的前台降级。
+- ✅ Android 原生构建已验证：JDK 17 + Android SDK 36 下 `flutter build apk --debug` 通过，产物为 `flutter/build/app/outputs/flutter-apk/app-debug.apk`；待连接真机验证精确闹钟权限、锁屏/后台/界面进程结束后播放。
 
 边界决策：
 - 音频不是配置中心数据，不放 `pet-config`；它是用户/宠物级媒体资产，参考相册附件体系进行上传、读取、下载、删除和同步。
