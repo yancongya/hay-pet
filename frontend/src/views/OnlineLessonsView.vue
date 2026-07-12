@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { BookOpen, Clock3, Headphones, Play, RotateCcw, Settings, Trash2 } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
 import MediaUpload from '@/components/library/MediaUpload.vue'
@@ -22,13 +22,27 @@ const playingStartedAt = ref<number | null>(null)
 const completedLoops = ref(0)
 const selectedTagIds = ref<string[]>([])
 const managerVisible = ref(false)
+const scheduledAt = ref('')
+let scheduleTimer: number | null = null
 
 const totalMinutes = computed(() => Math.round(lessonsStore.stats.totalSeconds / 60))
 const activeSrc = computed(() => activeAudio.value?.url || '')
 
-onMounted(() => {
-  void Promise.all([lessonsStore.fetchAll(), userTags.load()])
+onMounted(async () => {
+  await Promise.all([lessonsStore.fetchAll(), userTags.load()])
+  const saved = localStorage.getItem('online_lessons_schedule')
+  if (saved) {
+    try {
+      const schedule = JSON.parse(saved)
+      scheduledAt.value = schedule.scheduledAt || ''
+      loopCount.value = Number(schedule.loopCount || 1)
+      timerMinutes.value = Number(schedule.timerMinutes || 10)
+      activeAudio.value = lessonsStore.currentAudio.find(item => item.id === schedule.audioId) || null
+      armSchedule()
+    } catch { /* ignore */ }
+  }
 })
+onBeforeUnmount(() => { if (scheduleTimer !== null) window.clearTimeout(scheduleTimer) })
 
 function formatSize(bytes?: number): string {
   if (!bytes) return '未知大小'
@@ -76,6 +90,41 @@ async function startPlayback() {
       void commitPlayback(false, 'timer')
     }, timerMinutes.value * 60 * 1000)
   }
+}
+
+function armSchedule() {
+  if (scheduleTimer !== null) window.clearTimeout(scheduleTimer)
+  scheduleTimer = null
+  if (!scheduledAt.value || !activeAudio.value) return
+  const delay = new Date(scheduledAt.value).getTime() - Date.now()
+  if (delay <= 0) return
+  scheduleTimer = window.setTimeout(async () => {
+    try {
+      await nextTick()
+      await startPlayback()
+      clearSchedule()
+    } catch {
+      lessonsStore.error = '浏览器阻止了自动播放，请点击开始播放'
+    }
+  }, Math.min(delay, 2_147_483_647))
+}
+
+function saveSchedule() {
+  if (!activeAudio.value || !scheduledAt.value) return
+  localStorage.setItem('online_lessons_schedule', JSON.stringify({
+    audioId: activeAudio.value.id,
+    scheduledAt: scheduledAt.value,
+    loopCount: loopCount.value,
+    timerMinutes: timerMinutes.value,
+  }))
+  armSchedule()
+}
+
+function clearSchedule() {
+  if (scheduleTimer !== null) window.clearTimeout(scheduleTimer)
+  scheduleTimer = null
+  scheduledAt.value = ''
+  localStorage.removeItem('online_lessons_schedule')
 }
 
 async function handleEnded() {
@@ -178,6 +227,12 @@ async function commitPlayback(completed: boolean, stoppedReason: 'completed' | '
         </button>
         <button type="button" class="primary-action" @click="saveAudioTags">保存标签</button>
       </div>
+      <div class="schedule-row">
+        <label>定时开始<input v-model="scheduledAt" type="datetime-local"></label>
+        <button type="button" class="primary-action" @click="saveSchedule">保存本地计划</button>
+        <button v-if="scheduledAt" type="button" class="icon-action" @click="clearSchedule">取消计划</button>
+      </div>
+      <small>浏览器需保持页面打开，并可能要求用户先授权音频播放。</small>
     </section>
 
     <section class="content-grid">
@@ -347,6 +402,7 @@ audio {
   padding: 0 10px;
   font-weight: 900;
 }
+.schedule-row{display:flex;align-items:end;gap:10px;flex-wrap:wrap}.schedule-row label{display:grid;gap:6px}.schedule-row input{min-height:40px;padding:6px 10px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-bg);color:var(--color-text)}
 
 .primary-action,
 .icon-action {

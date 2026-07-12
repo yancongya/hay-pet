@@ -469,6 +469,8 @@ Flutter 实现要求：
 - Web/Flutter 创建宠物表单均直接读取 `pet-config.avatar_presets` 并提供可视化预设头像选择，保存时写入 `avatar_url`；不再要求创建后再进入档案页设置。
 - focused Web typecheck/Vitest 与 Flutter analyze/tests 通过。
 - 剩余真实设备验收：Android/iOS 音频焦点、系统静音/来电打断和长时间定时播放；Web/Flutter Web 自动化不能替代该项。
+- ✅ Web/Flutter 已新增设备本地“定时开始播放”：计划分别持久化到 localStorage/SharedPreferences，保存音频、开始时间、循环次数和定时关闭；页面/应用存活时到点自动播放，不写后端、不跨设备同步。
+- 后续原生阶段：若要求应用被系统回收或强制关闭后仍像系统闹钟一样拉起播放，需要 Android AlarmManager + background audio 及 iOS 通知/后台能力；当前普通 Timer 不冒充系统闹钟。
 
 #### 20.1 已完成内容
 - [x] 创建 Flutter 项目结构 (`flutter/`)

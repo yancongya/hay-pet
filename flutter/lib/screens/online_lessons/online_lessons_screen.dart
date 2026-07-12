@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../api/client.dart';
 import '../../models/event_record.dart';
@@ -37,10 +38,20 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
   int _completedLoops = 0;
   bool _uploading = false;
   final Set<String> _selectedLessonTagIds = {};
+  Timer? _scheduleTimer;
+  DateTime? _scheduledAt;
+  String? _scheduledAudioId;
+
+  @override
+  void initState() {
+    super.initState();
+    _restoreLocalSchedule();
+  }
 
   @override
   void dispose() {
     _playerStateSubscription?.cancel();
+    _scheduleTimer?.cancel();
     _player.dispose();
     super.dispose();
   }
@@ -81,6 +92,15 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
             item.date.length >= 10 ? item.date.substring(0, 10) : item.date)
         .toSet()
         .length;
+    if (_activeAudio == null && _scheduledAudioId != null) {
+      final scheduled =
+          audioItems.where((item) => item.id == _scheduledAudioId).firstOrNull;
+      if (scheduled != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) setState(() => _activeAudio = scheduled);
+        });
+      }
+    }
 
     return ListView(
       padding: HayPetTabLayout.scrollPadding,
@@ -138,6 +158,28 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
             onPlay: _startPlayback,
             onStop: () => _commitPlayback(completed: false, reason: 'manual'),
           ),
+        if (_activeAudio != null) ...[
+          const SizedBox(height: HayPetSpacing.sm),
+          ListTile(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: BorderSide(color: HayPetBorder.divider(context)),
+            ),
+            leading: const Icon(Icons.alarm),
+            title: Text(_scheduledAt == null
+                ? '定时开始播放'
+                : '计划：${_scheduledAt!.toLocal().toString().substring(0, 16)}'),
+            subtitle: const Text('计划仅保存在当前设备；应用存活时自动播放'),
+            trailing: _scheduledAt == null
+                ? const Icon(Icons.chevron_right)
+                : IconButton(
+                    tooltip: '取消计划',
+                    onPressed: _clearLocalSchedule,
+                    icon: const Icon(Icons.close),
+                  ),
+            onTap: _scheduleLocalPlayback,
+          ),
+        ],
         if (_activeAudio != null) const SizedBox(height: HayPetSpacing.md),
         _Panel(
           title: '音频库',
@@ -277,6 +319,76 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
       ),
     );
     nameController.dispose();
+  }
+
+  Future<void> _restoreLocalSchedule() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString('online_lessons.schedule.at');
+    final audioId = prefs.getString('online_lessons.schedule.audio_id');
+    final at = raw == null ? null : DateTime.tryParse(raw);
+    if (at == null || audioId == null || !at.isAfter(DateTime.now())) return;
+    _loopCount = prefs.getInt('online_lessons.schedule.loop_count') ?? 1;
+    _timerMinutes = prefs.getInt('online_lessons.schedule.timer_minutes') ?? 10;
+    _scheduledAt = at;
+    _scheduledAudioId = audioId;
+    _armLocalSchedule();
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _scheduleLocalPlayback() async {
+    if (_activeAudio == null) return;
+    final now = DateTime.now();
+    final date = await showDatePicker(
+      context: context,
+      initialDate: now,
+      firstDate: now,
+      lastDate: now.add(const Duration(days: 365)),
+    );
+    if (date == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(now.add(const Duration(minutes: 1))),
+    );
+    if (time == null) return;
+    final at =
+        DateTime(date.year, date.month, date.day, time.hour, time.minute);
+    if (!at.isAfter(DateTime.now())) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('online_lessons.schedule.at', at.toIso8601String());
+    await prefs.setString('online_lessons.schedule.audio_id', _activeAudio!.id);
+    await prefs.setInt('online_lessons.schedule.loop_count', _loopCount);
+    await prefs.setInt('online_lessons.schedule.timer_minutes', _timerMinutes);
+    setState(() {
+      _scheduledAt = at;
+      _scheduledAudioId = _activeAudio!.id;
+    });
+    _armLocalSchedule();
+  }
+
+  void _armLocalSchedule() {
+    _scheduleTimer?.cancel();
+    final at = _scheduledAt;
+    if (at == null) return;
+    _scheduleTimer = Timer(at.difference(DateTime.now()), () async {
+      if (_activeAudio?.id != _scheduledAudioId) return;
+      await _startPlayback();
+      await _clearLocalSchedule();
+    });
+  }
+
+  Future<void> _clearLocalSchedule() async {
+    _scheduleTimer?.cancel();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('online_lessons.schedule.at');
+    await prefs.remove('online_lessons.schedule.audio_id');
+    await prefs.remove('online_lessons.schedule.loop_count');
+    await prefs.remove('online_lessons.schedule.timer_minutes');
+    if (mounted) {
+      setState(() {
+        _scheduledAt = null;
+        _scheduledAudioId = null;
+      });
+    }
   }
 
   Future<void> _editLessonTag(UserTag tag) async {
