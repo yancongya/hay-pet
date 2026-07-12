@@ -462,6 +462,14 @@ Flutter 实现要求：
 - `beecount-align`：移动端页面层级、密度、同步与媒体思路。
 - `haypet-config-taxonomy`：仅用于新增 `online_lesson` 事件类型，禁止把音频文件放进配置中心。
 
+补全状态（2026-07-12）：
+
+- Web 与 Flutter 网课页均具备真实音频上传、音频库、播放/停止、循环次数、定时关闭、累计播放/时长/打卡天数统计和 `online_lesson` 事件写入。
+- Web 与 Flutter 均读取账号私有 `online_lesson` scope 标签；Flutter 网课页已补标签新增、编辑、删除管理入口，不再只能选择已有标签。
+- Web/Flutter 创建宠物表单均直接读取 `pet-config.avatar_presets` 并提供可视化预设头像选择，保存时写入 `avatar_url`；不再要求创建后再进入档案页设置。
+- focused Web typecheck/Vitest 与 Flutter analyze/tests 通过。
+- 剩余真实设备验收：Android/iOS 音频焦点、系统静音/来电打断和长时间定时播放；Web/Flutter Web 自动化不能替代该项。
+
 #### 20.1 已完成内容
 - [x] 创建 Flutter 项目结构 (`flutter/`)
 - [x] 创建 `pubspec.yaml` 配置（依赖：flutter_riverpod, go_router, http, fl_chart, lucide_icons）

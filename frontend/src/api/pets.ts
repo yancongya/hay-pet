@@ -30,6 +30,8 @@ export interface CreatePetRequest {
   band_number?: string
   birthplace?: string
   breeder?: string
+  avatar_url?: string
+  cover_url?: string
   notes?: string
 }
 

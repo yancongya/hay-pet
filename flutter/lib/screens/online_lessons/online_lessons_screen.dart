@@ -91,6 +91,17 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
           onUpload: _pickAndUploadAudio,
         ),
         const SizedBox(height: HayPetSpacing.md),
+        Row(
+          children: [
+            Text('网课标签', style: Theme.of(context).textTheme.titleMedium),
+            const Spacer(),
+            TextButton.icon(
+              onPressed: _showLessonTagManager,
+              icon: const Icon(Icons.settings_outlined, size: 18),
+              label: const Text('管理'),
+            ),
+          ],
+        ),
         if (lessonTags.isNotEmpty) ...[
           Wrap(
             spacing: 8,
@@ -170,6 +181,136 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
         ),
       ],
     );
+  }
+
+  Future<void> _showLessonTagManager() async {
+    final nameController = TextEditingController();
+    await showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (sheetContext) => Consumer(
+        builder: (context, sheetRef, _) {
+          final tags = sheetRef.watch(
+            userTagsByScopeProvider(UserTagScope.onlineLesson),
+          );
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              16,
+              16,
+              MediaQuery.viewInsetsOf(context).bottom + 20,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('管理网课标签', style: HayPetTextStyles.title(context)),
+                const SizedBox(height: 12),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 280),
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      for (final tag in tags)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: CircleAvatar(
+                            backgroundColor: _tagColor(tag.color),
+                            child: const Icon(Icons.tag, size: 18),
+                          ),
+                          title: Text(tag.name),
+                          trailing: Wrap(
+                            children: [
+                              IconButton(
+                                tooltip: '编辑',
+                                onPressed: () => _editLessonTag(tag),
+                                icon: const Icon(Icons.edit_outlined),
+                              ),
+                              IconButton(
+                                tooltip: '删除',
+                                onPressed: () => sheetRef
+                                    .read(userTagsProvider.notifier)
+                                    .delete(tag.id),
+                                icon: const Icon(Icons.delete_outline),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: nameController,
+                        decoration: const InputDecoration(
+                          labelText: '新标签名称',
+                          prefixIcon: Icon(Icons.tag),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      onPressed: () async {
+                        final name = nameController.text.trim();
+                        if (name.isEmpty) return;
+                        await sheetRef.read(userTagsProvider.notifier).create(
+                              UserTagDraft(
+                                scope: UserTagScope.onlineLesson,
+                                name: name,
+                                sort: tags.length * 10,
+                              ),
+                            );
+                        nameController.clear();
+                      },
+                      child: const Text('添加'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+    nameController.dispose();
+  }
+
+  Future<void> _editLessonTag(UserTag tag) async {
+    final controller = TextEditingController(text: tag.name);
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('编辑标签'),
+        content: TextField(controller: controller, autofocus: true),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text),
+            child: const Text('保存'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (name == null || name.trim().isEmpty) return;
+    await ref.read(userTagsProvider.notifier).update(
+          tag.id,
+          UserTagDraft(
+            scope: tag.scope,
+            name: name.trim(),
+            icon: tag.icon,
+            color: tag.color,
+            sort: tag.sort,
+            enabled: tag.enabled,
+          ),
+        );
   }
 
   void _syncPhotoState() {
@@ -603,4 +744,12 @@ BoxDecoration _cardDecoration(BuildContext context) {
         ? null
         : HayPetShadows.card,
   );
+}
+
+Color _tagColor(String? value) {
+  final hex = value?.replaceFirst('#', '');
+  if (hex != null && hex.length == 6) {
+    return Color(int.parse('FF$hex', radix: 16));
+  }
+  return const Color(0xFF64748B);
 }

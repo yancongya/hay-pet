@@ -1460,6 +1460,7 @@ class _PetFormSheetState extends ConsumerState<_PetFormSheet> {
   late final TextEditingController _notesController;
   late String _type;
   late String _gender;
+  late String? _avatarUrl;
 
   @override
   void initState() {
@@ -1477,6 +1478,7 @@ class _PetFormSheetState extends ConsumerState<_PetFormSheet> {
     _notesController = TextEditingController(text: pet?.notes ?? '');
     _type = pet?.type ?? 'parrot';
     _gender = pet?.gender ?? 'unknown';
+    _avatarUrl = pet?.avatarUrl;
   }
 
   @override
@@ -1505,6 +1507,7 @@ class _PetFormSheetState extends ConsumerState<_PetFormSheet> {
     final selectedBreedId = _emptyToNull(_speciesController.text);
     final selectedBreed = config.breedById(selectedBreedId);
     final colorOptions = config.colorsForBreed(selectedBreed);
+    final avatarPresets = config.avatarPresets;
     final selectedColorId = _emptyToNull(_colorController.text);
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 16, 16, bottom + 16),
@@ -1523,6 +1526,29 @@ class _PetFormSheetState extends ConsumerState<_PetFormSheet> {
             TextField(
                 controller: _nameController,
                 decoration: const InputDecoration(labelText: '名字')),
+            const SizedBox(height: 12),
+            Text('预设头像', style: HayPetTextStyles.title(context)),
+            const SizedBox(height: 8),
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 3,
+                mainAxisSpacing: 10,
+                crossAxisSpacing: 10,
+                childAspectRatio: 0.9,
+              ),
+              itemCount: avatarPresets.length,
+              itemBuilder: (context, index) {
+                final preset = avatarPresets[index];
+                return _DefaultAvatarTile(
+                  name: preset.name,
+                  asset: preset.asset,
+                  selected: _avatarUrl == preset.asset,
+                  onTap: () => setState(() => _avatarUrl = preset.asset),
+                );
+              },
+            ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               key: ValueKey('pet-type-$_type'),
@@ -1644,7 +1670,7 @@ class _PetFormSheetState extends ConsumerState<_PetFormSheet> {
       bandNumber: _emptyToNull(_bandNumberController.text),
       birthplace: _emptyToNull(_birthplaceController.text),
       breeder: _emptyToNull(_breederController.text),
-      avatarUrl: widget.pet?.avatarUrl,
+      avatarUrl: _avatarUrl,
       coverUrl: widget.pet?.coverUrl,
       notes: _emptyToNull(_notesController.text),
     );

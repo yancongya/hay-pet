@@ -18,6 +18,7 @@ import PasswordChangeDialog from '@/components/account/PasswordChangeDialog.vue'
 import PetAvatar from '@/components/common/PetAvatar.vue'
 import client from '@/api/client'
 import { isDemoMode } from '@/api/client'
+import { usePetConfig } from '@/composables/usePetConfig'
 
 const { t } = useI18n()
 const settingsStore = useSettingsStore()
@@ -25,8 +26,13 @@ const authStore = useAuthStore()
 const petStore = usePetStore()
 const eventsStore = useEventsStore()
 const router = useRouter()
+const petConfig = usePetConfig()
 
 const showPasswordDialog = ref(false)
+const showCreatePetDialog = ref(false)
+const creatingPet = ref(false)
+const createPetForm = ref({ name: '', type: 'parrot', avatar_url: '' })
+const avatarPresets = computed(() => petConfig.config.value?.avatar_presets || [])
 
 // 记录设置变更事件
 async function logSettingChange(field: string, oldValue: any, newValue: any) {
@@ -125,16 +131,34 @@ function getSpeciesLabel(type: string, species: string): string {
 }
 
 async function handleAddPet() {
+  await petConfig.loadPetConfig()
+  createPetForm.value = {
+    name: '',
+    type: petConfig.typeOptions.value[0]?.value || 'parrot',
+    avatar_url: avatarPresets.value[0]?.asset || '',
+  }
+  showCreatePetDialog.value = true
+}
+
+async function submitCreatePet() {
+  const name = createPetForm.value.name.trim()
+  if (!name) {
+    message.warning('请输入宠物名字')
+    return
+  }
+  creatingPet.value = true
   const newPet = await petStore.addPet({
-    name: t('settings.pet.defaultName'),
-    type: 'cat',
+    name,
+    type: createPetForm.value.type,
     species: '',
     gender: 'unknown',
     birth_date: '',
     notes: '',
-    avatar_url: '',
+    avatar_url: createPetForm.value.avatar_url,
   })
+  creatingPet.value = false
   if (newPet) {
+    showCreatePetDialog.value = false
     petStore.setActivePet(newPet.id)
     router.push('/profile')
     message.success(t('settings.success.completeProfile'))
@@ -832,6 +856,42 @@ function handleClearData() {
     </a-card>
 
     <!-- Password Change Dialog -->
+    <a-modal
+      v-model:open="showCreatePetDialog"
+      title="添加宠物"
+      :confirm-loading="creatingPet"
+      ok-text="创建"
+      cancel-text="取消"
+      @ok="submitCreatePet"
+    >
+      <a-form layout="vertical">
+        <a-form-item label="名字" required>
+          <a-input v-model:value="createPetForm.name" placeholder="输入宠物名字" />
+        </a-form-item>
+        <a-form-item label="类型">
+          <a-select v-model:value="createPetForm.type">
+            <a-select-option v-for="option in petConfig.typeOptions.value" :key="option.value" :value="option.value">
+              {{ option.label }}
+            </a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item label="预设头像">
+          <div class="avatar-presets">
+            <button
+              v-for="preset in avatarPresets"
+              :key="preset.id"
+              type="button"
+              class="avatar-preset"
+              :class="{ selected: createPetForm.avatar_url === preset.asset }"
+              @click="createPetForm.avatar_url = preset.asset"
+            >
+              <img :src="preset.asset" :alt="preset.name || preset.label" />
+              <span>{{ preset.name || preset.label }}</span>
+            </button>
+          </div>
+        </a-form-item>
+      </a-form>
+    </a-modal>
     <PasswordChangeDialog v-model:visible="showPasswordDialog" />
   </div>
 </template>
@@ -843,6 +903,41 @@ function handleClearData() {
   gap: var(--space-lg);
   max-width: 800px;
   margin: 0 auto;
+}
+
+.avatar-presets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.avatar-preset {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  min-height: auto !important;
+  padding: 10px 6px;
+  color: var(--color-text);
+  background: var(--color-bg-elevated);
+  border: 2px solid var(--color-border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.avatar-preset.selected {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 2px var(--color-primary-bg);
+}
+
+.avatar-preset img {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.avatar-preset span {
+  font-size: 12px;
 }
 
 .page-header h1 {
