@@ -55,6 +55,7 @@ dependencies:
   flutter_markdown_plus: ^1.0.9
   qr_flutter: ^4.1.0
   android_alarm_manager_plus: ^5.1.0
+  flutter_svg: ^2.3.0
 
 dev_dependencies:
   flutter_test:

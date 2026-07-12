@@ -5,6 +5,8 @@ const { chromium } = require('playwright');
 
 const apiBase = process.env.HAYPET_API_BASE || 'http://127.0.0.1:18080/api/v1';
 const wsBase = process.env.HAYPET_WS_BASE || 'ws://127.0.0.1:18080/ws';
+const adminEmail = process.env.HAYPET_ADMIN_EMAIL || 'sync-admin@example.com';
+const adminPassword = process.env.HAYPET_ADMIN_PASSWORD || 'test123456';
 const [urlA, urlB] = (process.env.HAYPET_WEB_URLS ||
   'http://127.0.0.1:5190,http://127.0.0.1:5191')
   .split(',')
@@ -60,6 +62,23 @@ async function api(page, path, { method = 'GET', token, body } = {}) {
       return { ok: response.ok, status: response.status, data };
     },
     { apiBase, path, method, token, body },
+  );
+}
+
+async function uploadAudio(page, petId, token) {
+  return page.evaluate(
+    async ({ apiBase, petId, token }) => {
+      const bytes = new TextEncoder().encode('haypet-real-audio-smoke');
+      const form = new FormData();
+      form.append('file', new File([bytes], 'lesson-smoke.mp3', { type: 'audio/mpeg' }));
+      const response = await fetch(`${apiBase}/pets/${petId}/media/upload`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${token}` },
+        body: form,
+      });
+      return { ok: response.ok, status: response.status, data: await response.json() };
+    },
+    { apiBase, petId, token },
   );
 }
 
@@ -288,6 +307,96 @@ try {
     throw new Error(`Payload pull missing settings/photo: ${JSON.stringify(payloadPull)}`);
   }
 
+  const pet = assertOk(
+    await api(clientA.page, '/pets', {
+      method: 'POST',
+      token: tokenA,
+      body: { name: '同步鸟', type: 'parrot', avatar_url: '/defaults/bird-avatar-green.svg' },
+    }),
+    'create real-account pet',
+  );
+  const uploaded = assertOk(
+    await uploadAudio(clientA.page, pet.id, tokenA),
+    'upload lesson audio',
+  );
+  const media = assertOk(
+    await api(clientA.page, `/pets/${pet.id}/photos`, {
+      method: 'POST',
+      token: tokenA,
+      body: {
+        name: uploaded.name,
+        url: uploaded.url,
+        type: 'audio',
+        source: 'course',
+        category: 'course_audio',
+        mime_type: uploaded.mime_type,
+        size_bytes: uploaded.size_bytes,
+        storage_key: uploaded.storage_key,
+        metadata: { origin: 'online_lessons' },
+      },
+    }),
+    'create lesson media',
+  );
+  assertOk(
+    await api(clientA.page, `/pets/${pet.id}/events`, {
+      method: 'POST',
+      token: tokenA,
+      body: {
+        record_type: 'online_lesson',
+        description: '播放《lesson-smoke.mp3》1 分钟',
+        date: new Date().toISOString(),
+        metadata: {
+          audio_id: media.id,
+          audio_name: media.name,
+          played_seconds: 60,
+          loop_count: 1,
+          completed: true,
+          stopped_reason: 'completed',
+        },
+      },
+    }),
+    'create lesson event',
+  );
+
+  const eventsOnB = assertOk(
+    await api(clientB.page, `/pets/${pet.id}/events`, { token: tokenB }),
+    'client B reads lesson events',
+  );
+  if (!eventsOnB.some((event) => event.record_type === 'online_lesson')) {
+    throw new Error(`Client B missing online lesson event: ${JSON.stringify(eventsOnB)}`);
+  }
+  const petStorage = assertOk(
+    await api(clientB.page, `/storage/pets/${pet.id}`, { token: tokenB }),
+    'pet storage stats',
+  );
+  if (petStorage.media_bytes !== uploaded.size_bytes || petStorage.record_count < 1) {
+    throw new Error(`Pet storage mismatch: ${JSON.stringify(petStorage)}`);
+  }
+  const accountStorage = assertOk(
+    await api(clientB.page, '/storage/me', { token: tokenB }),
+    'account storage stats',
+  );
+  if (accountStorage.pet_count !== 1 || accountStorage.total_bytes < uploaded.size_bytes) {
+    throw new Error(`Account storage mismatch: ${JSON.stringify(accountStorage)}`);
+  }
+  const adminLogin = assertOk(
+    await api(clientA.page, '/auth/login', {
+      method: 'POST',
+      body: { username: adminEmail, password: adminPassword },
+    }),
+    'bootstrap admin login',
+  );
+  const adminStorage = assertOk(
+    await api(clientA.page, '/admin/storage/accounts?page_size=100', {
+      token: adminLogin.access_token,
+    }),
+    'admin storage stats',
+  );
+  const adminRow = adminStorage.items.find((item) => item.user_id === register.user.id);
+  if (!adminRow || adminRow.media_bytes !== uploaded.size_bytes) {
+    throw new Error(`Admin storage missing account: ${JSON.stringify(adminStorage)}`);
+  }
+
   console.log(
     JSON.stringify(
       {
@@ -299,6 +408,9 @@ try {
           () => window.__haypetSyncEvents?.length ?? 0,
         ),
         payloadTypes: types,
+        onlineLessonEvents: eventsOnB.length,
+        mediaBytes: petStorage.media_bytes,
+        accountBytes: accountStorage.total_bytes,
       },
       null,
       2,

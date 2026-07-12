@@ -107,7 +107,7 @@ function handleClick() {
 .stats-value {
   font-size: 20px;
   font-weight: 800;
-  color: var(--color-text$1);
+  color: var(--color-text);
   line-height: 1.1;
   white-space: nowrap;
   overflow: hidden;
@@ -117,7 +117,7 @@ function handleClick() {
 .stats-label {
   font-size: 12px;
   font-weight: 600;
-  color: var(--color-text$1);
+  color: var(--color-text);
   white-space: nowrap;
 }
 
@@ -136,13 +136,13 @@ function handleClick() {
 }
 
 .stats-change.up {
-  color: var(--color-error$1);
-  background: var(--color-error$1);
+  color: var(--color-error);
+  background: var(--color-error);
 }
 
 .stats-change.down {
-  color: var(--color-success$1);
-  background: var(--color-success$1);
+  color: var(--color-success);
+  background: var(--color-success);
 }
 
 .card-decoration {

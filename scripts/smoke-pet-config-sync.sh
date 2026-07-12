@@ -43,6 +43,11 @@ wait_for_http() {
   return 1
 }
 
+if curl -fsS "http://127.0.0.1:${API_PORT}/healthz" >/dev/null 2>&1; then
+  echo "[pet-config-smoke] Port ${API_PORT} is already in use; choose HAYPET_PET_CONFIG_API_PORT." >&2
+  exit 1
+fi
+
 echo "[pet-config-smoke] Starting temporary FastAPI backend on ${API_PORT}"
 (
   cd "$ROOT_DIR/server"

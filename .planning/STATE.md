@@ -402,6 +402,10 @@ Flutter 首批完成：
 - ✅ Web 宠物档案的存储组件已从 mock/固定均值切换到真实后端统计；Flutter 数据管理页已显示账号总占用、逐宠物占用、记录数和媒体占用，并将本机缓存/附件扫描作为独立口径。
 - ✅ 管理员分页统计闭环已接入：`/api/v1/admin/storage/accounts` 对普通账号返回 403，Web/Flutter 成员管理列表显示各账号宠物数、记录数、媒体/总占用和最近同步时间；最近同步取 `SyncChange.updated_at` 与设备 `last_seen_at` 的最大值。
 - ✅ 存储 UI 组件已收敛：Web 共用 `AccountStorageMeta`/`formatBytes`，Flutter 共用 `AccountStorageStats`/`PetStorageStats`/`formatStorageBytes`；网课计划提示抽成 `LessonScheduleCountdown`，不再在页面内重复格式化逻辑。
+- ✅ 2026-07-12 完整验证已执行：server 32 tests、Flutter 47 tests、Web 14 Vitest、Web `typecheck/check-imports/check-api`、Vite production bundle、Flutter Web 双会话零控制台错误 render smoke、Android debug APK 构建均通过。
+- ✅ 真实账号 journey 已扩展：覆盖双会话登录、WebSocket、push/pull/LWW 冲突、pet config、账号标签、真实音频二进制上传、网课事件跨客户端读取、宠物/账号/管理员三层存储字节断言。
+- ✅ 验证中修复：临时 smoke 端口残留会明确失败，不再复用已删除数据库的旧进程；Flutter `/defaults/*.svg` 统一使用 bundled `flutter_svg`；Web `StatsCard` 非法 `$1` CSS token 已清理。
+- ⚠️ Web 严格 `vue-tsc -b` 仍有历史类型债务，集中在旧 record/photo store、mock profile 与 report fetch API；常规 `vue-tsc --noEmit` 通过，Vite 生产 bundle 通过。该项需单独类型收敛阶段，不得在发布验收时忽略。
 
 #### 20.14 网课 / 音频训练 tab
 
