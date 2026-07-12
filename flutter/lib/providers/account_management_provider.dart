@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../models/storage_stats.dart';
+
 import '../api/client.dart';
 import '../services/device_registration_service.dart';
 import 'data_mode_provider.dart';
@@ -255,7 +257,7 @@ class MemberManagementState {
   final String? mutatingId;
   final String? error;
   final List<ManagedMember> members;
-  final Map<String, ManagedAccountStorage> storageByUser;
+  final Map<String, AccountStorageStats> storageByUser;
 
   int get adminCount => members.where((member) => member.isAdmin).length;
   int get enabledCount => members.where((member) => member.isEnabled).length;
@@ -265,7 +267,7 @@ class MemberManagementState {
     String? mutatingId,
     String? error,
     List<ManagedMember>? members,
-    Map<String, ManagedAccountStorage>? storageByUser,
+    Map<String, AccountStorageStats>? storageByUser,
   }) {
     return MemberManagementState(
       loading: loading ?? this.loading,
@@ -273,32 +275,6 @@ class MemberManagementState {
       error: error,
       members: members ?? this.members,
       storageByUser: storageByUser ?? this.storageByUser,
-    );
-  }
-}
-
-class ManagedAccountStorage {
-  const ManagedAccountStorage({
-    required this.petCount,
-    required this.recordCount,
-    required this.mediaBytes,
-    required this.totalBytes,
-    required this.latestSyncAt,
-  });
-
-  final int petCount;
-  final int recordCount;
-  final int mediaBytes;
-  final int totalBytes;
-  final DateTime? latestSyncAt;
-
-  factory ManagedAccountStorage.fromJson(Map<String, dynamic> json) {
-    return ManagedAccountStorage(
-      petCount: (json['pet_count'] as num?)?.toInt() ?? 0,
-      recordCount: (json['record_count'] as num?)?.toInt() ?? 0,
-      mediaBytes: (json['media_bytes'] as num?)?.toInt() ?? 0,
-      totalBytes: (json['total_bytes'] as num?)?.toInt() ?? 0,
-      latestSyncAt: DateTime.tryParse(json['latest_sync_at']?.toString() ?? ''),
     );
   }
 }
@@ -344,12 +320,12 @@ class MemberManagementNotifier extends StateNotifier<MemberManagementState> {
               .toList()
           : <ManagedMember>[];
       final storagePage = responses[1] as Map<String, dynamic>;
-      final storage = <String, ManagedAccountStorage>{};
+      final storage = <String, AccountStorageStats>{};
       for (final item in storagePage['items'] as List<dynamic>? ?? const []) {
         if (item is! Map<String, dynamic>) continue;
         final userId = item['user_id']?.toString();
         if (userId != null) {
-          storage[userId] = ManagedAccountStorage.fromJson(item);
+          storage[userId] = AccountStorageStats.fromJson(item);
         }
       }
       state = state.copyWith(

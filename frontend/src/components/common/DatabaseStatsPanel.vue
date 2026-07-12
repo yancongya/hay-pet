@@ -3,17 +3,13 @@ import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useDatabaseStats } from '@/composables/useDatabaseStats'
 import { Database } from 'lucide-vue-next'
+import { formatBytes } from '@/utils/formatBytes'
 
 const { t } = useI18n()
 const { categories, totalSizeKB, recordCount, globalStats } = useDatabaseStats()
 
 const hoveredName = ref<string | null>(null)
 
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return bytes + ' B'
-  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB'
-  return (bytes / (1024 * 1024)).toFixed(2) + ' MB'
-}
 </script>
 
 <template>

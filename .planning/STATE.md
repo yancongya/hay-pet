@@ -401,6 +401,7 @@ Flutter 首批完成：
 - ✅ 真实存储统计后端契约已接入：`/api/v1/storage/me`、`/api/v1/storage/pets/{pet_id}` 按账号/宠物权限聚合档案、记录和媒体；媒体优先读取服务器文件真实大小，文件不可达时回退 `size_bytes`。
 - ✅ Web 宠物档案的存储组件已从 mock/固定均值切换到真实后端统计；Flutter 数据管理页已显示账号总占用、逐宠物占用、记录数和媒体占用，并将本机缓存/附件扫描作为独立口径。
 - ✅ 管理员分页统计闭环已接入：`/api/v1/admin/storage/accounts` 对普通账号返回 403，Web/Flutter 成员管理列表显示各账号宠物数、记录数、媒体/总占用和最近同步时间；最近同步取 `SyncChange.updated_at` 与设备 `last_seen_at` 的最大值。
+- ✅ 存储 UI 组件已收敛：Web 共用 `AccountStorageMeta`/`formatBytes`，Flutter 共用 `AccountStorageStats`/`PetStorageStats`/`formatStorageBytes`；网课计划提示抽成 `LessonScheduleCountdown`，不再在页面内重复格式化逻辑。
 
 #### 20.14 网课 / 音频训练 tab
 

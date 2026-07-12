@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { authApi } from '@/api/auth'
 import client from '@/api/client'
+import AccountStorageMeta, { type AccountStorageMetaData } from '@/components/account/AccountStorageMeta.vue'
 import type { UserResponse } from '@/api/auth'
 import { message, Modal } from 'ant-design-vue'
 import {
@@ -19,25 +20,11 @@ const authStore = useAuthStore()
 const members = ref<UserResponse[]>([])
 const loading = ref(false)
 const ready = ref(false)
-interface AccountStorageItem {
+interface AccountStorageItem extends AccountStorageMetaData {
   user_id: string
-  pet_count: number
-  record_count: number
-  media_bytes: number
-  total_bytes: number
-  latest_sync_at: string | null
 }
 const storageByUser = ref<Record<string, AccountStorageItem>>({})
 
-function formatBytes(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / 1024 / 1024).toFixed(2)} MB`
-}
-
-function formatSyncTime(value: string | null) {
-  return value ? new Date(value).toLocaleString('zh-CN') : '尚未同步'
-}
 
 // Create member dialog
 const showCreateDialog = ref(false)
@@ -229,15 +216,10 @@ function checkAccess() {
                 </a-tag>
               </div>
               <div class="member-meta">{{ member.email }}</div>
-              <div v-if="storageByUser[member.id]" class="member-meta">
-                {{ storageByUser[member.id].pet_count }} 个宠物 ·
-                {{ storageByUser[member.id].record_count }} 条记录 ·
-                媒体 {{ formatBytes(storageByUser[member.id].media_bytes) }} ·
-                总占用 {{ formatBytes(storageByUser[member.id].total_bytes) }}
-              </div>
-              <div v-if="storageByUser[member.id]" class="member-meta">
-                最近同步：{{ formatSyncTime(storageByUser[member.id].latest_sync_at) }}
-              </div>
+              <AccountStorageMeta
+                v-if="storageByUser[member.id]"
+                :storage="storageByUser[member.id]"
+              />
             </div>
             <div class="member-actions">
               <button

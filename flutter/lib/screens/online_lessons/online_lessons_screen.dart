@@ -17,6 +17,7 @@ import '../../providers/user_tag_providers.dart';
 import '../../services/lesson_alarm_service.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/common/app_empty.dart';
+import '../../widgets/lesson_schedule_countdown.dart';
 
 class OnlineLessonsScreen extends ConsumerStatefulWidget {
   const OnlineLessonsScreen({super.key});
@@ -172,11 +173,11 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
             title: Text(_scheduledAt == null
                 ? '定时开始播放'
                 : '计划：${_scheduledAt!.toLocal().toString().substring(0, 16)}'),
-            subtitle: Text(_scheduledAt == null
-                ? (LessonAlarmService.supportsBackgroundPlayback
-                    ? 'Android 系统闹钟可在后台唤醒播放'
-                    : '计划仅保存在当前设备；应用存活时自动播放')
-                : '倒计时 ${_formatScheduleCountdown()}'),
+            subtitle: LessonScheduleCountdown(
+              scheduledAt: _scheduledAt,
+              supportsBackgroundPlayback:
+                  LessonAlarmService.supportsBackgroundPlayback,
+            ),
             trailing: _scheduledAt == null
                 ? const Icon(Icons.chevron_right)
                 : IconButton(
@@ -428,18 +429,6 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
       }
       setState(() {});
     });
-  }
-
-  String _formatScheduleCountdown() {
-    final at = _scheduledAt;
-    if (at == null) return '--:--:--';
-    final remaining = at.difference(DateTime.now());
-    if (remaining.isNegative) return '00:00:00';
-    final hours = remaining.inHours;
-    final minutes = remaining.inMinutes.remainder(60);
-    final seconds = remaining.inSeconds.remainder(60);
-    String twoDigits(int value) => value.toString().padLeft(2, '0');
-    return '${twoDigits(hours)}:${twoDigits(minutes)}:${twoDigits(seconds)}';
   }
 
   Future<void> _editLessonTag(UserTag tag) async {

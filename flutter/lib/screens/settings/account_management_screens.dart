@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../providers/account_management_provider.dart';
+import '../../models/storage_stats.dart';
 import '../../providers/data_mode_provider.dart';
 import '../../theme/tokens.dart';
 import 'settings_subpage_widgets.dart';
@@ -392,7 +393,7 @@ class _MemberTile extends ConsumerWidget {
       title: member.username,
       subtitle: storage == null
           ? '${member.email} · ${member.isAdmin ? '管理员' : '成员'} · ${member.isEnabled ? '已启用' : '已禁用'}'
-          : '${member.email}\n${storage.petCount} 个宠物 · ${storage.recordCount} 条记录 · 媒体 ${_formatStorageBytes(storage.mediaBytes)} · 总占用 ${_formatStorageBytes(storage.totalBytes)}\n最近同步 ${_formatTime(storage.latestSyncAt)}',
+          : '${member.email}\n${storage.petCount} 个宠物 · ${storage.recordCount} 条记录 · 媒体 ${formatStorageBytes(storage.mediaBytes)} · 总占用 ${formatStorageBytes(storage.totalBytes)}\n最近同步 ${_formatTime(storage.latestSyncAt)}',
       trailing: mutating
           ? const SizedBox(
               width: 18,
@@ -749,10 +750,4 @@ String _formatDeviceId(String id) {
 String _formatTime(DateTime? time) {
   if (time == null) return '时间未知';
   return '${time.year}-${time.month.toString().padLeft(2, '0')}-${time.day.toString().padLeft(2, '0')} ${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
-}
-
-String _formatStorageBytes(int bytes) {
-  if (bytes < 1024) return '$bytes B';
-  if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
-  return '${(bytes / 1024 / 1024).toStringAsFixed(2)} MB';
 }
