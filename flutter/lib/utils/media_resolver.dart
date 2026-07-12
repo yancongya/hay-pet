@@ -1,8 +1,14 @@
 import 'package:flutter/foundation.dart';
 
+import '../api/endpoints.dart';
+
 String? resolveMediaUrl(String? value) {
   final url = value?.trim();
   if (url == null || url.isEmpty) return null;
+  if (url.startsWith('/uploads/')) {
+    final api = Uri.parse(hayPetApiBaseUrl);
+    return api.replace(path: url, query: null, fragment: null).toString();
+  }
   return url;
 }
 

@@ -303,6 +303,7 @@ DEFAULT_PET_CONFIG: dict[str, Any] = {
                 "sort": 10,
                 "enabled": True,
                 "fixed": True,
+                "aliases": ["体重记录", "体重", "体重来源"],
             },
             {
                 "id": "expense",
@@ -312,6 +313,7 @@ DEFAULT_PET_CONFIG: dict[str, Any] = {
                 "sort": 20,
                 "enabled": True,
                 "fixed": True,
+                "aliases": ["花费记录", "花费", "支出", "花费来源"],
             },
             {
                 "id": "event",
@@ -321,6 +323,7 @@ DEFAULT_PET_CONFIG: dict[str, Any] = {
                 "sort": 30,
                 "enabled": True,
                 "fixed": True,
+                "aliases": ["事件记录", "事件", "事件来源"],
             },
             {
                 "id": "favorite",
@@ -330,6 +333,7 @@ DEFAULT_PET_CONFIG: dict[str, Any] = {
                 "sort": 40,
                 "enabled": True,
                 "fixed": False,
+                "aliases": ["收藏夹"],
             },
         ],
     },

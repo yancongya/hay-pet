@@ -39,6 +39,10 @@ def test_pet_config_read_and_admin_update_contract():
         item["id"] == "weight" and item["fixed"] is True
         for item in config["record_categories"]["photo_tags"]
     )
+    fixed_tags = {item["id"]: item for item in config["record_categories"]["photo_tags"]}
+    assert "体重记录" in fixed_tags["weight"]["aliases"]
+    assert "花费记录" in fixed_tags["expense"]["aliases"]
+    assert "事件记录" in fixed_tags["event"]["aliases"]
 
     forbidden = client.put(
         "/api/v1/pet-config",

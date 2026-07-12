@@ -1,6 +1,7 @@
 from pathlib import Path
 import uuid
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from typing import List
 import json
@@ -11,13 +12,84 @@ from ..models.pet import Pet
 from ..models.photo import Photo
 from ..schemas.photo import PhotoCreate, PhotoUpdate, PhotoResponse
 from ..utils.auth import get_current_user
+from ..services.media_pipeline import (
+    MEDIA_LIMITS,
+    enforce_media_limit,
+    generate_video_thumbnail,
+    process_image,
+)
 
 router = APIRouter(prefix="/api/v1/pets/{pet_id}/photos", tags=["photos"])
 media_router = APIRouter(prefix="/api/v1/pets/{pet_id}/media", tags=["media"])
 
 ALLOWED_MEDIA_PREFIXES = ("image/", "video/", "audio/")
 ALLOWED_AUDIO_SUFFIXES = {".mp3", ".m4a", ".aac", ".wav", ".ogg", ".flac"}
-MAX_UPLOAD_BYTES = 100 * 1024 * 1024
+ALLOWED_IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic"}
+ALLOWED_VIDEO_SUFFIXES = {".mp4", ".mov", ".webm", ".avi", ".mkv"}
+MAX_UPLOAD_BYTES = max(MEDIA_LIMITS.values())
+UPLOAD_CHUNK_BYTES = 5 * 1024 * 1024
+
+
+class UploadSessionCreate(BaseModel):
+    filename: str = Field(min_length=1, max_length=255)
+    content_type: str
+    size_bytes: int = Field(gt=0, le=MAX_UPLOAD_BYTES)
+
+
+def _media_identity(filename: str, content_type: str) -> tuple[str, str, str]:
+    suffix = Path(filename).suffix.lower()
+    media_type = content_type.split("/", 1)[0]
+    if media_type == "application" and suffix in ALLOWED_IMAGE_SUFFIXES:
+        media_type = "image"
+        content_type = "image/png" if suffix == ".png" else "image/jpeg"
+    if media_type == "application" and suffix in ALLOWED_VIDEO_SUFFIXES:
+        media_type = "video"
+        content_type = "video/webm" if suffix == ".webm" else "video/mp4"
+    if media_type == "application" and suffix in ALLOWED_AUDIO_SUFFIXES:
+        media_type = "audio"
+        content_type = "audio/mpeg" if suffix == ".mp3" else f"audio/{suffix.lstrip('.')}"
+    if not content_type.startswith(ALLOWED_MEDIA_PREFIXES) and suffix not in ALLOWED_AUDIO_SUFFIXES:
+        raise HTTPException(status_code=400, detail="Unsupported media type")
+    return media_type, content_type, suffix
+
+
+def _store_media_content(
+    *, user_id: str, pet_id: str, filename: str, content_type: str, content: bytes
+) -> dict:
+    media_type, content_type, suffix = _media_identity(filename, content_type)
+    enforce_media_limit(media_type, len(content))
+    upload_dir = Path(settings.DATA_DIR) / "uploads" / user_id / pet_id
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    processed = process_image(content, suffix) if media_type == "image" else None
+    original_size = len(content)
+    if processed:
+        content, suffix, content_type = processed.content, processed.suffix, processed.mime_type
+    storage_name = f"{uuid.uuid4().hex}{suffix}"
+    storage_path = upload_dir / storage_name
+    storage_path.write_bytes(content)
+    storage_key = f"{user_id}/{pet_id}/{storage_name}"
+    thumbnail_key = None
+    thumbnail = processed.thumbnail if processed else (
+        generate_video_thumbnail(storage_path) if media_type == "video" else None
+    )
+    if thumbnail:
+        thumbnail_name = f"{Path(storage_name).stem}.thumb.jpg"
+        (upload_dir / thumbnail_name).write_bytes(thumbnail)
+        thumbnail_key = f"{user_id}/{pet_id}/{thumbnail_name}"
+    return {
+        "name": filename,
+        "url": f"/uploads/{storage_key}",
+        "type": media_type,
+        "mime_type": content_type,
+        "size_bytes": len(content),
+        "storage_key": storage_key,
+        "thumbnail_url": f"/uploads/{thumbnail_key}" if thumbnail_key else None,
+        "thumbnail_storage_key": thumbnail_key,
+        "original_size_bytes": original_size,
+        "compressed": processed.compressed if processed else False,
+        "width": processed.width if processed else None,
+        "height": processed.height if processed else None,
+    }
 
 
 def verify_pet_owner(pet_id: str, user: User, db: Session) -> Pet:
@@ -156,6 +228,17 @@ def delete_photo(
     if not record:
         raise HTTPException(status_code=404, detail="Photo not found")
 
+    owned_prefixes = (f"{user.id}/", f"accounts/{user.id}/")
+    keys = [record.storage_key]
+    if record.metadata_json:
+        try:
+            metadata = json.loads(record.metadata_json)
+            keys.append(metadata.get("thumbnail_storage_key"))
+        except (TypeError, json.JSONDecodeError):
+            pass
+    for key in keys:
+        if key and str(key).startswith(owned_prefixes):
+            (Path(settings.DATA_DIR) / "uploads" / str(key)).unlink(missing_ok=True)
     db.delete(record)
     db.commit()
     return {"message": "Photo deleted"}
@@ -170,37 +253,119 @@ def upload_media(
 ):
     verify_pet_owner(pet_id, user, db)
     content_type = file.content_type or "application/octet-stream"
-    suffix = Path(file.filename or "").suffix.lower()
-    if not content_type.startswith(ALLOWED_MEDIA_PREFIXES) and suffix not in ALLOWED_AUDIO_SUFFIXES:
-        raise HTTPException(status_code=400, detail="Unsupported media type")
-
-    upload_dir = Path(settings.DATA_DIR) / "uploads" / str(user.id) / pet_id
-    upload_dir.mkdir(parents=True, exist_ok=True)
-
-    storage_name = f"{uuid.uuid4().hex}{suffix}"
-    storage_path = upload_dir / storage_name
+    _media_identity(file.filename or "media", content_type)
 
     size = 0
-    with storage_path.open("wb") as out:
-        while chunk := file.file.read(1024 * 1024):
-            size += len(chunk)
-            if size > MAX_UPLOAD_BYTES:
-                out.close()
-                storage_path.unlink(missing_ok=True)
-                raise HTTPException(status_code=413, detail="Media file is too large")
-            out.write(chunk)
+    chunks = []
+    while chunk := file.file.read(1024 * 1024):
+        size += len(chunk)
+        if size > MAX_UPLOAD_BYTES:
+            raise HTTPException(status_code=413, detail="Media file is too large")
+        chunks.append(chunk)
+    content = b"".join(chunks)
 
-    media_type = content_type.split("/", 1)[0]
-    if media_type == "application" and suffix in ALLOWED_AUDIO_SUFFIXES:
-        media_type = "audio"
-        content_type = "audio/mpeg" if suffix == ".mp3" else f"audio/{suffix.lstrip('.')}"
+    return _store_media_content(
+        user_id=str(user.id),
+        pet_id=pet_id,
+        filename=file.filename or "media",
+        content_type=content_type,
+        content=content,
+    )
 
-    storage_key = f"{user.id}/{pet_id}/{storage_name}"
-    return {
-        "name": file.filename or storage_name,
-        "url": f"/uploads/{storage_key}",
-        "type": media_type,
-        "mime_type": content_type,
-        "size_bytes": size,
-        "storage_key": storage_key,
-    }
+
+def _session_dir(user_id: str, pet_id: str, session_id: str) -> Path:
+    if not session_id.isalnum():
+        raise HTTPException(status_code=400, detail="Invalid upload session")
+    return Path(settings.DATA_DIR) / "upload-sessions" / user_id / pet_id / session_id
+
+
+@media_router.post("/upload-sessions")
+def create_upload_session(
+    pet_id: str,
+    data: UploadSessionCreate,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    verify_pet_owner(pet_id, user, db)
+    media_type, normalized_type, _ = _media_identity(data.filename, data.content_type)
+    enforce_media_limit(media_type, data.size_bytes)
+    session_id = uuid.uuid4().hex
+    directory = _session_dir(str(user.id), pet_id, session_id)
+    directory.mkdir(parents=True)
+    (directory / "session.json").write_text(
+        json.dumps({
+            "filename": data.filename,
+            "content_type": normalized_type,
+            "size_bytes": data.size_bytes,
+        }),
+        encoding="utf-8",
+    )
+    return {"id": session_id, "chunk_size": UPLOAD_CHUNK_BYTES, "received": []}
+
+
+@media_router.get("/upload-sessions/{session_id}")
+def get_upload_session(
+    pet_id: str,
+    session_id: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    verify_pet_owner(pet_id, user, db)
+    directory = _session_dir(str(user.id), pet_id, session_id)
+    if not (directory / "session.json").is_file():
+        raise HTTPException(status_code=404, detail="Upload session not found")
+    received = sorted(int(path.stem) for path in directory.glob("*.part"))
+    return {"id": session_id, "chunk_size": UPLOAD_CHUNK_BYTES, "received": received}
+
+
+@media_router.put("/upload-sessions/{session_id}/chunks/{index}")
+async def upload_session_chunk(
+    pet_id: str,
+    session_id: str,
+    index: int,
+    request: Request,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    verify_pet_owner(pet_id, user, db)
+    if index < 0:
+        raise HTTPException(status_code=400, detail="Invalid chunk index")
+    directory = _session_dir(str(user.id), pet_id, session_id)
+    if not (directory / "session.json").is_file():
+        raise HTTPException(status_code=404, detail="Upload session not found")
+    content = await request.body()
+    if not content or len(content) > UPLOAD_CHUNK_BYTES:
+        raise HTTPException(status_code=413, detail="Invalid upload chunk size")
+    (directory / f"{index}.part").write_bytes(content)
+    return {"index": index, "size_bytes": len(content)}
+
+
+@media_router.post("/upload-sessions/{session_id}/complete")
+def complete_upload_session(
+    pet_id: str,
+    session_id: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    verify_pet_owner(pet_id, user, db)
+    directory = _session_dir(str(user.id), pet_id, session_id)
+    metadata_path = directory / "session.json"
+    if not metadata_path.is_file():
+        raise HTTPException(status_code=404, detail="Upload session not found")
+    metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+    parts = sorted(directory.glob("*.part"), key=lambda path: int(path.stem))
+    if [int(path.stem) for path in parts] != list(range(len(parts))):
+        raise HTTPException(status_code=409, detail="Upload chunks are incomplete")
+    content = b"".join(path.read_bytes() for path in parts)
+    if len(content) != metadata["size_bytes"]:
+        raise HTTPException(status_code=409, detail="Uploaded size does not match session")
+    result = _store_media_content(
+        user_id=str(user.id),
+        pet_id=pet_id,
+        filename=metadata["filename"],
+        content_type=metadata["content_type"],
+        content=content,
+    )
+    import shutil
+    shutil.rmtree(directory, ignore_errors=True)
+    return result

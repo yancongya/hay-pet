@@ -16,6 +16,7 @@ import {
   Upload,
 } from 'lucide-vue-next'
 import SettingsPageLayout from '@/components/layout/SettingsPageLayout.vue'
+import HealthMetricGuidance from '@/components/settings/HealthMetricGuidance.vue'
 import { useAuthStore } from '@/stores/auth'
 import { petConfigApi, type PetConfig } from '@/api/petConfig'
 import { isDemoMode } from '@/api/client'
@@ -500,6 +501,7 @@ onMounted(loadConfig)
           新增品种
         </button>
       </div>
+      <HealthMetricGuidance :weight-unit="weightUnit" :currency-unit="currencyUnit" />
       <div class="breed-list">
         <article v-for="(breed, index) in breeds" :key="`${breed.id}-${index}`" class="breed-card">
           <div class="breed-title">

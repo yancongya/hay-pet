@@ -29,6 +29,14 @@ const formattedDate = computed(() => {
   return d.toLocaleDateString()
 })
 
+const thumbnailUrl = computed(() => {
+  const metadata = typeof props.photo.metadata === 'string'
+    ? (() => { try { return JSON.parse(props.photo.metadata) } catch { return {} } })()
+    : (props.photo.metadata || {})
+  return typeof metadata.thumbnail_url === 'string' ? metadata.thumbnail_url : props.photo.url
+})
+const displayUrl = computed(() => props.photo.type === 'video' ? props.photo.url : thumbnailUrl.value)
+
 function handleClick() {
   emit('click', props.photo)
 }
@@ -49,9 +57,10 @@ function handleTagClick(e: Event, tag: string) {
     <!-- Image / Video Thumbnail -->
     <div class="card-media">
       <LazyImage
-        :src="photo.url"
+        :src="displayUrl"
         :alt="photo.name"
         :type="photo.type === 'video' ? 'video' : 'image'"
+        :poster="photo.type === 'video' ? thumbnailUrl : undefined"
         class="media-lazy"
       />
       <!-- Video Play Overlay -->

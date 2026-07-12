@@ -15,4 +15,11 @@ void main() {
     expect(shouldLoadAsNetworkImage('mock://avatar'), isFalse);
     expect(shouldLoadAsNetworkImage('/defaults/cat-avatar.jpg'), isFalse);
   });
+
+  test('resolves backend upload paths against the configured API origin', () {
+    expect(
+      resolveMediaUrl('/uploads/account/pet/photo.jpg'),
+      'http://localhost:8080/uploads/account/pet/photo.jpg',
+    );
+  });
 }

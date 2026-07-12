@@ -6,6 +6,11 @@ Updated: 2026-07-13
 
 Phase 21: media, backup, synchronization edge cases, and data governance.
 
+Media upload normalization, thumbnails, resumable transfer, ZIP binary restore,
+historical tag migration, import hardening, and health-config guidance are
+implemented and contract-tested. Their remaining acceptance gate is a shared
+real-account Web/Flutter media restore check plus storage-stat deltas.
+
 The Phase 20 Web/Flutter/FastAPI feature foundation is complete. Development
 and acceptance use real backend accounts by default. Demo/mock data remains a
 visual fallback and is not a completion signal.
@@ -64,4 +69,3 @@ visual fallback and is not a completion signal.
 - Detailed Phase 20 history: `.planning/PHASE20_FLUTTER_STATUS.md`
 - Current execution order: `.planning/ROADMAP.md`
 - Archived legacy state: `.planning/archive/2026-07-13-pre-governance/`
-

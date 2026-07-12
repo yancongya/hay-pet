@@ -104,6 +104,17 @@ class ApiClient {
     return _handleResponse(response);
   }
 
+  Future<dynamic> putBytes(String path, List<int> bytes) async {
+    final headers = await _getHeaders();
+    headers['Content-Type'] = 'application/octet-stream';
+    final response = await _httpClient.put(
+      Uri.parse('$baseUrl$path'),
+      headers: headers,
+      body: bytes,
+    );
+    return _handleResponse(response);
+  }
+
   Future<dynamic> patch(String path, {Map<String, dynamic>? body}) async {
     final headers = await _getHeaders();
     final response = await _httpClient.patch(

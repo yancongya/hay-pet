@@ -86,8 +86,15 @@ def create_user_tag(
     device_id: str | None = None,
 ) -> UserTag:
     tag_id = entity_id or payload.get("id")
-    if tag_id and db.query(UserTag).filter(UserTag.id == tag_id).first():
-        raise UserTagError("Tag id already exists", 409)
+    if tag_id:
+        existing = db.query(UserTag).filter(UserTag.id == tag_id).first()
+        if existing:
+            detail = (
+                "Deleted tag ids cannot be reused"
+                if existing.deleted_at
+                else "Tag id already exists"
+            )
+            raise UserTagError(detail, 409)
     now = updated_at or utc_now()
     tag = UserTag(
         id=tag_id,

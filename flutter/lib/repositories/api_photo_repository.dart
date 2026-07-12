@@ -13,6 +13,37 @@ class ApiPhotoRepository implements PhotoRepository {
     required String filename,
     required List<int> bytes,
   }) async {
+    const chunkThreshold = 8 * 1024 * 1024;
+    if (bytes.length > chunkThreshold) {
+      final session = await _apiClient.post(
+        '/pets/$petId/media/upload-sessions',
+        body: {
+          'filename': filename,
+          'content_type': 'application/octet-stream',
+          'size_bytes': bytes.length,
+        },
+      ) as Map<String, dynamic>;
+      final sessionId = session['id'] as String;
+      final chunkSize = session['chunk_size'] as int;
+      final received = ((session['received'] as List<dynamic>?) ?? const [])
+          .map((value) => value as int)
+          .toSet();
+      for (var index = 0, offset = 0;
+          offset < bytes.length;
+          index += 1, offset += chunkSize) {
+        if (received.contains(index)) continue;
+        final end = offset + chunkSize < bytes.length
+            ? offset + chunkSize
+            : bytes.length;
+        await _apiClient.putBytes(
+          '/pets/$petId/media/upload-sessions/$sessionId/chunks/$index',
+          bytes.sublist(offset, end),
+        );
+      }
+      return await _apiClient.post(
+        '/pets/$petId/media/upload-sessions/$sessionId/complete',
+      ) as Map<String, dynamic>;
+    }
     return await _apiClient.uploadBytes(
       '/pets/$petId/media/upload',
       fieldName: 'file',

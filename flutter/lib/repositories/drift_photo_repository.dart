@@ -17,14 +17,37 @@ class DriftPhotoRepository implements PhotoRepository {
     required String filename,
     required List<int> bytes,
   }) async {
+    final type = _mediaType(filename);
     return {
       'name': filename,
       'url': 'local://$petId/$filename',
-      'type': 'audio',
-      'mime_type': 'audio/mpeg',
+      'type': type,
+      'mime_type': _mimeType(filename, type),
       'size_bytes': bytes.length,
       'storage_key': 'local/$petId/$filename',
     };
+  }
+
+  String _mediaType(String filename) {
+    final extension = filename.split('.').last.toLowerCase();
+    if (const {'mp4', 'mov', 'webm', 'avi'}.contains(extension)) {
+      return 'video';
+    }
+    if (const {'mp3', 'm4a', 'aac', 'wav', 'ogg', 'flac'}.contains(extension)) {
+      return 'audio';
+    }
+    return 'image';
+  }
+
+  String _mimeType(String filename, String type) {
+    final extension = filename.split('.').last.toLowerCase();
+    if (type == 'video') {
+      return extension == 'webm' ? 'video/webm' : 'video/mp4';
+    }
+    if (type == 'audio') {
+      return extension == 'wav' ? 'audio/wav' : 'audio/mpeg';
+    }
+    return extension == 'png' ? 'image/png' : 'image/jpeg';
   }
 
   @override

@@ -13,6 +13,7 @@ import '../../providers/photo_providers.dart';
 import '../../providers/user_tag_providers.dart';
 import '../../theme/tokens.dart';
 import '../../utils/taxonomy_resolver.dart';
+import '../../utils/media_resolver.dart';
 import '../../widgets/common/app_empty.dart';
 
 class PhotosScreen extends ConsumerStatefulWidget {
@@ -230,15 +231,37 @@ class _PhotosScreenState extends ConsumerState<PhotosScreen> {
       );
       return;
     }
-    final mime = file.mimeType ?? (isVideo ? 'video/mp4' : 'image/jpeg');
+    final uploaded = await ref.read(photoRepositoryProvider).uploadMedia(
+          pet.id,
+          filename: file.name,
+          bytes: bytes,
+        );
+    final mime = uploaded['mime_type'] as String? ??
+        file.mimeType ??
+        (isVideo ? 'video/mp4' : 'image/jpeg');
     final photo = PetPhoto(
       id: 'p-${DateTime.now().microsecondsSinceEpoch}',
       petId: pet.id,
-      name: file.name,
-      url: 'data:$mime;base64,${base64Encode(bytes)}',
+      name: uploaded['name'] as String? ?? file.name,
+      url: uploaded['url'] as String? ?? '',
       type: isVideo ? 'video' : 'image',
       source: 'manual',
       tags: const [],
+      mimeType: mime,
+      sizeBytes: uploaded['size_bytes'] as int? ?? bytes.length,
+      storageKey: uploaded['storage_key'] as String?,
+      metadata: {
+        if (uploaded['thumbnail_url'] != null)
+          'thumbnail_url': uploaded['thumbnail_url'],
+        if (uploaded['thumbnail_storage_key'] != null)
+          'thumbnail_storage_key': uploaded['thumbnail_storage_key'],
+        if (uploaded['original_size_bytes'] != null)
+          'original_size_bytes': uploaded['original_size_bytes'],
+        if (uploaded['compressed'] != null)
+          'compressed': uploaded['compressed'],
+        if (uploaded['width'] != null) 'width': uploaded['width'],
+        if (uploaded['height'] != null) 'height': uploaded['height'],
+      },
       isFavorite: false,
       createdAt: DateTime.now(),
     );
@@ -827,7 +850,10 @@ class _PhotoTile extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            AlbumMedia(url: photo.url, fit: BoxFit.cover),
+            AlbumMedia(
+              url: (photo.metadata['thumbnail_url'] as String?) ?? photo.url,
+              fit: BoxFit.cover,
+            ),
             Positioned.fill(
               child: DecoratedBox(
                 decoration: BoxDecoration(
@@ -1276,7 +1302,7 @@ class AlbumMedia extends StatelessWidget {
       );
     }
     return Image.network(
-      url,
+      resolveMediaUrl(url) ?? url,
       fit: fit,
       errorBuilder: (_, __, ___) => _broken(context),
     );

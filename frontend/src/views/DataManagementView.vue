@@ -173,6 +173,31 @@ function handleClearData() {
   })
 }
 
+async function handleMigratePhotoTags() {
+  if (!authStore.isReal) {
+    message.warning('请先登录真实账号再迁移历史相册标签')
+    return
+  }
+
+  Modal.confirm({
+    title: '迁移历史相册标签',
+    content: '将按当前统一标签配置检查并更新当前账号的历史相册标签。该操作可重复执行。',
+    okText: t('common.action.confirm'),
+    cancelText: t('common.action.cancel'),
+    async onOk() {
+      try {
+        const result = await client.post('/data/migrations/photo-tags') as {
+          examined: number
+          updated: number
+        }
+        message.success(`迁移完成：检查 ${result.examined} 条，更新 ${result.updated} 条`)
+      } catch {
+        message.error('历史相册标签迁移失败')
+      }
+    },
+  })
+}
+
 // ============ 备份管理 ============
 const isBackingUp = ref(false)
 const backupList = ref<any[]>([])
@@ -529,6 +554,16 @@ onMounted(() => {
           <button class="btn-action" @click="handleImportData">
             <Upload :size="16" />
             {{ t('settings.data.importBtn') }}
+          </button>
+        </div>
+        <div class="data-action-item">
+          <div class="data-action-info">
+            <span class="data-action-title">迁移历史相册标签</span>
+            <span class="data-action-desc">按统一标签配置修正当前账号已有的相册标签</span>
+          </div>
+          <button class="btn-action" @click="handleMigratePhotoTags">
+            <RefreshCw :size="16" />
+            执行迁移
           </button>
         </div>
         <div class="data-action-item danger">

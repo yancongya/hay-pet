@@ -81,6 +81,12 @@ def test_user_tag_crud_scope_uniqueness_and_soft_delete():
     assert tombstone["deleted_at"] is not None
     assert tombstone["enabled"] is False
 
+    resurrect = client.post(
+        "/api/v1/tags", headers=headers, json=_tag_payload(tag_id, name="Resurrected")
+    )
+    assert resurrect.status_code == 409
+    assert "cannot be reused" in resurrect.json()["detail"]
+
 
 def test_user_tags_are_account_isolated():
     client = TestClient(app)

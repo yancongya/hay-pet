@@ -404,6 +404,14 @@ export const usePhotosStore = defineStore('photos', () => {
       mime_type: uploaded.mime_type,
       size_bytes: uploaded.size_bytes,
       storage_key: uploaded.storage_key,
+      metadata: {
+        thumbnail_url: uploaded.thumbnail_url,
+        thumbnail_storage_key: uploaded.thumbnail_storage_key,
+        original_size_bytes: uploaded.original_size_bytes,
+        compressed: uploaded.compressed,
+        width: uploaded.width,
+        height: uploaded.height,
+      },
       is_favorite: false,
     })
   }

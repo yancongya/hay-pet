@@ -16,11 +16,21 @@ class InMemoryPhotoRepository implements PhotoRepository {
     required String filename,
     required List<int> bytes,
   }) async {
+    final extension = filename.split('.').last.toLowerCase();
+    final type = const {'mp4', 'mov', 'webm'}.contains(extension)
+        ? 'video'
+        : const {'mp3', 'm4a', 'aac', 'wav', 'ogg', 'flac'}.contains(extension)
+            ? 'audio'
+            : 'image';
     return {
       'name': filename,
       'url': 'memory://$petId/$filename',
-      'type': 'audio',
-      'mime_type': 'audio/mpeg',
+      'type': type,
+      'mime_type': type == 'video'
+          ? 'video/mp4'
+          : type == 'audio'
+              ? 'audio/mpeg'
+              : 'image/jpeg',
       'size_bytes': bytes.length,
       'storage_key': 'memory/$petId/$filename',
     };

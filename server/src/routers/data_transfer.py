@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from ..config import settings
 from ..database import get_db
+from ..defaults.pet_config import DEFAULT_PET_CONFIG
 from ..models.event import EventRecord
 from ..models.expense import ExpenseRecord
 from ..models.pet import Pet
@@ -22,6 +23,8 @@ from ..models.pet_config import UserPetConfigOverride
 from ..models.weight import WeightRecord
 from ..utils.auth import get_current_user
 from ..utils.time import utc_now
+from ..services.data_transfer_service import decode_import_package
+from ..services.taxonomy_migration_service import build_alias_map, migrate_tag_values
 
 router = APIRouter(prefix="/api/v1/data", tags=["data-transfer"])
 
@@ -58,6 +61,26 @@ _MODEL_FIELDS: dict[type, tuple[str, ...]] = {
         "enabled", "version", "created_at", "updated_at", "deleted_at",
     ),
 }
+
+
+@router.post("/migrations/photo-tags")
+def migrate_account_photo_tags(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    pet_ids = [row[0] for row in db.query(Pet.id).filter(Pet.user_id == user.id).all()]
+    if not pet_ids:
+        return {"examined": 0, "updated": 0}
+    aliases = build_alias_map(DEFAULT_PET_CONFIG["record_categories"]["photo_tags"])
+    photos = db.query(Photo).filter(Photo.pet_id.in_(pet_ids)).all()
+    updated = 0
+    for photo in photos:
+        migrated = migrate_tag_values(photo.tags, aliases)
+        if migrated != photo.tags:
+            photo.tags = migrated
+            updated += 1
+    db.commit()
+    return {"examined": len(photos), "updated": updated}
 
 
 def _serialize(row: Any) -> dict[str, Any]:
@@ -125,6 +148,18 @@ def export_account_data(
             if media_path:
                 archive.write(media_path, f"media/{photo['id']}/{media_path.name}")
                 photo["archive_path"] = f"media/{photo['id']}/{media_path.name}"
+            metadata = photo.get("metadata_json") or {}
+            if isinstance(metadata, str):
+                try:
+                    metadata = json.loads(metadata)
+                except json.JSONDecodeError:
+                    metadata = {}
+            thumbnail_key = metadata.get("thumbnail_storage_key") if isinstance(metadata, dict) else None
+            thumbnail_path = _safe_media_path(thumbnail_key)
+            if thumbnail_path:
+                thumbnail_archive = f"media/{photo['id']}/{thumbnail_path.name}"
+                archive.write(thumbnail_path, thumbnail_archive)
+                photo["thumbnail_archive_path"] = thumbnail_archive
         for preset in payload.get("account_config_override", {}).get("avatar_presets", []):
             asset = str(preset.get("asset") or "")
             media_path = _safe_media_path(asset.removeprefix("/uploads/"))
@@ -142,25 +177,6 @@ def export_account_data(
         media_type="application/zip",
         headers={"Content-Disposition": "attachment; filename=haypet-account.zip"},
     )
-
-
-def _decode_package(filename: str, content: bytes) -> tuple[dict[str, Any], zipfile.ZipFile | None]:
-    if filename.lower().endswith(".zip"):
-        archive = zipfile.ZipFile(io.BytesIO(content))
-        try:
-            raw = archive.read("haypet-data.json")
-        except KeyError as error:
-            archive.close()
-            raise HTTPException(status_code=400, detail="ZIP 中缺少 haypet-data.json") from error
-        payload = json.loads(raw)
-    else:
-        payload = json.loads(content)
-        archive = None
-    if not isinstance(payload, dict):
-        if archive:
-            archive.close()
-        raise HTTPException(status_code=400, detail="导入内容必须是 JSON 对象")
-    return payload, archive
 
 
 def _datetime_value(value: Any) -> datetime | None:
@@ -183,7 +199,9 @@ def _model_values(model: type, row: dict[str, Any]) -> dict[str, Any]:
     return values
 
 
-def _restore_media(archive: zipfile.ZipFile | None, row: dict[str, Any], user_id: str) -> None:
+def _restore_media(
+    archive: zipfile.ZipFile | None, row: dict[str, Any], user_id: str, written: list[Path]
+) -> None:
     archive_path = row.get("archive_path")
     if archive is None or not archive_path:
         return
@@ -199,13 +217,40 @@ def _restore_media(archive: zipfile.ZipFile | None, row: dict[str, Any], user_id
     target = Path(settings.DATA_DIR) / "uploads" / storage_key
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(content)
+    written.append(target)
     row["storage_key"] = storage_key
     row["url"] = f"/uploads/{storage_key}"
     row["size_bytes"] = len(content)
+    thumbnail_archive = row.pop("thumbnail_archive_path", None)
+    if thumbnail_archive:
+        safe_thumbnail = PurePosixPath(str(thumbnail_archive))
+        if safe_thumbnail.is_absolute() or ".." in safe_thumbnail.parts:
+            raise HTTPException(status_code=400, detail="ZIP 缩略图路径不安全")
+        try:
+            thumbnail_content = archive.read(str(safe_thumbnail))
+        except KeyError:
+            thumbnail_content = None
+        if thumbnail_content:
+            thumbnail_key = f"accounts/{user_id}/{uuid.uuid4().hex}.thumb.jpg"
+            thumbnail_target = Path(settings.DATA_DIR) / "uploads" / thumbnail_key
+            thumbnail_target.parent.mkdir(parents=True, exist_ok=True)
+            thumbnail_target.write_bytes(thumbnail_content)
+            written.append(thumbnail_target)
+            metadata = row.get("metadata_json") or {}
+            if isinstance(metadata, str):
+                try:
+                    metadata = json.loads(metadata)
+                except json.JSONDecodeError:
+                    metadata = {}
+            metadata.update({
+                "thumbnail_storage_key": thumbnail_key,
+                "thumbnail_url": f"/uploads/{thumbnail_key}",
+            })
+            row["metadata_json"] = json.dumps(metadata, ensure_ascii=False)
 
 
 def _restore_avatar_asset(
-    archive: zipfile.ZipFile | None, preset: dict[str, Any], user_id: str
+    archive: zipfile.ZipFile | None, preset: dict[str, Any], user_id: str, written: list[Path]
 ) -> None:
     archive_path = preset.pop("archive_path", None)
     if archive is None or not archive_path:
@@ -222,6 +267,7 @@ def _restore_avatar_asset(
     target = Path(settings.DATA_DIR) / "uploads" / storage_key
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(content)
+    written.append(target)
     preset["asset"] = f"/uploads/{storage_key}"
 
 
@@ -237,10 +283,7 @@ async def import_account_data(
     content = await file.read()
     if len(content) > 200 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="导入包不能超过 200MB")
-    try:
-        payload, archive = _decode_package(file.filename or "data.json", content)
-    except (json.JSONDecodeError, zipfile.BadZipFile, UnicodeDecodeError) as error:
-        raise HTTPException(status_code=400, detail="不是有效的 Hay!Pet JSON/ZIP") from error
+    payload, archive = decode_import_package(file.filename or "data.json", content)
     if payload.get("schema") not in {SCHEMA, "haypet.flutter.export.v1"}:
         if archive:
             archive.close()
@@ -251,6 +294,10 @@ async def import_account_data(
         "photos": 0, "tags": 0, "account_config": 0, "skipped": 0,
     }
     pet_map: dict[str, str] = {}
+    written_files: list[Path] = []
+    photo_tag_aliases = build_alias_map(
+        DEFAULT_PET_CONFIG["record_categories"]["photo_tags"]
+    )
     try:
         for row in payload.get("pets", []):
             source_id = str(row.get("id") or uuid.uuid4())
@@ -302,7 +349,8 @@ async def import_account_data(
                         counts["skipped"] += 1
                         continue
                 if model is Photo:
-                    _restore_media(archive, row, user.id)
+                    row["tags"] = migrate_tag_values(row.get("tags"), photo_tag_aliases)
+                    _restore_media(archive, row, user.id, written_files)
                 values = _model_values(model, row)
                 values["pet_id"] = target_pet_id
                 if existing:
@@ -340,7 +388,7 @@ async def import_account_data(
         if isinstance(account_config, dict) and account_config:
             for preset in account_config.get("avatar_presets", []):
                 if isinstance(preset, dict):
-                    _restore_avatar_asset(archive, preset, user.id)
+                    _restore_avatar_asset(archive, preset, user.id, written_files)
             override = db.query(UserPetConfigOverride).filter(
                 UserPetConfigOverride.user_id == user.id
             ).first()
@@ -362,6 +410,8 @@ async def import_account_data(
         db.commit()
     except Exception:
         db.rollback()
+        for path in written_files:
+            path.unlink(missing_ok=True)
         raise
     finally:
         if archive:

@@ -30,15 +30,15 @@ Status: in progress.
 
 ## Phase 21.2: Media Pipeline
 
-Status: pending.
+Status: implementation complete; real-account integration pending.
 
-- [ ] Define canonical account/pet media storage keys and manifest schema
-- [ ] Compress oversized images before durable storage
-- [ ] Generate and persist video thumbnails
-- [ ] Enforce configurable image/video/audio size and MIME policies
-- [ ] Support resumable or clearly recoverable large-file uploads
-- [ ] Export actual media binaries in account ZIP packages
-- [ ] Restore binaries, metadata, references, and collision-safe storage keys
+- [x] Define canonical account/pet media storage keys and manifest schema
+- [x] Compress oversized images before durable storage
+- [x] Generate and persist image thumbnails and optional ffmpeg video thumbnails
+- [x] Enforce image/video/audio size and MIME policies
+- [x] Support resumable large-file uploads in Web and Flutter
+- [x] Export actual media binaries and thumbnails in account ZIP packages
+- [x] Restore binaries, metadata, references, and collision-safe storage keys
 - [ ] Verify Web and Flutter resolve restored media from the same account
 
 ## Phase 21.3: External Snapshot Backup
@@ -67,13 +67,13 @@ Status: pending.
 
 ## Phase 21.5: Data Governance
 
-Status: pending.
+Status: implementation complete; storage-delta integration pending.
 
-- [ ] Provide idempotent migration from historical Chinese source tags to IDs
-- [ ] Preserve aliases and prevent deleted tags from being resurrected
-- [ ] Document health-config units, ranges, and client impact in the admin UI
-- [ ] Reject malformed, traversal, oversized, and decompression-bomb ZIP input
-- [ ] Add large multi-pet JSON/ZIP import performance and rollback tests
+- [x] Provide idempotent migration from historical Chinese source tags to IDs
+- [x] Preserve aliases and prevent deleted tags from being resurrected
+- [x] Document health-config units, ranges, and client impact in the admin UI
+- [x] Reject malformed, traversal, oversized, and decompression-bomb ZIP input
+- [x] Add large multi-pet JSON/ZIP import performance and rollback tests
 - [ ] Verify storage statistics before and after migration/import/cleanup
 
 ## Phase 22: Native Release

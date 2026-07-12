@@ -31,9 +31,11 @@ WORKDIR /app
 # 系统依赖:
 #  - tzdata: 时区数据
 #  - curl: 健康检查用
+#  - ffmpeg: 视频缩略图生成
 RUN apt-get update && apt-get install -y --no-install-recommends \
     tzdata \
     curl \
+    ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 
 # 先装 Python 依赖（单独一层，改业务代码时不用重装）
