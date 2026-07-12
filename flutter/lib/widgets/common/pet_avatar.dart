@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/pet.dart';
 import '../../theme/theme.dart';
+import '../../utils/media_resolver.dart';
 
 class PetAvatar extends StatelessWidget {
   const PetAvatar({
@@ -16,16 +17,21 @@ class PetAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final avatarUrl = pet?.avatarUrl?.trim();
-    final hasImage = avatarUrl != null &&
-        avatarUrl.isNotEmpty &&
-        !avatarUrl.startsWith('mock://');
+    final defaultAsset = resolveDefaultAsset(avatarUrl);
+    ImageProvider? imageProvider;
+    if (defaultAsset != null && !defaultAsset.toLowerCase().endsWith('.svg')) {
+      imageProvider = AssetImage(defaultAsset);
+    } else if (avatarUrl != null && shouldLoadAsNetworkImage(avatarUrl)) {
+      imageProvider = NetworkImage(avatarUrl);
+    }
+    final hasImage = imageProvider != null;
     return SizedBox(
       width: size,
       height: size,
       child: CircleAvatar(
         backgroundColor: HayPetColors.primaryBg,
         radius: size / 2,
-        foregroundImage: hasImage ? NetworkImage(avatarUrl) : null,
+        foregroundImage: imageProvider,
         child: pet == null || hasImage
             ? Icon(
                 pet == null ? Icons.pets : iconForPet(pet!.type),
