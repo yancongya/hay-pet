@@ -147,7 +147,11 @@ def device_heartbeat(
     """Update device last seen time."""
     device = (
         db.query(Device)
-        .filter(Device.id == device_id, Device.user_id == user.id)
+        .filter(
+            Device.id == device_id,
+            Device.user_id == user.id,
+            Device.revoked_at.is_(None),
+        )
         .first()
     )
 

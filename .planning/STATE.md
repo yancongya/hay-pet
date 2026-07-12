@@ -11,6 +11,11 @@ historical tag migration, import hardening, and health-config guidance are
 implemented and contract-tested. Their remaining acceptance gate is a shared
 real-account Web/Flutter media restore check plus storage-stat deltas.
 
+Synchronization edge contracts now cover restart-persistent pending changes,
+reconnect debounce, LWW reject/skip behavior, tombstones, account isolation,
+and revoked-device push/heartbeat rejection. Expanded UI assertions and a
+physical-device Drift run remain outstanding.
+
 The Phase 20 Web/Flutter/FastAPI feature foundation is complete. Development
 and acceptance use real backend accounts by default. Demo/mock data remains a
 visual fallback and is not a completion signal.

@@ -13,6 +13,7 @@ from src.database import get_db
 from src.utils.auth import get_current_user
 from src.utils.time import utc_now
 from src.models.sync import SyncChange, SyncCursor
+from src.models.device import Device
 from src.schemas.user_tag import UserTagCreate, UserTagUpdate
 from src.services.user_tag_service import (
     UserTagError,
@@ -77,6 +78,19 @@ async def sync_push(
                 "reason": "unsupported_action",
             })
             continue
+        if change.device_id:
+            device = db.query(Device).filter(
+                Device.id == change.device_id,
+                Device.user_id == user_id,
+            ).first()
+            if device is not None and device.revoked_at is not None:
+                results.append({
+                    "entity_type": change.entity_type,
+                    "entity_id": change.entity_id,
+                    "status": "rejected",
+                    "reason": "device_revoked",
+                })
+                continue
         # 解析时间戳
         try:
             updated_at = datetime.fromisoformat(change.updated_at.replace('Z', '+00:00'))

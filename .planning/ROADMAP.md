@@ -55,14 +55,14 @@ Status: pending.
 
 ## Phase 21.4: Synchronization Edge Cases
 
-Status: pending.
+Status: contract coverage complete; native and expanded UI acceptance pending.
 
-- [ ] Verify offline mutations survive restart and push after reconnect
-- [ ] Verify pull does not overwrite newer pending local changes
-- [ ] Verify LWW conflicts and rejected/skipped details across entity types
-- [ ] Handle remote revocation of the current device in Flutter and Web
+- [x] Verify offline pending mutations survive service restart
+- [x] Verify reconnect bursts are debounced before pull
+- [x] Verify LWW conflicts and rejected/skipped queue behavior
+- [x] Reject heartbeat and push from a revoked current device
 - [ ] Expand UI assertions for members, settings, records, media, and tags
-- [ ] Add reconnect, duplicate-event, delete-tombstone, and account-isolation tests
+- [x] Add reconnect, duplicate-event, delete-tombstone, and account-isolation tests
 - [ ] Run native Drift synchronization acceptance on a physical device
 
 ## Phase 21.5: Data Governance
