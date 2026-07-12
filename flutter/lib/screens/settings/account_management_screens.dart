@@ -15,39 +15,44 @@ class DeviceManagementScreen extends ConsumerWidget {
     final dataMode = ref.watch(dataModeProvider);
     final state = ref.watch(deviceManagementProvider);
 
-    return SettingsSubpageScaffold(
-      title: '设备管理',
-      subtitle: '查看在线设备和撤销设备访问',
-      children: [
-        SummaryCard(
-          icon: Icons.devices_outlined,
-          title: '连接设备',
-          value: dataMode.isReal ? '${state.total} 台' : '未连接',
-          subtitle: dataMode.isReal
-              ? '${state.onlineCount} 台在线 · ${state.viewMode.label}'
-              : '访客/演示模式不连接设备服务',
-        ),
-        const SizedBox(height: 12),
-        if (!dataMode.isReal)
-          const SettingsSection(
-            children: [
-              SettingsInfoTile(
-                icon: Icons.cloud_off_outlined,
-                title: '需要登录账号',
-                subtitle: '登录真实账号后可查看设备列表、在线状态并撤销设备',
-              ),
-            ],
-          )
-        else ...[
-          _DeviceControlsSection(state: state),
-          if (state.error != null) ...[
-            const SizedBox(height: 12),
-            _ErrorPanel(message: state.error!),
-          ],
+    return Semantics(
+      key: const ValueKey('device-management-screen'),
+      container: true,
+      label: '设备管理',
+      child: SettingsSubpageScaffold(
+        title: '设备管理',
+        subtitle: '查看在线设备和撤销设备访问',
+        children: [
+          SummaryCard(
+            icon: Icons.devices_outlined,
+            title: '连接设备',
+            value: dataMode.isReal ? '${state.total} 台' : '未连接',
+            subtitle: dataMode.isReal
+                ? '${state.onlineCount} 台在线 · ${state.viewMode.label}'
+                : '访客/演示模式不连接设备服务',
+          ),
           const SizedBox(height: 12),
-          _DeviceListSection(state: state),
+          if (!dataMode.isReal)
+            const SettingsSection(
+              children: [
+                SettingsInfoTile(
+                  icon: Icons.cloud_off_outlined,
+                  title: '需要登录账号',
+                  subtitle: '登录真实账号后可查看设备列表、在线状态并撤销设备',
+                ),
+              ],
+            )
+          else ...[
+            _DeviceControlsSection(state: state),
+            if (state.error != null) ...[
+              const SizedBox(height: 12),
+              _ErrorPanel(message: state.error!),
+            ],
+            const SizedBox(height: 12),
+            _DeviceListSection(state: state),
+          ],
         ],
-      ],
+      ),
     );
   }
 }
@@ -60,78 +65,83 @@ class MemberManagementScreen extends ConsumerWidget {
     final dataMode = ref.watch(dataModeProvider);
     final state = ref.watch(memberManagementProvider);
 
-    return SettingsSubpageScaffold(
-      title: '成员管理',
-      subtitle: '管理账号成员、权限和启用状态',
-      children: [
-        SummaryCard(
-          icon: Icons.group_outlined,
-          title: '账号成员',
-          value: dataMode.isReal ? '${state.members.length} 人' : '未连接',
-          subtitle: dataMode.isReal
-              ? '${state.adminCount} 位管理员 · ${state.enabledCount} 位启用'
-              : '访客/演示模式不连接成员服务',
-        ),
-        const SizedBox(height: 12),
-        if (!dataMode.isReal)
-          const SettingsSection(
-            children: [
-              SettingsInfoTile(
-                icon: Icons.cloud_off_outlined,
-                title: '需要登录账号',
-                subtitle: '登录真实账号后，管理员可创建成员、调整权限和禁用账号',
-              ),
-            ],
-          )
-        else ...[
-          SettingsSection(
-            children: [
-              SettingsInfoTile(
-                icon: Icons.person_add_alt_outlined,
-                title: '添加成员',
-                subtitle: '创建用户名、邮箱、初始密码和角色',
-                trailing: state.mutatingId == 'create'
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Icon(
-                        Icons.chevron_right,
-                        color: HayPetText.tertiary(context),
-                      ),
-                onTap: state.mutatingId == 'create'
-                    ? null
-                    : () => _showCreateMemberSheet(context, ref),
-              ),
-              const SettingsDivider(),
-              SettingsInfoTile(
-                icon: Icons.refresh_outlined,
-                title: '刷新成员列表',
-                subtitle: state.loading ? '正在加载' : '从 /auth/members 读取最新成员',
-                trailing: state.loading
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Icon(
-                        Icons.refresh,
-                        color: HayPetText.tertiary(context),
-                        size: 18,
-                      ),
-                onTap: ref.read(memberManagementProvider.notifier).refresh,
-              ),
-            ],
+    return Semantics(
+      key: const ValueKey('member-management-screen'),
+      container: true,
+      label: '成员管理',
+      child: SettingsSubpageScaffold(
+        title: '成员管理',
+        subtitle: '管理账号成员、权限和启用状态',
+        children: [
+          SummaryCard(
+            icon: Icons.group_outlined,
+            title: '账号成员',
+            value: dataMode.isReal ? '${state.members.length} 人' : '未连接',
+            subtitle: dataMode.isReal
+                ? '${state.adminCount} 位管理员 · ${state.enabledCount} 位启用'
+                : '访客/演示模式不连接成员服务',
           ),
-          if (state.error != null) ...[
-            const SizedBox(height: 12),
-            _ErrorPanel(message: state.error!),
-          ],
           const SizedBox(height: 12),
-          _MemberListSection(state: state),
+          if (!dataMode.isReal)
+            const SettingsSection(
+              children: [
+                SettingsInfoTile(
+                  icon: Icons.cloud_off_outlined,
+                  title: '需要登录账号',
+                  subtitle: '登录真实账号后，管理员可创建成员、调整权限和禁用账号',
+                ),
+              ],
+            )
+          else ...[
+            SettingsSection(
+              children: [
+                SettingsInfoTile(
+                  icon: Icons.person_add_alt_outlined,
+                  title: '添加成员',
+                  subtitle: '创建用户名、邮箱、初始密码和角色',
+                  trailing: state.mutatingId == 'create'
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Icon(
+                          Icons.chevron_right,
+                          color: HayPetText.tertiary(context),
+                        ),
+                  onTap: state.mutatingId == 'create'
+                      ? null
+                      : () => _showCreateMemberSheet(context, ref),
+                ),
+                const SettingsDivider(),
+                SettingsInfoTile(
+                  icon: Icons.refresh_outlined,
+                  title: '刷新成员列表',
+                  subtitle: state.loading ? '正在加载' : '从 /auth/members 读取最新成员',
+                  trailing: state.loading
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Icon(
+                          Icons.refresh,
+                          color: HayPetText.tertiary(context),
+                          size: 18,
+                        ),
+                  onTap: ref.read(memberManagementProvider.notifier).refresh,
+                ),
+              ],
+            ),
+            if (state.error != null) ...[
+              const SizedBox(height: 12),
+              _ErrorPanel(message: state.error!),
+            ],
+            const SizedBox(height: 12),
+            _MemberListSection(state: state),
+          ],
         ],
-      ],
+      ),
     );
   }
 }

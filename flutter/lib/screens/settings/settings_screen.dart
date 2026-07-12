@@ -37,6 +37,7 @@ class SettingsScreen extends ConsumerWidget {
                   _SettingsSection(
                     children: [
                       _OptionTile(
+                        testKey: const ValueKey('settings-cloud-service'),
                         icon: Icons.cloud_queue_outlined,
                         title: '云服务',
                         subtitle: _cloudServiceSubtitle(dataMode),
@@ -47,6 +48,7 @@ class SettingsScreen extends ConsumerWidget {
                       ),
                       const _SettingsDivider(),
                       _OptionTile(
+                        testKey: const ValueKey('settings-sync'),
                         icon: Icons.cloud_sync_outlined,
                         title: '同步',
                         subtitle: '查看同步状态，上传或拉取账号数据',
@@ -61,6 +63,7 @@ class SettingsScreen extends ConsumerWidget {
                   _SettingsSection(
                     children: [
                       _OptionTile(
+                        testKey: const ValueKey('settings-data-management'),
                         icon: Icons.storage_outlined,
                         title: '数据管理',
                         subtitle: '导入导出、同步备份、存储和清理',
@@ -71,6 +74,7 @@ class SettingsScreen extends ConsumerWidget {
                       ),
                       const _SettingsDivider(),
                       _OptionTile(
+                        testKey: const ValueKey('settings-pet-profile'),
                         icon: Icons.pets_outlined,
                         title: '宠物档案',
                         subtitle: pets.activePet == null
@@ -83,6 +87,7 @@ class SettingsScreen extends ConsumerWidget {
                       ),
                       const _SettingsDivider(),
                       _OptionTile(
+                        testKey: const ValueKey('settings-ai'),
                         icon: Icons.auto_awesome_outlined,
                         title: 'AI 设置',
                         subtitle: '服务商、模型和识别策略',
@@ -97,6 +102,7 @@ class SettingsScreen extends ConsumerWidget {
                   _SettingsSection(
                     children: [
                       _OptionTile(
+                        testKey: const ValueKey('settings-personalization'),
                         icon: Icons.palette_outlined,
                         title: '个性化设置',
                         subtitle:
@@ -109,6 +115,7 @@ class SettingsScreen extends ConsumerWidget {
                   _SettingsSection(
                     children: [
                       _OptionTile(
+                        testKey: const ValueKey('settings-developer'),
                         icon: Icons.key_outlined,
                         title: '开发者设置',
                         subtitle: 'PAT、MCP 调用日志和外部客户端接入',
@@ -119,6 +126,7 @@ class SettingsScreen extends ConsumerWidget {
                       ),
                       const _SettingsDivider(),
                       _OptionTile(
+                        testKey: const ValueKey('settings-logs'),
                         icon: Icons.history_outlined,
                         title: '日志中心',
                         subtitle: '系统审计、同步状态和 AI/MCP 调用日志',
@@ -129,6 +137,7 @@ class SettingsScreen extends ConsumerWidget {
                       ),
                       const _SettingsDivider(),
                       _OptionTile(
+                        testKey: const ValueKey('settings-devices'),
                         icon: Icons.devices_outlined,
                         title: '设备管理',
                         subtitle: '查看 Web 设备列表、在线状态和撤销设备',
@@ -139,6 +148,7 @@ class SettingsScreen extends ConsumerWidget {
                       ),
                       const _SettingsDivider(),
                       _OptionTile(
+                        testKey: const ValueKey('settings-members'),
                         icon: Icons.group_outlined,
                         title: '成员管理',
                         subtitle: '管理成员、管理员权限和启用状态',
@@ -261,12 +271,14 @@ class _SettingsDivider extends StatelessWidget {
 
 class _OptionTile extends StatelessWidget {
   const _OptionTile({
+    this.testKey,
     required this.icon,
     required this.title,
     required this.subtitle,
     required this.onTap,
   });
 
+  final Key? testKey;
   final IconData icon;
   final String title;
   final String subtitle;
@@ -274,35 +286,40 @@ class _OptionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-        child: Row(
-          children: [
-            _TileIcon(icon: icon),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title,
-                      style: const TextStyle(fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 3),
-                  Text(
-                    subtitle,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: HayPetText.secondary(context),
-                      fontSize: 12,
+    return Semantics(
+      key: testKey,
+      button: true,
+      label: title,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+          child: Row(
+            children: [
+              _TileIcon(icon: icon),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title,
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 3),
+                    Text(
+                      subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: HayPetText.secondary(context),
+                        fontSize: 12,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            Icon(Icons.chevron_right, color: HayPetText.tertiary(context)),
-          ],
+              Icon(Icons.chevron_right, color: HayPetText.tertiary(context)),
+            ],
+          ),
         ),
       ),
     );

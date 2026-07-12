@@ -18,35 +18,40 @@ class SyncBackupScreen extends ConsumerWidget {
     final sync = ref.watch(syncBackupProvider);
     final canUseRemote = dataMode.isReal || dataMode.isDemo;
 
-    return SettingsSubpageScaffold(
-      title: '同步与备份',
-      subtitle: '离线文件包、备份同步和账号云同步',
-      children: [
-        SummaryCard(
-          icon: dataMode.isReal
-              ? Icons.cloud_done_outlined
-              : dataMode.isDemo
-                  ? Icons.science_outlined
-                  : Icons.person_outline,
-          title: '当前数据模式',
-          value: dataMode.displayLabel,
-          subtitle: dataMode.description,
-        ),
-        const SizedBox(height: 12),
-        _SyncModeSelector(selected: sync.serviceMode),
-        const SizedBox(height: 12),
-        _SyncModeSection(
-          mode: sync.serviceMode,
-          dataMode: dataMode,
-          sync: sync,
-          canUseRemote: canUseRemote,
-        ),
-        const SizedBox(height: 12),
-        if (sync.error != null) ...[
+    return Semantics(
+      key: const ValueKey('sync-backup-screen'),
+      container: true,
+      label: '同步与备份',
+      child: SettingsSubpageScaffold(
+        title: '同步与备份',
+        subtitle: '离线文件包、备份同步和账号云同步',
+        children: [
+          SummaryCard(
+            icon: dataMode.isReal
+                ? Icons.cloud_done_outlined
+                : dataMode.isDemo
+                    ? Icons.science_outlined
+                    : Icons.person_outline,
+            title: '当前数据模式',
+            value: dataMode.displayLabel,
+            subtitle: dataMode.description,
+          ),
           const SizedBox(height: 12),
-          _ErrorPanel(message: sync.error!),
+          _SyncModeSelector(selected: sync.serviceMode),
+          const SizedBox(height: 12),
+          _SyncModeSection(
+            mode: sync.serviceMode,
+            dataMode: dataMode,
+            sync: sync,
+            canUseRemote: canUseRemote,
+          ),
+          const SizedBox(height: 12),
+          if (sync.error != null) ...[
+            const SizedBox(height: 12),
+            _ErrorPanel(message: sync.error!),
+          ],
         ],
-      ],
+      ),
     );
   }
 }

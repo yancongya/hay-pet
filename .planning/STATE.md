@@ -132,7 +132,9 @@
   - ✅ 新增 `scripts/smoke-sync-e2e.sh` 自动化：server sync contract、Flutter sync/AI tests、targeted analyze、diff check；`HAYPET_RUN_WEB_SMOKE=1` 追加 Flutter Web build + 双端 render smoke
   - ✅ `HAYPET_RUN_AUTH_JOURNEY=1` 已覆盖临时 FastAPI 后端、双浏览器会话、真实注册/登录、WebSocket sync_change、A/B 增量 pull、冲突拒绝、settings/photo payload
   - ✅ 冲突详情 UI 首版已完成：push 返回的 accepted/rejected/skipped 明细、reason 和失败队列会显示在同步详情页
-  - 下一步补 Flutter canvas 控件稳定 test hook、UI click-level authenticated journey
+  - ✅ Flutter 设置/同步/设备/成员入口已补稳定 Semantics/ValueKey；widget test 会真实点击入口并断言子页导航
+  - ✅ 点击级测试发现并修复 `syncBackupProvider` 重复 dispose 生命周期错误
+  - 下一步补真实账号 UI click-level authenticated journey 与双客户端刷新断言
   - 显示 pending/pushed/pulled/rejected/skipped 状态，不先做破坏性自动覆盖
 - Worker D — 后端/Web 同步契约：✅ 已完成首批
   - `/api/v1/sync/*` 与旧 `/sync/*` 兼容
@@ -140,7 +142,7 @@
   - 增加 sync/devices contract tests
   - Web 与 Flutter 已共享账号/成员、设备、同步协议：`/auth/*`、`/auth/members`、`/devices`、`/sync/push`、`/sync/pull`、`/ws?token=...`
   - 当前验证深度：协议层、后端合约、Flutter client engine、双浏览器 origin/API/WebSocket journey 已通过
-  - 尚未完成：Web UI 点击账号/设备/同步页后与 Flutter UI 同步状态互相刷新；Flutter canvas UI click-level 需要补稳定 Semantics/test hook
+  - 尚未完成：Web UI 点击账号/设备/同步页后与 Flutter UI 同步状态互相刷新；Flutter 关键设置入口 test hook 已完成，真实账号浏览器点击 journey 待补
 - Worker E — 集成验证：
   - ✅ Flutter analyze/test 已纳入 `scripts/smoke-sync-e2e.sh`
   - ✅ server pytest sync contract 已纳入 `scripts/smoke-sync-e2e.sh`

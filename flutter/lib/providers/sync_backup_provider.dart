@@ -690,9 +690,7 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
 
 final syncBackupProvider =
     StateNotifierProvider<SyncBackupNotifier, SyncBackupState>((ref) {
-  final notifier = SyncBackupNotifier(ref);
-  ref.onDispose(notifier.dispose);
-  return notifier;
+  return SyncBackupNotifier(ref);
 });
 
 SyncServiceMode _modeFromValue(String? value) {
