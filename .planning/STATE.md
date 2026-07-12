@@ -134,7 +134,8 @@
   - ✅ 冲突详情 UI 首版已完成：push 返回的 accepted/rejected/skipped 明细、reason 和失败队列会显示在同步详情页
   - ✅ Flutter 设置/同步/设备/成员入口已补稳定 Semantics/ValueKey；widget test 会真实点击入口并断言子页导航
   - ✅ 点击级测试发现并修复 `syncBackupProvider` 重复 dispose 生命周期错误
-  - 下一步补真实账号 UI click-level authenticated journey 与双客户端刷新断言
+  - ✅ 真实账号 UI click-level journey 已覆盖：Vue 登录表单 → 设置 → 设备管理；Flutter 顶部设置 → 同步 → 云同步
+  - ✅ 跨端 UI 刷新断言已覆盖：A 创建宠物后，B Flutter 与 Vue Web 刷新均显示同一宠物；同时保留 WebSocket/push/pull/冲突/媒体/存储统计断言
   - 显示 pending/pushed/pulled/rejected/skipped 状态，不先做破坏性自动覆盖
 - Worker D — 后端/Web 同步契约：✅ 已完成首批
   - `/api/v1/sync/*` 与旧 `/sync/*` 兼容
@@ -142,7 +143,7 @@
   - 增加 sync/devices contract tests
   - Web 与 Flutter 已共享账号/成员、设备、同步协议：`/auth/*`、`/auth/members`、`/devices`、`/sync/push`、`/sync/pull`、`/ws?token=...`
   - 当前验证深度：协议层、后端合约、Flutter client engine、双浏览器 origin/API/WebSocket journey 已通过
-  - 尚未完成：Web UI 点击账号/设备/同步页后与 Flutter UI 同步状态互相刷新；Flutter 关键设置入口 test hook 已完成，真实账号浏览器点击 journey 待补
+  - ✅ Web/Flutter UI 点击与同账号刷新已进入 `scripts/smoke-authenticated-sync-journey.mjs`；临时后端、Vue、双 Flutter Web 均由 `scripts/smoke-sync-e2e.sh` 编排
 - Worker E — 集成验证：
   - ✅ Flutter analyze/test 已纳入 `scripts/smoke-sync-e2e.sh`
   - ✅ server pytest sync contract 已纳入 `scripts/smoke-sync-e2e.sh`
@@ -150,7 +151,7 @@
   - ✅ 真实账号浏览器级同步 journey 可通过 `HAYPET_RUN_AUTH_JOURNEY=1 HAYPET_RUN_WEB_SMOKE=1 scripts/smoke-sync-e2e.sh` 执行
   - ✅ Web MCP 真实客户端 smoke 已恢复：`mcp==1.6.0` + `sse-starlette==2.1.3`，`/api/v1/mcp/sse` 与 `/api/v1/mcp/messages/` 可完成 PAT 鉴权、15 个工具列表、读写工具和错误处理。
   - ✅ Flutter 独立 smoke 已验证：在 8080 后端关闭时执行 `scripts/smoke-sync-e2e.sh`，server sync contract、Flutter sync/AI tests、targeted analyze、diff check 全部通过；避免 AI fallback 测试误连真实后端。
-  - 剩余：Web UI account/device/sync journey、real/demo/visitor Flutter UI click journey、Web ↔ Flutter UI 视觉状态断言
+  - 剩余：demo/visitor Flutter UI click journey 可作为非真实数据视觉回归继续扩展，不再阻塞真实账号跨端同步验收
 
 第二批 worker（设置面板补全）：
 - Worker F — Flutter 开发者设置：✅ 已完成首批

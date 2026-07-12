@@ -7,6 +7,7 @@ RUN_AUTH_JOURNEY="${HAYPET_RUN_AUTH_JOURNEY:-0}"
 PORT_A="${HAYPET_WEB_PORT_A:-5190}"
 PORT_B="${HAYPET_WEB_PORT_B:-5191}"
 API_PORT="${HAYPET_API_PORT:-18080}"
+VUE_PORT="${HAYPET_VUE_PORT:-5177}"
 ADMIN_EMAIL="sync-admin@example.com"
 ADMIN_PASSWORD="test123456"
 SERVER_PYTHON="${HAYPET_SERVER_PYTHON:-}"
@@ -109,8 +110,12 @@ if [[ "$RUN_WEB_SMOKE" == "1" ]]; then
     exit 1
   fi
 
+  DEMO_PREVIEW="true"
+  if [[ "$RUN_AUTH_JOURNEY" == "1" ]]; then
+    DEMO_PREVIEW="false"
+  fi
   run_step "Flutter web build" \
-    bash -lc "cd flutter && flutter build web --debug --pwa-strategy=none --dart-define=HAYPET_DEMO_PREVIEW=true"
+    bash -lc "cd flutter && flutter build web --debug --pwa-strategy=none --dart-define=HAYPET_DEMO_PREVIEW=$DEMO_PREVIEW --dart-define=HAYPET_API_BASE_URL=http://127.0.0.1:${API_PORT}/api/v1"
 
   start_static_server_if_needed "$PORT_A"
   start_static_server_if_needed "$PORT_B"
@@ -137,7 +142,7 @@ if [[ "$RUN_AUTH_JOURNEY" == "1" ]]; then
 
   if [[ "$RUN_WEB_SMOKE" != "1" ]]; then
     run_step "Flutter web build" \
-      bash -lc "cd flutter && flutter build web --debug --pwa-strategy=none --dart-define=HAYPET_DEMO_PREVIEW=true"
+      bash -lc "cd flutter && flutter build web --debug --pwa-strategy=none --dart-define=HAYPET_DEMO_PREVIEW=false --dart-define=HAYPET_API_BASE_URL=http://127.0.0.1:${API_PORT}/api/v1"
     start_static_server_if_needed "$PORT_A"
     start_static_server_if_needed "$PORT_B"
     sleep 2
@@ -153,14 +158,20 @@ if [[ "$RUN_AUTH_JOURNEY" == "1" ]]; then
   BACKEND_TMP="$(mktemp -d)"
   TEMP_DIRS+=("$BACKEND_TMP")
   run_step "Start temporary FastAPI backend" \
-    bash -lc "cd server && HAYPET_DISABLE_MCP=1 BOOTSTRAP_ADMIN_EMAIL='$ADMIN_EMAIL' BOOTSTRAP_ADMIN_PASSWORD='$ADMIN_PASSWORD' DATA_DIR='$BACKEND_TMP/data' DATABASE_URL='sqlite:///$BACKEND_TMP/haypet.db' CORS_ORIGINS='[\"http://127.0.0.1:${PORT_A}\",\"http://127.0.0.1:${PORT_B}\",\"http://localhost:${PORT_A}\",\"http://localhost:${PORT_B}\"]' '$SERVER_PYTHON' -m uvicorn src.main:app --host 127.0.0.1 --port '$API_PORT' >/tmp/haypet-api-${API_PORT}.log 2>&1" &
+    bash -lc "cd server && HAYPET_DISABLE_MCP=1 BOOTSTRAP_ADMIN_EMAIL='$ADMIN_EMAIL' BOOTSTRAP_ADMIN_PASSWORD='$ADMIN_PASSWORD' DATA_DIR='$BACKEND_TMP/data' DATABASE_URL='sqlite:///$BACKEND_TMP/haypet.db' CORS_ORIGINS='[\"http://127.0.0.1:${PORT_A}\",\"http://127.0.0.1:${PORT_B}\",\"http://localhost:${PORT_A}\",\"http://localhost:${PORT_B}\",\"http://127.0.0.1:${VUE_PORT}\"]' '$SERVER_PYTHON' -m uvicorn src.main:app --host 127.0.0.1 --port '$API_PORT' >/tmp/haypet-api-${API_PORT}.log 2>&1" &
   SERVER_PIDS+=("$!")
   wait_for_http "http://127.0.0.1:${API_PORT}/healthz"
+
+  run_step "Start Vue Web client" \
+    bash -lc "cd frontend && VITE_API_BASE_URL='http://127.0.0.1:${API_PORT}/api/v1' npm run dev -- --host 127.0.0.1 --port '$VUE_PORT' >/tmp/haypet-vue-${VUE_PORT}.log 2>&1" &
+  SERVER_PIDS+=("$!")
+  wait_for_http "http://127.0.0.1:${VUE_PORT}/login"
 
   run_step "Authenticated browser sync journey" \
     env HAYPET_WEB_URLS="http://127.0.0.1:${PORT_A},http://127.0.0.1:${PORT_B}" \
       HAYPET_API_BASE="http://127.0.0.1:${API_PORT}/api/v1" \
       HAYPET_WS_BASE="ws://127.0.0.1:${API_PORT}/ws" \
+      HAYPET_VUE_URL="http://127.0.0.1:${VUE_PORT}" \
       HAYPET_ADMIN_EMAIL="$ADMIN_EMAIL" \
       HAYPET_ADMIN_PASSWORD="$ADMIN_PASSWORD" \
       NODE_PATH="$PLAYWRIGHT_TMP/node_modules" \

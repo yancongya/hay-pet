@@ -7,6 +7,7 @@ const apiBase = process.env.HAYPET_API_BASE || 'http://127.0.0.1:18080/api/v1';
 const wsBase = process.env.HAYPET_WS_BASE || 'ws://127.0.0.1:18080/ws';
 const adminEmail = process.env.HAYPET_ADMIN_EMAIL || 'sync-admin@example.com';
 const adminPassword = process.env.HAYPET_ADMIN_PASSWORD || 'test123456';
+const vueUrl = process.env.HAYPET_VUE_URL || '';
 const [urlA, urlB] = (process.env.HAYPET_WEB_URLS ||
   'http://127.0.0.1:5190,http://127.0.0.1:5191')
   .split(',')
@@ -92,8 +93,108 @@ function assertOk(response, label) {
 async function putToken(page, token) {
   await page.evaluate((token) => {
     localStorage.setItem('access_token', token);
-    localStorage.setItem('flutter.access_token', token);
+    localStorage.setItem('flutter.access_token', JSON.stringify(token));
   }, token);
+}
+
+async function enableFlutterSemantics(page) {
+  const placeholder = page.locator('flt-semantics-placeholder');
+  if (await placeholder.count()) {
+    await placeholder.focus();
+    await page.keyboard.press('Enter');
+  }
+  await page.waitForTimeout(300);
+}
+
+async function assertFlutterAccountUi(page, token) {
+  await putToken(page, token);
+  await page.reload({ waitUntil: 'networkidle', timeout: 30000 });
+  await page.waitForSelector('flutter-view', { timeout: 30000 });
+  await enableFlutterSemantics(page);
+
+  const settingsButton = page.locator('flt-semantics[role="button"]', {
+    hasText: /^设置$/,
+  }).last();
+  if (!(await settingsButton.count())) {
+    const labels = await page.locator('flt-semantics').evaluateAll((elements) =>
+      elements.map((element) => ({
+        tag: element.tagName.toLowerCase(),
+        label: element.getAttribute('aria-label') || element.textContent?.trim(),
+      })),
+    );
+    const flutterMarkup = await page.locator('flutter-view').evaluate(
+      (element) => element.innerHTML.slice(0, 2000),
+    );
+    throw new Error(
+      `Flutter semantics did not expose settings: ${JSON.stringify(labels)} ${flutterMarkup}`,
+    );
+  }
+  await settingsButton.waitFor({ state: 'visible', timeout: 10000 });
+  await settingsButton.click();
+
+  const syncEntry = page.locator('flt-semantics[role="button"]', {
+    hasText: /^同步\n/,
+  }).first();
+  await syncEntry.waitFor({ state: 'visible', timeout: 10000 });
+  await syncEntry.click();
+
+  const cloudTab = page.locator('flt-semantics[role="button"]', {
+    hasText: /^云同步$/,
+  });
+  await cloudTab.waitFor({ state: 'visible', timeout: 10000 });
+  await cloudTab.click();
+  try {
+    await page.locator('flt-semantics', { hasText: /手动同步/ }).first().waitFor({
+      state: 'visible',
+      timeout: 10000,
+    });
+  } catch (error) {
+    const texts = await page.locator('flt-semantics').allTextContents();
+    throw new Error(`Cloud sync panel missing manual sync: ${JSON.stringify(texts)}`, {
+      cause: error,
+    });
+  }
+}
+
+async function assertFlutterPetRefresh(page, token, petName) {
+  await putToken(page, token);
+  await page.reload({ waitUntil: 'networkidle', timeout: 30000 });
+  await page.waitForSelector('flutter-view', { timeout: 30000 });
+  await enableFlutterSemantics(page);
+  await page.locator('flt-semantics', { hasText: new RegExp(petName) }).first().waitFor({
+    state: 'visible',
+    timeout: 15000,
+  });
+}
+
+async function openVueClient(browser, username, email, password) {
+  if (!vueUrl) return null;
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const page = await context.newPage();
+  await page.goto(`${vueUrl}/login`, { waitUntil: 'networkidle', timeout: 30000 });
+  await page.locator('input[type="email"]').fill(email);
+  await page.locator('#form_item_password').fill(password);
+  await page.locator('button[type="submit"]').click();
+  await page.waitForURL(/\/(home)?$/, { timeout: 15000 });
+
+  await page.locator('.d-settings-btn').click();
+  await page.waitForURL(/\/settings$/, { timeout: 10000 });
+  await page.getByText('设备管理', { exact: true }).click();
+  await page.waitForURL(/\/settings\/devices$/, { timeout: 10000 });
+  await page.getByText('设备管理', { exact: true }).first().waitFor({
+    state: 'visible',
+    timeout: 10000,
+  });
+  return { context, page, username };
+}
+
+async function assertVuePetRefresh(client, petName) {
+  if (!client) return;
+  await client.page.goto(`${vueUrl}/home`, { waitUntil: 'networkidle', timeout: 30000 });
+  await client.page.getByText(petName, { exact: true }).first().waitFor({
+    state: 'visible',
+    timeout: 15000,
+  });
 }
 
 async function connectSyncSocket(page, token) {
@@ -140,6 +241,12 @@ try {
   );
   const tokenA = register.access_token;
   await putToken(clientA.page, tokenA);
+  const vueClient = await openVueClient(
+    browser,
+    username,
+    `${username}@example.com`,
+    password,
+  );
 
   const login = assertOk(
     await api(clientB.page, '/auth/login', {
@@ -151,6 +258,8 @@ try {
   const tokenB = login.access_token;
   await putToken(clientB.page, tokenB);
   await connectSyncSocket(clientB.page, tokenB);
+
+  await assertFlutterAccountUi(clientA.page, tokenA);
 
   const firstPush = assertOk(
     await api(clientA.page, '/sync/push', {
@@ -190,6 +299,9 @@ try {
       ),
     null,
     { timeout: 10000 },
+  );
+  const websocketEventCount = await clientB.page.evaluate(
+    () => window.__haypetSyncEvents?.length ?? 0,
   );
 
   const pullB = assertOk(
@@ -315,6 +427,8 @@ try {
     }),
     'create real-account pet',
   );
+  await assertFlutterPetRefresh(clientB.page, tokenB, pet.name);
+  await assertVuePetRefresh(vueClient, pet.name);
   const uploaded = assertOk(
     await uploadAudio(clientA.page, pet.id, tokenA),
     'upload lesson audio',
@@ -404,13 +518,12 @@ try {
         username,
         firstCursor: pullB.cursor,
         secondCursor: pullA.cursor,
-        websocketEvents: await clientB.page.evaluate(
-          () => window.__haypetSyncEvents?.length ?? 0,
-        ),
+        websocketEvents: websocketEventCount,
         payloadTypes: types,
         onlineLessonEvents: eventsOnB.length,
         mediaBytes: petStorage.media_bytes,
         accountBytes: accountStorage.total_bytes,
+        vueUiVerified: Boolean(vueClient),
       },
       null,
       2,
@@ -419,6 +532,7 @@ try {
 
   await clientA.context.close();
   await clientB.context.close();
+  await vueClient?.context.close();
 } finally {
   await browser.close();
 }

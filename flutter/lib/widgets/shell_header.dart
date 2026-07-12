@@ -104,9 +104,24 @@ class ShellHeader extends StatelessWidget {
                     runSpacing: 8,
                     alignment: WrapAlignment.end,
                     children: [
-                      _HeaderIcon(icon: Icons.auto_awesome, onTap: onReportTap),
-                      _HeaderIcon(icon: Icons.bolt_outlined, onTap: onAiTap),
-                      _HeaderIcon(icon: Icons.settings_outlined, onTap: onSettingsTap),
+                      _HeaderIcon(
+                        testKey: const ValueKey('header-annual-report'),
+                        label: '年度报告',
+                        icon: Icons.auto_awesome,
+                        onTap: onReportTap,
+                      ),
+                      _HeaderIcon(
+                        testKey: const ValueKey('header-ai'),
+                        label: 'AI 助手',
+                        icon: Icons.bolt_outlined,
+                        onTap: onAiTap,
+                      ),
+                      _HeaderIcon(
+                        testKey: const ValueKey('header-settings'),
+                        label: '设置',
+                        icon: Icons.settings_outlined,
+                        onTap: onSettingsTap,
+                      ),
                     ],
                   );
 
@@ -146,8 +161,15 @@ class ShellHeader extends StatelessWidget {
 }
 
 class _HeaderIcon extends StatelessWidget {
-  const _HeaderIcon({required this.icon, required this.onTap});
+  const _HeaderIcon({
+    required this.testKey,
+    required this.label,
+    required this.icon,
+    required this.onTap,
+  });
 
+  final Key testKey;
+  final String label;
   final IconData icon;
   final VoidCallback onTap;
 
@@ -155,22 +177,27 @@ class _HeaderIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 36,
-        height: 36,
-        decoration: BoxDecoration(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.06)
-              : HayPetSurface.elevated(context),
-          border: Border.all(color: HayPetBorder.divider(context)),
-          shape: BoxShape.circle,
-        ),
-        child: Icon(
-          icon,
-          color: HayPetText.primary(context),
-          size: HayPetIconSize.sm,
+    return Semantics(
+      key: testKey,
+      button: true,
+      label: label,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.06)
+                : HayPetSurface.elevated(context),
+            border: Border.all(color: HayPetBorder.divider(context)),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            icon,
+            color: HayPetText.primary(context),
+            size: HayPetIconSize.sm,
+          ),
         ),
       ),
     );

@@ -2,13 +2,15 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'endpoints.dart';
+
 class ApiClient {
   final String baseUrl;
   final http.Client _httpClient;
   final Future<String?> Function()? _tokenProvider;
 
   ApiClient({
-    this.baseUrl = 'http://localhost:8080/api/v1',
+    this.baseUrl = hayPetApiBaseUrl,
     http.Client? httpClient,
     Future<String?> Function()? tokenProvider,
   })  : _httpClient = httpClient ?? http.Client(),

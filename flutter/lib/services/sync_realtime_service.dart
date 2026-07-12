@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:web_socket_channel/web_socket_channel.dart';
 
+import '../api/endpoints.dart';
+
 enum SyncRealtimeStatus { disconnected, connecting, connected, error }
 
 class SyncRealtimeState {
@@ -36,7 +38,7 @@ class SyncRealtimeState {
 class SyncRealtimeService {
   SyncRealtimeService({
     required Future<void> Function() onRemoteChange,
-    String apiBaseUrl = 'http://localhost:8080/api/v1',
+    String apiBaseUrl = hayPetApiBaseUrl,
   })  : _onRemoteChange = onRemoteChange,
         _apiBaseUrl = apiBaseUrl;
 
