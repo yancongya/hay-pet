@@ -8,6 +8,7 @@ import '../../theme/tokens.dart';
 import '../../utils/weight_units.dart';
 import '../pet_profile/pet_profile_screen.dart';
 import 'account_management_screens.dart';
+import 'app_lock_settings_screen.dart';
 import 'ai_settings_screen.dart';
 import 'data_management_screen.dart';
 import 'developer_settings_screen.dart';
@@ -36,6 +37,17 @@ class SettingsScreen extends ConsumerWidget {
                 children: [
                   _SettingsSection(
                     children: [
+                      _OptionTile(
+                        testKey: const ValueKey('settings-app-lock'),
+                        icon: Icons.fingerprint,
+                        title: '应用锁',
+                        subtitle: '生物识别与后台返回锁定时间',
+                        onTap: () => _push(
+                          context,
+                          const AppLockSettingsScreen(),
+                        ),
+                      ),
+                      const _SettingsDivider(),
                       _OptionTile(
                         testKey: const ValueKey('settings-cloud-service'),
                         icon: Icons.cloud_queue_outlined,

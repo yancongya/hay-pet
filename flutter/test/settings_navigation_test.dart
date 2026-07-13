@@ -35,6 +35,8 @@ void main() {
     await tester.pumpWidget(_settingsApp());
     await tester.pumpAndSettle();
 
+    expect(find.byKey(const ValueKey('settings-app-lock')), findsOneWidget);
+
     await tester.tap(find.byKey(const ValueKey('settings-sync')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('sync-backup-screen')), findsOneWidget);

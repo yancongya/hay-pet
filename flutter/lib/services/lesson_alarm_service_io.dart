@@ -6,6 +6,8 @@ import 'package:flutter/widgets.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'lesson_schedule_store.dart';
+
 const _lessonAlarmId = 24071;
 
 @pragma('vm:entry-point')
@@ -13,21 +15,17 @@ Future<void> playScheduledLessonAlarm() async {
   WidgetsFlutterBinding.ensureInitialized();
   final prefs = await SharedPreferences.getInstance();
   await prefs.reload();
-  final url = prefs.getString('online_lessons.schedule.audio_url');
-  if (url == null || url.isEmpty) return;
-
-  final loopCount =
-      (prefs.getInt('online_lessons.schedule.loop_count') ?? 1).clamp(1, 99);
-  final timerMinutes =
-      (prefs.getInt('online_lessons.schedule.timer_minutes') ?? 10)
-          .clamp(1, 1440);
+  final schedule = await const LessonScheduleStore().load(requireFuture: false);
+  if (schedule == null || schedule.audioUrl.isEmpty) return;
+  final loopCount = schedule.loopCount;
+  final timerMinutes = schedule.timerMinutes;
   final startedAt = DateTime.now();
   final deadline = startedAt.add(Duration(minutes: timerMinutes));
   var completedLoops = 0;
   final player = AudioPlayer();
 
   try {
-    await player.setUrl(url);
+    await player.setUrl(schedule.audioUrl);
     for (var index = 0;
         index < loopCount && DateTime.now().isBefore(deadline);
         index += 1) {
@@ -58,7 +56,7 @@ Future<void> playScheduledLessonAlarm() async {
         'completed_loops': completedLoops,
       }),
     );
-    await prefs.remove('online_lessons.schedule.at');
+    await const LessonScheduleStore().clear();
   }
 }
 
@@ -71,13 +69,21 @@ class LessonAlarmService {
 
   static Future<bool> schedule({
     required DateTime at,
+    required String audioId,
     required String audioUrl,
     required int loopCount,
     required int timerMinutes,
   }) async {
     if (!Platform.isAndroid) return false;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('online_lessons.schedule.audio_url', audioUrl);
+    await const LessonScheduleStore().save(
+      LessonSchedule(
+        at: at,
+        audioId: audioId,
+        audioUrl: audioUrl,
+        loopCount: loopCount,
+        timerMinutes: timerMinutes,
+      ),
+    );
     return AndroidAlarmManager.oneShotAt(
       at,
       _lessonAlarmId,

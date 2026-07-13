@@ -78,12 +78,14 @@ Status: complete.
 
 ## Phase 22: Native Release
 
-Status: deferred.
+Status: non-device implementation complete; field and release acceptance pending.
 
-- [ ] Android AlarmManager and background audio
-- [ ] iOS notification/background scheduling strategy
-- [ ] Biometric lock
-- [ ] Android/iOS signing, permissions, packaging, and store preparation
+- [x] Android AlarmManager, persisted lesson schedule, background audio, and countdown
+- [x] Generate iOS Runner and document notification/background scheduling constraints
+- [x] Biometric app lock with configurable resume timeout
+- [x] Validate Android permissions, plugins, Gradle, and debug APK packaging
+- [ ] Configure release signing and App Store/Play Store packaging
+- [ ] Install full Xcode/CocoaPods and validate the iOS simulator build
 - [ ] Physical-device interruption, audio-focus, and long-duration testing
 - [ ] Run native Drift synchronization acceptance on a physical device
 - [ ] Verify WebDAV, S3, and Supabase against production-like credentials

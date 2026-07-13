@@ -4,8 +4,9 @@ Updated: 2026-07-13
 
 ## Current Focus
 
-Phase 21 is complete. The next work is Phase 22 native and deployment
-acceptance, which requires physical devices and external service credentials.
+Phase 21 is complete. Phase 22 non-device Android implementation is complete;
+the remaining work requires physical devices, full Xcode/CocoaPods, release
+credentials, or external service credentials.
 
 Media upload normalization, thumbnails, resumable transfer, ZIP binary restore,
 historical tag migration, import hardening, and health-config guidance are
@@ -71,8 +72,12 @@ visual fallback and is not a completion signal.
 
 ## Explicitly Deferred
 
-- Android AlarmManager/background audio and iOS background scheduling require
-  physical-device work and are outside the active goal.
+- Android AlarmManager/background audio, countdown, and biometric app lock are
+  implemented and pass Dart tests plus an Android debug APK build. Their system
+  behavior still requires physical-device acceptance.
+- The iOS Runner and permission declarations are present, but this machine has
+  only Xcode Command Line Tools and no CocoaPods, so simulator validation is
+  deferred until the full toolchain is installed.
 - Biometric lock, store signing, App Store/Play Store release, and production
   deployment remain release-phase work.
 - Native media behavior such as interruption, audio focus, and long-running
