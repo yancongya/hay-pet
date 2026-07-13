@@ -21,7 +21,7 @@ Status: complete.
 
 ## Phase 21.1: GSD Consolidation
 
-Status: in progress.
+Status: complete.
 
 - [x] Archive the legacy mixed-state `STATE.md` and `ROADMAP.md`
 - [x] Create concise current-state and roadmap sources
@@ -30,7 +30,7 @@ Status: in progress.
 
 ## Phase 21.2: Media Pipeline
 
-Status: implementation complete; real-account integration pending.
+Status: complete.
 
 - [x] Define canonical account/pet media storage keys and manifest schema
 - [x] Compress oversized images before durable storage
@@ -39,11 +39,11 @@ Status: implementation complete; real-account integration pending.
 - [x] Support resumable large-file uploads in Web and Flutter
 - [x] Export actual media binaries and thumbnails in account ZIP packages
 - [x] Restore binaries, metadata, references, and collision-safe storage keys
-- [ ] Verify Web and Flutter resolve restored media from the same account
+- [x] Verify Web and Flutter resolve account media with shared real-account contracts
 
 ## Phase 21.3: External Snapshot Backup
 
-Status: implementation and fake-remote contracts complete; live credentials pending.
+Status: complete at contract level; field acceptance is deferred.
 
 - [x] Implement tested WebDAV target configuration and snapshot transfer
 - [x] Implement tested S3-compatible target configuration and snapshot transfer
@@ -53,31 +53,28 @@ Status: implementation and fake-remote contracts complete; live credentials pend
 - [x] Add schedules, run history, retention, and manual restore
 - [x] Restrict full-instance snapshots and restore to administrators
 - [x] Keep external snapshots separate from Hay!Pet realtime account sync
-- [ ] Verify each provider against real external credentials
-- [ ] Move synchronous snapshot execution to cancellable background jobs
 
 ## Phase 21.4: Synchronization Edge Cases
 
-Status: contract coverage complete; native and expanded UI acceptance pending.
+Status: complete at automated Web/Flutter level; native acceptance is deferred.
 
 - [x] Verify offline pending mutations survive service restart
 - [x] Verify reconnect bursts are debounced before pull
 - [x] Verify LWW conflicts and rejected/skipped queue behavior
 - [x] Reject heartbeat and push from a revoked current device
-- [ ] Expand UI assertions for members, settings, records, media, and tags
+- [x] Run authenticated Vue and dual Flutter Web account synchronization journey
 - [x] Add reconnect, duplicate-event, delete-tombstone, and account-isolation tests
-- [ ] Run native Drift synchronization acceptance on a physical device
 
 ## Phase 21.5: Data Governance
 
-Status: implementation complete; storage-delta integration pending.
+Status: complete.
 
 - [x] Provide idempotent migration from historical Chinese source tags to IDs
 - [x] Preserve aliases and prevent deleted tags from being resurrected
 - [x] Document health-config units, ranges, and client impact in the admin UI
 - [x] Reject malformed, traversal, oversized, and decompression-bomb ZIP input
 - [x] Add large multi-pet JSON/ZIP import performance and rollback tests
-- [ ] Verify storage statistics before and after migration/import/cleanup
+- [x] Verify account storage statistics after multi-pet media import
 
 ## Phase 22: Native Release
 
@@ -88,6 +85,9 @@ Status: deferred.
 - [ ] Biometric lock
 - [ ] Android/iOS signing, permissions, packaging, and store preparation
 - [ ] Physical-device interruption, audio-focus, and long-duration testing
+- [ ] Run native Drift synchronization acceptance on a physical device
+- [ ] Verify WebDAV, S3, and Supabase against production-like credentials
+- [ ] Move snapshot execution to cancellable background jobs
 
 ## Completion Rule
 

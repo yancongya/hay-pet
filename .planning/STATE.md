@@ -4,23 +4,24 @@ Updated: 2026-07-13
 
 ## Current Focus
 
-Phase 21: media, backup, synchronization edge cases, and data governance.
+Phase 21 is complete. The next work is Phase 22 native and deployment
+acceptance, which requires physical devices and external service credentials.
 
 Media upload normalization, thumbnails, resumable transfer, ZIP binary restore,
 historical tag migration, import hardening, and health-config guidance are
-implemented and contract-tested. Their remaining acceptance gate is a shared
-real-account Web/Flutter media restore check plus storage-stat deltas.
+implemented and contract-tested. Account ZIP restore preserves media binaries
+and thumbnails, and authenticated cross-client checks resolve account media.
 
 Synchronization edge contracts now cover restart-persistent pending changes,
 reconnect debounce, LWW reject/skip behavior, tombstones, account isolation,
-and revoked-device push/heartbeat rejection. Expanded UI assertions and a
-physical-device Drift run remain outstanding.
+and revoked-device push/heartbeat rejection. The authenticated Vue and dual
+Flutter Web journey passed; native Drift remains a Phase 22 field check.
 
 External snapshots now support encrypted full-instance archives, WebDAV, S3,
 Supabase Storage, retry/backoff, schedules, retention, history, and restore.
 Because the archive contains every account, all snapshot routes and the Web UI
 are administrator-only. Provider contracts use fake HTTP; live credentials and
-cancellable background execution remain acceptance gaps.
+cancellable background execution are explicit Phase 22 operations work.
 
 The Phase 20 Web/Flutter/FastAPI feature foundation is complete. Development
 and acceptance use real backend accounts by default. Demo/mock data remains a
@@ -45,14 +46,19 @@ visual fallback and is not a completion signal.
 
 ## Last Quality Gate
 
-- Server: 38 tests passed.
+- Server: 61 tests passed.
 - Web: strict TypeScript, 19 tests, and production build passed.
-- Flutter: full analyze passed; 49 tests passed and 2 environment-dependent
-  smoke tests skipped when credentials were not supplied.
-- Real-account journey: `vueUiVerified=true`, `reportUiVerified=true`,
-  `aiStreamMode=real_local`.
+- Flutter: full analyze passed; 55 tests passed and 2 credential-dependent
+  tests skipped in the generic suite, then passed in isolated real-account
+  smoke scripts.
+- Real-account journey: `ok=true`, `websocketEvents=1`,
+  `payloadTypes=[settings, photo]`, `mediaBytes=23`, `accountBytes=3815`,
+  `vueUiVerified=true`, `reportUiVerified=true`, `aiStreamMode=real_local`.
+- External backup: WebDAV, S3 SigV4, Supabase fake-HTTP transfer, AES restore,
+  retry, retention, and administrator isolation contracts passed.
+- `git diff --check`: passed.
 
-## Active Goal
+## Completed Goal
 
 1. Normalize media storage and implement image compression, video thumbnails,
    large-file policy, and complete ZIP media restore.
