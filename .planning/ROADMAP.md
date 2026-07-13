@@ -43,15 +43,18 @@ Status: implementation complete; real-account integration pending.
 
 ## Phase 21.3: External Snapshot Backup
 
-Status: pending.
+Status: implementation and fake-remote contracts complete; live credentials pending.
 
-- [ ] Implement tested WebDAV target configuration and snapshot transfer
-- [ ] Implement tested S3-compatible target configuration and snapshot transfer
-- [ ] Implement tested Supabase Storage configuration and snapshot transfer
-- [ ] Encrypt snapshots with authenticated encryption and versioned metadata
-- [ ] Add retry/backoff, cancellation, progress, and actionable errors
-- [ ] Add schedules, run history, retention, and manual restore
-- [ ] Keep external snapshots separate from Hay!Pet realtime account sync
+- [x] Implement tested WebDAV target configuration and snapshot transfer
+- [x] Implement tested S3-compatible target configuration and snapshot transfer
+- [x] Implement tested Supabase Storage configuration and snapshot transfer
+- [x] Encrypt credentials and snapshots with authenticated, versioned metadata
+- [x] Add retry/backoff, staged progress, and actionable errors
+- [x] Add schedules, run history, retention, and manual restore
+- [x] Restrict full-instance snapshots and restore to administrators
+- [x] Keep external snapshots separate from Hay!Pet realtime account sync
+- [ ] Verify each provider against real external credentials
+- [ ] Move synchronous snapshot execution to cancellable background jobs
 
 ## Phase 21.4: Synchronization Edge Cases
 

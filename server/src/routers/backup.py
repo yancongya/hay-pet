@@ -1,239 +1,420 @@
-"""
-备份 API 端点
-对齐 BeeCount: /api/v1/admin/backup
-"""
+"""Authenticated backup administration API."""
 
 import json
-from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy.orm import Session
-from typing import Optional
-from pydantic import BaseModel
-from ..database import get_db
-from ..utils.auth import get_current_user
-from ..models.sync import BackupRun, BackupRemote, BackupSchedule
-from ..services.backup.runner import backup_runner
-from ..websocket_manager import ws_manager
+from pathlib import Path
+from typing import Any
 
-router = APIRouter(prefix="/backup", tags=["backup"])
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field, model_validator
+from sqlalchemy.orm import Session
+
+from ..database import get_db
+from ..models.sync import BackupRemote, BackupRun, BackupSchedule
+from ..services.backup.remotes import (
+    RemoteClient,
+    open_config,
+    redact_config,
+    seal_config,
+    validate_config,
+)
+from ..services.backup.runner import backup_runner
+from ..utils.auth import get_current_user
+
+
+def require_backup_admin(current_user=Depends(get_current_user)):
+    """Instance snapshots contain every account and are administrator-only."""
+    if not current_user.is_admin:
+        raise HTTPException(
+            status_code=403,
+            detail="Full-server backup and restore requires an administrator",
+        )
+    return current_user
+
+
+router = APIRouter(
+    prefix="/backup",
+    tags=["backup"],
+    dependencies=[Depends(require_backup_admin)],
+)
 
 
 class BackupRequest(BaseModel):
     include_attachments: bool = True
-    encrypt: bool = False
-    password: Optional[str] = None
-    push_remotes: bool = False
+    encrypt: bool = True
+    password: str | None = None
+    remote_ids: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def encrypted_password(self):
+        if self.encrypt and not self.password:
+            raise ValueError("password is required for encrypted backups")
+        return self
 
 
-class RemoteCreate(BaseModel):
-    name: str
-    provider: str  # s3, b2, gdrive, webdav
-    config: dict
+class RemoteInput(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    provider: str
+    config: dict[str, Any]
+    is_enabled: bool = True
 
 
-class ScheduleCreate(BaseModel):
-    name: str
-    cron_expression: str  # "0 4 * * *" = 每天 4 点
-    retention_days: int = 30
-    remote_ids: list[str] = []
+class ScheduleInput(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    cron_expression: str
+    retention_days: int = Field(default=30, ge=1, le=3650)
+    remote_ids: list[str] = Field(default_factory=list)
+    include_attachments: bool = True
+    encrypt: bool = True
+    password: str | None = None
+    is_enabled: bool = True
+
+
+class RestoreRequest(BaseModel):
+    password: str | None = None
+    remote_id: str | None = None
+    object_name: str | None = None
+
+
+def _schedule_payload(schedule: BackupSchedule) -> dict:
+    try:
+        options = json.loads(schedule.name).get("options", {})
+    except (ValueError, TypeError, json.JSONDecodeError):
+        options = {}
+    try:
+        display_name = json.loads(schedule.name).get("name", schedule.name)
+    except (ValueError, TypeError, json.JSONDecodeError):
+        display_name = schedule.name
+    return {
+        "id": schedule.id,
+        "name": display_name,
+        "cron_expression": schedule.cron_expression,
+        "retention_days": schedule.retention_days,
+        "is_enabled": schedule.is_enabled,
+        "remote_ids": options.get("remote_ids", []),
+        "include_attachments": options.get("include_attachments", True),
+        "encrypt": options.get("encrypt", True),
+        "created_at": schedule.created_at.isoformat(),
+    }
+
+
+def _stored_schedule(
+    request: ScheduleInput,
+    existing_password_token: str | None = None,
+) -> str:
+    password_token = existing_password_token
+    if request.password:
+        password_token = seal_config({"password": request.password})
+    return json.dumps(
+        {
+            "name": request.name,
+            "options": {
+                "remote_ids": request.remote_ids,
+                "include_attachments": request.include_attachments,
+                "encrypt": request.encrypt,
+                "password_token": password_token,
+            },
+        },
+        separators=(",", ":"),
+    )
 
 
 @router.post("/run")
-async def run_backup(
+def run_backup(
     request: BackupRequest,
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
-    """立即执行备份"""
+    events = []
     try:
         run = backup_runner.run_backup(
-            db=db,
-            user_id=current_user.id,
+            db,
+            current_user.id,
             include_attachments=request.include_attachments,
             encrypt=request.encrypt,
             password=request.password,
-            push_remotes=request.push_remotes,
+            remote_ids=request.remote_ids,
+            progress=lambda stage, percent: events.append(
+                {"stage": stage, "percent": percent}
+            ),
         )
-        
-        # WebSocket 通知
-        await ws_manager.broadcast_backup_status(
-            user_id=current_user.id,
-            run_id=run.id,
-            status="completed",
-        )
-        
-        return {
-            "id": run.id,
-            "status": run.status,
-            "file_size": run.file_size,
-            "completed_at": run.completed_at.isoformat() if run.completed_at else None,
-        }
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        return {**_run_payload(run), "progress": events}
+    except Exception as exc:
+        raise HTTPException(500, str(exc)) from exc
+
+
+def _run_payload(run: BackupRun) -> dict:
+    return {
+        "id": run.id,
+        "status": run.status,
+        "file_size": run.file_size,
+        "error_message": run.error_message,
+        "started_at": run.started_at.isoformat(),
+        "completed_at": run.completed_at.isoformat() if run.completed_at else None,
+        "download_available": bool(run.file_path and Path(run.file_path).is_file()),
+    }
 
 
 @router.get("/runs")
-async def list_backup_runs(
-    limit: int = 20,
+def list_runs(
+    limit: int = Query(20, ge=1, le=100),
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
-    """列出备份运行记录"""
-    runs = db.query(BackupRun).filter(
-        BackupRun.user_id == current_user.id,
-    ).order_by(BackupRun.started_at.desc()).limit(limit).all()
-    
     return [
-        {
-            "id": run.id,
-            "status": run.status,
-            "file_size": run.file_size,
-            "error_message": run.error_message,
-            "started_at": run.started_at.isoformat(),
-            "completed_at": run.completed_at.isoformat() if run.completed_at else None,
-        }
-        for run in runs
+        _run_payload(run)
+        for run in db.query(BackupRun)
+        .filter(BackupRun.user_id == current_user.id)
+        .order_by(BackupRun.started_at.desc())
+        .limit(limit)
     ]
 
 
-@router.get("/remotes")
-async def list_remotes(
+@router.post("/runs/{run_id}/retry-upload")
+def retry_upload(
+    run_id: str,
+    remote_ids: list[str],
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
-    """列出备份远端"""
-    remotes = db.query(BackupRemote).filter(
-        BackupRemote.user_id == current_user.id,
-    ).all()
-    
+    run = db.query(BackupRun).filter_by(id=run_id, user_id=current_user.id).first()
+    if not run:
+        raise HTTPException(404, "Backup run not found")
+    try:
+        return {"uploads": backup_runner.push_run(db, run, remote_ids)}
+    except Exception as exc:
+        raise HTTPException(502, str(exc)) from exc
+
+
+@router.post("/runs/{run_id}/restore")
+def restore(
+    run_id: str,
+    request: RestoreRequest,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    run = db.query(BackupRun).filter_by(id=run_id, user_id=current_user.id).first()
+    if not run:
+        raise HTTPException(404, "Backup run not found")
+    archive = Path(run.file_path or "")
+    if request.remote_id and request.object_name:
+        remote = (
+            db.query(BackupRemote)
+            .filter_by(id=request.remote_id, user_id=current_user.id)
+            .first()
+        )
+        if not remote:
+            raise HTTPException(404, "Backup remote not found")
+        archive = (
+            backup_runner.backup_dir / "downloads" / Path(request.object_name).name
+        )
+        archive.parent.mkdir(parents=True, exist_ok=True)
+        archive.write_bytes(
+            RemoteClient(remote.provider, open_config(remote.config)).download(
+                request.object_name
+            )
+        )
+    if not archive.is_file():
+        raise HTTPException(404, "Backup archive unavailable")
+    try:
+        return backup_runner.restore(archive, current_user.id, request.password)
+    except Exception as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@router.get("/remotes")
+def list_remotes(db: Session = Depends(get_db), current_user=Depends(get_current_user)):
     return [
         {
             "id": r.id,
             "name": r.name,
             "provider": r.provider,
+            "config": redact_config(open_config(r.config)),
             "is_enabled": r.is_enabled,
             "created_at": r.created_at.isoformat(),
         }
-        for r in remotes
+        for r in db.query(BackupRemote).filter_by(user_id=current_user.id)
     ]
 
 
 @router.post("/remotes")
-async def create_remote(
-    request: RemoteCreate,
+def create_remote(
+    request: RemoteInput,
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
-    """创建备份远端"""
+    try:
+        validate_config(request.provider, request.config)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
     remote = BackupRemote(
         user_id=current_user.id,
         name=request.name,
         provider=request.provider,
-        config=json.dumps(request.config),
+        config=seal_config(request.config),
+        is_enabled=request.is_enabled,
     )
     db.add(remote)
     db.commit()
-    
-    return {
-        "id": remote.id,
-        "name": remote.name,
-        "provider": remote.provider,
+    db.refresh(remote)
+    return {"id": remote.id, "name": remote.name, "provider": remote.provider}
+
+
+@router.patch("/remotes/{remote_id}")
+def update_remote(
+    remote_id: str,
+    request: RemoteInput,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    remote = (
+        db.query(BackupRemote).filter_by(id=remote_id, user_id=current_user.id).first()
+    )
+    if not remote:
+        raise HTTPException(404, "Backup remote not found")
+    current = open_config(remote.config)
+    config = {
+        key: (current.get(key) if value == "********" else value)
+        for key, value in request.config.items()
     }
+    try:
+        validate_config(request.provider, config)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    remote.name, remote.provider, remote.config, remote.is_enabled = (
+        request.name,
+        request.provider,
+        seal_config(config),
+        request.is_enabled,
+    )
+    db.commit()
+    return {"id": remote.id, "name": remote.name, "provider": remote.provider}
 
 
-@router.delete("/remotes/{remote_id}")
-async def delete_remote(
+@router.post("/remotes/{remote_id}/test")
+def test_remote(
     remote_id: str,
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
-    """删除备份远端"""
-    remote = db.query(BackupRemote).filter(
-        BackupRemote.id == remote_id,
-        BackupRemote.user_id == current_user.id,
-    ).first()
-    
+    remote = (
+        db.query(BackupRemote).filter_by(id=remote_id, user_id=current_user.id).first()
+    )
     if not remote:
-        raise HTTPException(status_code=404, detail="Remote not found")
-    
+        raise HTTPException(404, "Backup remote not found")
+    try:
+        RemoteClient(remote.provider, open_config(remote.config)).test()
+        return {"success": True}
+    except Exception as exc:
+        raise HTTPException(502, f"Connection failed: {exc}") from exc
+
+
+@router.delete("/remotes/{remote_id}")
+def delete_remote(
+    remote_id: str,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    remote = (
+        db.query(BackupRemote).filter_by(id=remote_id, user_id=current_user.id).first()
+    )
+    if not remote:
+        raise HTTPException(404, "Backup remote not found")
     db.delete(remote)
     db.commit()
-    
     return {"message": "Remote deleted"}
 
 
 @router.get("/schedules")
-async def list_schedules(
-    db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
+def list_schedules(
+    db: Session = Depends(get_db), current_user=Depends(get_current_user)
 ):
-    """列出备份计划"""
-    schedules = db.query(BackupSchedule).filter(
-        BackupSchedule.user_id == current_user.id,
-    ).all()
-    
     return [
-        {
-            "id": s.id,
-            "name": s.name,
-            "cron_expression": s.cron_expression,
-            "retention_days": s.retention_days,
-            "is_enabled": s.is_enabled,
-            "created_at": s.created_at.isoformat(),
-        }
-        for s in schedules
+        _schedule_payload(s)
+        for s in db.query(BackupSchedule).filter_by(user_id=current_user.id)
     ]
 
 
+def _reload_scheduler():
+    from ..services.backup.scheduler import backup_scheduler
+
+    if backup_scheduler._started:
+        backup_scheduler.reload()
+
+
 @router.post("/schedules")
-async def create_schedule(
-    request: ScheduleCreate,
+def create_schedule(
+    request: ScheduleInput,
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
-    """创建备份计划"""
+    from apscheduler.triggers.cron import CronTrigger
+
+    try:
+        CronTrigger.from_crontab(request.cron_expression)
+    except ValueError as exc:
+        raise HTTPException(422, "Invalid cron expression") from exc
     schedule = BackupSchedule(
         user_id=current_user.id,
-        name=request.name,
+        name=_stored_schedule(request),
         cron_expression=request.cron_expression,
         retention_days=request.retention_days,
+        is_enabled=request.is_enabled,
     )
     db.add(schedule)
     db.commit()
-    
-    # 重新加载调度器
-    from ...services.backup.scheduler import backup_scheduler
-    backup_scheduler.reload()
-    
-    return {
-        "id": schedule.id,
-        "name": schedule.name,
-        "cron_expression": schedule.cron_expression,
-    }
+    db.refresh(schedule)
+    _reload_scheduler()
+    return _schedule_payload(schedule)
+
+
+@router.patch("/schedules/{schedule_id}")
+def update_schedule(
+    schedule_id: str,
+    request: ScheduleInput,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    schedule = (
+        db.query(BackupSchedule)
+        .filter_by(id=schedule_id, user_id=current_user.id)
+        .first()
+    )
+    if not schedule:
+        raise HTTPException(404, "Backup schedule not found")
+    try:
+        existing_options = json.loads(schedule.name).get("options", {})
+    except (TypeError, ValueError, json.JSONDecodeError):
+        existing_options = {}
+    (
+        schedule.name,
+        schedule.cron_expression,
+        schedule.retention_days,
+        schedule.is_enabled,
+    ) = (
+        _stored_schedule(request, existing_options.get("password_token")),
+        request.cron_expression,
+        request.retention_days,
+        request.is_enabled,
+    )
+    db.commit()
+    _reload_scheduler()
+    return _schedule_payload(schedule)
 
 
 @router.delete("/schedules/{schedule_id}")
-async def delete_schedule(
+def delete_schedule(
     schedule_id: str,
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
-    """删除备份计划"""
-    schedule = db.query(BackupSchedule).filter(
-        BackupSchedule.id == schedule_id,
-        BackupSchedule.user_id == current_user.id,
-    ).first()
-    
+    schedule = (
+        db.query(BackupSchedule)
+        .filter_by(id=schedule_id, user_id=current_user.id)
+        .first()
+    )
     if not schedule:
-        raise HTTPException(status_code=404, detail="Schedule not found")
-    
+        raise HTTPException(404, "Backup schedule not found")
     db.delete(schedule)
     db.commit()
-    
-    # 重新加载调度器
-    from ...services.backup.scheduler import backup_scheduler
-    backup_scheduler.reload()
-    
+    _reload_scheduler()
     return {"message": "Schedule deleted"}
-
-
-import json

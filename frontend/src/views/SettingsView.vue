@@ -783,6 +783,16 @@ function handleClearData() {
           </div>
           <ChevronRight :size="16" class="arrow-icon" />
         </div>
+        <div v-if="authStore.isAdmin" class="developer-link" @click="router.push('/settings/backup')">
+          <div class="developer-icon">
+            <Cloud :size="16" />
+          </div>
+          <div class="developer-info">
+            <span class="developer-title">服务器快照备份</span>
+            <span class="developer-desc">配置 WebDAV、S3 或 Supabase 实例级灾备</span>
+          </div>
+          <ChevronRight :size="16" class="arrow-icon" />
+        </div>
         <div class="developer-link" @click="router.push('/settings/ai')">
           <div class="developer-icon">
             <Bot :size="16" />

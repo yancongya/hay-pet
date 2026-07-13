@@ -16,6 +16,12 @@ reconnect debounce, LWW reject/skip behavior, tombstones, account isolation,
 and revoked-device push/heartbeat rejection. Expanded UI assertions and a
 physical-device Drift run remain outstanding.
 
+External snapshots now support encrypted full-instance archives, WebDAV, S3,
+Supabase Storage, retry/backoff, schedules, retention, history, and restore.
+Because the archive contains every account, all snapshot routes and the Web UI
+are administrator-only. Provider contracts use fake HTTP; live credentials and
+cancellable background execution remain acceptance gaps.
+
 The Phase 20 Web/Flutter/FastAPI feature foundation is complete. Development
 and acceptance use real backend accounts by default. Demo/mock data remains a
 visual fallback and is not a completion signal.

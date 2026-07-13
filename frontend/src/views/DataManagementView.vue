@@ -519,7 +519,7 @@ function formatTime(dateStr: string): string {
 }
 
 onMounted(() => {
-  loadBackups()
+  if (!authStore.isReal) loadBackups()
 })
 </script>
 
@@ -579,8 +579,25 @@ onMounted(() => {
       </div>
     </div>
 
+    <div v-if="authStore.isReal && authStore.isAdmin" class="section-card">
+      <div class="section-title">
+        <Cloud :size="18" />
+        <span>服务器快照备份</span>
+      </div>
+      <div class="backup-action">
+        <div class="backup-info">
+          <span class="backup-title">管理员实例级灾备</span>
+          <span class="backup-desc">配置 WebDAV、S3、Supabase、加密计划和完整实例恢复</span>
+        </div>
+        <button class="btn-backup" @click="router.push('/settings/backup')">
+          <Cloud :size="16" />
+          打开备份管理
+        </button>
+      </div>
+    </div>
+
     <!-- 数据备份 -->
-    <div class="section-card">
+    <div v-if="!authStore.isReal" class="section-card">
       <div class="section-title">
         <HardDrive :size="18" />
         <span>{{ t('settings.backup.title') }}</span>
