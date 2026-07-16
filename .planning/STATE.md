@@ -1,6 +1,6 @@
 # Hay!Pet 2.0 Current State
 
-Updated: 2026-07-13
+Updated: 2026-07-16
 
 ## Current Focus
 
@@ -28,6 +28,14 @@ The Phase 20 Web/Flutter/FastAPI feature foundation is complete. Development
 and acceptance use real backend accounts by default. Demo/mock data remains a
 visual fallback and is not a completion signal.
 
+The full-app Flutter audit is complete at automated, browser, and authenticated
+cross-client levels. Pet avatar/profile/taxonomy/tag field mapping, record date
+and check-in time controls, check-in task persistence, settings cloud-service
+and sync navigation, account permission errors, visitor-to-demo transition,
+dark-theme Web controls, and localized user-facing errors were corrected. The
+authenticated journey now asserts the separate Cloud Service and Sync pages so
+future information-architecture regressions fail the quality gate.
+
 ## Verified Baseline
 
 - FastAPI authentication, pet/weight/expense/event/photo APIs, account sync,
@@ -47,13 +55,14 @@ visual fallback and is not a completion signal.
 
 ## Last Quality Gate
 
-- Server: 61 tests passed.
+- Server: 63 tests passed.
 - Web: strict TypeScript, 19 tests, and production build passed.
-- Flutter: full analyze passed; 55 tests passed and 2 credential-dependent
+- Flutter: full analyze passed; 77 tests passed and 2 credential-dependent
   tests skipped in the generic suite, then passed in isolated real-account
   smoke scripts.
 - Real-account journey: `ok=true`, `websocketEvents=1`,
-  `payloadTypes=[settings, photo]`, `mediaBytes=23`, `accountBytes=3815`,
+  `payloadTypes=[settings, photo]`, `onlineLessonEvents=2`, `mediaBytes=23`,
+  `accountBytes=3919`,
   `vueUiVerified=true`, `reportUiVerified=true`, `aiStreamMode=real_local`.
 - External backup: WebDAV, S3 SigV4, Supabase fake-HTTP transfer, AES restore,
   retry, retention, and administrator isolation contracts passed.

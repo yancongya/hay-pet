@@ -32,6 +32,12 @@ void main() {
       () async {
     final container = ProviderContainer(
       overrides: [
+        aiChatHttpClientProvider.overrideWithValue(
+          MockClient((_) async => http.Response('Unavailable', 503)),
+        ),
+        aiChatApiClientProvider.overrideWithValue(
+          ApiClient(baseUrl: 'http://test.local/api/v1'),
+        ),
         petRepositoryProvider.overrideWithValue(_FakePetRepository()),
         weightRepositoryProvider.overrideWithValue(_FakeWeightRepository()),
         expenseRepositoryProvider.overrideWithValue(_FakeExpenseRepository()),

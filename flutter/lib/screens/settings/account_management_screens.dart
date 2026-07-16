@@ -76,10 +76,16 @@ class MemberManagementScreen extends ConsumerWidget {
           SummaryCard(
             icon: Icons.group_outlined,
             title: '账号成员',
-            value: dataMode.isReal ? '${state.members.length} 人' : '未连接',
-            subtitle: dataMode.isReal
+            value: !dataMode.isReal
+                ? '未连接'
+                : state.permissionDenied
+                    ? '仅管理员'
+                    : '${state.members.length} 人',
+            subtitle: dataMode.isReal && !state.permissionDenied
                 ? '${state.adminCount} 位管理员 · ${state.enabledCount} 位启用'
-                : '访客/演示模式不连接成员服务',
+                : state.permissionDenied
+                    ? '当前账号没有成员管理权限'
+                    : '访客/演示模式不连接成员服务',
           ),
           const SizedBox(height: 12),
           if (!dataMode.isReal)
@@ -89,6 +95,31 @@ class MemberManagementScreen extends ConsumerWidget {
                   icon: Icons.cloud_off_outlined,
                   title: '需要登录账号',
                   subtitle: '登录真实账号后，管理员可创建成员、调整权限和禁用账号',
+                ),
+              ],
+            )
+          else if (state.loading)
+            const SettingsSection(
+              children: [
+                SettingsInfoTile(
+                  icon: Icons.sync_outlined,
+                  title: '正在读取成员信息',
+                  subtitle: '请稍候',
+                  trailing: SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                ),
+              ],
+            )
+          else if (state.permissionDenied)
+            const SettingsSection(
+              children: [
+                SettingsInfoTile(
+                  icon: Icons.admin_panel_settings_outlined,
+                  title: '需要管理员权限',
+                  subtitle: '成员创建、权限调整和账号停用仅对管理员开放',
                 ),
               ],
             )
@@ -117,7 +148,7 @@ class MemberManagementScreen extends ConsumerWidget {
                 SettingsInfoTile(
                   icon: Icons.refresh_outlined,
                   title: '刷新成员列表',
-                  subtitle: state.loading ? '正在加载' : '从 /auth/members 读取最新成员',
+                  subtitle: state.loading ? '正在加载' : '读取账号下的最新成员',
                   trailing: state.loading
                       ? const SizedBox(
                           width: 18,
@@ -171,10 +202,8 @@ class _DeviceControlsSection extends ConsumerWidget {
         const SettingsDivider(),
         SettingsInfoTile(
           icon: Icons.favorite_border,
-          title: '发送 heartbeat',
-          subtitle: state.heartbeating
-              ? '正在更新当前设备在线状态'
-              : 'POST /devices/{device_id}/heartbeat',
+          title: '更新在线状态',
+          subtitle: state.heartbeating ? '正在更新当前设备在线状态' : '向服务器报告当前设备仍在线',
           trailing: state.heartbeating
               ? const SizedBox(
                   width: 18,
@@ -193,8 +222,7 @@ class _DeviceControlsSection extends ConsumerWidget {
                       .read(deviceManagementProvider.notifier)
                       .heartbeatCurrentDevice();
                   messenger.showSnackBar(
-                    SnackBar(
-                        content: Text(ok ? 'heartbeat 已发送' : 'heartbeat 失败')),
+                    SnackBar(content: Text(ok ? '在线状态已更新' : '在线状态更新失败')),
                   );
                 },
         ),
@@ -231,7 +259,7 @@ class _DeviceControlsSection extends ConsumerWidget {
         SettingsInfoTile(
           icon: Icons.refresh_outlined,
           title: '刷新设备列表',
-          subtitle: state.loading ? '正在加载' : '从 /devices 读取最新设备',
+          subtitle: state.loading ? '正在加载' : '读取账号下的最新设备',
           trailing: state.loading
               ? const SizedBox(
                   width: 18,

@@ -1,6 +1,6 @@
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from datetime import datetime
-from typing import Optional
+from typing import List, Optional
 
 
 class PetCreate(BaseModel):
@@ -17,6 +17,11 @@ class PetCreate(BaseModel):
     avatar_url: Optional[str] = None
     cover_url: Optional[str] = None
     notes: Optional[str] = None
+    personality_tags: List[str] = Field(default_factory=list)
+    habit_tags: List[str] = Field(default_factory=list)
+    neutered: Optional[bool] = None
+    allergies: Optional[str] = None
+    medical_history: Optional[str] = None
 
 
 class PetUpdate(BaseModel):
@@ -33,6 +38,11 @@ class PetUpdate(BaseModel):
     avatar_url: Optional[str] = None
     cover_url: Optional[str] = None
     notes: Optional[str] = None
+    personality_tags: Optional[List[str]] = None
+    habit_tags: Optional[List[str]] = None
+    neutered: Optional[bool] = None
+    allergies: Optional[str] = None
+    medical_history: Optional[str] = None
 
 
 class PetResponse(BaseModel):
@@ -51,6 +61,11 @@ class PetResponse(BaseModel):
     avatar_url: Optional[str]
     cover_url: Optional[str]
     notes: Optional[str]
+    personality_tags: List[str]
+    habit_tags: List[str]
+    neutered: Optional[bool]
+    allergies: Optional[str]
+    medical_history: Optional[str]
     created_at: datetime
     updated_at: Optional[datetime] = None
 

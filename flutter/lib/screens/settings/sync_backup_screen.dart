@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../providers/data_mode_provider.dart';
+import '../../providers/session_providers.dart';
 import '../../providers/sync_backup_provider.dart';
 import '../../services/sync_realtime_service.dart';
 import '../../theme/tokens.dart';
+import '../auth/account_auth_screen.dart';
 import 'data_management_screen.dart';
 import 'settings_subpage_widgets.dart';
 import 'sync_detail_screen.dart';
@@ -26,17 +28,6 @@ class SyncBackupScreen extends ConsumerWidget {
         title: '同步与备份',
         subtitle: '离线文件包、备份同步和账号云同步',
         children: [
-          SummaryCard(
-            icon: dataMode.isReal
-                ? Icons.cloud_done_outlined
-                : dataMode.isDemo
-                    ? Icons.science_outlined
-                    : Icons.person_outline,
-            title: '当前数据模式',
-            value: dataMode.displayLabel,
-            subtitle: dataMode.description,
-          ),
-          const SizedBox(height: 12),
           _SyncModeSelector(selected: sync.serviceMode),
           const SizedBox(height: 12),
           _SyncModeSection(
@@ -133,10 +124,37 @@ class _SyncModeSection extends ConsumerWidget {
       SyncServiceMode.cloud => SettingsSection(
           children: [
             SettingsInfoTile(
+              key: const ValueKey('cloud-account-entry'),
+              icon: dataMode.isReal
+                  ? Icons.account_circle_outlined
+                  : Icons.login_outlined,
+              title: dataMode.isReal ? '账号已连接' : '登录或注册',
+              subtitle: dataMode.isReal
+                  ? '当前账号用于 Web、Flutter 与其他设备间的数据同步'
+                  : '登录同一账号，在 Web、Flutter 与其他设备间同步数据',
+              trailing: dataMode.isReal
+                  ? const _ModeTag(label: '已登录')
+                  : Icon(
+                      Icons.chevron_right,
+                      color: HayPetText.tertiary(context),
+                    ),
+              onTap: dataMode.isReal
+                  ? () => _showCloudAccountSheet(context, ref)
+                  : () async {
+                      final loggedIn = await AccountAuthScreen.show(context);
+                      if (loggedIn == true && context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('账号已连接，正在启用云同步')),
+                        );
+                      }
+                    },
+            ),
+            const SettingsDivider(),
+            SettingsInfoTile(
               icon: Icons.sync_outlined,
               title: '自动同步',
               subtitle: dataMode.isReal
-                  ? '保存自动同步意图；本地变更捕获接入后自动 push/pull'
+                  ? '保存后自动上传本地变更并拉取其他设备的数据'
                   : dataMode.isDemo
                       ? '演示模式保存开关并模拟同步状态'
                       : '本地模式不连接云同步',
@@ -184,7 +202,7 @@ class _SyncModeSection extends ConsumerWidget {
             SettingsInfoTile(
               icon: Icons.list_alt_outlined,
               title: '同步详情',
-              subtitle: '查看 pending queue、最近结果和实时连接',
+              subtitle: '查看待同步队列、最近结果和实时连接',
               trailing: Icon(
                 Icons.chevron_right,
                 color: HayPetText.tertiary(context),
@@ -205,19 +223,90 @@ class _SyncModeSection extends ConsumerWidget {
               icon: Icons.cloud_upload_outlined,
               title: '最近上传',
               subtitle: _pushSubtitle(sync),
-              trailing: const _ModeTag(label: 'push'),
+              trailing: const _ModeTag(label: '上传'),
             ),
             const SettingsDivider(),
             SettingsInfoTile(
               icon: Icons.cloud_download_outlined,
               title: '最近应用',
               subtitle: _applySubtitle(sync, dataMode: dataMode),
-              trailing: const _ModeTag(label: 'pull'),
+              trailing: const _ModeTag(label: '拉取'),
             ),
           ],
         ),
     };
   }
+}
+
+Future<void> _showCloudAccountSheet(
+  BuildContext context,
+  WidgetRef ref,
+) async {
+  await showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (sheetContext) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              '账号云同步',
+              style: Theme.of(sheetContext).textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              '当前账号已连接，宠物、记录、相册、标签和设置可在设备间同步。',
+              style: TextStyle(color: HayPetText.secondary(sheetContext)),
+            ),
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              key: const ValueKey('cloud-switch-account'),
+              onPressed: () async {
+                Navigator.of(sheetContext).pop();
+                await AccountAuthScreen.show(context);
+              },
+              icon: const Icon(Icons.switch_account_outlined),
+              label: const Text('切换账号'),
+            ),
+            const SizedBox(height: 8),
+            TextButton.icon(
+              key: const ValueKey('cloud-logout-account'),
+              onPressed: () async {
+                final confirmed = await showDialog<bool>(
+                  context: sheetContext,
+                  builder: (dialogContext) => AlertDialog(
+                    title: const Text('退出当前账号？'),
+                    content: const Text('本地未上传的变更会保留，重新登录后可继续同步。'),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.of(dialogContext).pop(false),
+                        child: const Text('取消'),
+                      ),
+                      FilledButton(
+                        onPressed: () => Navigator.of(dialogContext).pop(true),
+                        child: const Text('退出登录'),
+                      ),
+                    ],
+                  ),
+                );
+                if (confirmed != true) return;
+                await ref.read(syncBackupProvider.notifier).setAutoSync(false);
+                await ref.read(sessionProvider.notifier).logout();
+                if (sheetContext.mounted) Navigator.of(sheetContext).pop();
+              },
+              icon: const Icon(Icons.logout_outlined),
+              label: const Text('退出登录'),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 class _BackupServiceSection extends ConsumerWidget {
@@ -749,7 +838,7 @@ String _syncSubtitle(SyncBackupState sync, {required bool demo}) {
   if (sync.pushing) return demo ? '正在模拟上传变更' : '正在上传本地变更';
   if (sync.syncing) return demo ? '正在模拟拉取变更' : '正在从后端拉取变更';
   if (sync.lastSyncAt == null) {
-    return demo ? '演示云同步，可模拟 push/pull 流程' : '可手动执行 push + pull 增量同步';
+    return demo ? '演示云同步，可模拟上传和拉取流程' : '手动上传本地变更，再拉取其他设备的数据';
   }
   final count = sync.lastPulledChanges ?? 0;
   final suffix = sync.lastSyncHasMore ? '，还有更多变更' : '';

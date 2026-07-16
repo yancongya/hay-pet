@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/pet.dart';
+import '../providers/pet_config_provider.dart';
 import '../theme/theme.dart';
 import '../theme/tokens.dart';
 import '../utils/pet_utils.dart';
 import 'common/pet_avatar.dart';
 
-class ProfileCard extends StatelessWidget {
+class ProfileCard extends ConsumerWidget {
   const ProfileCard({
     super.key,
     required this.pet,
@@ -17,15 +19,17 @@ class ProfileCard extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primary = Theme.of(context).colorScheme.primary;
     final tags = petPersonalityTags(pet);
     final visibleTags = tags.take(3).toList();
     final moreCount = tags.length - visibleTags.length;
     final age = ageText(pet.birthDate);
-    final color = displayColor(pet.color);
-    final species = displaySpecies(pet.species);
+    final config = ref.watch(petConfigProvider).config;
+    final color = config.colorById(pet.color)?.label ?? displayColor(pet.color);
+    final species =
+        config.breedById(pet.species)?.label ?? displaySpecies(pet.species);
     final contract = contractDurationText(pet.contractDate);
     final breedText = [color, species]
         .where((part) => part != '未填写' && part.trim().isNotEmpty)

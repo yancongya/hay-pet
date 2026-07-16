@@ -21,7 +21,7 @@ Focused skills:
 | Config center, taxonomy, category/tag/icon/color/sort | `skills/haypet-config-taxonomy/SKILL.md` |
 | Web visual styling, animation, design tokens | `skills/haypet-design/SKILL.md` |
 | Web mobile responsive/touch layout | `skills/haypet-mobile/SKILL.md` |
-| Final record-flow or regression verification | `skills/haypet-check/SKILL.md` |
+| Any completion claim, full-app/page regression, cross-client acceptance, or final record-flow verification | `skills/haypet-check/SKILL.md` |
 
 If a skill conflicts with `docs/development-standards.md`, the docs win and the skill should be updated.
 
@@ -158,7 +158,7 @@ Hay!Pet 使用 honeycomb 风格的 skills 系统，skills 位于 `skills/` 目�
 | `haypet-mobile` | 手机端适配规范 | "手机端适配", "响应式布局", "移动端优化" |
 | `haypet-design` | 设计系统规范 | "设计规范", "样式统一", "动画效果", "悬停效果" |
 | `beecount-align` | 强制对齐 BeeCount | "参考 BeeCount", "对齐实现", "复刻功能" |
-| `haypet-check` | 自动化检查 | "检查项目", "运行检查", "验证代码" |
+| `haypet-check` | 全应用验收、逐字段契约与跨端回归 | "检查项目", "测试/验收", "确认完成", "跨端对齐" |
 | `haypet-flutter` | Flutter 移动端开发 | "Flutter 移动端", "开发 App", "对齐 BeeCount Flutter" |
 
 ### Default Skill Stack For Flutter UI Work

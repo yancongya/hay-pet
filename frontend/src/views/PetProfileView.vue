@@ -160,7 +160,7 @@ const currentColorOptions = computed(() => {
 // 当前宠物的档案数据
 const profile = computed<PetProfile>(() => {
   const petId = petStore.activePetId
-  return MOCK_PET_PROFILES[petId || ''] || {
+  const fallback = MOCK_PET_PROFILES[petId || ''] || {
     neutered: null,
     allergies: '',
     medical_history: '',
@@ -168,11 +168,21 @@ const profile = computed<PetProfile>(() => {
     habit_tags: [],
     contract_date: '',
   }
+  const pet = currentPet.value
+  if (!pet) return fallback
+  return {
+    ...fallback,
+    personality_tags: pet.personality_tags || [],
+    habit_tags: pet.habit_tags || [],
+    contract_date: pet.contract_date || '',
+    neutered: pet.neutered ?? null,
+    allergies: pet.allergies || '',
+    medical_history: pet.medical_history || '',
+  }
 })
 
 // 初始化标签（合并性格和习惯）
-watch(() => petStore.activePetId, () => {
-  const p = profile.value
+watch(profile, (p) => {
   tags.value = [...new Set([...p.personality_tags, ...p.habit_tags])]
 }, { immediate: true })
 
@@ -224,7 +234,7 @@ const stats = computed(() => [
 ])
 
 // ========= 标签操作 =========
-function addTag() {
+async function addTag() {
   const tag = newTagValue.value.trim()
   if (!tag) return
   if (tags.value.includes(tag)) {
@@ -232,12 +242,24 @@ function addTag() {
     return
   }
   tags.value.push(tag)
+  if (currentPet.value) {
+    await petStore.updatePet(currentPet.value.id, {
+      personality_tags: [...tags.value],
+      habit_tags: [],
+    })
+  }
   newTagValue.value = ''
   showTagInput.value = false
 }
 
-function removeTag(tag: string) {
+async function removeTag(tag: string) {
   tags.value = tags.value.filter(t => t !== tag)
+  if (currentPet.value) {
+    await petStore.updatePet(currentPet.value.id, {
+      personality_tags: [...tags.value],
+      habit_tags: [],
+    })
+  }
 }
 
 // ========= 头像/封面 =========
@@ -280,8 +302,9 @@ function cancelHealthEdit() {
   healthEditValue.value = null
 }
 
-async function saveHealthField(_field: string) {
-  // TODO: 保存到后端
+async function saveHealthField(field: 'neutered' | 'allergies' | 'medical_history') {
+  if (!currentPet.value) return
+  await petStore.updatePet(currentPet.value.id, { [field]: healthEditValue.value })
   healthEditingField.value = null
   healthEditValue.value = null
   message.success(t('profile.success.healthUpdated'))

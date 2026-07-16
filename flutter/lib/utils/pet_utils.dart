@@ -213,17 +213,9 @@ String? contractDurationText(String? dateText) {
 }
 
 List<String> petPersonalityTags(Pet pet) {
-  final source = pet.notes?.trim();
-  if (source == null || source.isEmpty) return const [];
-
-  final tags = source
-      .split(RegExp(r'[，。；;、,\n\r\t ]+'))
-      .map((part) => part.trim())
-      .where((part) => part.isNotEmpty)
+  return {...pet.personalityTags, ...pet.habitTags}
+      .where((tag) => tag.trim().isNotEmpty)
       .toList();
-
-  if (tags.isEmpty) return const [];
-  return tags.take(3).toList();
 }
 
 String recordSubtitle(String dateText, String? notes) {

@@ -4,6 +4,7 @@ import '../models/event_record.dart';
 import '../repositories/event_repository.dart';
 import '../repositories/event_repository_provider.dart'
     if (dart.library.io) '../repositories/event_repository_provider_io.dart';
+import '../utils/user_facing_error.dart';
 import 'pet_providers.dart';
 
 final eventRepositoryProvider = Provider<EventRepository>((ref) {
@@ -113,7 +114,10 @@ class EventNotifier extends StateNotifier<EventState> {
       final records = await _repository.listEvents(petId);
       state = state.copyWith(records: records, loading: false);
     } catch (error) {
-      state = state.copyWith(loading: false, error: error.toString());
+      state = state.copyWith(
+        loading: false,
+        error: userFacingError(error, fallback: '事件记录加载失败，请稍后重试'),
+      );
     }
   }
 
@@ -245,6 +249,7 @@ class EventNotifier extends StateNotifier<EventState> {
       recurrenceType: draft.recurrenceType,
       recurrenceInterval: draft.recurrenceInterval,
       reminderTime: draft.reminderTime,
+      tagIds: draft.tagIds,
       totalCheckins: 0,
       missedCount: 0,
       streak: 0,

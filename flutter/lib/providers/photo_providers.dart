@@ -10,6 +10,7 @@ import '../services/sync_change_builder.dart';
 import '../services/sync_change_store.dart';
 import '../utils/record_projection.dart';
 import '../utils/taxonomy_resolver.dart';
+import '../utils/user_facing_error.dart';
 import 'data_mode_provider.dart';
 import 'pet_providers.dart';
 import 'unified_records_provider.dart';
@@ -243,7 +244,10 @@ class PhotoNotifier extends StateNotifier<PhotoState> {
         displayCount: 30,
       );
     } catch (error) {
-      state = state.copyWith(loading: false, error: error.toString());
+      state = state.copyWith(
+        loading: false,
+        error: userFacingError(error, fallback: '相册加载失败，请稍后重试'),
+      );
     }
   }
 

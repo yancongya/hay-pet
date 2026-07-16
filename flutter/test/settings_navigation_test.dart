@@ -37,9 +37,15 @@ void main() {
 
     expect(find.byKey(const ValueKey('settings-app-lock')), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('settings-sync')));
+    await tester.tap(find.byKey(const ValueKey('settings-cloud-service')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('sync-backup-screen')), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.arrow_back_ios_new).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('settings-sync')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('sync-detail-screen')), findsOneWidget);
 
     await tester.tap(find.byIcon(Icons.arrow_back_ios_new).first);
     await tester.pumpAndSettle();
@@ -66,5 +72,19 @@ void main() {
       find.byKey(const ValueKey('member-management-screen')),
       findsOneWidget,
     );
+
+    await tester.tap(find.byIcon(Icons.arrow_back_ios_new).first);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('关于 Hay!Pet'), 300);
+    await tester.tap(find.text('关于 Hay!Pet'));
+    await tester.pumpAndSettle();
+    expect(find.text('项目说明'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.arrow_back_ios_new).first);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('使用帮助'), 300);
+    await tester.tap(find.text('使用帮助'));
+    await tester.pumpAndSettle();
+    expect(find.text('多端同步'), findsOneWidget);
   });
 }

@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:android_alarm_manager_plus/android_alarm_manager_plus.dart';
@@ -47,14 +46,15 @@ Future<void> playScheduledLessonAlarm() async {
     await player.stop();
     await player.dispose();
     final endedAt = DateTime.now();
-    await prefs.setString(
-      'online_lessons.schedule.last_result',
-      jsonEncode({
-        'started_at': startedAt.toIso8601String(),
-        'ended_at': endedAt.toIso8601String(),
-        'played_seconds': endedAt.difference(startedAt).inSeconds,
-        'completed_loops': completedLoops,
-      }),
+    await const LessonPlaybackResultStore().save(
+      LessonPlaybackResult(
+        audioId: schedule.audioId,
+        audioName: schedule.audioName,
+        startedAt: startedAt,
+        endedAt: endedAt,
+        playedSeconds: endedAt.difference(startedAt).inSeconds,
+        completedLoops: completedLoops,
+      ),
     );
     await const LessonScheduleStore().clear();
   }
@@ -70,6 +70,7 @@ class LessonAlarmService {
   static Future<bool> schedule({
     required DateTime at,
     required String audioId,
+    required String audioName,
     required String audioUrl,
     required int loopCount,
     required int timerMinutes,
@@ -79,6 +80,7 @@ class LessonAlarmService {
       LessonSchedule(
         at: at,
         audioId: audioId,
+        audioName: audioName,
         audioUrl: audioUrl,
         loopCount: loopCount,
         timerMinutes: timerMinutes,

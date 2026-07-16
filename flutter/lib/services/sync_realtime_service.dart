@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../api/endpoints.dart';
+import '../utils/user_facing_error.dart';
 
 enum SyncRealtimeStatus { disconnected, connecting, connected, error }
 
@@ -70,7 +71,7 @@ class SyncRealtimeService {
     if (token == null || token.trim().isEmpty || token == 'demo-token') {
       _state = const SyncRealtimeState(
         status: SyncRealtimeStatus.disconnected,
-        error: '缺少真实账号 token',
+        error: '缺少有效的登录账号',
       );
       return _state;
     }
@@ -89,7 +90,7 @@ class SyncRealtimeService {
             status: SyncRealtimeStatus.error,
             lastEventAt: _state.lastEventAt,
             reconnectAttempts: _state.reconnectAttempts,
-            error: error.toString(),
+            error: userFacingError(error, fallback: '实时同步连接失败，稍后将自动重试'),
           );
           _scheduleReconnect();
         },
@@ -114,7 +115,7 @@ class SyncRealtimeService {
         status: SyncRealtimeStatus.error,
         lastEventAt: _state.lastEventAt,
         reconnectAttempts: _state.reconnectAttempts,
-        error: error.toString(),
+        error: userFacingError(error, fallback: '实时同步连接失败，稍后将自动重试'),
       );
       _scheduleReconnect();
     }
@@ -185,7 +186,7 @@ class SyncRealtimeService {
         status: SyncRealtimeStatus.error,
         lastEventAt: _state.lastEventAt,
         reconnectAttempts: _state.reconnectAttempts,
-        error: error.toString(),
+        error: userFacingError(error, fallback: '收到的实时同步消息格式错误'),
       );
     }
   }

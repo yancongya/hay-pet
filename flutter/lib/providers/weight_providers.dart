@@ -5,6 +5,7 @@ import '../repositories/weight_repository.dart';
 import '../repositories/weight_repository_provider.dart'
     if (dart.library.io) '../repositories/weight_repository_provider_io.dart';
 import '../utils/weight_units.dart';
+import '../utils/user_facing_error.dart';
 import 'pet_providers.dart';
 
 final weightRepositoryProvider = Provider<WeightRepository>((ref) {
@@ -48,7 +49,8 @@ class WeightState {
   double get average {
     final visible = filteredRecords;
     if (visible.isEmpty) return 0;
-    final sum = visible.fold<double>(0, (total, record) => total + record.weight);
+    final sum =
+        visible.fold<double>(0, (total, record) => total + record.weight);
     return sum / visible.length;
   }
 
@@ -109,7 +111,10 @@ class WeightNotifier extends StateNotifier<WeightState> {
       final records = await _repository.listWeights(petId);
       state = state.copyWith(records: records, loading: false);
     } catch (error) {
-      state = state.copyWith(loading: false, error: error.toString());
+      state = state.copyWith(
+        loading: false,
+        error: userFacingError(error, fallback: '体重记录加载失败，请稍后重试'),
+      );
     }
   }
 
@@ -117,7 +122,8 @@ class WeightNotifier extends StateNotifier<WeightState> {
     final petId = _activePetId;
     if (petId == null) return;
     final record = await _repository.createWeight(petId, draft);
-    state = state.copyWith(records: [record, ...state.records]..sort(_sortDesc));
+    state =
+        state.copyWith(records: [record, ...state.records]..sort(_sortDesc));
   }
 
   Future<void> updateWeight(String id, WeightDraft draft) async {

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api/client.dart';
+import '../utils/user_facing_error.dart';
 import 'data_mode_provider.dart';
 
 class PersonalAccessTokenInfo {
@@ -189,7 +190,10 @@ class DeveloperSettingsNotifier extends StateNotifier<DeveloperSettingsState> {
         createdToken: keepCreatedToken ? state.createdToken : null,
       );
     } catch (error) {
-      state = state.copyWith(loading: false, error: error.toString());
+      state = state.copyWith(
+        loading: false,
+        error: userFacingError(error, fallback: '开发者数据加载失败，请稍后重试'),
+      );
     }
   }
 
@@ -218,7 +222,10 @@ class DeveloperSettingsNotifier extends StateNotifier<DeveloperSettingsState> {
       await refresh(keepCreatedToken: token != null);
       return true;
     } catch (error) {
-      state = state.copyWith(mutating: false, error: error.toString());
+      state = state.copyWith(
+        mutating: false,
+        error: userFacingError(error, fallback: '访问令牌创建失败，请稍后重试'),
+      );
       return false;
     }
   }
@@ -231,7 +238,10 @@ class DeveloperSettingsNotifier extends StateNotifier<DeveloperSettingsState> {
       await refresh();
       return true;
     } catch (error) {
-      state = state.copyWith(mutating: false, error: error.toString());
+      state = state.copyWith(
+        mutating: false,
+        error: userFacingError(error, fallback: '访问令牌撤销失败，请稍后重试'),
+      );
       return false;
     }
   }

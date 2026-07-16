@@ -4,6 +4,7 @@ import '../models/pet.dart';
 import '../repositories/pet_repository.dart';
 import '../repositories/pet_repository_provider.dart'
     if (dart.library.io) '../repositories/pet_repository_provider_io.dart';
+import '../utils/user_facing_error.dart';
 
 final petRepositoryProvider = Provider<PetRepository>((ref) {
   return createPetRepository(ref);
@@ -59,7 +60,10 @@ class PetNotifier extends StateNotifier<PetState> {
         activePetId: state.activePetId ?? pets.firstOrNull?.id,
       );
     } catch (error) {
-      state = state.copyWith(loading: false, error: error.toString());
+      state = state.copyWith(
+        loading: false,
+        error: userFacingError(error, fallback: '宠物档案加载失败，请稍后重试'),
+      );
     }
   }
 

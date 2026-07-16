@@ -22,6 +22,12 @@ class PetRows extends Table {
   TextColumn get avatarUrl => text().nullable()();
   TextColumn get coverUrl => text().nullable()();
   TextColumn get notes => text().nullable()();
+  TextColumn get personalityTagsJson =>
+      text().withDefault(const Constant('[]'))();
+  TextColumn get habitTagsJson => text().withDefault(const Constant('[]'))();
+  BoolColumn get neutered => boolean().nullable()();
+  TextColumn get allergies => text().nullable()();
+  TextColumn get medicalHistory => text().nullable()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
 
@@ -158,7 +164,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -182,6 +188,15 @@ class AppDatabase extends _$AppDatabase {
           if (from < 6) {
             await m.addColumn(eventRows, eventRows.tagIdsJson);
             await m.createTable(userTagRows);
+          }
+          if (from < 7) {
+            await m.addColumn(petRows, petRows.personalityTagsJson);
+            await m.addColumn(petRows, petRows.habitTagsJson);
+          }
+          if (from < 8) {
+            await m.addColumn(petRows, petRows.neutered);
+            await m.addColumn(petRows, petRows.allergies);
+            await m.addColumn(petRows, petRows.medicalHistory);
           }
         },
       );

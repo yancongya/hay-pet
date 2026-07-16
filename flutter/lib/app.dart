@@ -105,7 +105,7 @@ class _AppLockGateState extends State<_AppLockGate>
                 Text('Hay!Pet 已锁定',
                     style: Theme.of(context).textTheme.headlineSmall),
                 const SizedBox(height: 8),
-                const Text('验证身份后继续查看宠物数据'),
+                const Text('使用生物识别或设备密码继续查看宠物数据'),
                 const SizedBox(height: 24),
                 FilledButton.icon(
                   key: const ValueKey('app-lock-unlock'),

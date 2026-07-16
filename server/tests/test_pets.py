@@ -3,6 +3,7 @@
 """
 
 import pytest
+from datetime import datetime, timezone
 from fastapi.testclient import TestClient
 from src.main import app
 
@@ -91,6 +92,68 @@ def test_update_pet(client, auth_headers):
     assert response.status_code == 200
     assert response.json()["name"] == "大灰灰"
     assert response.json()["species"] == "african_grey"
+
+
+def test_patch_pet_profile_tags(client, auth_headers):
+    create_response = client.post(
+        "/api/v1/pets",
+        headers=auth_headers,
+        json={"name": "标签同步", "type": "parrot"},
+    )
+    pet_id = create_response.json()["id"]
+
+    response = client.patch(
+        f"/api/v1/pets/{pet_id}",
+        headers=auth_headers,
+        json={
+            "personality_tags": ["活泼", "亲人"],
+            "habit_tags": ["爱唱歌"],
+            "neutered": False,
+            "allergies": "无",
+            "medical_history": "无",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["personality_tags"] == ["活泼", "亲人"]
+    assert response.json()["habit_tags"] == ["爱唱歌"]
+    assert response.json()["neutered"] is False
+
+
+def test_sync_push_updates_pet_business_record(client, auth_headers):
+    created = client.post(
+        "/api/v1/pets",
+        headers=auth_headers,
+        json={"name": "同步前", "type": "parrot"},
+    ).json()
+
+    response = client.post(
+        "/sync/push",
+        headers=auth_headers,
+        json={
+            "changes": [
+                {
+                    "entity_type": "pet",
+                    "entity_id": created["id"],
+                    "action": "update",
+                    "data": {
+                        "name": "同步后",
+                        "personality_tags": ["活泼"],
+                        "habit_tags": ["爱唱歌"],
+                    },
+                    "updated_at": datetime.now(timezone.utc).isoformat(),
+                }
+            ]
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["results"][0]["status"] == "accepted"
+    pet = client.get(
+        f"/api/v1/pets/{created['id']}", headers=auth_headers
+    ).json()
+    assert pet["name"] == "同步后"
+    assert pet["personality_tags"] == ["活泼"]
 
 
 def test_delete_pet(client, auth_headers):

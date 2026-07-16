@@ -108,6 +108,7 @@ class HayPetBottomBar extends StatelessWidget {
 
     return Expanded(
       child: GestureDetector(
+        key: ValueKey('bottom-tab-$index'),
         behavior: HitTestBehavior.opaque,
         onTap: () => onTabTap(index),
         child: SizedBox(
@@ -158,6 +159,7 @@ class HayPetBottomBar extends StatelessWidget {
   }) {
     return Expanded(
       child: GestureDetector(
+        key: const ValueKey('bottom-add-record'),
         behavior: HitTestBehavior.opaque,
         onTap: onCenterTap,
         child: SizedBox(

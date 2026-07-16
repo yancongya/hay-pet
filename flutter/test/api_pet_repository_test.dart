@@ -30,10 +30,13 @@ void main() {
             'avatar_url': null,
             'cover_url': null,
             'notes': 'Sings',
+            'personality_tags': ['活泼'],
+            'habit_tags': ['爱唱歌'],
             'created_at': '2026-06-29T10:00:00',
           },
         ]),
         200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
       );
     });
     final repository = ApiPetRepository(
@@ -49,15 +52,20 @@ void main() {
     expect(pets, hasLength(1));
     expect(pets.single.id, 'pet-api');
     expect(pets.single.updatedAt, pets.single.createdAt);
+    expect(pets.single.personalityTags, ['活泼']);
+    expect(pets.single.habitTags, ['爱唱歌']);
   });
 
-  test('ApiPetRepository creates and updates pets with backend paths', () async {
+  test('ApiPetRepository creates and updates pets with backend paths',
+      () async {
     final methods = <String>[];
     final client = _FakeClient((request) async {
       methods.add('${request.method} ${request.url.path}');
       final body = jsonDecode(request.body) as Map<String, dynamic>;
       expect(body['name'], 'Mango');
       expect(body['birth_date'], '2024-04-12');
+      expect(body['personality_tags'], ['活泼']);
+      expect(body['avatar_url'], '/defaults/bird-avatar-green.svg');
       return http.Response(
         jsonEncode({
           'id': 'pet-api',
@@ -75,9 +83,12 @@ void main() {
           'avatar_url': body['avatar_url'],
           'cover_url': body['cover_url'],
           'notes': body['notes'],
+          'personality_tags': body['personality_tags'],
+          'habit_tags': body['habit_tags'],
           'created_at': '2026-06-29T10:00:00',
         }),
         200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
       );
     });
     final repository = ApiPetRepository(
@@ -91,6 +102,8 @@ void main() {
       name: 'Mango',
       species: 'budgerigar',
       birthDate: '2024-04-12',
+      avatarUrl: '/defaults/bird-avatar-green.svg',
+      personalityTags: ['活泼'],
     );
 
     await repository.createPet(draft);

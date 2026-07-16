@@ -27,7 +27,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tabPhotos => 'Photos';
 
   @override
-  String get tabDetails => '明细';
+  String get tabDetails => 'Details';
 
   @override
   String get settings => 'Settings';

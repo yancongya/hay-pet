@@ -1248,29 +1248,31 @@ class _RecordRow extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 if (record.trailing.isNotEmpty)
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        record.trailing,
-                        textAlign: TextAlign.end,
-                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                              fontWeight: FontWeight.w800,
-                              color: record.titleColor,
-                            ),
-                      ),
-                      if (record.trailingSuffix != null) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          record.trailingSuffix!,
+                  Text.rich(
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: record.trailing,
                           style:
-                              Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    color: _panelTextTertiary(context),
-                                    fontWeight: FontWeight.w600,
+                              Theme.of(context).textTheme.bodyLarge?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                    color: record.titleColor,
                                   ),
                         ),
+                        if (record.trailingSuffix != null)
+                          TextSpan(
+                            text: record.trailingSuffix,
+                            style:
+                                Theme.of(context).textTheme.bodySmall?.copyWith(
+                                      color: _panelTextTertiary(context),
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                          ),
                       ],
-                    ],
+                    ),
                   ),
               ],
             ),

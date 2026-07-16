@@ -16,8 +16,8 @@ void main() {
   setUp(() => database = AppDatabase.memory());
   tearDown(() => database.close());
 
-  test('schema v6 stores user tags and event tag ids', () async {
-    expect(database.schemaVersion, 6);
+  test('current schema stores user tags and event tag ids', () async {
+    expect(database.schemaVersion, 8);
     final tags = DriftUserTagRepository(database);
     final tag = await tags.createTag(
       const UserTagDraft(scope: UserTagScope.event, name: '复诊'),

@@ -32,7 +32,7 @@ Use the smallest skill set that covers the task:
 | Config/taxonomy/tag/category sync | `skills/haypet-config-taxonomy/SKILL.md` |
 | Web visual style | `skills/haypet-design/SKILL.md` |
 | Web mobile responsiveness | `skills/haypet-mobile/SKILL.md` |
-| Regression checklist | `skills/haypet-check/SKILL.md` |
+| Full-app acceptance, completion claims, and regression | `skills/haypet-check/SKILL.md` |
 
 Do not load every Hay!Pet skill by default. The intent is to reduce repeated instruction text and keep the active guidance specific.
 
@@ -161,6 +161,12 @@ For sync work, use two logical devices:
 
 ## Verification Levels
 
+Before claiming a page or feature complete, use `skills/haypet-check/SKILL.md`.
+Create a field-level acceptance matrix that maps visible/editable fields to the
+backend contract, Web source, Flutter source/cache, and create/edit/refresh/
+relogin/cross-client behavior. This is required because successful API and unit
+tests do not prove that the final UI uses the correct source or localization.
+
 Minimum checks by change type:
 
 | Change type | Required checks |
@@ -172,6 +178,11 @@ Minimum checks by change type:
 | Media/import/export/backup | binary/file-path behavior, metadata persistence, account scoping |
 
 `git diff --check` is required before every commit.
+
+Report verification evidence as separate levels: implemented, automated,
+real-account, cross-client, visual, and physical-device. Mark any level not
+performed as unverified. Do not summarize lower-level checks as full feature
+acceptance.
 
 ## Mock Data Rules
 

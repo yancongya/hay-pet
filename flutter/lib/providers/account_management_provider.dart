@@ -4,6 +4,7 @@ import '../models/storage_stats.dart';
 
 import '../api/client.dart';
 import '../services/device_registration_service.dart';
+import '../utils/user_facing_error.dart';
 import 'data_mode_provider.dart';
 
 enum DeviceViewMode {
@@ -155,7 +156,10 @@ class DeviceManagementNotifier extends StateNotifier<DeviceManagementState> {
         error: null,
       );
     } catch (error) {
-      state = state.copyWith(loading: false, error: error.toString());
+      state = state.copyWith(
+        loading: false,
+        error: userFacingError(error, fallback: '设备列表加载失败，请稍后重试'),
+      );
     }
   }
 
@@ -189,7 +193,10 @@ class DeviceManagementNotifier extends StateNotifier<DeviceManagementState> {
       );
       return ok;
     } catch (error) {
-      state = state.copyWith(heartbeating: false, error: error.toString());
+      state = state.copyWith(
+        heartbeating: false,
+        error: userFacingError(error, fallback: '设备状态更新失败，请稍后重试'),
+      );
       return false;
     }
   }
@@ -209,7 +216,10 @@ class DeviceManagementNotifier extends StateNotifier<DeviceManagementState> {
       );
       return true;
     } catch (error) {
-      state = state.copyWith(revokingId: null, error: error.toString());
+      state = state.copyWith(
+        revokingId: null,
+        error: userFacingError(error, fallback: '撤销设备失败，请稍后重试'),
+      );
       return false;
     }
   }
@@ -247,6 +257,7 @@ class ManagedMember {
 class MemberManagementState {
   const MemberManagementState({
     this.loading = true,
+    this.permissionDenied = false,
     this.mutatingId,
     this.error,
     this.members = const [],
@@ -254,6 +265,7 @@ class MemberManagementState {
   });
 
   final bool loading;
+  final bool permissionDenied;
   final String? mutatingId;
   final String? error;
   final List<ManagedMember> members;
@@ -264,6 +276,7 @@ class MemberManagementState {
 
   MemberManagementState copyWith({
     bool? loading,
+    bool? permissionDenied,
     String? mutatingId,
     String? error,
     List<ManagedMember>? members,
@@ -271,6 +284,7 @@ class MemberManagementState {
   }) {
     return MemberManagementState(
       loading: loading ?? this.loading,
+      permissionDenied: permissionDenied ?? this.permissionDenied,
       mutatingId: mutatingId,
       error: error,
       members: members ?? this.members,
@@ -330,12 +344,17 @@ class MemberManagementNotifier extends StateNotifier<MemberManagementState> {
       }
       state = state.copyWith(
         loading: false,
+        permissionDenied: false,
         members: members,
         storageByUser: storage,
         error: null,
       );
     } catch (error) {
-      state = state.copyWith(loading: false, error: error.toString());
+      state = state.copyWith(
+        loading: false,
+        permissionDenied: error is ApiException && error.statusCode == 403,
+        error: userFacingError(error, fallback: '成员列表加载失败，请稍后重试'),
+      );
     }
   }
 
@@ -355,7 +374,10 @@ class MemberManagementNotifier extends StateNotifier<MemberManagementState> {
       await refresh();
       return true;
     } catch (error) {
-      state = state.copyWith(mutatingId: null, error: error.toString());
+      state = state.copyWith(
+        mutatingId: null,
+        error: userFacingError(error, fallback: '创建成员失败，请稍后重试'),
+      );
       return false;
     }
   }
@@ -379,7 +401,10 @@ class MemberManagementNotifier extends StateNotifier<MemberManagementState> {
       );
       return true;
     } catch (error) {
-      state = state.copyWith(mutatingId: null, error: error.toString());
+      state = state.copyWith(
+        mutatingId: null,
+        error: userFacingError(error, fallback: '删除成员失败，请稍后重试'),
+      );
       return false;
     }
   }
@@ -392,7 +417,10 @@ class MemberManagementNotifier extends StateNotifier<MemberManagementState> {
       await refresh();
       return true;
     } catch (error) {
-      state = state.copyWith(mutatingId: null, error: error.toString());
+      state = state.copyWith(
+        mutatingId: null,
+        error: userFacingError(error, fallback: '更新成员失败，请稍后重试'),
+      );
       return false;
     }
   }

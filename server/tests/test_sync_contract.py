@@ -22,6 +22,11 @@ def _auth_headers(client: TestClient) -> dict[str, str]:
 def test_sync_push_pull_api_v1_contract():
     client = TestClient(app)
     headers = _auth_headers(client)
+    pet_id = client.post(
+        "/api/v1/pets",
+        headers=headers,
+        json={"name": "Before", "type": "parrot"},
+    ).json()["id"]
 
     push_response = client.post(
         "/api/v1/sync/push",
@@ -30,7 +35,7 @@ def test_sync_push_pull_api_v1_contract():
             "changes": [
                 {
                     "entity_type": "pet",
-                    "entity_id": "pet-1",
+                    "entity_id": pet_id,
                     "action": "update",
                     "data": {"name": "Kiwi"},
                     "device_id": "web-test",
@@ -42,7 +47,7 @@ def test_sync_push_pull_api_v1_contract():
 
     assert push_response.status_code == 200
     assert push_response.json()["results"] == [
-        {"entity_type": "pet", "entity_id": "pet-1", "status": "accepted"}
+        {"entity_type": "pet", "entity_id": pet_id, "status": "accepted"}
     ]
 
     pull_response = client.get("/api/v1/sync/pull?cursor=0", headers=headers)
@@ -53,7 +58,7 @@ def test_sync_push_pull_api_v1_contract():
     assert body["has_more"] is False
     assert len(body["changes"]) == 1
     assert body["changes"][0]["entity_type"] == "pet"
-    assert body["changes"][0]["entity_id"] == "pet-1"
+    assert body["changes"][0]["entity_id"] == pet_id
     assert body["changes"][0]["data"] == {"name": "Kiwi"}
 
 

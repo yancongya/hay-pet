@@ -1,6 +1,9 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { usePetStore } from '@/stores/pet'
+import { useWeightStore } from '@/stores/weight'
+import { useExpensesStore } from '@/stores/expenses'
+import { useEventsStore } from '@/stores/events'
 
 const routes = [
   {
@@ -54,7 +57,7 @@ const router = createRouter({
 // 加载数据标记，避免重复加载
 let dataLoaded = false
 
-router.beforeEach((to, _from, next) => {
+router.beforeEach(async (to, _from, next) => {
   const authStore = useAuthStore()
 
   // 未登录且非独立页面 → 跳转登录
@@ -72,8 +75,18 @@ router.beforeEach((to, _from, next) => {
   // 已登录且是真实模式 → 加载数据（仅首次）
   if (authStore.isReal && !dataLoaded) {
     dataLoaded = true
-    const petStore = usePetStore()
-    petStore.refreshPets()
+    try {
+      const petStore = usePetStore()
+      await petStore.refreshPets()
+      await Promise.all([
+        useWeightStore().fetchRecords(),
+        useExpensesStore().fetchRecords(),
+        useEventsStore().fetchRecords(),
+      ])
+    } catch (error) {
+      dataLoaded = false
+      console.error('Failed to initialize real account data', error)
+    }
   }
 
   // 登出后重置标记

@@ -13,7 +13,7 @@ Hay!Pet uses a small routing model for project skills. Avoid loading every skill
 | `haypet-config-taxonomy` | Config/taxonomy governance | Pet config, category/tag/icon/color/sort sync |
 | `haypet-design` | Visual design system | Web/UI visual styling, animation, tokens |
 | `haypet-mobile` | Web mobile responsiveness | Vue mobile layout and touch adaptation |
-| `haypet-check` | Regression checklist | Final feature verification or record-flow regression |
+| `haypet-check` | Full-app acceptance and regression | Any completion claim, page audit, cross-client check, or final record-flow verification |
 
 ## Source of Truth
 
@@ -34,6 +34,6 @@ Use the minimum set:
 - Flutter feature: `haypet-flutter` + relevant feature contract; add `beecount-align`.
 - Config/category/tag work: `haypet-config-taxonomy`.
 - Visual styling only: `haypet-design`; add `haypet-mobile` only for responsive Web issues.
-- Verification pass: `haypet-check`.
+- Any completion claim or verification pass: `haypet-check`.
 
 Do not use mock/demo data as a completion signal. Use real backend accounts and the workflow in `docs/development-standards.md`.

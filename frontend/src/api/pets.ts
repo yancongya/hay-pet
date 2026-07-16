@@ -15,6 +15,11 @@ export interface Pet {
   avatar_url?: string
   cover_url?: string
   notes?: string
+  personality_tags?: string[]
+  habit_tags?: string[]
+  neutered?: boolean | null
+  allergies?: string
+  medical_history?: string
   created_at: string
   updated_at: string
 }
@@ -33,6 +38,11 @@ export interface CreatePetRequest {
   avatar_url?: string
   cover_url?: string
   notes?: string
+  personality_tags?: string[]
+  habit_tags?: string[]
+  neutered?: boolean | null
+  allergies?: string
+  medical_history?: string
 }
 
 export interface UpdatePetRequest {
@@ -49,6 +59,11 @@ export interface UpdatePetRequest {
   avatar_url?: string
   cover_url?: string
   notes?: string
+  personality_tags?: string[]
+  habit_tags?: string[]
+  neutered?: boolean | null
+  allergies?: string
+  medical_history?: string
 }
 
 export const petsApi = {

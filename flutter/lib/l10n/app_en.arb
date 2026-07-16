@@ -1,6 +1,7 @@
 {
   "appTitle": "Hay!Pet",
   "tabHome": "Home",
+  "tabDetails": "Details",
   "tabProfile": "Profile",
   "tabInsights": "Insights",
   "tabOnlineLessons": "Lessons",

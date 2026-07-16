@@ -4,7 +4,9 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/pet.dart';
+import '../../models/photo.dart';
 import '../../utils/insights_metrics.dart';
+import '../../utils/media_resolver.dart';
 import '../../utils/report_summaries.dart';
 import '../../widgets/common/pet_avatar.dart';
 import 'report_print_dialog.dart';
@@ -15,17 +17,20 @@ class AnnualReportStoryScreen extends StatefulWidget {
     required this.pet,
     required this.metrics,
     required this.year,
+    this.photos = const [],
   });
 
   final Pet pet;
   final InsightMetrics metrics;
   final int year;
+  final List<PetPhoto> photos;
 
   static Future<void> show(
     BuildContext context, {
     required Pet pet,
     required InsightMetrics metrics,
     required int year,
+    List<PetPhoto> photos = const [],
   }) {
     return Navigator.of(context).push<void>(
       MaterialPageRoute(
@@ -34,6 +39,7 @@ class AnnualReportStoryScreen extends StatefulWidget {
           pet: pet,
           metrics: metrics,
           year: year,
+          photos: photos,
         ),
       ),
     );
@@ -111,7 +117,7 @@ class _AnnualReportStoryScreenState extends State<AnnualReportStoryScreen> {
           keyName: 'album',
           kicker: '相册接触印样',
           title: '把附件也算进回忆里',
-          body: '照片、视频和记录附件后续会继续和相册统计打通，年报会自动生成接触印样。',
+          body: '这一年的照片、视频和记录附件，会按真实记录整理成一页接触印样。',
           accent: const Color(0xFFA8DADC),
           builder: _buildAlbum,
         ),
@@ -641,11 +647,13 @@ class _AnnualReportStoryScreenState extends State<AnnualReportStoryScreen> {
   }
 
   Widget _buildAlbum(BuildContext context) {
-    final attachmentCount = [
+    final attachments = <String>{
+      ...widget.photos.map((photo) => photo.url),
       ...widget.metrics.weight.records.expand((record) => record.images),
       ...widget.metrics.expense.records.expand((record) => record.images),
       ...widget.metrics.event.records.expand((record) => record.images),
-    ].length;
+    }.where((item) => item.trim().isNotEmpty).toList();
+    final attachmentCount = attachments.length;
     final cells = math.max(6, math.min(12, attachmentCount + 6));
     return _PanelCard(
       child: Column(
@@ -665,6 +673,8 @@ class _AnnualReportStoryScreenState extends State<AnnualReportStoryScreen> {
             ),
             itemBuilder: (context, index) {
               final filled = index < attachmentCount;
+              final resolved =
+                  filled ? resolveMediaUrl(attachments[index]) : null;
               return DecoratedBox(
                 decoration: BoxDecoration(
                   color: filled
@@ -676,10 +686,24 @@ class _AnnualReportStoryScreenState extends State<AnnualReportStoryScreen> {
                   ),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: Icon(
-                  filled ? Icons.image : Icons.add_photo_alternate_outlined,
-                  color: const Color(0xFF1D1D1B)
-                      .withValues(alpha: filled ? 0.8 : 0.25),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(11),
+                  child: resolved != null && shouldLoadAsNetworkImage(resolved)
+                      ? Image.network(
+                          resolved,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => const Icon(
+                            Icons.broken_image_outlined,
+                            color: Color(0xFF1D1D1B),
+                          ),
+                        )
+                      : Icon(
+                          filled
+                              ? Icons.video_file_outlined
+                              : Icons.add_photo_alternate_outlined,
+                          color: const Color(0xFF1D1D1B)
+                              .withValues(alpha: filled ? 0.8 : 0.25),
+                        ),
                 ),
               );
             },

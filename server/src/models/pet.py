@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, DateTime, ForeignKey
+from sqlalchemy import JSON, Boolean, Column, String, DateTime, ForeignKey
 from sqlalchemy.orm import relationship
 from datetime import datetime
 import uuid
@@ -24,6 +24,11 @@ class Pet(Base):
     avatar_url = Column(String, nullable=True)
     cover_url = Column(String, nullable=True)
     notes = Column(String, nullable=True)
+    personality_tags = Column(JSON, nullable=False, default=list)
+    habit_tags = Column(JSON, nullable=False, default=list)
+    neutered = Column(Boolean, nullable=True)
+    allergies = Column(String, nullable=True)
+    medical_history = Column(String, nullable=True)
     created_at = Column(DateTime, default=utc_now)
     updated_at = Column(DateTime, default=utc_now, onupdate=utc_now)
 

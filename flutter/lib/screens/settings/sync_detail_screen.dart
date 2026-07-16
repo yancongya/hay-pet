@@ -36,6 +36,7 @@ class _SyncDetailScreenState extends ConsumerState<SyncDetailScreen> {
   Widget build(BuildContext context) {
     final sync = ref.watch(syncBackupProvider);
     return SettingsSubpageScaffold(
+      key: const ValueKey('sync-detail-screen'),
       title: '同步详情',
       subtitle: '队列、结果和实时连接',
       children: [
@@ -65,7 +66,7 @@ class _SyncDetailScreenState extends ConsumerState<SyncDetailScreen> {
             SettingsInfoTile(
               icon: Icons.cloud_sync_outlined,
               title: '立即同步',
-              subtitle: '执行 push + pull，并刷新当前详情',
+              subtitle: '先上传本地变更，再拉取其他设备的数据',
               trailing: sync.syncing || sync.pushing
                   ? const SizedBox(
                       width: 18,
@@ -94,10 +95,10 @@ class _SyncDetailScreenState extends ConsumerState<SyncDetailScreen> {
             const SettingsDivider(),
             SettingsInfoTile(
               icon: Icons.bookmark_added_outlined,
-              title: '最近游标',
+              title: '最近同步位置',
               subtitle: sync.lastSyncCursor == null
-                  ? '尚未完成 pull'
-                  : 'cursor ${sync.lastSyncCursor}',
+                  ? '尚未完成远端拉取'
+                  : '同步位置 ${sync.lastSyncCursor}',
             ),
           ],
         ),
@@ -108,7 +109,7 @@ class _SyncDetailScreenState extends ConsumerState<SyncDetailScreen> {
               const SettingsInfoTile(
                 icon: Icons.rule_folder_outlined,
                 title: '最近推送结果',
-                subtitle: '尚未收到后端 accepted / rejected / skipped 明细',
+                subtitle: '尚未收到后端的接受、拒绝或跳过明细',
               )
             else
               for (var i = 0; i < sync.lastPushResults.length; i++) ...[
@@ -224,7 +225,7 @@ String _entityLabel(String value) {
     'event' => '事件',
     'photo' => '相册',
     'settings' => '设置',
-    _ => value,
+    _ => '其他数据',
   };
 }
 
@@ -233,7 +234,7 @@ String _actionLabel(String value) {
     'create' => '新增',
     'update' => '更新',
     'delete' => '删除',
-    _ => value,
+    _ => '其他操作',
   };
 }
 
@@ -243,7 +244,7 @@ String _reasonLabel(String value) {
     'duplicate' => '重复变更，后端已跳过',
     'missing_entity' => '目标记录不存在',
     'invalid_payload' => '数据格式不符合后端契约',
-    _ => value,
+    _ => '后端返回了未识别的原因',
   };
 }
 

@@ -633,6 +633,12 @@ button.min-height-auto,
 .dark .ant-select-selector {
   background: var(--color-bg) !important;
   border-color: var(--color-border) !important;
+  color: var(--color-text) !important;
+}
+
+.dark .ant-select-selection-item,
+.dark .ant-select-selection-item-content {
+  color: var(--color-text) !important;
 }
 
 .dark .ant-select-selection-placeholder {
@@ -765,6 +771,12 @@ button.min-height-auto,
   color: var(--color-text-secondary) !important;
 }
 
+.dark .ant-form-item-label > label.ant-form-item-required::before,
+.dark .ant-form-item-extra,
+.dark .ant-form-item-explain {
+  color: var(--color-text-secondary) !important;
+}
+
 .dark .ant-btn {
   color: var(--color-text) !important;
   border-color: var(--color-border) !important;
@@ -812,10 +824,20 @@ button.min-height-auto,
   color: var(--color-text-secondary) !important;
 }
 
+.dark .ant-segmented-item-label {
+  color: inherit !important;
+}
+
 .dark .ant-segmented-item-selected {
   background: var(--color-bg-elevated) !important;
   color: var(--color-text) !important;
   box-shadow: var(--sketch-shadow) !important;
+}
+
+.dark .ant-select-disabled .ant-select-selector,
+.dark .ant-segmented-item-disabled {
+  color: var(--color-text-tertiary) !important;
+  background: var(--color-bg-secondary) !important;
 }
 
 .dark .ant-radio-button-wrapper {
@@ -933,4 +955,3 @@ button.min-height-auto,
 .dark .image-actions .delete-btn:hover {
   background: rgba(239, 68, 68, 0.7) !important;
 }
-

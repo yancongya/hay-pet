@@ -238,17 +238,22 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
               images: _images,
             ));
       } else if (_activeType == RecordType.event) {
-        await ref.read(eventStateProvider.notifier).addRecord(EventDraft(
-              recordType: _eventType,
-              description: _notesCtrl.text,
-              date: _date,
-              eventCategory: _isCheckinTask ? 'checkin_task' : 'normal',
-              recurrenceType: _isCheckinTask ? _recurrence : 'none',
-              recurrenceInterval: _recurrenceInterval,
-              reminderTime: _isCheckinTask ? _reminderTime : null,
-              images: _images,
-              tagIds: _eventTagIds,
-            ));
+        final draft = EventDraft(
+          recordType: _eventType,
+          description: _notesCtrl.text,
+          date: _date,
+          eventCategory: _isCheckinTask ? 'checkin_task' : 'normal',
+          recurrenceType: _isCheckinTask ? _recurrence : 'none',
+          recurrenceInterval: _recurrenceInterval,
+          reminderTime: _isCheckinTask ? _reminderTime : null,
+          images: _images,
+          tagIds: _eventTagIds,
+        );
+        if (_isCheckinTask) {
+          await ref.read(eventStateProvider.notifier).createCheckinTask(draft);
+        } else {
+          await ref.read(eventStateProvider.notifier).addRecord(draft);
+        }
       }
       ref.read(recordFormProvider.notifier).closeForm();
       if (mounted && closeDialog) Navigator.of(context).pop();
@@ -515,18 +520,21 @@ class _HeaderTabs extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         _HeaderTab(
+          key: const ValueKey('record-tab-weight'),
           label: '\u4f53\u91cd',
           selected: activeType == RecordType.weight,
           enabled: enabled,
           onTap: () => onChanged(RecordType.weight),
         ),
         _HeaderTab(
+          key: const ValueKey('record-tab-expense'),
           label: '\u82b1\u8d39',
           selected: activeType == RecordType.expense,
           enabled: enabled,
           onTap: () => onChanged(RecordType.expense),
         ),
         _HeaderTab(
+          key: const ValueKey('record-tab-event'),
           label: '\u4e8b\u4ef6',
           selected: activeType == RecordType.event,
           enabled: enabled,
@@ -539,6 +547,7 @@ class _HeaderTabs extends StatelessWidget {
 
 class _HeaderTab extends StatelessWidget {
   const _HeaderTab({
+    super.key,
     required this.label,
     required this.selected,
     required this.enabled,
@@ -974,6 +983,7 @@ class _SheetDateButton extends StatelessWidget {
       color: HayPetSurface.card(context),
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
+        key: const ValueKey('record-date-time-picker'),
         borderRadius: BorderRadius.circular(12),
         onTap: () async {
           final now = parsed ?? DateTime.now();
@@ -1247,6 +1257,7 @@ class _DateKey extends StatelessWidget {
         color: HayPetSurface.cardSecondary(context),
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
+          key: const ValueKey('record-keypad-date-time-picker'),
           onTap: () async {
             final now = parsed ?? DateTime.now();
             final pickedDate = await showDatePicker(
@@ -1629,21 +1640,48 @@ class _RecurrenceSettings extends StatelessWidget {
                   ),
                 ),
                 SizedBox(
-                  width: 80,
-                  child: TextField(
-                    decoration: InputDecoration(
-                      hintText: 'HH:mm',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(HayPetRadius.sm),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 6,
-                      ),
-                      isDense: true,
+                  width: 104,
+                  child: OutlinedButton.icon(
+                    key: const ValueKey('checkin-reminder-time'),
+                    onPressed: () async {
+                      final parts = reminderTime.split(':');
+                      final hour =
+                          parts.isNotEmpty ? int.tryParse(parts.first) : null;
+                      final minute =
+                          parts.length > 1 ? int.tryParse(parts[1]) : null;
+                      final picked = await showTimePicker(
+                        context: context,
+                        initialTime: hour != null && minute != null
+                            ? TimeOfDay(hour: hour, minute: minute)
+                            : TimeOfDay.now(),
+                        helpText: '\u9009\u62e9\u63d0\u9192\u65f6\u95f4',
+                        cancelText: '\u53d6\u6d88',
+                        confirmText: '\u786e\u5b9a',
+                        builder: (context, child) => Localizations.override(
+                          context: context,
+                          locale: const Locale('zh'),
+                          child: child,
+                        ),
+                      );
+                      if (picked == null) return;
+                      onReminderChanged(
+                        '${picked.hour.toString().padLeft(2, '0')}:'
+                        '${picked.minute.toString().padLeft(2, '0')}',
+                      );
+                    },
+                    icon: const Icon(LucideIcons.clock, size: 15),
+                    label: Text(
+                      reminderTime.isEmpty
+                          ? '\u9009\u62e9\u65f6\u95f4'
+                          : reminderTime,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    controller: TextEditingController(text: reminderTime),
-                    onChanged: onReminderChanged,
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      minimumSize: const Size(104, 40),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
                   ),
                 ),
               ],

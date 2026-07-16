@@ -28,7 +28,7 @@ class LocalAuthBiometricGateway implements BiometricGateway {
       return await _authentication.authenticate(
         localizedReason: reason,
         options: const AuthenticationOptions(
-          biometricOnly: true,
+          biometricOnly: false,
           stickyAuth: true,
         ),
       );

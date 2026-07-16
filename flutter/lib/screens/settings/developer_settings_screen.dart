@@ -21,7 +21,7 @@ class DeveloperSettingsScreen extends ConsumerWidget {
       children: [
         SummaryCard(
           icon: Icons.key_outlined,
-          title: 'Personal Access Tokens',
+          title: '个人访问令牌',
           value: dataMode.isReal ? '${state.pats.length} 个' : '未连接',
           subtitle: dataMode.isReal
               ? 'MCP 调用 ${state.stats.total} 次 · 近 24h ${state.stats.recent24h} 次'
@@ -34,7 +34,7 @@ class DeveloperSettingsScreen extends ConsumerWidget {
               SettingsInfoTile(
                 icon: Icons.cloud_off_outlined,
                 title: '需要登录账号',
-                subtitle: '登录真实账号后可创建 PAT、撤销 token 并查看 MCP 调用日志',
+                subtitle: '登录真实账号后可创建、撤销访问令牌并查看 MCP 调用日志',
               ),
             ],
           )
@@ -44,7 +44,7 @@ class DeveloperSettingsScreen extends ConsumerWidget {
               SettingsInfoTile(
                 icon: Icons.add_circle_outline,
                 title: '新建 PAT',
-                subtitle: '为 Claude Desktop、MCP 客户端创建长期 token',
+                subtitle: '为 Claude Desktop、MCP 客户端创建长期访问令牌',
                 trailing: state.mutating
                     ? const _SmallProgress()
                     : Icon(Icons.chevron_right,
@@ -57,8 +57,7 @@ class DeveloperSettingsScreen extends ConsumerWidget {
               SettingsInfoTile(
                 icon: Icons.refresh_outlined,
                 title: '刷新',
-                subtitle:
-                    state.loading ? '正在读取 /pats 和 /mcp-calls' : '同步 PAT 和调用日志',
+                subtitle: state.loading ? '正在读取访问令牌和调用日志' : '同步访问令牌和调用日志',
                 trailing: state.loading
                     ? const _SmallProgress()
                     : Icon(Icons.refresh,
@@ -108,7 +107,7 @@ class _PatListSection extends ConsumerWidget {
           SettingsInfoTile(
             icon: Icons.key_off_outlined,
             title: '暂无 PAT',
-            subtitle: '创建 token 后，外部 MCP 客户端可用它访问 Hay!Pet',
+            subtitle: '创建访问令牌后，外部 MCP 客户端可用它访问 Hay!Pet',
           ),
         ],
       );
@@ -393,7 +392,7 @@ void _confirmRevokePat(
     context: context,
     builder: (dialogContext) => AlertDialog(
       title: const Text('撤销 PAT'),
-      content: Text('撤销 ${pat.name} 后，使用该 token 的 MCP 客户端会立即失效。'),
+      content: Text('撤销 ${pat.name} 后，使用该访问令牌的 MCP 客户端会立即失效。'),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(dialogContext).pop(),

@@ -44,6 +44,7 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
   Timer? _countdownTimer;
   DateTime? _scheduledAt;
   String? _scheduledAudioId;
+  bool _committingBackgroundResult = false;
 
   @override
   void initState() {
@@ -69,7 +70,10 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
       userTagsByScopeProvider(UserTagScope.onlineLesson),
     );
 
-    WidgetsBinding.instance.addPostFrameCallback((_) => _syncPhotoState());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _syncPhotoState();
+      _commitBackgroundPlaybackResult();
+    });
 
     if (pet == null) {
       return const AppEmpty(
@@ -330,6 +334,7 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
   }
 
   Future<void> _restoreLocalSchedule() async {
+    await _commitBackgroundPlaybackResult();
     final schedule = await const LessonScheduleStore().load();
     if (schedule == null) return;
     _loopCount = schedule.loopCount;
@@ -364,6 +369,7 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
       LessonSchedule(
         at: at,
         audioId: _activeAudio!.id,
+        audioName: _activeAudio!.name,
         audioUrl: audioUrl,
         loopCount: _loopCount,
         timerMinutes: _timerMinutes,
@@ -372,6 +378,7 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
     final scheduledInBackground = await LessonAlarmService.schedule(
       at: at,
       audioId: _activeAudio!.id,
+      audioName: _activeAudio!.name,
       audioUrl: audioUrl,
       loopCount: _loopCount,
       timerMinutes: _timerMinutes,
@@ -388,6 +395,41 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('系统闹钟创建失败，请检查精确闹钟权限')),
       );
+    }
+  }
+
+  Future<void> _commitBackgroundPlaybackResult() async {
+    if (_committingBackgroundResult ||
+        ref.read(petStateProvider).activePet == null) {
+      return;
+    }
+    const store = LessonPlaybackResultStore();
+    final result = await store.load();
+    if (result == null) return;
+    _committingBackgroundResult = true;
+    try {
+      await ref.read(eventStateProvider.notifier).addRecord(
+            EventDraft(
+              recordType: 'online_lesson',
+              description:
+                  '定时播放《${result.audioName}》${(result.playedSeconds / 60).round().clamp(1, 1440)} 分钟',
+              date: result.startedAt.toIso8601String(),
+              notes: '网课后台定时播放完成',
+              metadata: {
+                'audio_id': result.audioId,
+                'audio_name': result.audioName,
+                'played_seconds': result.playedSeconds,
+                'loop_count': result.completedLoops,
+                'completed': true,
+                'stopped_reason': 'background_schedule',
+              },
+            ),
+          );
+      await store.clear();
+    } catch (_) {
+      // Keep the result for a later retry instead of silently losing history.
+    } finally {
+      _committingBackgroundResult = false;
     }
   }
 

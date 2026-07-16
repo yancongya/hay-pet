@@ -15,6 +15,13 @@ SQLITE_OPTIONAL_COLUMNS: dict[str, list[tuple[str, str]]] = {
         ("metadata", "VARCHAR"),
         ("tag_ids", "VARCHAR"),
     ],
+    "pets": [
+        ("personality_tags", "JSON NOT NULL DEFAULT '[]'"),
+        ("habit_tags", "JSON NOT NULL DEFAULT '[]'"),
+        ("neutered", "BOOLEAN"),
+        ("allergies", "VARCHAR"),
+        ("medical_history", "VARCHAR"),
+    ],
 }
 
 

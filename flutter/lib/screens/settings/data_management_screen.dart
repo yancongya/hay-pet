@@ -84,7 +84,7 @@ class DataManagementScreen extends ConsumerWidget {
             SettingsInfoTile(
               icon: Icons.settings_backup_restore,
               title: '配置导入导出',
-              subtitle: '偏好、媒体限制、同步设置等配置后续支持独立迁移',
+              subtitle: '导入导出偏好、媒体限制和同步设置',
               trailing: Icon(Icons.chevron_right,
                   color: HayPetText.tertiary(context)),
               onTap: () => Navigator.of(context).push(

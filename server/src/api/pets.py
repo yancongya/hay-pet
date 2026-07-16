@@ -41,6 +41,7 @@ def get_pet(
 
 
 @router.put("/{pet_id}", response_model=PetResponse)
+@router.patch("/{pet_id}", response_model=PetResponse)
 def update_pet(
     pet_id: str,
     data: PetUpdate,

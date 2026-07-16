@@ -161,11 +161,11 @@ async function assertFlutterAccountUi(page, token) {
   await settingsButton.waitFor({ state: 'visible', timeout: 10000 });
   await settingsButton.click();
 
-  const syncEntry = page.locator('flt-semantics[role="button"]', {
-    hasText: /^同步\n/,
+  const cloudServiceEntry = page.locator('flt-semantics[role="button"]', {
+    hasText: /^云服务\n/,
   }).first();
-  await syncEntry.waitFor({ state: 'visible', timeout: 10000 });
-  await syncEntry.click();
+  await cloudServiceEntry.waitFor({ state: 'visible', timeout: 10000 });
+  await cloudServiceEntry.click();
 
   const cloudTab = page.locator('flt-semantics[role="button"]', {
     hasText: /^云同步$/,
@@ -173,6 +173,10 @@ async function assertFlutterAccountUi(page, token) {
   await cloudTab.waitFor({ state: 'visible', timeout: 10000 });
   await cloudTab.click();
   try {
+    await page.locator('flt-semantics', { hasText: /账号已连接/ }).first().waitFor({
+      state: 'visible',
+      timeout: 10000,
+    });
     await page.locator('flt-semantics', { hasText: /手动同步/ }).first().waitFor({
       state: 'visible',
       timeout: 10000,
@@ -183,6 +187,17 @@ async function assertFlutterAccountUi(page, token) {
       cause: error,
     });
   }
+
+  await page.goBack();
+  const syncEntry = page.locator('flt-semantics[role="button"]', {
+    hasText: /^同步\n/,
+  }).first();
+  await syncEntry.waitFor({ state: 'visible', timeout: 10000 });
+  await syncEntry.click();
+  await page.locator('flt-semantics', { hasText: /本地待同步/ }).first().waitFor({
+    state: 'visible',
+    timeout: 10000,
+  });
 }
 
 async function assertFlutterPetRefresh(page, token, petName) {

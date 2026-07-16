@@ -8,12 +8,14 @@ import '../../theme/tokens.dart';
 import '../../utils/weight_units.dart';
 import '../pet_profile/pet_profile_screen.dart';
 import 'account_management_screens.dart';
+import 'about_help_screens.dart';
 import 'app_lock_settings_screen.dart';
 import 'ai_settings_screen.dart';
 import 'data_management_screen.dart';
 import 'developer_settings_screen.dart';
 import 'log_center_screen.dart';
 import 'sync_backup_screen.dart';
+import 'sync_detail_screen.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -66,7 +68,7 @@ class SettingsScreen extends ConsumerWidget {
                         subtitle: '查看同步状态，上传或拉取账号数据',
                         onTap: () => _push(
                           context,
-                          const SyncBackupScreen(),
+                          const SyncDetailScreen(),
                         ),
                       ),
                     ],
@@ -177,15 +179,15 @@ class SettingsScreen extends ConsumerWidget {
                       _OptionTile(
                         icon: Icons.info_outline,
                         title: '关于 Hay!Pet',
-                        subtitle: '版本、项目说明和开源信息后续接入',
-                        onTap: () => _showTodo(context, '关于页面后续接入'),
+                        subtitle: '版本、项目说明和开源组件',
+                        onTap: () => _push(context, const AboutHayPetScreen()),
                       ),
                       const _SettingsDivider(),
                       _OptionTile(
                         icon: Icons.help_outline,
                         title: '使用帮助',
                         subtitle: '查看使用文档和常见问题',
-                        onTap: () => _showTodo(context, '帮助中心后续接入'),
+                        onTap: () => _push(context, const HelpCenterScreen()),
                       ),
                     ],
                   ),
@@ -702,10 +704,6 @@ String _languageLabel(HayPetLanguage language) {
     HayPetLanguage.en => 'English',
     HayPetLanguage.zhCN => '简体中文',
   };
-}
-
-void _showTodo(BuildContext context, String text) {
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 }
 
 void _push(BuildContext context, Widget page) {

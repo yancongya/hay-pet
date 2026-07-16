@@ -137,9 +137,12 @@ const profile = computed(() => {
     species: pet.species,
     gender: pet.gender,
     birth_date: pet.birth_date,
-    contract_date: pet.created_at,
+    contract_date: pet.contract_date,
     avatar_url: pet.avatar_url,
-    personality_tags: [] as string[],
+    personality_tags: [
+      ...(pet.personality_tags || []),
+      ...(pet.habit_tags || []),
+    ],
   }
 })
 

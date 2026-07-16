@@ -349,7 +349,7 @@ class StorageManagementScreen extends ConsumerWidget {
               icon: Icons.attach_file_outlined,
               title: '附件引用',
               value: '${snapshot.attachmentCount} 个',
-              subtitle: 'data URI 和 IO 本地文件可统计真实体积',
+              subtitle: '内嵌数据和本地文件可统计真实体积',
             ),
             const SettingsDivider(),
             _MetricTile(

@@ -13,6 +13,11 @@ class Pet {
   final String? avatarUrl;
   final String? coverUrl;
   final String? notes;
+  final List<String> personalityTags;
+  final List<String> habitTags;
+  final bool? neutered;
+  final String? allergies;
+  final String? medicalHistory;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -31,6 +36,11 @@ class Pet {
     this.avatarUrl,
     this.coverUrl,
     this.notes,
+    this.personalityTags = const [],
+    this.habitTags = const [],
+    this.neutered,
+    this.allergies,
+    this.medicalHistory,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -50,6 +60,11 @@ class Pet {
     String? avatarUrl,
     String? coverUrl,
     String? notes,
+    List<String>? personalityTags,
+    List<String>? habitTags,
+    bool? neutered,
+    String? allergies,
+    String? medicalHistory,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -68,6 +83,11 @@ class Pet {
       avatarUrl: avatarUrl ?? this.avatarUrl,
       coverUrl: coverUrl ?? this.coverUrl,
       notes: notes ?? this.notes,
+      personalityTags: personalityTags ?? this.personalityTags,
+      habitTags: habitTags ?? this.habitTags,
+      neutered: neutered ?? this.neutered,
+      allergies: allergies ?? this.allergies,
+      medicalHistory: medicalHistory ?? this.medicalHistory,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -91,6 +111,11 @@ class Pet {
       avatarUrl: json['avatar_url'],
       coverUrl: json['cover_url'],
       notes: json['notes'],
+      personalityTags: _stringList(json['personality_tags']),
+      habitTags: _stringList(json['habit_tags']),
+      neutered: json['neutered'] as bool?,
+      allergies: json['allergies'] as String?,
+      medicalHistory: json['medical_history'] as String?,
       createdAt: createdAt,
       updatedAt:
           updatedAtText == null ? createdAt : DateTime.parse(updatedAtText),
@@ -113,6 +138,11 @@ class Pet {
       'avatar_url': avatarUrl,
       'cover_url': coverUrl,
       'notes': notes,
+      'personality_tags': personalityTags,
+      'habit_tags': habitTags,
+      'neutered': neutered,
+      'allergies': allergies,
+      'medical_history': medicalHistory,
     };
   }
 }
@@ -131,6 +161,11 @@ class PetDraft {
   final String? avatarUrl;
   final String? coverUrl;
   final String? notes;
+  final List<String> personalityTags;
+  final List<String> habitTags;
+  final bool? neutered;
+  final String? allergies;
+  final String? medicalHistory;
 
   const PetDraft({
     required this.name,
@@ -146,6 +181,11 @@ class PetDraft {
     this.avatarUrl,
     this.coverUrl,
     this.notes,
+    this.personalityTags = const [],
+    this.habitTags = const [],
+    this.neutered,
+    this.allergies,
+    this.medicalHistory,
   });
 
   Map<String, dynamic> toApiJson({bool includeMedia = true}) {
@@ -163,6 +203,15 @@ class PetDraft {
       if (includeMedia) 'avatar_url': avatarUrl,
       if (includeMedia) 'cover_url': coverUrl,
       'notes': notes,
+      'personality_tags': personalityTags,
+      'habit_tags': habitTags,
+      'neutered': neutered,
+      'allergies': allergies,
+      'medical_history': medicalHistory,
     };
   }
 }
+
+List<String> _stringList(Object? value) => value is List
+    ? value.whereType<Object>().map((item) => item.toString()).toList()
+    : const [];

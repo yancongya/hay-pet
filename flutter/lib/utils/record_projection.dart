@@ -171,7 +171,7 @@ List<UnifiedRecord> buildUnifiedRecords({
 String _formatCompactWeight(double grams, WeightUnit unit) {
   final value = gramsToWeight(grams, unit);
   final decimals = unit == WeightUnit.gram ? 1 : 2;
-  return '${value.toStringAsFixed(decimals)}${unit.label}';
+  return value.toStringAsFixed(decimals);
 }
 
 String _weightUnitLabel(String unit) {

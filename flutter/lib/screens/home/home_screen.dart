@@ -6,6 +6,7 @@ import '../../providers/event_providers.dart';
 import '../../providers/expense_providers.dart';
 import '../../providers/pet_config_provider.dart';
 import '../../providers/pet_providers.dart';
+import '../../providers/photo_providers.dart';
 import '../../providers/record_form_provider.dart';
 import '../../providers/weight_providers.dart';
 import '../../models/record_type.dart';
@@ -33,22 +34,23 @@ class HomeScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
-  int _currentIndex = 1;
+  int _currentIndex = 0;
 
   void _setIndex(int index) {
     setState(() => _currentIndex = index);
   }
 
-  void _showComingSoon(String text) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  void _openPetProfiles() {
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const PetProfileScreen()));
   }
 
   Future<void> _openPetPicker() async {
-    final l10n = AppLocalizations.of(context);
     final state = ref.read(petStateProvider);
     final pets = state.pets;
     if (pets.isEmpty) {
-      _showComingSoon(l10n.petCreateHint);
+      _openPetProfiles();
       return;
     }
 
@@ -79,7 +81,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             FilledButton.icon(
               onPressed: () {
                 Navigator.of(context).pop();
-                _showComingSoon(l10n.petCreateHint);
+                _openPetProfiles();
               },
               icon: const Icon(Icons.add),
               label: Text(l10n.petAdd),
@@ -115,13 +117,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final weightState = ref.read(weightStateProvider);
     final expenseState = ref.read(expenseStateProvider);
     final eventState = ref.read(eventStateProvider);
+    final cachedPhotos = ref.read(photoStateProvider).photos;
     final petConfig = ref.read(petConfigProvider).config;
     final year = await _pickReportYear(
       weightYears: weightState.records.map((record) => record.date),
       expenseYears: expenseState.records.map((record) => record.date),
       eventYears: eventState.records.map((record) => record.date),
+      photoYears: cachedPhotos.map(
+        (photo) => photo.takenAt ?? photo.createdAt.toIso8601String(),
+      ),
     );
     if (year == null) return;
+    await ref.read(photoStateProvider.notifier).load(pet.id);
+    final allPhotos = ref.read(photoStateProvider).photos;
+    final photos = allPhotos.where((photo) {
+      final date = DateTime.tryParse(photo.takenAt ?? '') ?? photo.createdAt;
+      return date.year == year && !photo.isAudio;
+    }).toList();
 
     final metrics = buildInsightMetrics(
       weightState: weightState,
@@ -138,6 +150,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       pet: pet,
       metrics: metrics,
       year: year,
+      photos: photos,
     );
   }
 
@@ -145,11 +158,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     required Iterable<String> weightYears,
     required Iterable<String> expenseYears,
     required Iterable<String> eventYears,
+    required Iterable<String> photoYears,
   }) async {
     final now = DateTime.now();
     final years = <int>{
       now.year,
-      for (final dateText in [...weightYears, ...expenseYears, ...eventYears])
+      for (final dateText in [
+        ...weightYears,
+        ...expenseYears,
+        ...eventYears,
+        ...photoYears,
+      ])
         if (DateTime.tryParse(dateText) case final date?) date.year,
     }.toList()
       ..sort((a, b) => b.compareTo(a));
@@ -202,14 +221,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
     final state = ref.watch(petStateProvider);
     final activePet = state.activePet;
 
     final pages = <Widget>[
       DashboardPage(
         pet: activePet,
-        onCreatePet: () => _showComingSoon(l10n.petCreateHint),
+        onCreatePet: _openPetProfiles,
         onViewDetails: () => _setIndex(1),
         onViewProfile: () {
           Navigator.of(

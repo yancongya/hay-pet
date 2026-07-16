@@ -9,6 +9,7 @@ import '../providers/weight_providers.dart';
 import '../theme/tokens.dart';
 import '../utils/weight_units.dart';
 import 'auth/demo_mode_button.dart';
+import 'auth/account_auth_button.dart';
 import 'common/app_empty.dart';
 import 'profile_card.dart';
 import 'record/pending_tasks_card.dart';
@@ -57,7 +58,9 @@ class DashboardPage extends ConsumerWidget {
 
     final content = currentPet == null
         ? <Widget>[
-            const DemoModeButton(),
+            const AccountAuthButton(),
+            const SizedBox(height: HayPetSpacing.sm),
+            const DemoModeButton(variant: DemoModeButtonVariant.outlined),
             const SizedBox(height: HayPetSpacing.md),
             const AppEmpty(
               icon: Icons.pets_outlined,

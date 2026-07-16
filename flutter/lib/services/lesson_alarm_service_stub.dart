@@ -4,6 +4,7 @@ class LessonAlarmService {
   static Future<bool> schedule({
     required DateTime at,
     required String audioId,
+    required String audioName,
     required String audioUrl,
     required int loopCount,
     required int timerMinutes,

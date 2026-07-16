@@ -4,6 +4,7 @@ import '../models/expense_record.dart';
 import '../repositories/expense_repository.dart';
 import '../repositories/expense_repository_provider.dart'
     if (dart.library.io) '../repositories/expense_repository_provider_io.dart';
+import '../utils/user_facing_error.dart';
 import 'pet_providers.dart';
 
 final expenseRepositoryProvider = Provider<ExpenseRepository>((ref) {
@@ -21,8 +22,7 @@ class ExpenseState {
     this.error,
   });
 
-  double get totalAmount =>
-      records.fold<double>(0, (sum, r) => sum + r.amount);
+  double get totalAmount => records.fold<double>(0, (sum, r) => sum + r.amount);
 
   List<({String category, double amount})> get byCategory {
     final map = <String, double>{};
@@ -74,7 +74,10 @@ class ExpenseNotifier extends StateNotifier<ExpenseState> {
       final records = await _repository.listExpenses(petId);
       state = state.copyWith(records: records, loading: false);
     } catch (error) {
-      state = state.copyWith(loading: false, error: error.toString());
+      state = state.copyWith(
+        loading: false,
+        error: userFacingError(error, fallback: '花费记录加载失败，请稍后重试'),
+      );
     }
   }
 
@@ -82,7 +85,8 @@ class ExpenseNotifier extends StateNotifier<ExpenseState> {
     final petId = _activePetId;
     if (petId == null) return;
     final record = await _repository.createExpense(petId, draft);
-    state = state.copyWith(records: [record, ...state.records]..sort(_sortDesc));
+    state =
+        state.copyWith(records: [record, ...state.records]..sort(_sortDesc));
   }
 
   Future<void> updateRecord(String id, ExpenseDraft draft) async {
@@ -108,7 +112,8 @@ class ExpenseNotifier extends StateNotifier<ExpenseState> {
 
 int _sortDesc(ExpenseRecord a, ExpenseRecord b) => b.date.compareTo(a.date);
 
-final StateNotifierProvider<ExpenseNotifier, ExpenseState> expenseStateProvider =
+final StateNotifierProvider<ExpenseNotifier, ExpenseState>
+    expenseStateProvider =
     StateNotifierProvider<ExpenseNotifier, ExpenseState>((ref) {
   ref.listen(petStateProvider.select((state) => state.activePet?.id), (_, __) {
     ref.read(expenseStateProvider.notifier).loadExpenses();

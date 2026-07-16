@@ -18,7 +18,8 @@ class ApiPetRepository implements PetRepository {
   @override
   Future<Pet?> getPet(String id) async {
     try {
-      final response = await _apiClient.get('/pets/$id') as Map<String, dynamic>;
+      final response =
+          await _apiClient.get('/pets/$id') as Map<String, dynamic>;
       return Pet.fromJson(response);
     } on ApiException catch (error) {
       if (error.statusCode == 404) return null;
@@ -30,7 +31,7 @@ class ApiPetRepository implements PetRepository {
   Future<Pet> createPet(PetDraft draft) async {
     final response = await _apiClient.post(
       '/pets',
-      body: draft.toApiJson(includeMedia: false),
+      body: draft.toApiJson(),
     ) as Map<String, dynamic>;
     return Pet.fromJson(response);
   }

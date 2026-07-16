@@ -6,10 +6,12 @@ import 'package:haypet_mobile/l10n/app_localizations.dart';
 import 'package:haypet_mobile/providers/event_providers.dart';
 import 'package:haypet_mobile/providers/expense_providers.dart';
 import 'package:haypet_mobile/providers/pet_providers.dart';
+import 'package:haypet_mobile/providers/photo_providers.dart';
 import 'package:haypet_mobile/providers/weight_providers.dart';
 import 'package:haypet_mobile/repositories/in_memory_event_repository.dart';
 import 'package:haypet_mobile/repositories/in_memory_expense_repository.dart';
 import 'package:haypet_mobile/repositories/in_memory_pet_repository.dart';
+import 'package:haypet_mobile/repositories/in_memory_photo_repository.dart';
 import 'package:haypet_mobile/repositories/in_memory_weight_repository.dart';
 import 'package:haypet_mobile/screens/home/home_screen.dart';
 
@@ -35,6 +37,9 @@ void main() {
           ),
           eventRepositoryProvider.overrideWithValue(
             InMemoryEventRepository(seedMock: true),
+          ),
+          photoRepositoryProvider.overrideWithValue(
+            InMemoryPhotoRepository(),
           ),
         ],
         child: const MaterialApp(

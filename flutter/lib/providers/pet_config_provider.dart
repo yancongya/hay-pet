@@ -5,6 +5,7 @@ import '../models/pet_config.dart';
 import '../repositories/api_pet_config_repository.dart';
 import '../repositories/default_pet_config.dart';
 import '../repositories/pet_config_repository.dart';
+import '../utils/user_facing_error.dart';
 import 'session_providers.dart';
 
 final petConfigRepositoryProvider = Provider<PetConfigRepository>((ref) {
@@ -62,7 +63,7 @@ class PetConfigNotifier extends StateNotifier<PetConfigState> {
     } catch (error) {
       state = state.copyWith(
         loading: false,
-        error: error.toString(),
+        error: userFacingError(error, fallback: '宠物配置加载失败，请稍后重试'),
         fromFallback: true,
       );
     }

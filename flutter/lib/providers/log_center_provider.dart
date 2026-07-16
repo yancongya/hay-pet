@@ -70,7 +70,7 @@ final logCenterProvider = Provider<LogCenterState>((ref) {
         category: LogCenterFilter.sync,
         title: sync.error == null ? '账号云同步' : '同步失败',
         subtitle: sync.error ??
-            '拉取 ${sync.lastPulledChanges ?? 0} 条变更，cursor ${sync.lastSyncCursor ?? 0}',
+            '拉取 ${sync.lastPulledChanges ?? 0} 条变更，同步位置 ${sync.lastSyncCursor ?? 0}',
         timestamp: sync.lastSyncAt ?? DateTime.now(),
         status: sync.error == null ? 'ok' : 'error',
       ),

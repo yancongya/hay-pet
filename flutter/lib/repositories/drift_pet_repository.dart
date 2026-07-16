@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+import 'dart:convert';
 
 import '../database/app_database.dart';
 import '../models/pet.dart';
@@ -43,6 +44,11 @@ class DriftPetRepository implements PetRepository {
       avatarUrl: draft.avatarUrl,
       coverUrl: draft.coverUrl,
       notes: draft.notes,
+      personalityTags: draft.personalityTags,
+      habitTags: draft.habitTags,
+      neutered: draft.neutered,
+      allergies: draft.allergies,
+      medicalHistory: draft.medicalHistory,
       createdAt: now,
       updatedAt: now,
     );
@@ -56,7 +62,8 @@ class DriftPetRepository implements PetRepository {
     if (existing == null) {
       throw StateError('Pet not found: $id');
     }
-    final updated = existing.copyWith(
+    final updated = Pet(
+      id: existing.id,
       name: draft.name,
       type: draft.type,
       species: draft.species,
@@ -70,6 +77,12 @@ class DriftPetRepository implements PetRepository {
       avatarUrl: draft.avatarUrl,
       coverUrl: draft.coverUrl,
       notes: draft.notes,
+      personalityTags: draft.personalityTags,
+      habitTags: draft.habitTags,
+      neutered: draft.neutered,
+      allergies: draft.allergies,
+      medicalHistory: draft.medicalHistory,
+      createdAt: existing.createdAt,
       updatedAt: DateTime.now(),
     );
     await (_database.update(_database.petRows)
@@ -116,6 +129,11 @@ class DriftPetRepository implements PetRepository {
       avatarUrl: row.avatarUrl,
       coverUrl: row.coverUrl,
       notes: row.notes,
+      personalityTags: _decodeTags(row.personalityTagsJson),
+      habitTags: _decodeTags(row.habitTagsJson),
+      neutered: row.neutered,
+      allergies: row.allergies,
+      medicalHistory: row.medicalHistory,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     );
@@ -137,8 +155,17 @@ class DriftPetRepository implements PetRepository {
       avatarUrl: Value(pet.avatarUrl),
       coverUrl: Value(pet.coverUrl),
       notes: Value(pet.notes),
+      personalityTagsJson: Value(jsonEncode(pet.personalityTags)),
+      habitTagsJson: Value(jsonEncode(pet.habitTags)),
+      neutered: Value(pet.neutered),
+      allergies: Value(pet.allergies),
+      medicalHistory: Value(pet.medicalHistory),
       createdAt: Value(pet.createdAt),
       updatedAt: Value(pet.updatedAt),
     );
   }
+
+  List<String> _decodeTags(String value) => (jsonDecode(value) as List<dynamic>)
+      .map((item) => item.toString())
+      .toList();
 }

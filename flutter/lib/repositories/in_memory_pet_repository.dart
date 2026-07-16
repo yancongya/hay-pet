@@ -30,7 +30,17 @@ class InMemoryPetRepository implements PetRepository {
       gender: draft.gender,
       birthDate: draft.birthDate,
       contractDate: draft.contractDate,
+      bandNumber: draft.bandNumber,
+      birthplace: draft.birthplace,
+      breeder: draft.breeder,
+      avatarUrl: draft.avatarUrl,
+      coverUrl: draft.coverUrl,
       notes: draft.notes,
+      personalityTags: draft.personalityTags,
+      habitTags: draft.habitTags,
+      neutered: draft.neutered,
+      allergies: draft.allergies,
+      medicalHistory: draft.medicalHistory,
       createdAt: now,
       updatedAt: now,
     );
@@ -44,7 +54,9 @@ class InMemoryPetRepository implements PetRepository {
     if (index == -1) {
       throw StateError('Pet not found: $id');
     }
-    final updated = _pets[index].copyWith(
+    final existing = _pets[index];
+    final updated = Pet(
+      id: existing.id,
       name: draft.name,
       type: draft.type,
       species: draft.species,
@@ -52,7 +64,18 @@ class InMemoryPetRepository implements PetRepository {
       gender: draft.gender,
       birthDate: draft.birthDate,
       contractDate: draft.contractDate,
+      bandNumber: draft.bandNumber,
+      birthplace: draft.birthplace,
+      breeder: draft.breeder,
+      avatarUrl: draft.avatarUrl,
+      coverUrl: draft.coverUrl,
       notes: draft.notes,
+      personalityTags: draft.personalityTags,
+      habitTags: draft.habitTags,
+      neutered: draft.neutered,
+      allergies: draft.allergies,
+      medicalHistory: draft.medicalHistory,
+      createdAt: existing.createdAt,
       updatedAt: DateTime.now(),
     );
     _pets[index] = updated;

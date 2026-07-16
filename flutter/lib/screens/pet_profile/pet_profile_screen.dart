@@ -14,6 +14,8 @@ import '../../providers/pet_providers.dart';
 import '../../theme/theme.dart';
 import '../../theme/tokens.dart';
 import '../../utils/media_resolver.dart';
+import '../../utils/pet_utils.dart';
+import '../../widgets/common/pet_avatar.dart';
 
 class PetProfileScreen extends ConsumerWidget {
   const PetProfileScreen({super.key});
@@ -131,16 +133,7 @@ class _PetSwitcher extends StatelessWidget {
             ),
             backgroundColor: HayPetSurface.elevated(context),
             selectedColor: Theme.of(context).colorScheme.primary,
-            avatar: CircleAvatar(
-              radius: 14,
-              backgroundColor:
-                  selected ? HayPetColors.primary : HayPetColors.primaryBg,
-              child: Icon(
-                _iconForPet(pet.type),
-                color: selected ? Colors.white : HayPetColors.primary,
-                size: 16,
-              ),
-            ),
+            avatar: PetAvatar(pet: pet, size: 28),
             onSelected: (_) => onSelected(pet.id),
           );
         },
@@ -228,10 +221,13 @@ class _ProfileHero extends StatelessWidget {
                     Stack(
                       clipBehavior: Clip.none,
                       children: [
-                        _PetAvatar(
-                          pet: pet,
-                          radius: 50,
-                          borderColor: Colors.white.withValues(alpha: 0.92),
+                        Container(
+                          padding: const EdgeInsets.all(3),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.white.withValues(alpha: 0.92),
+                          ),
+                          child: PetAvatar(pet: pet, size: 94),
                         ),
                         Positioned(
                           right: -4,
@@ -267,7 +263,10 @@ class _ProfileHero extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      _descriptionForPet(pet),
+                      _descriptionForPet(
+                        pet,
+                        ref.watch(petConfigProvider).config,
+                      ),
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: Colors.white.withValues(alpha: 0.86),
@@ -289,98 +288,6 @@ class _ProfileHero extends StatelessWidget {
           ),
         );
       },
-    );
-  }
-}
-
-class _PetAvatar extends StatelessWidget {
-  const _PetAvatar({
-    required this.pet,
-    required this.radius,
-    this.borderColor,
-  });
-
-  final Pet pet;
-  final double radius;
-  final Color? borderColor;
-
-  @override
-  Widget build(BuildContext context) {
-    final avatarUrl = _mediaUrl(pet.avatarUrl);
-    final avatarAsset = resolveDefaultAsset(pet.avatarUrl);
-    return Container(
-      width: radius * 2,
-      height: radius * 2,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(
-          color: borderColor ?? HayPetSurface.elevated(context),
-          width: 3,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.22),
-            blurRadius: 16,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: ClipOval(
-        child: avatarAsset != null
-            ? Image.asset(
-                avatarAsset,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => _PetAvatarFallback(
-                  pet: pet,
-                  radius: radius,
-                ),
-              )
-            : avatarUrl == null || !shouldLoadAsNetworkImage(avatarUrl)
-                ? DecoratedBox(
-                    decoration:
-                        const BoxDecoration(color: HayPetColors.primaryBg),
-                    child: Icon(
-                      _iconForPet(pet.type),
-                      color: HayPetColors.primary,
-                      size: radius * 0.86,
-                    ),
-                  )
-                : Image.network(
-                    avatarUrl,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => DecoratedBox(
-                      decoration:
-                          const BoxDecoration(color: HayPetColors.primaryBg),
-                      child: Icon(
-                        _iconForPet(pet.type),
-                        color: HayPetColors.primary,
-                        size: radius * 0.86,
-                      ),
-                    ),
-                  ),
-      ),
-    );
-  }
-}
-
-class _PetAvatarFallback extends StatelessWidget {
-  const _PetAvatarFallback({
-    required this.pet,
-    required this.radius,
-  });
-
-  final Pet pet;
-  final double radius;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: const BoxDecoration(color: HayPetColors.primaryBg),
-      child: Icon(
-        _iconForPet(pet.type),
-        color: HayPetColors.primary,
-        size: radius * 0.86,
-      ),
     );
   }
 }
@@ -741,6 +648,11 @@ Future<void> _savePetMedia(
           avatarUrl: target == _PetMediaTarget.avatar ? value : pet.avatarUrl,
           coverUrl: target == _PetMediaTarget.cover ? value : pet.coverUrl,
           notes: pet.notes,
+          personalityTags: pet.personalityTags,
+          habitTags: pet.habitTags,
+          neutered: pet.neutered,
+          allergies: pet.allergies,
+          medicalHistory: pet.medicalHistory,
         ),
       );
   await _logProfileChange(
@@ -920,6 +832,11 @@ class _BasicInfoSectionState extends ConsumerState<_BasicInfoSection> {
             avatarUrl: pet.avatarUrl,
             coverUrl: pet.coverUrl,
             notes: field == 'notes' ? val : pet.notes,
+            personalityTags: pet.personalityTags,
+            habitTags: pet.habitTags,
+            neutered: pet.neutered,
+            allergies: pet.allergies,
+            medicalHistory: pet.medicalHistory,
           ),
         );
     await _logProfileChange(
@@ -983,6 +900,7 @@ class _BasicInfoSectionState extends ConsumerState<_BasicInfoSection> {
     ];
 
     return Card(
+      key: const ValueKey('profile-basic-info-section'),
       child: Padding(
         padding: const EdgeInsets.all(HayPetSpacing.lg),
         child: Column(
@@ -992,6 +910,7 @@ class _BasicInfoSectionState extends ConsumerState<_BasicInfoSection> {
             const SizedBox(height: HayPetSpacing.md),
             for (final field in fields)
               _InlineEditRow(
+                fieldKey: field.key,
                 label: field.label,
                 value: field.displayValue.isEmpty
                     ? l10n.profileNotFilled
@@ -1029,6 +948,7 @@ class _FieldDef {
 
 class _InlineEditRow extends StatelessWidget {
   const _InlineEditRow({
+    required this.fieldKey,
     required this.label,
     required this.value,
     required this.isEditing,
@@ -1042,6 +962,7 @@ class _InlineEditRow extends StatelessWidget {
     this.onChanged,
   });
 
+  final String fieldKey;
   final String label;
   final String value;
   final bool isEditing;
@@ -1073,6 +994,7 @@ class _InlineEditRow extends StatelessWidget {
 
   Widget _buildDisplay(BuildContext context) {
     return InkWell(
+      key: ValueKey('profile-edit-$fieldKey'),
       onTap: onStartEdit,
       borderRadius: BorderRadius.circular(8),
       child: Padding(
@@ -1141,12 +1063,28 @@ class _InlineEditRow extends StatelessWidget {
           )
         else if (kind == _FieldKind.date)
           TextField(
+            key: ValueKey('profile-date-$fieldKey'),
             controller:
                 TextEditingController(text: editValue?.toString() ?? ''),
-            onChanged: onChanged,
-            autofocus: true,
+            readOnly: true,
+            onTap: () async {
+              final current = DateTime.tryParse(editValue?.toString() ?? '');
+              final picked = await showDatePicker(
+                context: context,
+                initialDate: current ?? DateTime.now(),
+                firstDate: DateTime(1990),
+                lastDate: DateTime.now(),
+                helpText: '选择日期',
+                cancelText: '取消',
+                confirmText: '确定',
+              );
+              if (picked != null) {
+                onChanged?.call(_formatDate(picked));
+              }
+            },
             decoration: InputDecoration(
               hintText: 'YYYY-MM-DD',
+              suffixIcon: const Icon(Icons.calendar_month_outlined),
               isDense: true,
               contentPadding:
                   const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
@@ -1180,16 +1118,16 @@ class _InlineEditRow extends StatelessWidget {
 
 // ============ Tags Section ============
 
-class _TagsSection extends StatefulWidget {
+class _TagsSection extends ConsumerStatefulWidget {
   const _TagsSection({required this.pet});
   final Pet pet;
 
   @override
-  State<_TagsSection> createState() => _TagsSectionState();
+  ConsumerState<_TagsSection> createState() => _TagsSectionState();
 }
 
-class _TagsSectionState extends State<_TagsSection> {
-  final List<String> _tags = [];
+class _TagsSectionState extends ConsumerState<_TagsSection> {
+  late List<String> _tags;
   bool _showInput = false;
   final _inputController = TextEditingController();
 
@@ -1203,12 +1141,27 @@ class _TagsSectionState extends State<_TagsSection> {
   ];
 
   @override
+  void initState() {
+    super.initState();
+    _tags = petPersonalityTags(widget.pet);
+  }
+
+  @override
+  void didUpdateWidget(covariant _TagsSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.pet.id != widget.pet.id ||
+        oldWidget.pet.updatedAt != widget.pet.updatedAt) {
+      _tags = petPersonalityTags(widget.pet);
+    }
+  }
+
+  @override
   void dispose() {
     _inputController.dispose();
     super.dispose();
   }
 
-  void _addTag() {
+  Future<void> _addTag() async {
     final tag = _inputController.text.trim();
     if (tag.isEmpty || _tags.contains(tag)) return;
     setState(() {
@@ -1216,11 +1169,45 @@ class _TagsSectionState extends State<_TagsSection> {
       _inputController.clear();
       _showInput = false;
     });
+    await _saveTags();
+  }
+
+  Future<void> _removeTag(int index) async {
+    setState(() => _tags.removeAt(index));
+    await _saveTags();
+  }
+
+  Future<void> _saveTags() async {
+    final pet = widget.pet;
+    await ref.read(petStateProvider.notifier).updatePet(
+          pet.id,
+          PetDraft(
+            name: pet.name,
+            type: pet.type,
+            species: pet.species,
+            color: pet.color,
+            gender: pet.gender,
+            birthDate: pet.birthDate,
+            contractDate: pet.contractDate,
+            bandNumber: pet.bandNumber,
+            birthplace: pet.birthplace,
+            breeder: pet.breeder,
+            avatarUrl: pet.avatarUrl,
+            coverUrl: pet.coverUrl,
+            notes: pet.notes,
+            personalityTags: _tags,
+            habitTags: const [],
+            neutered: pet.neutered,
+            allergies: pet.allergies,
+            medicalHistory: pet.medicalHistory,
+          ),
+        );
   }
 
   @override
   Widget build(BuildContext context) {
     return Card(
+      key: const ValueKey('profile-tags-section'),
       child: Padding(
         padding: const EdgeInsets.all(HayPetSpacing.lg),
         child: Column(
@@ -1249,7 +1236,7 @@ class _TagsSectionState extends State<_TagsSection> {
                         fontWeight: FontWeight.w600,
                         fontSize: 12),
                     deleteIcon: const Icon(Icons.close, size: 14),
-                    onDeleted: () => setState(() => _tags.removeAt(i)),
+                    onDeleted: () => _removeTag(i),
                     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     visualDensity: VisualDensity.compact,
                   ),
@@ -1302,20 +1289,21 @@ class _TagsSectionState extends State<_TagsSection> {
 
 // ============ Health Section ============
 
-class _HealthSection extends StatefulWidget {
+class _HealthSection extends ConsumerStatefulWidget {
   const _HealthSection({required this.pet});
   final Pet pet;
 
   @override
-  State<_HealthSection> createState() => _HealthSectionState();
+  ConsumerState<_HealthSection> createState() => _HealthSectionState();
 }
 
-class _HealthSectionState extends State<_HealthSection> {
+class _HealthSectionState extends ConsumerState<_HealthSection> {
   String? _editingField;
   dynamic _editValue;
 
   @override
   Widget build(BuildContext context) {
+    final pet = widget.pet;
     final l10n = AppLocalizations.of(context);
 
     return Card(
@@ -1326,16 +1314,20 @@ class _HealthSectionState extends State<_HealthSection> {
           children: [
             Text(l10n.profileBasicInfo, style: HayPetTextStyles.title(context)),
             const SizedBox(height: HayPetSpacing.md),
-            _healthRow('绝育', '未设置', 'neutered'),
-            _healthRow('过敏信息', '无', 'allergies'),
-            _healthRow('病史', '无', 'medicalHistory'),
+            _healthRow(
+                '绝育', _neuteredLabel(pet.neutered), 'neutered', pet.neutered),
+            _healthRow(
+                '过敏信息', pet.allergies ?? '无', 'allergies', pet.allergies),
+            _healthRow('病史', pet.medicalHistory ?? '无', 'medicalHistory',
+                pet.medicalHistory),
           ],
         ),
       ),
     );
   }
 
-  Widget _healthRow(String label, String value, String field) {
+  Widget _healthRow(
+      String label, String value, String field, Object? rawValue) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Row(
@@ -1351,25 +1343,36 @@ class _HealthSectionState extends State<_HealthSection> {
                 ? Row(
                     children: [
                       Expanded(
-                        child: TextField(
-                          controller: TextEditingController(
-                              text: _editValue?.toString() ?? ''),
-                          onChanged: (v) => setState(() => _editValue = v),
-                          autofocus: true,
-                          decoration: InputDecoration(
-                            isDense: true,
-                            contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 8),
-                            border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8)),
-                          ),
-                        ),
+                        child: field == 'neutered'
+                            ? Wrap(
+                                spacing: 6,
+                                children: [
+                                  for (final option in [true, false, null])
+                                    ChoiceChip(
+                                      label: Text(_neuteredLabel(option)),
+                                      selected: _editValue == option,
+                                      onSelected: (_) =>
+                                          setState(() => _editValue = option),
+                                    ),
+                                ],
+                              )
+                            : TextField(
+                                controller: TextEditingController(
+                                    text: _editValue?.toString() ?? ''),
+                                onChanged: (v) =>
+                                    setState(() => _editValue = v),
+                                autofocus: true,
+                                decoration: InputDecoration(
+                                  isDense: true,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 8, vertical: 8),
+                                  border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8)),
+                                ),
+                              ),
                       ),
                       IconButton(
-                        onPressed: () => setState(() {
-                          _editingField = null;
-                          _editValue = null;
-                        }),
+                        onPressed: () => _saveHealthField(field),
                         icon: const Icon(Icons.check, size: 18),
                         visualDensity: VisualDensity.compact,
                       ),
@@ -1378,7 +1381,7 @@ class _HealthSectionState extends State<_HealthSection> {
                 : InkWell(
                     onTap: () => setState(() {
                       _editingField = field;
-                      _editValue = value;
+                      _editValue = rawValue;
                     }),
                     child: Row(
                       children: [
@@ -1400,7 +1403,50 @@ class _HealthSectionState extends State<_HealthSection> {
       ),
     );
   }
+
+  Future<void> _saveHealthField(String field) async {
+    final pet = widget.pet;
+    await ref.read(petStateProvider.notifier).updatePet(
+          pet.id,
+          PetDraft(
+            name: pet.name,
+            type: pet.type,
+            species: pet.species,
+            color: pet.color,
+            gender: pet.gender,
+            birthDate: pet.birthDate,
+            contractDate: pet.contractDate,
+            bandNumber: pet.bandNumber,
+            birthplace: pet.birthplace,
+            breeder: pet.breeder,
+            avatarUrl: pet.avatarUrl,
+            coverUrl: pet.coverUrl,
+            notes: pet.notes,
+            personalityTags: pet.personalityTags,
+            habitTags: pet.habitTags,
+            neutered: field == 'neutered' ? _editValue as bool? : pet.neutered,
+            allergies: field == 'allergies'
+                ? _emptyToNull(_editValue?.toString() ?? '')
+                : pet.allergies,
+            medicalHistory: field == 'medicalHistory'
+                ? _emptyToNull(_editValue?.toString() ?? '')
+                : pet.medicalHistory,
+          ),
+        );
+    if (mounted) {
+      setState(() {
+        _editingField = null;
+        _editValue = null;
+      });
+    }
+  }
 }
+
+String _neuteredLabel(bool? value) => switch (value) {
+      true => '是',
+      false => '否',
+      null => '未设置',
+    };
 
 // ============ Empty State ============
 
@@ -1493,6 +1539,20 @@ class _PetFormSheetState extends ConsumerState<_PetFormSheet> {
     _breederController.dispose();
     _notesController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickDate(TextEditingController controller) async {
+    final current = DateTime.tryParse(controller.text);
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: current ?? DateTime.now(),
+      firstDate: DateTime(1990),
+      lastDate: DateTime.now(),
+      helpText: '选择日期',
+      cancelText: '取消',
+      confirmText: '确定',
+    );
+    if (picked != null) controller.text = _formatDate(picked);
   }
 
   @override
@@ -1609,12 +1669,21 @@ class _PetFormSheetState extends ConsumerState<_PetFormSheet> {
             const SizedBox(height: 12),
             TextField(
                 controller: _birthDateController,
-                decoration: const InputDecoration(labelText: '生日 YYYY-MM-DD')),
+                readOnly: true,
+                onTap: () => _pickDate(_birthDateController),
+                decoration: const InputDecoration(
+                  labelText: '生日',
+                  suffixIcon: Icon(Icons.calendar_month_outlined),
+                )),
             const SizedBox(height: 12),
             TextField(
                 controller: _contractDateController,
-                decoration:
-                    const InputDecoration(labelText: '开始饲养 YYYY-MM-DD')),
+                readOnly: true,
+                onTap: () => _pickDate(_contractDateController),
+                decoration: const InputDecoration(
+                  labelText: '开始饲养',
+                  suffixIcon: Icon(Icons.calendar_month_outlined),
+                )),
             const SizedBox(height: 12),
             TextField(
                 controller: _bandNumberController,
@@ -1673,6 +1742,11 @@ class _PetFormSheetState extends ConsumerState<_PetFormSheet> {
       avatarUrl: _avatarUrl,
       coverUrl: widget.pet?.coverUrl,
       notes: _emptyToNull(_notesController.text),
+      personalityTags: widget.pet?.personalityTags ?? const [],
+      habitTags: widget.pet?.habitTags ?? const [],
+      neutered: widget.pet?.neutered,
+      allergies: widget.pet?.allergies,
+      medicalHistory: widget.pet?.medicalHistory,
     );
     final notifier = ref.read(petStateProvider.notifier);
     if (widget.pet == null) {
@@ -1687,21 +1761,12 @@ class _PetFormSheetState extends ConsumerState<_PetFormSheet> {
 
 // ============ Helpers ============
 
-IconData _iconForPet(String type) {
-  return switch (type) {
-    'cat' => Icons.cruelty_free,
-    'dog' => Icons.pets,
-    'parrot' || 'bird' => Icons.flutter_dash,
-    'fish' => Icons.water_drop_outlined,
-    'rabbit' => Icons.egg_alt_outlined,
-    _ => Icons.pets,
-  };
-}
-
-String _descriptionForPet(Pet pet) {
-  final parts = [_typeLabel(pet.type), pet.species, pet.color]
-      .whereType<String>()
-      .where((p) => p.isNotEmpty);
+String _descriptionForPet(Pet pet, PetConfig config) {
+  final parts = [
+    _typeLabel(pet.type, config),
+    _breedLabel(pet.species, config),
+    _colorLabel(pet.color, config),
+  ].whereType<String>().where((p) => p.isNotEmpty);
   return parts.join(' · ');
 }
 
@@ -1746,6 +1811,10 @@ String _genderLabel(String gender) {
 }
 
 String? _emptyToNull(String v) => v.trim().isEmpty ? null : v.trim();
+
+String _formatDate(DateTime date) => '${date.year.toString().padLeft(4, '0')}-'
+    '${date.month.toString().padLeft(2, '0')}-'
+    '${date.day.toString().padLeft(2, '0')}';
 
 dynamic _profileFieldValue(Pet pet, String field) {
   return switch (field) {

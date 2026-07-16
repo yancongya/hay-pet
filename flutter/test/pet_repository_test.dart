@@ -24,10 +24,12 @@ void main() {
         species: 'cockatiel',
         color: 'yellow',
         gender: 'female',
+        personalityTags: ['亲人'],
       ),
     );
 
     expect(created.name, '栗子');
+    expect(created.personalityTags, ['亲人']);
     expect(await repository.getPet(created.id), isNotNull);
 
     final updated = await repository.updatePet(
@@ -38,9 +40,19 @@ void main() {
         species: 'cockatiel',
         color: 'yellow',
         gender: 'female',
+        personalityTags: ['亲人', '活泼'],
       ),
     );
     expect(updated.name, '小栗子');
+    expect(
+        (await repository.getPet(created.id))?.personalityTags, ['亲人', '活泼']);
+
+    final cleared = await repository.updatePet(
+      created.id,
+      const PetDraft(name: '小栗子', type: 'parrot'),
+    );
+    expect(cleared.species, isNull);
+    expect(cleared.color, isNull);
 
     await repository.deletePet(created.id);
     expect(await repository.getPet(created.id), isNull);

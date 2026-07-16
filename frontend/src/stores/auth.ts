@@ -79,7 +79,7 @@ export const useAuthStore = defineStore('auth', () => {
       localStorage.setItem('access_token', data.access_token)
       return data
     } catch (err: any) {
-      const msg = err.response?.data?.detail || 'Login failed'
+      const msg = err.response?.data?.detail || '登录失败，请稍后重试'
       error.value = msg
       throw new Error(msg)
     } finally {
@@ -99,7 +99,7 @@ export const useAuthStore = defineStore('auth', () => {
       localStorage.setItem('access_token', data.access_token)
       return data
     } catch (err: any) {
-      const msg = err.response?.data?.detail || 'Registration failed'
+      const msg = err.response?.data?.detail || '注册失败，请稍后重试'
       error.value = msg
       throw new Error(msg)
     } finally {

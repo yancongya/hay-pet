@@ -14,6 +14,8 @@ from src.utils.auth import get_current_user
 from src.utils.time import utc_now
 from src.models.sync import SyncChange, SyncCursor
 from src.models.device import Device
+from src.models.pet import Pet
+from src.schemas.pet import PetCreate, PetUpdate
 from src.schemas.user_tag import UserTagCreate, UserTagUpdate
 from src.services.user_tag_service import (
     UserTagError,
@@ -219,6 +221,52 @@ async def sync_push(
                 device_id=change.device_id,
             )
             continue
+
+        if change.entity_type == "pet":
+            payload = dict(change.data or {})
+            payload.pop("id", None)
+            payload.pop("user_id", None)
+            payload.pop("created_at", None)
+            payload.pop("updated_at", None)
+            pet = db.query(Pet).filter(
+                Pet.id == change.entity_id,
+                Pet.user_id == user_id,
+            ).first()
+            try:
+                if change.action == "create":
+                    if pet is None:
+                        validated = PetCreate.model_validate(payload)
+                        pet = Pet(
+                            id=change.entity_id,
+                            user_id=user_id,
+                            **validated.model_dump(),
+                            updated_at=incoming_updated_at,
+                        )
+                        db.add(pet)
+                elif change.action == "update":
+                    if pet is None:
+                        results.append({
+                            "entity_type": change.entity_type,
+                            "entity_id": change.entity_id,
+                            "status": "rejected",
+                            "reason": "pet_not_found",
+                        })
+                        continue
+                    validated = PetUpdate.model_validate(payload)
+                    for key, value in validated.model_dump(exclude_unset=True).items():
+                        setattr(pet, key, value)
+                    pet.updated_at = incoming_updated_at
+                elif pet is not None:
+                    db.delete(pet)
+                db.flush()
+            except ValidationError:
+                results.append({
+                    "entity_type": change.entity_type,
+                    "entity_id": change.entity_id,
+                    "status": "rejected",
+                    "reason": "invalid_pet_payload",
+                })
+                continue
 
         # Legacy entities retain their append-only behavior.
         import json

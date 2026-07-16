@@ -90,6 +90,43 @@ class $PetRowsTable extends PetRows with TableInfo<$PetRowsTable, PetRow> {
   late final GeneratedColumn<String> notes = GeneratedColumn<String>(
       'notes', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _personalityTagsJsonMeta =
+      const VerificationMeta('personalityTagsJson');
+  @override
+  late final GeneratedColumn<String> personalityTagsJson =
+      GeneratedColumn<String>('personality_tags_json', aliasedName, false,
+          type: DriftSqlType.string,
+          requiredDuringInsert: false,
+          defaultValue: const Constant('[]'));
+  static const VerificationMeta _habitTagsJsonMeta =
+      const VerificationMeta('habitTagsJson');
+  @override
+  late final GeneratedColumn<String> habitTagsJson = GeneratedColumn<String>(
+      'habit_tags_json', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('[]'));
+  static const VerificationMeta _neuteredMeta =
+      const VerificationMeta('neutered');
+  @override
+  late final GeneratedColumn<bool> neutered = GeneratedColumn<bool>(
+      'neutered', aliasedName, true,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("neutered" IN (0, 1))'));
+  static const VerificationMeta _allergiesMeta =
+      const VerificationMeta('allergies');
+  @override
+  late final GeneratedColumn<String> allergies = GeneratedColumn<String>(
+      'allergies', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _medicalHistoryMeta =
+      const VerificationMeta('medicalHistory');
+  @override
+  late final GeneratedColumn<String> medicalHistory = GeneratedColumn<String>(
+      'medical_history', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _createdAtMeta =
       const VerificationMeta('createdAt');
   @override
@@ -118,6 +155,11 @@ class $PetRowsTable extends PetRows with TableInfo<$PetRowsTable, PetRow> {
         avatarUrl,
         coverUrl,
         notes,
+        personalityTagsJson,
+        habitTagsJson,
+        neutered,
+        allergies,
+        medicalHistory,
         createdAt,
         updatedAt
       ];
@@ -196,6 +238,32 @@ class $PetRowsTable extends PetRows with TableInfo<$PetRowsTable, PetRow> {
       context.handle(
           _notesMeta, notes.isAcceptableOrUnknown(data['notes']!, _notesMeta));
     }
+    if (data.containsKey('personality_tags_json')) {
+      context.handle(
+          _personalityTagsJsonMeta,
+          personalityTagsJson.isAcceptableOrUnknown(
+              data['personality_tags_json']!, _personalityTagsJsonMeta));
+    }
+    if (data.containsKey('habit_tags_json')) {
+      context.handle(
+          _habitTagsJsonMeta,
+          habitTagsJson.isAcceptableOrUnknown(
+              data['habit_tags_json']!, _habitTagsJsonMeta));
+    }
+    if (data.containsKey('neutered')) {
+      context.handle(_neuteredMeta,
+          neutered.isAcceptableOrUnknown(data['neutered']!, _neuteredMeta));
+    }
+    if (data.containsKey('allergies')) {
+      context.handle(_allergiesMeta,
+          allergies.isAcceptableOrUnknown(data['allergies']!, _allergiesMeta));
+    }
+    if (data.containsKey('medical_history')) {
+      context.handle(
+          _medicalHistoryMeta,
+          medicalHistory.isAcceptableOrUnknown(
+              data['medical_history']!, _medicalHistoryMeta));
+    }
     if (data.containsKey('created_at')) {
       context.handle(_createdAtMeta,
           createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
@@ -245,6 +313,17 @@ class $PetRowsTable extends PetRows with TableInfo<$PetRowsTable, PetRow> {
           .read(DriftSqlType.string, data['${effectivePrefix}cover_url']),
       notes: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}notes']),
+      personalityTagsJson: attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}personality_tags_json'])!,
+      habitTagsJson: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}habit_tags_json'])!,
+      neutered: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}neutered']),
+      allergies: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}allergies']),
+      medicalHistory: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}medical_history']),
       createdAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
       updatedAt: attachedDatabase.typeMapping
@@ -273,6 +352,11 @@ class PetRow extends DataClass implements Insertable<PetRow> {
   final String? avatarUrl;
   final String? coverUrl;
   final String? notes;
+  final String personalityTagsJson;
+  final String habitTagsJson;
+  final bool? neutered;
+  final String? allergies;
+  final String? medicalHistory;
   final DateTime createdAt;
   final DateTime updatedAt;
   const PetRow(
@@ -290,6 +374,11 @@ class PetRow extends DataClass implements Insertable<PetRow> {
       this.avatarUrl,
       this.coverUrl,
       this.notes,
+      required this.personalityTagsJson,
+      required this.habitTagsJson,
+      this.neutered,
+      this.allergies,
+      this.medicalHistory,
       required this.createdAt,
       required this.updatedAt});
   @override
@@ -328,6 +417,17 @@ class PetRow extends DataClass implements Insertable<PetRow> {
     }
     if (!nullToAbsent || notes != null) {
       map['notes'] = Variable<String>(notes);
+    }
+    map['personality_tags_json'] = Variable<String>(personalityTagsJson);
+    map['habit_tags_json'] = Variable<String>(habitTagsJson);
+    if (!nullToAbsent || neutered != null) {
+      map['neutered'] = Variable<bool>(neutered);
+    }
+    if (!nullToAbsent || allergies != null) {
+      map['allergies'] = Variable<String>(allergies);
+    }
+    if (!nullToAbsent || medicalHistory != null) {
+      map['medical_history'] = Variable<String>(medicalHistory);
     }
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
@@ -368,6 +468,17 @@ class PetRow extends DataClass implements Insertable<PetRow> {
           : Value(coverUrl),
       notes:
           notes == null && nullToAbsent ? const Value.absent() : Value(notes),
+      personalityTagsJson: Value(personalityTagsJson),
+      habitTagsJson: Value(habitTagsJson),
+      neutered: neutered == null && nullToAbsent
+          ? const Value.absent()
+          : Value(neutered),
+      allergies: allergies == null && nullToAbsent
+          ? const Value.absent()
+          : Value(allergies),
+      medicalHistory: medicalHistory == null && nullToAbsent
+          ? const Value.absent()
+          : Value(medicalHistory),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
     );
@@ -391,6 +502,12 @@ class PetRow extends DataClass implements Insertable<PetRow> {
       avatarUrl: serializer.fromJson<String?>(json['avatarUrl']),
       coverUrl: serializer.fromJson<String?>(json['coverUrl']),
       notes: serializer.fromJson<String?>(json['notes']),
+      personalityTagsJson:
+          serializer.fromJson<String>(json['personalityTagsJson']),
+      habitTagsJson: serializer.fromJson<String>(json['habitTagsJson']),
+      neutered: serializer.fromJson<bool?>(json['neutered']),
+      allergies: serializer.fromJson<String?>(json['allergies']),
+      medicalHistory: serializer.fromJson<String?>(json['medicalHistory']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
@@ -413,6 +530,11 @@ class PetRow extends DataClass implements Insertable<PetRow> {
       'avatarUrl': serializer.toJson<String?>(avatarUrl),
       'coverUrl': serializer.toJson<String?>(coverUrl),
       'notes': serializer.toJson<String?>(notes),
+      'personalityTagsJson': serializer.toJson<String>(personalityTagsJson),
+      'habitTagsJson': serializer.toJson<String>(habitTagsJson),
+      'neutered': serializer.toJson<bool?>(neutered),
+      'allergies': serializer.toJson<String?>(allergies),
+      'medicalHistory': serializer.toJson<String?>(medicalHistory),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
@@ -433,6 +555,11 @@ class PetRow extends DataClass implements Insertable<PetRow> {
           Value<String?> avatarUrl = const Value.absent(),
           Value<String?> coverUrl = const Value.absent(),
           Value<String?> notes = const Value.absent(),
+          String? personalityTagsJson,
+          String? habitTagsJson,
+          Value<bool?> neutered = const Value.absent(),
+          Value<String?> allergies = const Value.absent(),
+          Value<String?> medicalHistory = const Value.absent(),
           DateTime? createdAt,
           DateTime? updatedAt}) =>
       PetRow(
@@ -451,6 +578,12 @@ class PetRow extends DataClass implements Insertable<PetRow> {
         avatarUrl: avatarUrl.present ? avatarUrl.value : this.avatarUrl,
         coverUrl: coverUrl.present ? coverUrl.value : this.coverUrl,
         notes: notes.present ? notes.value : this.notes,
+        personalityTagsJson: personalityTagsJson ?? this.personalityTagsJson,
+        habitTagsJson: habitTagsJson ?? this.habitTagsJson,
+        neutered: neutered.present ? neutered.value : this.neutered,
+        allergies: allergies.present ? allergies.value : this.allergies,
+        medicalHistory:
+            medicalHistory.present ? medicalHistory.value : this.medicalHistory,
         createdAt: createdAt ?? this.createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
       );
@@ -474,6 +607,17 @@ class PetRow extends DataClass implements Insertable<PetRow> {
       avatarUrl: data.avatarUrl.present ? data.avatarUrl.value : this.avatarUrl,
       coverUrl: data.coverUrl.present ? data.coverUrl.value : this.coverUrl,
       notes: data.notes.present ? data.notes.value : this.notes,
+      personalityTagsJson: data.personalityTagsJson.present
+          ? data.personalityTagsJson.value
+          : this.personalityTagsJson,
+      habitTagsJson: data.habitTagsJson.present
+          ? data.habitTagsJson.value
+          : this.habitTagsJson,
+      neutered: data.neutered.present ? data.neutered.value : this.neutered,
+      allergies: data.allergies.present ? data.allergies.value : this.allergies,
+      medicalHistory: data.medicalHistory.present
+          ? data.medicalHistory.value
+          : this.medicalHistory,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
@@ -496,6 +640,11 @@ class PetRow extends DataClass implements Insertable<PetRow> {
           ..write('avatarUrl: $avatarUrl, ')
           ..write('coverUrl: $coverUrl, ')
           ..write('notes: $notes, ')
+          ..write('personalityTagsJson: $personalityTagsJson, ')
+          ..write('habitTagsJson: $habitTagsJson, ')
+          ..write('neutered: $neutered, ')
+          ..write('allergies: $allergies, ')
+          ..write('medicalHistory: $medicalHistory, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -503,23 +652,29 @@ class PetRow extends DataClass implements Insertable<PetRow> {
   }
 
   @override
-  int get hashCode => Object.hash(
-      id,
-      name,
-      type,
-      species,
-      color,
-      gender,
-      birthDate,
-      contractDate,
-      bandNumber,
-      birthplace,
-      breeder,
-      avatarUrl,
-      coverUrl,
-      notes,
-      createdAt,
-      updatedAt);
+  int get hashCode => Object.hashAll([
+        id,
+        name,
+        type,
+        species,
+        color,
+        gender,
+        birthDate,
+        contractDate,
+        bandNumber,
+        birthplace,
+        breeder,
+        avatarUrl,
+        coverUrl,
+        notes,
+        personalityTagsJson,
+        habitTagsJson,
+        neutered,
+        allergies,
+        medicalHistory,
+        createdAt,
+        updatedAt
+      ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -538,6 +693,11 @@ class PetRow extends DataClass implements Insertable<PetRow> {
           other.avatarUrl == this.avatarUrl &&
           other.coverUrl == this.coverUrl &&
           other.notes == this.notes &&
+          other.personalityTagsJson == this.personalityTagsJson &&
+          other.habitTagsJson == this.habitTagsJson &&
+          other.neutered == this.neutered &&
+          other.allergies == this.allergies &&
+          other.medicalHistory == this.medicalHistory &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt);
 }
@@ -557,6 +717,11 @@ class PetRowsCompanion extends UpdateCompanion<PetRow> {
   final Value<String?> avatarUrl;
   final Value<String?> coverUrl;
   final Value<String?> notes;
+  final Value<String> personalityTagsJson;
+  final Value<String> habitTagsJson;
+  final Value<bool?> neutered;
+  final Value<String?> allergies;
+  final Value<String?> medicalHistory;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<int> rowid;
@@ -575,6 +740,11 @@ class PetRowsCompanion extends UpdateCompanion<PetRow> {
     this.avatarUrl = const Value.absent(),
     this.coverUrl = const Value.absent(),
     this.notes = const Value.absent(),
+    this.personalityTagsJson = const Value.absent(),
+    this.habitTagsJson = const Value.absent(),
+    this.neutered = const Value.absent(),
+    this.allergies = const Value.absent(),
+    this.medicalHistory = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -594,6 +764,11 @@ class PetRowsCompanion extends UpdateCompanion<PetRow> {
     this.avatarUrl = const Value.absent(),
     this.coverUrl = const Value.absent(),
     this.notes = const Value.absent(),
+    this.personalityTagsJson = const Value.absent(),
+    this.habitTagsJson = const Value.absent(),
+    this.neutered = const Value.absent(),
+    this.allergies = const Value.absent(),
+    this.medicalHistory = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
     this.rowid = const Value.absent(),
@@ -616,6 +791,11 @@ class PetRowsCompanion extends UpdateCompanion<PetRow> {
     Expression<String>? avatarUrl,
     Expression<String>? coverUrl,
     Expression<String>? notes,
+    Expression<String>? personalityTagsJson,
+    Expression<String>? habitTagsJson,
+    Expression<bool>? neutered,
+    Expression<String>? allergies,
+    Expression<String>? medicalHistory,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<int>? rowid,
@@ -635,6 +815,12 @@ class PetRowsCompanion extends UpdateCompanion<PetRow> {
       if (avatarUrl != null) 'avatar_url': avatarUrl,
       if (coverUrl != null) 'cover_url': coverUrl,
       if (notes != null) 'notes': notes,
+      if (personalityTagsJson != null)
+        'personality_tags_json': personalityTagsJson,
+      if (habitTagsJson != null) 'habit_tags_json': habitTagsJson,
+      if (neutered != null) 'neutered': neutered,
+      if (allergies != null) 'allergies': allergies,
+      if (medicalHistory != null) 'medical_history': medicalHistory,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (rowid != null) 'rowid': rowid,
@@ -656,6 +842,11 @@ class PetRowsCompanion extends UpdateCompanion<PetRow> {
       Value<String?>? avatarUrl,
       Value<String?>? coverUrl,
       Value<String?>? notes,
+      Value<String>? personalityTagsJson,
+      Value<String>? habitTagsJson,
+      Value<bool?>? neutered,
+      Value<String?>? allergies,
+      Value<String?>? medicalHistory,
       Value<DateTime>? createdAt,
       Value<DateTime>? updatedAt,
       Value<int>? rowid}) {
@@ -674,6 +865,11 @@ class PetRowsCompanion extends UpdateCompanion<PetRow> {
       avatarUrl: avatarUrl ?? this.avatarUrl,
       coverUrl: coverUrl ?? this.coverUrl,
       notes: notes ?? this.notes,
+      personalityTagsJson: personalityTagsJson ?? this.personalityTagsJson,
+      habitTagsJson: habitTagsJson ?? this.habitTagsJson,
+      neutered: neutered ?? this.neutered,
+      allergies: allergies ?? this.allergies,
+      medicalHistory: medicalHistory ?? this.medicalHistory,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       rowid: rowid ?? this.rowid,
@@ -725,6 +921,22 @@ class PetRowsCompanion extends UpdateCompanion<PetRow> {
     if (notes.present) {
       map['notes'] = Variable<String>(notes.value);
     }
+    if (personalityTagsJson.present) {
+      map['personality_tags_json'] =
+          Variable<String>(personalityTagsJson.value);
+    }
+    if (habitTagsJson.present) {
+      map['habit_tags_json'] = Variable<String>(habitTagsJson.value);
+    }
+    if (neutered.present) {
+      map['neutered'] = Variable<bool>(neutered.value);
+    }
+    if (allergies.present) {
+      map['allergies'] = Variable<String>(allergies.value);
+    }
+    if (medicalHistory.present) {
+      map['medical_history'] = Variable<String>(medicalHistory.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -754,6 +966,11 @@ class PetRowsCompanion extends UpdateCompanion<PetRow> {
           ..write('avatarUrl: $avatarUrl, ')
           ..write('coverUrl: $coverUrl, ')
           ..write('notes: $notes, ')
+          ..write('personalityTagsJson: $personalityTagsJson, ')
+          ..write('habitTagsJson: $habitTagsJson, ')
+          ..write('neutered: $neutered, ')
+          ..write('allergies: $allergies, ')
+          ..write('medicalHistory: $medicalHistory, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
@@ -4222,6 +4439,11 @@ typedef $$PetRowsTableCreateCompanionBuilder = PetRowsCompanion Function({
   Value<String?> avatarUrl,
   Value<String?> coverUrl,
   Value<String?> notes,
+  Value<String> personalityTagsJson,
+  Value<String> habitTagsJson,
+  Value<bool?> neutered,
+  Value<String?> allergies,
+  Value<String?> medicalHistory,
   required DateTime createdAt,
   required DateTime updatedAt,
   Value<int> rowid,
@@ -4241,6 +4463,11 @@ typedef $$PetRowsTableUpdateCompanionBuilder = PetRowsCompanion Function({
   Value<String?> avatarUrl,
   Value<String?> coverUrl,
   Value<String?> notes,
+  Value<String> personalityTagsJson,
+  Value<String> habitTagsJson,
+  Value<bool?> neutered,
+  Value<String?> allergies,
+  Value<String?> medicalHistory,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
   Value<int> rowid,
@@ -4296,6 +4523,23 @@ class $$PetRowsTableFilterComposer
 
   ColumnFilters<String> get notes => $composableBuilder(
       column: $table.notes, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get personalityTagsJson => $composableBuilder(
+      column: $table.personalityTagsJson,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get habitTagsJson => $composableBuilder(
+      column: $table.habitTagsJson, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get neutered => $composableBuilder(
+      column: $table.neutered, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get allergies => $composableBuilder(
+      column: $table.allergies, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get medicalHistory => $composableBuilder(
+      column: $table.medicalHistory,
+      builder: (column) => ColumnFilters(column));
 
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnFilters(column));
@@ -4356,6 +4600,24 @@ class $$PetRowsTableOrderingComposer
   ColumnOrderings<String> get notes => $composableBuilder(
       column: $table.notes, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get personalityTagsJson => $composableBuilder(
+      column: $table.personalityTagsJson,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get habitTagsJson => $composableBuilder(
+      column: $table.habitTagsJson,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get neutered => $composableBuilder(
+      column: $table.neutered, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get allergies => $composableBuilder(
+      column: $table.allergies, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get medicalHistory => $composableBuilder(
+      column: $table.medicalHistory,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnOrderings(column));
 
@@ -4414,6 +4676,21 @@ class $$PetRowsTableAnnotationComposer
   GeneratedColumn<String> get notes =>
       $composableBuilder(column: $table.notes, builder: (column) => column);
 
+  GeneratedColumn<String> get personalityTagsJson => $composableBuilder(
+      column: $table.personalityTagsJson, builder: (column) => column);
+
+  GeneratedColumn<String> get habitTagsJson => $composableBuilder(
+      column: $table.habitTagsJson, builder: (column) => column);
+
+  GeneratedColumn<bool> get neutered =>
+      $composableBuilder(column: $table.neutered, builder: (column) => column);
+
+  GeneratedColumn<String> get allergies =>
+      $composableBuilder(column: $table.allergies, builder: (column) => column);
+
+  GeneratedColumn<String> get medicalHistory => $composableBuilder(
+      column: $table.medicalHistory, builder: (column) => column);
+
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
@@ -4458,6 +4735,11 @@ class $$PetRowsTableTableManager extends RootTableManager<
             Value<String?> avatarUrl = const Value.absent(),
             Value<String?> coverUrl = const Value.absent(),
             Value<String?> notes = const Value.absent(),
+            Value<String> personalityTagsJson = const Value.absent(),
+            Value<String> habitTagsJson = const Value.absent(),
+            Value<bool?> neutered = const Value.absent(),
+            Value<String?> allergies = const Value.absent(),
+            Value<String?> medicalHistory = const Value.absent(),
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
             Value<int> rowid = const Value.absent(),
@@ -4477,6 +4759,11 @@ class $$PetRowsTableTableManager extends RootTableManager<
             avatarUrl: avatarUrl,
             coverUrl: coverUrl,
             notes: notes,
+            personalityTagsJson: personalityTagsJson,
+            habitTagsJson: habitTagsJson,
+            neutered: neutered,
+            allergies: allergies,
+            medicalHistory: medicalHistory,
             createdAt: createdAt,
             updatedAt: updatedAt,
             rowid: rowid,
@@ -4496,6 +4783,11 @@ class $$PetRowsTableTableManager extends RootTableManager<
             Value<String?> avatarUrl = const Value.absent(),
             Value<String?> coverUrl = const Value.absent(),
             Value<String?> notes = const Value.absent(),
+            Value<String> personalityTagsJson = const Value.absent(),
+            Value<String> habitTagsJson = const Value.absent(),
+            Value<bool?> neutered = const Value.absent(),
+            Value<String?> allergies = const Value.absent(),
+            Value<String?> medicalHistory = const Value.absent(),
             required DateTime createdAt,
             required DateTime updatedAt,
             Value<int> rowid = const Value.absent(),
@@ -4515,6 +4807,11 @@ class $$PetRowsTableTableManager extends RootTableManager<
             avatarUrl: avatarUrl,
             coverUrl: coverUrl,
             notes: notes,
+            personalityTagsJson: personalityTagsJson,
+            habitTagsJson: habitTagsJson,
+            neutered: neutered,
+            allergies: allergies,
+            medicalHistory: medicalHistory,
             createdAt: createdAt,
             updatedAt: updatedAt,
             rowid: rowid,

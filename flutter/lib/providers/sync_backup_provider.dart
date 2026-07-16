@@ -11,6 +11,7 @@ import '../services/sync_pull_applier.dart';
 import 'user_tag_providers.dart';
 import '../services/sync_realtime_service.dart';
 import '../utils/backup_export_package.dart';
+import '../utils/user_facing_error.dart';
 import 'data_mode_provider.dart';
 import 'session_providers.dart';
 
@@ -283,9 +284,9 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
       backupConfig: backupConfig,
       autoSync: autoSync,
       pendingLocalChanges: pendingLocalChanges,
-      loading: true,
+      loading: false,
+      error: null,
     );
-    await refreshBackups();
   }
 
   Future<void> setServiceMode(SyncServiceMode mode) async {
@@ -449,7 +450,7 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
     } catch (error) {
       state = state.copyWith(
         testingBackup: false,
-        error: error.toString().replaceFirst('Exception: ', ''),
+        error: _syncErrorMessage(error),
       );
       return false;
     }
@@ -481,7 +482,7 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
     } catch (error) {
       state = state.copyWith(
         uploadingBackup: false,
-        error: error.toString().replaceFirst('Exception: ', ''),
+        error: _syncErrorMessage(error),
       );
       return false;
     }
@@ -536,7 +537,7 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
       );
       return true;
     } catch (error) {
-      state = state.copyWith(syncing: false, error: error.toString());
+      state = state.copyWith(syncing: false, error: _syncErrorMessage(error));
       return false;
     }
   }
@@ -581,7 +582,7 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
       );
       return true;
     } catch (error) {
-      state = state.copyWith(pushing: false, error: error.toString());
+      state = state.copyWith(pushing: false, error: _syncErrorMessage(error));
       return false;
     }
   }
@@ -634,7 +635,7 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
     } catch (error) {
       state = state.copyWith(
         loading: false,
-        error: error.toString(),
+        error: _syncErrorMessage(error),
       );
     }
   }
@@ -681,7 +682,7 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
     } catch (error) {
       state = state.copyWith(
         runningBackup: false,
-        error: error.toString(),
+        error: _syncErrorMessage(error),
       );
       return false;
     }
@@ -719,4 +720,8 @@ String _backupModeLabel(BackupServiceMode mode) {
     BackupServiceMode.s3 => 'S3',
     BackupServiceMode.supabase => 'Supabase',
   };
+}
+
+String _syncErrorMessage(Object error) {
+  return userFacingError(error, fallback: '同步操作失败，请稍后重试');
 }
