@@ -7,6 +7,7 @@ from ..models.user import User
 from ..models.pet import Pet
 from ..models.expense import ExpenseRecord
 from ..schemas.expense import ExpenseCreate, ExpenseUpdate, ExpenseResponse
+from ..services.record_sync import commit_record_change, serialize_record
 from ..utils.auth import get_current_user
 
 router = APIRouter(prefix="/api/v1/pets/{pet_id}/expenses", tags=["expenses"])
@@ -30,14 +31,11 @@ def list_expenses(
         .order_by(ExpenseRecord.date.desc())
         .all()
     )
-    for r in records:
-        if r.images:
-            r.images = json.loads(r.images)
-    return records
+    return [serialize_record(record) for record in records]
 
 
 @router.post("", response_model=ExpenseResponse)
-def create_expense(
+async def create_expense(
     pet_id: str,
     data: ExpenseCreate,
     user: User = Depends(get_current_user),
@@ -53,11 +51,7 @@ def create_expense(
         images=json.dumps(data.images) if data.images else None,
     )
     db.add(record)
-    db.commit()
-    db.refresh(record)
-    if record.images:
-        record.images = json.loads(record.images)
-    return record
+    return await commit_record_change(db, record, user.id, "create")
 
 
 @router.get("/{record_id}", response_model=ExpenseResponse)
@@ -75,13 +69,11 @@ def get_expense(
     )
     if not record:
         raise HTTPException(status_code=404, detail="Record not found")
-    if record.images:
-        record.images = json.loads(record.images)
-    return record
+    return serialize_record(record)
 
 
 @router.put("/{record_id}", response_model=ExpenseResponse)
-def update_expense(
+async def update_expense(
     pet_id: str,
     record_id: str,
     data: ExpenseUpdate,
@@ -106,15 +98,11 @@ def update_expense(
     for key, value in update_data.items():
         setattr(record, key, value)
 
-    db.commit()
-    db.refresh(record)
-    if record.images:
-        record.images = json.loads(record.images)
-    return record
+    return await commit_record_change(db, record, user.id, "update")
 
 
 @router.delete("/{record_id}")
-def delete_expense(
+async def delete_expense(
     pet_id: str,
     record_id: str,
     user: User = Depends(get_current_user),
@@ -130,5 +118,5 @@ def delete_expense(
         raise HTTPException(status_code=404, detail="Record not found")
 
     db.delete(record)
-    db.commit()
+    await commit_record_change(db, record, user.id, "delete")
     return {"message": "Record deleted"}

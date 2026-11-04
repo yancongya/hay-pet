@@ -28,6 +28,8 @@ def _iso(dt: datetime) -> str:
 def test_sync_two_device_incremental_pull_and_conflict_contract():
     client = TestClient(app)
     headers = _auth_headers(client, "sync_e2e_user")
+    pet_id = client.post("/api/v1/pets", headers=headers,
+                         json={"name": "Sync pet", "type": "parrot"}).json()["id"]
     base_time = datetime.now(timezone.utc) - timedelta(minutes=10)
 
     push_a = client.post(
@@ -41,9 +43,10 @@ def test_sync_two_device_incremental_pull_and_conflict_contract():
                     "action": "update",
                     "data": {
                         "id": "weight-1",
-                        "pet_id": "pet-1",
+                        "pet_id": pet_id,
                         "weight": 43.0,
                         "unit": "g",
+                        "date": "2026-11-03",
                     },
                     "device_id": "device-a",
                     "updated_at": _iso(base_time),
@@ -74,7 +77,7 @@ def test_sync_two_device_incremental_pull_and_conflict_contract():
                     "action": "update",
                     "data": {
                         "id": "weight-1",
-                        "pet_id": "pet-1",
+                        "pet_id": pet_id,
                         "weight": 44.0,
                         "unit": "g",
                     },
@@ -122,11 +125,17 @@ def test_sync_two_device_incremental_pull_and_conflict_contract():
             "reason": "older_than_existing",
         }
     ]
+    record = client.get(f"/api/v1/pets/{pet_id}/weights/weight-1", headers=headers)
+    assert record.status_code == 200
+    assert record.json()["weight"] == 44.0
+    assert record.json()["date"] == "2026-11-03"
 
 
 def test_sync_photo_settings_and_system_audit_payload_contract():
     client = TestClient(app)
     headers = _auth_headers(client, "sync_payload_user")
+    pet_id = client.post("/api/v1/pets", headers=headers,
+                         json={"name": "Audit pet", "type": "parrot"}).json()["id"]
     now = datetime.now(timezone.utc) - timedelta(minutes=5)
 
     response = client.post(
@@ -140,7 +149,7 @@ def test_sync_photo_settings_and_system_audit_payload_contract():
                     "action": "update",
                     "data": {
                         "id": "photo-1",
-                        "pet_id": "pet-1",
+                        "pet_id": pet_id,
                         "name": "远端照片",
                         "url": "https://example.com/photo.jpg",
                         "type": "image",
@@ -168,10 +177,11 @@ def test_sync_photo_settings_and_system_audit_payload_contract():
                     "action": "update",
                     "data": {
                         "id": "audit-1",
-                        "pet_id": "pet-1",
+                        "pet_id": pet_id,
                         "record_type": "settings_change",
                         "description": "设置更新",
                         "event_category": "system",
+                        "date": "2026-11-03",
                     },
                     "device_id": "device-a",
                     "updated_at": _iso(now + timedelta(seconds=2)),

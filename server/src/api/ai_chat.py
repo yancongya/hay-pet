@@ -19,7 +19,7 @@ from ..models.photo import Photo
 from ..models.user import User
 from ..models.weight import WeightRecord
 from ..services.ai_chat_service import AIChatService, MockAIChatService
-from ..utils.auth import decode_token
+from ..utils.auth import authenticate_token
 
 router = APIRouter(prefix="/api/v1/ai-chat", tags=["ai-chat"])
 
@@ -42,16 +42,12 @@ class ChatResponse(BaseModel):
 
 def _resolve_user(request: Request, db: Session) -> User | None:
     header = request.headers.get("Authorization", "")
-    if not header.startswith("Bearer "):
+    if not header.lower().startswith("bearer "):
         return None
-    token = header.removeprefix("Bearer ").strip()
+    token = header[7:].strip()
     if not token or token == "demo-token" or token.startswith("dev-mock-"):
         return None
-    payload = decode_token(token)
-    user = db.query(User).filter(User.id == payload.get("sub")).first()
-    if not user:
-        raise HTTPException(status_code=401, detail="User not found")
-    return user
+    return authenticate_token(token, db)
 
 
 def _real_account_reply(

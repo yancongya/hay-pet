@@ -1,3 +1,5 @@
+from datetime import datetime, timedelta
+
 from fastapi.testclient import TestClient
 
 from src.main import app
@@ -22,11 +24,15 @@ def _auth_headers(client: TestClient) -> dict[str, str]:
 def test_sync_push_pull_api_v1_contract():
     client = TestClient(app)
     headers = _auth_headers(client)
-    pet_id = client.post(
+    pet_response = client.post(
         "/api/v1/pets",
         headers=headers,
         json={"name": "Before", "type": "parrot"},
-    ).json()["id"]
+    )
+    assert pet_response.status_code == 200
+    pet = pet_response.json()
+    pet_id = pet["id"]
+    updated_at = datetime.fromisoformat(pet["updated_at"]) + timedelta(milliseconds=1)
 
     push_response = client.post(
         "/api/v1/sync/push",
@@ -39,7 +45,7 @@ def test_sync_push_pull_api_v1_contract():
                     "action": "update",
                     "data": {"name": "Kiwi"},
                     "device_id": "web-test",
-                    "updated_at": "2026-01-01T00:00:00Z",
+                    "updated_at": updated_at.isoformat(),
                 }
             ]
         },
@@ -59,7 +65,13 @@ def test_sync_push_pull_api_v1_contract():
     assert len(body["changes"]) == 1
     assert body["changes"][0]["entity_type"] == "pet"
     assert body["changes"][0]["entity_id"] == pet_id
-    assert body["changes"][0]["data"] == {"name": "Kiwi"}
+    persisted = client.get(f"/api/v1/pets/{pet_id}", headers=headers)
+    assert persisted.status_code == 200
+    snapshot = persisted.json()
+    assert snapshot["name"] == "Kiwi"
+    assert snapshot["type"] == pet["type"]
+    assert snapshot["user_id"] == pet["user_id"]
+    assert body["changes"][0]["data"] == snapshot
 
 
 def test_legacy_sync_prefix_still_works():

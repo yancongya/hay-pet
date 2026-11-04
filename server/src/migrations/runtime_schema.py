@@ -4,6 +4,9 @@ from sqlalchemy import inspect, text
 
 
 SQLITE_OPTIONAL_COLUMNS: dict[str, list[tuple[str, str]]] = {
+    "users": [
+        ("session_version", "INTEGER NOT NULL DEFAULT 0"),
+    ],
     "photos": [
         ("mime_type", "VARCHAR(100)"),
         ("size_bytes", "INTEGER"),

@@ -3,9 +3,8 @@ POST /sync/push - 同步推送
 对齐 BeeCount: LWW 冲突解决
 """
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
-from sqlalchemy import func
 from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 from pydantic import BaseModel, ValidationError
@@ -23,6 +22,8 @@ from src.services.user_tag_service import (
     delete_user_tag,
     update_user_tag,
 )
+from src.services.sync_changes import append_sync_change
+from src.services.record_sync import RECORD_INPUTS, RecordSyncError, project_record_change
 from ...websocket_manager import ws_manager
 
 router = APIRouter()
@@ -52,6 +53,15 @@ class SyncPushRequest(BaseModel):
     changes: List[SyncChangeInput]
 
 
+def _begin_savepoint(db: Session):
+    # SQLite legacy transaction control does not BEGIN for SAVEPOINT.
+    connection = db.connection()
+    if (connection.dialect.name == "sqlite"
+            and not connection.connection.driver_connection.in_transaction):
+        connection.exec_driver_sql("BEGIN")
+    return db.begin_nested()
+
+
 @router.post("/push")
 async def sync_push(
     request: SyncPushRequest,
@@ -62,6 +72,7 @@ async def sync_push(
     user_id = current_user.id
     now = utc_now()
     results = []
+    notifications = []
     
     for change in request.changes:
         if change.entity_type not in ALLOWED_ENTITY_TYPES:
@@ -132,9 +143,41 @@ async def sync_push(
                 })
                 continue
         
+        if change.entity_type in RECORD_INPUTS:
+            savepoint = _begin_savepoint(db)
+            try:
+                record_notifications = project_record_change(
+                    db, user_id=user_id, entity_type=change.entity_type,
+                    entity_id=change.entity_id, action=change.action, data=change.data,
+                    updated_at=incoming_updated_at, device_id=change.device_id,
+                )
+                savepoint.commit()
+            except (ValidationError, RecordSyncError) as error:
+                savepoint.rollback()
+                results.append({
+                    "entity_type": change.entity_type,
+                    "entity_id": change.entity_id,
+                    "status": error.status if isinstance(error, RecordSyncError) else "rejected",
+                    "reason": error.detail if isinstance(error, RecordSyncError) else "invalid_record_payload",
+                })
+                continue
+            except Exception:
+                savepoint.rollback()
+                raise
+            results.append({
+                "entity_type": change.entity_type,
+                "entity_id": change.entity_id,
+                "status": "accepted",
+            })
+            notifications.extend(record_notifications)
+            continue
+
         if change.entity_type == "user_tag":
+            from src.models.user_tag import UserTag
+            from src.services.user_tag_service import serialize_user_tag
+
             payload = dict(change.data or {})
-            if payload.get("user_id") not in (None, user_id):
+            if payload.get("user_id") not in (None, "", user_id):
                 results.append({
                     "entity_type": change.entity_type,
                     "entity_id": change.entity_id,
@@ -156,27 +199,77 @@ async def sync_push(
             payload.pop("created_at", None)
             payload.pop("updated_at", None)
             payload.pop("deleted_at", None)
-            savepoint = db.begin_nested()
+            tag = db.get(UserTag, change.entity_id)
+            if tag is not None and tag.user_id != user_id:
+                results.append({
+                    "entity_type": change.entity_type,
+                    "entity_id": change.entity_id,
+                    "status": "rejected",
+                    "reason": "Tag not found",
+                })
+                continue
+            if tag is not None and incoming_updated_at <= tag.updated_at:
+                results.append({
+                    "entity_type": change.entity_type,
+                    "entity_id": change.entity_id,
+                    "status": "skipped" if incoming_updated_at == tag.updated_at else "rejected",
+                    "reason": "idempotent" if incoming_updated_at == tag.updated_at else "older_than_existing",
+                })
+                continue
+            if change.action != "delete" and (
+                (tag is not None and tag.deleted_at is not None)
+                or (existing is not None and existing.action == "delete")
+            ):
+                results.append({
+                    "entity_type": change.entity_type,
+                    "entity_id": change.entity_id,
+                    "status": "rejected",
+                    "reason": "Deleted tag ids cannot be reused",
+                })
+                continue
+            savepoint = _begin_savepoint(db)
+            applied_action = change.action
             try:
-                if change.action == "create":
+                if change.action == "create" and tag is None:
                     validated = UserTagCreate.model_validate(
                         {"id": change.entity_id, **payload}
                     )
+                    values = validated.model_dump(exclude={"id"})
+                    version = UserTagUpdate.model_validate(payload).version
+                    if version is not None:
+                        values["version"] = version
                     create_user_tag(
                         db,
                         user_id,
-                        validated.model_dump(exclude={"id"}),
+                        values,
                         entity_id=change.entity_id,
                         updated_at=incoming_updated_at,
                         device_id=change.device_id,
                     )
-                elif change.action == "update":
+                elif change.action in {"create", "update"}:
+                    # An unacknowledged offline create keeps its action after edits.
                     validated = UserTagUpdate.model_validate(payload)
+                    values = validated.model_dump(exclude_unset=True)
+                    if tag is not None:
+                        UserTagCreate.model_validate({**serialize_user_tag(tag), **values})
                     update_user_tag(
                         db,
                         user_id,
                         change.entity_id,
-                        validated.model_dump(exclude_unset=True),
+                        values,
+                        updated_at=incoming_updated_at,
+                        device_id=change.device_id,
+                    )
+                    applied_action = "update"
+                elif tag is None:
+                    # A coalesced create/delete still needs an anti-resurrection marker.
+                    append_sync_change(
+                        db,
+                        user_id=user_id,
+                        entity_type="user_tag",
+                        entity_id=change.entity_id,
+                        action="delete",
+                        data=None,
                         updated_at=incoming_updated_at,
                         device_id=change.device_id,
                     )
@@ -213,37 +306,75 @@ async def sync_push(
                 "entity_id": change.entity_id,
                 "status": "accepted",
             })
-            await ws_manager.broadcast_sync_change(
+            notifications.append(dict(
                 user_id=user_id,
                 entity_type=change.entity_type,
                 entity_id=change.entity_id,
-                action=change.action,
+                action=applied_action,
                 device_id=change.device_id,
-            )
+            ))
             continue
 
         if change.entity_type == "pet":
+            from src.schemas.pet import PetResponse
+
             payload = dict(change.data or {})
+            if payload.get("user_id") not in (None, user_id):
+                results.append({
+                    "entity_type": change.entity_type,
+                    "entity_id": change.entity_id,
+                    "status": "rejected",
+                    "reason": "account_mismatch",
+                })
+                continue
+            if payload.get("id") not in (None, change.entity_id):
+                results.append({
+                    "entity_type": change.entity_type,
+                    "entity_id": change.entity_id,
+                    "status": "rejected",
+                    "reason": "entity_id_mismatch",
+                })
+                continue
             payload.pop("id", None)
             payload.pop("user_id", None)
             payload.pop("created_at", None)
             payload.pop("updated_at", None)
-            pet = db.query(Pet).filter(
-                Pet.id == change.entity_id,
-                Pet.user_id == user_id,
-            ).first()
+            pet = db.get(Pet, change.entity_id)
+            if pet is not None and pet.user_id != user_id:
+                results.append({
+                    "entity_type": change.entity_type,
+                    "entity_id": change.entity_id,
+                    "status": "rejected",
+                    "reason": "pet_not_found",
+                })
+                continue
+            if pet is not None and pet.updated_at is not None and incoming_updated_at <= pet.updated_at:
+                results.append({
+                    "entity_type": change.entity_type,
+                    "entity_id": change.entity_id,
+                    "status": "skipped" if incoming_updated_at == pet.updated_at else "rejected",
+                    "reason": "idempotent" if incoming_updated_at == pet.updated_at else "older_than_existing",
+                })
+                continue
+            if change.action != "delete" and existing is not None and existing.action == "delete":
+                results.append({
+                    "entity_type": change.entity_type,
+                    "entity_id": change.entity_id,
+                    "status": "rejected",
+                    "reason": "pet_deleted",
+                })
+                continue
             try:
-                if change.action == "create":
-                    if pet is None:
-                        validated = PetCreate.model_validate(payload)
-                        pet = Pet(
-                            id=change.entity_id,
-                            user_id=user_id,
-                            **validated.model_dump(),
-                            updated_at=incoming_updated_at,
-                        )
-                        db.add(pet)
-                elif change.action == "update":
+                if change.action == "create" and pet is None:
+                    validated = PetCreate.model_validate(payload)
+                    pet = Pet(
+                        id=change.entity_id,
+                        user_id=user_id,
+                        **validated.model_dump(),
+                        updated_at=incoming_updated_at,
+                    )
+                    db.add(pet)
+                elif change.action in {"create", "update"}:
                     if pet is None:
                         results.append({
                             "entity_type": change.entity_type,
@@ -253,7 +384,12 @@ async def sync_push(
                         })
                         continue
                     validated = PetUpdate.model_validate(payload)
-                    for key, value in validated.model_dump(exclude_unset=True).items():
+                    values = validated.model_dump(exclude_unset=True)
+                    PetCreate.model_validate({
+                        **{field: getattr(pet, field) for field in PetCreate.model_fields},
+                        **values,
+                    })
+                    for key, value in values.items():
                         setattr(pet, key, value)
                     pet.updated_at = incoming_updated_at
                 elif pet is not None:
@@ -267,21 +403,42 @@ async def sync_push(
                     "reason": "invalid_pet_payload",
                 })
                 continue
+            append_sync_change(
+                db,
+                user_id=user_id,
+                entity_type="pet",
+                entity_id=change.entity_id,
+                action=change.action,
+                data=None if change.action == "delete" else PetResponse.model_validate(pet).model_dump(mode="json"),
+                updated_at=incoming_updated_at,
+                device_id=change.device_id,
+            )
+            db.flush()
+            results.append({
+                "entity_type": change.entity_type,
+                "entity_id": change.entity_id,
+                "status": "accepted",
+            })
+            notifications.append(dict(
+                user_id=user_id,
+                entity_type=change.entity_type,
+                entity_id=change.entity_id,
+                action=change.action,
+                device_id=change.device_id,
+            ))
+            continue
 
         # Legacy entities retain their append-only behavior.
-        import json
-        next_change_id = (db.query(func.max(SyncChange.change_id)).scalar() or 0) + 1
-        sync_change = SyncChange(
-            change_id=next_change_id,
+        append_sync_change(
+            db,
             user_id=user_id,
             entity_type=change.entity_type,
             entity_id=change.entity_id,
             action=change.action,
-            data=json.dumps(change.data) if change.data else None,
+            data=change.data if change.data else None,
             device_id=change.device_id,
             updated_at=incoming_updated_at,
         )
-        db.add(sync_change)
         db.flush()
         
         results.append({
@@ -290,21 +447,23 @@ async def sync_push(
             "status": "accepted",
         })
         
-        # WebSocket 广播
-        await ws_manager.broadcast_sync_change(
+        notifications.append(dict(
             user_id=user_id,
             entity_type=change.entity_type,
             entity_id=change.entity_id,
             action=change.action,
             device_id=change.device_id,
-        )
+        ))
     
     # 更新游标
-    cursor = db.query(SyncCursor).filter(SyncCursor.user_id == user_id).first()
-    if not cursor:
-        cursor = SyncCursor(user_id=user_id, last_change_id=0)
-        db.add(cursor)
+    if any(result["status"] == "accepted" for result in results):
+        cursor = db.query(SyncCursor).filter(SyncCursor.user_id == user_id).first()
+        if not cursor:
+            cursor = SyncCursor(user_id=user_id, last_change_id=0)
+            db.add(cursor)
     
     db.commit()
+    for notification in notifications:
+        await ws_manager.broadcast_sync_change(**notification)
     
     return {"results": results}

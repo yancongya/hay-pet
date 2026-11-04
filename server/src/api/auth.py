@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy.orm import Session
 from ..database import get_db
 from ..models.user import User
@@ -11,13 +11,16 @@ from ..schemas.user import (
     PasswordChange,
     MemberCreate,
     MemberUpdate,
+    MemberPasswordReset,
 )
 from ..utils.auth import (
     hash_password,
     verify_password,
     create_access_token,
     get_current_user,
+    revoke_user_sessions,
 )
+from ..websocket_manager import ws_manager
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
@@ -45,7 +48,7 @@ def register(data: UserCreate, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(user)
 
-    token = create_access_token(user.id)
+    token = create_access_token(user.id, user.session_version)
     return AuthTokenResponse(
         access_token=token,
         token_type="bearer",
@@ -67,7 +70,7 @@ def login(data: UserLogin, db: Session = Depends(get_db)):
     if not user.is_enabled:
         raise HTTPException(status_code=403, detail="账号已被禁用")
 
-    token = create_access_token(user.id)
+    token = create_access_token(user.id, user.session_version)
     return AuthTokenResponse(
         access_token=token,
         token_type="bearer",
@@ -83,19 +86,43 @@ def get_me(user: User = Depends(get_current_user)):
 @router.post("/change-password")
 def change_password(
     data: PasswordChange,
+    background_tasks: BackgroundTasks,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    if data.old_password and not verify_password(
+    if not verify_password(
         data.old_password, user.hashed_password
     ):
         raise HTTPException(status_code=400, detail="当前密码不正确")
     user.hashed_password = hash_password(data.new_password)
+    revoke_user_sessions(db, user.id)
     db.commit()
+    background_tasks.add_task(ws_manager.disconnect_user, user.id)
     return {"message": "密码已修改"}
 
 
 # ── Member management (admin only) ──────────────────────────────────────────
+
+
+@router.post("/members/{member_id}/password")
+def reset_member_password(
+    member_id: str,
+    data: MemberPasswordReset,
+    background_tasks: BackgroundTasks,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _ensure_admin(user)
+    member = db.query(User).filter(User.id == member_id).first()
+    if not member:
+        raise HTTPException(status_code=404, detail="成员不存在")
+    if member.id == user.id:
+        raise HTTPException(status_code=400, detail="修改自己的密码需要验证当前密码")
+    member.hashed_password = hash_password(data.new_password)
+    revoke_user_sessions(db, member.id)
+    db.commit()
+    background_tasks.add_task(ws_manager.disconnect_user, member.id)
+    return {"message": "成员密码已重置"}
 
 
 @router.get("/members", response_model=list[UserResponse])
@@ -135,6 +162,7 @@ def create_member(
 def update_member(
     member_id: str,
     data: MemberUpdate,
+    background_tasks: BackgroundTasks,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -149,6 +177,9 @@ def update_member(
         member.is_admin = data.is_admin
     if data.is_enabled is not None:
         member.is_enabled = data.is_enabled
+        if not data.is_enabled:
+            revoke_user_sessions(db, member.id)
+            background_tasks.add_task(ws_manager.disconnect_user, member.id)
     db.commit()
     db.refresh(member)
     return member
@@ -157,6 +188,7 @@ def update_member(
 @router.delete("/members/{member_id}")
 def delete_member(
     member_id: str,
+    background_tasks: BackgroundTasks,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -167,6 +199,8 @@ def delete_member(
     if member.id == user.id:
         raise HTTPException(status_code=400, detail="不能删除自己")
 
+    revoke_user_sessions(db, member.id)
     db.delete(member)
     db.commit()
+    background_tasks.add_task(ws_manager.disconnect_user, member_id)
     return {"message": "成员已删除"}

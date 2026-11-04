@@ -7,6 +7,7 @@ from ..models.user import User
 from ..models.pet import Pet
 from ..models.event import EventRecord
 from ..schemas.event import EventCreate, EventUpdate, EventResponse
+from ..services.record_sync import commit_record_change, serialize_record
 from ..utils.auth import get_current_user
 
 router = APIRouter(prefix="/api/v1/pets/{pet_id}/events", tags=["events"])
@@ -32,17 +33,11 @@ def list_events(
         .order_by(EventRecord.date.desc())
         .all()
     )
-    for r in records:
-        if r.images:
-            r.images = json.loads(r.images)
-        if r.metadata_json:
-            r.metadata_json = json.loads(r.metadata_json)
-        r.tag_ids = json.loads(r.tag_ids) if r.tag_ids else []
-    return records
+    return [serialize_record(record) for record in records]
 
 
 @router.post("", response_model=EventResponse)
-def create_event(
+async def create_event(
     pet_id: str,
     data: EventCreate,
     user: User = Depends(get_current_user),
@@ -63,16 +58,15 @@ def create_event(
         recurrence_interval=data.recurrence_interval,
         reminder_time=data.reminder_time,
         next_due_date=data.next_due_date,
+        total_checkins=data.total_checkins or 0,
+        missed_count=data.missed_count or 0,
+        streak=data.streak or 0,
+        last_checkin_date=data.last_checkin_date,
+        parent_task_id=data.parent_task_id,
+        checkin_date=data.checkin_date,
     )
     db.add(record)
-    db.commit()
-    db.refresh(record)
-    if record.images:
-        record.images = json.loads(record.images)
-    if record.metadata_json:
-        record.metadata_json = json.loads(record.metadata_json)
-    record.tag_ids = json.loads(record.tag_ids) if record.tag_ids else []
-    return record
+    return await commit_record_change(db, record, user.id, "create")
 
 
 @router.get("/{record_id}", response_model=EventResponse)
@@ -90,16 +84,11 @@ def get_event(
     )
     if not record:
         raise HTTPException(status_code=404, detail="Record not found")
-    if record.images:
-        record.images = json.loads(record.images)
-    if record.metadata_json:
-        record.metadata_json = json.loads(record.metadata_json)
-    record.tag_ids = json.loads(record.tag_ids) if record.tag_ids else []
-    return record
+    return serialize_record(record)
 
 
 @router.put("/{record_id}", response_model=EventResponse)
-def update_event(
+async def update_event(
     pet_id: str,
     record_id: str,
     data: EventUpdate,
@@ -116,6 +105,11 @@ def update_event(
         raise HTTPException(status_code=404, detail="Record not found")
 
     update_data = data.model_dump(exclude_unset=True)
+    # Older Flutter drafts send null for counters they do not edit. Zero is an
+    # explicit reset, whereas null must not erase already persisted statistics.
+    for field in ("total_checkins", "missed_count", "streak"):
+        if update_data.get(field) is None:
+            update_data.pop(field, None)
     if "images" in update_data:
         update_data["images"] = (
             json.dumps(update_data["images"]) if update_data["images"] else None
@@ -133,18 +127,11 @@ def update_event(
     for key, value in update_data.items():
         setattr(record, key, value)
 
-    db.commit()
-    db.refresh(record)
-    if record.images:
-        record.images = json.loads(record.images)
-    if record.metadata_json:
-        record.metadata_json = json.loads(record.metadata_json)
-    record.tag_ids = json.loads(record.tag_ids) if record.tag_ids else []
-    return record
+    return await commit_record_change(db, record, user.id, "update")
 
 
 @router.delete("/{record_id}")
-def delete_event(
+async def delete_event(
     pet_id: str,
     record_id: str,
     user: User = Depends(get_current_user),
@@ -160,5 +147,5 @@ def delete_event(
         raise HTTPException(status_code=404, detail="Record not found")
 
     db.delete(record)
-    db.commit()
+    await commit_record_change(db, record, user.id, "delete")
     return {"message": "Record deleted"}

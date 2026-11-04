@@ -4,9 +4,8 @@ WebSocket 连接管理器
 """
 
 import json
-from typing import Dict, Set, Optional
-from fastapi import WebSocket
-from datetime import datetime
+from typing import Callable, Dict, Set, Optional
+from fastapi import HTTPException, WebSocket
 from .utils.time import utc_now
 
 
@@ -16,20 +15,31 @@ class WSConnectionManager:
     def __init__(self):
         # user_id -> set of WebSocket connections
         self._connections: Dict[str, Set[WebSocket]] = {}
+        self._validators: dict[WebSocket, Callable[[], str]] = {}
     
-    async def connect(self, user_id: str, websocket: WebSocket):
+    async def connect(self, user_id: str, websocket: WebSocket, validate: Callable[[], str]):
         """接受 WebSocket 连接"""
         await websocket.accept()
         if user_id not in self._connections:
             self._connections[user_id] = set()
         self._connections[user_id].add(websocket)
+        self._validators[websocket] = validate
     
     def disconnect(self, user_id: str, websocket: WebSocket):
         """断开 WebSocket 连接"""
+        self._validators.pop(websocket, None)
         if user_id in self._connections:
             self._connections[user_id].discard(websocket)
             if not self._connections[user_id]:
                 del self._connections[user_id]
+
+    async def disconnect_user(self, user_id: str):
+        for websocket in tuple(self._connections.get(user_id, ())):
+            self.disconnect(user_id, websocket)
+            try:
+                await websocket.close(code=4001, reason="登录状态已失效，请重新登录")
+            except Exception:
+                pass
     
     async def send_to_user(self, user_id: str, message: dict):
         """发送消息给指定用户的所有连接"""
@@ -37,20 +47,21 @@ class WSConnectionManager:
             return
         
         message_str = json.dumps(message)
-        disconnected = set()
-        
-        for websocket in self._connections[user_id]:
+        for websocket in tuple(self._connections.get(user_id, ())):
             try:
+                validate = self._validators.get(websocket)
+                if validate is None:
+                    continue
+                validate()
                 await websocket.send_text(message_str)
+            except HTTPException:
+                self.disconnect(user_id, websocket)
+                try:
+                    await websocket.close(code=4001, reason="登录状态已失效，请重新登录")
+                except Exception:
+                    pass
             except Exception:
-                disconnected.add(websocket)
-        
-        # 清理断开的连接
-        for ws in disconnected:
-            self._connections[user_id].discard(ws)
-        
-        if not self._connections[user_id]:
-            del self._connections[user_id]
+                self.disconnect(user_id, websocket)
     
     async def broadcast_sync_change(
         self,

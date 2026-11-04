@@ -7,6 +7,7 @@ from ..models.user import User
 from ..models.pet import Pet
 from ..models.weight import WeightRecord
 from ..schemas.weight import WeightCreate, WeightUpdate, WeightResponse
+from ..services.record_sync import commit_record_change, serialize_record
 from ..utils.auth import get_current_user
 
 router = APIRouter(prefix="/api/v1/pets/{pet_id}/weights", tags=["weights"])
@@ -27,17 +28,18 @@ def list_weights(
     records = (
         db.query(WeightRecord)
         .filter(WeightRecord.pet_id == pet_id)
-        .order_by(WeightRecord.date.desc())
+        .order_by(
+            WeightRecord.date.desc(),
+            WeightRecord.created_at.desc(),
+            WeightRecord.id.desc(),
+        )
         .all()
     )
-    for r in records:
-        if r.images:
-            r.images = json.loads(r.images)
-    return records
+    return [serialize_record(record) for record in records]
 
 
 @router.post("", response_model=WeightResponse)
-def create_weight(
+async def create_weight(
     pet_id: str,
     data: WeightCreate,
     user: User = Depends(get_current_user),
@@ -53,11 +55,7 @@ def create_weight(
         images=json.dumps(data.images) if data.images else None,
     )
     db.add(record)
-    db.commit()
-    db.refresh(record)
-    if record.images:
-        record.images = json.loads(record.images)
-    return record
+    return await commit_record_change(db, record, user.id, "create")
 
 
 @router.get("/{record_id}", response_model=WeightResponse)
@@ -75,13 +73,11 @@ def get_weight(
     )
     if not record:
         raise HTTPException(status_code=404, detail="Record not found")
-    if record.images:
-        record.images = json.loads(record.images)
-    return record
+    return serialize_record(record)
 
 
 @router.put("/{record_id}", response_model=WeightResponse)
-def update_weight(
+async def update_weight(
     pet_id: str,
     record_id: str,
     data: WeightUpdate,
@@ -106,15 +102,11 @@ def update_weight(
     for key, value in update_data.items():
         setattr(record, key, value)
 
-    db.commit()
-    db.refresh(record)
-    if record.images:
-        record.images = json.loads(record.images)
-    return record
+    return await commit_record_change(db, record, user.id, "update")
 
 
 @router.delete("/{record_id}")
-def delete_weight(
+async def delete_weight(
     pet_id: str,
     record_id: str,
     user: User = Depends(get_current_user),
@@ -130,5 +122,5 @@ def delete_weight(
         raise HTTPException(status_code=404, detail="Record not found")
 
     db.delete(record)
-    db.commit()
+    await commit_record_change(db, record, user.id, "delete")
     return {"message": "Record deleted"}

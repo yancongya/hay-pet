@@ -1,13 +1,16 @@
-.PHONY: dev setup migrate test
+.PHONY: setup dev test
 
-dev:
-	python server.py
+PYTHON ?= python3
+VENV ?= .venv
+BIN := $(VENV)/bin
 
 setup:
-	pip install -r requirements.txt
+	$(PYTHON) -m venv $(VENV)
+	$(BIN)/python -m pip install --upgrade pip
+	$(BIN)/python -m pip install -r requirements.txt
 
-migrate:
-	alembic upgrade head
+dev:
+	$(BIN)/python -m uvicorn src.main:app --reload --host 0.0.0.0 --port 8080
 
 test:
-	pytest tests/ -v
+	$(BIN)/python -m pytest tests -q

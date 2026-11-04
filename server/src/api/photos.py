@@ -2,8 +2,9 @@ from pathlib import Path
 import uuid
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from pydantic import BaseModel, Field
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
-from typing import List
+from typing import List, Literal
 import json
 from ..config import settings
 from ..database import get_db
@@ -12,6 +13,17 @@ from ..models.pet import Pet
 from ..models.photo import Photo
 from ..schemas.photo import PhotoCreate, PhotoUpdate, PhotoResponse
 from ..utils.auth import get_current_user
+from ..utils.time import utc_now
+from ..websocket_manager import ws_manager
+from ..services.photo_index import (
+    append_photo_change,
+    attachment_urls,
+    media_type,
+    reconcile_record_photos,
+    record_for_projection,
+    serialize_photo,
+    visible_photos,
+)
 from ..services.media_pipeline import (
     MEDIA_LIMITS,
     enforce_media_limit,
@@ -102,32 +114,30 @@ def verify_pet_owner(pet_id: str, user: User, db: Session) -> Pet:
 @router.get("", response_model=List[PhotoResponse])
 def list_photos(
     pet_id: str,
+    media_type: Literal["visual", "image", "video", "audio"] | None = None,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     verify_pet_owner(pet_id, user, db)
-    records = (
-        db.query(Photo)
-        .filter(Photo.pet_id == pet_id)
-        .order_by(Photo.created_at.desc())
-        .all()
-    )
-    for r in records:
-        if r.tags:
-            r.tags = json.loads(r.tags)
-        if r.metadata_json:
-            r.metadata_json = json.loads(r.metadata_json)
-    return records
+    return visible_photos(db, pet_id, media_type)
 
 
 @router.post("", response_model=PhotoResponse)
-def create_photo(
+async def create_photo(
     pet_id: str,
     data: PhotoCreate,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     verify_pet_owner(pet_id, user, db)
+    if data.source == "record":
+        origin = record_for_projection(db, pet_id, data.record_type, data.record_id)
+        if data.url.strip() not in attachment_urls(origin) or media_type(data.url) not in {"image", "video"}:
+            raise HTTPException(status_code=400, detail="Media is not a current visual record attachment")
+        photos = reconcile_record_photos(db, origin)
+        record = next(photo for photo in photos if photo.url.strip() == data.url.strip())
+        db.commit()
+        return serialize_photo(record)
     record = Photo(
         pet_id=pet_id,
         name=data.name,
@@ -147,13 +157,15 @@ def create_photo(
         taken_at=data.taken_at,
     )
     db.add(record)
+    db.flush()
+    append_photo_change(db, record, user.id, "create")
     db.commit()
     db.refresh(record)
-    if record.tags:
-        record.tags = json.loads(record.tags)
-    if record.metadata_json:
-        record.metadata_json = json.loads(record.metadata_json)
-    return record
+    await ws_manager.broadcast_sync_change(
+        user_id=user.id, entity_type="photo", entity_id=record.id,
+        action="create", device_id=None,
+    )
+    return serialize_photo(record)
 
 
 @router.get("/{photo_id}", response_model=PhotoResponse)
@@ -169,15 +181,11 @@ def get_photo(
     )
     if not record:
         raise HTTPException(status_code=404, detail="Photo not found")
-    if record.tags:
-        record.tags = json.loads(record.tags)
-    if record.metadata_json:
-        record.metadata_json = json.loads(record.metadata_json)
-    return record
+    return serialize_photo(record)
 
 
 @router.put("/{photo_id}", response_model=PhotoResponse)
-def update_photo(
+async def update_photo(
     pet_id: str,
     photo_id: str,
     data: PhotoUpdate,
@@ -190,6 +198,10 @@ def update_photo(
     )
     if not record:
         raise HTTPException(status_code=404, detail="Photo not found")
+    if record.source == "record":
+        origin = record_for_projection(db, pet_id, record.record_type, record.record_id)
+        if record.url.strip() not in attachment_urls(origin):
+            raise HTTPException(status_code=409, detail="Record attachment was removed")
 
     update_data = data.model_dump(exclude_unset=True)
     if "tags" in update_data:
@@ -197,6 +209,10 @@ def update_photo(
             json.dumps(update_data["tags"]) if update_data["tags"] else None
         )
     if "metadata" in update_data:
+        if record.source == "record":
+            update_data["metadata"] = {
+                **(update_data["metadata"] or {}), "record_attachment_active": True,
+            }
         update_data["metadata_json"] = (
             json.dumps(update_data["metadata"]) if update_data["metadata"] else None
         )
@@ -205,17 +221,20 @@ def update_photo(
     for key, value in update_data.items():
         setattr(record, key, value)
 
+    record.updated_at = utc_now()
+    db.flush()
+    append_photo_change(db, record, user.id, "update")
     db.commit()
     db.refresh(record)
-    if record.tags:
-        record.tags = json.loads(record.tags)
-    if record.metadata_json:
-        record.metadata_json = json.loads(record.metadata_json)
-    return record
+    await ws_manager.broadcast_sync_change(
+        user_id=user.id, entity_type="photo", entity_id=record.id,
+        action="update", device_id=None,
+    )
+    return serialize_photo(record)
 
 
 @router.delete("/{photo_id}")
-def delete_photo(
+async def delete_photo(
     pet_id: str,
     photo_id: str,
     user: User = Depends(get_current_user),
@@ -227,6 +246,8 @@ def delete_photo(
     )
     if not record:
         raise HTTPException(status_code=404, detail="Photo not found")
+    if record.source == "record":
+        raise HTTPException(status_code=409, detail="Remove attachments from their record")
 
     owned_prefixes = (f"{user.id}/", f"accounts/{user.id}/")
     keys = [record.storage_key]
@@ -236,11 +257,22 @@ def delete_photo(
             keys.append(metadata.get("thumbnail_storage_key"))
         except (TypeError, json.JSONDecodeError):
             pass
-    for key in keys:
-        if key and str(key).startswith(owned_prefixes):
-            (Path(settings.DATA_DIR) / "uploads" / str(key)).unlink(missing_ok=True)
+    references = [Photo.url == record.url]
+    if record.storage_key:
+        references.append(Photo.storage_key == record.storage_key)
+    shared = db.query(Photo.id).filter(Photo.id != record.id, or_(*references)).first()
+    record.updated_at = utc_now()
+    append_photo_change(db, record, user.id, "delete")
     db.delete(record)
     db.commit()
+    if not shared:
+        for key in keys:
+            if key and str(key).startswith(owned_prefixes) and ".." not in Path(key).parts:
+                (Path(settings.DATA_DIR) / "uploads" / str(key)).unlink(missing_ok=True)
+    await ws_manager.broadcast_sync_change(
+        user_id=user.id, entity_type="photo", entity_id=photo_id,
+        action="delete", device_id=None,
+    )
     return {"message": "Photo deleted"}
 
 

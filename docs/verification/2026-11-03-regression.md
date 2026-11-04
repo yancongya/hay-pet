@@ -966,3 +966,58 @@ The same chats completed their source reviews on retry. Reported issues include
 profile blob URLs, weight-unit and tag-array contract mismatches, stale report
 snapshots and hard-coded annual values. These are repair candidates requiring
 mainline reproduction, not completed implementation or UI acceptance.
+
+### Baseline Rerun Results
+
+Before opening the P2/P3 implementation write sets:
+
+- `bash scripts/run-flutter-test.sh --no-pub --concurrency=1 --reporter expanded`:
+  **1550 passed, 3 environment-gated skips**, exit 0. Log:
+  `/tmp/haypet-flutter-full-final-20261105.log`.
+- `flutter analyze --no-pub`: initially reported five style infos (two missing
+  flow-control braces and three super parameters). After those behavior-neutral
+  edits and scoped formatting, it reported **No issues found**, exit 0. Log:
+  `/tmp/haypet-flutter-analyze-final-20261105.log`.
+- Backend focused sync/pet-tag/startup-isolation rerun: **61 passed**. The four
+  startup timeouts were rerun unchanged, not given longer limits or weaker checks.
+- `.venv/bin/python -m pytest tests -q`: **352 passed**, exit 0. Log:
+  `/tmp/haypet-server-full-final-20261105.log`. Existing dependency deprecation
+  warnings remain (1985); they are not runtime test failures.
+- The venv does not include pip; the existing `uv pip check --python .venv/bin/python`
+  verified all 54 installed packages compatible without installing anything.
+
+Governance commit `9d7fa7f` contains only documentation, focused Skills,
+ignore rules and indexed historical plans. The exact staged snapshot was checked
+for **296 relative links in 42 current/index documents**, with zero missing
+targets; preserved historical bodies are deliberately excluded from link repair.
+Two initial missing targets were identified as an untracked local image prompt
+and pending cloud-account implementation, and documented with their actual status.
+Product code was not included in that commit or described as a verified release.
+
+P2 now owns only the Web avatar/cover component, profile wiring and their tests.
+P3 owns the report data/entry files and their tests, with the exclusive Flutter
+SDK test slot. Their later edits invalidate any inference that the baseline
+full-suite result alone accepts their new behavior. The coordinator retains
+backend, shared contracts, scripts, PLAN, staging and commits.
+
+### Backend Batch Acceptance
+
+After the 352-test full backend run, the unchanged backend passed a fresh
+`server/.venv/bin/python scripts/smoke-mcp-session.py --port 18285 --output-dir output/playwright/account-scope-20261105/mcp`
+run. The real SDK 1.6.0/SSE helper created five disposable authenticated accounts,
+then verified password change, administrator password reset, account disable and
+PAT revocation. All four cases returned actual HTTP denial for revoked traffic,
+tool-time denial for the already-bound identity, and kept the control account
+usable. The JSON evidence was inspected, not inferred from the exit code.
+
+Evidence: `output/playwright/account-scope-20261105/mcp/mcp-session.json`.
+Cleanup reported its owned backend, temporary files and port released; a separate
+`lsof` check found no listener on 18285. No developer account or persistent
+database was changed. This is local backend/real-account protocol acceptance,
+not Web/Flutter UI, physical-device, external backup or public-ingress proof.
+
+The backend commit batch contains record/photo transactional projections,
+canonical timestamps/pull snapshots, pet/tag coalesced offline lifecycles,
+session revocation across HTTP/WebSocket/MCP, isolated pytest startup and their
+regression tests, plus the standalone MCP acceptance helper. Flutter and Web
+working changes are intentionally not folded into this backend commit.

@@ -16,6 +16,12 @@ class EventCreate(BaseModel):
     recurrence_interval: int = 1
     reminder_time: Optional[str] = None
     next_due_date: Optional[str] = None
+    total_checkins: Optional[int] = Field(default=None, ge=0)
+    missed_count: Optional[int] = Field(default=None, ge=0)
+    streak: Optional[int] = Field(default=None, ge=0)
+    last_checkin_date: Optional[str] = None
+    parent_task_id: Optional[str] = None
+    checkin_date: Optional[str] = None
 
 
 class EventUpdate(BaseModel):
@@ -31,6 +37,21 @@ class EventUpdate(BaseModel):
     recurrence_interval: Optional[int] = None
     reminder_time: Optional[str] = None
     next_due_date: Optional[str] = None
+    total_checkins: Optional[int] = Field(default=None, ge=0)
+    missed_count: Optional[int] = Field(default=None, ge=0)
+    streak: Optional[int] = Field(default=None, ge=0)
+    last_checkin_date: Optional[str] = None
+    parent_task_id: Optional[str] = None
+    checkin_date: Optional[str] = None
+
+
+class EventSyncPayload(EventCreate):
+    """Full offline state, including client-maintained check-in counters."""
+
+    recurrence_interval: int = Field(default=1, ge=1)
+    total_checkins: int = Field(default=0, ge=0)
+    missed_count: int = Field(default=0, ge=0)
+    streak: int = Field(default=0, ge=0)
 
 
 class EventResponse(BaseModel):
@@ -55,5 +76,6 @@ class EventResponse(BaseModel):
     checkin_date: Optional[str]
     next_due_date: Optional[str]
     created_at: datetime
+    updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)

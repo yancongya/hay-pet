@@ -1,5 +1,9 @@
 from collections.abc import Generator
+from contextlib import redirect_stdout
 import importlib.util
+import io
+from pathlib import Path
+import secrets
 import sys
 import types
 
@@ -59,12 +63,47 @@ def _install_mcp_test_stub() -> None:
 if importlib.util.find_spec("mcp") is None:
     _install_mcp_test_stub()
 
-from src.database import Base, get_db
-from src.main import app
+
+@pytest.hookimpl(trylast=True)
+def pytest_configure(config: pytest.Config) -> None:
+    if any(name == "src" or name.startswith("src.") for name in sys.modules):
+        raise pytest.UsageError(
+            "src was imported before test startup isolation; run pytest in a fresh process"
+        )
+
+    # Fixtures run too late: collection imports main and bootstraps the instance.
+    # pytest has configured its temp factory, also for late conftest discovery.
+    startup_dir = config._tmp_path_factory.mktemp("haypet-startup")
+    environment = pytest.MonkeyPatch()
+    config.add_cleanup(environment.undo)
+    for name, value in {
+        "APP_ENV": "test",
+        "DATA_DIR": str(startup_dir),
+        "DATABASE_URL": f"sqlite:///{startup_dir / 'startup.db'}",
+        "WEB_STATIC_DIR": str(startup_dir / "static"),
+        "JWT_SECRET": secrets.token_hex(32),
+        "BOOTSTRAP_ADMIN_EMAIL": "pytest-bootstrap@haypet.invalid",
+        "BOOTSTRAP_ADMIN_PASSWORD": secrets.token_urlsafe(24),
+    }.items():
+        environment.setenv(name, value)
+
+    with pytest.MonkeyPatch.context() as imports:
+        imports.syspath_prepend(str(Path(__file__).resolve().parents[1]))
+        # Settings reads .env relative to cwd; never read the developer's copy.
+        imports.chdir(startup_dir)
+        # bootstrap_admin prints its password even when supplied via the environment.
+        with redirect_stdout(io.StringIO()):
+            from src.database import engine
+
+            config.add_cleanup(engine.dispose)
+            import src.main  # noqa: F401
 
 
 @pytest.fixture(autouse=True)
 def isolated_test_db(tmp_path) -> Generator[None, None, None]:
+    from src.database import Base, get_db
+    from src.main import app
+
     db_path = tmp_path / "haypet_test.db"
     test_engine = create_engine(
         f"sqlite:///{db_path}",

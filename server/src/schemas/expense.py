@@ -26,7 +26,8 @@ class ExpenseResponse(BaseModel):
     category: str
     date: str
     notes: Optional[str]
-    images: Optional[str]
+    images: Optional[List[str]]
     created_at: datetime
+    updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)

@@ -18,7 +18,11 @@ def _headers(client: TestClient, username: str) -> dict[str, str]:
         "/api/v1/auth/login",
         json={"username": username, "password": "test123456"},
     )
-    return {"Authorization": f"Bearer {login.json()['access_token']}"}
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+    response = client.post("/api/v1/pets", headers=headers,
+                           json={"name": "Sync pet", "type": "parrot"})
+    assert response.status_code == 200
+    return headers
 
 
 def _change(
@@ -33,13 +37,19 @@ def _change(
         "entity_type": "event",
         "entity_id": entity_id,
         "action": action,
-        "data": None if action == "delete" else {"value": value},
+        "data": None if action == "delete" else {
+            "record_type": "care", "description": value, "date": "2026-11-03",
+        },
         "device_id": device_id,
         "updated_at": updated_at.astimezone(timezone.utc).isoformat(),
     }
 
 
 def _push(client: TestClient, headers: dict[str, str], *changes: dict):
+    pet_id = client.get("/api/v1/pets", headers=headers).json()[0]["id"]
+    for change in changes:
+        if change["data"] is not None:
+            change["data"]["pet_id"] = pet_id
     return client.post(
         "/api/v1/sync/push", headers=headers, json={"changes": list(changes)}
     )
@@ -65,7 +75,7 @@ def test_lww_rejects_stale_update_and_pull_keeps_winner():
         "status": "rejected",
         "reason": "older_than_existing",
     }
-    assert [c["data"]["value"] for c in client.get(
+    assert [c["data"]["description"] for c in client.get(
         "/api/v1/sync/pull?cursor=0", headers=headers
     ).json()["changes"]] == ["winner"]
 
@@ -114,13 +124,15 @@ def test_pull_and_lww_state_are_isolated_per_account():
         _change("shared-id", now - timedelta(seconds=5), value="account-b"),
     )
 
-    assert second_push.json()["results"][0]["status"] == "accepted"
+    assert second_push.json()["results"][0]["status"] == "rejected"
+    assert client.get("/api/v1/sync/pull?cursor=0", headers=second).json()["changes"] == []
+    assert _push(client, second, _change("own-id", now, value="account-b")).json()["results"][0]["status"] == "accepted"
     assert client.get("/api/v1/sync/pull?cursor=0", headers=first).json()["changes"][0][
         "data"
-    ]["value"] == "account-a"
+    ]["description"] == "account-a"
     assert client.get("/api/v1/sync/pull?cursor=0", headers=second).json()["changes"][0][
         "data"
-    ]["value"] == "account-b"
+    ]["description"] == "account-b"
 
 
 def test_revoked_device_cannot_heartbeat_or_push():

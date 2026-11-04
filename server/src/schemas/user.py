@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from datetime import datetime
 
 
@@ -38,7 +38,11 @@ class AuthTokenResponse(BaseModel):
 
 class PasswordChange(BaseModel):
     old_password: str
-    new_password: str
+    new_password: str = Field(min_length=6)
+
+
+class MemberPasswordReset(BaseModel):
+    new_password: str = Field(min_length=6)
 
 
 class MemberCreate(BaseModel):
