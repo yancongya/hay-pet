@@ -12,6 +12,7 @@ See [governance](../docs/repository-governance.md) for ownership and evidence ru
 | `run-flutter-test.sh` | Flutter test runner; rejects native-asset false success | macOS/Linux | Fixtures or explicit test-account env | Test coverage only |
 | `test-sync-edge-cases.sh` | Sync service focused regression | macOS/Linux | Isolated tests | Sync contracts |
 | `check-native-config.py` | Native plugin/permission declarations | Python 3 platforms | None | Static only |
+| `audit-record-history.py` | Backend historical record classification; [contract](../docs/record-history-audit.md) | Python + server dependencies | Explicit user IDs in an authorized standalone SQLite copy; read-only | Bounded classification, not restoration or UI acceptance |
 | `test-native.sh <device-id>` | Flutter integration test | Android on macOS/Linux; iOS on macOS only | Current integration fixture | Only executed native interactions |
 | `flutter-dev.ps1 -RealData` | Windows live preview and optional checks | Windows / Flutter SDK | Real; `-Demo` explicit | Manual preview, not automated acceptance |
 
@@ -67,6 +68,7 @@ FastAPI. macOS/Linux Flutter live preview is documented in
 | `setup-reference.ps1` | Same reference setup for PowerShell | PowerShell + Git | Git checkout | Reference setup only |
 | `tests/test_flutter_test_runner.py` | Runner exit/error behavior | Python 3 + Bash | Fake executable | Script regression |
 | `tests/test_repository_governance.py` | Catalog, doc links, archive/requirement traceability, Docker entry and smoke ownership | Python 3 | Repository files | Static governance regression |
+| `tests/test_record_history_audit_cli.py` | Standalone audit import/output/immutability boundaries | Python + server dependencies | Disposable legacy SQLite copies | Offline CLI regression only |
 
 ## Compatibility and Legacy
 
