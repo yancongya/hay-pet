@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:intl/intl.dart';
 
 import '../../api/client.dart';
 import '../../models/event_record.dart';
@@ -915,6 +916,12 @@ class _EventTile extends ConsumerWidget {
         .map((id) => tags[id]?.name ?? id)
         .where((name) => name.isNotEmpty)
         .join(' · ');
+    final parsedDate = DateTime.tryParse(item.date);
+    final displayDate = parsedDate == null
+        ? item.date
+        : DateFormat.yMd(Localizations.localeOf(context).toString())
+            .add_Hm()
+            .format(parsedDate.toLocal());
     return ListTile(
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
@@ -922,7 +929,8 @@ class _EventTile extends ConsumerWidget {
       ),
       leading: const Icon(Icons.history),
       title: Text(item.description),
-      subtitle: Text(tagNames.isEmpty ? item.date : '${item.date}\n$tagNames'),
+      subtitle:
+          Text(tagNames.isEmpty ? displayDate : '$displayDate\n$tagNames'),
     );
   }
 }

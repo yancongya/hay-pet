@@ -50,16 +50,23 @@ class PetNotifier extends StateNotifier<PetState> {
   }
 
   final PetRepository _repository;
+  int _loadRevision = 0;
 
   Future<void> loadPets() async {
+    if (!mounted) return;
+    final revision = ++_loadRevision;
     state = state.copyWith(loading: true);
     try {
       final pets = await _repository.listPets();
+      if (!mounted || revision != _loadRevision) return;
       state = PetState(
         pets: pets,
-        activePetId: state.activePetId ?? pets.firstOrNull?.id,
+        activePetId: pets.any((pet) => pet.id == state.activePetId)
+            ? state.activePetId
+            : pets.firstOrNull?.id,
       );
     } catch (error) {
+      if (!mounted || revision != _loadRevision) return;
       state = state.copyWith(
         loading: false,
         error: userFacingError(error, fallback: '宠物档案加载失败，请稍后重试'),
@@ -72,30 +79,45 @@ class PetNotifier extends StateNotifier<PetState> {
   }
 
   Future<void> addPet(PetDraft draft) async {
+    _checkMounted();
     final pet = await _repository.createPet(draft);
+    if (!mounted) return;
+    _loadRevision++;
     state = state.copyWith(
       pets: [...state.pets, pet],
       activePetId: state.activePetId ?? pet.id,
+      loading: false,
     );
   }
 
   Future<void> updatePet(String id, PetDraft draft) async {
+    _checkMounted();
     final updated = await _repository.updatePet(id, draft);
+    if (!mounted) return;
+    _loadRevision++;
     state = state.copyWith(
       pets: [
         for (final pet in state.pets) pet.id == id ? updated : pet,
       ],
+      loading: false,
     );
   }
 
   Future<void> deletePet(String id) async {
+    _checkMounted();
     await _repository.deletePet(id);
+    if (!mounted) return;
+    _loadRevision++;
     final pets = state.pets.where((pet) => pet.id != id).toList();
     state = PetState(
       pets: pets,
       activePetId:
           state.activePetId == id ? pets.firstOrNull?.id : state.activePetId,
     );
+  }
+
+  void _checkMounted() {
+    if (!mounted) throw StateError('登录账号已变更，请重试');
   }
 }
 

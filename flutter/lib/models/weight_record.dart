@@ -1,3 +1,7 @@
+import '../utils/api_timestamp.dart';
+
+const _unset = Object();
+
 class WeightRecord {
   final String id;
   final String petId;
@@ -28,6 +32,7 @@ class WeightRecord {
     String? unit,
     String? date,
     String? notes,
+    bool clearNotes = false,
     List<String>? images,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -38,7 +43,7 @@ class WeightRecord {
       weight: weight ?? this.weight,
       unit: unit ?? this.unit,
       date: date ?? this.date,
-      notes: notes ?? this.notes,
+      notes: clearNotes ? null : (notes ?? this.notes),
       images: images ?? this.images,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -46,7 +51,7 @@ class WeightRecord {
   }
 
   factory WeightRecord.fromJson(Map<String, dynamic> json) {
-    final createdAt = DateTime.parse(json['created_at'] as String);
+    final createdAt = parseApiTimestamp(json['created_at'] as String);
     final updatedAtText = json['updated_at'] as String?;
     final rawImages = json['images'];
     return WeightRecord(
@@ -61,7 +66,7 @@ class WeightRecord {
           : const [],
       createdAt: createdAt,
       updatedAt:
-          updatedAtText == null ? createdAt : DateTime.parse(updatedAtText),
+          updatedAtText == null ? createdAt : parseApiTimestamp(updatedAtText),
     );
   }
 }
@@ -71,22 +76,24 @@ class WeightDraft {
   final String unit;
   final String date;
   final String? notes;
+  final bool hasNotes;
   final List<String> images;
 
   const WeightDraft({
     required this.weight,
     this.unit = 'g',
     required this.date,
-    this.notes,
+    Object? notes = _unset,
     this.images = const [],
-  });
+  })  : notes = identical(notes, _unset) ? null : notes as String?,
+        hasNotes = !identical(notes, _unset);
 
   Map<String, dynamic> toApiJson() {
     return {
       'weight': weight,
       'unit': unit,
       'date': date,
-      'notes': notes,
+      if (hasNotes) 'notes': notes,
       'images': images,
     };
   }

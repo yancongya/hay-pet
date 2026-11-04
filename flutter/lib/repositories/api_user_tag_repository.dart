@@ -9,8 +9,12 @@ class ApiUserTagRepository implements UserTagRepository {
   @override
   Future<List<UserTag>> listTags(
       {UserTagScope? scope, bool includeDeleted = false}) async {
-    final query = scope == null ? '' : '?scope=${scope.apiValue}';
-    final response = await _client.get('/tags$query') as List<dynamic>;
+    final query = <String, String>{
+      if (scope != null) 'scope': scope.apiValue,
+      if (includeDeleted) 'include_deleted': 'true',
+    };
+    final path = Uri(path: '/tags', queryParameters: query.isEmpty ? null : query);
+    final response = await _client.get(path.toString()) as List<dynamic>;
     return response
         .whereType<Map<String, dynamic>>()
         .map(UserTag.fromJson)

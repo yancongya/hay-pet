@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 
 import '../models/pet_config.dart';
+import '../models/user_tag.dart';
 import '../repositories/default_pet_config.dart';
 import 'pet_utils.dart';
 
 class TaxonomyResolver {
-  const TaxonomyResolver(this.config);
+  const TaxonomyResolver(this.config, {this.userTags = const []});
 
   final PetConfig config;
+  final List<UserTag> userTags;
 
   List<TaxonomyItemConfig> items(String group) {
     final configured = config.taxonomyItems(group);
@@ -43,13 +45,38 @@ class TaxonomyResolver {
   String photoTagLabel(String? idOrLabel) {
     final value = idOrLabel?.trim();
     if (value == null || value.isEmpty) return '';
-    return _photoTagItem(value)?.label ?? value;
+    return _photoUserTag(value)?.name ?? _photoTagItem(value)?.label ?? value;
   }
 
   String photoTagId(String? idOrLabel) {
     final value = idOrLabel?.trim();
     if (value == null || value.isEmpty) return '';
-    return _photoTagItem(value)?.id ?? value;
+    return _photoUserTag(value)?.id ?? _photoTagItem(value)?.id ?? value;
+  }
+
+  bool isFixedPhotoTag(String value) =>
+      _photoUserTag(value) == null && (_photoTagItem(value)?.fixed ?? false);
+
+  Color photoTagColor(String value, {Color fallback = Colors.grey}) =>
+      parseTaxonomyColor(
+        _photoUserTag(value)?.color ?? _photoTagItem(value)?.color,
+        fallback: fallback,
+      );
+
+  UserTag? _photoUserTag(String value) {
+    final normalized = value.trim().toLowerCase();
+    final tags = userTags
+        .where((tag) => tag.scope == UserTagScope.photo && !tag.isDeleted);
+    for (final tag in tags) {
+      if (tag.id == value) return tag;
+    }
+    for (final tag in tags) {
+      if (tag.name.trim().toLowerCase() == normalized ||
+          tag.normalizedName == normalized) {
+        return tag;
+      }
+    }
+    return null;
   }
 
   List<TaxonomyItemConfig> get fixedPhotoTags {

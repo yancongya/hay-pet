@@ -63,6 +63,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get retry => 'Retry';
 
   @override
+  String get videoPlay => 'Play video';
+
+  @override
+  String get videoPause => 'Pause video';
+
+  @override
+  String get videoReplay => 'Replay video';
+
+  @override
+  String get videoMute => 'Mute';
+
+  @override
+  String get videoUnmute => 'Unmute';
+
+  @override
+  String get videoSeek => 'Video progress';
+
+  @override
+  String get videoLoadError =>
+      'Unable to play video. Check your connection or file format and retry.';
+
+  @override
   String get empty => 'No data';
 
   @override

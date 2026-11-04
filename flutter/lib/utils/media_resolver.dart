@@ -7,7 +7,7 @@ String? resolveMediaUrl(String? value) {
   if (url == null || url.isEmpty) return null;
   if (url.startsWith('/uploads/')) {
     final api = Uri.parse(hayPetApiBaseUrl);
-    return api.replace(path: url, query: null, fragment: null).toString();
+    return api.resolve(url).toString();
   }
   return url;
 }
@@ -27,4 +27,14 @@ bool shouldLoadAsNetworkImage(String value) {
   if (value.startsWith('data:')) return true;
   if (value.startsWith('http://') || value.startsWith('https://')) return true;
   return kIsWeb && value.startsWith('/');
+}
+
+bool isVideoMedia(String url, {String? type, String? mimeType}) {
+  if (type == 'video' || mimeType?.startsWith('video/') == true) return true;
+  if (type == 'image' || mimeType?.startsWith('image/') == true) return false;
+  final value = url.trim().toLowerCase();
+  if (value.startsWith('data:')) return value.startsWith('data:video/');
+  final path = Uri.tryParse(value)?.path ?? value;
+  return const ['mp4', 'm4v', 'webm', 'ogg', 'ogv', 'mov', 'avi', 'mkv']
+      .contains(path.split('.').last);
 }

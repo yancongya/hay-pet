@@ -109,7 +109,10 @@ class WeightNotifier extends StateNotifier<WeightState> {
     state = state.copyWith(loading: true);
     try {
       final records = await _repository.listWeights(petId);
-      state = state.copyWith(records: records, loading: false);
+      state = state.copyWith(
+        records: [...records]..sort(_sortDesc),
+        loading: false,
+      );
     } catch (error) {
       state = state.copyWith(
         loading: false,
@@ -155,7 +158,13 @@ class WeightNotifier extends StateNotifier<WeightState> {
   }
 }
 
-int _sortDesc(WeightRecord a, WeightRecord b) => b.date.compareTo(a.date);
+int _sortDesc(WeightRecord a, WeightRecord b) {
+  final dateOrder = b.date.compareTo(a.date);
+  if (dateOrder != 0) return dateOrder;
+  final createdAtOrder = b.createdAt.compareTo(a.createdAt);
+  if (createdAtOrder != 0) return createdAtOrder;
+  return b.id.compareTo(a.id);
+}
 
 final StateNotifierProvider<WeightNotifier, WeightState> weightStateProvider =
     StateNotifierProvider<WeightNotifier, WeightState>((ref) {

@@ -26,12 +26,15 @@ dependencies:
   # 本地存储
   shared_preferences: ^2.2.0
   drift: ^2.29.0
+  # 3.3.4 fixes repeated native-asset downloads; keep the patch upgrade scoped.
+  sqlite3: '>=3.3.4 <3.4.0'
   sqlite3_flutter_libs: ^0.5.40
   path: ^1.9.1
   path_provider: ^2.1.5
   archive: ^3.6.1
   file_picker: ^8.1.7
   just_audio: ^0.9.42
+  video_player: ^2.11.1
   
   # 图表
   fl_chart: ^0.65.0
@@ -57,11 +60,16 @@ dependencies:
   android_alarm_manager_plus: ^5.1.0
   local_auth: ^2.3.0
   flutter_svg: ^2.3.0
+  vector_graphics: ^1.2.2
+  vector_graphics_compiler: ^1.2.3
   web: ^1.1.1
 
 dev_dependencies:
+  integration_test:
+    sdk: flutter
   flutter_test:
     sdk: flutter
+  video_player_platform_interface: ^6.6.0
   
   # JSON 序列化代码生成
   json_serializable: ^6.7.0

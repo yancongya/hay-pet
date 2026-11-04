@@ -504,7 +504,6 @@ class _DefaultAvatarTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final assetPath = resolveDefaultAsset(asset);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(HayPetRadius.md),
@@ -525,25 +524,7 @@ class _DefaultAvatarTile extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              ClipOval(
-                child: SizedBox(
-                  width: 54,
-                  height: 54,
-                  child: assetPath == null
-                      ? Icon(
-                          Icons.pets,
-                          color: HayPetText.secondary(context),
-                        )
-                      : Image.asset(
-                          assetPath,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => Icon(
-                            Icons.pets,
-                            color: HayPetText.secondary(context),
-                          ),
-                        ),
-                ),
-              ),
+              PetAvatar.image(imageUrl: asset, size: 54),
               const SizedBox(height: 8),
               Text(
                 name,

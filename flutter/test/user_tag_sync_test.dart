@@ -9,11 +9,33 @@ import 'package:haypet_mobile/repositories/drift_user_tag_repository.dart';
 import 'package:haypet_mobile/repositories/in_memory_user_tag_repository.dart';
 import 'package:haypet_mobile/services/sync_change_builder.dart';
 import 'package:haypet_mobile/services/sync_pull_applier.dart';
+import 'package:haypet_mobile/api/client.dart';
+import 'package:haypet_mobile/repositories/api_user_tag_repository.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  for (final scope in [null, UserTagScope.event]) {
+    test('tag REST requests deleted rows for sync with scope $scope', () async {
+      final repository = ApiUserTagRepository(ApiClient(
+        tokenProvider: () async => 'account-token',
+        httpClient: MockClient((request) async {
+          expect(request.url.queryParameters['include_deleted'], 'true');
+          expect(request.url.queryParameters['scope'], scope?.apiValue);
+          return http.Response('[]', 200);
+        }),
+      ));
+      expect(await repository.listTags(scope: scope, includeDeleted: true),
+          isEmpty);
+    });
+  }
   late AppDatabase database;
 
-  setUp(() => database = AppDatabase.memory());
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    database = AppDatabase.memory();
+  });
   tearDown(() => database.close());
 
   test('current schema stores user tags and event tag ids', () async {
@@ -63,7 +85,7 @@ void main() {
     final change = {
       'entity_type': 'user_tag',
       'entity_id': tag.id,
-      'action': 'upsert',
+      'action': 'update',
       'data': tag.toJson(),
     };
     final applier = SyncPullApplier(database: database);

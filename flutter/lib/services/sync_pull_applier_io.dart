@@ -12,32 +12,105 @@ import '../repositories/drift_pet_repository.dart';
 import '../repositories/drift_photo_repository.dart';
 import '../repositories/drift_weight_repository.dart';
 import '../repositories/drift_user_tag_repository.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../repositories/record_sync_coordinator.dart';
+import '../utils/api_timestamp.dart';
+import 'account_settings_store.dart';
+
+import 'sync_change_builder.dart';
+import 'sync_change_store.dart';
 
 class SyncPullApplier {
-  const SyncPullApplier({AppDatabase? database}) : _database = database;
+  const SyncPullApplier({
+    AppDatabase? database,
+    SyncChangeStore changeStore = const SyncChangeStore(),
+    AccountSettingsStore? settingsStore,
+    bool Function()? isCurrentSession,
+  })  : _database = database,
+        _changeStore = changeStore,
+        _settingsStore = settingsStore,
+        _isCurrentSession = isCurrentSession;
 
   final AppDatabase? _database;
+  final SyncChangeStore _changeStore;
+  final AccountSettingsStore? _settingsStore;
+  final bool Function()? _isCurrentSession;
 
   Future<SyncApplySummary> applyChanges(List<dynamic> changes) async {
-    final database = _database ?? AppDatabase.open();
-    try {
-      var applied = 0;
-      var skipped = 0;
-      for (final raw in changes.whereType<Map<String, dynamic>>()) {
-        final didApply = await _applyChange(database, raw);
-        if (didApply) {
+    final database = _database;
+    if (database == null) {
+      throw StateError('Sync pull requires an account-scoped database');
+    }
+    var applied = 0;
+    var skipped = 0;
+    for (final raw in changes.whereType<Map<String, dynamic>>()) {
+      if (raw['entity_type'] == 'settings') {
+        // Preferences are not part of a Drift transaction. Count only their
+        // own guarded persistence result; record transactions remain separate.
+        if (await _applySettingsChange(raw)) {
           applied += 1;
         } else {
           skipped += 1;
         }
+        continue;
       }
-      return SyncApplySummary(applied: applied, skipped: skipped);
-    } finally {
-      if (_database == null) {
-        await database.close();
+      final didApply = await guardRecordCache(database, () async {
+        if (_isCurrentSession?.call() == false) return false;
+        if (const {'pet', 'weight', 'expense', 'event', 'photo', 'user_tag'}
+            .contains(raw['entity_type'])) {
+          final pending = await _changeStore.listPending();
+          if (pending.any((item) =>
+              item.entityType == raw['entity_type'] &&
+              item.entityId == raw['entity_id'])) {
+            return false;
+          }
+          // Keep the owning pet visible until its pending child writes resolve.
+          if (raw['entity_type'] == 'pet' &&
+              raw['action'] == 'delete' &&
+              pending.any((item) =>
+                  const {'weight', 'expense', 'event', 'photo'}
+                      .contains(item.entityType) &&
+                  item.data?['pet_id'] == raw['entity_id'])) {
+            return false;
+          }
+        }
+        // A protected pending record is deferred. The sync provider keeps
+        // this page's cursor, so it is retried after the local queue resolves.
+        if (_isCurrentSession?.call() == false) return false;
+        final type = raw['entity_type']?.toString();
+        final id = raw['entity_id']?.toString();
+        final isRecord = const {'weight', 'expense', 'event'}.contains(type);
+        Map<String, dynamic>? stored;
+        DateTime? version;
+        final applied = await database.transaction(() async {
+          final applied = await _applyChange(database, raw);
+          if (applied && isRecord) {
+            stored = await _existingRecordData(database, type!, id!);
+            final stamp = raw['updated_at'] ??
+                (raw['data'] is Map ? raw['data']['updated_at'] : null);
+            version = stamp is String ? parseApiTimestamp(stamp) : null;
+          }
+          if (_isCurrentSession?.call() == false) {
+            throw StateError('登录账号已变更，请重试');
+          }
+          return applied;
+        });
+        // Only committed rows may become the reference for later REST reads.
+        if (applied && isRecord) {
+          rememberPulledRecord(database,
+              entityType: type!,
+              entityId: id!,
+              stored: stored,
+              version: version);
+        }
+        return applied;
+      });
+      if (didApply) {
+        applied += 1;
+      } else {
+        skipped += 1;
       }
     }
+    return SyncApplySummary(applied: applied, skipped: skipped);
   }
 
   Future<bool> _applyChange(
@@ -48,7 +121,15 @@ class SyncPullApplier {
     final entityId = change['entity_id']?.toString();
     final action = change['action']?.toString();
     final data = change['data'];
-    if (entityType == null || entityId == null || action == null) {
+    if (entityType == null ||
+        entityId == null ||
+        entityId.isEmpty ||
+        !const {'create', 'update', 'delete'}.contains(action)) {
+      return false;
+    }
+    if (data is Map<String, dynamic> &&
+        data.containsKey('id') &&
+        data['id'] != entityId) {
       return false;
     }
     if (action == 'delete') {
@@ -65,21 +146,36 @@ class SyncPullApplier {
     }
     if (data is! Map<String, dynamic>) return false;
     try {
+      var recordData = data;
+      if (const {'weight', 'expense', 'event'}.contains(entityType)) {
+        if (data.containsKey('id') && data['id'] != entityId) return false;
+        final existing =
+            await _existingRecordData(database, entityType, entityId);
+        // Omitted fields survive partial pulls; explicit null/empty values replace
+        // them. Metadata is a whole field, not a recursively merged document.
+        recordData = {
+          ...?existing,
+          ...data,
+          'id': entityId,
+          if (!data.containsKey('updated_at') && change['updated_at'] != null)
+            'updated_at': change['updated_at'],
+        };
+      }
       switch (entityType) {
         case 'pet':
           await DriftPetRepository(database).upsertPet(Pet.fromJson(data));
           return true;
         case 'weight':
           await DriftWeightRepository(database)
-              .upsertWeight(WeightRecord.fromJson(data));
+              .upsertWeight(WeightRecord.fromJson(recordData));
           return true;
         case 'expense':
           await DriftExpenseRepository(database)
-              .upsertExpense(ExpenseRecord.fromJson(data));
+              .upsertExpense(ExpenseRecord.fromJson(recordData));
           return true;
         case 'event':
           await DriftEventRepository(database)
-              .upsertEvent(EventRecord.fromJson(data));
+              .upsertEvent(EventRecord.fromJson(recordData));
           return true;
         case 'photo':
           await DriftPhotoRepository(database)
@@ -89,14 +185,51 @@ class SyncPullApplier {
           await DriftUserTagRepository(database)
               .upsertTag(UserTag.fromJson(data));
           return true;
-        case 'settings':
-          await _applySettings(data);
-          return true;
       }
     } catch (_) {
       return false;
     }
     return false;
+  }
+
+  Future<Map<String, dynamic>?> _existingRecordData(
+    AppDatabase database,
+    String entityType,
+    String entityId,
+  ) async {
+    switch (entityType) {
+      case 'weight':
+        final row = await (database.select(database.weightRows)
+              ..where((row) => row.id.equals(entityId)))
+            .getSingleOrNull();
+        if (row == null) return null;
+        final record = await DriftWeightRepository(database)
+            .getWeight(row.petId, entityId);
+        return record == null
+            ? null
+            : weightSyncChange(record: record, action: 'update').data;
+      case 'expense':
+        final row = await (database.select(database.expenseRows)
+              ..where((row) => row.id.equals(entityId)))
+            .getSingleOrNull();
+        if (row == null) return null;
+        final record = await DriftExpenseRepository(database)
+            .getExpense(row.petId, entityId);
+        return record == null
+            ? null
+            : expenseSyncChange(record: record, action: 'update').data;
+      case 'event':
+        final row = await (database.select(database.eventRows)
+              ..where((row) => row.id.equals(entityId)))
+            .getSingleOrNull();
+        if (row == null) return null;
+        final record =
+            await DriftEventRepository(database).getEvent(row.petId, entityId);
+        return record == null
+            ? null
+            : eventSyncChange(record: record, action: 'update').data;
+    }
+    return null;
   }
 
   Future<bool> _deleteEntity(
@@ -137,28 +270,21 @@ class SyncPullApplier {
     return false;
   }
 
-  Future<void> _applySettings(Map<String, dynamic> data) async {
-    final prefs = await SharedPreferences.getInstance();
-    Future<void> applyMap(Map<String, dynamic> map) async {
-      for (final entry in map.entries) {
-        final value = entry.value;
-        if (value is bool) {
-          await prefs.setBool(entry.key, value);
-        } else if (value is int) {
-          await prefs.setInt(entry.key, value);
-        } else if (value is double) {
-          await prefs.setDouble(entry.key, value);
-        } else if (value is String) {
-          await prefs.setString(entry.key, value);
-        }
-      }
+  Future<bool> _applySettingsChange(Map<String, dynamic> change) async {
+    if (_isCurrentSession?.call() == false) return false;
+    if (!const {'create', 'update'}.contains(change['action'])) return false;
+    final id = change['entity_id'];
+    if (id is! String || id.isEmpty) return false;
+    final data = change['data'];
+    if (data is! Map<String, dynamic>) {
+      throw const FormatException('Invalid pulled settings data');
     }
-
-    final nested = data['settings'];
-    if (nested is Map<String, dynamic>) {
-      await applyMap(nested);
-      return;
+    final store = _settingsStore;
+    if (store == null) {
+      throw StateError(
+          'Settings pull requires an account-scoped settings store');
     }
-    await applyMap(data);
+    return store.applyRemote(data,
+        changeStore: _changeStore, isCurrentSession: _isCurrentSession);
   }
 }

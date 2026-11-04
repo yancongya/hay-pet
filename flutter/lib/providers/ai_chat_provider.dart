@@ -408,7 +408,7 @@ class AIChatNotifier extends StateNotifier<AIChatState> {
     final photo = _ref.read(photoStateProvider);
     final taxonomy = TaxonomyResolver(_ref.read(petConfigProvider).config);
 
-    final latestWeight = weight.latest;
+    final latestWeight = weight.records.firstOrNull;
     final recentWeights = weight.records.take(5).map((record) {
       return '${record.date}: ${record.weight.toStringAsFixed(1)}${record.unit}';
     }).join('；');
@@ -456,13 +456,15 @@ class AIChatNotifier extends StateNotifier<AIChatState> {
     final name = pet?.name ?? '当前宠物';
 
     if (lower.contains('体重') || prompt.contains('趋势')) {
-      final latest = weight.latest;
+      final latest = weight.records.firstOrNull;
+      final previous = weight.records.length > 1 ? weight.records[1] : null;
+      final change = previous == null ? 0.0 : latest!.weight - previous.weight;
       return [
         '$reason。',
         latest == null
             ? '$name 还没有体重记录，建议先补一条基准体重。'
             : '$name 最新体重是 ${latest.weight.toStringAsFixed(1)}${latest.unit}，记录日期 ${latest.date}。',
-        '当前可见体重记录 ${weight.filteredRecords.length} 条，变化值 ${weight.change.toStringAsFixed(1)}${latest?.unit ?? 'g'}。',
+        '体重记录共 ${weight.records.length} 条，最近两次变化 ${change.toStringAsFixed(1)}${latest?.unit ?? 'g'}。',
       ].join('\n');
     }
     if (lower.contains('花费') || prompt.contains('支出')) {

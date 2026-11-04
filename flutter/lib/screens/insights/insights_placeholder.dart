@@ -849,9 +849,7 @@ IconData _iconForType(InsightType type) {
 }
 
 String _formatWeightValue(double grams, WeightUnit unit) {
-  final value = gramsToWeight(grams, unit);
-  final decimals = unit == WeightUnit.gram || value >= 10 ? 0 : 1;
-  return '${value.toStringAsFixed(decimals)}${unit.label}';
+  return formatWeight(grams, unit);
 }
 
 Color _insightPanelSurface(BuildContext context) =>

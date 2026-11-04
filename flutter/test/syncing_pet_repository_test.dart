@@ -4,8 +4,11 @@ import 'package:haypet_mobile/models/pet.dart';
 import 'package:haypet_mobile/repositories/drift_pet_repository.dart';
 import 'package:haypet_mobile/repositories/pet_repository.dart';
 import 'package:haypet_mobile/repositories/syncing_pet_repository.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => SharedPreferences.setMockInitialValues({}));
   test('SyncingPetRepository uses local data without remote session', () async {
     final database = AppDatabase.memory();
     addTearDown(database.close);

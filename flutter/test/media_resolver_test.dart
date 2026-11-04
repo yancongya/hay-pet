@@ -22,4 +22,11 @@ void main() {
       'http://localhost:8080/uploads/account/pet/photo.jpg',
     );
   });
+
+  test(
+      'preserves upload query and fragment without encoding them into the path',
+      () {
+    expect(resolveMediaUrl('/uploads/pet/clip.mp4?download=1#t=2'),
+        'http://localhost:8080/uploads/pet/clip.mp4?download=1#t=2');
+  });
 }

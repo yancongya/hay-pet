@@ -1,5 +1,9 @@
 import 'dart:convert';
 
+import '../utils/api_timestamp.dart';
+
+const _unset = Object();
+
 class EventRecord {
   final String id;
   final String petId;
@@ -75,6 +79,12 @@ class EventRecord {
     String? parentTaskId,
     String? checkinDate,
     String? nextDueDate,
+    bool clearNotes = false,
+    bool clearReminderTime = false,
+    bool clearLastCheckinDate = false,
+    bool clearParentTaskId = false,
+    bool clearCheckinDate = false,
+    bool clearNextDueDate = false,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -84,28 +94,32 @@ class EventRecord {
       recordType: recordType ?? this.recordType,
       description: description ?? this.description,
       date: date ?? this.date,
-      notes: notes ?? this.notes,
+      notes: clearNotes ? null : (notes ?? this.notes),
       images: images ?? this.images,
       metadata: metadata ?? this.metadata,
       tagIds: tagIds ?? this.tagIds,
       eventCategory: eventCategory ?? this.eventCategory,
       recurrenceType: recurrenceType ?? this.recurrenceType,
       recurrenceInterval: recurrenceInterval ?? this.recurrenceInterval,
-      reminderTime: reminderTime ?? this.reminderTime,
+      reminderTime:
+          clearReminderTime ? null : (reminderTime ?? this.reminderTime),
       totalCheckins: totalCheckins ?? this.totalCheckins,
       missedCount: missedCount ?? this.missedCount,
       streak: streak ?? this.streak,
-      lastCheckinDate: lastCheckinDate ?? this.lastCheckinDate,
-      parentTaskId: parentTaskId ?? this.parentTaskId,
-      checkinDate: checkinDate ?? this.checkinDate,
-      nextDueDate: nextDueDate ?? this.nextDueDate,
+      lastCheckinDate: clearLastCheckinDate
+          ? null
+          : (lastCheckinDate ?? this.lastCheckinDate),
+      parentTaskId:
+          clearParentTaskId ? null : (parentTaskId ?? this.parentTaskId),
+      checkinDate: clearCheckinDate ? null : (checkinDate ?? this.checkinDate),
+      nextDueDate: clearNextDueDate ? null : (nextDueDate ?? this.nextDueDate),
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }
 
   factory EventRecord.fromJson(Map<String, dynamic> json) {
-    final createdAt = DateTime.parse(json['created_at'] as String);
+    final createdAt = parseApiTimestamp(json['created_at'] as String);
     final updatedAtText = json['updated_at'] as String?;
     final rawImages = json['images'];
     return EventRecord(
@@ -133,7 +147,7 @@ class EventRecord {
       nextDueDate: json['next_due_date'] as String?,
       createdAt: createdAt,
       updatedAt:
-          updatedAtText == null ? createdAt : DateTime.parse(updatedAtText),
+          updatedAtText == null ? createdAt : parseApiTimestamp(updatedAtText),
     );
   }
 }
@@ -158,26 +172,51 @@ class EventDraft {
   final String? parentTaskId;
   final String? checkinDate;
 
+  // Presence is separate from value so ordinary edits do not clear omitted state.
+  final bool hasNotes;
+  final bool hasReminderTime;
+  final bool hasNextDueDate;
+  final bool hasLastCheckinDate;
+  final bool hasParentTaskId;
+  final bool hasCheckinDate;
+
   const EventDraft({
     required this.recordType,
     this.description = '',
     required this.date,
-    this.notes,
+    Object? notes = _unset,
     this.images = const [],
     this.metadata = const {},
     this.tagIds = const [],
     this.eventCategory = 'normal',
     this.recurrenceType = 'none',
     this.recurrenceInterval = 1,
-    this.reminderTime,
-    this.nextDueDate,
+    Object? reminderTime = _unset,
+    Object? nextDueDate = _unset,
     this.totalCheckins,
     this.missedCount,
     this.streak,
-    this.lastCheckinDate,
-    this.parentTaskId,
-    this.checkinDate,
-  });
+    Object? lastCheckinDate = _unset,
+    Object? parentTaskId = _unset,
+    Object? checkinDate = _unset,
+  })  : notes = identical(notes, _unset) ? null : notes as String?,
+        reminderTime =
+            identical(reminderTime, _unset) ? null : reminderTime as String?,
+        nextDueDate =
+            identical(nextDueDate, _unset) ? null : nextDueDate as String?,
+        lastCheckinDate = identical(lastCheckinDate, _unset)
+            ? null
+            : lastCheckinDate as String?,
+        parentTaskId =
+            identical(parentTaskId, _unset) ? null : parentTaskId as String?,
+        checkinDate =
+            identical(checkinDate, _unset) ? null : checkinDate as String?,
+        hasNotes = !identical(notes, _unset),
+        hasReminderTime = !identical(reminderTime, _unset),
+        hasNextDueDate = !identical(nextDueDate, _unset),
+        hasLastCheckinDate = !identical(lastCheckinDate, _unset),
+        hasParentTaskId = !identical(parentTaskId, _unset),
+        hasCheckinDate = !identical(checkinDate, _unset);
 
   bool get isCheckinTask => eventCategory == 'checkin_task';
   bool get isRecurring => recurrenceType != 'none';
@@ -187,21 +226,21 @@ class EventDraft {
       'record_type': recordType,
       'description': description,
       'date': date,
-      'notes': notes,
+      if (hasNotes) 'notes': notes,
       'images': images,
       'metadata': metadata,
       'tag_ids': tagIds,
       'event_category': eventCategory,
       'recurrence_type': recurrenceType,
       'recurrence_interval': recurrenceInterval,
-      'reminder_time': reminderTime,
-      'next_due_date': nextDueDate,
-      'total_checkins': totalCheckins,
-      'missed_count': missedCount,
-      'streak': streak,
-      'last_checkin_date': lastCheckinDate,
-      'parent_task_id': parentTaskId,
-      'checkin_date': checkinDate,
+      if (hasReminderTime) 'reminder_time': reminderTime,
+      if (hasNextDueDate) 'next_due_date': nextDueDate,
+      if (totalCheckins != null) 'total_checkins': totalCheckins,
+      if (missedCount != null) 'missed_count': missedCount,
+      if (streak != null) 'streak': streak,
+      if (hasLastCheckinDate) 'last_checkin_date': lastCheckinDate,
+      if (hasParentTaskId) 'parent_task_id': parentTaskId,
+      if (hasCheckinDate) 'checkin_date': checkinDate,
     };
   }
 }

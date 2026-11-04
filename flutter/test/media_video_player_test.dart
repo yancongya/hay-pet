@@ -1,0 +1,198 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:haypet_mobile/l10n/app_localizations.dart';
+import 'package:haypet_mobile/providers/photo_providers.dart';
+import 'package:haypet_mobile/utils/record_projection.dart';
+import 'package:haypet_mobile/utils/media_resolver.dart';
+import 'package:haypet_mobile/widgets/common/media_video_player.dart';
+import 'package:video_player_platform_interface/video_player_platform_interface.dart';
+
+import 'support/fake_video_platform.dart';
+
+void main() {
+  late FakeVideoPlatform platform;
+  setUp(() {
+    final original = VideoPlayerPlatform.instance;
+    platform = FakeVideoPlatform();
+    VideoPlayerPlatform.instance = platform;
+    addTearDown(() => VideoPlayerPlatform.instance = original);
+  });
+
+  Future<void> pump(WidgetTester tester,
+      {String url = '/uploads/pet/video.mp4?download=1',
+      bool active = true}) async {
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('zh'),
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      home: Scaffold(body: MediaVideoPlayer(url: url, active: active)),
+    ));
+    await tester.pump();
+    await tester.pump();
+    await flushDisposals(tester);
+  }
+
+  test('classifies metadata and URL path rather than query suffix', () {
+    expect(isVideoMedia('https://test/image.png?file=video.mp4'), isFalse);
+    expect(isVideoMedia('https://test/clip.MP4?token=abc#t=2'), isTrue);
+    expect(isVideoMedia('blob:opaque', mimeType: 'video/mp4'), isTrue);
+    expect(isVideoMedia('https://test/opaque', type: 'video'), isTrue);
+    expect(isVideoMedia('/uploads/movie.MKV?download=1'), isTrue);
+    expect(isVideoMedia('https://test/clip.mp4', type: 'image'), isFalse);
+  });
+
+  test('record projection preserves video type for the album', () {
+    final photos = recordsToPhotos('pet', [
+      UnifiedRecord(
+        id: 'record',
+        type: 'weight',
+        date: DateTime(2026, 11, 3),
+        title: '体重',
+        subtitle: '',
+        trailing: '40',
+        icon: Icons.monitor_weight,
+        iconColor: Colors.green,
+        titleColor: Colors.black,
+        raw: Object(),
+        images: ['/uploads/pet/clip.webm?download=1', '/uploads/pet/photo.png'],
+      )
+    ]);
+    expect(photos.map((photo) => photo.type), ['video', 'image']);
+    expect(photos.every((photo) => photo.isRecordAttachment), isTrue);
+  });
+
+  for (final size in [const Size(320, 568), const Size(1280, 720)]) {
+    testWidgets('paused preview plays, seeks, mutes and disposes at $size',
+        (tester) async {
+      await tester.binding.setSurfaceSize(size);
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await pump(tester);
+      expect(platform.sources.single.uri,
+          resolveMediaUrl('/uploads/pet/video.mp4?download=1'));
+      expect(platform.playing, isEmpty);
+      expect(find.text('0:00 / 0:12'), findsOneWidget);
+      await tester.tap(find.byTooltip('播放视频'));
+      await tester.pump();
+      expect(platform.playing, {0});
+      await tester.tap(find.byTooltip('静音'));
+      await tester.pump();
+      expect(platform.volumes[0], 0);
+      final slider =
+          tester.widget<Slider>(find.byKey(const ValueKey('video-seek')));
+      slider.onChanged!(6000);
+      slider.onChangeEnd!(6000);
+      await tester.pump();
+      expect(platform.positions[0], const Duration(seconds: 6));
+      await tester.tap(find.byTooltip('暂停视频'));
+      await tester.pump();
+      expect(platform.playing, isEmpty);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await flushDisposals(tester);
+      expect(platform.disposed, {0});
+    });
+  }
+
+  testWidgets('page changes dispose and returning remains paused',
+      (tester) async {
+    await pump(tester);
+    await tester.tap(find.byTooltip('播放视频'));
+    await tester.pump();
+    await pump(tester, active: false);
+    expect(platform.disposed, {0});
+    expect(platform.playing, isEmpty);
+    await pump(tester);
+    expect(platform.sources, hasLength(2));
+    expect(platform.playing, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('background pauses without automatically resuming',
+      (tester) async {
+    await pump(tester);
+    await tester.tap(find.byTooltip('播放视频'));
+    await tester.pump();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+    expect(platform.playing, isEmpty);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(platform.playing, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a covered route pauses and returning does not resume',
+      (tester) async {
+    await pump(tester);
+    await tester.tap(find.byTooltip('播放视频'));
+    await tester.pump();
+    final navigator =
+        Navigator.of(tester.element(find.byType(MediaVideoPlayer)));
+    unawaited(navigator.push(MaterialPageRoute<void>(
+      builder: (_) => const Scaffold(body: Text('Covered')),
+    )));
+    await tester.pumpAndSettle();
+    expect(platform.playing, isEmpty);
+    navigator.pop();
+    await tester.pumpAndSettle();
+    expect(platform.playing, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+    await flushDisposals(tester);
+  });
+
+  testWidgets('background cancels a replay still waiting for seek',
+      (tester) async {
+    await pump(tester);
+    platform.streams[0]!.add(VideoEvent(eventType: VideoEventType.completed));
+    await tester.pumpAndSettle();
+    platform.seekGate = Completer<void>();
+    await tester.tap(find.byTooltip('重新播放视频'));
+    await tester.pump();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    platform.seekGate!.complete();
+    await tester.pump();
+    expect(platform.playing, isEmpty);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(platform.playing, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+    await flushDisposals(tester);
+  });
+
+  testWidgets('localizes failure and retry replaces the failed controller',
+      (tester) async {
+    platform.fail = true;
+    await pump(tester);
+    expect(find.text('视频无法播放，请检查网络或文件格式后重试'), findsOneWidget);
+    expect(find.textContaining('decoder-private-error'), findsNothing);
+    platform.fail = false;
+    await tester.tap(find.text('重试'));
+    await tester.pumpAndSettle();
+    await flushDisposals(tester);
+    expect(platform.disposed, {0});
+    expect(find.byTooltip('播放视频'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('late initialization cannot restore a removed player',
+      (tester) async {
+    platform.delayInitialization = true;
+    await pump(tester);
+    await pump(tester, url: '/uploads/new.mp4');
+    platform.initialize(1);
+    await tester.pump();
+    await tester.pumpWidget(const SizedBox());
+    await flushDisposals(tester);
+    expect(platform.playing, isEmpty);
+    expect(platform.disposed, {0, 1});
+    expect(tester.takeException(), isNull);
+  });
+}
+
+Future<void> flushDisposals(WidgetTester tester) async {
+  // Platform stream cancellation completes outside Flutter's fake frame clock.
+  await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+  await tester.pump();
+}

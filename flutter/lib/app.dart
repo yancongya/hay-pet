@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'l10n/app_localizations.dart';
 import 'providers/settings_providers.dart';
+import 'providers/sync_backup_provider.dart';
 import 'theme/theme.dart';
 import 'screens/home/home_screen.dart';
 import 'services/app_lock_service.dart';
@@ -12,6 +13,7 @@ class HayPetApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(syncBackupProvider.notifier);
     final settings = ref.watch(settingsProvider);
 
     return MaterialApp(

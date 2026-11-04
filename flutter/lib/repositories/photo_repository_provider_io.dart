@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../api/client.dart';
 import '../providers/database_providers.dart';
+import '../providers/account_storage_providers.dart';
 import '../providers/session_providers.dart';
 import 'api_photo_repository.dart';
 import 'drift_photo_repository.dart';
@@ -17,16 +17,22 @@ PhotoRepository createPhotoRepository(Ref ref) {
     return InMemoryPhotoRepository(seedMock: true);
   }
 
-  final local = DriftPhotoRepository(ref.watch(databaseProvider));
+  final database = ref.watch(databaseProvider);
+  final local = DriftPhotoRepository(database);
   if (source == RepositorySource.local) {
     return local;
   }
 
+  final apiClient = ref.watch(accountApiClientProvider);
+  var active = true;
+  ref.onDispose(() => active = false);
   return SyncingPhotoRepository(
+    changeStore: ref.watch(syncChangeStoreProvider),
     local: local,
-    remote: ApiPhotoRepository(
-      ApiClient(tokenProvider: () async => ref.read(sessionProvider).token),
-    ),
-    hasRemoteSession: () async => ref.read(sessionProvider).isReal,
+    database: database,
+    remote: ApiPhotoRepository(apiClient),
+    hasRemoteSession: () async => session.isReal,
+    isCurrentSession: () =>
+        active && identical(ref.read(sessionProvider), session),
   );
 }

@@ -217,6 +217,7 @@ class _SettingsHeader extends StatelessWidget {
       child: Row(
         children: [
           IconButton(
+            tooltip: MaterialLocalizations.of(context).backButtonTooltip,
             onPressed: () => Navigator.of(context).pop(),
             icon: const Icon(Icons.arrow_back_ios_new, size: 18),
           ),

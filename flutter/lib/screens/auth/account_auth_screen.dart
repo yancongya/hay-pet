@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../api/client.dart';
 import '../../providers/session_providers.dart';
 import '../../theme/tokens.dart';
 import '../../utils/user_facing_error.dart';
@@ -48,27 +47,39 @@ class _AccountAuthScreenState extends ConsumerState<AccountAuthScreen> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate() || _submitting) return;
+    final session = ref.read(sessionProvider);
     setState(() {
       _submitting = true;
       _error = null;
     });
     try {
-      final response = await apiClient.post(
-        _mode == _AuthMode.login ? '/auth/login' : '/auth/register',
-        body: _mode == _AuthMode.login
-            ? {
-                'username': _accountController.text.trim(),
-                'password': _passwordController.text,
-              }
-            : {
-                'username': _displayNameController.text.trim(),
-                'email': _emailController.text.trim(),
-                'password': _passwordController.text,
-              },
-      ) as Map<String, dynamic>;
+      final response = await ref.read(accountApiClientProvider).post(
+            _mode == _AuthMode.login ? '/auth/login' : '/auth/register',
+            body: _mode == _AuthMode.login
+                ? {
+                    'username': _accountController.text.trim(),
+                    'password': _passwordController.text,
+                  }
+                : {
+                    'username': _displayNameController.text.trim(),
+                    'email': _emailController.text.trim(),
+                    'password': _passwordController.text,
+                  },
+          ) as Map<String, dynamic>;
       final token = response['access_token']?.toString();
       if (token == null || token.isEmpty) throw Exception('登录响应缺少访问令牌');
-      await ref.read(sessionProvider.notifier).setToken(token);
+      if (!mounted) return;
+      final accepted = await ref.read(sessionProvider.notifier).setToken(
+            token,
+            expectedSession: session,
+            verifiedUserId: response['user'] is Map
+                ? response['user']['id'] as String?
+                : null,
+          );
+      if (!accepted) {
+        if (mounted) setState(() => _error = '账号状态已变化，请重新操作');
+        return;
+      }
       if (mounted) Navigator.of(context).pop(true);
     } catch (error) {
       if (mounted) setState(() => _error = _message(error));

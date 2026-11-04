@@ -1021,3 +1021,32 @@ canonical timestamps/pull snapshots, pet/tag coalesced offline lifecycles,
 session revocation across HTTP/WebSocket/MCP, isolated pytest startup and their
 regression tests, plus the standalone MCP acceptance helper. Flutter and Web
 working changes are intentionally not folded into this backend commit.
+
+### Flutter Foundation Index Acceptance
+
+Backend batch was committed as `e366f7e`. Before the next Flutter checkpoint,
+independent review identified pending-photo edits hitting nonexistent remote IDs
+and overlapping pet/tag/photo refreshes retaining an older response. The fixes
+preserve pending/local mutation guards and share committed remote-read provenance;
+HTTP reads are not serialized. Focused checks passed 520 photo/record tests and
+100 pet/tag tests. Corrupt pending JSON now fails closed without overwriting its
+original bytes; the queue/session/record suite passed 234 tests.
+
+The Flutter foundation was staged separately from P3 report edits and exported
+from Git index tree `1c8a3fb7e3e09bc6f59bbdd7bd81c52670f6e568` to a temporary
+directory. Its Flutter subtree is `d39f7a91b1cb41656144b42fded306772e53da84`.
+The existing dependency cache resolved offline; no new toolchain was installed.
+In that independent snapshot:
+
+- Canonical Flutter runner, `--no-pub --concurrency=1 --reporter expanded`:
+  **1602 passed, 3 environment-gated skips**, exit 0, 2m10s.
+  Log: `/tmp/haypet-flutter-index-tests-20261105.log`.
+- `flutter analyze --no-pub`: **No issues found**, exit 0.
+  Log: `/tmp/haypet-flutter-index-analyze-20261105.log`.
+- Runner failure-detection tests: **4 passed**. Staged whitespace check passed.
+
+This checkpoint covers automated account/session/cache/queue, record/media and
+existing client UI regressions. It does not accept the uncommitted P3 changes,
+new Web crop UI, a new cross-client browser run or native-device behavior.
+Crash-atomic outbox writes, uncertain POST recovery, legacy data recovery and
+timestamp migration remain P1 work; this is not a claim that P1 is complete.

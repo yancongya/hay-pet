@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/sync_change.dart';
 import '../../providers/sync_backup_provider.dart';
-import '../../services/sync_change_store.dart';
+import '../../providers/account_storage_providers.dart';
+import '../../providers/session_providers.dart';
 import '../../services/sync_realtime_service.dart';
+import '../../utils/user_facing_error.dart';
 import '../../theme/tokens.dart';
 import 'settings_subpage_widgets.dart';
 
@@ -17,6 +19,7 @@ class SyncDetailScreen extends ConsumerStatefulWidget {
 
 class _SyncDetailScreenState extends ConsumerState<SyncDetailScreen> {
   List<PendingSyncChange> _pending = const [];
+  String? _queueError;
 
   @override
   void initState() {
@@ -25,15 +28,32 @@ class _SyncDetailScreenState extends ConsumerState<SyncDetailScreen> {
   }
 
   Future<void> _loadPending() async {
-    final pending = await const SyncChangeStore().listPending();
-    if (!mounted) return;
-    setState(() {
-      _pending = pending;
-    });
+    final session = ref.read(sessionProvider);
+    try {
+      final pending = await ref.read(syncChangeStoreProvider).listPending();
+      if (!mounted || !identical(ref.read(sessionProvider), session)) return;
+      setState(() {
+        _pending = pending;
+        _queueError = null;
+      });
+    } catch (error) {
+      if (!mounted || !identical(ref.read(sessionProvider), session)) return;
+      setState(() {
+        _pending = const [];
+        _queueError = userFacingError(error, fallback: '待同步队列读取失败');
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(sessionProvider, (_, __) {
+      setState(() {
+        _pending = const [];
+        _queueError = null;
+      });
+      _loadPending();
+    });
     final sync = ref.watch(syncBackupProvider);
     return SettingsSubpageScaffold(
       key: const ValueKey('sync-detail-screen'),
@@ -43,7 +63,7 @@ class _SyncDetailScreenState extends ConsumerState<SyncDetailScreen> {
         SummaryCard(
           icon: Icons.sync_alt_outlined,
           title: '同步状态',
-          value: '${_pending.length} 条待同步',
+          value: _queueError == null ? '${_pending.length} 条待同步' : '队列暂不可用',
           subtitle:
               '上传 ${sync.lastPushAccepted ?? 0}/${sync.lastPushRejected ?? 0}/${sync.lastPushSkipped ?? 0} · 应用 ${sync.lastAppliedChanges ?? 0} · 跳过 ${sync.lastApplySkipped ?? 0}',
         ),
@@ -138,12 +158,19 @@ class _SyncDetailScreenState extends ConsumerState<SyncDetailScreen> {
             SettingsInfoTile(
               icon: Icons.pending_actions_outlined,
               title: '本地待同步队列',
-              subtitle: _pending.isEmpty
-                  ? '本地队列为空'
-                  : '失败 ${_failedPending.length} · 待推送 ${_readyPending.length}',
+              subtitle: _queueError ??
+                  (_pending.isEmpty
+                      ? '本地队列为空'
+                      : '失败 ${_failedPending.length} · 待推送 ${_readyPending.length}'),
             ),
             const SettingsDivider(),
-            if (_pending.isEmpty)
+            if (_queueError != null)
+              SettingsInfoTile(
+                icon: Icons.warning_amber_rounded,
+                title: '暂时无法确认待同步数量',
+                subtitle: _queueError!,
+              )
+            else if (_pending.isEmpty)
               const SettingsInfoTile(
                 icon: Icons.check_circle_outline,
                 title: '没有待同步变更',

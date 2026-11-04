@@ -5,6 +5,8 @@ import 'package:drift/native.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../services/account_storage_scope.dart';
+
 part 'app_database.g.dart';
 
 class PetRows extends Table {
@@ -153,13 +155,16 @@ class AppDatabase extends _$AppDatabase {
 
   AppDatabase.memory() : super(NativeDatabase.memory());
 
-  factory AppDatabase.open() {
+  factory AppDatabase.open({
+    required AccountStorageScope scope,
+    Directory? directory,
+  }) {
     return AppDatabase(
       LazyDatabase(() async {
-        final dir = await getApplicationDocumentsDirectory();
-        final file = File(p.join(dir.path, 'haypet_mobile.sqlite'));
+        final dir = directory ?? await getApplicationDocumentsDirectory();
+        final file = File(p.join(dir.path, scope.databaseFileName));
         return NativeDatabase.createInBackground(file);
-      }),
+      }).interceptWith(_AccountScopeInterceptor(scope)),
     );
   }
 
@@ -200,4 +205,18 @@ class AppDatabase extends _$AppDatabase {
           }
         },
       );
+}
+
+class _AccountScopeInterceptor extends QueryInterceptor {
+  _AccountScopeInterceptor(this.scope);
+
+  final AccountStorageScope scope;
+
+  @override
+  Future<bool> ensureOpen(
+      QueryExecutor executor, QueryExecutorUser user) async {
+    // Reject before LazyDatabase starts opening so disposal is still safe.
+    scope.requireUsable();
+    return executor.ensureOpen(user);
+  }
 }

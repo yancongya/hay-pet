@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../api/client.dart';
 import '../providers/data_mode_provider.dart';
 import '../providers/session_providers.dart';
 import '../repositories/repository_source.dart';
@@ -11,9 +10,7 @@ import 'photo_repository.dart';
 PhotoRepository createPhotoRepository(Ref ref) {
   final mode = ref.watch(dataModeProvider);
   if (mode.repositorySource == RepositorySource.remote) {
-    return ApiPhotoRepository(
-      ApiClient(tokenProvider: () async => ref.read(sessionProvider).token),
-    );
+    return ApiPhotoRepository(ref.watch(accountApiClientProvider));
   }
   return InMemoryPhotoRepository(seedMock: mode.isDemo);
 }

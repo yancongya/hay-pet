@@ -60,8 +60,7 @@ Trailing disabled controls must not disable the whole row's semantics.
   JWT session version and active PATs transactionally. Re-enabling does not revive
   old credentials; other accounts are unaffected. Existing WebSockets revalidate
   and close on revocation; MCP tool contexts recheck the bound PAT and current owner.
-- Cloud account provider: `flutter/lib/providers/cloud_account_provider.dart`
-  (present in the working tree; included with the pending account implementation batch).
+- [Cloud account provider](../../../flutter/lib/providers/cloud_account_provider.dart)
   verifies `/auth/me` before showing a connected account. Token presence alone
   is insufficient. Show checking, expired, disabled and retryable network states;
   reuse `AccountAuthScreen` for reauthentication without switching through visitor

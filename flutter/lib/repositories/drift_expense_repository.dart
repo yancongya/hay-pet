@@ -11,6 +11,8 @@ class DriftExpenseRepository implements ExpenseRepository {
 
   final AppDatabase _database;
 
+  AppDatabase get database => _database;
+
   @override
   Future<List<ExpenseRecord>> listExpenses(String petId) async {
     final rows = await (_database.select(_database.expenseRows)
@@ -61,6 +63,7 @@ class DriftExpenseRepository implements ExpenseRepository {
       notes: draft.notes,
       images: draft.images,
       updatedAt: DateTime.now(),
+      clearNotes: draft.hasNotes && draft.notes == null,
     );
     await (_database.update(_database.expenseRows)
           ..where((row) => row.petId.equals(petId) & row.id.equals(id)))

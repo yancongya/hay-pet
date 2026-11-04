@@ -3,10 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/event_record.dart';
+import '../services/account_settings_store.dart';
+import '../services/account_storage_scope.dart';
 import '../services/sync_change_builder.dart';
 import '../services/sync_change_store.dart';
 import '../utils/weight_units.dart';
-import 'data_mode_provider.dart';
+import 'account_storage_providers.dart';
+import 'session_providers.dart';
 import 'event_providers.dart';
 import 'weight_providers.dart';
 
@@ -49,24 +52,42 @@ class MediaSettings {
     );
   }
 
-  static MediaSettings fromPrefs(SharedPreferences prefs) {
+  static MediaSettings fromPrefs(SharedPreferences prefs,
+      {AccountStorageScope? scope}) {
+    if (scope == null || !scope.isUsable) return const MediaSettings();
+    final settings = AccountSettingsStore.decodeStored(
+        prefs.getString(AccountSettingsStore(scope).preferenceKey));
+    return MediaSettings.fromMap(
+        settings['media'] as Map<String, dynamic>? ?? const {});
+  }
+
+  factory MediaSettings.fromMap(Map<String, dynamic> media) {
     return MediaSettings(
-      maxAvatarSize: prefs.getInt('media.maxAvatarSize') ?? 5,
-      maxCoverSize: prefs.getInt('media.maxCoverSize') ?? 5,
-      maxRecordPhotoSize: prefs.getInt('media.maxRecordPhotoSize') ?? 5,
-      maxAlbumSize: prefs.getInt('media.maxAlbumSize') ?? 10,
-      maxVideoSize: prefs.getInt('media.maxVideoSize') ?? 50,
-      allowVideo: prefs.getBool('media.allowVideo') ?? true,
+      maxAvatarSize: media['max_avatar_size'] as int? ?? 5,
+      maxCoverSize: media['max_cover_size'] as int? ?? 5,
+      maxRecordPhotoSize: media['max_record_photo_size'] as int? ?? 5,
+      maxAlbumSize: media['max_album_size'] as int? ?? 10,
+      maxVideoSize: media['max_video_size'] as int? ?? 50,
+      allowVideo: media['allow_video'] as bool? ?? true,
     );
   }
 
-  Future<void> save(SharedPreferences prefs) async {
-    await prefs.setInt('media.maxAvatarSize', maxAvatarSize);
-    await prefs.setInt('media.maxCoverSize', maxCoverSize);
-    await prefs.setInt('media.maxRecordPhotoSize', maxRecordPhotoSize);
-    await prefs.setInt('media.maxAlbumSize', maxAlbumSize);
-    await prefs.setInt('media.maxVideoSize', maxVideoSize);
-    await prefs.setBool('media.allowVideo', allowVideo);
+  Map<String, dynamic> toMap() => {
+        'max_avatar_size': maxAvatarSize,
+        'max_cover_size': maxCoverSize,
+        'max_record_photo_size': maxRecordPhotoSize,
+        'max_album_size': maxAlbumSize,
+        'max_video_size': maxVideoSize,
+        'allow_video': allowVideo,
+      };
+
+  Future<void> save(SharedPreferences prefs,
+      {AccountStorageScope? scope, bool Function()? isCurrentSession}) async {
+    if (scope == null) {
+      throw StateError('Media settings require an account scope');
+    }
+    await AccountSettingsStore(scope)
+        .update({'media': toMap()}, isCurrentSession: isCurrentSession);
   }
 }
 
@@ -126,90 +147,152 @@ class SettingsState {
 }
 
 class SettingsNotifier extends StateNotifier<SettingsState> {
-  SettingsNotifier(this._ref) : super(const SettingsState()) {
+  SettingsNotifier(this._ref)
+      : _session = _ref.read(sessionProvider),
+        _scope = _ref.read(accountStorageScopeProvider),
+        _store = AccountSettingsStore(_ref.read(accountStorageScopeProvider)),
+        _changeStore = _ref.read(syncChangeStoreProvider),
+        super(const SettingsState()) {
+    _ref.onDispose(() => _active = false);
     load();
   }
 
   final Ref _ref;
+  final SessionState _session;
+  final AccountStorageScope _scope;
+  final AccountSettingsStore _store;
+  final SyncChangeStore _changeStore;
+  bool _active = true;
+  int _revision = 0;
+  bool get _isCurrent =>
+      _active &&
+      mounted &&
+      identical(_ref.read(sessionProvider), _session) &&
+      _ref.read(accountStorageScopeProvider).namespace == _scope.namespace;
 
   Future<void> load() async {
-    final prefs = await SharedPreferences.getInstance();
-    final weightUnit = _weightUnitFromLabel(prefs.getString('weightUnit'));
-    state = SettingsState(
-      weightUnit: weightUnit,
-      dateFormat: prefs.getString('dateFormat') ?? 'YYYY-MM-DD',
-      themeMode: _themeModeFromValue(prefs.getString('theme')),
-      language: _languageFromValue(prefs.getString('language')),
-      media: MediaSettings.fromPrefs(prefs),
-      showSystemLogs: prefs.getBool('showSystemLogs') ?? true,
-      loading: false,
-    );
-    _ref.read(weightStateProvider.notifier).setUnit(weightUnit);
+    if (!_isCurrent) return;
+    final revision = ++_revision;
+    try {
+      final settings = await _store.read(isCurrentSession: () => _isCurrent);
+      if (!_isCurrent || revision != _revision) return;
+      state = _settingsFromMap(settings);
+      _publishWeightUnit();
+    } catch (_) {
+      // Invalid/unavailable scoped storage must not crash app initialization.
+      // Keep the persisted document intact so a subsequent write can reject it.
+      if (_isCurrent && revision == _revision) {
+        state = state.copyWith(loading: false);
+      }
+    }
   }
 
   Future<void> setWeightUnit(WeightUnit unit) async {
+    _checkWritable();
     if (state.weightUnit == unit) return;
     final oldValue = state.weightUnit.label;
-    state = state.copyWith(weightUnit: unit);
-    _ref.read(weightStateProvider.notifier).setUnit(unit);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('weightUnit', unit.label);
-    await _enqueueSettingsChange('weightUnit');
-    await _logSettingChange('体重单位', oldValue, unit.label);
+    await _save('weight_unit', {'weight_unit': unit.label},
+        state.copyWith(weightUnit: unit), '体重单位', oldValue, unit.label);
   }
 
   Future<void> setDateFormat(String format) async {
+    _checkWritable();
     if (state.dateFormat == format) return;
     final oldValue = state.dateFormat;
-    state = state.copyWith(dateFormat: format);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('dateFormat', format);
-    await _enqueueSettingsChange('dateFormat');
-    await _logSettingChange('日期格式', oldValue, format);
+    await _save('date_format', {'date_format': format},
+        state.copyWith(dateFormat: format), '日期格式', oldValue, format);
   }
 
   Future<void> setThemeMode(HayPetThemeMode mode) async {
+    _checkWritable();
     if (state.themeMode == mode) return;
     final oldValue = _themeModeLabel(state.themeMode);
-    state = state.copyWith(themeMode: mode);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('theme', mode.name);
-    await _enqueueSettingsChange('theme');
-    await _logSettingChange('外观模式', oldValue, _themeModeLabel(mode));
+    await _save('theme', {'theme': mode.name}, state.copyWith(themeMode: mode),
+        '外观模式', oldValue, _themeModeLabel(mode));
   }
 
   Future<void> setLanguage(HayPetLanguage language) async {
+    _checkWritable();
     if (state.language == language) return;
     final oldValue = _languageLabel(state.language);
-    state = state.copyWith(language: language);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('language', _languageValue(language));
-    await _enqueueSettingsChange('language');
-    await _logSettingChange('语言', oldValue, _languageLabel(language));
+    await _save(
+        'language',
+        {'language': _languageValue(language)},
+        state.copyWith(language: language),
+        '语言',
+        oldValue,
+        _languageLabel(language));
   }
 
   Future<void> setShowSystemLogs(bool value) async {
+    _checkWritable();
     if (state.showSystemLogs == value) return;
     final oldValue = state.showSystemLogs ? '显示' : '隐藏';
-    state = state.copyWith(showSystemLogs: value);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('showSystemLogs', value);
-    await _enqueueSettingsChange('showSystemLogs');
-    await _logSettingChange('系统日志', oldValue, value ? '显示' : '隐藏');
+    await _save(
+        'show_system_logs',
+        {'show_system_logs': value},
+        state.copyWith(showSystemLogs: value),
+        '系统日志',
+        oldValue,
+        value ? '显示' : '隐藏');
   }
 
   Future<void> updateMedia(MediaSettings media) async {
+    _checkWritable();
     final oldMedia = state.media;
     if (_sameMedia(oldMedia, media)) return;
-    state = state.copyWith(media: media);
-    final prefs = await SharedPreferences.getInstance();
-    await media.save(prefs);
-    await _enqueueSettingsChange('media');
-    await _logSettingChange(
-      '媒体设置',
-      _mediaSummary(oldMedia),
-      _mediaSummary(media),
-    );
+    await _save('media', {'media': media.toMap()}, state.copyWith(media: media),
+        '媒体设置', _mediaSummary(oldMedia), _mediaSummary(media));
+  }
+
+  void _checkWritable() {
+    if (!_isCurrent) throw StateError('Settings session changed');
+    _scope.requireUsable();
+  }
+
+  void _publishWeightUnit() {
+    if (_isCurrent && _scope.isUsable) {
+      _ref.read(weightStateProvider.notifier).setUnit(state.weightUnit);
+    }
+  }
+
+  Future<void> _save(String key, Map<String, dynamic> patch, SettingsState next,
+      String field, String oldValue, String newValue) async {
+    _checkWritable();
+    AccountSettingsStore.normalizePatch(patch);
+    final revision = ++_revision;
+    final previous = state;
+    state = next.copyWith(loading: false);
+    _publishWeightUnit();
+    try {
+      final settings = await _store.update(patch,
+          isCurrentSession: () => _isCurrent,
+          afterPersist: (snapshot) => _enqueueSettingsChange(key, snapshot));
+      _checkWritable();
+      if (revision == _revision) {
+        state = _settingsFromMap(settings);
+        _publishWeightUnit();
+      }
+    } catch (_) {
+      if (_isCurrent && revision == _revision) {
+        try {
+          final persisted =
+              await _store.read(isCurrentSession: () => _isCurrent);
+          if (_isCurrent && revision == _revision) {
+            state = _settingsFromMap(persisted);
+            _publishWeightUnit();
+          }
+        } catch (_) {
+          // Keep the save failure observable even if reloading also fails.
+          if (_isCurrent && revision == _revision) {
+            state = previous.copyWith(loading: false);
+            _publishWeightUnit();
+          }
+        }
+      }
+      rethrow;
+    }
+    if (_isCurrent) await _logSettingChange(field, oldValue, newValue);
   }
 
   Future<void> _logSettingChange(
@@ -218,6 +301,7 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
     String newValue,
   ) async {
     try {
+      if (!_isCurrent) return;
       await _ref.read(eventStateProvider.notifier).addRecord(
             EventDraft(
               recordType: 'settings_change',
@@ -232,30 +316,38 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
     }
   }
 
-  Future<void> _enqueueSettingsChange(String key) async {
-    if (!_ref.read(dataModeProvider).isReal) return;
-    await const SyncChangeStore().enqueue(
+  Future<void> _enqueueSettingsChange(
+      String key, Map<String, dynamic> snapshot) async {
+    if (!_isCurrent || !_session.isReal) return;
+    await _changeStore.enqueue(
       settingsSyncChange(
         key: key,
-        data: {
-          'weight_unit': state.weightUnit.label,
-          'date_format': state.dateFormat,
-          'theme': state.themeMode.name,
-          'language': _languageValue(state.language),
-          'show_system_logs': state.showSystemLogs,
-          'media': {
-            'max_avatar_size': state.media.maxAvatarSize,
-            'max_cover_size': state.media.maxCoverSize,
-            'max_record_photo_size': state.media.maxRecordPhotoSize,
-            'max_album_size': state.media.maxAlbumSize,
-            'max_video_size': state.media.maxVideoSize,
-            'allow_video': state.media.allowVideo,
-          },
-        },
+        data: _settingsSnapshot(_settingsFromMap(snapshot)),
       ),
+      isCurrentSession: () => _isCurrent,
     );
   }
 }
+
+SettingsState _settingsFromMap(Map<String, dynamic> values) => SettingsState(
+      weightUnit: _weightUnitFromLabel(values['weight_unit'] as String?),
+      dateFormat: values['date_format'] as String? ?? 'YYYY-MM-DD',
+      themeMode: _themeModeFromValue(values['theme'] as String?),
+      language: _languageFromValue(values['language'] as String?),
+      media: MediaSettings.fromMap(
+          values['media'] as Map<String, dynamic>? ?? const {}),
+      showSystemLogs: values['show_system_logs'] as bool? ?? true,
+      loading: false,
+    );
+
+Map<String, dynamic> _settingsSnapshot(SettingsState state) => {
+      'weight_unit': state.weightUnit.label,
+      'date_format': state.dateFormat,
+      'theme': state.themeMode.name,
+      'language': _languageValue(state.language),
+      'show_system_logs': state.showSystemLogs,
+      'media': state.media.toMap(),
+    };
 
 WeightUnit _weightUnitFromLabel(String? label) {
   return switch (label) {
@@ -318,5 +410,7 @@ String _mediaSummary(MediaSettings media) {
 
 final settingsProvider =
     StateNotifierProvider<SettingsNotifier, SettingsState>((ref) {
+  ref.watch(sessionProvider);
+  ref.watch(accountStorageScopeProvider.select((scope) => scope.namespace));
   return SettingsNotifier(ref);
 });

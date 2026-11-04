@@ -11,6 +11,8 @@ class DriftEventRepository implements EventRepository {
 
   final AppDatabase _database;
 
+  AppDatabase get database => _database;
+
   @override
   Future<List<EventRecord>> listEvents(String petId) async {
     final rows = await (_database.select(_database.eventRows)
@@ -46,6 +48,12 @@ class DriftEventRepository implements EventRepository {
       recurrenceInterval: draft.recurrenceInterval,
       reminderTime: draft.reminderTime,
       nextDueDate: draft.nextDueDate,
+      totalCheckins: draft.totalCheckins ?? 0,
+      missedCount: draft.missedCount ?? 0,
+      streak: draft.streak ?? 0,
+      lastCheckinDate: draft.lastCheckinDate,
+      parentTaskId: draft.parentTaskId,
+      checkinDate: draft.checkinDate,
       createdAt: now,
       updatedAt: now,
     );
@@ -74,6 +82,19 @@ class DriftEventRepository implements EventRepository {
       recurrenceInterval: draft.recurrenceInterval,
       reminderTime: draft.reminderTime,
       nextDueDate: draft.nextDueDate,
+      totalCheckins: draft.totalCheckins,
+      missedCount: draft.missedCount,
+      streak: draft.streak,
+      lastCheckinDate: draft.lastCheckinDate,
+      parentTaskId: draft.parentTaskId,
+      checkinDate: draft.checkinDate,
+      clearNotes: draft.hasNotes && draft.notes == null,
+      clearReminderTime: draft.hasReminderTime && draft.reminderTime == null,
+      clearNextDueDate: draft.hasNextDueDate && draft.nextDueDate == null,
+      clearLastCheckinDate:
+          draft.hasLastCheckinDate && draft.lastCheckinDate == null,
+      clearParentTaskId: draft.hasParentTaskId && draft.parentTaskId == null,
+      clearCheckinDate: draft.hasCheckinDate && draft.checkinDate == null,
       updatedAt: DateTime.now(),
     );
     await (_database.update(_database.eventRows)

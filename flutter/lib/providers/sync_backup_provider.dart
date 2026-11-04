@@ -1,11 +1,15 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../api/client.dart';
 import '../models/sync_change.dart';
 import '../services/cloud_backup_service.dart';
 import '../services/device_registration_service.dart';
-import '../services/sync_change_store.dart';
+import '../services/account_settings_store.dart';
 import '../services/sync_engine.dart';
 import '../services/sync_pull_applier.dart';
 import 'user_tag_providers.dart';
@@ -13,7 +17,17 @@ import '../services/sync_realtime_service.dart';
 import '../utils/backup_export_package.dart';
 import '../utils/user_facing_error.dart';
 import 'data_mode_provider.dart';
+import 'cloud_account_provider.dart';
+import 'event_providers.dart';
+import 'expense_providers.dart';
+import 'pet_providers.dart';
+import 'photo_providers.dart';
 import 'session_providers.dart';
+import 'settings_providers.dart';
+import 'account_storage_providers.dart';
+import 'sync_pull_applier_factory.dart'
+    if (dart.library.io) 'sync_pull_applier_factory_io.dart';
+import 'weight_providers.dart';
 
 enum SyncServiceMode { local, backup, cloud }
 
@@ -201,6 +215,8 @@ class SyncBackupState {
     List<SyncPushResultDetail>? lastPushResults,
     SyncRealtimeState? realtime,
     List<BackupRunSummary>? backups,
+    bool resetPull = false,
+    bool resetPush = false,
   }) {
     return SyncBackupState(
       serviceMode: serviceMode ?? this.serviceMode,
@@ -214,20 +230,28 @@ class SyncBackupState {
       testingBackup: testingBackup ?? this.testingBackup,
       uploadingBackup: uploadingBackup ?? this.uploadingBackup,
       error: error,
-      lastSyncAt: lastSyncAt ?? this.lastSyncAt,
+      lastSyncAt: resetPull ? null : lastSyncAt ?? this.lastSyncAt,
       lastBackupAt: lastBackupAt ?? this.lastBackupAt,
       lastBackupFileName: lastBackupFileName ?? this.lastBackupFileName,
-      lastPulledChanges: lastPulledChanges ?? this.lastPulledChanges,
-      lastAppliedChanges: lastAppliedChanges ?? this.lastAppliedChanges,
-      lastApplySkipped: lastApplySkipped ?? this.lastApplySkipped,
-      lastSyncHasMore: lastSyncHasMore ?? this.lastSyncHasMore,
-      lastSyncCursor: lastSyncCursor ?? this.lastSyncCursor,
+      lastPulledChanges:
+          resetPull ? null : lastPulledChanges ?? this.lastPulledChanges,
+      lastAppliedChanges:
+          resetPull ? null : lastAppliedChanges ?? this.lastAppliedChanges,
+      lastApplySkipped:
+          resetPull ? null : lastApplySkipped ?? this.lastApplySkipped,
+      lastSyncHasMore:
+          resetPull ? false : lastSyncHasMore ?? this.lastSyncHasMore,
+      lastSyncCursor: resetPull ? null : lastSyncCursor ?? this.lastSyncCursor,
       pendingLocalChanges: pendingLocalChanges ?? this.pendingLocalChanges,
-      lastPushAt: lastPushAt ?? this.lastPushAt,
-      lastPushAccepted: lastPushAccepted ?? this.lastPushAccepted,
-      lastPushRejected: lastPushRejected ?? this.lastPushRejected,
-      lastPushSkipped: lastPushSkipped ?? this.lastPushSkipped,
-      lastPushResults: lastPushResults ?? this.lastPushResults,
+      lastPushAt: resetPush ? null : lastPushAt ?? this.lastPushAt,
+      lastPushAccepted:
+          resetPush ? null : lastPushAccepted ?? this.lastPushAccepted,
+      lastPushRejected:
+          resetPush ? null : lastPushRejected ?? this.lastPushRejected,
+      lastPushSkipped:
+          resetPush ? null : lastPushSkipped ?? this.lastPushSkipped,
+      lastPushResults:
+          resetPush ? const [] : lastPushResults ?? this.lastPushResults,
       realtime: realtime ?? this.realtime,
       backups: backups ?? this.backups,
     );
@@ -235,31 +259,68 @@ class SyncBackupState {
 }
 
 class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
-  SyncBackupNotifier(this._ref) : super(const SyncBackupState()) {
+  SyncBackupNotifier(this._ref)
+      : _channelFactory = _ref.read(syncRealtimeChannelFactoryProvider),
+        _apiBaseUrl = _ref.read(accountApiClientProvider).baseUrl,
+        super(const SyncBackupState()) {
     load();
   }
 
   final Ref _ref;
+  final String _apiBaseUrl;
+  final WebSocketChannel Function(Uri) _channelFactory;
   final CloudBackupService _cloudBackupService = const CloudBackupService();
-  final SyncChangeStore _syncChangeStore = const SyncChangeStore();
-  final DeviceRegistrationService _deviceRegistrationService =
-      DeviceRegistrationService();
+  int _realtimeRevision = 0;
+  int _autoSyncRevision = 0;
+  int _pushRevision = 0;
+  _SyncPullRun? _pull;
   late final SyncRealtimeService _realtimeService = SyncRealtimeService(
+    apiBaseUrl: _apiBaseUrl,
+    channelFactory: _channelFactory,
+    onStateChanged: (realtime, token) {
+      if (!mounted || _ref.read(sessionProvider).token != token) return;
+      state = state.copyWith(realtime: realtime, error: state.error);
+      if (realtime.authCloseCode != null) {
+        _ref.read(cloudAccountProvider.notifier).reportFailure(ApiException(
+              statusCode: realtime.authCloseCode == 4003 ? 403 : 401,
+              message: realtime.error!,
+            ));
+      } else if (realtime.status == SyncRealtimeStatus.error &&
+          !realtime.isAuthenticationRejected &&
+          _ref.read(cloudAccountProvider).status !=
+              CloudAccountStatus.checking) {
+        // A browser can hide an unauthorized handshake behind close code 1006.
+        unawaited(_ref.read(cloudAccountProvider.notifier).verify());
+      }
+    },
     onRemoteChange: () async {
-      await pullChanges();
+      if (!mounted || !state.autoSync || state.loading) return;
+      await pullChanges(automatic: true);
     },
   );
 
   @override
   void dispose() {
-    _realtimeService.dispose();
     super.dispose();
+    _realtimeService.dispose();
   }
 
   Future<void> load() async {
+    final session = _ref.read(sessionProvider);
+    final store = _ref.read(syncChangeStoreProvider);
+    final autoSyncRevision = _autoSyncRevision;
     final prefs = await SharedPreferences.getInstance();
     final autoSync = prefs.getBool('auto_sync') ?? false;
-    final pendingLocalChanges = await _syncChangeStore.countPending();
+    var pendingLocalChanges = 0;
+    String? queueError;
+    try {
+      pendingLocalChanges = await store.countPending();
+    } catch (error) {
+      if (!session.loading && session.isReal) {
+        queueError = _syncErrorMessage(error);
+      }
+    }
+    if (!mounted || !identical(_ref.read(sessionProvider), session)) return;
     final mode = _modeFromValue(prefs.getString('sync_service_mode'));
     final backupMode =
         _backupModeFromValue(prefs.getString('backup_service_mode'));
@@ -282,11 +343,13 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
       serviceMode: mode,
       backupServiceMode: backupMode,
       backupConfig: backupConfig,
-      autoSync: autoSync,
+      autoSync:
+          autoSyncRevision == _autoSyncRevision ? autoSync : state.autoSync,
       pendingLocalChanges: pendingLocalChanges,
       loading: false,
-      error: null,
+      error: queueError,
     );
+    if (state.autoSync) await configureRealtime();
   }
 
   Future<void> setServiceMode(SyncServiceMode mode) async {
@@ -407,25 +470,113 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
   }
 
   Future<void> setAutoSync(bool value) async {
-    if (state.autoSync == value) return;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('auto_sync', value);
+    if (state.autoSync == value && !state.loading) return;
+    ++_autoSyncRevision;
+    final revision = _autoSyncRevision;
     state = state.copyWith(autoSync: value, error: null);
-    await configureRealtime();
+    if (!value && _pull?.automatic == true) {
+      _pull = null;
+      state = state.copyWith(syncing: false);
+    }
+    final configuration = configureRealtime();
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted || revision != _autoSyncRevision) return;
+    await prefs.setBool('auto_sync', value);
+    await configuration;
   }
 
   Future<void> configureRealtime() async {
-    final dataMode = _ref.read(dataModeProvider);
+    if (state.autoSync &&
+        (state.realtime.status == SyncRealtimeStatus.connecting ||
+            state.realtime.status == SyncRealtimeStatus.connected)) {
+      return;
+    }
+    final revision = ++_realtimeRevision;
     final session = _ref.read(sessionProvider);
-    final deviceId = dataMode.isReal
-        ? await _deviceRegistrationService.ensureRegistered()
-        : null;
-    final realtime = await _realtimeService.connect(
-      enabled: state.autoSync && dataMode.isReal,
-      token: session.token,
-      deviceId: deviceId,
+    bool isCurrent() =>
+        mounted &&
+        revision == _realtimeRevision &&
+        state.autoSync &&
+        !state.realtime.isAuthenticationRejected &&
+        identical(_ref.read(sessionProvider), session);
+    if (!state.autoSync || session.loading || !session.isReal) {
+      state = state.copyWith(realtime: _realtimeService.disconnect());
+      return;
+    }
+    final account = _ref.read(cloudAccountProvider);
+    if (account.status == CloudAccountStatus.expired ||
+        account.status == CloudAccountStatus.forbidden) {
+      accountStatusChanged(account);
+      return;
+    }
+    if (!account.isConnected) return;
+    try {
+      final deviceId = await DeviceRegistrationService(
+        apiClient: _ref.read(accountApiClientProvider),
+        scope: _ref.read(accountStorageScopeProvider),
+        isCurrentSession: isCurrent,
+      ).ensureRegistered();
+      if (!isCurrent()) return;
+      final realtime = await _realtimeService.connect(
+        enabled: state.autoSync,
+        token: session.token,
+        deviceId: deviceId,
+      );
+      if (!isCurrent()) return;
+      state = state.copyWith(realtime: realtime, error: null);
+    } catch (error) {
+      if (!isCurrent()) return;
+      _ref.read(cloudAccountProvider.notifier).reportFailure(error);
+      state = state.copyWith(error: _syncErrorMessage(error));
+    }
+  }
+
+  void sessionChanged() {
+    ++_realtimeRevision;
+    ++_pushRevision;
+    _pull = null;
+    state = state.copyWith(
+      realtime: _realtimeService.disconnect(),
+      syncing: false,
+      pushing: false,
+      resetPull: true,
+      resetPush: true,
+      pendingLocalChanges: 0,
     );
-    state = state.copyWith(realtime: realtime, error: null);
+    unawaited(load());
+    // The account provider verifies the replacement session before connecting.
+  }
+
+  void accountStatusChanged(CloudAccountState account) {
+    if (!mounted) return;
+    if (account.isConnected) {
+      if (state.autoSync &&
+          !state.loading &&
+          state.realtime.status == SyncRealtimeStatus.disconnected) {
+        unawaited(configureRealtime());
+      }
+      return;
+    }
+    final statusCode = switch (account.status) {
+      CloudAccountStatus.expired => 401,
+      CloudAccountStatus.forbidden => 403,
+      _ => null,
+    };
+    final session = _ref.read(sessionProvider);
+    if (statusCode == null || session.loading || !session.isReal) {
+      return;
+    }
+    ++_realtimeRevision;
+    _pull = null;
+    final realtime = state.realtime.authStatusCode == statusCode
+        ? state.realtime
+        : _realtimeService.rejectAccount(
+            token: session.token!, statusCode: statusCode);
+    state = state.copyWith(
+      realtime: realtime,
+      syncing: false,
+      error: null,
+    );
   }
 
   Future<void> simulateRealtimeEvent() async {
@@ -488,11 +639,61 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
     }
   }
 
-  Future<bool> pullChanges() async {
+  bool _isCurrentPull(_SyncPullRun run) =>
+      mounted &&
+      identical(_pull, run) &&
+      identical(_ref.read(sessionProvider), run.session) &&
+      !state.realtime.isAuthenticationRejected &&
+      (!run.automatic || state.autoSync);
+
+  Future<bool> pullChanges({bool automatic = false}) {
+    final session = _ref.read(sessionProvider);
+    if (state.realtime.isAuthenticationRejected) return Future.value(false);
+    if (automatic &&
+        (!state.autoSync ||
+            state.loading ||
+            session.loading ||
+            !session.isReal)) {
+      return Future.value(false);
+    }
+    final current = _pull;
+    if (current != null && _isCurrentPull(current)) {
+      current.requested = true;
+      return current.completed.future;
+    }
+    final run = _SyncPullRun(session, automatic);
+    _pull = run;
+    unawaited(_drainPull(run).then(run.completed.complete));
+    return run.completed.future;
+  }
+
+  Future<bool> _drainPull(_SyncPullRun run) async {
+    try {
+      return await _performPull(run);
+    } catch (error) {
+      if (_isCurrentPull(run)) {
+        if (error is ApiException &&
+            (error.statusCode == 401 || error.statusCode == 403)) {
+          _ref.read(cloudAccountProvider.notifier).reportFailure(error);
+        } else {
+          state = state.copyWith(error: _syncErrorMessage(error));
+        }
+      }
+      return false;
+    } finally {
+      if (mounted && identical(_pull, run)) {
+        _pull = null;
+        state = state.copyWith(syncing: false, error: state.error);
+      }
+    }
+  }
+
+  Future<bool> _performPull(_SyncPullRun run) async {
     final dataMode = _ref.read(dataModeProvider);
     if (dataMode.isDemo) {
       state = state.copyWith(syncing: true, error: null);
       await Future<void>.delayed(const Duration(milliseconds: 700));
+      if (!_isCurrentPull(run)) return false;
       state = state.copyWith(
         syncing: false,
         lastSyncAt: DateTime.now(),
@@ -503,50 +704,169 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
       );
       return true;
     }
-    if (!dataMode.isReal) {
+    if (!dataMode.isReal || run.session.loading) {
       state = state.copyWith(error: '当前模式不连接后端同步服务');
       return false;
     }
     state = state.copyWith(syncing: true, error: null);
-    try {
-      final path = state.lastSyncCursor == null
-          ? '/sync/pull'
-          : '/sync/pull?cursor=${state.lastSyncCursor}';
-      final data = await apiClient.get(path);
-      final changes = data is Map<String, dynamic> && data['changes'] is List
-          ? data['changes'] as List
-          : const [];
-      final applySummary = await const SyncPullApplier().applyChanges(changes);
+    final client = _ref.read(accountApiClientProvider);
+    final applier = _ref.read(syncPullApplierProvider);
+    var pulled = 0;
+    var applied = 0;
+    var skipped = 0;
+    // An explicit zero avoids the server's account-wide default cursor.
+    var cursor = state.lastSyncCursor ?? 0;
+    for (var page = 0; page < 100; page++) {
+      if (!_isCurrentPull(run)) return false;
+      run.requested = false;
+      final data = await client.get('/sync/pull?cursor=$cursor');
+      if (!_isCurrentPull(run)) return false;
+      if (data is! Map<String, dynamic> ||
+          data['changes'] is! List ||
+          data['cursor'] is! int ||
+          data['has_more'] is! bool) {
+        throw const FormatException('同步响应格式无效，请重试');
+      }
+      final changes = data['changes'] as List;
+      final nextCursor = data['cursor'] as int;
+      final hasMore = data['has_more'] as bool;
+      if (nextCursor < cursor ||
+          ((hasMore || changes.isNotEmpty) && nextCursor <= cursor) ||
+          (hasMore && changes.isEmpty) ||
+          changes.any((change) => change is! Map<String, dynamic>)) {
+        throw const FormatException('同步游标未有效前进，请重试');
+      }
+      // Apply before publishing UI updates or committing this page's cursor.
+      // Unsupported operations are legitimate skips. Known native entities must
+      // apply successfully (including idempotent deletes) before acknowledgement.
+      final applySummary =
+          changes.isEmpty ? null : await applier.applyChanges(changes);
+      if (!_isCurrentPull(run)) return false;
+      final nativeChanges = changes
+          .whereType<Map<String, dynamic>>()
+          .where(_requiresNativeApply)
+          .length;
+      if (!kIsWeb &&
+          applySummary != null &&
+          (applySummary.applied < nativeChanges ||
+              applySummary.applied + applySummary.skipped != changes.length)) {
+        throw StateError('部分同步变更未写入本地缓存，请重试');
+      }
+      if (changes.whereType<Map<String, dynamic>>().any(
+            (change) => change['entity_type'] == 'settings',
+          )) {
+        await _ref.read(settingsProvider.notifier).load();
+        if (!_isCurrentPull(run)) return false;
+      }
       if (changes.whereType<Map<String, dynamic>>().any(
             (change) => change['entity_type'] == 'user_tag',
           )) {
         _ref.invalidate(userTagsProvider);
       }
+      if (changes.whereType<Map<String, dynamic>>().any(_affectsPhotos)) {
+        final sourcesCurrent = await _refreshPhotoRecordSources(run, changes);
+        if (!_isCurrentPull(run)) return false;
+        if (!sourcesCurrent) continue;
+        final petId = _ref.read(petStateProvider).activePet?.id;
+        if (petId != null) {
+          final photos = _ref.read(photoStateProvider.notifier);
+          final refresh = photos.load(petId, forceRefresh: true);
+          if (_ref.exists(recordAttachmentPhotosProvider)) {
+            photos.mergeRecordAttachments(
+                _ref.read(recordAttachmentPhotosProvider));
+          }
+          await refresh;
+          if (!_isCurrentPull(run)) return false;
+          if (_ref.read(petStateProvider).activePet?.id != petId ||
+              !identical(_ref.read(photoStateProvider.notifier), photos)) {
+            continue;
+          }
+          if (_ref.read(photoStateProvider).error != null) {
+            throw StateError(_ref.read(photoStateProvider).error!);
+          }
+        }
+      }
+      if (!_isCurrentPull(run)) return false;
+      pulled += changes.length;
+      applied += applySummary?.applied ?? 0;
+      skipped += applySummary?.skipped ?? 0;
+      cursor = nextCursor;
       state = state.copyWith(
-        syncing: false,
         lastSyncAt: DateTime.now(),
-        lastPulledChanges: changes.length,
-        lastAppliedChanges: applySummary.applied,
-        lastApplySkipped: applySummary.skipped,
-        lastSyncHasMore:
-            data is Map<String, dynamic> ? data['has_more'] == true : false,
-        lastSyncCursor: data is Map<String, dynamic>
-            ? (data['cursor'] as num?)?.toInt()
-            : state.lastSyncCursor,
+        lastPulledChanges: pulled,
+        lastAppliedChanges: applied,
+        lastApplySkipped: skipped,
+        lastSyncHasMore: hasMore,
+        lastSyncCursor: cursor,
         error: null,
       );
-      return true;
-    } catch (error) {
-      state = state.copyWith(syncing: false, error: _syncErrorMessage(error));
-      return false;
+      if (!hasMore && !run.requested) return true;
     }
+    state = state.copyWith(lastSyncHasMore: true);
+    throw StateError('同步变更过多，请继续同步剩余变更');
+  }
+
+  Future<bool> _refreshPhotoRecordSources(
+    _SyncPullRun run,
+    List<dynamic> changes,
+  ) async {
+    final petId = _ref.read(petStateProvider).activePet?.id;
+    bool isCurrent() =>
+        _isCurrentPull(run) &&
+        _ref.read(petStateProvider).activePet?.id == petId;
+    final types = changes
+        .whereType<Map<String, dynamic>>()
+        .where(_affectsPhotos)
+        .map((change) => change['entity_type'])
+        .toSet();
+    // Refresh existing record projections as well as canonical photo rows.
+    // Recreating their notifiers would briefly empty an open attachment preview.
+    for (final type in types) {
+      if (!isCurrent()) return false;
+      String? error;
+      if (type == 'weight' && _ref.exists(weightStateProvider)) {
+        final notifier = _ref.read(weightStateProvider.notifier);
+        await notifier.loadWeights();
+        if (!isCurrent()) return false;
+        if (!identical(_ref.read(weightStateProvider.notifier), notifier)) {
+          return false;
+        }
+        error = _ref.read(weightStateProvider).error;
+      } else if (type == 'expense' && _ref.exists(expenseStateProvider)) {
+        final notifier = _ref.read(expenseStateProvider.notifier);
+        await notifier.loadExpenses();
+        if (!isCurrent()) return false;
+        if (!identical(_ref.read(expenseStateProvider.notifier), notifier)) {
+          return false;
+        }
+        error = _ref.read(expenseStateProvider).error;
+      } else if (type == 'event' && _ref.exists(eventStateProvider)) {
+        final notifier = _ref.read(eventStateProvider.notifier);
+        await notifier.loadEvents();
+        if (!isCurrent()) return false;
+        if (!identical(_ref.read(eventStateProvider.notifier), notifier)) {
+          return false;
+        }
+        error = _ref.read(eventStateProvider).error;
+      }
+      if (error != null) throw StateError(error);
+    }
+    return isCurrent();
   }
 
   Future<bool> pushChanges() async {
+    if (state.pushing) return false;
+    final session = _ref.read(sessionProvider);
+    final revision = ++_pushRevision;
+    bool isCurrent() =>
+        mounted &&
+        revision == _pushRevision &&
+        identical(_ref.read(sessionProvider), session);
     final dataMode = _ref.read(dataModeProvider);
     if (dataMode.isDemo) {
       state = state.copyWith(pushing: true, error: null);
       await Future<void>.delayed(const Duration(milliseconds: 500));
+      if (!isCurrent()) return false;
       state = state.copyWith(
         pushing: false,
         pendingLocalChanges: 0,
@@ -559,17 +879,20 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
       );
       return true;
     }
-    if (!dataMode.isReal) {
+    if (!dataMode.isReal || session.loading) {
       state = state.copyWith(error: '当前模式不连接后端同步服务');
       return false;
     }
     state = state.copyWith(pushing: true, error: null);
+    final store = _ref.read(syncChangeStoreProvider);
     try {
       final summary = await SyncEngine(
-        apiClient: apiClient,
-        store: _syncChangeStore,
+        apiClient: _ref.read(accountApiClientProvider),
+        store: store,
+        isCurrentSession: isCurrent,
       ).pushPending();
-      final pendingLocalChanges = await _syncChangeStore.countPending();
+      final pendingLocalChanges = await store.countPending();
+      if (!isCurrent()) return false;
       state = state.copyWith(
         pushing: false,
         pendingLocalChanges: pendingLocalChanges,
@@ -582,14 +905,24 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
       );
       return true;
     } catch (error) {
+      if (!isCurrent()) return false;
+      if (error is ApiException &&
+          (error.statusCode == 401 || error.statusCode == 403)) {
+        _ref.read(cloudAccountProvider.notifier).reportFailure(error);
+      }
       state = state.copyWith(pushing: false, error: _syncErrorMessage(error));
       return false;
     }
   }
 
   Future<bool> syncNow() async {
+    final session = _ref.read(sessionProvider);
     final pushed = await pushChanges();
-    if (!pushed) return false;
+    if (!pushed ||
+        !mounted ||
+        !identical(_ref.read(sessionProvider), session)) {
+      return false;
+    }
     return pullChanges();
   }
 
@@ -691,8 +1024,63 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
 
 final syncBackupProvider =
     StateNotifierProvider<SyncBackupNotifier, SyncBackupState>((ref) {
-  return SyncBackupNotifier(ref);
+  ref.watch(accountApiClientProvider.select((client) => client.baseUrl));
+  final notifier = SyncBackupNotifier(ref);
+  ref.listen(sessionProvider, (previous, next) {
+    if (!identical(previous, next)) notifier.sessionChanged();
+  });
+  ref.listen(cloudAccountProvider, (_, next) {
+    notifier.accountStatusChanged(next);
+  });
+  return notifier;
 });
+
+final syncRealtimeChannelFactoryProvider =
+    Provider<WebSocketChannel Function(Uri)>((ref) => WebSocketChannel.connect);
+
+final syncPullApplierProvider =
+    Provider<SyncPullApplier>(createSyncPullApplier);
+
+class _SyncPullRun {
+  _SyncPullRun(this.session, this.automatic);
+
+  final SessionState session;
+  final bool automatic;
+  final completed = Completer<bool>();
+  bool requested = false;
+}
+
+bool _requiresNativeApply(Map<String, dynamic> change) {
+  const entities = {
+    'pet',
+    'weight',
+    'expense',
+    'event',
+    'photo',
+    'user_tag',
+    'settings'
+  };
+  if (change['entity_type'] == 'settings') {
+    if (change['action'] == 'delete') return false;
+    final data = change['data'];
+    if (data is Map<String, dynamic> &&
+        AccountSettingsStore.normalizePatch(data).isEmpty) {
+      return false;
+    }
+  }
+  return entities.contains(change['entity_type']);
+}
+
+bool _affectsPhotos(Map<String, dynamic> change) {
+  if (change['entity_type'] == 'photo') return true;
+  if (!const {'weight', 'expense', 'event'}.contains(change['entity_type'])) {
+    return false;
+  }
+  final data = change['data'];
+  // Deletes and partial updates may remove an attachment without including it.
+  return change['action'] != 'create' ||
+      (data is Map<String, dynamic> && data.containsKey('images'));
+}
 
 SyncServiceMode _modeFromValue(String? value) {
   return SyncServiceMode.values.firstWhere(

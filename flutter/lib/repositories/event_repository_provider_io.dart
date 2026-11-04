@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../api/client.dart';
 import '../providers/database_providers.dart';
+import '../providers/account_storage_providers.dart';
 import '../providers/session_providers.dart';
 import 'api_event_repository.dart';
 import 'drift_event_repository.dart';
@@ -17,19 +17,20 @@ EventRepository createEventRepository(Ref ref) {
     return InMemoryEventRepository(seedMock: true);
   }
 
-  final apiClient = _sessionApiClient(ref);
+  final apiClient = ref.watch(accountApiClientProvider);
   final local = DriftEventRepository(ref.watch(databaseProvider));
   if (source == RepositorySource.local) {
     return local;
   }
 
+  var active = true;
+  ref.onDispose(() => active = false);
   return SyncingEventRepository(
+    changeStore: ref.watch(syncChangeStoreProvider),
     local: local,
     remote: ApiEventRepository(apiClient),
-    hasRemoteSession: () async => ref.read(sessionProvider).isReal,
+    hasRemoteSession: () async => session.isReal,
+    isCurrentSession: () =>
+        active && identical(ref.read(sessionProvider), session),
   );
-}
-
-ApiClient _sessionApiClient(Ref ref) {
-  return ApiClient(tokenProvider: () async => ref.read(sessionProvider).token);
 }

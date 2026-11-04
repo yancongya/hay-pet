@@ -150,13 +150,11 @@ List<String> _parseTags(dynamic value) {
   }
   if (value is String && value.trim().isNotEmpty) {
     final trimmed = value.trim();
-    if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
-      return trimmed
-          .substring(1, trimmed.length - 1)
-          .split(',')
-          .map((item) => item.replaceAll('"', '').trim())
-          .where((item) => item.isNotEmpty)
-          .toList();
+    try {
+      final parsed = jsonDecode(trimmed);
+      if (parsed is List) return _parseTags(parsed);
+    } on FormatException {
+      // Older records may contain a single plain label rather than JSON.
     }
     return [trimmed];
   }

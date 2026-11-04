@@ -12,6 +12,8 @@ import 'package:haypet_mobile/repositories/photo_repository.dart';
 import 'package:haypet_mobile/repositories/syncing_photo_repository.dart';
 import 'package:haypet_mobile/services/sync_change_store.dart';
 import 'package:haypet_mobile/services/sync_engine.dart';
+import 'package:haypet_mobile/services/account_settings_store.dart';
+import 'package:haypet_mobile/services/account_storage_scope.dart';
 import 'package:haypet_mobile/services/sync_pull_applier.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -208,11 +210,18 @@ void main() {
     expect(cached?.tags, contains('事件记录'));
   });
 
-  test('SyncPullApplier applies settings snapshot to SharedPreferences',
+  test('SyncPullApplier applies settings snapshot only to the account document',
       () async {
     final database = AppDatabase.memory();
     addTearDown(database.close);
-    final applier = SyncPullApplier(database: database);
+    final scope = AccountStorageScope.account(
+        backendUrl: 'https://test.local/api/v1', userId: 'settings-user');
+    final settingsStore = AccountSettingsStore(scope);
+    final applier = SyncPullApplier(
+      database: database,
+      settingsStore: settingsStore,
+      changeStore: SyncChangeStore.scoped(scope),
+    );
 
     final summary = await applier.applyChanges([
       {
@@ -232,9 +241,13 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     expect(summary.applied, 1);
     expect(summary.skipped, 0);
-    expect(prefs.getString('theme'), 'dark');
-    expect(prefs.getBool('showSystemLogs'), isFalse);
-    expect(prefs.getInt('media.maxVideoSize'), 80);
+    final settings = await settingsStore.read();
+    expect(settings['theme'], 'dark');
+    expect(settings['show_system_logs'], isFalse);
+    expect(settings['media']['max_video_size'], 80);
+    expect(prefs.getString('theme'), isNull);
+    expect(prefs.getBool('showSystemLogs'), isNull);
+    expect(prefs.getInt('media.maxVideoSize'), isNull);
   });
 
   test('SyncPullApplier applies system audit events as event records',

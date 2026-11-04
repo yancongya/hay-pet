@@ -11,6 +11,8 @@ class DriftWeightRepository implements WeightRepository {
 
   final AppDatabase _database;
 
+  AppDatabase get database => _database;
+
   @override
   Future<List<WeightRecord>> listWeights(String petId) async {
     final rows = await (_database.select(_database.weightRows)
@@ -61,6 +63,7 @@ class DriftWeightRepository implements WeightRepository {
       notes: draft.notes,
       images: draft.images,
       updatedAt: DateTime.now(),
+      clearNotes: draft.hasNotes && draft.notes == null,
     );
     await (_database.update(_database.weightRows)
           ..where((row) => row.petId.equals(petId) & row.id.equals(id)))

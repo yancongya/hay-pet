@@ -184,6 +184,7 @@ class EventNotifier extends StateNotifier<EventState> {
       date: task.date,
       notes: task.notes,
       images: task.images,
+      metadata: task.metadata,
       tagIds: task.tagIds,
       eventCategory: task.eventCategory,
       recurrenceType: task.recurrenceType,
@@ -196,6 +197,8 @@ class EventNotifier extends StateNotifier<EventState> {
       streak: task.streak + 1,
       lastCheckinDate: today,
       nextDueDate: nextDue,
+      parentTaskId: task.parentTaskId,
+      checkinDate: task.checkinDate,
     );
     final updatedTask =
         await _repository.updateEvent(petId, taskId, updateDraft);

@@ -35,4 +35,10 @@ void main() {
     expect(message, '同步失败，请稍后重试');
     expect(message, isNot(contains('Unexpected')));
   });
+
+  test('preserves localized errors without Dart technical prefixes', () {
+    expect(userFacingError(StateError('登录账号已变更，请重试')), '登录账号已变更，请重试');
+    expect(userFacingError(const FormatException('记录格式不正确')), '记录格式不正确');
+    expect(userFacingError(Exception('保存失败，请稍后重试')), '保存失败，请稍后重试');
+  });
 }

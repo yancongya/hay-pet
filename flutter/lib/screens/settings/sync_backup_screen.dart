@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../providers/cloud_account_provider.dart';
 import '../../providers/data_mode_provider.dart';
 import '../../providers/session_providers.dart';
 import '../../providers/sync_backup_provider.dart';
@@ -18,7 +19,6 @@ class SyncBackupScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final dataMode = ref.watch(dataModeProvider);
     final sync = ref.watch(syncBackupProvider);
-    final canUseRemote = dataMode.isReal || dataMode.isDemo;
 
     return Semantics(
       key: const ValueKey('sync-backup-screen'),
@@ -34,7 +34,6 @@ class SyncBackupScreen extends ConsumerWidget {
             mode: sync.serviceMode,
             dataMode: dataMode,
             sync: sync,
-            canUseRemote: canUseRemote,
           ),
           const SizedBox(height: 12),
           if (sync.error != null) ...[
@@ -86,16 +85,17 @@ class _SyncModeSection extends ConsumerWidget {
     required this.mode,
     required this.dataMode,
     required this.sync,
-    required this.canUseRemote,
   });
 
   final SyncServiceMode mode;
   final DataModeInfo dataMode;
   final SyncBackupState sync;
-  final bool canUseRemote;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final account =
+        mode == SyncServiceMode.cloud ? ref.watch(cloudAccountProvider) : null;
+    final canUseRemote = dataMode.isDemo || account?.isConnected == true;
     return switch (mode) {
       SyncServiceMode.local => SettingsSection(
           children: [
@@ -123,38 +123,15 @@ class _SyncModeSection extends ConsumerWidget {
       SyncServiceMode.backup => _BackupServiceSection(sync: sync),
       SyncServiceMode.cloud => SettingsSection(
           children: [
-            SettingsInfoTile(
-              key: const ValueKey('cloud-account-entry'),
-              icon: dataMode.isReal
-                  ? Icons.account_circle_outlined
-                  : Icons.login_outlined,
-              title: dataMode.isReal ? '账号已连接' : '登录或注册',
-              subtitle: dataMode.isReal
-                  ? '当前账号用于 Web、Flutter 与其他设备间的数据同步'
-                  : '登录同一账号，在 Web、Flutter 与其他设备间同步数据',
-              trailing: dataMode.isReal
-                  ? const _ModeTag(label: '已登录')
-                  : Icon(
-                      Icons.chevron_right,
-                      color: HayPetText.tertiary(context),
-                    ),
-              onTap: dataMode.isReal
-                  ? () => _showCloudAccountSheet(context, ref)
-                  : () async {
-                      final loggedIn = await AccountAuthScreen.show(context);
-                      if (loggedIn == true && context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('账号已连接，正在启用云同步')),
-                        );
-                      }
-                    },
-            ),
+            _CloudAccountEntry(account: account!),
             const SettingsDivider(),
             SettingsInfoTile(
               icon: Icons.sync_outlined,
               title: '自动同步',
               subtitle: dataMode.isReal
-                  ? '保存后自动上传本地变更并拉取其他设备的数据'
+                  ? canUseRemote
+                      ? '保存后自动上传本地变更并拉取其他设备的数据'
+                      : '账号验证通过后可使用云同步，本地数据和待同步变更保留'
                   : dataMode.isDemo
                       ? '演示模式保存开关并模拟同步状态'
                       : '本地模式不连接云同步',
@@ -176,7 +153,9 @@ class _SyncModeSection extends ConsumerWidget {
               title: '手动同步',
               subtitle: dataMode.isVisitor
                   ? '本地模式不连接云同步'
-                  : _syncSubtitle(sync, demo: dataMode.isDemo),
+                  : dataMode.isReal && !canUseRemote
+                      ? '请先恢复账号连接，本地待同步变更不会删除'
+                      : _syncSubtitle(sync, demo: dataMode.isDemo),
               trailing: sync.syncing || sync.pushing
                   ? const SizedBox(
                       width: 18,
@@ -194,7 +173,7 @@ class _SyncModeSection extends ConsumerWidget {
               title: '实时同步',
               subtitle: _realtimeSubtitle(sync),
               trailing: _ModeTag(label: _realtimeLabel(sync)),
-              onTap: dataMode.isReal
+              onTap: dataMode.isReal && canUseRemote
                   ? ref.read(syncBackupProvider.notifier).configureRealtime
                   : null,
             ),
@@ -238,6 +217,69 @@ class _SyncModeSection extends ConsumerWidget {
   }
 }
 
+class _CloudAccountEntry extends ConsumerWidget {
+  const _CloudAccountEntry({required this.account});
+
+  final CloudAccountState account;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final status = account.status;
+    final checking = status == CloudAccountStatus.checking;
+    return SettingsInfoTile(
+      key: const ValueKey('cloud-account-entry'),
+      icon: switch (status) {
+        CloudAccountStatus.connected => Icons.verified_user_outlined,
+        CloudAccountStatus.unavailable => Icons.wifi_off_outlined,
+        CloudAccountStatus.forbidden => Icons.block_outlined,
+        _ => Icons.account_circle_outlined,
+      },
+      title: switch (status) {
+        CloudAccountStatus.signedOut => '登录或注册',
+        CloudAccountStatus.checking => '正在验证账号',
+        CloudAccountStatus.connected => '账号已连接',
+        CloudAccountStatus.expired => '登录状态已失效',
+        CloudAccountStatus.forbidden => '账号不可用',
+        CloudAccountStatus.unavailable => '暂时无法验证账号',
+      },
+      subtitle: account.message ??
+          switch (status) {
+            CloudAccountStatus.connected =>
+              '账号验证通过，可用于 Web、Flutter 与其他设备间的数据同步',
+            CloudAccountStatus.checking => '正在检查登录状态，本地数据和待同步变更保留',
+            _ => '登录同一账号，在 Web、Flutter 与其他设备间同步数据',
+          },
+      trailing: checking
+          ? const SizedBox.square(
+              dimension: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : _ModeTag(
+              label: switch (status) {
+                CloudAccountStatus.connected => '已验证',
+                CloudAccountStatus.expired ||
+                CloudAccountStatus.forbidden =>
+                  '重新登录',
+                CloudAccountStatus.unavailable => '重试',
+                _ => '登录',
+              },
+            ),
+      onTap: checking
+          ? null
+          : () async {
+              switch (status) {
+                case CloudAccountStatus.connected:
+                  await _showCloudAccountSheet(context, ref);
+                case CloudAccountStatus.unavailable:
+                  await ref.read(cloudAccountProvider.notifier).verify();
+                default:
+                  await AccountAuthScreen.show(context);
+              }
+            },
+    );
+  }
+}
+
 Future<void> _showCloudAccountSheet(
   BuildContext context,
   WidgetRef ref,
@@ -264,6 +306,16 @@ Future<void> _showCloudAccountSheet(
               style: TextStyle(color: HayPetText.secondary(sheetContext)),
             ),
             const SizedBox(height: 16),
+            OutlinedButton.icon(
+              key: const ValueKey('cloud-verify-account'),
+              onPressed: () {
+                Navigator.of(sheetContext).pop();
+                ref.read(cloudAccountProvider.notifier).verify();
+              },
+              icon: const Icon(Icons.refresh),
+              label: const Text('验证连接'),
+            ),
+            const SizedBox(height: 8),
             OutlinedButton.icon(
               key: const ValueKey('cloud-switch-account'),
               onPressed: () async {
@@ -794,8 +846,20 @@ Future<void> _showSupabaseConfigDialog(
 }
 
 Future<void> _runManualSync(BuildContext context, WidgetRef ref) async {
+  final session = ref.read(sessionProvider);
+  final account = ref.read(cloudAccountProvider.notifier);
+  if (session.isReal && !await account.verify()) return;
+  if (!context.mounted || !identical(ref.read(sessionProvider), session)) {
+    return;
+  }
   final ok = await ref.read(syncBackupProvider.notifier).syncNow();
-  if (!context.mounted) return;
+  if (!context.mounted || !identical(ref.read(sessionProvider), session)) {
+    return;
+  }
+  if (!ok && session.isReal) await account.verify();
+  if (!context.mounted || !identical(ref.read(sessionProvider), session)) {
+    return;
+  }
   final state = ref.read(syncBackupProvider);
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(
@@ -877,6 +941,7 @@ String _realtimeSubtitle(SyncBackupState sync) {
 }
 
 String _realtimeLabel(SyncBackupState sync) {
+  if (sync.realtime.isAuthenticationRejected) return '需登录';
   return switch (sync.realtime.status) {
     SyncRealtimeStatus.connected => '在线',
     SyncRealtimeStatus.connecting => '连接中',

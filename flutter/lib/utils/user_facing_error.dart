@@ -25,7 +25,12 @@ String userFacingError(
     };
   }
 
-  final raw = error.toString().replaceFirst('Exception: ', '').trim();
+  final raw = switch (error) {
+    StateError() => error.message.toString(),
+    FormatException() => error.message,
+    _ => error.toString().replaceFirst('Exception: ', ''),
+  }
+      .trim();
   final known = _knownMessage(raw);
   if (known != null) return known;
   return _containsChinese(raw) ? raw : fallback;

@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/storage_stats.dart';
 
 import '../api/client.dart';
+import '../services/account_storage_scope.dart';
 import '../services/device_registration_service.dart';
 import '../utils/user_facing_error.dart';
-import 'data_mode_provider.dart';
+import 'account_storage_providers.dart';
+import 'session_providers.dart';
 
 enum DeviceViewMode {
   deduped,
@@ -113,30 +115,56 @@ class DeviceManagementState {
 }
 
 class DeviceManagementNotifier extends StateNotifier<DeviceManagementState> {
-  DeviceManagementNotifier(this._ref) : super(const DeviceManagementState()) {
+  DeviceManagementNotifier(Ref ref)
+      : _session = ref.watch(sessionProvider),
+        _apiClient = ref.watch(accountApiClientProvider),
+        _scope = ref.watch(accountStorageScopeProvider),
+        super(const DeviceManagementState()) {
+    var active = true;
+    ref.onDispose(() => active = false);
+    _isCurrentSession = () =>
+        active &&
+        mounted &&
+        identical(ref.read(sessionProvider), _session) &&
+        identical(ref.read(accountApiClientProvider), _apiClient) &&
+        identical(ref.read(accountStorageScopeProvider), _scope);
+    _deviceRegistrationService = DeviceRegistrationService(
+      scope: _scope,
+      apiClient: _apiClient,
+      isCurrentSession: _isCurrentSession,
+    );
     refresh();
   }
 
-  final Ref _ref;
-  final DeviceRegistrationService _deviceRegistrationService =
-      DeviceRegistrationService();
+  final SessionState _session;
+  final ApiClient _apiClient;
+  final AccountStorageScope _scope;
+  late final bool Function() _isCurrentSession;
+  late final DeviceRegistrationService _deviceRegistrationService;
 
   Future<void> refresh() async {
-    final dataMode = _ref.read(dataModeProvider);
-    if (!dataMode.isReal) {
+    if (!_isCurrentSession()) return;
+    if (!_session.isReal || !_scope.isAccount || !_scope.isUsable) {
       state = const DeviceManagementState(loading: false);
       return;
     }
     state = state.copyWith(loading: true, error: null);
     try {
       final deviceId = await _deviceRegistrationService.ensureRegistered();
+      if (!_isCurrentSession()) return;
       if (deviceId != null && deviceId.isNotEmpty) {
         state = state.copyWith(currentDeviceId: deviceId);
-        await _heartbeatCurrentDevice(updateLoading: false);
+        final ok = await _heartbeatCurrentDevice(updateLoading: false);
+        if (!_isCurrentSession()) return;
+        if (!ok) {
+          state = state.copyWith(loading: false, error: state.error);
+          return;
+        }
       }
-      final data = await apiClient.get(
+      final data = await _apiClient.get(
         '/devices?view=${state.viewMode.queryValue}&active_within_days=30',
       );
+      if (!_isCurrentSession()) return;
       final items = data is Map<String, dynamic> && data['items'] is List
           ? (data['items'] as List)
               .whereType<Map<String, dynamic>>()
@@ -156,6 +184,7 @@ class DeviceManagementNotifier extends StateNotifier<DeviceManagementState> {
         error: null,
       );
     } catch (error) {
+      if (!_isCurrentSession()) return;
       state = state.copyWith(
         loading: false,
         error: userFacingError(error, fallback: '设备列表加载失败，请稍后重试'),
@@ -164,6 +193,7 @@ class DeviceManagementNotifier extends StateNotifier<DeviceManagementState> {
   }
 
   Future<void> setViewMode(DeviceViewMode viewMode) async {
+    if (!_isCurrentSession()) return;
     if (state.viewMode == viewMode) return;
     state = state.copyWith(viewMode: viewMode);
     await refresh();
@@ -174,8 +204,12 @@ class DeviceManagementNotifier extends StateNotifier<DeviceManagementState> {
   }
 
   Future<bool> _heartbeatCurrentDevice({bool updateLoading = true}) async {
-    final dataMode = _ref.read(dataModeProvider);
-    if (!dataMode.isReal) return false;
+    if (!_isCurrentSession() ||
+        !_session.isReal ||
+        !_scope.isAccount ||
+        !_scope.isUsable) {
+      return false;
+    }
 
     if (updateLoading) {
       state = state.copyWith(heartbeating: true, error: null);
@@ -184,7 +218,9 @@ class DeviceManagementNotifier extends StateNotifier<DeviceManagementState> {
       final ok = await _deviceRegistrationService.heartbeat(
         deviceId: state.currentDeviceId,
       );
+      if (!_isCurrentSession()) return false;
       final deviceId = await _deviceRegistrationService.getCurrentDeviceId();
+      if (!_isCurrentSession()) return false;
       state = state.copyWith(
         heartbeating: false,
         currentDeviceId: deviceId,
@@ -193,6 +229,7 @@ class DeviceManagementNotifier extends StateNotifier<DeviceManagementState> {
       );
       return ok;
     } catch (error) {
+      if (!_isCurrentSession()) return false;
       state = state.copyWith(
         heartbeating: false,
         error: userFacingError(error, fallback: '设备状态更新失败，请稍后重试'),
@@ -202,9 +239,16 @@ class DeviceManagementNotifier extends StateNotifier<DeviceManagementState> {
   }
 
   Future<bool> revoke(String id) async {
+    if (!_isCurrentSession() ||
+        !_session.isReal ||
+        !_scope.isAccount ||
+        !_scope.isUsable) {
+      return false;
+    }
     state = state.copyWith(revokingId: id, error: null);
     try {
-      await apiClient.post('/devices/$id/revoke');
+      await _apiClient.post('/devices/$id/revoke');
+      if (!_isCurrentSession()) return false;
       state = state.copyWith(
         revokingId: null,
         devices: state.devices.where((device) => device.id != id).toList(),
@@ -216,6 +260,7 @@ class DeviceManagementNotifier extends StateNotifier<DeviceManagementState> {
       );
       return true;
     } catch (error) {
+      if (!_isCurrentSession()) return false;
       state = state.copyWith(
         revokingId: null,
         error: userFacingError(error, fallback: '撤销设备失败，请稍后重试'),
@@ -308,24 +353,37 @@ class MemberDraft {
 }
 
 class MemberManagementNotifier extends StateNotifier<MemberManagementState> {
-  MemberManagementNotifier(this._ref) : super(const MemberManagementState()) {
+  MemberManagementNotifier(Ref ref)
+      : _session = ref.watch(sessionProvider),
+        _apiClient = ref.watch(accountApiClientProvider),
+        super(const MemberManagementState()) {
+    var active = true;
+    ref.onDispose(() => active = false);
+    _isCurrentSession = () =>
+        active &&
+        mounted &&
+        identical(ref.read(sessionProvider), _session) &&
+        identical(ref.read(accountApiClientProvider), _apiClient);
     refresh();
   }
 
-  final Ref _ref;
+  final SessionState _session;
+  final ApiClient _apiClient;
+  late final bool Function() _isCurrentSession;
 
   Future<void> refresh() async {
-    final dataMode = _ref.read(dataModeProvider);
-    if (!dataMode.isReal) {
+    if (!_isCurrentSession()) return;
+    if (!_session.isReal) {
       state = const MemberManagementState(loading: false);
       return;
     }
     state = state.copyWith(loading: true, error: null);
     try {
       final responses = await Future.wait([
-        apiClient.get('/auth/members'),
-        apiClient.get('/admin/storage/accounts?page_size=100'),
+        _apiClient.get('/auth/members'),
+        _apiClient.get('/admin/storage/accounts?page_size=100'),
       ]);
+      if (!_isCurrentSession()) return;
       final data = responses[0];
       final members = data is List
           ? data
@@ -350,6 +408,7 @@ class MemberManagementNotifier extends StateNotifier<MemberManagementState> {
         error: null,
       );
     } catch (error) {
+      if (!_isCurrentSession()) return;
       state = state.copyWith(
         loading: false,
         permissionDenied: error is ApiException && error.statusCode == 403,
@@ -359,9 +418,10 @@ class MemberManagementNotifier extends StateNotifier<MemberManagementState> {
   }
 
   Future<bool> create(MemberDraft draft) async {
+    if (!_isCurrentSession() || !_session.isReal) return false;
     state = state.copyWith(mutatingId: 'create', error: null);
     try {
-      await apiClient.post(
+      await _apiClient.post(
         '/auth/members',
         body: {
           'username': draft.username,
@@ -370,10 +430,13 @@ class MemberManagementNotifier extends StateNotifier<MemberManagementState> {
           'is_admin': draft.isAdmin,
         },
       );
+      if (!_isCurrentSession()) return false;
       state = state.copyWith(mutatingId: null, error: null);
       await refresh();
-      return true;
+      if (!_isCurrentSession()) return false;
+      return state.error == null;
     } catch (error) {
+      if (!_isCurrentSession()) return false;
       state = state.copyWith(
         mutatingId: null,
         error: userFacingError(error, fallback: '创建成员失败，请稍后重试'),
@@ -391,9 +454,11 @@ class MemberManagementNotifier extends StateNotifier<MemberManagementState> {
   }
 
   Future<bool> deleteMember(ManagedMember member) async {
+    if (!_isCurrentSession() || !_session.isReal) return false;
     state = state.copyWith(mutatingId: member.id, error: null);
     try {
-      await apiClient.delete('/auth/members/${member.id}');
+      await _apiClient.delete('/auth/members/${member.id}');
+      if (!_isCurrentSession()) return false;
       state = state.copyWith(
         mutatingId: null,
         members: state.members.where((item) => item.id != member.id).toList(),
@@ -401,6 +466,7 @@ class MemberManagementNotifier extends StateNotifier<MemberManagementState> {
       );
       return true;
     } catch (error) {
+      if (!_isCurrentSession()) return false;
       state = state.copyWith(
         mutatingId: null,
         error: userFacingError(error, fallback: '删除成员失败，请稍后重试'),
@@ -410,13 +476,17 @@ class MemberManagementNotifier extends StateNotifier<MemberManagementState> {
   }
 
   Future<bool> _patch(String id, Map<String, dynamic> body) async {
+    if (!_isCurrentSession() || !_session.isReal) return false;
     state = state.copyWith(mutatingId: id, error: null);
     try {
-      await apiClient.patch('/auth/members/$id', body: body);
+      await _apiClient.patch('/auth/members/$id', body: body);
+      if (!_isCurrentSession()) return false;
       state = state.copyWith(mutatingId: null, error: null);
       await refresh();
-      return true;
+      if (!_isCurrentSession()) return false;
+      return state.error == null;
     } catch (error) {
+      if (!_isCurrentSession()) return false;
       state = state.copyWith(
         mutatingId: null,
         error: userFacingError(error, fallback: '更新成员失败，请稍后重试'),

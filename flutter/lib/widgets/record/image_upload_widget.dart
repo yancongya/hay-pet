@@ -1,16 +1,26 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../providers/pet_providers.dart';
+import '../../providers/photo_providers.dart';
+import '../../providers/session_providers.dart';
+import '../../screens/photos/photos_screen.dart' show AlbumMedia;
 import '../../theme/theme.dart';
 import '../../theme/tokens.dart';
+import '../../utils/media_resolver.dart';
+import '../../utils/user_facing_error.dart';
+import '../common/media_video_player.dart';
 
-class ImageUploadWidget extends StatefulWidget {
+class ImageUploadWidget extends ConsumerStatefulWidget {
   const ImageUploadWidget({
     super.key,
     required this.images,
     this.onChanged,
+    this.onBusyChanged,
     this.maxCount = 3,
     this.maxPhotoSize = 10,
     this.maxVideoSize = 50,
@@ -20,6 +30,7 @@ class ImageUploadWidget extends StatefulWidget {
 
   final List<String> images;
   final ValueChanged<List<String>>? onChanged;
+  final ValueChanged<bool>? onBusyChanged;
   final int maxCount;
   final int maxPhotoSize;
   final int maxVideoSize;
@@ -27,59 +38,136 @@ class ImageUploadWidget extends StatefulWidget {
   final bool disabled;
 
   @override
-  State<ImageUploadWidget> createState() => _ImageUploadWidgetState();
+  ConsumerState<ImageUploadWidget> createState() => _ImageUploadWidgetState();
 }
 
-class _ImageUploadWidgetState extends State<ImageUploadWidget> {
+class _ImageUploadWidgetState extends ConsumerState<ImageUploadWidget> {
   final _picker = ImagePicker();
-  bool _previewVisible = false;
-  String _previewUrl = '';
-  bool _previewIsVideo = false;
+  final _pickedVideoPaths = <String>{};
+  bool _busy = false;
 
   int get _remaining => widget.maxCount - widget.images.length;
-  bool get _canAdd => _remaining > 0 && !widget.disabled;
+  bool get _canAdd => _remaining > 0 && !widget.disabled && !_busy;
 
   void _emit(List<String> updated) {
     widget.onChanged?.call(updated);
   }
 
-  Future<void> _pickImages() async {
-    final files = await _picker.pickMultiImage(
-      imageQuality: 85,
+  Future<void> _pickImages() => _pickAttachments(
+        () => _picker.pickMultiImage(imageQuality: 85),
+      );
+
+  Future<void> _takePhoto() => _pickAttachments(() async {
+        final file = await _picker.pickImage(
+          source: ImageSource.camera,
+          imageQuality: 85,
+        );
+        return [if (file != null) file];
+      });
+
+  Future<void> _pickVideo() => _pickAttachments(() async {
+        final file = await _picker.pickVideo(source: ImageSource.gallery);
+        return [if (file != null) file];
+      }, isVideo: true);
+
+  Future<void> _recordVideo() => _pickAttachments(() async {
+        final file = await _picker.pickVideo(source: ImageSource.camera);
+        return [if (file != null) file];
+      }, isVideo: true);
+
+  void _showError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
     );
-    if (files.isEmpty) return;
-    final newPaths = files.map((f) => f.path).toList();
-    final merged = [
-      ...widget.images,
-      ...newPaths.take(_remaining),
-    ];
-    _emit(merged);
   }
 
-  Future<void> _takePhoto() async {
-    final file = await _picker.pickImage(
-      source: ImageSource.camera,
-      imageQuality: 85,
-    );
-    if (file == null) return;
-    _emit([...widget.images, file.path]);
+  void _checkUploadContext(SessionState session, String? petId) {
+    final current = ref.read(sessionProvider);
+    if (current.loading ||
+        current.mode != session.mode ||
+        current.token != session.token ||
+        (session.isReal && ref.read(petStateProvider).activePet?.id != petId)) {
+      throw Exception('账号或宠物已切换，请重新选择附件');
+    }
   }
 
-  Future<void> _pickVideo() async {
-    if (!widget.allowVideo) return;
-    final file = await _picker.pickVideo(source: ImageSource.gallery);
-    if (file == null) return;
-    _emit([...widget.images, file.path]);
-  }
+  Future<void> _pickAttachments(
+    Future<List<XFile>> Function() pick, {
+    bool isVideo = false,
+  }) async {
+    if (!mounted || !_canAdd || (isVideo && !widget.allowVideo)) return;
+    final session = ref.read(sessionProvider);
+    if (session.loading) {
+      _showError('登录状态正在加载，请稍后重试');
+      return;
+    }
+    final petId =
+        session.isReal ? ref.read(petStateProvider).activePet?.id : null;
+    if (session.isReal && petId == null) {
+      _showError('请先选择宠物，再添加附件');
+      return;
+    }
 
-  Future<void> _recordVideo() async {
-    if (!widget.allowVideo) return;
-    final file = await _picker.pickVideo(source: ImageSource.camera);
-    if (file == null) return;
-    _emit([...widget.images, file.path]);
+    setState(() => _busy = true);
+    try {
+      widget.onBusyChanged?.call(true);
+      if (!mounted) return;
+      final files = await pick();
+      if (!mounted || files.isEmpty || widget.disabled || _remaining <= 0) {
+        return;
+      }
+      _checkUploadContext(session, petId);
+      final urls = <String>[];
+      final videoUrls = <String>{};
+      for (final file in files.take(_remaining)) {
+        var url = file.path;
+        if (session.isReal) {
+          final bytes = await file.readAsBytes();
+          if (!mounted) return;
+          _checkUploadContext(session, petId);
+          final maxSize = isVideo ? widget.maxVideoSize : widget.maxPhotoSize;
+          if (bytes.length > maxSize * 1024 * 1024) {
+            throw Exception('${isVideo ? '视频' : '照片'}不能超过 $maxSize MB');
+          }
+          final uploaded = await ref.read(photoRepositoryProvider).uploadMedia(
+                petId!,
+                filename: file.name,
+                bytes: bytes,
+              );
+          if (!mounted) return;
+          _checkUploadContext(session, petId);
+          url = (uploaded['url'] as String?)?.trim() ?? '';
+          final uri = Uri.tryParse(url);
+          final isDurable = url.startsWith('/uploads/') ||
+              (uri != null &&
+                  (uri.scheme == 'https' || uri.scheme == 'http') &&
+                  uri.host.isNotEmpty);
+          if (!isDurable) {
+            throw Exception('附件上传未返回有效地址，请重试');
+          }
+        }
+        urls.add(url);
+        if (isVideo) videoUrls.add(url);
+      }
+      if (!mounted || widget.disabled || urls.length > _remaining) return;
+      _checkUploadContext(session, petId);
+      // Commit the batch only after every upload has returned a durable URL.
+      _pickedVideoPaths.addAll(videoUrls);
+      _emit([...widget.images, ...urls]);
+    } catch (error) {
+      if (mounted) {
+        _showError(userFacingError(error, fallback: '附件上传失败，请重试'));
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+        widget.onBusyChanged?.call(false);
+      }
+    }
   }
 
   void _deleteImage(int index) {
+    if (_busy || widget.disabled) return;
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -106,19 +194,23 @@ class _ImageUploadWidgetState extends State<ImageUploadWidget> {
   }
 
   void _showPreview(String path) {
-    setState(() {
-      _previewUrl = path;
-      _previewIsVideo = _isVideo(path);
-      _previewVisible = true;
-    });
+    showDialog<void>(
+      context: context,
+      useSafeArea: false,
+      builder: (context) => _PreviewOverlay(
+        url: path,
+        isVideo: _isVideo(path),
+        onClose: () => Navigator.of(context).pop(),
+      ),
+    );
   }
 
   bool _isVideo(String path) {
-    final ext = path.split('.').last.toLowerCase();
-    return ['mp4', 'webm', 'ogg', 'mov', 'avi'].contains(ext);
+    return _pickedVideoPaths.contains(path) || isVideoMedia(path);
   }
 
   void _showSourcePicker() {
+    if (!_canAdd) return;
     showModalBottomSheet(
       context: context,
       builder: (ctx) => SafeArea(
@@ -170,11 +262,12 @@ class _ImageUploadWidgetState extends State<ImageUploadWidget> {
 
   @override
   Widget build(BuildContext context) {
+    final canAdd = _canAdd && !ref.watch(sessionProvider).loading;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (widget.images.isEmpty && _canAdd)
+        if (widget.images.isEmpty && canAdd)
           _EmptyAttachmentButton(onTap: _showSourcePicker)
         else
           Wrap(
@@ -185,18 +278,25 @@ class _ImageUploadWidgetState extends State<ImageUploadWidget> {
                 final path = widget.images[index];
                 final isVideo = _isVideo(path);
                 return _ImageThumbnail(
+                  key: ValueKey('record-attachment-$index'),
                   path: path,
                   isVideo: isVideo,
                   onTap: () => _showPreview(path),
                   onDelete: () => _deleteImage(index),
                 );
               }),
-              if (_canAdd)
+              if (canAdd)
                 _AddButton(
                   remaining: _remaining,
                   onTap: _showSourcePicker,
                 ),
             ],
+          ),
+        if (_busy)
+          const Padding(
+            key: ValueKey('record-attachment-uploading'),
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: LinearProgressIndicator(),
           ),
         const SizedBox(height: HayPetSpacing.xs),
         Text(
@@ -206,12 +306,6 @@ class _ImageUploadWidgetState extends State<ImageUploadWidget> {
             color: HayPetColors.textTertiary,
           ),
         ),
-        if (_previewVisible)
-          _PreviewOverlay(
-            url: _previewUrl,
-            isVideo: _previewIsVideo,
-            onClose: () => setState(() => _previewVisible = false),
-          ),
       ],
     );
   }
@@ -219,6 +313,7 @@ class _ImageUploadWidgetState extends State<ImageUploadWidget> {
 
 class _ImageThumbnail extends StatelessWidget {
   const _ImageThumbnail({
+    super.key,
     required this.path,
     required this.isVideo,
     required this.onTap,
@@ -265,15 +360,7 @@ class _ImageThumbnail extends StatelessWidget {
                   ),
                 )
               else
-                Image.file(
-                  File(path),
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => Container(
-                    color: HayPetColors.bgSecondary,
-                    child: const Icon(LucideIcons.image,
-                        color: HayPetColors.textTertiary),
-                  ),
-                ),
+                _attachmentImage(path, fit: BoxFit.cover),
               Positioned(
                 top: 4,
                 right: 4,
@@ -307,6 +394,7 @@ class _EmptyAttachmentButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
+      key: const ValueKey('record-attachment-add'),
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -357,6 +445,7 @@ class _AddButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
+      key: const ValueKey('record-attachment-add'),
       onTap: onTap,
       child: Container(
         width: 80,
@@ -400,48 +489,73 @@ class _PreviewOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        GestureDetector(
-          onTap: onClose,
-          child: Container(
-            color: Colors.black87,
-            child: Center(
-              child: GestureDetector(
-                onTap: () {},
-                child: isVideo
-                    ? const Icon(LucideIcons.play,
-                        size: 64, color: Colors.white)
-                    : Image.file(
-                        File(url),
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, __, ___) => const Icon(
-                          LucideIcons.image,
-                          size: 64,
-                          color: Colors.white54,
-                        ),
-                      ),
-              ),
-            ),
-          ),
-        ),
-        Positioned(
-          top: MediaQuery.of(context).padding.top + 8,
-          right: 16,
-          child: GestureDetector(
+    return Dialog.fullscreen(
+      key: const ValueKey('record-attachment-preview'),
+      backgroundColor: Colors.black87,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          GestureDetector(
+            key: const ValueKey('record-attachment-preview-background'),
+            behavior: HitTestBehavior.opaque,
             onTap: onClose,
-            child: Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.25),
-                shape: BoxShape.circle,
+            child: SafeArea(
+              child: Center(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {},
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: 80,
+                      minHeight: 80,
+                    ),
+                    child: isVideo
+                        ? Padding(
+                            padding: const EdgeInsets.only(top: 48),
+                            child: MediaVideoPlayer(url: url),
+                          )
+                        : InteractiveViewer(
+                            minScale: 0.8,
+                            maxScale: 4,
+                            child: _attachmentImage(url, fit: BoxFit.contain),
+                          ),
+                  ),
+                ),
               ),
-              child: const Icon(LucideIcons.x, size: 20, color: Colors.white),
             ),
           ),
-        ),
-      ],
+          Positioned(
+            top: 0,
+            right: 8,
+            child: SafeArea(
+              child: IconButton(
+                tooltip: '关闭预览',
+                onPressed: onClose,
+                icon: const Icon(LucideIcons.x, color: Colors.white),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
+}
+
+Widget _attachmentImage(String path, {required BoxFit fit}) {
+  final url = resolveMediaUrl(path) ?? path;
+  final uri = Uri.tryParse(url);
+  final isLocalFile = uri?.scheme == 'file' ||
+      uri?.hasScheme == false ||
+      RegExp(r'^[a-zA-Z]:[\\/]').hasMatch(url);
+  if (!kIsWeb && isLocalFile) {
+    return Image.file(
+      uri?.scheme == 'file' ? File.fromUri(uri!) : File(url),
+      fit: fit,
+      errorBuilder: (_, __, ___) => const Icon(
+        Icons.broken_image_outlined,
+        color: Colors.grey,
+      ),
+    );
+  }
+  return AlbumMedia(url: url, fit: fit);
 }

@@ -54,6 +54,7 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
   List<String> _images = [];
   List<String> _eventTagIds = [];
   bool _saving = false;
+  bool _attachmentUploading = false;
   bool _autoOpenedEditor = false;
   bool _detailOpen = false;
 
@@ -127,7 +128,7 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
       _intervalCtrl.text = _recurrenceInterval.toString();
       _reminderTime = r.reminderTime ?? '';
       _date = _normalizeDateTimeLocal(r.date);
-      _notesCtrl.text = r.notes ?? r.description;
+      _notesCtrl.text = r.description;
       _images = List.of(r.images);
       _eventTagIds = List.of(r.tagIds);
     }
@@ -136,8 +137,7 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
   String _pad(int n) => n.toString().padLeft(2, '0');
 
   String _normalizeDateTimeLocal(String value) {
-    if (value.length >= 16) return value.substring(0, 16);
-    final parsed = DateTime.tryParse(value);
+    final parsed = DateTime.tryParse(value)?.toLocal();
     if (parsed == null) return _date;
     return '${parsed.year}-${_pad(parsed.month)}-${_pad(parsed.day)}T${_pad(parsed.hour)}:${_pad(parsed.minute)}';
   }
@@ -149,13 +149,13 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
     }
     if (_activeType == RecordType.weight) {
       final w = double.tryParse(_weightCtrl.text);
-      if (w == null || w <= 0) {
+      if (w == null || !w.isFinite || w <= 0) {
         _showSnack('\u8bf7\u8f93\u5165\u6709\u6548\u4f53\u91cd');
         return false;
       }
     } else if (_activeType == RecordType.expense) {
       final a = double.tryParse(_amountCtrl.text);
-      if (a == null || a <= 0) {
+      if (a == null || !a.isFinite || a <= 0) {
         _showSnack('\u8bf7\u8f93\u5165\u6709\u6548\u91d1\u989d');
         return false;
       }
@@ -182,6 +182,7 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
   }
 
   Future<bool> _save({bool closeDialog = true}) async {
+    if (_saving || _attachmentUploading) return false;
     if (!_validate()) return false;
     setState(() => _saving = true);
     try {
@@ -222,7 +223,11 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
               recordType: _eventType,
               description: _notesCtrl.text,
               date: _date,
-              eventCategory: _isCheckinTask ? 'checkin_task' : 'normal',
+              notes: r.notes,
+              metadata: r.metadata,
+              eventCategory: _isCheckinTask
+                  ? 'checkin_task'
+                  : (r.isCheckinTask ? 'normal' : r.eventCategory),
               recurrenceType: _isCheckinTask ? _recurrence : 'none',
               recurrenceInterval: _recurrenceInterval,
               reminderTime: _isCheckinTask ? _reminderTime : null,
@@ -289,7 +294,7 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
           children: [
             _RecordComposerHeader(
               activeType: _activeType,
-              saving: _saving,
+              saving: _saving || _attachmentUploading,
               editing: _editing,
               onCancel: _cancel,
               onTypeChanged: _switchType,
@@ -419,6 +424,7 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
       activeType: _activeType,
       editing: _editing,
       saving: _saving,
+      uploading: _attachmentUploading,
       weightCtrl: _weightCtrl,
       weightUnit: _weightUnit,
       amountCtrl: _amountCtrl,
@@ -433,6 +439,9 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
       intervalCtrl: _intervalCtrl,
       onDateChanged: (value) => setState(() => _date = value),
       onImagesChanged: (value) => setState(() => _images = value),
+      onAttachmentBusyChanged: (value) {
+        if (mounted) setState(() => _attachmentUploading = value);
+      },
       onEventTagIdsChanged: (value) => setState(() => _eventTagIds = value),
       onTaskModeChanged: (value) => setState(() => _isCheckinTask = value),
       onRecurrenceChanged: (value) => setState(() => _recurrence = value),
@@ -703,6 +712,7 @@ class _RecordDetailSheet extends ConsumerWidget {
     required this.activeType,
     required this.editing,
     required this.saving,
+    required this.uploading,
     required this.weightCtrl,
     required this.weightUnit,
     required this.amountCtrl,
@@ -717,6 +727,7 @@ class _RecordDetailSheet extends ConsumerWidget {
     required this.intervalCtrl,
     required this.onDateChanged,
     required this.onImagesChanged,
+    required this.onAttachmentBusyChanged,
     required this.onEventTagIdsChanged,
     required this.onTaskModeChanged,
     required this.onRecurrenceChanged,
@@ -728,6 +739,7 @@ class _RecordDetailSheet extends ConsumerWidget {
   final RecordType activeType;
   final bool editing;
   final bool saving;
+  final bool uploading;
   final TextEditingController weightCtrl;
   final WeightUnit weightUnit;
   final TextEditingController amountCtrl;
@@ -742,6 +754,7 @@ class _RecordDetailSheet extends ConsumerWidget {
   final TextEditingController intervalCtrl;
   final ValueChanged<String> onDateChanged;
   final ValueChanged<List<String>> onImagesChanged;
+  final ValueChanged<bool> onAttachmentBusyChanged;
   final ValueChanged<List<String>> onEventTagIdsChanged;
   final ValueChanged<bool> onTaskModeChanged;
   final ValueChanged<String> onRecurrenceChanged;
@@ -829,23 +842,26 @@ class _RecordDetailSheet extends ConsumerWidget {
                     _SheetMetaRow(
                       date: date,
                       images: images,
+                      disabled: saving,
                       onDateChanged: onDateChanged,
                       onImagesChanged: onImagesChanged,
+                      onAttachmentBusyChanged: onAttachmentBusyChanged,
                     ),
                     const SizedBox(height: 10),
                     if (activeType == RecordType.event)
                       _EventSubmitButton(
-                        saving: saving,
+                        saving: saving || uploading,
                         editing: editing,
                         onSubmit: onSubmit,
                       )
                     else
                       _RecordNumberPad(
+                        key: ValueKey(activeType),
                         controller: activeType == RecordType.weight
                             ? weightCtrl
                             : amountCtrl,
                         date: date,
-                        saving: saving,
+                        saving: saving || uploading,
                         editing: editing,
                         onDateChanged: onDateChanged,
                         onSubmit: onSubmit,
@@ -897,14 +913,19 @@ class _SheetValueDisplay extends StatelessWidget {
         valueListenable: controller,
         builder: (context, value, _) {
           final text = value.text.trim().isEmpty ? '0' : value.text.trim();
-          return Text(
-            '$prefix$text$suffix',
-            textAlign: TextAlign.right,
-            style: TextStyle(
-              color: HayPetText.primary(context),
-              fontSize: 34,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0,
+          return FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              '$prefix$text$suffix',
+              maxLines: 1,
+              softWrap: false,
+              textAlign: TextAlign.right,
+              style: TextStyle(
+                color: HayPetText.primary(context),
+                fontSize: 34,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0,
+              ),
             ),
           );
         },
@@ -917,14 +938,18 @@ class _SheetMetaRow extends StatelessWidget {
   const _SheetMetaRow({
     required this.date,
     required this.images,
+    required this.disabled,
     required this.onDateChanged,
     required this.onImagesChanged,
+    required this.onAttachmentBusyChanged,
   });
 
   final String date;
   final List<String> images;
+  final bool disabled;
   final ValueChanged<String> onDateChanged;
   final ValueChanged<List<String>> onImagesChanged;
+  final ValueChanged<bool> onAttachmentBusyChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -935,7 +960,9 @@ class _SheetMetaRow extends StatelessWidget {
     );
     final attachmentButton = ImageUploadWidget(
       images: images,
+      disabled: disabled,
       onChanged: onImagesChanged,
+      onBusyChanged: onAttachmentBusyChanged,
     );
 
     return Container(
@@ -1066,8 +1093,9 @@ class _SheetDateButton extends StatelessWidget {
   }
 }
 
-class _RecordNumberPad extends StatelessWidget {
+class _RecordNumberPad extends StatefulWidget {
   const _RecordNumberPad({
+    super.key,
     required this.controller,
     required this.date,
     required this.saving,
@@ -1084,7 +1112,58 @@ class _RecordNumberPad extends StatelessWidget {
   final Future<void> Function() onSubmit;
 
   @override
+  State<_RecordNumberPad> createState() => _RecordNumberPadState();
+}
+
+class _RecordNumberPadState extends State<_RecordNumberPad> {
+  int _accumulator = 0;
+  String? _operator;
+  bool _waitingForOperand = false;
+
+  TextEditingController get controller => widget.controller;
+
+  int get _currentMinor =>
+      ((double.tryParse(controller.text) ?? 0) * 100).round();
+
+  String _formatMinor(int value) => (value / 100)
+      .toStringAsFixed(2)
+      .replaceFirst(RegExp(r'0+$'), '')
+      .replaceFirst(RegExp(r'\.$'), '');
+
+  int _calculate() => _operator == '+'
+      ? _accumulator + _currentMinor
+      : _accumulator - _currentMinor;
+
+  void _setOperator(String operator) {
+    if (controller.text.isEmpty) return;
+    setState(() {
+      // Like the referenced amount editor, evaluate left to right. Minor units
+      // keep the keypad's two-decimal additions and subtractions exact.
+      if (!_waitingForOperand) {
+        _accumulator = _operator == null ? _currentMinor : _calculate();
+        controller.text = _formatMinor(_accumulator);
+      }
+      _operator = operator;
+      _waitingForOperand = true;
+    });
+  }
+
+  Future<void> _submit() async {
+    if (_operator != null) {
+      setState(() {
+        controller.text =
+            _formatMinor(_waitingForOperand ? _accumulator : _calculate());
+        _operator = null;
+        _waitingForOperand = false;
+      });
+      return;
+    }
+    await widget.onSubmit();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final saving = widget.saving;
     Widget key(String label, VoidCallback onTap, {bool secondary = false}) {
       return Padding(
         padding: const EdgeInsets.all(5),
@@ -1094,7 +1173,7 @@ class _RecordNumberPad extends StatelessWidget {
               : HayPetSurface.input(context),
           borderRadius: BorderRadius.circular(12),
           child: InkWell(
-            onTap: onTap,
+            onTap: saving ? null : onTap,
             borderRadius: BorderRadius.circular(12),
             child: SizedBox(
               height: 56,
@@ -1123,7 +1202,7 @@ class _RecordNumberPad extends StatelessWidget {
               : HayPetColors.primary,
           borderRadius: BorderRadius.circular(12),
           child: InkWell(
-            onTap: saving ? null : onSubmit,
+            onTap: saving ? null : _submit,
             borderRadius: BorderRadius.circular(12),
             child: SizedBox(
               height: 56,
@@ -1135,7 +1214,11 @@ class _RecordNumberPad extends StatelessWidget {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : Text(
-                        editing ? '\u66f4\u65b0' : '\u5b8c\u6210',
+                        _operator != null
+                            ? '='
+                            : widget.editing
+                                ? '\u66f4\u65b0'
+                                : '\u5b8c\u6210',
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 16,
@@ -1150,6 +1233,10 @@ class _RecordNumberPad extends StatelessWidget {
     }
 
     void append(String value) {
+      if (_waitingForOperand) {
+        controller.clear();
+        _waitingForOperand = false;
+      }
       final text = controller.text;
       if (value == '.' && text.contains('.')) return;
       if (text.contains('.')) {
@@ -1167,6 +1254,13 @@ class _RecordNumberPad extends StatelessWidget {
     }
 
     void backspace() {
+      if (_waitingForOperand) {
+        setState(() {
+          _operator = null;
+          _waitingForOperand = false;
+        });
+        return;
+      }
       if (controller.text.isEmpty) return;
       controller.text =
           controller.text.substring(0, controller.text.length - 1);
@@ -1180,26 +1274,48 @@ class _RecordNumberPad extends StatelessWidget {
         final w = constraints.maxWidth / 4;
         return Column(
           children: [
+            SizedBox(
+              height: 20,
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: Text(
+                  _operator == null
+                      ? ''
+                      : '${_formatMinor(_accumulator)} ${_operator == '+' ? '+' : '\u2212'}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: HayPetText.secondary(context)),
+                ),
+              ),
+            ),
             Row(children: [
               SizedBox(width: w, child: key('7', () => append('7'))),
               SizedBox(width: w, child: key('8', () => append('8'))),
               SizedBox(width: w, child: key('9', () => append('9'))),
               SizedBox(
                 width: w,
-                child: _DateKey(date: date, onChanged: onDateChanged),
+                child: _DateKey(
+                  date: widget.date,
+                  onChanged: widget.onDateChanged,
+                ),
               ),
             ]),
             Row(children: [
               SizedBox(width: w, child: key('4', () => append('4'))),
               SizedBox(width: w, child: key('5', () => append('5'))),
               SizedBox(width: w, child: key('6', () => append('6'))),
-              SizedBox(width: w, child: key('+', () {}, secondary: true)),
+              SizedBox(
+                  width: w,
+                  child: key('+', () => _setOperator('+'), secondary: true)),
             ]),
             Row(children: [
               SizedBox(width: w, child: key('1', () => append('1'))),
               SizedBox(width: w, child: key('2', () => append('2'))),
               SizedBox(width: w, child: key('3', () => append('3'))),
-              SizedBox(width: w, child: key('\u2212', () {}, secondary: true)),
+              SizedBox(
+                  width: w,
+                  child:
+                      key('\u2212', () => _setOperator('-'), secondary: true)),
             ]),
             Row(children: [
               SizedBox(width: w, child: key('.', () => append('.'))),
@@ -1212,7 +1328,7 @@ class _RecordNumberPad extends StatelessWidget {
                     color: HayPetSurface.input(context),
                     borderRadius: BorderRadius.circular(12),
                     child: InkWell(
-                      onTap: backspace,
+                      onTap: saving ? null : backspace,
                       borderRadius: BorderRadius.circular(12),
                       child: SizedBox(
                         height: 56,

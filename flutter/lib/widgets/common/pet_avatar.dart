@@ -4,63 +4,78 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../../models/pet.dart';
 import '../../theme/theme.dart';
 import '../../utils/media_resolver.dart';
+import 'avatar_svg.dart';
 
 class PetAvatar extends StatelessWidget {
   const PetAvatar({
     super.key,
     required this.pet,
     this.size = 40,
-  });
+  }) : imageUrl = null;
+
+  const PetAvatar.image({
+    super.key,
+    required this.imageUrl,
+    this.size = 40,
+  }) : pet = null;
 
   final Pet? pet;
+  final String? imageUrl;
   final double size;
 
   @override
   Widget build(BuildContext context) {
-    final avatarUrl = pet?.avatarUrl?.trim();
+    final avatarUrl = (imageUrl ?? pet?.avatarUrl)?.trim();
     final defaultAsset = resolveDefaultAsset(avatarUrl);
-    final svgAsset = defaultAsset?.toLowerCase().endsWith('.svg') == true
-        ? defaultAsset
-        : null;
-    ImageProvider? imageProvider;
-    if (defaultAsset != null && !defaultAsset.toLowerCase().endsWith('.svg')) {
-      imageProvider = AssetImage(defaultAsset);
-    } else if (defaultAsset == null &&
-        avatarUrl != null &&
-        shouldLoadAsNetworkImage(avatarUrl)) {
-      imageProvider = NetworkImage(avatarUrl);
+    final fallback = pet != null && (avatarUrl == null || avatarUrl.isEmpty)
+        ? Text(
+            pet!.name.isNotEmpty ? pet!.name[0] : '?',
+            style: TextStyle(
+              color: HayPetColors.primary,
+              fontWeight: FontWeight.w800,
+              fontSize: size * 0.38,
+            ),
+          )
+        : Icon(
+            pet == null ? Icons.pets : iconForPet(pet!.type),
+            color: HayPetColors.primary,
+            size: size * 0.5,
+          );
+    Widget content = Center(child: fallback);
+    Widget onError(
+            BuildContext context, Object error, StackTrace? stackTrace) =>
+        Center(child: fallback);
+    if (defaultAsset != null) {
+      content = defaultAsset.toLowerCase().endsWith('.svg')
+          ? SvgPicture.asset(defaultAsset,
+              fit: BoxFit.cover, errorBuilder: onError)
+          : Image.asset(defaultAsset, fit: BoxFit.cover, errorBuilder: onError);
+    } else {
+      final url = resolveMediaUrl(avatarUrl);
+      if (url != null && url.startsWith('data:')) {
+        try {
+          final data = UriData.parse(url);
+          final bytes = data.contentAsBytes();
+          content = data.mimeType == 'image/svg+xml'
+              ? AvatarSvg(url: url, fallback: Center(child: fallback))
+              : Image.memory(bytes, fit: BoxFit.cover, errorBuilder: onError);
+        } on FormatException {
+          // Invalid persisted data must not break the surrounding profile.
+        }
+      } else if (url != null && shouldLoadAsNetworkImage(url)) {
+        final path = Uri.tryParse(url)?.path.toLowerCase() ?? '';
+        content = path.endsWith('.svg')
+            ? AvatarSvg(url: url, fallback: Center(child: fallback))
+            : Image.network(url, fit: BoxFit.cover, errorBuilder: onError);
+      }
     }
-    final hasImage = imageProvider != null || svgAsset != null;
     return SizedBox(
       width: size,
       height: size,
       child: CircleAvatar(
         backgroundColor: HayPetColors.primaryBg,
         radius: size / 2,
-        foregroundImage: imageProvider,
-        child: svgAsset != null
-            ? ClipOval(
-                child: SvgPicture.asset(
-                  svgAsset,
-                  width: size,
-                  height: size,
-                  fit: BoxFit.cover,
-                ),
-              )
-            : pet == null || hasImage
-                ? Icon(
-                    pet == null ? Icons.pets : iconForPet(pet!.type),
-                    color: HayPetColors.primary,
-                    size: size * 0.5,
-                  )
-                : Text(
-                    pet!.name.isNotEmpty ? pet!.name[0] : '?',
-                    style: TextStyle(
-                      color: HayPetColors.primary,
-                      fontWeight: FontWeight.w800,
-                      fontSize: size * 0.38,
-                    ),
-                  ),
+        child: ClipOval(child: SizedBox.expand(child: content)),
       ),
     );
   }

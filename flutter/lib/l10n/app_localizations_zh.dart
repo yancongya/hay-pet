@@ -63,6 +63,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String get retry => '重试';
 
   @override
+  String get videoPlay => '播放视频';
+
+  @override
+  String get videoPause => '暂停视频';
+
+  @override
+  String get videoReplay => '重新播放视频';
+
+  @override
+  String get videoMute => '静音';
+
+  @override
+  String get videoUnmute => '开启声音';
+
+  @override
+  String get videoSeek => '视频进度';
+
+  @override
+  String get videoLoadError => '视频无法播放，请检查网络或文件格式后重试';
+
+  @override
   String get empty => '暂无数据';
 
   @override

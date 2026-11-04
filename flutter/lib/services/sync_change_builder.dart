@@ -100,6 +100,7 @@ PendingSyncChange eventSyncChange({
             'date': record.date,
             'notes': record.notes,
             'images': record.images,
+            'metadata': record.metadata,
             'tag_ids': record.tagIds,
             'event_category': record.eventCategory,
             'recurrence_type': record.recurrenceType,
@@ -161,7 +162,7 @@ PendingSyncChange photoSyncChange({
             ...photo.toApiJson(),
             'created_at': photo.createdAt.toUtc().toIso8601String(),
           },
-    updatedAt: photo.createdAt,
+    updatedAt: action == 'create' ? photo.createdAt : DateTime.now().toUtc(),
     deviceId: deviceId,
   );
 }

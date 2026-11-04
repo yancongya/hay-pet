@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -7,13 +10,22 @@ import '../repositories/photo_repository.dart';
 import '../repositories/photo_repository_provider.dart'
     if (dart.library.io) '../repositories/photo_repository_provider_io.dart';
 import '../services/sync_change_builder.dart';
-import '../services/sync_change_store.dart';
 import '../utils/record_projection.dart';
+import '../utils/media_resolver.dart';
 import '../utils/taxonomy_resolver.dart';
 import '../utils/user_facing_error.dart';
 import 'data_mode_provider.dart';
 import 'pet_providers.dart';
+import 'pet_config_provider.dart';
+import 'session_providers.dart';
+import 'account_storage_providers.dart';
 import 'unified_records_provider.dart';
+import 'user_tag_providers.dart';
+
+final photoTaxonomyProvider = Provider<TaxonomyResolver>((ref) {
+  return TaxonomyResolver(ref.watch(petConfigProvider).config,
+      userTags: ref.watch(userTagsProvider).valueOrNull ?? const []);
+});
 
 final photoRepositoryProvider = Provider<PhotoRepository>((ref) {
   return createPhotoRepository(ref);
@@ -99,7 +111,7 @@ class PhotoState {
   }
 
   List<PetPhoto> filteredPhotos(TaxonomyResolver taxonomy) {
-    var result = photos;
+    var result = albumPhotos;
     if (sourceFilter != PhotoSourceFilter.all) {
       final source =
           sourceFilter == PhotoSourceFilter.manual ? 'manual' : 'record';
@@ -111,7 +123,7 @@ class PhotoState {
             (photo) => activeTags.any(
               (tag) => photo.tags.any(
                 (photoTag) =>
-                    photoTag == tag || taxonomy.photoTagId(photoTag) == tag,
+                    taxonomy.photoTagId(photoTag) == taxonomy.photoTagId(tag),
               ),
             ),
           )
@@ -123,7 +135,9 @@ class PhotoState {
     final query = searchQuery.trim().toLowerCase();
     if (query.isNotEmpty) {
       result = result.where((photo) {
-        return photo.name.toLowerCase().contains(query) ||
+        return photoDisplayName(photo, taxonomy)
+                .toLowerCase()
+                .contains(query) ||
             photo.tags.any((tag) =>
                 tag.toLowerCase().contains(query) ||
                 taxonomy.photoTagLabel(tag).toLowerCase().contains(query));
@@ -136,22 +150,23 @@ class PhotoState {
       filteredPhotos(taxonomy).take(displayCount).toList();
   bool hasMore(TaxonomyResolver taxonomy) =>
       displayCount < filteredPhotos(taxonomy).length;
-  int get totalCount => photos.length;
-  int get videoCount => photos.where((photo) => photo.isVideo).length;
-  int get favoriteCount => photos.where((photo) => photo.isFavorite).length;
+  List<PetPhoto> get albumPhotos => photos
+      .where((photo) => photo.type == 'image' || photo.type == 'video')
+      .toList();
+  int get totalCount => albumPhotos.length;
+  int get videoCount => albumPhotos.where((photo) => photo.isVideo).length;
+  int get favoriteCount =>
+      albumPhotos.where((photo) => photo.isFavorite).length;
   int get thisMonthCount {
     final now = DateTime.now();
-    return photos
+    return albumPhotos
         .where((photo) =>
             photo.createdAt.year == now.year &&
             photo.createdAt.month == now.month)
         .length;
   }
 
-  List<PhotoTagInfo> tagsWithInfo(
-    TaxonomyResolver taxonomy, [
-    List<UserTag> userTags = const [],
-  ]) {
+  List<PhotoTagInfo> tagsWithInfo(TaxonomyResolver taxonomy) {
     final counts = <String, int>{};
     final labels = <String, String>{};
     final colors = <String, int>{};
@@ -160,24 +175,27 @@ class PhotoState {
       labels[tag.id] = tag.label;
       colors[tag.id] = taxonomy.colorOf('photo_tags', tag.id).toARGB32();
     }
-    for (final photo in photos) {
-      for (final tag in photo.tags) {
-        final id = taxonomy.photoTagId(tag);
+    for (final photo in albumPhotos) {
+      for (final id in photo.tags.map(taxonomy.photoTagId).toSet()) {
         counts[id] = (counts[id] ?? 0) + 1;
-        labels[id] = taxonomy.photoTagLabel(tag);
+        labels[id] = taxonomy.photoTagLabel(id);
         colors[id] = taxonomy
-            .colorOf(
-              'photo_tags',
+            .photoTagColor(
               id,
               fallback: Color(tagColor(id)),
             )
             .toARGB32();
       }
     }
-    for (final tag in userTags) {
+    for (final tag in taxonomy.userTags.where((tag) =>
+        tag.scope == UserTagScope.photo && tag.enabled && !tag.isDeleted)) {
       counts.putIfAbsent(tag.id, () => 0);
       labels.putIfAbsent(tag.id, () => tag.name);
-      colors.putIfAbsent(tag.id, () => tagColor(tag.color ?? tag.id));
+      colors.putIfAbsent(
+          tag.id,
+          () => taxonomy
+              .photoTagColor(tag.id, fallback: Color(tagColor(tag.id)))
+              .toARGB32());
     }
     final tags = counts.entries
         .map(
@@ -221,29 +239,58 @@ class PhotoState {
 }
 
 class PhotoNotifier extends StateNotifier<PhotoState> {
-  PhotoNotifier(this._ref)
+  PhotoNotifier(this._ref, this._repository)
       : super(PhotoState(
             currentMonth: DateTime.now().month,
             currentYear: DateTime.now().year));
 
   final Ref _ref;
+  final PhotoRepository _repository;
+  List<PetPhoto> _persisted = const [];
+  List<PetPhoto> _projected = const [];
+  int _loadRevision = 0;
+  int _contextRevision = 0;
+  final _mutating = <String>{};
 
-  Future<void> load(String? petId) async {
+  bool _isCurrent(String petId, int revision) =>
+      mounted && state.petId == petId && revision == _contextRevision;
+
+  Future<void> load(String? petId, {bool forceRefresh = false}) async {
     if (petId == null) {
-      state = state.copyWith(petId: null, photos: const [], loading: false);
+      _loadRevision++;
+      _contextRevision++;
+      _persisted = const [];
+      _projected = const [];
+      state = PhotoState(
+          currentMonth: state.currentMonth, currentYear: state.currentYear);
       return;
     }
-    if (state.petId == petId && state.photos.isNotEmpty) return;
-    state = state.copyWith(petId: petId, loading: true, error: null);
+    if (!forceRefresh &&
+        state.petId == petId &&
+        (state.loading || _persisted.isNotEmpty)) {
+      return;
+    }
+    if (state.petId != petId) {
+      _contextRevision++;
+      _persisted = const [];
+      _projected = const [];
+      state = PhotoState(
+          petId: petId,
+          currentMonth: state.currentMonth,
+          currentYear: state.currentYear);
+    }
+    final revision = ++_loadRevision;
+    state = state.copyWith(loading: true, error: null);
     try {
-      final photos = await _ref.read(photoRepositoryProvider).listPhotos(petId);
+      final photos = await _repository.listPhotos(petId);
+      if (!mounted || revision != _loadRevision) return;
+      _persisted = photos.where((photo) => photo.petId == petId).toList();
       state = state.copyWith(
-        petId: petId,
-        photos: photos,
+        photos: _combinedPhotos(),
         loading: false,
-        displayCount: 30,
       );
     } catch (error) {
+      if (!mounted || revision != _loadRevision) return;
       state = state.copyWith(
         loading: false,
         error: userFacingError(error, fallback: '相册加载失败，请稍后重试'),
@@ -253,75 +300,122 @@ class PhotoNotifier extends StateNotifier<PhotoState> {
 
   Future<PetPhoto?> addPhoto(PetPhoto photo) async {
     final petId = state.petId;
-    if (petId == null) return null;
-    final created =
-        await _ref.read(photoRepositoryProvider).createPhoto(petId, photo);
+    if (petId == null || photo.petId != petId) return null;
+    final revision = _contextRevision;
+    final created = await _repository.createPhoto(petId, photo);
+    if (!_isCurrent(petId, revision)) return null;
     await _enqueuePhotoChange(created, 'create');
-    state = state.copyWith(photos: [created, ...state.photos]);
+    if (!_isCurrent(petId, revision)) return null;
+    _replacePhoto(created);
     return created;
   }
 
   Future<void> deletePhoto(PetPhoto photo) async {
     final petId = state.petId;
-    if (petId == null || photo.isRecordAttachment) return;
-    await _ref.read(photoRepositoryProvider).deletePhoto(petId, photo.id);
-    await _enqueuePhotoChange(photo, 'delete');
-    state = state.copyWith(
-      photos: state.photos.where((item) => item.id != photo.id).toList(),
-    );
+    if (petId == null ||
+        photo.petId != petId ||
+        photo.isRecordAttachment ||
+        !_mutating.add(photo.id)) {
+      return;
+    }
+    final revision = _contextRevision;
+    try {
+      await _repository.deletePhoto(petId, photo.id);
+      if (!_isCurrent(petId, revision)) return;
+      await _enqueuePhotoChange(photo, 'delete');
+      if (!_isCurrent(petId, revision)) return;
+      _loadRevision++;
+      _persisted = _persisted.where((item) => item.id != photo.id).toList();
+      state = state.copyWith(photos: _combinedPhotos(), loading: false);
+    } finally {
+      _mutating.remove(photo.id);
+    }
   }
 
   Future<void> toggleFavorite(PetPhoto photo) async {
-    final petId = state.petId;
-    if (petId == null) return;
-    final updated = photo.copyWith(isFavorite: !photo.isFavorite);
-    if (!photo.isRecordAttachment) {
-      await _ref.read(photoRepositoryProvider).updatePhoto(petId, updated);
-      await _enqueuePhotoChange(updated, 'update');
-    }
-    _replacePhoto(updated);
+    final current =
+        state.photos.where((item) => item.id == photo.id).firstOrNull;
+    if (current == null) return;
+    await _savePhoto(current.copyWith(isFavorite: !current.isFavorite));
   }
 
   Future<void> addTag(String id, String tag) async {
     final photo = state.photos.where((item) => item.id == id).firstOrNull;
-    if (photo == null || photo.tags.contains(tag)) return;
-    await _updatePhotoTags(photo, [...photo.tags, tag]);
+    final taxonomy = _ref.read(photoTaxonomyProvider);
+    final idTag = taxonomy.photoTagId(tag);
+    if (photo == null || photo.tags.map(taxonomy.photoTagId).contains(idTag)) {
+      return;
+    }
+    await _updatePhotoTags(photo, [...photo.tags, idTag]);
   }
 
   Future<void> removeTag(String id, String tag) async {
     final photo = state.photos.where((item) => item.id == id).firstOrNull;
     if (photo == null) return;
+    final taxonomy = _ref.read(photoTaxonomyProvider);
+    if (taxonomy.isFixedPhotoTag(tag)) return;
     await _updatePhotoTags(
-        photo, photo.tags.where((item) => item != tag).toList());
+        photo,
+        photo.tags
+            .where(
+                (item) => taxonomy.photoTagId(item) != taxonomy.photoTagId(tag))
+            .toList());
   }
 
   Future<void> _updatePhotoTags(PetPhoto photo, List<String> tags) async {
+    final taxonomy = _ref.read(photoTaxonomyProvider);
+    await _savePhoto(
+        photo.copyWith(tags: tags.map(taxonomy.photoTagId).toSet().toList()));
+  }
+
+  Future<void> _savePhoto(PetPhoto photo) async {
     final petId = state.petId;
-    if (petId == null) return;
-    final updated = photo.copyWith(tags: tags);
-    if (!photo.isRecordAttachment) {
-      await _ref.read(photoRepositoryProvider).updatePhoto(petId, updated);
-      await _enqueuePhotoChange(updated, 'update');
+    if (petId == null || photo.petId != petId || !_mutating.add(photo.id)) {
+      return;
     }
-    _replacePhoto(updated);
+    final revision = _contextRevision;
+    try {
+      final persisted = _persisted.any((item) => item.id == photo.id);
+      var updated = persisted
+          ? await _repository.updatePhoto(petId, photo)
+          : await _repository.createPhoto(petId, photo);
+      if (!_isCurrent(petId, revision)) return;
+      // Registering an attachment returns its canonical ID without editing it.
+      if (!persisted && photo.isRecordAttachment) {
+        updated = await _repository.updatePhoto(
+          petId,
+          updated.copyWith(isFavorite: photo.isFavorite, tags: photo.tags),
+        );
+        if (!_isCurrent(petId, revision)) return;
+      }
+      await _enqueuePhotoChange(updated, persisted ? 'update' : 'create');
+      if (!_isCurrent(petId, revision)) return;
+      _replacePhoto(updated);
+    } finally {
+      _mutating.remove(photo.id);
+    }
   }
 
   void _replacePhoto(PetPhoto updated) {
-    state = state.copyWith(
-      photos: [
-        for (final photo in state.photos)
-          photo.id == updated.id ? updated : photo,
-      ],
-    );
+    _loadRevision++;
+    _persisted = [
+      updated,
+      ..._persisted.where((photo) => photo.id != updated.id)
+    ];
+    state = state.copyWith(photos: _combinedPhotos(), loading: false);
   }
 
   Future<void> _enqueuePhotoChange(PetPhoto photo, String action) async {
-    if (!_ref.read(dataModeProvider).isReal || photo.isRecordAttachment) {
+    if (!mounted) throw StateError('登录账号已变更，请重试');
+    final session = _ref.read(sessionProvider);
+    if (kIsWeb || !_ref.read(dataModeProvider).isReal) {
       return;
     }
-    await const SyncChangeStore().enqueue(
-      photoSyncChange(photo: photo, action: action),
-    );
+    await _ref.read(syncChangeStoreProvider).enqueue(
+          photoSyncChange(photo: photo, action: action),
+          isCurrentSession: () =>
+              mounted && identical(_ref.read(sessionProvider), session),
+        );
   }
 
   void setSearchQuery(String value) {
@@ -386,24 +480,63 @@ class PhotoNotifier extends StateNotifier<PhotoState> {
   }
 
   void mergeRecordAttachments(List<PetPhoto> recordPhotos) {
-    final existing = {for (final photo in state.photos) photo.id: photo};
-    var changed = false;
-    for (final photo in recordPhotos) {
-      if (!existing.containsKey(photo.id)) {
-        existing[photo.id] = photo;
-        changed = true;
-      }
+    final current =
+        recordPhotos.where((photo) => photo.petId == state.petId).toList();
+    if (current.length == _projected.length &&
+        Iterable<int>.generate(current.length).every((index) {
+          final old = _projected[index];
+          final next = current[index];
+          return old.id == next.id &&
+              old.url == next.url &&
+              old.type == next.type &&
+              old.name == next.name &&
+              old.createdAt == next.createdAt &&
+              listEquals(old.tags, next.tags);
+        })) {
+      return;
     }
-    if (!changed) return;
-    final merged = existing.values.toList()
-      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    state = state.copyWith(photos: merged);
+    _projected = current;
+    state = state.copyWith(photos: _combinedPhotos());
+    if (_ref.read(dataModeProvider).isReal &&
+        !state.loading &&
+        state.petId != null) {
+      unawaited(load(state.petId, forceRefresh: true));
+    }
   }
+
+  List<PetPhoto> _combinedPhotos() {
+    final recordKeys = _persisted
+        .where((photo) => photo.isRecordAttachment)
+        .map(recordAttachmentKey)
+        .toSet();
+    return [
+      ..._persisted,
+      ..._projected
+          .where((photo) => !recordKeys.contains(recordAttachmentKey(photo)))
+    ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  }
+}
+
+String recordAttachmentKey(PetPhoto photo) {
+  final uri = Uri.tryParse(photo.url);
+  final url =
+      uri != null && uri.path.startsWith('/uploads/') ? uri.path : photo.url;
+  return '${photo.petId}:${photo.recordType}:${photo.recordId}:$url';
+}
+
+String photoDisplayName(PetPhoto photo, TaxonomyResolver taxonomy) {
+  if (photo.isRecordAttachment &&
+      photo.recordType != null &&
+      photo.name == '${photo.recordType} record') {
+    return taxonomy.photoTagLabel(photo.recordType!);
+  }
+  return photo.name;
 }
 
 final photoStateProvider =
     StateNotifierProvider<PhotoNotifier, PhotoState>((ref) {
-  return PhotoNotifier(ref);
+  ref.watch(sessionProvider.select((session) => session.token));
+  return PhotoNotifier(ref, ref.watch(photoRepositoryProvider));
 });
 
 final recordAttachmentPhotosProvider = Provider<List<PetPhoto>>((ref) {
@@ -424,6 +557,7 @@ List<PetPhoto> recordsToPhotos(String petId, List<UnifiedRecord> records) {
           petId: petId,
           name: '${_recordTypeLabel(record.type)}附件',
           url: url,
+          type: isVideoMedia(url) ? 'video' : 'image',
           source: 'record',
           recordId: record.id,
           recordType: record.type,
@@ -440,7 +574,9 @@ List<PetPhoto> recordsToPhotos(String petId, List<UnifiedRecord> records) {
 
 List<String> _recordTags(UnifiedRecord record) {
   final tags = <String>[record.type];
-  if (record.title.trim().isNotEmpty) tags.add(record.title.trim());
+  if (record.type != 'weight' && record.title.trim().isNotEmpty) {
+    tags.add(record.title.trim());
+  }
   if (record.type == 'event' &&
       (record.title.contains('体检') ||
           record.title.contains('疫苗') ||

@@ -206,6 +206,48 @@ abstract class AppLocalizations {
   /// **'重试'**
   String get retry;
 
+  /// No description provided for @videoPlay.
+  ///
+  /// In zh, this message translates to:
+  /// **'播放视频'**
+  String get videoPlay;
+
+  /// No description provided for @videoPause.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂停视频'**
+  String get videoPause;
+
+  /// No description provided for @videoReplay.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新播放视频'**
+  String get videoReplay;
+
+  /// No description provided for @videoMute.
+  ///
+  /// In zh, this message translates to:
+  /// **'静音'**
+  String get videoMute;
+
+  /// No description provided for @videoUnmute.
+  ///
+  /// In zh, this message translates to:
+  /// **'开启声音'**
+  String get videoUnmute;
+
+  /// No description provided for @videoSeek.
+  ///
+  /// In zh, this message translates to:
+  /// **'视频进度'**
+  String get videoSeek;
+
+  /// No description provided for @videoLoadError.
+  ///
+  /// In zh, this message translates to:
+  /// **'视频无法播放，请检查网络或文件格式后重试'**
+  String get videoLoadError;
+
   /// No description provided for @empty.
   ///
   /// In zh, this message translates to:
