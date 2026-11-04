@@ -1,181 +1,34 @@
 # Hay!Pet 2.0
 
-宠物成长记录与智能分析应用 — 从零重构版
+宠物成长记录与智能分析平台，包含自托管 FastAPI 后端、Vue Web 客户端和 Flutter 客户端。
+围绕宠物档案、体重/花费/事件、媒体、提醒、分析报告和跨端数据管理组织功能。
 
-## 核心价值
+本文只维护项目定位和经源码核对的架构入口，不维护完成清单。
+核对日期：2026-11-03；源码存在不等于真实账号、跨端或原生设备验收通过。
 
-为宠物主人提供**一站式宠物健康管理平台**，集成档案管理、数据追踪、AI 智能分析、多端同步和数据安全保障。
+## 当前架构
 
-## 愿景
+| 层 | 当前实现与源码入口 |
+| --- | --- |
+| 后端 | FastAPI + SQLAlchemy；路由由 [main.py](../server/src/main.py) 注册，业务入口分布在 [api/](../server/src/api/) 和 [routers/](../server/src/routers/)。模型在 [models/](../server/src/models/)。 |
+| 数据库 | 当前默认且受支持的是 SQLite；[database.py](../server/src/database.py) 创建连接，启动时使用 `Base.metadata.create_all` 和 [runtime_schema.py](../server/src/migrations/runtime_schema.py)。没有 Alembic 迁移目录。 |
+| Web | Vue 3 + TypeScript + Vite、Pinia、Ant Design Vue；依赖见 [package.json](../frontend/package.json)，请求入口见 [client.ts](../frontend/src/api/client.ts)，启动和检查见 [Web README](../frontend/README.md)。 |
+| Flutter | Flutter + Riverpod；原生端使用 Drift 和同步 repository，Web 按 session 使用 API 或显式本地/demo 路径，不能把 Web 预览等同于原生离线能力。入口见 [repositories/](../flutter/lib/repositories/)、[sync_engine.dart](../flutter/lib/services/sync_engine.dart) 和 [数据契约](../docs/flutter/DATA_CONTRACT.md)。 |
+| 同步 | 后端 [sync/](../server/src/routers/sync/) 提供推送/拉取，[ws.py](../server/src/routers/ws.py) 提供实时通知。Web 与 Flutter 必须使用同一后端和同一认证 user ID 才能声明跨端互通。 |
+| 备份 | [backup/](../server/src/services/backup/) 包含快照、加密 ZIP、调度和 WebDAV/S3/Supabase 远端客户端；当前不是 rclone 驱动。远端连通和恢复结果须单独验收。 |
+| 部署 | [Dockerfile](../Dockerfile) 构建 Web 并由 FastAPI 提供静态文件；[docker-compose.yml](../docker-compose.yml) 是 SQLite 部署入口。旧 PostgreSQL overlay 仅供历史参考，不是已支持的部署方案。 |
 
-打造一个**自托管、隐私优先、功能完整**的宠物管理解决方案，参照 BeeCount-Cloud 的成熟架构，实现：
-- 数据完全自主掌控
-- 多端实时同步
-- 多重备份保障
-- AI 驱动的健康洞察
+## 文档职责
 
-## 技术架构
+- [REQUIREMENTS.md](REQUIREMENTS.md)：能力目标、原始需求 ID 追溯，不表示实现或完成状态。
+- [当前计划](../docs/PLAN.md)：唯一待办、执行顺序、进展与验证缺口摘要；旧 STATE/ROADMAP 仅保留跳转。
+- [文档索引](../docs/README.md)：开发、部署、功能契约和验收记录。
+- [研究索引](research/README.md)：仍有用途的研究与验证策略，不是额外路线图。
+- [仓库治理](../docs/repository-governance.md)：目录、文档、脚本和证据的归属。
 
-### 后端 (Python/FastAPI)
-- **框架**: FastAPI + Uvicorn
-- **数据库**: SQLite (WAL 模式) / PostgreSQL (生产可选)
-- **ORM**: SQLAlchemy 2.0 + Alembic 迁移
-- **认证**: JWT (access_token + refresh_token)
-- **同步**: WebSocket 实时推送
-- **备份**: rclone 多远端 + AES-256 加密
+默认使用真实后端账号开发；demo/mock 只用于明确标识的视觉 fallback。
+功能细节与验收边界以 [开发规范](../docs/development-standards.md) 和对应功能契约为准。
+`reference/` 只供比较，不能据此推断当前架构或已实现能力。
 
-### 前端 (Vue 3)
-- **框架**: Vue 3 + Vite + TypeScript
-- **UI 库**: Ant Design Vue 4.x
-- **状态管理**: Pinia
-- **图表**: ECharts + Chart.js
-- **HTTP**: Axios
-
-### 部署
-- **容器化**: Docker + Docker Compose
-- **单容器**: 后端 + 前端静态文件一体化
-- **数据持久化**: 单个 volume 挂载
-
-## 核心功能模块
-
-### 1. 用户系统
-- 注册/登录/登出
-- 设备管理 (查看/强制下线)
-- 用户偏好设置
-- 2FA 双因素认证 (可选)
-
-### 2. 宠物档案
-- 宠物 CRUD (姓名/类型/品种/生日/性别/头像/备注)
-- 多宠物支持
-- 宠物切换
-
-### 3. 数据追踪
-- **体重记录**: 记录/图表/趋势分析
-- **健康事件**: 疫苗/驱虫/体检/疾病/用药/手术
-- **花费记录**: 分类记账/统计/预算
-- **提醒事项**: 定时提醒/优先级/完成状态
-
-### 4. 媒体管理
-- 照片/视频上传
-- 相册浏览 (网格/瀑布流/时间线)
-- 图片裁剪
-- 存储路径管理
-
-### 5. AI 智能分析
-- 健康趋势预测
-- 体重异常检测
-- 行为模式识别
-- 饮食建议生成
-- MCP Server (LLM 自然语言交互)
-
-### 6. 数据同步
-- WebSocket 实时推送
-- 增量同步 (基于 change_id)
-- 冲突解决 (LWW + 设备 ID)
-- 离线优先策略
-
-### 7. 数据备份
-- rclone 多远端支持 (S3/R2/WebDAV/Google Drive)
-- AES-256 加密备份
-- 定时自动备份 (APScheduler cron)
-- 备份历史管理
-- 一键恢复
-
-### 8. 数据导入导出
-- CSV 导入 (支持支付宝/微信账单)
-- JSON 完整数据导入导出
-- 数据验证与冲突处理
-
-## API 设计
-
-| 路由组 | 端点 | 说明 |
-|---|---|---|
-| `/api/v1/auth` | POST /register, /login, /refresh, /logout | 认证 |
-| `/api/v1/pets` | GET /, POST /, PATCH /:id, DELETE /:id | 宠物 CRUD |
-| `/api/v1/weight` | GET /:pet_id, POST /, PATCH /:id, DELETE /:id | 体重记录 |
-| `/api/v1/events` | GET /:pet_id, POST /, PATCH /:id, DELETE /:id | 健康事件 |
-| `/api/v1/expenses` | GET /:pet_id, POST /, PATCH /:id, DELETE /:id | 花费记录 |
-| `/api/v1/reminders` | GET /:pet_id, POST /, PATCH /:id, DELETE /:id | 提醒事项 |
-| `/api/v1/photos` | GET /:pet_id, POST /upload, DELETE /:id | 照片管理 |
-| `/api/v1/backup` | GET /schedules, POST /run, GET /history | 备份管理 |
-| `/api/v1/ai` | POST /analyze, POST /summary | AI 分析 |
-| `/api/v1/sync` | GET /pull, POST /push | 多端同步 |
-| `/api/v1/profile` | GET /me, PATCH /me | 用户偏好 |
-| `/api/v1/import` | POST /csv, POST /json | 数据导入 |
-
-## 数据库表结构
-
-| 表名 | 用途 | 核心字段 |
-|---|---|---|
-| `users` | 用户认证 | id, email, password_hash, is_admin |
-| `user_profiles` | 用户偏好 | user_id, display_name, avatar_url, ai_config_json |
-| `pets` | 宠物档案 | id, user_id, name, type, species, birth_date, gender |
-| `weight_records` | 体重记录 | id, pet_id, weight, date, notes |
-| `event_records` | 健康事件 | id, pet_id, date, record_type, description |
-| `record_types` | 事件类型 | id, value, label, color, is_system |
-| `expense_records` | 花费记录 | id, pet_id, category, amount, date |
-| `expense_categories` | 花费分类 | id, user_id, name, icon, color |
-| `reminders` | 提醒事项 | id, pet_id, title, due_date, priority, is_completed |
-| `photos` | 照片 | id, pet_id, url, storage_path |
-| `sync_changes` | 同步事件流 | change_id, user_id, entity_type, action, payload_json |
-| `backup_*` | 备份系统 | (参照 BeeCount-Cloud) |
-
-## 参考资源
-
-| 路径 | 用途 |
-|---|---|
-| `reference/BeeCount-Cloud/` | 后端架构、同步系统、备份系统参考 |
-| `reference/hay-pet-v1/` | 旧版 Hay!Pet 代码 (Vue 3 + Element Plus + Supabase) |
-| `reference/honeycomb/` | Skills/Plugins 结构参考 |
-| `reference/ui-design/` | UI 设计素材 |
-
-## 项目结构
-
-```
-hay!pet/
-├── server/                       # FastAPI 后端
-│   ├── src/
-│   │   ├── models.py
-│   │   ├── database.py
-│   │   ├── config.py
-│   │   ├── security.py
-│   │   ├── main.py
-│   │   ├── routers/
-│   │   └── services/
-│   ├── alembic/
-│   ├── tests/
-│   ├── server.py
-│   ├── requirements.txt
-│   └── Makefile
-│
-├── frontend/                     # Vue 3 前端
-│   ├── src/
-│   │   ├── api/
-│   │   ├── stores/
-│   │   ├── views/
-│   │   ├── components/
-│   │   ├── composables/
-│   │   ├── router/
-│   │   ├── styles/
-│   │   ├── types/
-│   │   └── utils/
-│   ├── package.json
-│   └── vite.config.ts
-│
-├── reference/                    # 参考代码 (git 排除)
-├── .claude-plugin/
-├── skills/
-├── docs/
-├── docker-compose.yml
-├── Makefile
-├── AGENTS.md
-├── CLAUDE.md
-└── .env.example
-```
-
-## 约束
-
-- 单容器部署，零外部依赖 (SQLite)
-- 数据不离开用户服务器
-- 无广告、无订阅、无第三方追踪
-- 中文优先，支持国际化扩展
+原始设计全文保存在 [2026-11-03 归档](archive/2026-11-03-planning-baseline/README.md)。
+历史 API 表、目录树、依赖选型和完成声明不再作为当前实现来源。

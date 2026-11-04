@@ -1,111 +1,48 @@
-# Hay!Pet 2.0 需求文档
+# Hay!Pet 2.0 需求入口
 
-## v1 需求 (MVP)
+整理日期：2026-11-03。本文描述能力目标并保留原始 ID 的追溯关系，**不是实现清单或验收状态表**。
+优先级、当前范围、结果和缺口只在 [当前计划](../docs/PLAN.md) 及其引用的验收记录维护。
 
-### R-001 用户认证
-- **REQ-001**: 邮箱注册
-- **REQ-002**: 邮箱登录
-- **REQ-003**: 登出
-- **REQ-004**: Token 刷新 (access_token 60min + refresh_token 30天)
-- **REQ-005**: 设备管理 (查看在线设备)
+## 当前能力目标
 
-### R-002 宠物档案
-- **REQ-006**: 创建宠物 (姓名/类型/品种/生日/性别/头像/备注)
-- **REQ-007**: 查看宠物列表
-- **REQ-008**: 编辑宠物信息
-- **REQ-009**: 删除宠物
-- **REQ-010**: 多宠物切换
+- 在同一账号下管理多宠物档案、体重、花费、事件、提醒和媒体。
+- 通过明细、洞察和报告查看实际记录；AI 结果须区分数据来源与服务模式。
+- Web 与 Flutter 消费一致的后端、配置和账号私有数据契约；明确在线、离线、visitor 与 demo 的边界。
+- 提供可验证的数据同步、导入导出、备份恢复、设备和账号管理路径。
+- 支持响应式 Web 与 Flutter 原生客户端；浏览器、模拟器和真机证据分别记录。
 
-### R-003 体重追踪
-- **REQ-011**: 添加体重记录 (日期/体重/备注)
-- **REQ-012**: 编辑/删除体重记录
-- **REQ-013**: 体重列表 (分页)
-- **REQ-014**: 体重趋势图 (ECharts)
-- **REQ-015**: 体重统计 (最高/最低/平均/变化)
+逐字段行为以 [Flutter 功能契约](../docs/flutter/features/)、[数据契约](../docs/flutter/DATA_CONTRACT.md) 和实际后端/API 来源为准。
+新增需求先补对应契约，再由路线图安排；不要把历史勾选状态或一个页面的存在当成需求已满足。
 
-### R-004 健康事件
-- **REQ-016**: 事件 CRUD (疫苗/驱虫/体检/疾病/用药/手术/其他)
-- **REQ-017**: 日历视图
-- **REQ-018**: 时间线视图
-- **REQ-019**: 表格视图
-- **REQ-020**: 自定义事件类型
+## 原始 ID 追溯
 
-### R-005 花费记录
-- **REQ-021**: 花费 CRUD (食物/医疗/玩具/美容/日用品/其他)
-- **REQ-022**: 分类统计 (饼图)
-- **REQ-023**: 趋势分析 (柱状图)
-- **REQ-024**: 快速记账
+原始全文及 `REQ-001` 至 `REQ-063` 均保留在 [归档需求文档](archive/2026-11-03-planning-baseline/REQUIREMENTS.md)。
+下表只索引原意，不重新编号，也不承诺所有历史提案都进入当前迭代。
 
-### R-006 提醒事项
-- **REQ-025**: 提醒 CRUD (标题/备注/日期/优先级)
-- **REQ-026**: 完成状态切换
-- **REQ-027**: 分类管理
+| 原始分组 | 原始需求 ID | 需求主题 |
+| --- | --- | --- |
+| [R-001](archive/2026-11-03-planning-baseline/REQUIREMENTS.md#r-001-用户认证) | REQ-001 至 REQ-005 | 认证、会话与设备 |
+| [R-002](archive/2026-11-03-planning-baseline/REQUIREMENTS.md#r-002-宠物档案) | REQ-006 至 REQ-010 | 宠物档案与切换 |
+| [R-003](archive/2026-11-03-planning-baseline/REQUIREMENTS.md#r-003-体重追踪) | REQ-011 至 REQ-015 | 体重记录与统计 |
+| [R-004](archive/2026-11-03-planning-baseline/REQUIREMENTS.md#r-004-健康事件) | REQ-016 至 REQ-020 | 健康事件与分类 |
+| [R-005](archive/2026-11-03-planning-baseline/REQUIREMENTS.md#r-005-花费记录) | REQ-021 至 REQ-024 | 花费记录与统计 |
+| [R-006](archive/2026-11-03-planning-baseline/REQUIREMENTS.md#r-006-提醒事项) | REQ-025 至 REQ-027 | 提醒与完成状态 |
+| [R-007](archive/2026-11-03-planning-baseline/REQUIREMENTS.md#r-007-照片相册) | REQ-028 至 REQ-030 | 照片上传与相册 |
+| [R-008](archive/2026-11-03-planning-baseline/REQUIREMENTS.md#r-008-数据导入导出) | REQ-031 至 REQ-034 | JSON/CSV 导入导出 |
+| [R-009](archive/2026-11-03-planning-baseline/REQUIREMENTS.md#r-009-设置管理) | REQ-035 至 REQ-037 | 单位、日期和偏好 |
+| [R-010](archive/2026-11-03-planning-baseline/REQUIREMENTS.md#r-010-前端-ui) | REQ-038 至 REQ-040 | Web UI、响应式与设计 Token |
+| [R-011](archive/2026-11-03-planning-baseline/REQUIREMENTS.md#r-011-ai-分析) | REQ-041 至 REQ-044 | AI 分析与配置 |
+| [R-012](archive/2026-11-03-planning-baseline/REQUIREMENTS.md#r-012-多端同步) | REQ-045 至 REQ-047 | 实时、增量与冲突处理 |
+| [R-013](archive/2026-11-03-planning-baseline/REQUIREMENTS.md#r-013-数据备份) | REQ-048 至 REQ-052 | 远端、加密、调度、历史与恢复 |
+| [R-014](archive/2026-11-03-planning-baseline/REQUIREMENTS.md#r-014-高级功能) | REQ-053 至 REQ-056 | 2FA、MCP、裁剪与视频 |
+| [R-015](archive/2026-11-03-planning-baseline/REQUIREMENTS.md#r-015-国际化) | REQ-057 至 REQ-058 | 多语言与本地化格式 |
+| [R-016](archive/2026-11-03-planning-baseline/REQUIREMENTS.md#r-016-高级-ai) | REQ-059 至 REQ-061 | 高级 AI 与健康报告 |
+| [R-017](archive/2026-11-03-planning-baseline/REQUIREMENTS.md#r-017-社交功能) | REQ-062 至 REQ-063 | 宠物共享与邀请 |
 
-### R-007 照片相册
-- **REQ-028**: 照片上传
-- **REQ-029**: 相册浏览 (网格/瀑布流/时间线)
-- **REQ-030**: 照片详情
+## 历史假设与验收边界
 
-### R-008 数据导入导出
-- **REQ-031**: JSON 完整数据导出
-- **REQ-032**: JSON 数据导入
-- **REQ-033**: CSV 导出
-- **REQ-034**: CSV 导入
-
-### R-009 设置管理
-- **REQ-035**: 体重单位设置 (kg/g/lb)
-- **REQ-036**: 日期格式设置
-- **REQ-037**: 用户偏好保存
-
-### R-010 前端 UI
-- **REQ-038**: Vue 3 + Ant Design Vue 重构
-- **REQ-039**: 响应式设计 (桌面/平板/手机)
-- **REQ-040**: Design Token 系统
-
-## v2 需求 (第二阶段)
-
-### R-011 AI 分析
-- **REQ-041**: 健康趋势预测
-- **REQ-042**: 体重异常检测
-- **REQ-043**: AI 服务商配置
-- **REQ-044**: 自定义提示词
-
-### R-012 多端同步
-- **REQ-045**: WebSocket 实时推送
-- **REQ-046**: 增量同步 (基于 change_id)
-- **REQ-047**: 冲突解决 (LWW)
-
-### R-013 数据备份
-- **REQ-048**: rclone 多远端配置
-- **REQ-049**: AES-256 加密备份
-- **REQ-050**: 定时自动备份 (cron)
-- **REQ-051**: 备份历史管理
-- **REQ-052**: 一键恢复
-
-### R-014 高级功能
-- **REQ-053**: 2FA 双因素认证
-- **REQ-054**: MCP Server (LLM 自然语言交互)
-- **REQ-055**: 图片裁剪
-- **REQ-056**: 视频播放
-
-## v3 需求 (未来)
-
-### R-015 国际化
-- **REQ-057**: 多语言支持 (中文/英文)
-- **REQ-058**: 本地化日期/数字格式
-
-### R-016 高级 AI
-- **REQ-059**: 行为模式识别
-- **REQ-060**: 饮食建议生成
-- **REQ-061**: 综合健康报告
-
-### R-017 社交功能
-- **REQ-062**: 多用户共享宠物
-- **REQ-063**: 邀请机制
-
-## 范围外
-
-- 移动端原生 App (优先 Web)
-- 宠物社区/论坛
-- 宠物电商集成
-- 宠物医院对接
+- 原文的 v1/v2/v3 分期不再决定当前阶段；其中“原生 App 范围外”已被当前 Flutter 原生路线取代。
+- `REQ-048` 的 rclone 方案、`REQ-004` 的固定 Token 时长等属于原始方案细节，不是当前实现事实；参见 [项目架构](PROJECT.md)。
+- 2FA、邀请、指定云端 AI 能力等历史提案不能从需求 ID 推导为已实现；需在当前契约、路线图与验收证据中逐项确认。
+- [配置同步策略](research/CONFIG_SYNC_TEST_STRATEGY.md)、账号私有标签和 [原生运行契约](../docs/flutter/features/native-runtime.md) 补充原始列表未覆盖的细节。
+- 真实账号、双端 UI、视觉、模拟器和真机是不同证据级别；遵循 [开发规范](../docs/development-standards.md) 与 [验收门禁](../skills/haypet-check/SKILL.md)，不在本页复制易过期的完成百分比。

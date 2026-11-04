@@ -9,6 +9,11 @@ the current execution source.
 
 Current sources:
 
-- `.planning/STATE.md`
-- `.planning/ROADMAP.md`
-- `.planning/PHASE20_FLUTTER_STATUS.md`
+- [State](../../STATE.md)
+- [Roadmap](../../ROADMAP.md)
+- [Documentation](../../../docs/README.md)
+
+Historical notice added 2026-11-03: the July Phase 20 status is now preserved
+in the [planning baseline archive](../2026-11-03-planning-baseline/README.md).
+Original references inside the snapshots above retain their historical context;
+use the [archive index](../README.md) for navigation.

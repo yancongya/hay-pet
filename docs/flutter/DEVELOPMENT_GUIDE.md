@@ -16,9 +16,10 @@ This guide exists to stop ad-hoc Flutter rewrites. Every non-trivial Flutter fea
    - Use `docs/flutter/features/<feature>.md`.
    - Include data sources, provider contracts, UI order, localization requirements, and validation.
 
-4. Scaffold before implementation.
-   - Run `scripts/scaffold-flutter-feature.ps1 -Name <feature>`.
-   - Fill the generated feature contract before writing production code.
+4. Create or update the feature contract before implementation.
+   - Reuse existing feature files. New features may use the PowerShell helper
+     `scripts/scaffold-flutter-feature.ps1 -Name <feature>` when available.
+   - Other platforms create the same contract directly; the helper is optional.
 
 5. Implement with MD3 primitives.
    - Prefer `Scaffold`, `AppBar`, `SegmentedButton`, `NavigationBar`, `Card`/Material surfaces, `TextField`, `FilledButton`, and `TextButton`.
@@ -60,23 +61,26 @@ Record creation/editing has already caused repeated rework. Keep these constrain
 
 ## Preview
 
-Real account Flutter web preview:
+Windows real account Flutter web preview:
 
 ```powershell
 scripts/flutter-dev.ps1 -Port 5190 -Mode web-server -Restart -RealData
 ```
 
+macOS/Linux use the SDK command in `flutter/README.md`; no PowerShell
+installation is required. Both paths default to real backend accounts.
+
 Visual-only mock preview:
 
 ```powershell
-scripts/flutter-dev.ps1 -Port 5190 -Mode web-server -Restart
+scripts/flutter-dev.ps1 -Port 5190 -Mode web-server -Restart -Demo
 ```
 
 ## Data Modes
 
 Read `docs/flutter/DATA_CONTRACT.md` before changing repositories, tab data, empty states, or mock/demo behavior.
 
-- Visual checks use demo mode by default.
+- Visual checks use real account data by default; demo requires explicit `-Demo`.
 - Feature implementation checks use real account mode by default.
 - Real visitor/login checks use `-RealData`.
 - Mixed timelines must flow through `unifiedRecordsProvider`.

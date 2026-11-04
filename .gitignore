@@ -31,6 +31,12 @@ nul
 *.log
 logs/
 
+# Agent and browser run artifacts
+/.mimocode/
+/.omo/
+.playwright-cli/
+/output/playwright/
+
 # Temp
 tmp/
 temp/

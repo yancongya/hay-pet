@@ -85,6 +85,10 @@ panel:
    - Empty state is one add row.
    - Existing media is a thumbnail list.
    - Include photo, gallery image, gallery video, and video recording entries.
+   - Real-account selections upload bytes before saving record URLs. Image zoom
+     uses the shared media resolver; video preview reuses the album's
+     `MediaVideoPlayer`, with paused entry, seek, mute, localized retry and
+     close/background/route-change cleanup. See `photos.md` for playback scope.
 
 8. Localization and layout
    - Date/time controls must use Chinese labels and compact mobile-friendly
@@ -100,6 +104,10 @@ panel:
 - Weight stores canonical grams, even when the display unit is kg/lb.
 - Form unit selection is forbidden; use provider/settings.
 - Event recurrence uses `recurrenceType`, `recurrenceInterval`, `reminderTime`, and `nextDueDate` semantics.
+- The event content editor edits `description`; it must not substitute a
+  separate `notes` value or erase hidden playback `metadata`. Existing system
+  and check-in record categories survive an ordinary content edit. Check-in
+  statistics and parent/date identity are omitted unless explicitly changed.
 
 ## Localization Contract
 
@@ -119,17 +127,13 @@ panel:
 
 Minimum checks for this feature:
 
-```powershell
-F:\dev\flutter-sdk\flutter\bin\cache\dart-sdk\bin\dart.exe format flutter/lib/widgets/record
+```bash
+dart format flutter/lib/widgets/record
 git diff --check
-F:\dev\flutter-sdk\flutter\bin\flutter.bat analyze lib/widgets/record
+(cd flutter && flutter analyze lib/widgets/record)
 ```
 
-Preview:
-
-```powershell
-scripts/flutter-dev.ps1 -Port 5190 -Mode web-server -Restart
-```
+Preview: use the platform-specific real-account command in `flutter/README.md`.
 
 ## Non-Goals
 

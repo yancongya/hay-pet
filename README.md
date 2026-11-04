@@ -1,94 +1,82 @@
 # Hay!Pet 2.0
 
-宠物成长记录与智能分析平台
+宠物成长记录与智能分析平台，包含 FastAPI 后端、Vue Web 客户端和 Flutter 客户端。
 
-## 功能特性
+## 本地开发
 
-- 🐦 专注鹦鹉宠物管理（支持 12 种鹦鹉品种）
-- 📊 数据洞察与趋势分析
-- 📸 照片/视频管理
-- 🤖 AI 智能助手（支持 MCP 协议）
-- 📱 响应式设计，支持手机端
-- 🌙 暗色模式
-- 🌐 中英文国际化
+后端使用 Python 3.11+，当前默认且受支持的数据库是 SQLite。运行时通过 SQLAlchemy `create_all` 和兼容性 schema helper 初始化；项目当前没有 Alembic 迁移目录。
 
-## 快速开始
-
-### Docker 部署（推荐）
-
-```bash
-# 1. 克隆项目
-git clone https://github.com/your-repo/haypet-2.0.git
-cd haypet-2.0
-
-# 2. 启动
-docker compose up -d
-
-# 3. 查看管理员凭证
-docker compose logs haypet | grep -A 10 "管理员"
-
-# 4. 访问 http://localhost:5180
-```
-
-### 本地开发
-
-**后端**
 ```bash
 cd server
-make setup      # 创建 venv + 安装依赖
-make migrate    # 运行数据库迁移
-make dev        # 启动开发服务器 (端口 8080)
+make setup
+make dev
 ```
 
-**前端**
+Web 使用 Vite，默认端口 `5180`，并将 `/api` 与 `/uploads` 代理到 `http://localhost:8080`：
+
 ```bash
 cd frontend
-npm install     # 安装依赖
-npm run dev     # 启动 Vite 开发服务器 (端口 5180)
+npm ci
+npm run dev
 ```
 
-## 技术栈
+Flutter Web 可在 macOS/Linux 直接启动：
 
-| 层 | 选型 |
-|---|------|
-| 后端 | FastAPI + SQLAlchemy + Alembic |
-| 数据库 | SQLite (WAL) / PostgreSQL (可选) |
-| 前端 | Vue 3 + Vite + TypeScript |
-| UI | Ant Design Vue 4.x |
-| 图标 | Lucide Vue |
-| 状态管理 | Pinia |
-| 国际化 | vue-i18n |
-
-## 项目结构
-
+```bash
+cd flutter
+flutter pub get
+flutter run -d web-server --web-port 5190 --web-hostname 127.0.0.1 --dart-define=HAYPET_DEMO_PREVIEW=false
 ```
-hay!pet/
-├── server/              # FastAPI 后端
-│   ├── src/
-│   │   ├── api/         # API 路由
-│   │   ├── models.py    # SQLAlchemy 模型
-│   │   ├── config.py    # 配置
-│   │   └── security.py  # JWT + 密码
-│   ├── alembic/         # 数据库迁移
-│   └── tests/           # 测试
-├── frontend/            # Vue 3 前端
-│   ├── src/
-│   │   ├── api/         # API 客户端
-│   │   ├── stores/      # Pinia 状态
-│   │   ├── views/       # 页面组件
-│   │   ├── components/  # 通用组件
-│   │   └── config/      # 配置文件
-│   └── package.json
-├── Dockerfile           # Docker 构建
-├── docker-compose.yml   # Docker Compose
-└── docs/                # 文档
+
+Windows 可使用仓库 PowerShell 启动器：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/flutter-dev.ps1 -Port 5190 -RealData
+```
+
+真实账号模式需要先启动 FastAPI，并在 Web/Flutter 中登录同一后端账号。Demo 模式仅用于视觉预览，不作为功能验收依据。
+
+## Docker
+
+```bash
+docker compose up -d --build
+docker compose logs -f haypet
+```
+
+服务通过 `http://localhost:5180` 提供 Web 与 API。SQLite 数据位于 `./data`。首次启动且数据库没有用户时会创建管理员并输出初始密码；部署前请设置强随机 `JWT_SECRET`，登录后立即修改初始密码。PostgreSQL 旧 overlay 仅保留参考，缺少驱动和迁移验证，不能作为可用部署入口。
+
+## 回归验证
+
+```bash
+# 后端契约、Flutter 同步、配置和标签真实账号 smoke
+bash scripts/smoke-sync-e2e.sh
+
+# 追加 Flutter Web 双窗口、Vue、WebSocket、媒体、网课、报告和 AI 巡检
+HAYPET_RUN_WEB_SMOKE=1 HAYPET_RUN_AUTH_JOURNEY=1 bash scripts/smoke-sync-e2e.sh
+```
+
+完整脚本清单和证据边界见 [`scripts/README.md`](scripts/README.md)。浏览器、模拟器和原生设备检查说明见 [`docs/flutter/TESTING_PLATFORMS.md`](docs/flutter/TESTING_PLATFORMS.md)。
+
+## 目录
+
+```text
+server/       FastAPI、SQLAlchemy、API、服务和后端测试
+frontend/     Vue 3、Vite、Pinia 和 Web 测试
+flutter/      Flutter 客户端、Drift、本地化和客户端测试
+docs/         当前开发、功能、部署、验收文档及唯一计划 PLAN.md
+.planning/    兼容入口、架构/需求/研究与历史归档
+skills/       Hay!Pet 专项 Skills 与任务路由
+scripts/      启动、测试、smoke 和维护脚本
+reference/    只读参考项目，不是 Hay!Pet 当前实现来源
 ```
 
 ## 文档
 
+- [文档索引](docs/README.md)
+- [开发规范](docs/development-standards.md)
+- [仓库治理](docs/repository-governance.md)
 - [部署指南](docs/deployment.md)
-- [API 文档](docs/api.md)
+- [当前计划与进展](docs/PLAN.md)
+- [Plan / Goal 协作方式](docs/development-standards.md#planning-and-execution)
 
-## 许可证
-
-MIT License
+API 契约以 `server/src/` 和运行中的 FastAPI OpenAPI 文档为准。

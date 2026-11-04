@@ -36,6 +36,52 @@ Use the smallest skill set that covers the task:
 
 Do not load every Hay!Pet skill by default. The intent is to reduce repeated instruction text and keep the active guidance specific.
 
+## Planning and Execution
+
+GSD is no longer required for Hay!Pet work. Use the lightest workflow that fits:
+
+- Small, well-scoped changes: implement and verify directly; no plan artifact required.
+- Multi-step work: use a short plan with scope, steps and acceptance criteria.
+  Use the host's plan facility when available; otherwise an ordinary checklist
+  suffices. Do not install a plugin or simulate a mode/tool that is unavailable.
+- Long-running execution: create a Goal only when the user explicitly requests
+  one. Read any existing Goal first; never duplicate it or bypass a paused Goal.
+  A new request about docs does not resume paused implementation work.
+- Delegate only when authorized and independently scoped work makes it useful;
+  a Goal does not require subagents. Give each agent a disjoint responsibility,
+  integrate and verify its result, and close agents when no longer needed.
+
+[PLAN.md](PLAN.md) is the sole persistent backlog, order and progress summary.
+Read it when continuing planned work. Update steps as they finish and link to
+feature contracts and dated verification evidence rather than copying them.
+A runtime Goal tracks authorized execution, not a second product roadmap.
+Preserve pending items and pause status during workflow migrations. Do not mark
+a Goal complete while required work remains; report environment gaps separately.
+
+Plans and Goals never imply permission to commit, push, publish, change DNS or
+deploy. Use the scope authorized by the user for those actions. Do not run
+archived GSD yolo/automatic phase-commit rules. The same real-account, field-level
+and platform-specific acceptance gates apply with or without a planning tool.
+
+### Parallel Work and Commit Batches
+
+- The coordinating chat owns integration, `docs/PLAN.md`, shared contracts and
+  Git staging/commits. Each delegated task gets an explicit non-overlapping file
+  scope, baseline, acceptance target and test resource budget.
+- Prefer isolated worktrees once a reviewed baseline exists. A worktree from
+  HEAD does not include uncommitted fixes. Before that baseline, shared-checkout
+  tasks remain read-only unless the coordinator assigns a disjoint write set.
+- Run only one Flutter SDK test/build job at a time. Browser journeys use
+  independent ports, databases and run-scoped real accounts. Do not edit sources
+  or the orchestrator while their acceptance run is in progress.
+- After explicit commit authorization, review and test each coherent batch,
+  stage its exact paths/hunks, inspect the staged diff and commit. Preserve other
+  edits and staging. Evidence describes the tested snapshot and scope; a passing
+  working tree does not prove that a partial commit is self-contained.
+- Integrate dependent batches before final cross-client acceptance. Close
+  finished subagents; retry transient failures on the existing task without
+  creating duplicate chats, Goals or competing plans.
+
 ## Account Modes
 
 | Mode | Purpose | Can prove feature completion? |
@@ -80,6 +126,10 @@ not real accounts.
   tokens, and environment-specific endpoints out of Git.
 - Prefer idempotent API seed/bootstrap scripts so repeated setup does not create
   duplicate pets or records.
+- Persistent account passwords, API keys and service credentials are managed
+  through the existing NAS-backed `bwvault` and `bwvault-cli` Skill. Documents
+  retain stable aliases only; never ask for an already-managed secret again.
+  Disposable test accounts belong to isolated databases, not a separate vault.
 
 Using one account everywhere is not a goal. Using the same account on both
 clients is required only when the acceptance case claims Web/Flutter data
@@ -211,5 +261,28 @@ Hay!Pet does not need to copy BeeCount's ledger/account model, but it should cop
 
 - Keep commits scoped to the current feature or fix.
 - Do not include `.omo/` run artifacts unless the user explicitly asks.
-- Update feature docs/GSD notes with the behavior and verification commands.
+- Update affected feature docs and `docs/PLAN.md` with behavior and verification links.
 - Do not commit generated or unrelated local files unless they are required build outputs.
+
+## Repository and Script Governance
+
+Use `scripts/smoke-sync-e2e.sh` as the canonical full-stack regression entry.
+Use `scripts/run-flutter-test.sh` for Flutter tests so native asset hook errors
+cannot be hidden by a zero exit code. Windows uses `flutter-dev.ps1` for live
+preview; macOS/Linux use the SDK command in `flutter/README.md`.
+Standalone static launchers and `test-full.py` are legacy entries. The smoke
+orchestrator's fresh release build is valid evidence for its tested browser
+scope; serving an old build is not.
+
+Keep current work in `docs/PLAN.md`; do not generate new GSD phase/state files.
+Existing architecture, requirements and research keep their `.planning/` paths
+for compatibility. Useful new research belongs with its owning feature docs;
+superseded plans belong in `.planning/archive/`. `.omo/run-continuation/` and `.playwright-cli/` are local
+run artifacts. Browser screenshots and JSON evidence belong under
+`output/playwright/` and are ignored by Git.
+
+When adding a script or document, record its owner, platform, data mode, and
+whether it proves implementation, automation, real-account behavior, visual
+behavior, or physical-device behavior. Prefer one canonical entry per job and
+link compatibility or legacy entries to it instead of adding another parallel
+workflow.

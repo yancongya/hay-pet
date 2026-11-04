@@ -11,11 +11,12 @@ In scope:
 - Period navigation and latest-period reset.
 - Per-tab summary metrics, compact trend view, and primary breakdown/ranking.
 - Event check-in summary under the event tab.
-- Share/report entry as a top-level action, even if poster generation remains phased.
+- Share/report entry as a top-level action, using the existing report print dialog.
 
-Out of scope for the first Flutter pass:
+Separate responsibilities:
 
-- Full annual report carousel.
+- Annual stories belong to `flutter/lib/screens/reports/annual_report_story_screen.dart`;
+  keep their year selection, gestures and print/export checks separate from insight-tab metrics.
 - Deep heatmaps and every Web advanced analysis card.
 - AI-generated health advice.
 - Copying Web chart layouts or ECharts behavior directly.
@@ -46,11 +47,11 @@ Out of scope for the first Flutter pass:
 ## Flutter Targets
 
 - `flutter/lib/screens/insights/insights_placeholder.dart`
-- `flutter/lib/providers/insights_provider.dart` or `flutter/lib/utils/insights_metrics.dart`
+- `flutter/lib/utils/insights_metrics.dart`
 - `flutter/lib/widgets/insights/insight_metric_grid.dart`
 - `flutter/lib/widgets/insights/insight_breakdown_list.dart`
 - `flutter/lib/widgets/insights/insight_trend_card.dart`
-- `flutter/lib/utils/record_date_utils.dart` if period utilities are shared with details.
+- `flutter/lib/screens/reports/report_print_dialog.dart`
 
 ## UI Contract
 
@@ -74,21 +75,23 @@ Use BeeCount's analytics hierarchy as the layout source:
    - Event: total, type count, top type, frequency, type ranking.
    - Check-in: task count, total check-ins, average streak, completion rate.
 5. Secondary analysis:
-   - Heatmaps, monthly cross-type trends, top expense list, and advanced anomaly/safety cards should be below the primary flow or deferred.
+   - Heatmaps, monthly cross-type trends, top expense list, and advanced anomaly/safety cards belong below the primary flow. Implementation order belongs in [the current plan](../../PLAN.md).
 
 Do not reproduce the Web mobile issue where type controls, report entry, time controls, and share controls wrap into many rows.
 
 ## Data Contract
 
-- Use `unifiedRecordsProvider` for cross-type summaries and recent activity.
-- Use `weightStateProvider`, `expenseStateProvider`, and `eventStateProvider` for type-specific data.
-- Put derived statistics in a provider or pure utility, not inline in the screen widget.
+- `buildInsightMetrics` in `insights_metrics.dart` derives metrics from
+  `weightStateProvider`, `expenseStateProvider`, `eventStateProvider`, active
+  pet and effective configuration. Keep calculations in this shared utility.
 - The selected period must filter all tab metrics consistently.
+- Displayed values must preserve stored decimal precision and use the same
+  unit conversion as records and home; avoid rounding a fractional gram to an integer.
 - Demo mode uses seeded mock repositories.
 - Visitor mode uses local/empty records.
 - Real mode uses API-backed repositories according to `docs/flutter/DATA_CONTRACT.md`.
 
-Minimum first-pass metrics:
+Required metrics:
 
 - Weight: latest/current, max, min, average, first-to-last change, trend points.
 - Expense: total, average per day, average per transaction, count, category ranking.
@@ -119,15 +122,11 @@ flutter analyze lib/screens/insights lib/widgets/insights
 git diff --check
 ```
 
-Preview:
-
-```powershell
-scripts/flutter-dev.ps1 -Port 5190 -Mode web-server -Restart
-```
+Preview: use the platform-specific real-account command in `flutter/README.md`.
 
 ## Non-Goals
 
 - Do not copy Vue/ECharts layout directly into Flutter.
 - Do not add a separate Web-style page shell inside the existing Flutter shell.
-- Do not make every Web analytics card visible in the first Flutter pass.
+- Keep the first viewport focused on the selected tab's primary metrics.
 - Do not calculate statistics separately in each widget when a shared provider can own the contract.

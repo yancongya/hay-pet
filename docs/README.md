@@ -1,0 +1,36 @@
+# Hay!Pet Documentation
+
+## Current entry points
+
+- [Project overview](../.planning/PROJECT.md): purpose and source-verified architecture
+- [Requirements](../.planning/REQUIREMENTS.md): capability goals and original IDs, not completion status
+- [Development standards](development-standards.md): shared Web, Flutter and FastAPI rules
+- [Repository governance](repository-governance.md): structure, scripts, evidence and archives
+- [Deployment](deployment.md): Docker, BeeCount-aligned release/update strategy,
+  existing NAS Tunnel staging and upgrade-data preservation
+- [Web development](../frontend/README.md): current setup, API proxy and local checks
+- [Flutter data contract](flutter/DATA_CONTRACT.md): visitor/demo/real data modes and API boundary
+- [Flutter development guide](flutter/DEVELOPMENT_GUIDE.md): feature implementation workflow
+- [Flutter testing platforms](flutter/TESTING_PLATFORMS.md): browser, simulator and device evidence boundaries
+- [Script catalog](../scripts/README.md): commands, platforms, data mode and evidence
+- [Current plan](PLAN.md): sole backlog, order, progress and evidence links
+- [Plan / Goal workflow](development-standards.md#planning-and-execution): lightweight execution without GSD
+- [Research index](../.planning/research/README.md): still-relevant strategies and their evidence boundaries
+- [Current regression evidence](verification/2026-11-03-regression.md): actions,
+  field matrix, reproduced issues and explicit unverified states
+
+## Flutter feature contracts
+
+Feature-specific contracts are under `flutter/features/`. Start there when
+changing records, photos, insights, online lessons, settings, native runtime,
+or user-tag synchronization.
+
+## Historical material
+
+The [archive index](../.planning/archive/README.md) covers the retired GSD snapshots,
+legacy compose/agent plans and the original project/requirements/research.
+The [2026-11-03 batch](../.planning/archive/2026-11-03-planning-baseline/README.md)
+also preserves the July Phase 20 status. Historical bodies are retained unchanged
+for traceability, not active execution or current acceptance.
+The [2026-11-04 migration](../.planning/archive/2026-11-04-gsd-retirement/README.md)
+preserves the last STATE/ROADMAP/config; their old paths no longer own progress.

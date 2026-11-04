@@ -44,7 +44,9 @@ Rules:
 - Mock repositories are only valid in `demo`, and only for visual fallback.
 - Web `visitor` is intentionally empty and non-persistent until a browser local database is added.
 - IO `visitor` is persistent through Drift.
-- API repositories must receive the active `sessionProvider.token`; do not instantiate account-mode API clients without a token provider.
+- API repositories capture `accountApiClientProvider` for the session that
+  created them. Do not let an old request read a replacement account's token
+  dynamically, or instantiate account-mode clients without authentication.
 
 ## Real Account Test Accounts
 
@@ -81,6 +83,111 @@ All record tabs and dashboards should consume the same record state:
 
 Do not build a separate mock timeline inside a screen. If a screen needs visual data, run demo mode explicitly. If a screen needs feature validation, seed the real or guest backend account.
 
+### Record Sync Contract
+
+- Weight, expense and event `/sync/push` writes must project into the same
+  business tables as REST before acknowledging success. Record, attachment
+  index and change-log writes share one transaction; broadcasts follow commit.
+- The native queue coalesces by entity. A complete `update` can therefore create
+  an absent record, but a partial update cannot create a record with missing
+  required fields. Existing records merge omitted fields and keep their pet ID
+  and original creation time. Explicit null/empty values clear nullable fields.
+- Event snapshots include metadata, stable tag IDs, recurrence, reminder and
+  check-in state. REST accepts explicit check-in counts and parent/date fields;
+  null counters from legacy drafts mean unchanged on update, while zero resets.
+- LWW uses the accepted server timestamp and also protects legacy business rows
+  without a change log. Equal retries skip, stale writes reject, and delete
+  tombstones prevent stale resurrection. Foreign record/pet IDs are rejected.
+- The canonical runner includes `record_sync_real_account_smoke_test.dart`
+  when the authenticated journey is enabled. It uses two API logins for one
+  disposable account, actual Drift databases, the production queue/builder/
+  engine/applier, syncing repositories and a real upload. A controlled transport
+  outage verifies pending-safe reconnect refresh before push. This is
+  protocol/repository evidence, not
+  native UI, device, or account-switch acceptance.
+- Record REST responses expose the same canonical `updated_at` as the sync
+  envelope. Legacy null values resolve to creation time on read without changing
+  persisted rows. This does not repair historical missing projections.
+- Account partitioning has a separate implementation and test scope below.
+  Historical log-only record repair and subsecond Drift timestamp preservation
+  remain release gates. Do not infer them from this test.
+
+Native record repository hardening (automated and controlled-transport
+real-account wrapper checks passed on 2026-11-04; native UI remains unverified):
+
+- Refresh/get must preserve pending creates/edits/deletes and local writes that
+  finish while an older remote read is in flight. An acknowledged queue item
+  must not let that older response erase the local version.
+- Only transport failures permit offline mutation fallback. Authentication,
+  permission, validation, server, decoding and local-storage failures propagate;
+  they must not create a second record or silently report a remote save.
+- Repositories bind API credentials to the session that created them and reject
+  stale-session responses before updating the cache or pending queue.
+- Queue acknowledgement removes only submitted versions. Concurrent enqueues,
+  including newer edits to the same entity, must survive.
+- REST reads and incremental pulls share the provided Drift database/cache gate.
+  Pulls defer pending records and only remember remote versions after commit;
+  failed/stale writes cannot advance that in-memory reference.
+- Enqueue and clear check persistence results and restore previous queue/count
+  on failure. Serialization is isolate-local and is not crash-atomic storage.
+- These checks do not replace account-partitioned files/queues, atomic durable
+  record/outbox persistence, uncertain-POST recovery or native-device acceptance.
+
+Session-boundary continuation (focused automation on 2026-11-05):
+
+- Native pet/tag providers also capture their creating session/API client and
+  reject late success/failure before cache writes or offline enqueues. Only
+  transport failures allow offline fallback; HTTP, decoding and storage errors
+  propagate. Their pending-safe refresh was added in the account-scope
+  continuation below.
+- Push uses the session-bound API client, rechecks after waiting/HTTP, and
+  passes its session guard into queue reconciliation and persistence rollback.
+  Switching accounts resets push status; old completions cannot publish their
+  results or start a pull under the replacement session.
+- These guards cannot recall an already dispatched server operation. The
+  initial session-boundary tests alone did not prove persistent isolation.
+
+### Account Storage Scope
+
+Implementation as of 2026-11-05; final evidence and remaining gates are recorded
+in `docs/PLAN.md` and the dated verification report.
+
+- `account_storage_scope.dart` derives a filesystem-safe SHA-256 namespace from
+  normalized backend origin/path, mode and server-verified user ID. Drift files,
+  pending queue/count, device registration and the settings JSON use this scope.
+- Login's authenticated `user.id` or `/auth/me` supplies identity; local code
+  does not trust a decoded JWT claim. The identity store binds token fingerprints
+  to verified IDs. Same-account token renewal reuses storage; A/B, visitor and
+  different backends do not share it. Unverified sessions cannot read/write
+  account databases or queues.
+- The legacy global database, queue, device ID and settings remain untouched.
+  They are not assigned to the next login. Owner-confirmed recovery/import UX
+  is still pending; an empty new scope is not evidence that legacy data was lost.
+- Account settings persist as one allowlisted JSON document. Canonical
+  snake_case fields accept known Web/legacy aliases, merge partial media
+  settings, reject invalid known values and ignore unknown/credential keys.
+  Pull reloads the shared settings provider. Pending local settings defer a
+  known settings snapshot without advancing its pull cursor.
+- Native pet/tag/photo REST refresh protects pending changes, row fingerprints and
+  writes completed while reads were in flight. Editing an unpushed creation
+  retains its ID and `create` action. Native pull also defers pending
+  pet/tag/photo changes and parent-pet deletion while a pending child identifies
+  that pet. Known envelope/payload ID mismatches reject before cache writes.
+- Push validates all receipt identities/statuses before reconciliation. Missing
+  receipts remain pending; duplicate, foreign, unknown or malformed receipts
+  cannot acknowledge another queued change.
+- Backend pet/tag push merges a newer `create` snapshot into an existing owned
+  entity, supporting edits made before its first acknowledgement. A coalesced
+  create/delete retains a deletion marker even when the row never arrived.
+  Mismatched IDs/owners and stale REST timestamps reject; pet pull snapshots
+  contain the committed full row, not just a partial submitted patch.
+- Local queue/settings use SharedPreferences, not a Drift transaction. Rollback
+  tests do not prove crash-atomic record/outbox writes. External backup
+  preferences/credentials and some runtime preferences are still global;
+  this is not complete application-wide account isolation. Uncertain POST
+  recovery, legacy recovery, millisecond migration and native-device acceptance
+  remain separate work.
+
 ## Empty States
 
 Empty states must explain the active mode:
@@ -90,18 +197,21 @@ Empty states must explain the active mode:
 - Real mode may be empty because the backend account has no data.
 - Guest mode should show seeded sample data and should be resettable.
 
-For real account development and acceptance, use:
+For real account development and acceptance on Windows, use:
 
 ```powershell
 scripts/flutter-dev.ps1 -Port 5190 -Mode web-server -Restart -RealData
 ```
+
+On macOS/Linux, use the SDK command in `flutter/README.md`. Do not run the
+Windows launcher there. The backend URL and preview mode must be explicit.
 
 Run Web and Flutter against the same backend when verifying cross-client behavior. Log into the same real account on both clients, create or modify data on one side, and confirm the other side sees the same backend state after refresh/sync/realtime update.
 
 For visual-only mock checks, use:
 
 ```powershell
-scripts/flutter-dev.ps1 -Port 5190 -Mode web-server -Restart
+scripts/flutter-dev.ps1 -Port 5190 -Mode web-server -Restart -Demo
 ```
 
 ## Feature Checklist

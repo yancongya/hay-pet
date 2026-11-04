@@ -34,13 +34,15 @@ Reference:
 - `reference/BeeCount/lib/services/attachment_service.dart`
 - `reference/BeeCount/lib/data/repositories/attachment_repository.dart`
 
-Flutter should copy the mobile hierarchy, not the Web layout:
+Use these read-only references for mobile hierarchy and interaction; Hay!Pet's
+API, ownership, and media contracts remain authoritative:
 
 - Use a compact toolbar and chips instead of a large desktop control stack.
 - Use full-screen dark media preview with swipe and zoom behavior.
 - Treat record attachments as first-class album media.
-- Use local picker/data-url behavior for Web preview until native attachment
-  storage and upload services are wired.
+- Use the real media upload path for authenticated validation, including file
+  bytes and persisted metadata. A local picker/data-url preview alone cannot
+  prove upload, reload persistence, or cross-client media availability.
 
 ## Flutter Implementation
 
@@ -54,11 +56,98 @@ Flutter should copy the mobile hierarchy, not the Web layout:
 The provider merges manual/API photos with `unifiedRecordsProvider` attachment
 projections so record images appear in the album without a duplicate data model.
 
+### Album Consistency
+
+- The existing media catalog also serves lessons. Keep audio in that catalog,
+  but exclude it from album tiles, filters and photo/video summary counts.
+- Resolve private tag IDs and legacy names before system IDs/aliases through
+  the shared resolver. Disabled private tags remain readable on existing media;
+  only enabled tags are offered for new selection. Count each resolved tag once
+  per media item. Fixed source tags cannot be removed through the album.
+- Persist favorite, tag and deletion actions through the existing repository;
+  API failure must preserve displayed state and present a retryable error.
+- Reconcile attachments after edits/deletion and prefer persisted media IDs over
+  temporary projections for the same record and URL. Refreshes and older account
+  requests must not append stale entries or overwrite the newly selected pet.
+- Keep filter labels fully measurable on narrow screens. A dark fullscreen
+  preview reflects completed mutations while open; deletion requires confirmation.
+
+### Realtime Refresh
+
+- Web owns one account connection in `App.vue` through
+  `composables/useAccountSync.ts`; page navigation does not create additional
+  connections or stop album updates. The current album refresh action consumes
+  that same owner. Legacy `SyncView.vue` is not a routed acceptance surface.
+  The WebSocket uses the
+  configured API origin, with the same-origin Vite `/ws` proxy as a local fallback.
+- Existing `photo` and `user_tag` notifications refresh their existing stores.
+  Record notifications also refresh attachment photos. Bursts are coalesced,
+  a change during a request schedules a trailing refresh, and reconnect loads
+  current snapshots. No second photo catalog is maintained by the socket layer.
+- Flutter's saved auto-sync preference must initialize at application startup,
+  without requiring a visit to settings. Pulling a photo change must refresh the
+  current photo notifier after applying the existing native cache contract;
+  the Web no-op Drift applier alone is not a visible data update.
+- Account changes cancel queued work and prevent older results, errors and
+  cursors from changing the active session. Keep filters and selected media
+  identity when updating an open preview; close it when that item is deleted.
+- Realtime acceptance must leave both clients open. Manual reload/navigation
+  readback remains a separate persistence check and cannot substitute for
+  notification-driven updates. Existing backend change streams are prerequisites;
+  record REST routes without change notifications need their own follow-up.
+
+### Video Preview
+
+- Album lightbox and record attachment preview share
+  `flutter/lib/widgets/common/media_video_player.dart` and the official
+  `video_player` platform plugin; thumbnails never initialize a player.
+- Album type/MIME metadata is authoritative. URL fallback inspects only the URI
+  path, not a query suffix; uploaded videos retain their durable backend URL.
+- Previews open paused, with play/pause/replay, seek, elapsed/duration, mute,
+  loading and retryable localized error states. Close, page change, source
+  change and app backgrounding stop playback and release unused controllers.
+- The album toolbar, bounded media area and scrollable metadata footer do not
+  overlap playback controls. The fullscreen preview uses the existing dark
+  theme for metadata controls even when opened from a light page; closing it
+  must not change the page theme. Image zoom and gallery swipe remain available.
+- Browser verification must upload a playable video through an actual picker,
+  read it back on both clients and verify decoded dimensions/advancing playback.
+  Mock platform tests prove controller lifecycle only, not native codecs,
+  permissions, camera recording or background audio.
+
 ## Verification
 
-After changing Photos, run:
+Use `docs/development-standards.md`, `docs/flutter/DATA_CONTRACT.md`, and
+`skills/haypet-check/SKILL.md`. Real backend account data is the default;
+demo/mock is an explicitly marked visual fallback, not feature acceptance.
 
-- `dart format` on touched Flutter files
-- `git diff --check`
-- `flutter analyze lib/models/photo.dart lib/providers/photo_providers.dart lib/repositories/photo_repository.dart lib/repositories/api_photo_repository.dart lib/repositories/in_memory_photo_repository.dart lib/repositories/photo_repository_provider.dart lib/screens/photos lib/screens/home/home_screen.dart`
-- `flutter build web --debug --pwa-strategy=none --dart-define=HAYPET_DEMO_PREVIEW=true`
+After changing Photos, format only the touched Dart files. Run these commands
+from the repository root, with the Flutter SDK and dependencies available:
+
+```bash
+(cd flutter && flutter analyze lib/models/photo.dart lib/providers/photo_providers.dart lib/repositories/photo_repository.dart lib/repositories/api_photo_repository.dart lib/repositories/in_memory_photo_repository.dart lib/repositories/photo_repository_provider.dart lib/screens/photos lib/screens/home/home_screen.dart)
+bash scripts/run-flutter-test.sh test/api_photo_repository_test.dart
+(cd flutter && flutter build web --debug --dart-define=HAYPET_DEMO_PREVIEW=false)
+git diff --check
+```
+
+For live preview, use the platform-specific real-data entry in `flutter/README.md`.
+A real-mode build alone is not authentication or persistence evidence:
+
+1. Confirm the backend origin and authenticated user ID on Web and Flutter.
+2. Prepare an isolated real account with manual photos, record attachments, and
+   private tags through the API; include an empty account/state case.
+3. Exercise upload through the UI and check stored bytes/URLs and metadata.
+   Verify favorite, tag edits, manual-photo deletion, filters, views, preview,
+   and pagination against backend state after refresh and relogin.
+4. Confirm the other client sees the same account's changes. Keep system source
+   tags read-only and private tags account-scoped per
+   `docs/flutter/features/user-tags-sync.md`; check another account cannot
+   access the media or private tags.
+5. Check loading, empty, failure, and permission states without silently
+   substituting demo data. Keep record attachment projections free of duplicates.
+
+Record automated, real-account, cross-client, and visual evidence separately.
+Web picker/preview results do not prove Android/iOS permissions, native file
+storage, or device media behavior; use `docs/flutter/TESTING_PLATFORMS.md` and
+mark any untested native behavior as unverified.

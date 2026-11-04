@@ -20,11 +20,17 @@ Hay!Pet uses a small routing model for project skills. Avoid loading every skill
 The authoritative development rules are:
 
 - `docs/development-standards.md`
+- `docs/repository-governance.md`
 - `docs/flutter/DATA_CONTRACT.md`
 - `docs/flutter/DEVELOPMENT_GUIDE.md`
 - feature contracts under `docs/flutter/features/`
 
 Skills should route to these documents instead of duplicating their full content.
+Current work belongs only in `docs/PLAN.md`; execution choices belong in
+`docs/development-standards.md#planning-and-execution`. Do not require GSD,
+create a duplicate Goal/Plan Skill, repeat backlog checklists or copy
+implementation-specific constants into Skills. Global SkillDo entry Skills
+are managed centrally; this directory owns only repository-specific Skills.
 
 ## Loading Guidance
 

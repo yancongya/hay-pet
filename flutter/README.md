@@ -1,95 +1,47 @@
-# Hay!Pet Mobile (Flutter)
+# Hay!Pet Flutter 客户端
 
-Hay!Pet 2.0 移动端应用，使用 Flutter 开发。
+本目录包含 Flutter 应用、Drift 本地数据库、providers、repositories、页面、原生工程及 Flutter 测试。数据模式和同步契约以 [`../docs/flutter/DATA_CONTRACT.md`](../docs/flutter/DATA_CONTRACT.md) 为准，验收平台边界见 [`../docs/flutter/TESTING_PLATFORMS.md`](../docs/flutter/TESTING_PLATFORMS.md)。
 
-## 技术栈
-
-- **框架**: Flutter 3.x
-- **状态管理**: Riverpod
-- **路由**: go_router
-- **网络请求**: http
-- **图表**: fl_chart
-- **本地存储**: shared_preferences
-
-## 开发环境
-
-### 1. 安装 Flutter SDK
+## 依赖与运行
 
 ```bash
-# Windows
-# 下载 Flutter SDK: https://docs.flutter.dev/get-started/install/windows
-
-# Mac
-brew install flutter
-```
-
-### 2. 安装依赖
-
-```bash
-cd flutter
 flutter pub get
+flutter analyze
 ```
 
-### 3. 运行应用
+从 `flutter/` 目录启动 Flutter Web，连接本地 FastAPI 并使用真实账号模式：
 
 ```bash
-# Android 模拟器
-flutter run -d android
-
-# iOS 模拟器 (需要 Mac)
-flutter run -d ios
-
-# Web 浏览器
-flutter run -d chrome
-
-# Windows 桌面
-flutter run -d windows
+flutter run -d web-server --web-port 5190 --web-hostname 127.0.0.1 --dart-define=HAYPET_DEMO_PREVIEW=false
 ```
 
-### 4. 热更新
+Windows 用户也可以从仓库根目录运行 PowerShell 实时预览脚本：
 
-修改代码后自动热更新，无需重新编译。
-
-## 项目结构
-
-```
-flutter/
-├── lib/
-│   ├── main.dart          # 入口
-│   ├── app.dart           # App 配置
-│   ├── api/               # API 客户端
-│   │   └── client.dart
-│   ├── models/            # 数据模型
-│   │   └── pet.dart
-│   ├── providers/         # 状态管理
-│   ├── screens/           # 页面
-│   │   └── home/
-│   ├── widgets/           # 组件
-│   ├── utils/             # 工具函数
-│   └── theme/             # 主题配置
-│       └── theme.dart
-├── pubspec.yaml           # 依赖配置
-└── README.md
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/flutter-dev.ps1 -Port 5190 -RealData
 ```
 
-## API 配置
+该 `.ps1` 启动器依赖 Windows Flutter SDK 的 `flutter.bat`，不适用于 macOS/Linux。视觉 demo 需显式传入 `--dart-define=HAYPET_DEMO_PREVIEW=true` 或使用 Windows 启动器的 `-Demo`；demo 不能证明真实账号或同步功能。
 
-默认连接本地后端: `http://localhost:8080/api/v1`
-
-修改 `lib/api/client.dart` 中的 `baseUrl` 可以切换到其他环境。
-
-## 构建
+运行 Flutter 测试时从仓库根目录使用共享包装器，它会检查 native asset hook 的假成功输出：
 
 ```bash
-# Android APK
-flutter build apk
-
-# iOS
-flutter build ios
-
-# Web
-flutter build web
-
-# Windows
-flutter build windows
+bash scripts/run-flutter-test.sh
 ```
+
+## 目录
+
+```text
+lib/api/             HTTP 客户端
+lib/database/        Drift schema 与数据库
+lib/models/          领域模型
+lib/providers/       Riverpod 状态与依赖注入
+lib/repositories/    本地、远端及同步仓储
+lib/screens/         页面与流程
+lib/widgets/         可复用界面组件
+test/                单元和组件测试
+integration_test/    原生集成测试
+android/、ios/       平台工程与权限配置
+```
+
+Android/iOS 设备能力必须通过对应模拟器或真机验证；Flutter Web 预览不能代替原生测试。

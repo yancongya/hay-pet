@@ -1,112 +1,69 @@
 ---
 name: beecount-align
-description: 强制对齐 BeeCount 参考实现。任何后端/前端/MCP/测试开发前必须先查阅 BeeCount 对应代码。触发关键词:"参考 BeeCount"、"对齐实现"、"复刻功能"、"开发功能"。
+description: Hay!Pet 的 BeeCount 只读参考检索。用于明确要求 BeeCount 对齐、功能契约已指定参考，或需要比较同步、移动端层级、分类交互和测试模式的任务；不要求无关业务复制 BeeCount 路由或模型。
 ---
 
-# BeeCount 对齐规范 (强制)
+# BeeCount 参考与对齐
 
-## 核心原则
+## 适用边界
 
-**任何功能开发前，必须先查阅 BeeCount 参考实现！**
+以 `docs/development-standards.md` 和 Hay!Pet 功能契约为准。
+BeeCount 提供结构、交互和工程纪律参考，不是 Hay!Pet 的业务或 API 真相源。
 
-## 检查清单
+- 用户或功能契约明确要求对齐时，先阅读对应参考实现，保留已约定的页面层级、交互顺序和信息密度。
+- 无对应业务时，说明不适用；不要为无关功能强制搜索或复制 BeeCount。
+- `reference/` 只读，不修改参考项目，也不从参考路径导入运行时代码。
+- 不为追求一致而改名 Hay!Pet 的路由、字段、模型、认证或 MCP 工具；契约变更必须由本项目需求和兼容性决定。
+- 参考目录未就绪时报告缺口，不自动拉取、更新或修改子模块。
 
-### 1. 后端开发
+## 按需定位
 
-```
-reference/BeeCount-Cloud/src/
-├── routers/          # API 路由 → 对齐路径和响应格式
-├── models.py         # 数据模型 → 对齐字段命名
-├── services/         # 业务逻辑 → 对齐实现模式
-├── security.py       # 认证机制 → 对齐 JWT + PAT
-├── mcp/              # MCP 实现 → 对齐工具命名和架构
-└── tests/            # 测试 → 参考测试模式
-```
+| 范围 | 只读入口 | 比较重点 |
+| --- | --- | --- |
+| 后端与同步 | `reference/BeeCount-Cloud/src/routers/`、`reference/BeeCount-Cloud/src/services/`、`reference/BeeCount-Cloud/src/models.py` | 事务、错误处理、同步协议与权限边界，不复制账本业务模型 |
+| 认证与 MCP | `reference/BeeCount-Cloud/src/security.py`、`reference/BeeCount-Cloud/src/mcp/` | JWT/PAT 校验、工具授权和调用组织，不强制相同命名 |
+| Web 交互 | `reference/BeeCount-Cloud/frontend/` | 对应组件的行为和状态，不替代 Hay!Pet 设计 Token |
+| Flutter 页面 | `docs/flutter/COMPONENT_MAP.md` 及对应功能契约中的 BeeCount 路径 | 已约定的移动端层级、筛选、预览和导航行为 |
+| 测试 | `reference/BeeCount-Cloud/tests/` | fixtures、隔离、幂等及错误场景，按 Hay!Pet 契约断言 |
+| 发版与更新 | 两个参考项目的 `.github/workflows/release.yml`、`reference/BeeCount/lib/services/update/` | 区分完整安装包、Web/API 发布与代码补丁；实施边界见 `docs/deployment.md` |
 
-### 2. 前端开发
-
-```
-reference/BeeCount-Cloud/frontend/
-├── packages/web-features/src/components/  # 组件 → 对齐结构
-├── apps/web/src/pages/                    # 页面 → 对齐布局
-├── packages/ui/src/ui/                    # 基础 UI → 对齐样式
-├── packages/web-features/src/features/    # 功能模块 → 对齐交互
-└── packages/web-features/src/lib/         # 工具函数 → 对齐实现
-```
-
-### 3. MCP 开发
-
-```
-reference/BeeCount-Cloud/src/mcp/
-├── server.py         # MCP 服务器 → 对齐架构
-├── auth.py           # PAT 认证 → 对齐中间件
-├── tools/            # 工具实现 → 对齐命名和功能
-└── models/           # 模型 → 对齐 PAT + 日志
-```
-
-### 4. 测试开发
-
-```
-reference/BeeCount-Cloud/tests/
-├── test_*.py         # 单元测试 → 对齐测试模式
-└── conftest.py       # 测试配置 → 对齐 fixtures
-```
-
-## 强制流程
-
-```
-1. 接到任务
-   ↓
-2. 搜索 BeeCount 对应实现
-   ↓
-3. 阅读并理解实现模式
-   ↓
-4. 在 Hay!Pet 中复刻（适配技术栈）
-   ↓
-5. 运行 check 验证
-```
-
-## 搜索命令
+从 Hay!Pet 仓库根目录检索，例如：
 
 ```bash
-# 后端搜索
-find reference/BeeCount-Cloud/src -name "*.py" | xargs grep -l "关键词"
-
-# 前端搜索
-find reference/BeeCount-Cloud/frontend -name "*.ts" -o -name "*.tsx" | xargs grep -l "关键词"
-
-# MCP 搜索
-grep -r "关键词" reference/BeeCount-Cloud/src/mcp/
+rg -n -g '*.py' 'cursor|sync_id|idempot' reference/BeeCount-Cloud/src reference/BeeCount-Cloud/tests
+rg -n -g '*.ts' -g '*.tsx' 'category|tag' reference/BeeCount-Cloud/frontend
+rg -n -g '*.dart' 'TransactionList|CalendarPage|AnalyticsPage' reference/BeeCount/lib
 ```
 
-## 禁止行为
+## 工作流程
 
-- ❌ 不看 BeeCount 就开始写代码
-- ❌ 自创 API 路径命名
-- ❌ 自创组件结构
-- ❌ 自创认证机制
-- ❌ 自创 MCP 工具命名
-- ❌ 忽略 BeeCount 的错误处理模式
-- ❌ 忽略 BeeCount 的测试模式
+1. 先确认 Hay!Pet 当前入口、数据契约和需保留的行为。
+2. 只阅读与本次任务有关的 BeeCount 文件，记录路径、可借鉴点和不适用部分。
+3. 在 Hay!Pet 自有模块内适配，复用现有 API、权限、状态管理和组件。
+4. 按本项目契约验证，而不是以路由、字段或截图与 BeeCount 相同作为通过标准。
 
-## 对齐验证
+发版参考需记录本地参考 commit，不把旧快照称为上游最新；不复制备用签名、
+unsigned 正式包或放宽锁文件安装的回退。部署沿用项目与全局工具职责，
+不因参考项目有发布脚本而直接发版、拉取参考更新或创建新的 Tunnel 服务。
 
-开发完成后检查：
-1. API 路径是否与 BeeCount 一致
-2. 请求/响应格式是否与 BeeCount 一致
-3. 组件结构是否与 BeeCount 一致
-4. 错误处理是否与 BeeCount 一致
-5. 测试覆盖是否与 BeeCount 一致
+同步参考重点见 `docs/development-standards.md` 的 BeeCount Alignment：
+稳定同步 ID、待提交队列、追加式变更流、游标拉取、幂等合并、局部更新测试和结构化日志。
+这些原则不要求复制账本、账户或收支模型。
 
-## Flutter / MD3 Special Case
+## Flutter / MD3 对齐
 
-BeeCount alignment still applies when Hay!Pet is implemented in Flutter or MD3.
+Flutter/MD3 是实现方式；已确认的 BeeCount 页面层级由对应 Hay!Pet 契约维护：
 
-- Keep the page hierarchy, tab order, and density aligned to BeeCount first.
-- Use Flutter/MD3 as the implementation vehicle, not as the design source.
-- Do not add shell elements that BeeCount does not have, such as extra overview cards on a detail/transaction screen.
-- Filter chips should follow BeeCount behavior: the active category can be cleared by tapping it again, and a separate "All" chip is optional only if the target screen uses one.
-- Details/timeline pages should follow BeeCount `TransactionList`: list mode renders the full mixed timeline, visible date headers drive the current period label, and month/quarter/year controls jump rather than hard-filter. Calendar mode may be scoped to the selected month like BeeCount `CalendarPage`.
-- Insights/analytics pages should follow BeeCount `AnalyticsPage` hierarchy: compact top controls, summary, primary trend, then ranking/breakdown. Copy the hierarchy and density, not BeeCount's income/expense/balance business semantics.
-- When a page has a mock/demo mode, verify the real target layout before using the demo data as a reference for structure.
-- If a screen still shows stale header content, inspect the widget tree and provider selection before assuming the code change failed.
+- `docs/flutter/features/record-entry.md`：记录输入、连续明细、周期跳转和日历行为。
+- `docs/flutter/features/insights.md`：紧凑控制区、摘要、主趋势和排名层级。
+- `docs/flutter/features/photos.md`：移动端相册与媒体预览。
+- 其他页面按 `docs/flutter/COMPONENT_MAP.md` 定位，不将某个页面的布局限制推广到所有领域。
+
+保留契约要求的筛选行为和信息密度，避免无需求地增加外壳、概览卡片或额外控件。
+布局未更新时先检查实际 widget tree、模式和 provider 来源；不要用 demo 数据掩盖真实路径问题。
+
+## 验证
+
+使用 `skills/haypet-check/SKILL.md`，按本次改动验证业务语义、权限、错误处理和测试覆盖。
+默认以真实后端账号验证；demo/mock 仅用于明确标记的视觉 fallback。
+区分参考阅读、自动化测试、真实账号、跨端及设备证据，不以结构相似推导功能完成。

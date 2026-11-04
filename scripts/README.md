@@ -1,0 +1,173 @@
+# Hay!Pet Script Catalog
+
+Run commands from the repository root unless noted. Development and acceptance
+use real backend accounts; demo output is only a visual fallback.
+See [governance](../docs/repository-governance.md) for ownership and evidence rules.
+
+## Canonical Entries
+
+| Entry | Owner / purpose | Platform | Data mode | Evidence |
+| --- | --- | --- | --- | --- |
+| `smoke-sync-e2e.sh` | Cross-client regression orchestration | macOS/Linux | Disposable SQLite + real API accounts | Contract, required MCP SDK/SSE, optional browser/sync |
+| `run-flutter-test.sh` | Flutter test runner; rejects native-asset false success | macOS/Linux | Fixtures or explicit test-account env | Test coverage only |
+| `test-sync-edge-cases.sh` | Sync service focused regression | macOS/Linux | Isolated tests | Sync contracts |
+| `check-native-config.py` | Native plugin/permission declarations | Python 3 platforms | None | Static only |
+| `test-native.sh <device-id>` | Flutter integration test | Android on macOS/Linux; iOS on macOS only | Current integration fixture | Only executed native interactions |
+| `flutter-dev.ps1 -RealData` | Windows live preview and optional checks | Windows / Flutter SDK | Real; `-Demo` explicit | Manual preview, not automated acceptance |
+
+```bash
+# All existing contracts plus authenticated Vue / dual Flutter Web journey
+HAYPET_RUN_WEB_SMOKE=1 HAYPET_RUN_AUTH_JOURNEY=1 bash scripts/smoke-sync-e2e.sh
+
+# Generic suites
+(cd server && .venv/bin/python -m pytest tests -q)
+npm --prefix frontend run typecheck
+npm --prefix frontend run test:run
+npm --prefix frontend run build
+(cd flutter && flutter analyze)
+bash scripts/run-flutter-test.sh
+python3 -m unittest discover -s scripts/tests -v
+git diff --check
+```
+
+The authenticated mode also runs
+`flutter/test/record_sync_real_account_smoke_test.dart` against its owned backend.
+It verifies the actual Dart outbox, record projection, REST readback and a second
+in-memory Drift database with one authenticated user ID. Evidence is saved as
+`native-record-sync.json` under `HAYPET_UI_AUDIT_DIR`; native device execution,
+offline UI/account switching and subsecond database precision are not implied.
+Outside that runner, the test skips unless `HAYPET_NATIVE_RECORD_API_BASE` points
+to an explicitly isolated backend. Do not point it at a personal/production DB.
+
+The canonical runner includes account-scoped database/queue/settings tests,
+pending-safe pet/tag/photo refresh, guarded pull cursors, push receipt validation
+and pet/tag create-edit-delete backend contracts. These controlled regressions
+remain separate from its optional same-account browser journey.
+
+Backend dependency setup is `make -C server setup`; `make -C server dev` starts
+FastAPI. macOS/Linux Flutter live preview is documented in
+[Flutter README](../flutter/README.md), not in a Windows launcher.
+
+## Helpers
+
+| File | Owner / relationship | Platform | Data mode | Evidence |
+| --- | --- | --- | --- | --- |
+| `smoke-pet-config-sync.sh` | Isolated configuration smoke, called by full regression | macOS/Linux | Ephemeral real account | API + Flutter repository |
+| `smoke-user-tags-sync.sh` | Isolated account tag smoke, called by full regression | macOS/Linux | Ephemeral real account | API + Flutter repository |
+| `smoke-mcp-session.py` | MCP session/auth smoke, required by full regression | macOS/Linux + server Python | Owned temporary SQLite, API-registered accounts/PATs | Real SDK/SSE isolation and HTTP/tool rejection; not UI/native |
+| `smoke-authenticated-sync-journey.mjs` | Browser workflow, called by full regression | Node + Playwright browser | Same real account on Vue/Flutter | UI record edits/uploads, admin reset of a run-created account and dual-client relogin; API writes are not form writes |
+| `smoke-flutter-web-preview.mjs` | Fresh build boot smoke | Node + Playwright browser | Explicit real/demo build | Flutter view startup only |
+| `audit-web-pages.mjs` | Imported helper for page screenshots and layout checks | Node + Playwright browser | Authenticated journey | Render/layout only; screenshots need review |
+| `flutter-launch.ps1` | Delegates to Windows live preview | Windows | Real by default | Launcher only |
+| `flutter-stop.ps1` | Stops listener on selected port; inspect ownership before use | Windows | None | No acceptance |
+| `scaffold-flutter-feature.ps1` | Optional feature contract and file skeleton | PowerShell | None | Scaffold only |
+| `setup-reference.sh` | Initialize reference submodules | macOS/Linux | Git checkout | Reference setup only |
+| `setup-reference.ps1` | Same reference setup for PowerShell | PowerShell + Git | Git checkout | Reference setup only |
+| `tests/test_flutter_test_runner.py` | Runner exit/error behavior | Python 3 + Bash | Fake executable | Script regression |
+| `tests/test_repository_governance.py` | Catalog, doc links, archive/requirement traceability, Docker entry and smoke ownership | Python 3 | Repository files | Static governance regression |
+
+## Compatibility and Legacy
+
+| Entry | Purpose / replacement | Platform | Data mode | Evidence |
+| --- | --- | --- | --- | --- |
+| `../start.ps1` | Convenience launcher; delegates Flutter to live launcher | Windows | Local runtime | Startup only |
+| `flutter-static-web.ps1` | Build/serve helper; use live launcher for editing | Windows | Existing build flags | Not current-code proof without rebuild |
+| `serve_flutter_web.ps1`, `serve_flutter_web.bat` | Serve existing build; use live launcher for editing | Windows | Existing build | Not current-code proof |
+| `test-full.py` | Historical Windows test helper; use `smoke-sync-e2e.sh` | Windows | Existing local backend | Not full acceptance |
+
+Do not add business logic to legacy entries. Keep their purpose distinct from
+the full regression orchestrator, which creates a **fresh** release build and
+may use a static server for that build's browser checks.
+The browser suite targets Flutter's JavaScript build and disables the optional
+Wasm dry run with `--no-wasm-dry-run`; it does not verify Wasm compilation or
+runtime behavior.
+
+Other source-owned tools:
+- `frontend/scripts/check-imports.cjs`, `check-api-calls.mjs`: Node static
+  checks exposed via `npm --prefix frontend run check`; no real-account/UI proof.
+- `server/test_mcp_full.py`, `test_mcp_sse.py`: historical manual MCP probes
+  against port 8080, with account/PAT creation side effects. Not collected by
+  the canonical `server/tests` suite and not full regression evidence.
+
+## MCP SDK/SSE Smoke
+
+The canonical run always checks MCP dependencies and runs `smoke-mcp-session.py`
+before Flutter/browser work. Missing dependencies, an occupied port, startup
+failure, timeout, or an unexpected response fails the run; there is no optional
+MCP skip. The helper forces `HAYPET_DISABLE_MCP=0` in its own backend, even if the
+parent environment sets it to `1`. The optional browser backend also enables MCP.
+Install the pinned server requirements first (`mcp==1.6.0`).
+
+```bash
+# Dependency preflight only, no backend or accounts
+server/.venv/bin/python scripts/smoke-mcp-session.py --check-dependencies
+
+# Focused real smoke only; does not invoke Flutter or the canonical suite
+server/.venv/bin/python scripts/smoke-mcp-session.py --port 18285 \
+  --output-dir output/playwright/mcp-session-18285
+```
+
+The helper owns and closes its backend, reserved loopback socket, temporary
+database, uploads and temporary log. It cannot attach to a development server.
+Run-created passwords/JWTs/PATs remain transient; no managed vault credentials
+or real development accounts are used. Bootstrap output can contain a password,
+so the backend log is temporary and never copied into evidence.
+
+Coverage uses `mcp.client.sse.sse_client` and `ClientSession`, with API-created
+data checked against exact `list_pets` IDs, names, types and species. A control
+account remains connected while each new target account undergoes self password
+change, admin password reset, disable, or PAT revocation. Each case checks:
+
+- Valid target/control PATs see only their own API-persisted data.
+- The existing target session gets HTTP 401/403 or an explicit auth tool error.
+- A second, already-open target SSE session still gets an auth tool error when
+  its SDK POST uses the live control account PAT. HTTP 202 plus `isError` verifies
+  tool-time revalidation of the original SSE identity, not just HTTP middleware.
+- A new SDK/SSE connection with the invalidated PAT gets HTTP 401/403.
+- The control account remains usable; password changes also reject the old JWT
+  and allow relogin with the new password for the same user ID.
+
+SDK 1.6.0 swallows HTTP errors in `post_writer`. The helper attaches a passive
+HTTPX response hook via the SSE module's local HTTP client reference. It observes
+the real SDK-generated `tools/call` response without replacing the transport,
+hand-writing JSON-RPC, parsing SSE itself, or modifying the backend. On a captured
+401/403 it cancels the pending SDK call only for cleanup. **A timeout, generic
+tool error, or closed stream alone never counts as successful denial.**
+
+`mcp-session.json` is written on success or failure under `--output-dir`,
+`HAYPET_UI_AUDIT_DIR`, or a unique `output/playwright/mcp-<run-id>/` directory.
+It retains command/time, SDK version, origin, account/entity IDs, concrete
+HTTP/tool outcomes, cleanup and unverified scopes, never headers, token values,
+session URLs, arbitrary response bodies or backend logs. Dependency-only mode
+prints its result without writing an evidence file. This supplements the deeper
+context tests in `server/tests/test_mcp_auth_security.py`; neither proves browser,
+Flutter, native-device, production, or the unexecuted remainder of canonical.
+
+## Runtime and Artifacts
+
+The full regression uses ports 18080 (API), 18082/18083 (focused API smokes),
+18085 (required MCP smoke, override with `HAYPET_MCP_API_PORT`),
+5177 (Vue), 5190/5191 (Flutter). Override with the `HAYPET_*_PORT` variables
+declared at each script's top when occupied. Port preflight rejects existing
+listeners; it does not reuse a stale preview. Do not stop another task's process.
+The orchestrator should own its disposable services and clean only those up.
+
+Browser screenshots and JSON: `output/playwright/<run-id>/`.
+Use `HAYPET_UI_AUDIT_DIR` to select that ignored output folder.
+Record command/date, backend origin, account class/user ID, viewport/theme,
+asserted actions, and failures. Never store passwords or tokens in evidence.
+Full journey output distinguishes API seeding, browser API operations, form
+interactions, rendering, AI `real_local`, and native execution.
+`form-journey.json` persists completed form actions independently of later page
+audits. Page results separate ordinary route renders from non-admin permission
+redirects; these screenshots cover the first viewport, not every scroll region.
+
+`.playwright-cli/` and `.omo/run-continuation/` are transient local state.
+Do not use historical screenshots or empty success messages as current evidence.
+
+The browser build invalidates only generated `web_entrypoint.stamp` files.
+Flutter 3.41's cached entrypoint can otherwise omit a newly installed web plugin
+even after a successful Dart rebuild. The fixture in `scripts/fixtures/` contains
+locally generated video bytes, not user media; its provenance and regeneration
+command are in that directory's README. No FFmpeg runtime dependency is added
+to the browser journey.
