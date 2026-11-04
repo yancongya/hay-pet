@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../utils/api_timestamp.dart';
+
 class PetPhoto {
   const PetPhoto({
     required this.id,
@@ -106,7 +108,7 @@ class PetPhoto {
       metadata: _parseMetadata(json['metadata']),
       isFavorite: json['is_favorite'] as bool? ?? false,
       takenAt: json['taken_at'] as String?,
-      createdAt: DateTime.parse(json['created_at'] as String),
+      createdAt: parseApiTimestamp(json['created_at'] as String).toLocal(),
     );
   }
 

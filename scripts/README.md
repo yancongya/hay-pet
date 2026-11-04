@@ -31,15 +31,27 @@ python3 -m unittest discover -s scripts/tests -v
 git diff --check
 ```
 
-The authenticated mode also runs
-`flutter/test/record_sync_real_account_smoke_test.dart` against its owned backend.
-It verifies the actual Dart outbox, record projection, REST readback and a second
-file-backed Drift database with one authenticated user ID. Business timestamp
-comparisons retain microseconds. Evidence is saved as
-`native-record-sync.json` under `HAYPET_UI_AUDIT_DIR`; native device execution
-and offline UI/account switching are not implied.
-Outside that runner, the test skips unless `HAYPET_NATIVE_RECORD_API_BASE` points
-to an explicitly isolated backend. Do not point it at a personal/production DB.
+The authenticated mode serially runs
+`flutter/test/record_sync_real_account_smoke_test.dart` and
+`flutter/test/photo_sync_real_account_smoke_test.dart` against its owned backend.
+They verify the actual Dart outbox, business-table projection, REST readback and
+two independent file-backed Drift clients for each authenticated account.
+Photo coverage uploads real JPEG/WebM/WAV bytes, reopens files, checks account
+denial and retries a lost response after another session edits or deletes the
+row. Business timestamp comparisons retain microseconds. Evidence is saved as
+`native-record-sync.json` and `native-photo-sync.json` under
+`HAYPET_UI_AUDIT_DIR`; native device execution, offline binary storage and
+offline UI/account switching are not implied.
+Outside that runner, both tests skip unless `HAYPET_NATIVE_RECORD_API_BASE`
+points to an explicitly isolated backend. Do not use a personal/production DB.
+
+The browser journey then uses actual Flutter Web album/audio file pickers,
+checks Vue image decoding and audio catalog updates without reloading, plays
+the selected audio in Vue, and verifies the resulting event in Flutter without
+reloading. `form-journey.json` records IDs and readbacks;
+`journey-summary.json` is the complete successful-run summary. Partial artifacts
+from a failed run do not prove full acceptance. Screenshot sweeps are first-
+viewport checks, not full-page visual or Android/iOS media acceptance.
 
 The canonical runner includes v2-v9 timestamp migration/crash tests,
 account-scoped database/queue/settings tests,

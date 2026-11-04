@@ -6,10 +6,13 @@ import { useUserTagsStore } from '@/stores/userTags'
 import { useWeightStore } from '@/stores/weight'
 import { useExpensesStore } from '@/stores/expenses'
 import { useEventsStore } from '@/stores/events'
+import { useOnlineLessonsStore } from '@/stores/onlineLessons'
 import { useSyncSocket } from '@/composables/useSyncSocket'
 
-type Target = 'photo' | 'user_tag' | 'weight' | 'expense' | 'event'
-const targets: Target[] = ['photo', 'user_tag', 'weight', 'expense', 'event']
+type EntityTarget = 'photo' | 'user_tag' | 'weight' | 'expense' | 'event'
+type Target = EntityTarget | 'lesson'
+const entities: EntityTarget[] = ['photo', 'user_tag', 'weight', 'expense', 'event']
+const targets: Target[] = [...entities, 'lesson']
 const accountSyncKey: InjectionKey<ReturnType<typeof provideAccountSync>> = Symbol('account-sync')
 
 /** One connection for the application; pages consume the same stores and status. */
@@ -21,6 +24,7 @@ export function provideAccountSync() {
   const weights = useWeightStore()
   const expenses = useExpensesStore()
   const events = useEventsStore()
+  const lessons = useOnlineLessonsStore()
   const socket = useSyncSocket()
   const syncing = ref(false)
   const error = ref<string | null>(null)
@@ -39,6 +43,7 @@ export function provideAccountSync() {
   async function load(target: Target) {
     if (target === 'photo') return photos.fetchPhotos()
     if (target === 'user_tag') return tags.fetchAll(true)
+    if (target === 'lesson') return lessons.fetchAll({ throwOnError: true })
     const store = target === 'weight' ? weights : target === 'expense' ? expenses : events
     await store.fetchRecords()
     if (store.error.value) throw new Error(store.error.value)
@@ -84,10 +89,11 @@ export function provideAccountSync() {
 
   watch(socket.lastMessage, message => {
     if (!isRealSession() || message?.type !== 'sync_change') return
-    const target = message.entity_type as Target
-    if (!targets.includes(target)) return
+    const target = message.entity_type as EntityTarget
+    if (!entities.includes(target)) return
     pending.add(target)
     if (target === 'weight' || target === 'expense' || target === 'event') pending.add('photo')
+    if (target === 'photo' || target === 'event') pending.add('lesson')
     clearTimeout(timer)
     timer = setTimeout(() => { void refresh([]) }, 250)
   })

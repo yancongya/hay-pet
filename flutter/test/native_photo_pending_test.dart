@@ -8,12 +8,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:haypet_mobile/api/client.dart';
 import 'package:haypet_mobile/database/app_database.dart';
 import 'package:haypet_mobile/models/photo.dart';
+import 'package:haypet_mobile/models/saved_record_creation.dart';
 import 'package:haypet_mobile/models/sync_change.dart';
 import 'package:haypet_mobile/repositories/api_photo_repository.dart';
 import 'package:haypet_mobile/repositories/drift_photo_repository.dart';
 import 'package:haypet_mobile/repositories/record_sync_coordinator.dart';
 import 'package:haypet_mobile/repositories/syncing_photo_repository.dart';
 import 'package:haypet_mobile/services/account_storage_scope.dart';
+import 'package:haypet_mobile/services/drift_sync_change_store.dart';
 import 'package:haypet_mobile/services/sync_change_builder.dart';
 import 'package:haypet_mobile/services/sync_change_store.dart';
 import 'package:http/http.dart' as http;
@@ -23,9 +25,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   group('listPhotos', () {
     late _Harness h;
-    setUp(() {
+    setUp(() async {
       SharedPreferences.setMockInitialValues({});
       h = _Harness();
+      await h.store.listPending();
     });
     tearDown(() => h.close());
 
@@ -115,19 +118,23 @@ void main() {
         });
       }
 
-      test('in-flight read preserves successful REST $action', () async {
+      test('in-flight read preserves confirmed $action without re-enqueue',
+          () async {
         if (action != 'create') await h.seed();
         final held = h.holdRead(remoteWrites: true);
         final reading = h.list();
         await held.started.future;
         h.recreateRepository();
-        await h.mutate(action, enqueue: false);
+        await h.mutate(action, confirmed: true);
         final before = await h.rows();
         held.response.complete(
             _response(action == 'create' ? [] : [_photo(name: 'Old')]));
 
-        expect((await reading).map((photo) => photo.name),
-            action == 'delete' ? isEmpty : ['Remote write']);
+        expect(
+            (await reading).map((photo) => photo.name),
+            action == 'delete'
+                ? isEmpty
+                : [action == 'create' ? 'Edited' : 'Remote write']);
         expect(await h.rows(), before);
         expect(await h.store.listPending(), isEmpty);
       });
@@ -143,12 +150,15 @@ void main() {
           if (failure == 'write') {
             h.hooks.failNext = true;
           } else {
-            h.interceptor.failNext = true;
+            h.hooks.afterWrite = () => h.interceptor.failNext = true;
           }
-          await expectLater(h.mutate(action, enqueue: false), throwsStateError);
+          await expectLater(
+              h.mutate(action, confirmed: true), throwsStateError);
           expect(await h.rows(), before);
-          expect(h.requests, 2);
+          expect(h.requests, action == 'create' ? 1 : 2);
           expect(h.hooks.writes, 1);
+          h.hooks.afterWrite = null;
+          expect(await h.store.listPending(), isEmpty);
           held.response.complete(_response([_photo(name: 'Accepted')]));
 
           expect((await reading).single.name, 'Accepted');
@@ -419,8 +429,9 @@ class _Harness {
     recreateRepository();
   }
 
-  final store = SyncChangeStore.scoped(AccountStorageScope.account(
-      backendUrl: _backend, userId: 'test-account'));
+  late final store = DriftSyncChangeStore(db,
+      scope: AccountStorageScope.account(
+          backendUrl: _backend, userId: 'test-account'));
   final hooks = _WriteHooks();
   final interceptor = _CommitInterceptor();
   late final AppDatabase db;
@@ -450,21 +461,40 @@ class _Harness {
   Future<List<PetPhoto>> list() => repository.listPhotos(_petId);
 
   Future<void> mutate(String action,
-      {PetPhoto? photo, bool enqueue = true}) async {
-    var changed = photo ?? _photo(name: 'Edited');
+      {PetPhoto? photo, bool confirmed = false}) async {
+    final changed = photo ?? _photo(name: 'Edited');
     switch (action) {
       case 'create':
-        changed = await repository.createPhoto(_petId, changed);
+        if (confirmed) {
+          final saved = await repository.createPhoto(_petId, changed);
+          expect(_data(saved), _data(changed));
+        } else {
+          await expectLater(
+            repository.createPhoto(_petId, changed),
+            throwsA(isA<SavedRecordCreation<PetPhoto>>()
+                .having(
+                    (saved) => _data(saved.record), 'record', _data(changed))
+                .having((saved) => saved.cause, 'cause',
+                    isA<http.ClientException>())),
+          );
+        }
       case 'update':
-        changed = await repository.updatePhoto(_petId, changed);
+        await repository.updatePhoto(_petId, changed);
       case 'delete':
         await repository.deletePhoto(_petId, changed.id);
       default:
         throw ArgumentError.value(action);
     }
-    // Mirror PhotoNotifier: repository writes never enqueue on their own.
-    if (enqueue) {
-      await store.enqueue(photoSyncChange(photo: changed, action: action));
+    final pending = await store.listPending();
+    if (confirmed) {
+      expect(pending, isEmpty);
+    } else {
+      expect(pending, hasLength(1));
+      expect(pending.single.entityType, 'photo');
+      expect(pending.single.entityId, changed.id);
+      expect(pending.single.action, action);
+      expect(pending.single.data,
+          action == 'delete' ? {'pet_id': _petId} : _data(changed));
     }
   }
 
@@ -477,6 +507,28 @@ class _Harness {
       }
       if (!remoteWrites) throw http.ClientException('controlled outage');
       if (request.method == 'DELETE') return http.Response('', 204);
+      if (request.method == 'POST') {
+        expect(request.url.path, '/api/v1/sync/push');
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        final changes = body['changes'] as List<dynamic>;
+        expect(changes, hasLength(1));
+        expect(changes.single['entity_type'], 'photo');
+        expect(changes.single['entity_id'], _photoId);
+        expect(changes.single['action'], 'create');
+        return http.Response(
+            jsonEncode({
+              'results': [
+                {
+                  'entity_type': 'photo',
+                  'entity_id': changes.single['entity_id'],
+                  'status': 'accepted',
+                },
+              ],
+            }),
+            200);
+      }
+      expect(request.method, 'PUT');
+      expect(request.url.path, '/api/v1/pets/$_petId/photos/$_photoId');
       return http.Response(
           jsonEncode(_data(_photo(name: 'Remote write'))), 200);
     };
@@ -511,6 +563,7 @@ class _WriteHooks {
   bool failNext = false;
   int? failOnWrite;
   int writes = 0;
+  void Function()? afterWrite;
 
   Future<T> write<T>(Future<T> Function() operation) async {
     final result = await operation();
@@ -519,6 +572,7 @@ class _WriteHooks {
       failNext = false;
       throw StateError('Controlled cache write failure');
     }
+    afterWrite?.call();
     return result;
   }
 }

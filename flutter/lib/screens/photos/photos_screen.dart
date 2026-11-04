@@ -198,6 +198,12 @@ class _PhotosScreenState extends ConsumerState<PhotosScreen> {
   Future<void> _pickMedia({required _MediaPickType type}) async {
     final pet = ref.read(petStateProvider).activePet;
     if (pet == null) return;
+    final repository = ref.read(photoRepositoryProvider);
+    final notifier = ref.read(photoStateProvider.notifier);
+    bool isCurrent() =>
+        mounted &&
+        identical(ref.read(photoStateProvider.notifier), notifier) &&
+        ref.read(petStateProvider).activePet?.id == pet.id;
     XFile? file;
     try {
       file = switch (type) {
@@ -227,54 +233,69 @@ class _PhotosScreenState extends ConsumerState<PhotosScreen> {
       );
       return;
     }
-    if (file == null) return;
-    final bytes = await file.readAsBytes();
-    final isVideo = type == _MediaPickType.videoGallery ||
-        type == _MediaPickType.videoCamera ||
-        (file.mimeType?.startsWith('video/') ?? false);
-    final maxBytes = isVideo ? 50 * 1024 * 1024 : 10 * 1024 * 1024;
-    if (bytes.length > maxBytes) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(isVideo ? '视频不能超过 50 MB' : '照片不能超过 10 MB')),
-      );
-      return;
-    }
-    final uploaded = await ref.read(photoRepositoryProvider).uploadMedia(
-          pet.id,
-          filename: file.name,
-          bytes: bytes,
+    if (file == null || !isCurrent()) return;
+    try {
+      final bytes = await file.readAsBytes();
+      if (!isCurrent()) return;
+      final isVideo = type == _MediaPickType.videoGallery ||
+          type == _MediaPickType.videoCamera ||
+          (file.mimeType?.startsWith('video/') ?? false);
+      final maxBytes = isVideo ? 50 * 1024 * 1024 : 10 * 1024 * 1024;
+      if (bytes.length > maxBytes) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(isVideo ? '视频不能超过 50 MB' : '照片不能超过 10 MB')),
         );
-    final mime = uploaded['mime_type'] as String? ??
-        file.mimeType ??
-        (isVideo ? 'video/mp4' : 'image/jpeg');
-    final photo = PetPhoto(
-      id: 'p-${DateTime.now().microsecondsSinceEpoch}',
-      petId: pet.id,
-      name: uploaded['name'] as String? ?? file.name,
-      url: uploaded['url'] as String? ?? '',
-      type: isVideo ? 'video' : 'image',
-      source: 'manual',
-      tags: const [],
-      mimeType: mime,
-      sizeBytes: uploaded['size_bytes'] as int? ?? bytes.length,
-      storageKey: uploaded['storage_key'] as String?,
-      metadata: {
-        if (uploaded['thumbnail_url'] != null)
-          'thumbnail_url': uploaded['thumbnail_url'],
-        if (uploaded['thumbnail_storage_key'] != null)
-          'thumbnail_storage_key': uploaded['thumbnail_storage_key'],
-        if (uploaded['original_size_bytes'] != null)
-          'original_size_bytes': uploaded['original_size_bytes'],
-        if (uploaded['compressed'] != null)
-          'compressed': uploaded['compressed'],
-        if (uploaded['width'] != null) 'width': uploaded['width'],
-        if (uploaded['height'] != null) 'height': uploaded['height'],
-      },
-      isFavorite: false,
-      createdAt: DateTime.now(),
-    );
-    await ref.read(photoStateProvider.notifier).addPhoto(photo);
+        return;
+      }
+      final uploaded = await repository.uploadMedia(
+        pet.id,
+        filename: file.name,
+        bytes: bytes,
+      );
+      if (!isCurrent()) return;
+      final mime = uploaded['mime_type'] as String? ??
+          file.mimeType ??
+          (isVideo ? 'video/mp4' : 'image/jpeg');
+      final photo = PetPhoto(
+        id: 'p-${DateTime.now().microsecondsSinceEpoch}',
+        petId: pet.id,
+        name: uploaded['name'] as String? ?? file.name,
+        url: uploaded['url'] as String? ?? '',
+        type: isVideo ? 'video' : 'image',
+        source: 'manual',
+        tags: const [],
+        mimeType: mime,
+        sizeBytes: uploaded['size_bytes'] as int? ?? bytes.length,
+        storageKey: uploaded['storage_key'] as String?,
+        metadata: {
+          if (uploaded['thumbnail_url'] != null)
+            'thumbnail_url': uploaded['thumbnail_url'],
+          if (uploaded['thumbnail_storage_key'] != null)
+            'thumbnail_storage_key': uploaded['thumbnail_storage_key'],
+          if (uploaded['original_size_bytes'] != null)
+            'original_size_bytes': uploaded['original_size_bytes'],
+          if (uploaded['compressed'] != null)
+            'compressed': uploaded['compressed'],
+          if (uploaded['width'] != null) 'width': uploaded['width'],
+          if (uploaded['height'] != null) 'height': uploaded['height'],
+        },
+        isFavorite: false,
+        createdAt: DateTime.now(),
+      );
+      final created = await notifier.addPhoto(photo);
+      if (!mounted || !isCurrent() || created == null) return;
+      final warning = ref.read(photoStateProvider).error;
+      if (warning != null) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(warning)));
+      }
+    } catch (error) {
+      if (!mounted || !isCurrent()) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(userFacingError(error, fallback: '上传失败，请检查网络后重试')),
+      ));
+    }
   }
 
   void _openLightbox(PetPhoto photo) {

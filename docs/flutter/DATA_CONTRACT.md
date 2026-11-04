@@ -172,7 +172,9 @@ in `docs/PLAN.md` and the dated verification report.
   known settings snapshot without advancing its pull cursor.
 - Native pet/tag/photo REST refresh protects pending changes, row fingerprints and
   writes completed while reads were in flight. Editing an unpushed creation
-  retains its ID and `create` action. Native pull also defers pending
+  retains its ID; pet/tag retain `create`, while photo edits may coalesce to a
+  complete `update` snapshot that the backend can create if no history exists.
+  Native pull also defers pending
   pet/tag/photo changes and parent-pet deletion while a pending child identifies
   that pet. Known envelope/payload ID mismatches reject before cache writes.
 - Push validates all receipt identities/statuses before reconciliation. Missing
@@ -246,9 +248,9 @@ in `docs/PLAN.md` and the dated verification report.
   abrupt writer-isolate termination with weight records. Real-account smoke
   uses separate file-backed client databases and reopens the source before
   pushing. Results and remaining gaps belong in the dated verification report.
-- Media/settings business writes do not gain atomicity merely because their
-  queue uses SQLite. PhotoNotifier and preference settings persistence still
-  cross storage/transaction boundaries. Pet/tag transaction paths require
+- Photo metadata now uses the same transaction as its queue, as described
+  below. Preference settings still cross storage/transaction boundaries, and
+  binary media is not part of the metadata transaction. Pet/tag paths require
   separate durable acceptance. OS process kill, hardware power loss and device
   UI acceptance are not inferred from isolate termination tests.
 
@@ -288,6 +290,37 @@ in `docs/PLAN.md` and the dated verification report.
   new-build browser results are in the
   [dated acceptance record](../verification/2026-11-05-creation-recovery.md).
   These do not substitute for physical-device acceptance.
+
+### Durable Photo Metadata
+
+- The native photo factory supplies one account-scoped Drift connection for
+  business rows and `DriftSyncChangeStore`. Mutations reject a preference queue,
+  different database connection or different account namespace. PhotoNotifier
+  does not enqueue again after a repository operation.
+- Manual/course creation commits a stable ID and full snapshot before calling
+  the existing creation push gate. Offline updates and tombstones are atomic;
+  confirmed REST updates/deletes do not create another queued operation. A
+  full update may create an owned absent ID only without contradictory history.
+- Exact server receipts never replay a photo after a later edit/delete. Missing
+  legacy log-only projections return `photo_projection_missing`, stay pending,
+  and are not silently restored or acknowledged. Per-item savepoints and the
+  outer transaction cover the business row and receipt before broadcasting.
+- Lost HTTP replies, failed acknowledgement persistence and a driver failure
+  after actual COMMIT preserve the durable ID through `SavedRecordCreation`.
+  The latter is confirmed by exact row/outbox readback. Definitive rejection
+  rolls back only the unchanged attempted creation, not other pending work.
+- Record attachments use the canonical backend identity. Unregistered local
+  projections cannot be edited/created offline or deleted through the album.
+  Canonical registration must not overwrite already-pending tags/favorites.
+- API photo timestamps without offsets are UTC and are converted to local time
+  only for display. REST edits/deletes advance beyond both the row and highest
+  history version, including clock-clamped future pushes.
+- Authenticated upload failure cannot return `local://` without saving bytes.
+  Album and lesson UI display an error or the saved-but-unconfirmed warning and
+  guard the captured pet/session after asynchronous picking, upload and save.
+  Full offline binary storage, native picker/permission and physical-device
+  acceptance remain separate P1/P5 work.
+- Evidence: [photo synchronization acceptance](../verification/2026-11-05-photo-sync.md).
 
 ## Empty States
 

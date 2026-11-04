@@ -6,7 +6,7 @@ import type { SyncMessage } from './useSyncSocket'
 
 const mocks = vi.hoisted(() => ({
   auth: vi.fn(), pet: vi.fn(), photo: vi.fn(), tag: vi.fn(),
-  weight: vi.fn(), expense: vi.fn(), event: vi.fn(), socket: vi.fn(),
+  weight: vi.fn(), expense: vi.fn(), event: vi.fn(), lesson: vi.fn(), socket: vi.fn(),
 }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: mocks.auth }))
 vi.mock('@/stores/pet', () => ({ usePetStore: mocks.pet }))
@@ -15,6 +15,7 @@ vi.mock('@/stores/userTags', () => ({ useUserTagsStore: mocks.tag }))
 vi.mock('@/stores/weight', () => ({ useWeightStore: mocks.weight }))
 vi.mock('@/stores/expenses', () => ({ useExpensesStore: mocks.expense }))
 vi.mock('@/stores/events', () => ({ useEventsStore: mocks.event }))
+vi.mock('@/stores/onlineLessons', () => ({ useOnlineLessonsStore: mocks.lesson }))
 vi.mock('./useSyncSocket', () => ({ useSyncSocket: mocks.socket }))
 
 function deferred<T>() {
@@ -49,13 +50,14 @@ beforeEach(() => {
     isConnected: ref(false), lastMessage: ref(null),
     connect: vi.fn(), disconnect: vi.fn(() => { connection.isConnected.value = false }),
   }
-  loaders = Object.fromEntries(['photo', 'user_tag', 'weight', 'expense', 'event']
+  loaders = Object.fromEntries(['photo', 'user_tag', 'weight', 'expense', 'event', 'lesson']
     .map(target => [target, vi.fn().mockResolvedValue(undefined)]))
   mocks.auth.mockReturnValue(auth)
   mocks.pet.mockReturnValue(pet)
   mocks.socket.mockReturnValue(connection)
   mocks.photo.mockReturnValue({ fetchPhotos: loaders.photo })
   mocks.tag.mockReturnValue({ fetchAll: loaders.user_tag })
+  mocks.lesson.mockReturnValue({ fetchAll: loaders.lesson })
   for (const target of ['weight', 'expense', 'event'] as const) {
     mocks[target].mockReturnValue({ fetchRecords: loaders[target], error: ref(null) })
   }
@@ -91,17 +93,37 @@ describe('application-owned account synchronization', () => {
     expect(connection.disconnect).toHaveBeenCalledTimes(1)
   })
 
-  it('debounces photo notifications and refreshes only the existing photo store', async () => {
+  it('debounces photo notifications and refreshes album and course consumers', async () => {
     await emit('photo')
     await emit('photo')
     await vi.advanceTimersByTimeAsync(249)
     expect(loaders.photo).not.toHaveBeenCalled()
     await vi.advanceTimersByTimeAsync(1)
     expect(loaders.photo).toHaveBeenCalledTimes(1)
+    expect(loaders.lesson).toHaveBeenCalledExactlyOnceWith({ throwOnError: true })
     expect(loaders.user_tag).not.toHaveBeenCalled()
     expect(loaders.weight).not.toHaveBeenCalled()
     expect(owner.error.value).toBeNull()
     expect(owner.lastSyncTime.value).not.toBeNull()
+  })
+
+  it('coalesces photo and event changes into one lesson catalog/stat refresh', async () => {
+    await emit('photo')
+    await emit('event')
+    await vi.advanceTimersByTimeAsync(250)
+    expect(loaders.photo).toHaveBeenCalledTimes(1)
+    expect(loaders.event).toHaveBeenCalledTimes(1)
+    expect(loaders.lesson).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not report synchronization success when the lesson catalog fails', async () => {
+    loaders.lesson.mockRejectedValueOnce(new Error('Lesson unavailable'))
+    await emit('photo')
+    await vi.advanceTimersByTimeAsync(250)
+    expect(owner.error.value).toBe('Lesson unavailable')
+    expect(owner.lastSyncTime.value).toBeNull()
+    expect(await owner.refresh()).toBe(true)
+    expect(owner.error.value).toBeNull()
   })
 
   it('refreshes record attachments with a record change and tags by their own stream', async () => {

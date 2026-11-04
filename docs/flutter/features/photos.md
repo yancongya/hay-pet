@@ -72,6 +72,37 @@ projections so record images appear in the album without a duplicate data model.
 - Keep filter labels fully measurable on narrow screens. A dark fullscreen
   preview reflects completed mutations while open; deletion requires confirmation.
 
+### Native Durable Writes
+
+The native account repository owns photo outbox writes, not `PhotoNotifier`.
+Pending metadata and its business row must share the account's existing Drift
+transaction. Repository methods cover album and course-audio consumers alike;
+confirmed REST updates/deletes do not generate a second UI-owned queued change.
+
+Manual/course creation first commits a stable photo ID and complete snapshot,
+then uses the existing sync engine's creation gate. A lost response or failed
+acknowledgement retains that identity and presents the existing saved-but-not-
+confirmed warning. Definitive create rejection may roll back only the unchanged
+new local snapshot/queue item. Stale-account completions never publish to the
+replacement session.
+
+Backend photo pushes must project into the existing Photo catalog with owner,
+LWW, tombstone and exact-request receipt checks before acknowledgement. A log-
+only success is not synchronization. Record attachments retain their server
+canonical identity; unregistered projections cannot be fabricated offline or
+deleted through the album. Full binary offline upload remains a separate native
+media requirement: until implemented, an authenticated upload transport failure
+must propagate, never return a fictional `local://` success after discarding bytes.
+
+Photo timestamps use the shared UTC parser before local display. REST changes
+advance beyond both the row and highest history version; exact receipts never
+replay a prior request after a later edit or delete. A missing historical
+log-only projection stays pending for explicit reconciliation, not auto-restore.
+
+Evidence and the field-level matrix are in the
+[photo synchronization acceptance](../../verification/2026-11-05-photo-sync.md).
+Native file-database tests are not native UI or physical-device acceptance.
+
 ### Realtime Refresh
 
 - Web owns one account connection in `App.vue` through

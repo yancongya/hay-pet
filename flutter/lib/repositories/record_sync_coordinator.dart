@@ -458,6 +458,12 @@ class RemoteReadTracker {
 Future<T> guardRecordCache<T>(Object scope, Future<T> Function() operation) =>
     (_cacheGates[scope] ??= _RecordGates()).cache.run(operation);
 
+Future<T> guardRecordMutation<T>(
+        Object scope, String entityType, Future<T> Function() operation) =>
+    ((_cacheGates[scope] ??= _RecordGates()).mutations[entityType] ??=
+            _Serial())
+        .run(operation);
+
 void rememberPulledRecord(
   Object scope, {
   required String entityType,

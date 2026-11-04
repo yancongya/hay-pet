@@ -607,6 +607,8 @@ async function assertRecordForms(vueClient, flutterPage, token, pet, outputDir) 
   if (finalCatalog.some(photo => photo.id === manualPhoto.id) || !finalCatalog.some(photo => photo.url === attachment.url)) {
     throw new Error('Album deletion removed a shared record attachment or failed to persist');
   }
+  const pickerUploads = await assertCatalogPickerUploads(page, flutterPage, token, pet,
+    finalCatalog.find(photo => photo.type === 'audio'), outputDir);
   return {
     webToFlutter: webRecord.id, flutterToWeb: flutterRecord.id,
     attachmentBytes: attachment.size_bytes,
@@ -617,8 +619,83 @@ async function assertRecordForms(vueClient, flutterPage, token, pet, outputDir) 
       distinctRecordAttachments: recordMedia.length, bidirectionalFavorite: true,
       webTagReadInFlutter: true, manualDeleteCancelAndReadback: true, audioCatalogPreserved: true,
       realtimeWithoutReload: true, autoSyncRestoredOnHome: true, remoteDeleteClosesPreview: true },
+    pickerUploads,
     operations: 'UI login; both clients create/edit and upload attachment bytes; Flutter picker and Vue decode; Web delete/cancel; reload and API readback',
   };
+}
+
+async function assertCatalogPickerUploads(webPage, flutterPage, token, pet, audioFixture, outputDir) {
+  await flutterPage.getByRole('button', { name: '上传照片', exact: true }).click();
+  const [imageChooser] = await Promise.all([
+    flutterPage.waitForEvent('filechooser'),
+    flutterPage.getByText('从相册选择照片', { exact: true }).click(),
+  ]);
+  const imageResponse = await waitForActionResponse(flutterPage, response =>
+    response.request().method() === 'POST' && response.url().endsWith(`/pets/${pet.id}/photos`),
+  () => imageChooser.setFiles({ ...samplePng, name: 'picker-album.png' }));
+  const image = await imageResponse.json();
+  if (!imageResponse.ok() || !image.id || image.source !== 'manual' || image.size_bytes <= 0) {
+    throw new Error('Flutter album picker did not persist the uploaded image');
+  }
+  const card = webPage.locator('.photo-card', { hasText: image.name });
+  await card.waitFor();
+  await card.locator('img').first().evaluate(img => {
+    if (!img.complete || img.naturalWidth <= 0) return img.decode();
+  });
+  await flutterPage.getByRole('group', { name: image.name, exact: true }).click();
+  await flutterPage.getByRole('button', { name: '关闭预览', exact: true }).waitFor();
+  await flutterPage.screenshot({ path: join(outputDir, 'album-picker-flutter.png') });
+  await webPage.screenshot({ path: join(outputDir, 'album-picker-web.png') });
+  await flutterPage.getByRole('button', { name: '关闭预览', exact: true }).click();
+
+  if (!audioFixture) throw new Error('Missing real WAV fixture for lesson picker');
+  const bytes = await flutterPage.request.get(new URL(audioFixture.url, apiBase).href,
+    { headers: { authorization: `Bearer ${token}` } });
+  if (!bytes.ok()) throw new Error('Could not read the real WAV fixture');
+  const audioBytes = await bytes.body();
+  await flutterPage.getByRole('button', { name: '网课', exact: true }).last().click();
+  await webPage.goto(`${vueUrl}/online-lessons`, { waitUntil: 'networkidle' });
+  const [audioChooser] = await Promise.all([
+    flutterPage.waitForEvent('filechooser'),
+    flutterPage.getByRole('button', { name: '上传音频', exact: true }).click(),
+  ]);
+  const audioResponse = await waitForActionResponse(flutterPage, response =>
+    response.request().method() === 'POST' && response.url().endsWith(`/pets/${pet.id}/photos`),
+  () => audioChooser.setFiles({ name: 'picker-course.wav', mimeType: 'audio/wav', buffer: audioBytes }));
+  const audio = await audioResponse.json();
+  if (!audioResponse.ok() || audio.type !== 'audio' || audio.source !== 'course'
+      || audio.category !== 'course_audio' || audio.metadata?.origin !== 'online_lessons') {
+    throw new Error('Flutter lesson picker did not persist the shared catalog contract');
+  }
+  await flutterPage.getByRole('button', { name: '上传音频', exact: true }).waitFor();
+  await flutterPage.getByRole('group', { name: audio.name, exact: true }).waitFor();
+  const audioCard = webPage.locator('.audio-card', { hasText: audio.name });
+  await audioCard.waitFor();
+  await audioCard.click();
+  await webPage.getByLabel('循环次数', { exact: true }).fill('1');
+  await webPage.waitForFunction(() => {
+    const media = document.querySelector('audio');
+    return media instanceof HTMLAudioElement && media.readyState >= HTMLMediaElement.HAVE_METADATA;
+  });
+  await flutterPage.screenshot({ path: join(outputDir, 'lesson-picker-flutter.png') });
+  await webPage.screenshot({ path: join(outputDir, 'lesson-picker-web.png') });
+  const eventResponse = await waitForActionResponse(webPage, response =>
+    response.request().method() === 'POST' && response.url().endsWith(`/pets/${pet.id}/events`),
+  () => webPage.getByRole('button', { name: '开始播放', exact: true }).click());
+  const event = await eventResponse.json();
+  const metadata = typeof event.metadata === 'string' ? JSON.parse(event.metadata) : event.metadata;
+  if (!eventResponse.ok() || metadata?.audio_id !== audio.id || metadata?.completed !== true
+      || metadata?.loop_count !== 1) throw new Error('Web playback did not record the Flutter-uploaded audio');
+  await flutterPage.getByText(event.description, { exact: false }).last().waitFor();
+  await flutterPage.screenshot({ path: join(outputDir, 'lesson-playback-flutter.png') });
+  const persisted = assertOk(await api(flutterPage, `/pets/${pet.id}/photos`, { token }), 'picker media readback');
+  if (![image, audio].every(expected => persisted.some(photo => photo.id === expected.id
+      && photo.url === expected.url && photo.size_bytes === expected.size_bytes))) {
+    throw new Error('Picker uploads did not survive REST catalog readback');
+  }
+  return { albumPhotoId: image.id, courseAudioId: audio.id, playbackEventId: event.id,
+    actualFlutterPickers: true, webRealtimeReadback: true, webImageDecoded: true,
+    webAudioPlaybackRecorded: true, flutterPlaybackRealtimeReadback: true, restReadback: true };
 }
 
 async function assertFlutterVideoPlayback(page, outputDir, name) {
@@ -1424,7 +1501,13 @@ try {
   const deletedReadback = await api(clientA.page, `/pets/${pet.id}/weights/browser-weight-1`, { token: tokenA });
   if (deletedReadback.status !== 404) throw new Error('Pushed delete left a readable record');
 
-  await api(clientA.page, '/sync/push', {
+  const protocolUploadResponse = await clientA.page.request.post(`${apiBase}/pets/${pet.id}/media/upload`, {
+    headers: { authorization: `Bearer ${tokenA}` },
+    multipart: { file: samplePng },
+  });
+  if (!protocolUploadResponse.ok()) throw new Error('Protocol photo fixture upload failed');
+  const protocolMedia = await protocolUploadResponse.json();
+  const payloadPush = assertOk(await api(clientA.page, '/sync/push', {
     method: 'POST',
     token: tokenA,
     body: {
@@ -1445,7 +1528,10 @@ try {
             id: 'browser-photo-1',
             pet_id: pet.id,
             name: '浏览器照片',
-            url: 'https://example.com/browser-photo.jpg',
+            url: protocolMedia.url,
+            storage_key: protocolMedia.storage_key,
+            size_bytes: protocolMedia.size_bytes,
+            mime_type: protocolMedia.mime_type,
             type: 'image',
             tags: ['体重记录'],
           },
@@ -1454,7 +1540,15 @@ try {
         },
       ],
     },
-  });
+  }), 'settings/photo payload push');
+  if (payloadPush.results.some(result => result.status !== 'accepted')) {
+    throw new Error(`Payload projection was not accepted: ${JSON.stringify(payloadPush)}`);
+  }
+  const projectedPhoto = assertOk(await api(clientB.page, `/pets/${pet.id}/photos/browser-photo-1`, { token: tokenB }),
+    'photo business-table readback');
+  if (projectedPhoto.url !== protocolMedia.url || projectedPhoto.size_bytes !== protocolMedia.size_bytes) {
+    throw new Error('Photo receipt did not match the persisted media catalog');
+  }
 
   const payloadPull = assertOk(
     await api(clientB.page, `/sync/pull?cursor=${pullA.cursor}`, { token: tokenB }),
@@ -1464,6 +1558,9 @@ try {
   if (!types.includes('settings') || !types.includes('photo')) {
     throw new Error(`Payload pull missing settings/photo: ${JSON.stringify(payloadPull)}`);
   }
+  assertOk(await api(clientA.page, `/pets/${pet.id}/photos/browser-photo-1`, {
+    method: 'DELETE', token: tokenA,
+  }), 'remove the protocol-only photo before storage accounting');
 
   const monthStart = `${reportYear}-${String(new Date().getMonth() + 1).padStart(2, '0')}-01`;
   for (const [weight, date] of [[42, `${monthStart}T08:00:00`], [42.5, `${monthStart}T08:01:00`], [43, `${monthStart}T08:02:00`]]) {
@@ -1673,6 +1770,7 @@ try {
   await clientB.context.close();
   await vueClient?.context.close();
 } catch (error) {
+  console.error('[journey] failed:', error.message);
   await mkdir(runArtifactDir, { recursive: true });
   const pages = browser.contexts().flatMap(context => context.pages());
   const snapshots = [];
@@ -1688,7 +1786,7 @@ try {
   }
   await writeFile(join(runArtifactDir, 'failure.json'), JSON.stringify({
     recordedAt: new Date().toISOString(), message: error.message, snapshots,
-  }, null, 2));
+  }, null, 2)).catch(cause => console.error('[journey] failure evidence could not be saved:', cause.code));
   throw error;
 } finally {
   await browser.close();

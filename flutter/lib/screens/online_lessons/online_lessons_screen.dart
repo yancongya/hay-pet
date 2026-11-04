@@ -17,6 +17,7 @@ import '../../providers/user_tag_providers.dart';
 import '../../services/lesson_alarm_service.dart';
 import '../../services/lesson_schedule_store.dart';
 import '../../theme/tokens.dart';
+import '../../utils/user_facing_error.dart';
 import '../../widgets/common/app_empty.dart';
 import '../../widgets/lesson_schedule_countdown.dart';
 
@@ -514,31 +515,39 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
   }
 
   Future<void> _pickAndUploadAudio() async {
+    if (_uploading) return;
     final petId = ref.read(petStateProvider).activePet?.id;
     if (petId == null) return;
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.audio,
-      withData: true,
-    );
-    final file =
-        result == null || result.files.isEmpty ? null : result.files.first;
-    final bytes = file?.bytes;
-    if (file == null || bytes == null) return;
-    if (file.size > _maxAudioBytes) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('音频不能超过 100 MB')),
-      );
-      return;
-    }
-
+    final repository = ref.read(photoRepositoryProvider);
+    final notifier = ref.read(photoStateProvider.notifier);
+    bool isCurrent() =>
+        mounted &&
+        identical(ref.read(photoStateProvider.notifier), notifier) &&
+        ref.read(petStateProvider).activePet?.id == petId;
     setState(() => _uploading = true);
     try {
-      final uploaded = await ref.read(photoRepositoryProvider).uploadMedia(
-            petId,
-            filename: file.name,
-            bytes: bytes,
-          );
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.audio,
+        withData: true,
+      );
+      final file =
+          result == null || result.files.isEmpty ? null : result.files.first;
+      final bytes = file?.bytes;
+      if (file == null || bytes == null || !isCurrent()) return;
+      if (file.size > _maxAudioBytes) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('音频不能超过 100 MB')),
+        );
+        return;
+      }
+
+      final uploaded = await repository.uploadMedia(
+        petId,
+        filename: file.name,
+        bytes: bytes,
+      );
+      if (!isCurrent()) return;
       final photo = PetPhoto(
         id: '',
         petId: petId,
@@ -554,9 +563,19 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
         metadata: const {'origin': 'online_lessons'},
         createdAt: DateTime.now(),
       );
-      final created =
-          await ref.read(photoStateProvider.notifier).addPhoto(photo);
-      setState(() => _activeAudio = created ?? photo);
+      final created = await notifier.addPhoto(photo);
+      if (!mounted || !isCurrent() || created == null) return;
+      setState(() => _activeAudio = created);
+      final warning = ref.read(photoStateProvider).error;
+      if (warning != null) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(warning)));
+      }
+    } catch (error) {
+      if (!mounted || !isCurrent()) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(userFacingError(error, fallback: '音频上传失败，请检查网络后重试')),
+      ));
     } finally {
       if (mounted) setState(() => _uploading = false);
     }

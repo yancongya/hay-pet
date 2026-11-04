@@ -34,6 +34,24 @@ Add a first-class `网课` tab for audio training. The tab lists pet-scoped audi
 - Media model/repository: `flutter/lib/models/photo.dart`, `flutter/lib/repositories/photo_repository.dart`
 - Playback event model/repository: `flutter/lib/models/event_record.dart`, `flutter/lib/providers/event_providers.dart`
 
+## Account Sync And Durable Media
+
+- The Web catalog consumes the single application-owned account sync connection
+  in `useAccountSync.ts`. Photo changes refresh course audio; event changes
+  refresh playback statistics. Reconnect and manual sync refresh both, without
+  navigating away from the lesson page or creating another socket.
+- `onlineLessons.ts` clears its catalog and statistics on identity/session
+  changes. Old requests cannot populate the new session, earlier reads cannot
+  overwrite confirmed edits/deletes, and a REST result already seen through
+  realtime refresh is deduplicated by stable ID.
+- Native audio metadata shares the album's `SyncingPhotoRepository` transaction:
+  a stable ID, Photo row and complete pending snapshot commit before HTTP.
+  A failed authenticated binary upload is an error, not a fictional local URL.
+  Full offline binary persistence remains separate work.
+- Current batch evidence and limitations:
+  [Photo sync acceptance](../../verification/2026-11-05-photo-sync.md).
+  Browser catalog/foreground playback is not device alarm/background acceptance.
+
 ## BeeCount Reference
 
 - `reference/BeeCount/lib/pages/main/mine_page.dart`

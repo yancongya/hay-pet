@@ -49,5 +49,14 @@ class RecordCreationRejected extends ApiException {
         'unsupported_entity_type',
         'unsupported_action',
         'record_deleted',
+        'invalid_photo_payload',
+        'photo_not_found',
+        'photo_identity_mismatch',
+        'photo_url_not_syncable',
+        'photo_storage_key_mismatch',
+        'photo_media_not_found',
+        'photo_not_record_attachment',
+        'photo_canonical_id_mismatch',
+        'photo_deleted',
       }.contains(reason);
 }

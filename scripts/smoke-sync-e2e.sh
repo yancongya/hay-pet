@@ -126,7 +126,7 @@ run_step "MCP SDK/SSE real-account session smoke (required)" \
   "$SERVER_PYTHON" scripts/smoke-mcp-session.py --port "$MCP_API_PORT"
 
 run_step "Server sync contract tests" \
-  bash -lc "cd server && '$SERVER_PYTHON' -m pytest tests/test_sync_contract.py tests/test_sync_e2e_contract.py tests/test_user_tags_contract.py tests/test_event_tag_ids_contract.py tests/test_record_push_projection.py tests/test_record_rest_sync.py tests/test_pet_tag_push_lifecycle.py"
+  bash -lc "cd server && '$SERVER_PYTHON' -m pytest tests/test_sync_contract.py tests/test_sync_e2e_contract.py tests/test_user_tags_contract.py tests/test_event_tag_ids_contract.py tests/test_record_push_projection.py tests/test_record_rest_sync.py tests/test_photo_push_projection.py tests/test_pet_tag_push_lifecycle.py"
 
 run_step "Flutter sync and AI tests" \
   bash "$ROOT_DIR/scripts/run-flutter-test.sh" test/sync_engine_test.dart test/sync_change_store_test.dart test/sync_change_store_session_test.dart test/sync_queue_zone_test.dart test/syncing_record_repository_test.dart test/sync_realtime_service_test.dart test/ai_chat_provider_test.dart test/pet_config_repository_test.dart test/media_resolver_test.dart test/user_facing_error_test.dart test/user_tag_sync_test.dart test/native_record_sync_test.dart test/native_record_draft_fidelity_test.dart test/record_api_timestamp_test.dart test/record_form_dialog_contract_test.dart
@@ -138,7 +138,8 @@ run_step "Flutter account scope and pending-change regression" \
     test/database_timestamp_migration_test.dart \
     test/settings_scope_provider_test.dart test/settings_pull_scope_test.dart \
     test/web_settings_pull_scope_test.dart test/native_pull_pending_test.dart \
-    test/native_photo_pending_test.dart test/native_pet_user_tag_pending_test.dart \
+    test/native_photo_pending_test.dart test/native_photo_session_test.dart \
+    test/native_photo_atomic_test.dart test/native_pet_user_tag_pending_test.dart \
     test/sync_push_receipt_test.dart test/user_tag_state_session_test.dart
 
 run_step "Pet config real-account pull smoke" \
@@ -225,10 +226,11 @@ if [[ "$RUN_AUTH_JOURNEY" == "1" ]]; then
   if [[ "$NATIVE_RECORD_EVIDENCE" != /* ]]; then
     NATIVE_RECORD_EVIDENCE="$ROOT_DIR/$NATIVE_RECORD_EVIDENCE"
   fi
-  run_step "Native Drift / real-account record projection (not device acceptance)" \
+  run_step "Native Drift / real-account record and photo projection (not device acceptance)" \
     env HAYPET_NATIVE_RECORD_API_BASE="http://127.0.0.1:${API_PORT}/api/v1" \
       HAYPET_NATIVE_RECORD_EVIDENCE_DIR="$NATIVE_RECORD_EVIDENCE" \
-      bash "$ROOT_DIR/scripts/run-flutter-test.sh" test/record_sync_real_account_smoke_test.dart --reporter expanded
+      bash "$ROOT_DIR/scripts/run-flutter-test.sh" test/record_sync_real_account_smoke_test.dart \
+        test/photo_sync_real_account_smoke_test.dart --concurrency=1 --reporter expanded
 
   printf '\n[smoke-sync] Start Vue Web client\n'
   (

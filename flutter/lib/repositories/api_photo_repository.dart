@@ -1,11 +1,19 @@
 import '../api/client.dart';
 import '../models/photo.dart';
+import '../services/record_creation_sync.dart';
+import '../services/sync_change_store.dart';
 import 'photo_repository.dart';
 
 class ApiPhotoRepository implements PhotoRepository {
   ApiPhotoRepository(this._apiClient);
 
   final ApiClient _apiClient;
+
+  Future<PetPhoto> runCreation(
+          SyncChangeStore store, Future<PetPhoto> Function(PushCreation) create,
+          {bool Function()? isCurrentSession}) =>
+      runRecordCreation(_apiClient, store, create,
+          isCurrentSession: isCurrentSession);
 
   @override
   Future<Map<String, dynamic>> uploadMedia(
@@ -78,6 +86,7 @@ class ApiPhotoRepository implements PhotoRepository {
         'name': photo.name,
         'tags': photo.tags,
         'is_favorite': photo.isFavorite,
+        'metadata': photo.metadata,
       },
     ) as Map<String, dynamic>;
     return PetPhoto.fromJson(response);

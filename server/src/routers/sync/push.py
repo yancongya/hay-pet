@@ -26,6 +26,7 @@ from src.services.sync_changes import append_sync_change
 from src.services.record_sync import (
     RECORD_INPUTS, RecordSyncError, project_record_change, record_request_fingerprint,
 )
+from src.services.photo_sync import project_photo_change
 from ...websocket_manager import ws_manager
 
 router = APIRouter()
@@ -161,6 +162,35 @@ async def sync_push(
                 "status": "accepted",
             })
             notifications.extend(record_notifications)
+            continue
+
+        if change.entity_type == "photo":
+            savepoint = _begin_savepoint(db)
+            try:
+                photo_notifications = project_photo_change(
+                    db, user_id=user_id, entity_id=change.entity_id,
+                    action=change.action, data=change.data,
+                    updated_at=incoming_updated_at, device_id=change.device_id,
+                    request_fingerprint=record_request_fingerprint(user_id, change.model_dump()),
+                )
+                savepoint.commit()
+            except (ValidationError, RecordSyncError) as error:
+                savepoint.rollback()
+                reason = error.detail if isinstance(error, RecordSyncError) else "invalid_photo_payload"
+                results.append({
+                    "entity_type": change.entity_type, "entity_id": change.entity_id,
+                    "status": error.status if isinstance(error, RecordSyncError) else "rejected",
+                    "reason": "invalid_photo_payload" if reason == "invalid_record_payload" else reason,
+                })
+                continue
+            except Exception:
+                savepoint.rollback()
+                raise
+            results.append({
+                "entity_type": change.entity_type, "entity_id": change.entity_id,
+                "status": "accepted",
+            })
+            notifications.extend(photo_notifications)
             continue
 
         # LWW 冲突检查

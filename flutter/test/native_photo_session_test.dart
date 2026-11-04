@@ -2,15 +2,17 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:drift/drift.dart' hide isNull;
+import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haypet_mobile/api/client.dart';
 import 'package:haypet_mobile/database/app_database.dart';
 import 'package:haypet_mobile/models/photo.dart';
+import 'package:haypet_mobile/models/saved_record_creation.dart';
 import 'package:haypet_mobile/providers/database_providers.dart';
 import 'package:haypet_mobile/providers/account_storage_providers.dart';
+import 'package:haypet_mobile/providers/photo_providers.dart';
 import 'package:haypet_mobile/providers/session_providers.dart';
 import 'package:haypet_mobile/repositories/api_photo_repository.dart';
 import 'package:haypet_mobile/repositories/drift_photo_repository.dart';
@@ -19,22 +21,34 @@ import 'package:haypet_mobile/repositories/photo_repository_provider_io.dart'
     as photo_io;
 import 'package:haypet_mobile/repositories/record_sync_coordinator.dart';
 import 'package:haypet_mobile/repositories/syncing_photo_repository.dart';
+import 'package:haypet_mobile/services/account_storage_scope.dart';
+import 'package:haypet_mobile/services/drift_sync_change_store.dart';
+import 'package:haypet_mobile/services/record_creation_sync.dart';
 import 'package:haypet_mobile/services/sync_change_builder.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  final previousWarning = driftRuntimeOptions.dontWarnAboutMultipleDatabases;
+  setUpAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
+  tearDownAll(() =>
+      driftRuntimeOptions.dontWarnAboutMultipleDatabases = previousWarning);
   late _Harness h;
-  setUp(() {
+  setUp(() async {
     SharedPreferences.setMockInitialValues({});
     h = _Harness();
+    await h.store.listPending();
   });
   tearDown(() => h.close());
 
   for (final operation in _operations) {
     group(operation, () {
-      test('uses remote first and caches only the accepted result', () async {
+      test(
+          operation == 'create'
+              ? 'commits row and outbox before HTTP, then acknowledges the ID'
+              : 'uses remote first and caches only the accepted result',
+          () async {
         final before = await h.seedFor(operation);
         final started = Completer<void>();
         final response = Completer<http.Response>();
@@ -43,13 +57,17 @@ void main() {
           return response.future;
         };
         final pending = h.operate(operation);
-        await started.future;
-        expect(h.hooks.calls, _snapshotCalls(operation));
-        expect(await h.rows(), before);
-        response.complete(h.response(operation));
+        try {
+          await started.future;
+          expect(h.hooks.calls, _snapshotCalls(operation));
+          await h.expectAfterRemoteFailure(operation, before);
+        } finally {
+          response.complete(h.response(operation));
+        }
         final result = await pending;
         await h.expectResult(operation, result, remote: true);
         expect(h.requests, 1);
+        expect(await h.store.listPending(), isEmpty);
       });
 
       test('rejects an invalid session before reading availability', () async {
@@ -60,6 +78,7 @@ void main() {
         expect(h.requests, 0);
         expect(h.hooks.calls, isEmpty);
         expect(await h.rows(), before);
+        expect(await h.store.listPending(), isEmpty);
       });
 
       for (final available in [true, false]) {
@@ -75,6 +94,7 @@ void main() {
           expect(h.requests, 0);
           expect(h.hooks.calls, isEmpty);
           expect(await h.rows(), before);
+          expect(await h.store.listPending(), isEmpty);
         });
       }
 
@@ -90,6 +110,7 @@ void main() {
           expect(h.requests, 0);
           expect(h.hooks.calls, isEmpty);
           expect(await h.rows(), before);
+          expect(await h.store.listPending(), isEmpty);
         });
       }
 
@@ -109,40 +130,59 @@ void main() {
         expect(h.requests, 0);
         expect(h.hooks.calls, isEmpty);
         expect(await h.rows(), before);
+        expect(await h.store.listPending(), isEmpty);
       });
 
-      for (final status in [401, 403, 409, 422, 500]) {
-        test('propagates HTTP $status without touching local data', () async {
+      for (final status in [400, 401, 403, 404, 409, 422, 500]) {
+        test('HTTP $status respects the durable creation boundary', () async {
           final before = await h.seedFor(operation);
           h.reply = (_) async => http.Response('{"detail":"rejected"}', status);
-          await expectLater(
-            h.operate(operation),
-            throwsA(isA<ApiException>()
-                .having((error) => error.statusCode, 'status', status)),
-          );
+          final cause = isA<ApiException>()
+              .having((error) => error.statusCode, 'status', status);
+          final unconfirmed = operation == 'create' && status == 500;
+          await expectLater(h.operate(operation),
+              unconfirmed ? _savedCreation(cause) : throwsA(cause));
           expect(h.requests, 1);
-          expect(h.hooks.calls, _snapshotCalls(operation));
-          expect(await h.rows(), before);
+          expect(
+              h.hooks.calls,
+              operation == 'create' && !unconfirmed
+                  ? ['create', 'list', 'delete']
+                  : _snapshotCalls(operation));
+          if (unconfirmed) {
+            await h.expectDurableCreation();
+          } else {
+            expect(await h.rows(), before);
+            expect(await h.store.listPending(), isEmpty);
+          }
         });
       }
 
-      test('propagates malformed JSON without touching local data', () async {
+      test('malformed JSON retains only an already committed creation',
+          () async {
         final before = await h.seedFor(operation);
         h.reply = (_) async => http.Response('not-json', 200);
-        await expectLater(h.operate(operation), throwsFormatException);
+        await expectLater(
+            h.operate(operation),
+            operation == 'create'
+                ? _savedCreation(isA<FormatException>())
+                : throwsFormatException);
         expect(h.hooks.calls, _snapshotCalls(operation));
-        expect(await h.rows(), before);
+        await h.expectAfterRemoteFailure(operation, before);
       });
 
       if (operation != 'delete') {
-        test('propagates response shape errors without touching local data',
+        test('response shape errors retain only an already committed creation',
             () async {
           final before = await h.seedFor(operation);
           h.reply = (_) async =>
               http.Response(operation == 'list' ? '{}' : '[]', 200);
-          await expectLater(h.operate(operation), throwsA(isA<TypeError>()));
+          await expectLater(
+              h.operate(operation),
+              operation == 'create'
+                  ? _savedCreation(isA<FormatException>())
+                  : throwsA(isA<TypeError>()));
           expect(h.hooks.calls, _snapshotCalls(operation));
-          expect(await h.rows(), before);
+          await h.expectAfterRemoteFailure(operation, before);
         });
       }
 
@@ -153,9 +193,13 @@ void main() {
         test('propagates non-transport ${error.runtimeType}', () async {
           final before = await h.seedFor(operation);
           h.reply = (_) async => throw error;
-          await expectLater(h.operate(operation), throwsA(same(error)));
+          await expectLater(
+              h.operate(operation),
+              operation == 'create'
+                  ? _savedCreation(same(error))
+                  : throwsA(same(error)));
           expect(h.hooks.calls, _snapshotCalls(operation));
-          expect(await h.rows(), before);
+          await h.expectAfterRemoteFailure(operation, before);
         });
       }
 
@@ -170,7 +214,9 @@ void main() {
         ApiException(statusCode: 500, message: 'old server error'),
         const FormatException('old malformed response'),
       ]) {
-        test('rejects stale remote ${error?.toString() ?? 'success'}',
+        test(
+            'rejects stale remote ${error?.toString() ?? 'success'} '
+            '${operation == 'create' ? 'after durable commit' : 'before cache write'}',
             () async {
           final before = await h.seedFor(operation);
           final started = Completer<void>();
@@ -190,7 +236,7 @@ void main() {
           await rejected;
           expect(h.requests, 1);
           expect(h.hooks.calls, _snapshotCalls(operation));
-          expect(await h.rows(), before);
+          await h.expectAfterRemoteFailure(operation, before);
         });
       }
 
@@ -200,20 +246,36 @@ void main() {
         const SocketException('offline'),
         TimeoutException('offline'),
       ]) {
-        test('allows local work for ${error?.runtimeType ?? 'no session'}',
+        test(
+            'handles ${error?.runtimeType ?? 'no session'} without fake upload',
             () async {
-          await h.seedFor(operation);
+          final before = await h.seedFor(operation);
           if (error == null) {
             h.sessionCheck = () async => false;
           } else {
             h.reply = (_) async => throw error;
           }
-          final result = await h.operate(operation);
-          await h.expectResult(operation, result, remote: false);
+          if (operation == 'upload' && error != null) {
+            await expectLater(h.operate(operation), throwsA(same(error)));
+            expect(h.hooks.calls, isEmpty);
+            expect(await h.rows(), before);
+          } else if (operation == 'create') {
+            await expectLater(
+                h.operate(operation),
+                _savedCreation(error == null
+                    ? isA<RecordCreationUnconfirmed>()
+                    : same(error)));
+            await h.expectDurableCreation();
+          } else {
+            final result = await h.operate(operation);
+            await h.expectResult(operation, result, remote: false);
+          }
           expect(h.requests, error == null ? 0 : 1);
-          expect(h.hooks.calls,
-              [if (error != null) ..._snapshotCalls(operation), operation]);
-          // Enqueueing remains the notifier's responsibility.
+          expect(
+              h.hooks.calls, _offlineCalls(operation, remote: error != null));
+          await h.expectOutbox(operation,
+              pending:
+                  const ['create', 'update', 'delete'].contains(operation));
           final prefs = await SharedPreferences.getInstance();
           expect(prefs.getKeys(), isEmpty);
         });
@@ -229,10 +291,19 @@ void main() {
           await release.future;
         });
         await entered.future;
-        h.reply = (_) async => throw http.ClientException('offline');
+        final requestStarted = Completer<void>();
+        h.reply = (_) async {
+          requestStarted.complete();
+          throw http.ClientException('offline');
+        };
+        if (operation == 'upload') h.sessionCheck = () async => false;
         final rejected = expectLater(h.operate(operation), _staleSession);
-        await Future<void>.delayed(Duration.zero);
-        expect(h.requests, operation == 'list' ? 0 : 1);
+        if (operation == 'update') {
+          await requestStarted.future;
+        } else {
+          await Future<void>.delayed(Duration.zero);
+        }
+        expect(h.requests, operation == 'update' ? 1 : 0);
         expect(h.hooks.calls, isEmpty);
         h.active = false;
         release.complete();
@@ -240,6 +311,7 @@ void main() {
         await rejected;
         expect(h.hooks.calls, isEmpty);
         expect(await h.rows(), before);
+        expect(await h.store.listPending(), isEmpty);
       });
 
       for (final error in <Object?>[
@@ -253,8 +325,11 @@ void main() {
           final started = Completer<void>();
           final release = Completer<void>();
           h.reply = (_) async => throw http.ClientException('offline');
+          if (operation == 'upload') h.sessionCheck = () async => false;
           h.hooks.error = error;
           h.hooks.readHooksToSkip = operation == 'list' ? 1 : 0;
+          h.hooks.writeHooksOnly =
+              const ['create', 'update', 'delete'].contains(operation);
           h.hooks.afterCall = (_) async {
             started.complete();
             await release.future;
@@ -264,8 +339,10 @@ void main() {
           h.active = false;
           release.complete();
           await rejected;
-          expect(h.hooks.calls, [..._snapshotCalls(operation), operation]);
+          expect(h.hooks.calls,
+              _offlineCalls(operation, remote: operation != 'upload'));
           expect(await h.rows(), before);
+          expect(await h.store.listPending(), isEmpty);
         });
       }
 
@@ -279,12 +356,18 @@ void main() {
             () async {
           final before = await h.seedFor(operation);
           h.reply = (_) async => throw http.ClientException('offline');
+          if (operation == 'upload') h.sessionCheck = () async => false;
           h.hooks.error = error;
           h.hooks.readHooksToSkip = operation == 'list' ? 1 : 0;
+          h.hooks.writeHooksOnly =
+              const ['create', 'update', 'delete'].contains(operation);
           await expectLater(h.operate(operation), throwsA(same(error)));
-          expect(h.requests, 1);
-          expect(h.hooks.calls, [..._snapshotCalls(operation), operation]);
+          expect(h.requests,
+              const ['create', 'upload'].contains(operation) ? 0 : 1);
+          expect(h.hooks.calls,
+              _offlineCalls(operation, remote: operation != 'upload'));
           expect(await h.rows(), before);
+          expect(await h.store.listPending(), isEmpty);
         });
       }
     });
@@ -306,7 +389,9 @@ void main() {
       release.complete();
       await rejected;
       expect(h.hooks.writes, 1);
+      expect(h.requests, operation == 'create' ? 0 : 1);
       expect(await h.rows(), before);
+      expect(await h.store.listPending(), isEmpty);
     });
 
     for (final error in <Object>[
@@ -314,33 +399,181 @@ void main() {
       http.ClientException('cache dependency failed'),
       TimeoutException('cache dependency timed out'),
     ]) {
-      test('$operation remote success does not mask ${error.runtimeType}',
+      test('$operation cache write does not mask ${error.runtimeType}',
           () async {
         final before = await h.seedFor(operation);
         h.hooks.error = error;
         h.hooks.writeHooksOnly = true;
         await expectLater(h.operate(operation), throwsA(same(error)));
-        expect(h.requests, 1);
+        expect(h.requests, operation == 'create' ? 0 : 1);
         expect(h.hooks.writes, 1);
         expect(await h.rows(), before);
+        expect(await h.store.listPending(), isEmpty);
       });
     }
 
     test('$operation commit failure rolls back without offline retry',
         () async {
       final before = await h.seedFor(operation);
-      h.reply = (_) async {
+      h.hooks.writeHooksOnly = true;
+      h.hooks.afterCall = (_) async {
         h.interceptor.failCommit = true;
-        return h.response(operation);
       };
       await expectLater(
         h.operate(operation),
         throwsA(same(h.interceptor.commitError)),
       );
       h.interceptor.failCommit = false;
-      expect(h.requests, 1);
+      expect(h.requests, operation == 'create' ? 0 : 1);
       expect(h.hooks.writes, 1);
       expect(await h.rows(), before);
+      expect(await h.store.listPending(), isEmpty);
+    });
+  }
+
+  test('create acknowledgement commit failure retains row and outbox',
+      () async {
+    await h.seedFor('create');
+    h.reply = (_) async {
+      h.interceptor.failCommit = true;
+      return h.response('create');
+    };
+    await expectLater(
+        h.operate('create'), _savedCreation(same(h.interceptor.commitError)));
+    h.interceptor.failCommit = false;
+    expect(h.requests, 1);
+    expect(h.hooks.calls, ['create']);
+    expect(h.hooks.writes, 1);
+    await h.expectDurableCreation();
+  });
+
+  for (final source in ['manual', 'course']) {
+    for (final id in ['', _photoId]) {
+      for (final lostResponse in [false, true]) {
+        test('$source notifier creation id="$id", lost response=$lostResponse',
+            () async {
+          final container = h.container();
+          addTearDown(container.dispose);
+          await container
+              .read(sessionProvider.notifier)
+              .setToken('account-a', verifiedUserId: 'account-a');
+          final draft = _photo().copyWith(
+            id: id,
+            source: source,
+            type: source == 'course' ? 'audio' : 'image',
+            url: source == 'course' ? '/uploads/course.mp3' : _photo().url,
+            category: source == 'course' ? 'course_audio' : 'daily',
+          );
+          String? submittedId;
+          var checkedCommittedRequest = false;
+          h.reply = (request) async {
+            if (request.method == 'GET') return http.Response('[]', 200);
+            expect(request.method, 'POST');
+            expect(request.url.path, '/api/v1/sync/push');
+            final body = jsonDecode(request.body) as Map<String, dynamic>;
+            final changes = body['changes'] as List<dynamic>;
+            expect(changes, hasLength(1));
+            final change = changes.single as Map<String, dynamic>;
+            submittedId = change['entity_id'] as String;
+            expect(submittedId, isNotEmpty);
+            if (id.isNotEmpty) expect(submittedId, id);
+            expect(change['entity_type'], 'photo');
+            expect(change['action'], 'create');
+            final queued = (await h.store.listPending()).single;
+            expect(queued.toPushJson(), change);
+            final rows = await DriftPhotoRepository(h.db).listPhotos(_petId);
+            expect(rows, hasLength(1));
+            expect(rows.single.id, submittedId);
+            expect(rows.single.toApiJson(), draft.toApiJson());
+            checkedCommittedRequest = true;
+            if (lostResponse) throw http.ClientException('response lost');
+            return http.Response(
+                jsonEncode({
+                  'results': [
+                    {
+                      'entity_type': 'photo',
+                      'entity_id': submittedId,
+                      'status': 'accepted',
+                    },
+                  ],
+                }),
+                200);
+          };
+          final notifier = container.read(photoStateProvider.notifier);
+          await notifier.load(_petId);
+          final saved = await notifier.addPhoto(draft);
+          expect(checkedCommittedRequest, isTrue);
+          expect(saved, isNotNull);
+          expect(saved!.id, submittedId);
+          expect(saved.toApiJson(), draft.toApiJson());
+          final state = container.read(photoStateProvider);
+          expect(state.photos, hasLength(1));
+          expect(state.photos.single.id, submittedId);
+          expect(
+              state.error, lostResponse ? SavedRecordCreation.warning : null);
+          final cached = await DriftPhotoRepository(h.db).listPhotos(_petId);
+          expect(cached, hasLength(1));
+          expect(cached.single.id, submittedId);
+          final queued = await h.store.listPending();
+          expect(queued, hasLength(lostResponse ? 1 : 0));
+          if (lostResponse) {
+            expect(queued.single.entityId, submittedId);
+            expect(queued.single.action, 'create');
+            expect(queued.single.data,
+                photoSyncChange(photo: saved, action: 'create').data);
+          }
+          expect(h.requests, 2);
+        });
+      }
+    }
+  }
+
+  for (final result in ['accepted', 'wrong-owner', 'transport', 'stale']) {
+    test('record attachment REST canonicalization: $result', () async {
+      final draft = _photo().copyWith(
+          id: 'record-event-1-0',
+          source: 'record',
+          recordId: 'event-1',
+          recordType: 'event');
+      final canonical = draft.copyWith(
+          id: 'canonical-photo',
+          petId: result == 'wrong-owner' ? 'another-pet' : _petId);
+      final outage = http.ClientException('attachment registration offline');
+      h.reply = (request) async {
+        expect(request.method, 'POST');
+        expect(request.url.path, '/api/v1/pets/$_petId/photos');
+        expect(jsonDecode(request.body), draft.toApiJson());
+        expect(await h.rows(), isEmpty);
+        expect(await h.store.listPending(), isEmpty);
+        if (result == 'transport') throw outage;
+        if (result == 'stale') h.active = false;
+        return http.Response(
+            jsonEncode(
+                photoSyncChange(photo: canonical, action: 'create').data),
+            200);
+      };
+      final creating = h.repository.createPhoto(_petId, draft);
+      if (result == 'accepted') {
+        final saved = await creating;
+        expect(saved.id, canonical.id);
+        expect(saved.toApiJson(), canonical.toApiJson());
+        final cached = await DriftPhotoRepository(h.db).listPhotos(_petId);
+        expect(cached, hasLength(1));
+        expect(cached.single.id, canonical.id);
+        expect(h.hooks.calls, ['update']);
+      } else {
+        await expectLater(
+            creating,
+            result == 'stale'
+                ? _staleSession
+                : result == 'transport'
+                    ? throwsA(same(outage))
+                    : throwsFormatException);
+        expect(await h.rows(), isEmpty);
+        expect(h.hooks.calls, isEmpty);
+      }
+      expect(h.requests, 1);
+      expect(await h.store.listPending(), isEmpty);
     });
   }
 
@@ -380,9 +613,17 @@ void main() {
       final wrong = _data(petId: 'another-pet');
       h.reply = (_) async => http.Response(
           jsonEncode(operation == 'list' ? [_data(), wrong] : wrong), 200);
-      await expectLater(h.operate(operation), throwsFormatException);
-      expect(h.hooks.calls, _snapshotCalls(operation));
+      await expectLater(
+          operation == 'create'
+              ? h.repository
+                  .createPhoto(_petId, _photo().copyWith(petId: 'another-pet'))
+              : h.operate(operation),
+          throwsFormatException);
+      expect(h.hooks.calls,
+          operation == 'create' ? isEmpty : _snapshotCalls(operation));
+      expect(h.requests, operation == 'create' ? 0 : 1);
       expect(await h.rows(), before);
+      expect(await h.store.listPending(), isEmpty);
     });
   }
 
@@ -463,11 +704,15 @@ void main() {
           await rejected;
           await expectLater(_operate(repository, operation), _staleSession);
           expect(h.requests, 1);
-          expect(await h.rows(), before);
+          await h.expectAfterRemoteFailure(operation, before);
           if (replacement != null) {
             h.reply = h.defaultReply;
             final listed = await replacement.listPhotos(_petId);
-            expect(listed.single.name, 'Remote');
+            final retained = operation == 'create' && action != 'switch';
+            expect(listed.single.name, retained ? 'Draft' : 'Remote');
+            expect(listed.single.id, _photoId);
+            final currentQueue = container.read(syncChangeStoreProvider);
+            expect(await currentQueue.countPending(), retained ? 1 : 0);
             expect(h.tokens.last,
                 action == 'switch' ? 'Bearer account-b' : 'Bearer account-a');
           }
@@ -507,6 +752,7 @@ void main() {
         .setToken('account-a', verifiedUserId: 'account-a');
     final queue = container.read(syncChangeStoreProvider);
     final local = (await DriftPhotoRepository(h.db).listPhotos(_petId)).single;
+    // Deliberate pending fixture: the read must consult the account outbox.
     await queue.enqueue(photoSyncChange(photo: local, action: 'update'));
     final provider = Provider<PhotoRepository>(photo_io.createPhotoRepository);
     final repository = container.read(provider);
@@ -557,8 +803,26 @@ const _photoId = 'existing';
 final _staleSession = throwsA(isA<StateError>()
     .having((error) => error.message, 'message', contains('Session changed')));
 
-List<String> _snapshotCalls(String operation) =>
-    operation == 'list' ? ['list'] : [];
+List<String> _snapshotCalls(String operation) => switch (operation) {
+      'list' || 'delete' => ['list'],
+      'create' => ['create'],
+      _ => [],
+    };
+
+List<String> _offlineCalls(String operation, {required bool remote}) =>
+    switch (operation) {
+      'list' => [if (remote) 'list', 'list'],
+      'delete' => ['list', 'list', 'delete'],
+      'upload' => remote ? [] : ['upload'],
+      _ => [operation],
+    };
+
+Matcher _savedCreation(Matcher cause) =>
+    throwsA(isA<SavedRecordCreation<PetPhoto>>()
+        .having((saved) => saved.record.id, 'saved ID', _photoId)
+        .having((saved) => saved.record.toApiJson(), 'saved draft',
+            _photo().toApiJson())
+        .having((saved) => saved.cause, 'cause', cause));
 
 PetPhoto _photo({String name = 'Draft'}) =>
     PetPhoto.fromJson(_data(name: name));
@@ -609,11 +873,16 @@ class _Harness {
     transport = MockClient((request) {
       requests++;
       tokens.add(request.headers['Authorization']);
+      sent.add(request);
       return reply(request);
     });
+    store = DriftSyncChangeStore(db,
+        scope: AccountStorageScope.account(
+            backendUrl: 'http://test.local/api/v1', userId: 'account-a'));
     repository = SyncingPhotoRepository(
       local: _PhotoCache(db, hooks),
       database: db,
+      changeStore: store,
       remote: ApiPhotoRepository(ApiClient(
         baseUrl: 'http://test.local/api/v1',
         httpClient: transport,
@@ -631,7 +900,9 @@ class _Harness {
   final hooks = _CacheHooks();
   final interceptor = _CommitInterceptor();
   final tokens = <String?>[];
+  final sent = <http.Request>[];
   late final AppDatabase db;
+  late final DriftSyncChangeStore store;
   late final MockClient transport;
   late final SyncingPhotoRepository repository;
   late Future<http.Response> Function(http.Request) reply;
@@ -667,11 +938,32 @@ class _Harness {
           }),
           200);
     }
+    if (operation == 'create') {
+      final request = sent.last;
+      expect(request.method, 'POST');
+      expect(request.url.path, '/api/v1/sync/push');
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      final changes = body['changes'] as List<dynamic>;
+      expect(changes, hasLength(1));
+      expect(changes.single['entity_type'], 'photo');
+      expect(changes.single['entity_id'], _photoId);
+      expect(changes.single['action'], 'create');
+      expect(changes.single['data'],
+          photoSyncChange(photo: _photo(), action: 'create').data);
+      return http.Response(
+          jsonEncode({
+            'results': [
+              {
+                'entity_type': 'photo',
+                'entity_id': changes.single['entity_id'],
+                'status': 'accepted',
+              },
+            ],
+          }),
+          200);
+    }
     return http.Response(
-        jsonEncode(operation == 'list'
-            ? [_data()]
-            : _data(id: operation == 'create' ? 'server-created' : _photoId)),
-        200);
+        jsonEncode(operation == 'list' ? [_data()] : _data()), 200);
   }
 
   Future<List<Map<String, dynamic>>> seedFor(String operation) async {
@@ -685,6 +977,44 @@ class _Harness {
       (await db.select(db.photoRows).get()).map((row) => row.toJson()).toList();
 
   Future<Object?> operate(String operation) => _operate(repository, operation);
+
+  Future<void> expectOutbox(String operation, {required bool pending}) async {
+    final queued = await store.listPending();
+    if (!pending) {
+      expect(queued, isEmpty);
+      return;
+    }
+    expect(queued, hasLength(1));
+    expect(queued.single.entityType, 'photo');
+    expect(queued.single.entityId, _photoId);
+    expect(queued.single.action, operation);
+    expect(queued.single.retryCount, 0);
+    expect(
+        queued.single.data,
+        operation == 'delete'
+            ? {'pet_id': _petId}
+            : photoSyncChange(photo: _photo(), action: operation).data);
+  }
+
+  Future<void> expectDurableCreation() async {
+    final cached = await DriftPhotoRepository(db).listPhotos(_petId);
+    expect(cached, hasLength(1));
+    expect(cached.single.id, _photoId);
+    expect(cached.single.petId, _petId);
+    expect(cached.single.toApiJson(), _photo().toApiJson());
+    expect(cached.single.createdAt.toUtc(), _photo().createdAt.toUtc());
+    await expectOutbox('create', pending: true);
+  }
+
+  Future<void> expectAfterRemoteFailure(
+      String operation, List<Map<String, dynamic>> before) async {
+    if (operation == 'create') {
+      await expectDurableCreation();
+    } else {
+      expect(await rows(), before);
+      expect(await store.listPending(), isEmpty);
+    }
+  }
 
   Future<void> expectResult(String operation, Object? result,
       {required bool remote}) async {
@@ -710,9 +1040,9 @@ class _Harness {
       case 'create':
       case 'update':
         final photo = result! as PetPhoto;
-        expect(photo.name, remote ? 'Remote' : 'Draft');
-        expect(photo.id,
-            remote && operation == 'create' ? 'server-created' : _photoId);
+        expect(
+            photo.name, remote && operation == 'update' ? 'Remote' : 'Draft');
+        expect(photo.id, _photoId);
         expect(cached, hasLength(1));
         expect(cached.single.id, photo.id);
         expect(cached.single.name, photo.name);

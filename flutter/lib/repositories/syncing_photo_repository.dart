@@ -4,18 +4,24 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
+import '../api/client.dart';
 import '../database/app_database.dart';
 import '../models/photo.dart';
+import '../models/saved_record_creation.dart';
 import '../models/sync_change.dart';
+import '../services/drift_sync_change_store.dart';
+import '../services/record_creation_sync.dart';
 import '../services/sync_change_builder.dart';
 import '../services/sync_change_store.dart';
+import '../utils/uuid.dart';
 import 'photo_repository.dart';
+import 'api_photo_repository.dart';
 import 'record_sync_coordinator.dart';
 
 class SyncingPhotoRepository implements PhotoRepository {
   const SyncingPhotoRepository({
     required PhotoRepository local,
-    required PhotoRepository remote,
+    required ApiPhotoRepository remote,
     required Future<bool> Function() hasRemoteSession,
     AppDatabase? database,
     bool Function()? isCurrentSession,
@@ -28,7 +34,7 @@ class SyncingPhotoRepository implements PhotoRepository {
         _changeStore = changeStore;
 
   final PhotoRepository _local;
-  final PhotoRepository _remote;
+  final ApiPhotoRepository _remote;
   final Future<bool> Function() _hasRemoteSession;
   final AppDatabase? _database;
   final bool Function()? _isCurrentSession;
@@ -56,14 +62,11 @@ class SyncingPhotoRepository implements PhotoRepository {
   }) async {
     final useRemote = await _checked(_hasRemoteSession);
     if (useRemote) {
-      try {
-        return await _checked(
-          () => _remote.uploadMedia(petId, filename: filename, bytes: bytes),
-        );
-      } catch (error) {
-        _checkSession();
-        if (!_isTransportFailure(error)) rethrow;
-      }
+      // The local metadata adapter does not persist bytes. Do not turn a
+      // failed authenticated upload into a fictional local:// success.
+      return _checked(
+        () => _remote.uploadMedia(petId, filename: filename, bytes: bytes),
+      );
     }
     return _cache(
       () => _local.uploadMedia(petId, filename: filename, bytes: bytes),
@@ -144,68 +147,232 @@ class SyncingPhotoRepository implements PhotoRepository {
   }
 
   @override
-  Future<PetPhoto> createPhoto(String petId, PetPhoto photo) async {
-    final useRemote = await _checked(_hasRemoteSession);
-    if (useRemote) {
-      PetPhoto? remote;
-      try {
-        remote = await _checked(() => _remote.createPhoto(petId, photo));
-      } catch (error) {
-        _checkSession();
-        if (!_isTransportFailure(error)) rethrow;
+  Future<PetPhoto> createPhoto(String petId, PetPhoto photo) =>
+      _mutation(() async {
+        _requireAtomicStore();
+        final useRemote = await _checked(_hasRemoteSession);
+        if (photo.petId != petId) {
+          throw const FormatException('Photo has a different owner');
+        }
+        if (photo.isRecordAttachment) {
+          // The record index owns attachment identities. A temporary UI
+          // projection must not become a second server photo during fallback.
+          if (!useRemote) {
+            throw StateError('附件尚未同步，请联网刷新后重试');
+          }
+          final canonical =
+              await _checked(() => _remote.createPhoto(petId, photo));
+          _validateResponse(canonical, petId);
+          return _cache(() async {
+            final pending = (await _pending())[canonical.id];
+            if (pending != null) {
+              final current = await _findLocal(petId, canonical.id);
+              if (pending.action == 'delete' || current == null) {
+                throw StateError('附件有待同步修改，请同步后重试');
+              }
+              return current;
+            }
+            return _local.updatePhoto(petId, canonical);
+          }, onCommitted: (saved) => _markMutation(saved.id));
+        }
+        final uri = Uri.tryParse(photo.url);
+        if (photo.url.trim().isEmpty ||
+            uri == null ||
+            (uri.hasScheme && !const {'http', 'https'}.contains(uri.scheme))) {
+          throw StateError('媒体文件尚未上传，请联网重新上传');
+        }
+        final draft = photo.id.isEmpty ? photo.copyWith(id: uuidV4()) : photo;
+        return _remote.runCreation(_changeStore, (pushCreate) async {
+          final prepared = await _prepareCreation(petId, draft);
+          try {
+            if (!useRemote) throw const RecordCreationUnconfirmed();
+            await pushCreate(prepared.pending);
+            _checkSession();
+            final current = await _cache(() => _findLocal(petId, draft.id));
+            if (current == null) throw StateError('照片已被删除，请刷新后重试');
+            return current;
+          } catch (error) {
+            _checkSession();
+            final definitive = error is RecordCreationRejected
+                ? error.isDefinitive
+                : error is ApiException &&
+                    const {400, 401, 403, 404, 409, 422}
+                        .contains(error.statusCode);
+            if (definitive) {
+              try {
+                await _cache(() async {
+                  final current = await _findLocal(petId, draft.id);
+                  final pending = (await _pending())[draft.id];
+                  if (pending != null &&
+                      jsonEncode(pending.toPushJson()) ==
+                          jsonEncode(prepared.pending.toPushJson()) &&
+                      _fingerprint(current) == _fingerprint(prepared.photo)) {
+                    await _local.deletePhoto(petId, draft.id);
+                    await _changeStore.reconcilePush(
+                        submitted: [pending],
+                        acknowledgedLocalIds: {pending.localId},
+                        isCurrentSession: _isCurrentSession);
+                  }
+                }, onCommitted: (_) => _markMutation(draft.id));
+              } catch (cleanupError) {
+                _checkSession();
+                throw SavedRecordCreation(prepared.photo, cleanupError);
+              }
+              rethrow;
+            }
+            // The durable identity remains visible even if response parsing or
+            // queue acknowledgement fails after the server committed.
+            throw SavedRecordCreation(prepared.photo, error);
+          }
+        }, isCurrentSession: _isCurrentSession);
+      });
+
+  Future<({PetPhoto photo, PendingSyncChange pending})> _prepareCreation(
+      String petId, PetPhoto draft) async {
+    ({PetPhoto photo, PendingSyncChange pending})? prepared;
+    try {
+      return await _cache(() async {
+        final saved = await _local.createPhoto(petId, draft);
+        _validateResponse(saved, petId, id: draft.id);
+        final pending = await _enqueue(saved, 'create');
+        prepared = (photo: saved, pending: pending);
+        return prepared!;
+      }, onCommitted: (saved) => _markMutation(saved.photo.id));
+    } catch (error) {
+      _checkSession();
+      final attempted = prepared;
+      if (attempted != null) {
+        // A driver can fail after COMMIT. Confirm the exact durable snapshot
+        // before reporting a failed creation that could be retried with a new ID.
+        final durable = await _cache(() async {
+          final pending = (await _pending())[draft.id];
+          return pending != null &&
+              jsonEncode(pending.toPushJson()) ==
+                  jsonEncode(attempted.pending.toPushJson()) &&
+              _fingerprint(await _findLocal(petId, draft.id)) ==
+                  _fingerprint(attempted.photo);
+        });
+        if (durable) {
+          _markMutation(draft.id);
+          throw SavedRecordCreation(attempted.photo, error);
+        }
       }
-      if (remote != null) {
-        _checkSession();
-        _validateResponse(remote, petId);
-        final created = remote;
-        return _cache(() => _local.updatePhoto(petId, created),
-            onCommitted: (photo) => _markMutation(photo.id));
-      }
+      rethrow;
     }
-    // PhotoNotifier owns enqueueing; this transaction covers only the cache.
-    return _cache(() => _local.createPhoto(petId, photo),
-        onCommitted: (photo) => _markMutation(photo.id));
   }
 
   @override
-  Future<PetPhoto> updatePhoto(String petId, PetPhoto photo) async {
-    final useRemote = await _checked(_hasRemoteSession);
-    final queued = (await _pending()).containsKey(photo.id);
-    if (useRemote && !queued) {
-      PetPhoto? remote;
-      try {
-        remote = await _checked(() => _remote.updatePhoto(petId, photo));
-      } catch (error) {
-        _checkSession();
-        if (!_isTransportFailure(error)) rethrow;
-      }
-      if (remote != null) {
-        _checkSession();
-        _validateResponse(remote, petId, id: photo.id);
-        final updated = remote;
-        return _cache(() => _local.updatePhoto(petId, updated),
-            onCommitted: (photo) => _markMutation(photo.id));
-      }
-    }
-    return _cache(() => _local.updatePhoto(petId, photo),
-        onCommitted: (photo) => _markMutation(photo.id));
-  }
+  Future<PetPhoto> updatePhoto(String petId, PetPhoto photo) =>
+      _mutation(() async {
+        _requireAtomicStore();
+        _validateResponse(photo, petId);
+        final useRemote = await _checked(_hasRemoteSession);
+        if (photo.isRecordAttachment &&
+            await _cache(() => _findLocal(petId, photo.id)) == null) {
+          throw StateError('附件尚未同步，请联网刷新后重试');
+        }
+        final queued = (await _pending()).containsKey(photo.id);
+        if (useRemote && !queued) {
+          PetPhoto? remote;
+          try {
+            remote = await _checked(() => _remote.updatePhoto(petId, photo));
+          } catch (error) {
+            _checkSession();
+            if (!_isTransportFailure(error)) rethrow;
+          }
+          if (remote != null) {
+            _checkSession();
+            _validateResponse(remote, petId, id: photo.id);
+            final updated = remote;
+            return _cache(() => _local.updatePhoto(petId, updated),
+                onCommitted: (photo) => _markMutation(photo.id));
+          }
+        }
+        return _cache(() async {
+          final saved = await _local.updatePhoto(petId, photo);
+          await _enqueue(saved, 'update');
+          return saved;
+        }, onCommitted: (photo) => _markMutation(photo.id));
+      });
 
   @override
-  Future<void> deletePhoto(String petId, String id) async {
-    final useRemote = await _checked(_hasRemoteSession);
-    final queued = (await _pending()).containsKey(id);
-    if (useRemote && !queued) {
-      try {
-        await _checked(() => _remote.deletePhoto(petId, id));
-      } catch (error) {
-        _checkSession();
-        if (!_isTransportFailure(error)) rethrow;
-      }
-    }
-    return _cache(() => _local.deletePhoto(petId, id),
-        onCommitted: (_) => _markMutation(id));
+  Future<void> deletePhoto(String petId, String id) => _mutation(() async {
+        _requireAtomicStore();
+        final useRemote = await _checked(_hasRemoteSession);
+        final photo = await _cache(() => _findLocal(petId, id));
+        if (photo?.isRecordAttachment == true) {
+          throw StateError('记录附件请在对应记录中删除');
+        }
+        final queued = (await _pending()).containsKey(id);
+        if (useRemote && !queued) {
+          try {
+            await _checked(() => _remote.deletePhoto(petId, id));
+            return _cache(() => _local.deletePhoto(petId, id),
+                onCommitted: (_) => _markMutation(id));
+          } catch (error) {
+            _checkSession();
+            if (!_isTransportFailure(error)) rethrow;
+          }
+        }
+        return _cache(() async {
+          final current = await _findLocal(petId, id);
+          final pending = (await _pending())[id];
+          if (current == null && pending == null) {
+            throw StateError('照片尚未缓存，联网刷新后重试');
+          }
+          await _local.deletePhoto(petId, id);
+          await _enqueueDelete(petId, id, pending);
+        }, onCommitted: (_) => _markMutation(id));
+      });
+
+  Future<PetPhoto?> _findLocal(String petId, String id) async =>
+      (await _checked(() => _local.listPhotos(petId)))
+          .where((photo) => photo.id == id)
+          .firstOrNull;
+
+  Future<PendingSyncChange> _enqueue(PetPhoto photo, String action) async {
+    final previous = (await _pending())[photo.id];
+    final change =
+        _newer(photoSyncChange(photo: photo, action: action), previous);
+    await _changeStore.enqueue(change, isCurrentSession: _isCurrentSession);
+    return change;
   }
+
+  Future<void> _enqueueDelete(
+      String petId, String id, PendingSyncChange? previous) async {
+    final change = _newer(
+        tombstoneSyncChange(entityType: 'photo', entityId: id)
+            .copyWith(data: {'pet_id': petId}),
+        previous);
+    await _changeStore.enqueue(change, isCurrentSession: _isCurrentSession);
+  }
+
+  PendingSyncChange _newer(
+      PendingSyncChange next, PendingSyncChange? previous) {
+    if (previous == null || next.updatedAt.isAfter(previous.updatedAt)) {
+      return next;
+    }
+    final version = previous.updatedAt.add(const Duration(microseconds: 1));
+    return next.copyWith(
+        updatedAt: version,
+        localId:
+            'photo:${next.entityId}:${next.action}:${version.microsecondsSinceEpoch}');
+  }
+
+  void _requireAtomicStore() {
+    final store = _changeStore;
+    if (_database == null ||
+        store is! DriftSyncChangeStore ||
+        !identical(store.database, _database)) {
+      throw StateError('照片与同步队列必须使用同一账号数据库');
+    }
+  }
+
+  Future<T> _mutation<T>(Future<T> Function() work) =>
+      guardRecordMutation(_database ?? _local, 'photo', () async {
+        _checkSession();
+        return work();
+      });
 
   void _markMutation(String id) => _mutations[id] = (_mutations[id] ?? 0) + 1;
 

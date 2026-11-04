@@ -2,11 +2,67 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haypet_mobile/api/client.dart';
+import 'package:haypet_mobile/models/photo.dart';
 import 'package:haypet_mobile/repositories/api_photo_repository.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 void main() {
+  for (final timestamp in [
+    '2026-11-05T00:00:00.123456',
+    '2026-11-05T00:00:00.123456Z',
+    '2026-11-05T08:00:00.123456+08:00',
+  ]) {
+    test('photo timestamp preserves UTC instant: $timestamp', () {
+      final photo = PetPhoto.fromJson({
+        'id': 'photo',
+        'pet_id': 'pet',
+        'name': 'Photo',
+        'url': '/uploads/photo.jpg',
+        'created_at': timestamp,
+      });
+      expect(photo.createdAt.isUtc, isFalse);
+      expect(photo.createdAt.toUtc(),
+          DateTime.utc(2026, 11, 5, 0, 0, 0, 123, 456));
+    });
+  }
+
+  test('online photo edit persists metadata and explicit empty tags', () async {
+    final original = PetPhoto(
+        id: 'photo',
+        petId: 'pet',
+        name: 'Renamed',
+        url: '/uploads/photo.jpg',
+        isFavorite: true,
+        metadata: const {'edition': 2},
+        createdAt: DateTime.utc(2026, 11, 5));
+    final client = MockClient((request) async {
+      expect(request.method, 'PUT');
+      expect(request.url.path, '/api/v1/pets/pet/photos/photo');
+      expect(jsonDecode(request.body), {
+        'name': 'Renamed',
+        'tags': [],
+        'is_favorite': true,
+        'metadata': {'edition': 2},
+      });
+      return http.Response(
+          jsonEncode({
+            ...original.toApiJson(),
+            'id': original.id,
+            'pet_id': original.petId,
+            'created_at': '2026-11-05T00:00:00',
+          }),
+          200);
+    });
+    final repository = ApiPhotoRepository(ApiClient(
+        baseUrl: 'http://test.local/api/v1',
+        httpClient: client,
+        tokenProvider: () async => 'real-token'));
+    final saved = await repository.updatePhoto('pet', original);
+    expect(saved.metadata, original.metadata);
+    expect(saved.createdAt.toUtc(), original.createdAt);
+  });
+
   test('large media uses resumable chunk upload', () async {
     final paths = <String>[];
     final chunkSizes = <int>[];

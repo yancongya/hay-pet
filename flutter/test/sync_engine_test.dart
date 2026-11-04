@@ -5,17 +5,20 @@ import 'package:haypet_mobile/api/client.dart';
 import 'package:haypet_mobile/database/app_database.dart';
 import 'package:haypet_mobile/models/sync_change.dart';
 import 'package:haypet_mobile/models/photo.dart';
+import 'package:haypet_mobile/repositories/api_photo_repository.dart';
 import 'package:haypet_mobile/repositories/drift_event_repository.dart';
 import 'package:haypet_mobile/repositories/drift_photo_repository.dart';
 import 'package:haypet_mobile/repositories/drift_weight_repository.dart';
-import 'package:haypet_mobile/repositories/photo_repository.dart';
 import 'package:haypet_mobile/repositories/syncing_photo_repository.dart';
+import 'package:haypet_mobile/services/drift_sync_change_store.dart';
+import 'package:haypet_mobile/services/sync_change_builder.dart';
 import 'package:haypet_mobile/services/sync_change_store.dart';
 import 'package:haypet_mobile/services/sync_engine.dart';
 import 'package:haypet_mobile/services/account_settings_store.dart';
 import 'package:haypet_mobile/services/account_storage_scope.dart';
 import 'package:haypet_mobile/services/sync_pull_applier.dart';
 import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -195,9 +198,37 @@ void main() {
       tags: const ['事件记录'],
       createdAt: DateTime.utc(2026, 7, 7, 9),
     );
+    var requests = 0;
+    final client = MockClient((request) async {
+      requests++;
+      expect(request.method, 'GET');
+      expect(request.url.path, '/api/v1/pets/pet-1/photos');
+      expect(request.headers['Authorization'], 'Bearer token');
+      return http.Response(
+        jsonEncode([
+          photoSyncChange(photo: remotePhoto, action: 'update').data,
+        ]),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    addTearDown(client.close);
+    final store = DriftSyncChangeStore(
+      database,
+      scope: AccountStorageScope.account(
+        backendUrl: 'http://test.local/api/v1',
+        userId: 'photo-user',
+      ),
+    );
     final repository = SyncingPhotoRepository(
       local: local,
-      remote: _StaticPhotoRepository([remotePhoto]),
+      database: database,
+      changeStore: store,
+      remote: ApiPhotoRepository(ApiClient(
+        baseUrl: 'http://test.local/api/v1',
+        httpClient: client,
+        tokenProvider: () async => 'token',
+      )),
       hasRemoteSession: () async => true,
     );
 
@@ -208,6 +239,8 @@ void main() {
     expect(cached?.type, 'video');
     expect(cached?.source, 'record');
     expect(cached?.tags, contains('事件记录'));
+    expect(requests, 1);
+    expect(await store.listPending(), isEmpty);
   });
 
   test('SyncPullApplier applies settings snapshot only to the account document',
@@ -283,33 +316,6 @@ void main() {
     expect(cached?.isSystem, isTrue);
     expect(cached?.recordType, 'settings_change');
   });
-}
-
-class _StaticPhotoRepository implements PhotoRepository {
-  const _StaticPhotoRepository(this._photos);
-
-  final List<PetPhoto> _photos;
-
-  @override
-  Future<PetPhoto> createPhoto(String petId, PetPhoto photo) async => photo;
-
-  @override
-  Future<void> deletePhoto(String petId, String id) async {}
-
-  @override
-  Future<List<PetPhoto>> listPhotos(String petId) async =>
-      _photos.where((photo) => photo.petId == petId).toList();
-
-  @override
-  Future<PetPhoto> updatePhoto(String petId, PetPhoto photo) async => photo;
-
-  @override
-  Future<Map<String, dynamic>> uploadMedia(
-    String petId, {
-    required String filename,
-    required List<int> bytes,
-  }) async =>
-      {'name': filename};
 }
 
 class _FakeClient extends http.BaseClient {

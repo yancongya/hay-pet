@@ -13,8 +13,8 @@ from ..models.pet import Pet
 from ..models.photo import Photo
 from ..schemas.photo import PhotoCreate, PhotoUpdate, PhotoResponse
 from ..utils.auth import get_current_user
-from ..utils.time import utc_now
 from ..websocket_manager import ws_manager
+from ..services.photo_sync import next_photo_timestamp
 from ..services.photo_index import (
     append_photo_change,
     attachment_urls,
@@ -221,7 +221,7 @@ async def update_photo(
     for key, value in update_data.items():
         setattr(record, key, value)
 
-    record.updated_at = utc_now()
+    record.updated_at = next_photo_timestamp(db, record, user.id)
     db.flush()
     append_photo_change(db, record, user.id, "update")
     db.commit()
@@ -261,7 +261,7 @@ async def delete_photo(
     if record.storage_key:
         references.append(Photo.storage_key == record.storage_key)
     shared = db.query(Photo.id).filter(Photo.id != record.id, or_(*references)).first()
-    record.updated_at = utc_now()
+    record.updated_at = next_photo_timestamp(db, record, user.id)
     append_photo_change(db, record, user.id, "delete")
     db.delete(record)
     db.commit()

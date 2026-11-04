@@ -5,11 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/photo.dart';
+import '../models/saved_record_creation.dart';
 import '../models/user_tag.dart';
 import '../repositories/photo_repository.dart';
 import '../repositories/photo_repository_provider.dart'
     if (dart.library.io) '../repositories/photo_repository_provider_io.dart';
-import '../services/sync_change_builder.dart';
 import '../utils/record_projection.dart';
 import '../utils/media_resolver.dart';
 import '../utils/taxonomy_resolver.dart';
@@ -18,7 +18,6 @@ import 'data_mode_provider.dart';
 import 'pet_providers.dart';
 import 'pet_config_provider.dart';
 import 'session_providers.dart';
-import 'account_storage_providers.dart';
 import 'unified_records_provider.dart';
 import 'user_tag_providers.dart';
 
@@ -302,12 +301,11 @@ class PhotoNotifier extends StateNotifier<PhotoState> {
     final petId = state.petId;
     if (petId == null || photo.petId != petId) return null;
     final revision = _contextRevision;
-    final created = await _repository.createPhoto(petId, photo);
+    final saved = await recoverSavedRecord<PetPhoto>(
+        () => _repository.createPhoto(petId, photo));
     if (!_isCurrent(petId, revision)) return null;
-    await _enqueuePhotoChange(created, 'create');
-    if (!_isCurrent(petId, revision)) return null;
-    _replacePhoto(created);
-    return created;
+    _replacePhoto(saved.record, warning: saved.warning);
+    return saved.record;
   }
 
   Future<void> deletePhoto(PetPhoto photo) async {
@@ -321,8 +319,6 @@ class PhotoNotifier extends StateNotifier<PhotoState> {
     final revision = _contextRevision;
     try {
       await _repository.deletePhoto(petId, photo.id);
-      if (!_isCurrent(petId, revision)) return;
-      await _enqueuePhotoChange(photo, 'delete');
       if (!_isCurrent(petId, revision)) return;
       _loadRevision++;
       _persisted = _persisted.where((item) => item.id != photo.id).toList();
@@ -376,9 +372,11 @@ class PhotoNotifier extends StateNotifier<PhotoState> {
     final revision = _contextRevision;
     try {
       final persisted = _persisted.any((item) => item.id == photo.id);
-      var updated = persisted
-          ? await _repository.updatePhoto(petId, photo)
-          : await _repository.createPhoto(petId, photo);
+      final saved = persisted
+          ? (record: await _repository.updatePhoto(petId, photo), warning: null)
+          : await recoverSavedRecord<PetPhoto>(
+              () => _repository.createPhoto(petId, photo));
+      var updated = saved.record;
       if (!_isCurrent(petId, revision)) return;
       // Registering an attachment returns its canonical ID without editing it.
       if (!persisted && photo.isRecordAttachment) {
@@ -388,34 +386,20 @@ class PhotoNotifier extends StateNotifier<PhotoState> {
         );
         if (!_isCurrent(petId, revision)) return;
       }
-      await _enqueuePhotoChange(updated, persisted ? 'update' : 'create');
-      if (!_isCurrent(petId, revision)) return;
-      _replacePhoto(updated);
+      _replacePhoto(updated, warning: saved.warning);
     } finally {
       _mutating.remove(photo.id);
     }
   }
 
-  void _replacePhoto(PetPhoto updated) {
+  void _replacePhoto(PetPhoto updated, {String? warning}) {
     _loadRevision++;
     _persisted = [
       updated,
       ..._persisted.where((photo) => photo.id != updated.id)
     ];
-    state = state.copyWith(photos: _combinedPhotos(), loading: false);
-  }
-
-  Future<void> _enqueuePhotoChange(PetPhoto photo, String action) async {
-    if (!mounted) throw StateError('登录账号已变更，请重试');
-    final session = _ref.read(sessionProvider);
-    if (kIsWeb || !_ref.read(dataModeProvider).isReal) {
-      return;
-    }
-    await _ref.read(syncChangeStoreProvider).enqueue(
-          photoSyncChange(photo: photo, action: action),
-          isCurrentSession: () =>
-              mounted && identical(_ref.read(sessionProvider), session),
-        );
+    state = state.copyWith(
+        photos: _combinedPhotos(), loading: false, error: warning);
   }
 
   void setSearchQuery(String value) {
