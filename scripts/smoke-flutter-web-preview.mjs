@@ -11,7 +11,7 @@ const urls = (process.env.HAYPET_WEB_URLS || 'http://localhost:5190,http://local
 async function launchBrowser() {
   try {
     return await chromium.launch({
-      channel: process.env.PW_CHANNEL || 'msedge',
+      channel: process.env.PW_CHANNEL || 'chrome',
       headless: true,
     });
   } catch (error) {
@@ -39,10 +39,12 @@ try {
     });
 
     await page.goto(`${url}/?smoke=${Date.now()}`, {
-      waitUntil: 'networkidle',
+      // Flutter Web keeps runtime requests open; networkidle is not a stable
+      // readiness signal for this client.
+      waitUntil: 'domcontentloaded',
       timeout: 30000,
     });
-    await page.waitForSelector('flutter-view', { timeout: 30000 });
+    await page.waitForSelector('flutter-view', { state: 'attached', timeout: 120000 });
     await page.waitForTimeout(2000);
 
     const state = await page.evaluate(() => {

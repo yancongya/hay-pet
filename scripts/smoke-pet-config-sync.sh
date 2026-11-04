@@ -123,7 +123,7 @@ echo "[pet-config-smoke] Running Flutter real-account config pull smoke for vers
   HAYPET_PET_CONFIG_API_BASE="$API_BASE" \
   HAYPET_PET_CONFIG_TOKEN="$TOKEN" \
   HAYPET_PET_CONFIG_VERSION="$VERSION" \
-  flutter test test/pet_config_real_account_smoke_test.dart
+  bash "$ROOT_DIR/scripts/run-flutter-test.sh" test/pet_config_real_account_smoke_test.dart
 )
 
 echo "[pet-config-smoke] Completed successfully."

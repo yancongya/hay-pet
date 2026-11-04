@@ -8,7 +8,7 @@ cd "$ROOT_DIR/server"
 "$SERVER_PYTHON" -m pytest tests/test_sync_edge_cases.py -q
 
 cd "$ROOT_DIR/flutter"
-flutter test test/sync_edge_cases_test.dart
+bash "$ROOT_DIR/scripts/run-flutter-test.sh" test/sync_edge_cases_test.dart
 flutter analyze \
   lib/services/sync_engine.dart \
   lib/services/sync_change_store.dart \

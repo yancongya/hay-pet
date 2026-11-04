@@ -1154,3 +1154,31 @@ real barcode generation, report avatar resolution, system share, safe export
 filenames, PNG dimensions, animation intermediate frames and actual long-paper
 gestures remain open. The foundation's earlier 1602-test result is not relabeled
 as a full-suite test of this newer report code.
+
+### Script and Repository Checkpoint
+
+Report data batch was committed as `50851e9`. The final infrastructure batch
+contains the canonical real-account/browser journey, narrow-screen profile
+hit-testing and actual media bytes, fresh-plugin entrypoint invalidation,
+strict isolated port ownership and direct child-process cleanup, shared Flutter
+test-runner routing, static native configuration checks and the native test
+entry. Its executable browser behavior is covered by the completed r4 run.
+
+The Dockerfile no longer copies nonexistent Alembic paths or invokes an absent
+migration command; it points to the existing `src.main:app`. The PostgreSQL
+overlay is explicitly a legacy unverified proposal. Build-context exclusions
+keep local credentials, Flutter caches, agent output and docs out of the image.
+These changes are static/configuration acceptance only: no Docker image build,
+Windows PowerShell runtime, simulator, NAS/Tunnel deployment or release was run.
+
+The 16 previously tracked `.playwright-cli` screenshots/snapshots are removed
+from current source tracking; their history remains in Git. New browser evidence
+stays in ignored `output/playwright/`. The deferred bird-avatar prompt remains
+on disk under ignored `output/imagegen/`; no image-generation work was resumed.
+Current Plan and feature documentation remain the sources of truth, without
+new GSD phases or duplicate execution documents.
+
+Final infrastructure candidate: `python3 -m unittest discover -s scripts/tests -v`
+passed **14 tests**, and the staged whitespace check passed. Log:
+`/tmp/haypet-governance-infra-commit-20261105.log`. All tracked candidate files
+match the accepted working tree; runtime screenshots and image drafts are excluded.

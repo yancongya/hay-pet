@@ -7,6 +7,7 @@ RUN_AUTH_JOURNEY="${HAYPET_RUN_AUTH_JOURNEY:-0}"
 PORT_A="${HAYPET_WEB_PORT_A:-5190}"
 PORT_B="${HAYPET_WEB_PORT_B:-5191}"
 API_PORT="${HAYPET_API_PORT:-18080}"
+MCP_API_PORT="${HAYPET_MCP_API_PORT:-18085}"
 VUE_PORT="${HAYPET_VUE_PORT:-5177}"
 ADMIN_EMAIL="sync-admin@example.com"
 ADMIN_PASSWORD="test123456"
@@ -21,21 +22,23 @@ run_step() {
   "$@"
 }
 
-port_open() {
-  local port="$1"
-  curl -fsS "http://127.0.0.1:${port}/" >/dev/null 2>&1
+invalidate_flutter_web_entrypoints() {
+  # Flutter 3.41 does not track plugin metadata in WebEntrypointTarget inputs.
+  # Invalidate only generated stamps, never source, installed data or the SDK.
+  local stamp
+  for stamp in "$ROOT_DIR"/flutter/.dart_tool/flutter_build/*/web_entrypoint.stamp; do
+    if [[ -f "$stamp" ]]; then
+      rm -- "$stamp"
+    fi
+  done
 }
 
 start_static_server_if_needed() {
   local port="$1"
-  if port_open "$port"; then
-    printf '[smoke-sync] Reusing existing server on %s\n' "$port"
-    return 0
-  fi
-  printf '[smoke-sync] Starting Flutter static server on %s\n' "$port"
+  printf '[smoke-sync] Starting Flutter release static server on %s\n' "$port"
   (
     cd "$ROOT_DIR/flutter/build/web"
-    python3 -m http.server "$port" --bind 127.0.0.1 >/tmp/haypet-flutter-${port}.log 2>&1
+    exec python3 -m http.server "$port" --bind 127.0.0.1 >/tmp/haypet-flutter-${port}.log 2>&1
   ) &
   SERVER_PIDS+=("$!")
 }
@@ -66,6 +69,8 @@ cleanup() {
 SERVER_PIDS=()
 TEMP_DIRS=()
 trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 if [[ -z "$SERVER_PYTHON" ]]; then
   if [[ -x "$ROOT_DIR/server/.venv/bin/python" ]]; then
@@ -87,11 +92,52 @@ EOF
   exit 1
 fi
 
+run_step "MCP SDK/SSE dependencies (required)" \
+  "$SERVER_PYTHON" scripts/smoke-mcp-session.py --check-dependencies
+
+run_step "Native plugin configuration" python3 scripts/check-native-config.py
+
+# Never reuse a developer server: a stale build/backend would invalidate evidence.
+CHECK_PORTS=("${HAYPET_PET_CONFIG_API_PORT:-18082}" "${HAYPET_USER_TAG_API_PORT:-18083}" "$MCP_API_PORT")
+if [[ "$RUN_WEB_SMOKE" == "1" || "$RUN_AUTH_JOURNEY" == "1" ]]; then
+  CHECK_PORTS+=("$PORT_A" "$PORT_B")
+fi
+if [[ "$RUN_AUTH_JOURNEY" == "1" ]]; then
+  CHECK_PORTS+=("$API_PORT" "$VUE_PORT")
+fi
+"$SERVER_PYTHON" - "${CHECK_PORTS[@]}" <<'PY'
+import socket
+import sys
+
+ports = [int(value) for value in sys.argv[1:]]
+if len(set(ports)) != len(ports):
+    raise SystemExit('[smoke-sync] Test ports must be distinct.')
+for port in ports:
+    with socket.socket() as listener:
+        listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            listener.bind(('127.0.0.1', port))
+        except OSError:
+            raise SystemExit(f'[smoke-sync] Port {port} is occupied. Select a separate HAYPET_*_PORT; do not reuse another service.')
+PY
+
+# Always run real SDK traffic; the helper owns its temporary DB and MCP-enabled API.
+run_step "MCP SDK/SSE real-account session smoke (required)" \
+  "$SERVER_PYTHON" scripts/smoke-mcp-session.py --port "$MCP_API_PORT"
+
 run_step "Server sync contract tests" \
-  bash -lc "cd server && '$SERVER_PYTHON' -m pytest tests/test_sync_contract.py tests/test_sync_e2e_contract.py tests/test_user_tags_contract.py tests/test_event_tag_ids_contract.py"
+  bash -lc "cd server && '$SERVER_PYTHON' -m pytest tests/test_sync_contract.py tests/test_sync_e2e_contract.py tests/test_user_tags_contract.py tests/test_event_tag_ids_contract.py tests/test_record_push_projection.py tests/test_record_rest_sync.py tests/test_pet_tag_push_lifecycle.py"
 
 run_step "Flutter sync and AI tests" \
-  bash -lc "cd flutter && flutter test test/sync_engine_test.dart test/sync_realtime_service_test.dart test/ai_chat_provider_test.dart test/pet_config_repository_test.dart test/media_resolver_test.dart test/user_tag_sync_test.dart"
+  bash "$ROOT_DIR/scripts/run-flutter-test.sh" test/sync_engine_test.dart test/sync_change_store_test.dart test/sync_change_store_session_test.dart test/sync_queue_zone_test.dart test/syncing_record_repository_test.dart test/sync_realtime_service_test.dart test/ai_chat_provider_test.dart test/pet_config_repository_test.dart test/media_resolver_test.dart test/user_facing_error_test.dart test/user_tag_sync_test.dart test/native_record_sync_test.dart test/native_record_draft_fidelity_test.dart test/record_api_timestamp_test.dart test/record_form_dialog_contract_test.dart
+
+run_step "Flutter account scope and pending-change regression" \
+  bash "$ROOT_DIR/scripts/run-flutter-test.sh" --no-pub --concurrency=1 \
+    test/account_storage_isolation_test.dart test/account_settings_store_test.dart \
+    test/settings_scope_provider_test.dart test/settings_pull_scope_test.dart \
+    test/web_settings_pull_scope_test.dart test/native_pull_pending_test.dart \
+    test/native_photo_pending_test.dart test/native_pet_user_tag_pending_test.dart \
+    test/sync_push_receipt_test.dart test/user_tag_state_session_test.dart
 
 run_step "Pet config real-account pull smoke" \
   bash scripts/smoke-pet-config-sync.sh
@@ -99,10 +145,14 @@ run_step "Pet config real-account pull smoke" \
 run_step "User tags real-account cross-client smoke" \
   bash scripts/smoke-user-tags-sync.sh
 
-run_step "Flutter sync analyze" \
-  bash -lc "cd flutter && flutter analyze lib/database/app_database.dart lib/repositories/drift_photo_repository.dart lib/repositories/photo_repository_provider.dart lib/repositories/photo_repository_provider_io.dart lib/repositories/syncing_photo_repository.dart lib/providers/photo_providers.dart lib/services/sync_pull_applier_io.dart lib/screens/settings/sync_backup_screen.dart lib/screens/settings/sync_detail_screen.dart lib/models/pet_config.dart lib/repositories/api_pet_config_repository.dart lib/providers/pet_config_provider.dart lib/utils/media_resolver.dart lib/screens/pet_profile/pet_profile_screen.dart lib/models/user_tag.dart lib/repositories/user_tag_repository.dart lib/repositories/api_user_tag_repository.dart lib/repositories/drift_user_tag_repository.dart lib/repositories/syncing_user_tag_repository.dart lib/providers/user_tag_providers.dart test/sync_engine_test.dart test/sync_realtime_service_test.dart test/ai_chat_provider_test.dart test/pet_config_repository_test.dart test/media_resolver_test.dart test/pet_config_real_account_smoke_test.dart test/user_tag_sync_test.dart test/user_tag_real_account_smoke_test.dart"
+  run_step "Flutter sync analyze" \
+    bash -lc "cd '$ROOT_DIR/flutter' && flutter analyze lib/database/app_database.dart lib/repositories/drift_photo_repository.dart lib/repositories/photo_repository_provider.dart lib/repositories/photo_repository_provider_io.dart lib/repositories/syncing_photo_repository.dart lib/providers/photo_providers.dart lib/services/sync_pull_applier_io.dart lib/screens/settings/sync_backup_screen.dart lib/screens/settings/sync_detail_screen.dart lib/models/pet_config.dart lib/repositories/api_pet_config_repository.dart lib/providers/pet_config_provider.dart lib/utils/media_resolver.dart lib/screens/pet_profile/pet_profile_screen.dart lib/models/user_tag.dart lib/repositories/user_tag_repository.dart lib/repositories/api_user_tag_repository.dart lib/repositories/drift_user_tag_repository.dart lib/repositories/syncing_user_tag_repository.dart lib/providers/user_tag_providers.dart test/sync_engine_test.dart test/sync_realtime_service_test.dart test/ai_chat_provider_test.dart test/pet_config_repository_test.dart test/media_resolver_test.dart test/pet_config_real_account_smoke_test.dart test/user_tag_sync_test.dart test/user_tag_real_account_smoke_test.dart"
 
 run_step "Whitespace check" git diff --check
+
+if [[ "$RUN_WEB_SMOKE" == "1" || "$RUN_AUTH_JOURNEY" == "1" ]]; then
+  run_step "Refresh generated Flutter Web plugin entrypoints" invalidate_flutter_web_entrypoints
+fi
 
 if [[ "$RUN_WEB_SMOKE" == "1" ]]; then
   if ! command -v npm >/dev/null 2>&1; then
@@ -114,9 +164,8 @@ if [[ "$RUN_WEB_SMOKE" == "1" ]]; then
   if [[ "$RUN_AUTH_JOURNEY" == "1" ]]; then
     DEMO_PREVIEW="false"
   fi
-  run_step "Flutter web build" \
-    bash -lc "cd flutter && flutter build web --debug --pwa-strategy=none --dart-define=HAYPET_DEMO_PREVIEW=$DEMO_PREVIEW --dart-define=HAYPET_API_BASE_URL=http://127.0.0.1:${API_PORT}/api/v1"
-
+  run_step "Flutter release web build" \
+    bash -lc "cd flutter && flutter build web --release --no-wasm-dry-run --pwa-strategy=none --dart-define=HAYPET_DEMO_PREVIEW=$DEMO_PREVIEW --dart-define=HAYPET_API_BASE_URL=http://127.0.0.1:${API_PORT}/api/v1"
   start_static_server_if_needed "$PORT_A"
   start_static_server_if_needed "$PORT_B"
   sleep 2
@@ -141,8 +190,8 @@ if [[ "$RUN_AUTH_JOURNEY" == "1" ]]; then
   fi
 
   if [[ "$RUN_WEB_SMOKE" != "1" ]]; then
-    run_step "Flutter web build" \
-      bash -lc "cd flutter && flutter build web --debug --pwa-strategy=none --dart-define=HAYPET_DEMO_PREVIEW=false --dart-define=HAYPET_API_BASE_URL=http://127.0.0.1:${API_PORT}/api/v1"
+    run_step "Flutter release web build" \
+      bash -lc "cd flutter && flutter build web --release --no-wasm-dry-run --pwa-strategy=none --dart-define=HAYPET_DEMO_PREVIEW=false --dart-define=HAYPET_API_BASE_URL=http://127.0.0.1:${API_PORT}/api/v1"
     start_static_server_if_needed "$PORT_A"
     start_static_server_if_needed "$PORT_B"
     sleep 2
@@ -157,13 +206,35 @@ if [[ "$RUN_AUTH_JOURNEY" == "1" ]]; then
 
   BACKEND_TMP="$(mktemp -d)"
   TEMP_DIRS+=("$BACKEND_TMP")
-  run_step "Start temporary FastAPI backend" \
-    bash -lc "cd server && HAYPET_DISABLE_MCP=1 BOOTSTRAP_ADMIN_EMAIL='$ADMIN_EMAIL' BOOTSTRAP_ADMIN_PASSWORD='$ADMIN_PASSWORD' DATA_DIR='$BACKEND_TMP/data' DATABASE_URL='sqlite:///$BACKEND_TMP/haypet.db' CORS_ORIGINS='[\"http://127.0.0.1:${PORT_A}\",\"http://127.0.0.1:${PORT_B}\",\"http://localhost:${PORT_A}\",\"http://localhost:${PORT_B}\",\"http://127.0.0.1:${VUE_PORT}\"]' '$SERVER_PYTHON' -m uvicorn src.main:app --host 127.0.0.1 --port '$API_PORT' >/tmp/haypet-api-${API_PORT}.log 2>&1" &
+  printf '\n[smoke-sync] Start temporary FastAPI backend\n'
+  (
+    cd "$ROOT_DIR/server"
+    exec env HAYPET_DISABLE_MCP=0 BOOTSTRAP_ADMIN_EMAIL="$ADMIN_EMAIL" \
+      BOOTSTRAP_ADMIN_PASSWORD="$ADMIN_PASSWORD" DATA_DIR="$BACKEND_TMP/data" \
+      DATABASE_URL="sqlite:///$BACKEND_TMP/haypet.db" \
+      CORS_ORIGINS="[\"http://127.0.0.1:${PORT_A}\",\"http://127.0.0.1:${PORT_B}\",\"http://localhost:${PORT_A}\",\"http://localhost:${PORT_B}\",\"http://127.0.0.1:${VUE_PORT}\"]" \
+      "$SERVER_PYTHON" -m uvicorn src.main:app --host 127.0.0.1 --port "$API_PORT" \
+      >"/tmp/haypet-api-${API_PORT}.log" 2>&1
+  ) &
   SERVER_PIDS+=("$!")
   wait_for_http "http://127.0.0.1:${API_PORT}/healthz"
 
-  run_step "Start Vue Web client" \
-    bash -lc "cd frontend && VITE_API_BASE_URL='http://127.0.0.1:${API_PORT}/api/v1' npm run dev -- --host 127.0.0.1 --port '$VUE_PORT' >/tmp/haypet-vue-${VUE_PORT}.log 2>&1" &
+  NATIVE_RECORD_EVIDENCE="${HAYPET_UI_AUDIT_DIR:-$ROOT_DIR/output/playwright/native-record-sync}"
+  if [[ "$NATIVE_RECORD_EVIDENCE" != /* ]]; then
+    NATIVE_RECORD_EVIDENCE="$ROOT_DIR/$NATIVE_RECORD_EVIDENCE"
+  fi
+  run_step "Native Drift / real-account record projection (not device acceptance)" \
+    env HAYPET_NATIVE_RECORD_API_BASE="http://127.0.0.1:${API_PORT}/api/v1" \
+      HAYPET_NATIVE_RECORD_EVIDENCE_DIR="$NATIVE_RECORD_EVIDENCE" \
+      bash "$ROOT_DIR/scripts/run-flutter-test.sh" test/record_sync_real_account_smoke_test.dart --reporter expanded
+
+  printf '\n[smoke-sync] Start Vue Web client\n'
+  (
+    cd "$ROOT_DIR/frontend"
+    exec env VITE_API_BASE_URL="http://127.0.0.1:${API_PORT}/api/v1" \
+      "$ROOT_DIR/frontend/node_modules/.bin/vite" --host 127.0.0.1 \
+      --port "$VUE_PORT" --strictPort >"/tmp/haypet-vue-${VUE_PORT}.log" 2>&1
+  ) &
   SERVER_PIDS+=("$!")
   wait_for_http "http://127.0.0.1:${VUE_PORT}/login"
 

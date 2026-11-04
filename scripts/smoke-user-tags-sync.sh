@@ -65,7 +65,7 @@ echo "[user-tags-smoke] Flutter reads and updates the Web-created tag"
   HAYPET_USER_TAG_API_BASE="$API_BASE" \
   HAYPET_USER_TAG_TOKEN="$TOKEN" \
   HAYPET_USER_TAG_WEB_TAG_ID="$WEB_TAG_ID" \
-  flutter test test/user_tag_real_account_smoke_test.dart
+  bash "$ROOT_DIR/scripts/run-flutter-test.sh" test/user_tag_real_account_smoke_test.dart
 )
 
 SYNC_TAG_ID="11111111-2222-4333-8444-555555555555"

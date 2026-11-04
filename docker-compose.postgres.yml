@@ -1,5 +1,6 @@
-# PostgreSQL 可选方案
-# 使用方法: docker compose -f docker-compose.yml -f docker-compose.postgres.yml up -d
+# Legacy PostgreSQL deployment proposal; NOT a verified deployment entry.
+# Missing driver/runtime migration support. Use the SQLite default.
+# Kept as reference until PostgreSQL is implemented and integration-tested.
 
 services:
   haypet:

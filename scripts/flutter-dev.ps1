@@ -5,10 +5,12 @@ param(
   [switch]$Restart,
   [switch]$Check,
   [switch]$RefreshDeps,
-  [switch]$RealData
+  [switch]$RealData,
+  [switch]$Demo
 )
 
 $ErrorActionPreference = "Stop"
+if ($Demo -and $RealData) { throw 'Choose either -Demo or -RealData.' }
 
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $FlutterDir = Join-Path $RepoRoot "flutter"
@@ -93,7 +95,7 @@ try {
   Write-Host "Starting Flutter $Mode preview at http://localhost:$Port ..."
   Write-Host "Logs: $LogFile"
   $device = if ($Mode -eq "chrome") { "chrome" } else { "web-server" }
-  $demoPreview = if ($RealData) { "false" } else { "true" }
+  $demoPreview = if ($Demo) { "true" } else { "false" }
   flutter run -d $device --web-port $Port --web-hostname localhost --dart-define=HAYPET_DEMO_PREVIEW=$demoPreview 2>&1 | Tee-Object -FilePath $LogFile
 } catch {
   Add-Content -Path $ErrFile -Value $_

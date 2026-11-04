@@ -2,7 +2,8 @@ param(
   [int]$Port = 5190,
   [ValidateSet("web-server", "chrome")]
   [string]$Mode = "web-server",
-  [switch]$RealData
+  [switch]$RealData,
+  [switch]$Demo
 )
 
 $ErrorActionPreference = "Stop"
@@ -16,7 +17,7 @@ if (!(Test-Path $PreviewScript)) {
 
 Push-Location $RepoRoot
 try {
-  & $PreviewScript -Port $Port -Mode $Mode -RealData:$RealData
+  & $PreviewScript -Port $Port -Mode $Mode -RealData:$RealData -Demo:$Demo
 } finally {
   Pop-Location
 }

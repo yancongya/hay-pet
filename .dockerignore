@@ -29,6 +29,21 @@ reference/
 .planning/
 .mimocode/
 .ruff_cache/
+flutter/
+docs/
+skills/
+scripts/
+output/
+.omo/
+.playwright-cli/
+.agents/
+.claude/
+
+# Local credentials and runtime output never belong in the build context.
+**/.env
+**/.env.*
+**/*.log
+**/__pycache__/
 
 # OS
 .DS_Store

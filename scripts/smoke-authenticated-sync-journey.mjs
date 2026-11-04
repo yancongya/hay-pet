@@ -1,4 +1,6 @@
 import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -8,6 +10,15 @@ const wsBase = process.env.HAYPET_WS_BASE || 'ws://127.0.0.1:18080/ws';
 const adminEmail = process.env.HAYPET_ADMIN_EMAIL || 'sync-admin@example.com';
 const adminPassword = process.env.HAYPET_ADMIN_PASSWORD || 'test123456';
 const vueUrl = process.env.HAYPET_VUE_URL || '';
+const reportYear = new Date().getFullYear();
+const samplePng = {
+  name: 'form-cross-client.png', mimeType: 'image/png',
+  buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAADIAAAAyCAYAAAAeP4ixAAAASElEQVR42u3PMQ0AMAgAsGFjL/4tYQU08JLWQSN/9TsgREREREREREREREREREREREREREREREREREREREREREREREREREQ2BgNuaUcSjuqqAAAAAElFTkSuQmCC', 'base64'),
+};
+const sampleVideo = {
+  name: 'form-cross-client.webm', mimeType: 'video/webm',
+  buffer: await readFile(new URL('./fixtures/playback.webm', import.meta.url)),
+};
 const [urlA, urlB] = (process.env.HAYPET_WEB_URLS ||
   'http://127.0.0.1:5190,http://127.0.0.1:5191')
   .split(',')
@@ -21,7 +32,7 @@ if (!urlA || !urlB) {
 async function launchBrowser() {
   try {
     return await chromium.launch({
-      channel: process.env.PW_CHANNEL || 'msedge',
+      channel: process.env.PW_CHANNEL || 'chrome',
       headless: true,
     });
   } catch (_) {
@@ -35,10 +46,12 @@ async function openClient(browser, url) {
   });
   const page = await context.newPage();
   await page.goto(`${url}/?auth-sync=${Date.now()}`, {
-    waitUntil: 'networkidle',
+    // Flutter Web keeps runtime requests open; networkidle is not a stable
+    // readiness signal for this client.
+    waitUntil: 'domcontentloaded',
     timeout: 30000,
   });
-  await page.waitForSelector('flutter-view', { timeout: 30000 });
+  await page.waitForSelector('flutter-view', { state: 'attached', timeout: 120000 });
   return { context, page };
 }
 
@@ -69,9 +82,20 @@ async function api(page, path, { method = 'GET', token, body } = {}) {
 async function uploadAudio(page, petId, token) {
   return page.evaluate(
     async ({ apiBase, petId, token }) => {
-      const bytes = new TextEncoder().encode('haypet-real-audio-smoke');
+      // A real one-second PCM WAV exercises decoding, not just upload metadata.
+      const bytes = new Uint8Array(44 + 16000);
+      const view = new DataView(bytes.buffer);
+      const ascii = (offset, value) => {
+        for (let i = 0; i < value.length; i++) bytes[offset + i] = value.charCodeAt(i);
+      };
+      ascii(0, 'RIFF'); view.setUint32(4, bytes.length - 8, true);
+      ascii(8, 'WAVE'); ascii(12, 'fmt '); view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+      view.setUint32(24, 8000, true); view.setUint32(28, 16000, true);
+      view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+      ascii(36, 'data'); view.setUint32(40, 16000, true);
       const form = new FormData();
-      form.append('file', new File([bytes], 'lesson-smoke.mp3', { type: 'audio/mpeg' }));
+      form.append('file', new File([bytes], 'lesson-smoke.wav', { type: 'audio/wav' }));
       const response = await fetch(`${apiBase}/pets/${petId}/media/upload`, {
         method: 'POST',
         headers: { authorization: `Bearer ${token}` },
@@ -127,18 +151,67 @@ async function putToken(page, token) {
 }
 
 async function enableFlutterSemantics(page) {
+  await page.waitForSelector('flt-semantics-placeholder, flt-semantics', {
+    state: 'attached', timeout: 120000,
+  });
   const placeholder = page.locator('flt-semantics-placeholder');
   if (await placeholder.count()) {
     await placeholder.focus();
     await page.keyboard.press('Enter');
   }
-  await page.waitForTimeout(300);
+  await page.locator('flt-semantics[role="button"]').first().waitFor({
+    state: 'visible', timeout: 15000,
+  });
+}
+
+async function waitForActionResponse(page, predicate, action) {
+  // Attach rejection handlers before clicking so failures reach the artifact writer.
+  const [response] = await Promise.all([
+    page.waitForResponse(predicate),
+    action(),
+  ]);
+  return response;
+}
+
+async function fillFlutterField(page, locator, value) {
+  // Focus the Flutter editor first; filling its semantics mirror can leave
+  // TextEditingController unchanged. Wait for each real keyboard edit to land.
+  await locator.click();
+  await page.waitForFunction(() => {
+    const editor = document.activeElement;
+    return editor?.matches('input, textarea') && !editor.readOnly && !editor.disabled;
+  });
+  await page.evaluate(() => new Promise(resolve =>
+    requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.waitForFunction(() => {
+    const editor = document.activeElement;
+    return editor?.matches('input, textarea') && editor.selectionStart === 0
+      && editor.selectionEnd === editor.value.length;
+  });
+  await page.keyboard.press('Backspace');
+  await page.waitForFunction(() => {
+    const editor = document.activeElement;
+    return editor?.matches('input, textarea') && editor.value === '';
+  });
+  await page.keyboard.insertText(value);
+  await page.waitForFunction(expected => {
+    const editor = document.activeElement;
+    return editor?.matches('input, textarea') && editor.value === expected;
+  }, value);
+  await page.keyboard.press('Tab');
+}
+
+async function assertFlutterLatestWeight(page, value) {
+  await page.locator('flt-semantics[role="button"]', {
+    hasText: new RegExp(`${String(value).replace('.', '\\.')}\\s*g\\s*最新体重`),
+  }).waitFor({ state: 'visible', timeout: 15000 });
 }
 
 async function assertFlutterAccountUi(page, token) {
   await putToken(page, token);
-  await page.reload({ waitUntil: 'networkidle', timeout: 30000 });
-  await page.waitForSelector('flutter-view', { timeout: 30000 });
+  await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
+  await page.waitForSelector('flutter-view', { state: 'attached', timeout: 120000 });
   await enableFlutterSemantics(page);
 
   const settingsButton = page.locator('flt-semantics[role="button"]', {
@@ -200,15 +273,383 @@ async function assertFlutterAccountUi(page, token) {
   });
 }
 
+async function openFlutterCloudUi(page) {
+  await enableFlutterSemantics(page);
+  await page.getByRole('button', { name: '设置', exact: true }).last().click();
+  await page.locator('flt-semantics[role="button"]', { hasText: /^云服务\n/ }).first().click();
+  const syncPanel = page.getByRole('group', { name: /^同步与备份\s/ });
+  await syncPanel.waitFor();
+  await syncPanel.getByRole('button', { name: '云同步', exact: true }).click();
+  await syncPanel.getByRole('switch').waitFor();
+  return syncPanel;
+}
+
+async function loginFlutterUi(page, username, password, expectedUserId) {
+  await openFlutterCloudUi(page);
+  await page.locator('flt-semantics[role="button"]', { hasText: /^登录或注册/ }).first().click();
+  return submitFlutterCredentials(page, username, password, expectedUserId);
+}
+
+async function submitFlutterCredentials(page, username, password, expectedUserId) {
+  await fillFlutterField(page, page.getByLabel('用户名或邮箱', { exact: true }), username);
+  await fillFlutterField(page, page.getByLabel('密码', { exact: true }), password);
+  const response = await waitForActionResponse(page, response =>
+    response.request().method() === 'POST' && response.url().endsWith('/auth/login'),
+  () => page.getByRole('button', { name: '登录', exact: true }).last().click());
+  const session = await response.json();
+  if (!response.ok() || session.user?.id !== expectedUserId) {
+    throw new Error('Flutter login form did not authenticate the expected account');
+  }
+  await page.locator('flt-semantics[role="button"]', { hasText: /^账号已连接/ }).first().waitFor();
+  const persistedToken = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('flutter.access_token') || 'null'));
+  const user = assertOk(await api(page, '/auth/me', { token: persistedToken }), 'Flutter persisted account');
+  if (user.id !== expectedUserId) throw new Error('Flutter persisted a different account');
+  return persistedToken;
+}
+
+async function assertRecordForms(vueClient, flutterPage, token, pet, outputDir) {
+  if (!vueClient) throw new Error('Form cross-client acceptance requires Vue');
+  await mkdir(outputDir, { recursive: true });
+  const page = vueClient.page;
+  await page.goto(`${vueUrl}/home`, { waitUntil: 'networkidle' });
+  await page.locator('.d-add-btn').click();
+  await page.locator('.tx-dialog .ant-input-number-input').fill('44.5');
+  await page.locator('.tx-dialog textarea').fill('Web 表单同步验收');
+  const webUpload = await waitForActionResponse(page, response =>
+    response.request().method() === 'POST' && response.url().endsWith(`/pets/${pet.id}/media/upload`),
+  () => page.locator('.tx-dialog input[type="file"]').setInputFiles(samplePng));
+  const webAttachment = await webUpload.json();
+  if (!webUpload.ok() || !webAttachment.url?.startsWith('/uploads/')) {
+    throw new Error('Web file input did not upload durable attachment bytes');
+  }
+  const webResponse = await waitForActionResponse(page, response =>
+    response.request().method() === 'POST' && response.url().endsWith(`/pets/${pet.id}/weights`),
+  () => page.locator('.tx-btn.save').click());
+  const webRecord = await webResponse.json();
+  if (!webResponse.ok() || webRecord.weight !== 44.5 || !webRecord.images?.includes(webAttachment.url)) {
+    throw new Error('Web weight form saved incorrect value or attachment');
+  }
+  await assertFlutterPetRefresh(flutterPage, token, pet.name);
+  await assertFlutterLatestWeight(flutterPage, 44.5);
+  await flutterPage.screenshot({ path: join(outputDir, 'web-created-flutter-observed.png') });
+
+  await flutterPage.getByRole('button', { name: '新建记录', exact: true }).click();
+  for (const label of ['4', '5', '.', '6']) {
+    await flutterPage.getByText(label, { exact: true }).last().click();
+  }
+  await flutterPage.getByText('添加照片或视频', { exact: true }).click();
+  const [chooser] = await Promise.all([
+    flutterPage.waitForEvent('filechooser'),
+    flutterPage.getByText('从相册选择照片', { exact: true }).click(),
+  ]);
+  // Real PNG bytes go through the Flutter picker and shared upload repository.
+  const attachmentResponse = await waitForActionResponse(flutterPage, response =>
+    response.request().method() === 'POST' && response.url().endsWith(`/pets/${pet.id}/media/upload`),
+  () => chooser.setFiles(samplePng));
+  const attachment = await attachmentResponse.json();
+  if (!attachmentResponse.ok() || !attachment.url?.includes('/uploads/') || attachment.size_bytes <= 0) {
+    throw new Error('Flutter attachment picker did not upload real bytes to durable media');
+  }
+  await flutterPage.getByText('还可 2', { exact: true }).click();
+  const [videoChooser] = await Promise.all([
+    flutterPage.waitForEvent('filechooser'),
+    flutterPage.getByText('选择视频', { exact: true }).click(),
+  ]);
+  const videoResponse = await waitForActionResponse(flutterPage, response =>
+    response.request().method() === 'POST' && response.url().endsWith(`/pets/${pet.id}/media/upload`),
+  () => videoChooser.setFiles(sampleVideo));
+  const videoAttachment = await videoResponse.json();
+  if (!videoResponse.ok() || videoAttachment.size_bytes !== sampleVideo.buffer.length
+      || !videoAttachment.url?.startsWith('/uploads/')) {
+    throw new Error('Flutter video picker did not persist actual fixture bytes');
+  }
+  await flutterPage.getByLabel('视频', { exact: true }).click();
+  const videoPreview = await assertFlutterVideoPlayback(flutterPage, outputDir, 'record-video');
+  const recordVideoElement = await flutterPage.locator('video').last().elementHandle();
+  await flutterPage.getByRole('button', { name: '关闭预览', exact: true }).click();
+  await flutterPage.waitForFunction(video => !video.isConnected && video.paused, recordVideoElement);
+  const flutterResponse = await waitForActionResponse(flutterPage, response =>
+    response.request().method() === 'POST' && response.url().endsWith(`/pets/${pet.id}/weights`),
+  () => flutterPage.getByText('完成', { exact: true }).last().click());
+  const flutterRecord = await flutterResponse.json();
+  if (!flutterResponse.ok() || flutterRecord.weight !== 45.6 || flutterRecord.unit !== 'g'
+      || !flutterRecord.images?.includes(attachment.url)
+      || !flutterRecord.images?.includes(videoAttachment.url)) {
+    throw new Error('Flutter keypad form saved incorrect weight/unit');
+  }
+  await page.goto(`${vueUrl}/home`, { waitUntil: 'networkidle' });
+  await page.locator('.stats-card').filter({ has: page.locator('.stats-label', { hasText: '体重' }) })
+    .locator('.stats-value', { hasText: /45\.6\s*g/ }).waitFor();
+  await page.screenshot({ path: join(outputDir, 'flutter-created-web-observed.png') });
+  const records = assertOk(await api(flutterPage, `/pets/${pet.id}/weights`, { token }), 'form records persisted');
+  for (const saved of [webRecord, flutterRecord]) {
+    if (!records.some(record => record.id === saved.id && record.weight === saved.weight)) {
+      throw new Error(`Form record ${saved.id} missing from backend after refresh`);
+    }
+  }
+  await page.goto(`${vueUrl}/details`, { waitUntil: 'networkidle' });
+  const flutterRow = page.locator('.record-row').filter({ hasText: /45\.6/ }).first();
+  const uploadedImage = flutterRow.locator('img').first();
+  await uploadedImage.waitFor();
+  await page.waitForFunction(image => image.complete && image.naturalWidth > 0,
+    await uploadedImage.elementHandle());
+  await page.screenshot({ path: join(outputDir, 'flutter-attachment-web-decoded.png') });
+
+  await flutterRow.click();
+  await page.locator('.image-item').filter({ has: page.locator('.video-preview') })
+    .locator('.preview-btn').click();
+  const vueVideo = page.locator('.preview-overlay video');
+  await vueVideo.waitFor();
+  await page.waitForFunction(video => video.videoWidth === 160 && video.currentTime > 0.2,
+    await vueVideo.elementHandle());
+  const vueVideoEvidence = await vueVideo.evaluate(video => ({
+    width: video.videoWidth, height: video.videoHeight, position: video.currentTime,
+    source: new URL(video.currentSrc).pathname,
+  }));
+  await page.screenshot({ path: join(outputDir, 'flutter-video-web-decoded.png') });
+  await page.locator('.preview-close').click();
+  await page.waitForFunction(() => !document.querySelector('.preview-overlay video'));
+  await page.locator('.tx-dialog .ant-input-number-input').fill('46.1');
+  await page.locator('.tx-dialog textarea').fill('Web 修改 Flutter 记录');
+  const webEdited = await waitForActionResponse(page, response =>
+    response.request().method() === 'PUT' && response.url().endsWith(`/weights/${flutterRecord.id}`),
+  () => page.locator('.tx-btn.save').click());
+  const edited = await webEdited.json();
+  if (!webEdited.ok() || edited.weight !== 46.1 || !edited.images?.includes(attachment.url)
+      || !edited.images?.includes(videoAttachment.url)) {
+    throw new Error('Web edit lost Flutter weight or attachment');
+  }
+  await assertFlutterPetRefresh(flutterPage, token, pet.name);
+  await assertFlutterLatestWeight(flutterPage, 46.1);
+  await flutterPage.getByRole('button', { name: '明细', exact: true }).last().click();
+  await flutterPage.locator('flt-semantics[role="button"]', { hasText: /Web 表单同步验收/ }).first().click();
+  await fillFlutterField(flutterPage, flutterPage.getByRole('textbox').first(), 'Flutter 修改 Web 记录');
+  for (const label of ['−', '1', '=']) {
+    await flutterPage.getByText(label, { exact: true }).last().click();
+  }
+  const flutterEdited = await waitForActionResponse(flutterPage, response =>
+    response.request().method() === 'PUT' && response.url().endsWith(`/weights/${webRecord.id}`),
+  () => flutterPage.getByText('更新', { exact: true }).last().click());
+  const updated = await flutterEdited.json();
+  if (!flutterEdited.ok() || updated.weight !== 43.5 || updated.notes !== 'Flutter 修改 Web 记录') {
+    throw new Error(`Flutter edit did not persist calculation and notes: ${JSON.stringify({
+      status: flutterEdited.status(), weight: updated.weight, notes: updated.notes,
+    })}`);
+  }
+  await page.reload({ waitUntil: 'networkidle' });
+  const webRow = page.locator('.record-row').filter({ hasText: 'Flutter 修改 Web 记录' }).first();
+  await webRow.waitFor();
+  await page.screenshot({ path: join(outputDir, 'bidirectional-form-edits.png') });
+  await webRow.locator('.delete-btn').click();
+  await page.locator('.ant-modal-confirm').getByRole('button', { name: /^取\s*消$/ }).click();
+  await webRow.waitFor();
+  await webRow.locator('.delete-btn').click();
+  const deleted = await waitForActionResponse(page, response =>
+    response.request().method() === 'DELETE' && response.url().endsWith(`/weights/${webRecord.id}`),
+  () => page.locator('.ant-modal-confirm').getByRole('button', { name: /^删\s*除$/ }).click());
+  if (!deleted.ok()) throw new Error('Web record delete failed');
+  const albumTag = assertOk(await api(flutterPage, '/tags', {
+    method: 'POST', token,
+    body: { scope: 'photo', name: '相册同步验收', color: '#123456' },
+  }), 'create real album tag');
+  await assertFlutterPetRefresh(flutterPage, token, pet.name);
+  const cloudPanel = await openFlutterCloudUi(flutterPage);
+  await cloudPanel.getByRole('switch').click();
+  await flutterPage.waitForFunction(() => localStorage.getItem('flutter.auto_sync') === 'true');
+  const flutterPhotoEvents = [];
+  const observePhotoNotifications = socket => {
+    if (new URL(socket.url()).pathname !== '/ws') return;
+    socket.on('framereceived', ({ payload }) => {
+      try {
+        const message = JSON.parse(String(payload));
+        if (message.type === 'sync_change' && message.entity_type === 'photo') flutterPhotoEvents.push(message.entity_id);
+      } catch { /* Non-JSON transport frames are not change evidence. */ }
+    });
+  };
+  flutterPage.on('websocket', observePhotoNotifications);
+  // Reload into the home page, without visiting settings, to prove saved auto-sync starts there.
+  await Promise.all([
+    flutterPage.waitForEvent('websocket', { predicate: socket => new URL(socket.url()).pathname === '/ws' }),
+    assertFlutterPetRefresh(flutterPage, token, pet.name),
+  ]);
+  const finalRecords = assertOk(await api(flutterPage, `/pets/${pet.id}/weights`, { token }), 'edited/deleted form readback');
+  if (finalRecords.some(record => record.id === webRecord.id)
+      || !finalRecords.some(record => record.id === flutterRecord.id && record.weight === 46.1)) {
+    throw new Error('Final record readback does not match bidirectional edits and deletion');
+  }
+  await flutterPage.getByRole('button', { name: '相册', exact: true }).last().click();
+  // Keep Web open during Flutter mutations; navigation/reload cannot prove realtime.
+  await page.goto(`${vueUrl}/photos`, { waitUntil: 'networkidle' });
+  const webVideoCard = page.locator('.photo-card').filter({ has: page.locator('.video-overlay') }).first();
+  await webVideoCard.waitFor();
+  if (await page.locator('.photo-card', { hasText: 'lesson-smoke.mp3' }).count()) {
+    throw new Error('Lesson audio leaked into Web album');
+  }
+  await flutterPage.getByRole('group', { name: /^视频\s+体重记录(?:附件)?\s+/ }).first().click();
+  const albumVideo = await assertFlutterVideoPlayback(flutterPage, outputDir, 'album-video');
+  const catalog = assertOk(await api(flutterPage, `/pets/${pet.id}/photos`, { token }), 'album catalog');
+  const recordMedia = catalog.filter(photo => photo.source === 'record');
+  const keys = recordMedia.map(photo => `${photo.record_type}:${photo.record_id}:${photo.url}`);
+  if (new Set(keys).size !== keys.length || recordMedia.some(photo => photo.record_id === webRecord.id)) {
+    throw new Error('Album contains duplicate or deleted-record attachments');
+  }
+  if (!catalog.some(photo => photo.type === 'audio')) throw new Error('Album filtering removed lesson audio from catalog');
+  const videoPhoto = recordMedia.find(photo => photo.url === videoAttachment.url);
+  if (!videoPhoto) throw new Error('Record video has no canonical album identity');
+  if (await flutterPage.getByRole('button', { name: '删除照片', exact: true }).count()) {
+    throw new Error('Record attachment incorrectly exposes independent deletion');
+  }
+  const favorited = await waitForActionResponse(flutterPage, response =>
+    response.request().method() === 'PUT' && response.url().endsWith(`/photos/${videoPhoto.id}`),
+  () => flutterPage.getByRole('button', { name: '收藏照片', exact: true }).click());
+  if (!favorited.ok() || !(await favorited.json()).is_favorite) throw new Error('Flutter album favorite did not persist');
+  await flutterPage.mouse.move(210, 100);
+  await flutterPage.getByRole('button', { name: '取消收藏', exact: true }).waitFor();
+  await webVideoCard.locator('.fav-btn.active').waitFor();
+  const galleryVideo = flutterPage.locator('video').last();
+  const videoBounds = await galleryVideo.boundingBox();
+  if (!videoBounds) throw new Error('Album video surface has no visible bounds');
+  const previousVideo = await galleryVideo.elementHandle();
+  const counter = await flutterPage.getByText(/^\d+ \/ \d+$/).innerText();
+  const [currentPage] = counter.split('/').map(value => Number(value.trim()));
+  const start = currentPage > 1 ? 0.15 : 0.8;
+  const end = currentPage > 1 ? 0.8 : 0.15;
+  await flutterPage.getByRole('button', { name: '播放视频', exact: true }).click();
+  await flutterPage.waitForFunction(video => !video.paused, previousVideo);
+  const cdp = await flutterPage.context().newCDPSession(flutterPage);
+  try {
+    const y = videoBounds.y + videoBounds.height / 2;
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [
+      { x: videoBounds.x + videoBounds.width * start, y },
+    ] });
+    for (let step = 1; step <= 12; step++) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [
+        { x: videoBounds.x + videoBounds.width * (start + step * (end - start) / 12), y },
+      ] });
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  } finally {
+    await cdp.detach();
+  }
+  await flutterPage.waitForFunction(video => !video.isConnected && video.paused, previousVideo);
+  albumVideo.touchPageChangeDisposedPlayer = true;
+  await flutterPage.getByRole('button', { name: '关闭预览', exact: true }).click();
+  await flutterPage.waitForFunction(() => !document.querySelector('video'));
+
+  await flutterPage.getByRole('group', { name: /^视频\s+体重记录(?:附件)?\s+/ }).first().click();
+  await flutterPage.getByRole('button', { name: '取消收藏', exact: true }).waitFor();
+  await webVideoCard.click();
+  const unfavorited = await waitForActionResponse(page, response =>
+    response.request().method() === 'PUT' && response.url().endsWith(`/photos/${videoPhoto.id}`),
+  () => page.locator('.lb-action-btn.active').click());
+  if (!unfavorited.ok() || (await unfavorited.json()).is_favorite) throw new Error('Web album unfavorite did not persist');
+  await flutterPage.getByRole('button', { name: '收藏照片', exact: true }).waitFor();
+  await page.locator('.lb-tag-add').click();
+  await page.locator('.lb-tag-input').fill(albumTag.name);
+  const tagged = await waitForActionResponse(page, response =>
+    response.request().method() === 'PUT' && response.url().endsWith(`/photos/${videoPhoto.id}`),
+  () => page.locator('.lb-suggestion').filter({ hasText: albumTag.name }).click());
+  const taggedPhoto = await tagged.json();
+  if (!tagged.ok() || !taggedPhoto.tags?.includes(albumTag.id)) throw new Error('Web album did not save the private tag ID');
+  const fixedTag = page.locator('.lb-tag').filter({ hasText: '体重记录' });
+  if (await fixedTag.locator('.lb-tag-remove').count()) throw new Error('Fixed source tag is removable in Web album');
+  await page.screenshot({ path: join(outputDir, 'album-web-persisted-tags.png') });
+  await page.locator('.lb-actions .lb-action-btn').last().click();
+  if (await flutterPage.getByText('lesson-smoke.mp3', { exact: true }).count()) {
+    throw new Error('Lesson audio leaked into Flutter album');
+  }
+  await flutterPage.getByRole('checkbox', { name: albumTag.name, exact: true }).waitFor();
+  await flutterPage.getByRole('button', { name: '收藏照片', exact: true }).waitFor();
+  await flutterPage.screenshot({ path: join(outputDir, 'album-flutter-persisted-tags.png') });
+  await flutterPage.getByRole('button', { name: '关闭预览', exact: true }).click();
+
+  const manualPhoto = assertOk(await api(flutterPage, `/pets/${pet.id}/photos`, {
+    method: 'POST', token, body: { name: '相册删除验收', url: attachment.url,
+      type: 'image', source: 'manual', storage_key: attachment.storage_key, size_bytes: attachment.size_bytes },
+  }), 'create manual deletion scenario');
+  const manualWebCard = page.locator('.photo-card', { hasText: manualPhoto.name });
+  await manualWebCard.waitFor();
+  await manualWebCard.click();
+  await page.locator('.lb-name', { hasText: manualPhoto.name }).waitFor();
+  await flutterPage.getByRole('group', { name: manualPhoto.name, exact: true }).click();
+  await flutterPage.getByRole('button', { name: '删除照片', exact: true }).click();
+  await flutterPage.getByRole('button', { name: '取消', exact: true }).click();
+  await flutterPage.getByRole('button', { name: '关闭预览', exact: true }).waitFor();
+  const canceled = assertOk(await api(flutterPage, `/pets/${pet.id}/photos`, { token }), 'cancel deletion');
+  if (!canceled.some(photo => photo.id === manualPhoto.id)) throw new Error('Cancel deleted manual photo');
+  await flutterPage.getByRole('button', { name: '删除照片', exact: true }).click();
+  const mediaDeleted = await waitForActionResponse(flutterPage, response =>
+    response.request().method() === 'DELETE' && response.url().endsWith(`/photos/${manualPhoto.id}`),
+  () => flutterPage.getByRole('button', { name: '删除', exact: true }).click());
+  if (!mediaDeleted.ok()) throw new Error('Flutter manual photo deletion failed');
+  await flutterPage.getByRole('button', { name: '关闭预览', exact: true }).waitFor({ state: 'hidden' });
+  await manualWebCard.waitFor({ state: 'hidden' });
+  await page.locator('.lb-overlay').waitFor({ state: 'hidden' });
+  if (await page.locator('.photo-card', { hasText: manualPhoto.name }).count()) throw new Error('Deleted photo reappeared in Web album');
+  if (!flutterPhotoEvents.includes(videoPhoto.id) || !flutterPhotoEvents.includes(manualPhoto.id)) {
+    throw new Error('Flutter updated without the expected application photo notifications');
+  }
+  flutterPage.off('websocket', observePhotoNotifications);
+  const finalCatalog = assertOk(await api(flutterPage, `/pets/${pet.id}/photos`, { token }), 'final album readback');
+  if (finalCatalog.some(photo => photo.id === manualPhoto.id) || !finalCatalog.some(photo => photo.url === attachment.url)) {
+    throw new Error('Album deletion removed a shared record attachment or failed to persist');
+  }
+  return {
+    webToFlutter: webRecord.id, flutterToWeb: flutterRecord.id,
+    attachmentBytes: attachment.size_bytes,
+    webAttachmentBytes: webAttachment.size_bytes,
+    video: { bytes: videoAttachment.size_bytes, recordPreview: videoPreview,
+      webPreview: vueVideoEvidence, albumPreview: albumVideo },
+    album: { canonicalVideoId: videoPhoto.id, privateTagId: albumTag.id,
+      distinctRecordAttachments: recordMedia.length, bidirectionalFavorite: true,
+      webTagReadInFlutter: true, manualDeleteCancelAndReadback: true, audioCatalogPreserved: true,
+      realtimeWithoutReload: true, autoSyncRestoredOnHome: true, remoteDeleteClosesPreview: true },
+    operations: 'UI login; both clients create/edit and upload attachment bytes; Flutter picker and Vue decode; Web delete/cancel; reload and API readback',
+  };
+}
+
+async function assertFlutterVideoPlayback(page, outputDir, name) {
+  const video = page.locator('video').last();
+  await video.waitFor({ state: 'attached', timeout: 30000 });
+  await page.waitForFunction(video => video.readyState >= 2 && video.videoWidth === 160,
+    await video.elementHandle());
+  if (!await video.evaluate(video => video.paused)) {
+    throw new Error(`${name}: Flutter preview must open paused`);
+  }
+  await page.getByRole('button', { name: '播放视频', exact: true }).click();
+  await page.mouse.move(200, 80);
+  await page.waitForFunction(video => video.currentTime > 0.25 && !video.paused,
+    await video.elementHandle());
+  await page.getByRole('button', { name: '暂停视频', exact: true }).click({ timeout: 4000 });
+  await page.waitForFunction(video => video.paused, await video.elementHandle());
+  const slider = page.getByRole('slider');
+  const bounds = await slider.boundingBox();
+  if (!bounds) throw new Error(`${name}: missing seek control bounds`);
+  await page.mouse.click(bounds.x + bounds.width * 0.7, bounds.y + bounds.height / 2);
+  await page.waitForFunction(video => video.currentTime > video.duration * 0.5,
+    await video.elementHandle());
+  await page.getByRole('button', { name: '静音', exact: true }).click();
+  await page.waitForFunction(video => video.volume === 0 || video.muted, await video.elementHandle());
+  const evidence = await video.evaluate(video => ({
+    width: video.videoWidth, height: video.videoHeight, duration: video.duration,
+    position: video.currentTime, paused: video.paused, muted: video.muted || video.volume === 0,
+  }));
+  await page.screenshot({ path: join(outputDir, `${name}.png`) });
+  return evidence;
+}
+
 async function assertFlutterPetRefresh(page, token, petName) {
-  await putToken(page, token);
-  await page.reload({ waitUntil: 'networkidle', timeout: 30000 });
-  await page.waitForSelector('flutter-view', { timeout: 30000 });
+  await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
+  await page.waitForSelector('flutter-view', { state: 'attached', timeout: 120000 });
   await enableFlutterSemantics(page);
   await page.locator('flt-semantics', { hasText: new RegExp(petName) }).first().waitFor({
     state: 'visible',
     timeout: 15000,
   });
+  const persistedToken = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('flutter.access_token') || 'null'));
+  if (persistedToken !== token) throw new Error('Flutter login did not survive reload');
 }
 
 async function openVueClient(browser, username, email, password) {
@@ -232,6 +673,468 @@ async function openVueClient(browser, username, email, password) {
   return { context, page, username };
 }
 
+async function assertMemberPasswordJourney(browser, account, petName, outputDir, existing) {
+  const admin = await openVueClient(browser, 'administrator', adminEmail, adminPassword);
+  if (!admin) throw new Error('Password UI acceptance requires Vue');
+  const page = admin.page;
+  await page.goto(`${vueUrl}/settings/members`, { waitUntil: 'networkidle' });
+  const token = await page.evaluate(() => localStorage.getItem('access_token'));
+  const operator = assertOk(await api(page, '/auth/me', { token }), 'password operator');
+  if (!operator.is_admin || operator.id === account.id) throw new Error('Invalid password test operator');
+
+  // Create a run-owned member through the UI; never reset a pre-existing user.
+  const otherName = `member_${Date.now()}`;
+  const originalPassword = crypto.randomUUID();
+  await page.getByRole('button', { name: '添加成员', exact: true }).click();
+  await page.getByPlaceholder('输入用户名', { exact: true }).fill(otherName);
+  await page.getByPlaceholder('输入邮箱', { exact: true }).fill(`${otherName}@example.com`);
+  await page.getByPlaceholder('输入密码', { exact: true }).fill(originalPassword);
+  const created = await waitForActionResponse(page, response =>
+    response.request().method() === 'POST' && response.url().endsWith('/auth/members'),
+  () => page.locator('.dialog-footer .ant-btn-primary').click());
+  if (!created.ok()) throw new Error('Member create UI failed');
+  const other = await created.json();
+  await page.locator('.dialog-overlay').waitFor({ state: 'hidden' });
+
+  const oldWebToken = await existing.vue.page.evaluate(() => localStorage.getItem('access_token'));
+  const oldFlutterToken = await existing.flutter.page.evaluate(() =>
+    JSON.parse(localStorage.getItem('flutter.access_token') || 'null'));
+  if (!oldWebToken || !oldFlutterToken) throw new Error('Existing sessions missing before reset');
+  await connectSyncSocket(existing.flutter.page, oldFlutterToken);
+
+  const targetRow = page.locator('.member-row').filter({ hasText: account.username });
+  await targetRow.getByTitle('修改密码', { exact: true }).click();
+  await page.locator('.dialog-hint').filter({ hasText: account.username }).waitFor();
+  const replacementPassword = crypto.randomUUID();
+  await page.getByPlaceholder('输入新密码（至少6位）', { exact: true }).fill(replacementPassword);
+  await page.getByPlaceholder('再次输入新密码', { exact: true }).fill(replacementPassword);
+  const response = await waitForActionResponse(page, response =>
+    response.request().method() === 'POST' && response.url().includes('/auth/')
+      && response.url().includes('password'),
+  () => page.locator('.dialog-footer .ant-btn-primary').click());
+  if (!response.ok() || !response.url().endsWith(`/auth/members/${account.id}/password`)) {
+    throw new Error('Member password UI did not reset the exact target');
+  }
+  await page.locator('.dialog-overlay').waitFor({ state: 'hidden' });
+  for (const oldToken of [oldWebToken, oldFlutterToken]) {
+    const oldSession = await api(page, '/auth/me', { token: oldToken });
+    if (oldSession.status !== 401) throw new Error('Existing JWT was not revoked by password reset');
+  }
+  await existing.flutter.page.waitForFunction(() => window.__haypetSyncCloseCode === 4001,
+    null, { timeout: 10000 });
+
+  // Reuse both existing browser contexts. No token injection or storage clearing.
+  await existing.vue.page.goto(`${vueUrl}/settings/devices`, { waitUntil: 'domcontentloaded' });
+  await existing.vue.page.waitForURL(/\/login(?:\?|$)/, { timeout: 15000 });
+  await existing.vue.page.locator('input[type="email"]').fill(account.email);
+  await existing.vue.page.locator('#form_item_password').fill(replacementPassword);
+  await existing.vue.page.locator('button[type="submit"]').click();
+  await existing.vue.page.waitForURL(/\/(home)?$/, { timeout: 15000 });
+  const reauthenticatedWebToken = await existing.vue.page.evaluate(() => localStorage.getItem('access_token'));
+  const reauthenticatedWebUser = assertOk(await api(page, '/auth/me', {
+    token: reauthenticatedWebToken,
+  }), 'existing Web reauthentication');
+  if (reauthenticatedWebUser.id !== account.id) throw new Error('Web reauthentication changed account');
+  await assertVuePetRefresh(existing.vue, petName);
+  await existing.vue.page.screenshot({ path: join(outputDir, 'password-reset-existing-web-reauth.png'), animations: 'disabled' });
+
+  const expiredSockets = [];
+  const observeExpiredSocket = socket => {
+    if (new URL(socket.url()).pathname === '/ws') expiredSockets.push(true);
+  };
+  existing.flutter.page.on('websocket', observeExpiredSocket);
+  await existing.flutter.page.reload({ waitUntil: 'domcontentloaded' });
+  const expiredPanel = await openFlutterCloudUi(existing.flutter.page);
+  const expiredEntry = existing.flutter.page.locator('flt-semantics[role="button"]', {
+    hasText: /^登录状态已失效/,
+  }).first();
+  await expiredEntry.waitFor({ timeout: 15000 });
+  await expiredPanel.locator('flt-semantics', {
+    hasText: /^实时同步\s+登录状态已失效，请重新登录\s+需登录$/,
+  }).waitFor();
+  // A rejected startup account must not enter the reconnect loop at all.
+  await existing.flutter.page.waitForTimeout(3500);
+  if (expiredSockets.length || await expiredPanel.getByText('连接中').count()) {
+    throw new Error('Expired Flutter account still connects or retries realtime');
+  }
+  existing.flutter.page.off('websocket', observeExpiredSocket);
+  const retainedToken = await existing.flutter.page.evaluate(() =>
+    JSON.parse(localStorage.getItem('flutter.access_token') || 'null'));
+  if (retainedToken !== oldFlutterToken) throw new Error('Flutter silently removed or replaced the expired session');
+  await existing.flutter.page.screenshot({ path: join(outputDir, 'password-reset-flutter-expired.png'), animations: 'disabled' });
+  await expiredEntry.click();
+  const reauthenticatedFlutterToken = await submitFlutterCredentials(
+    existing.flutter.page, account.username, replacementPassword, account.id,
+  );
+  await assertFlutterPetRefresh(existing.flutter.page, reauthenticatedFlutterToken, petName);
+  await existing.flutter.page.screenshot({ path: join(outputDir, 'password-reset-existing-flutter-reauth.png'), animations: 'disabled' });
+
+  const rejected = await api(page, '/auth/login', { method: 'POST', body: {
+    username: account.username, password: account.password,
+  } });
+  if (rejected.status !== 401) throw new Error('Old target password still authenticates');
+  for (const [username, password, expectedId] of [
+    [adminEmail, adminPassword, operator.id], [otherName, originalPassword, other.id],
+  ]) {
+    const session = assertOk(await api(page, '/auth/login', {
+      method: 'POST', body: { username, password },
+    }), 'unmodified account login');
+    if (session.user.id !== expectedId) throw new Error('Password reset affected another account');
+    const wrong = await api(page, '/auth/login', { method: 'POST', body: { username, password: replacementPassword } });
+    if (wrong.status !== 401) throw new Error('Replacement password unexpectedly authenticates another account');
+  }
+  // The operator's row must use the shared self-change dialog, with an old-password field.
+  await page.locator('.member-row').filter({ hasText: operator.email }).getByTitle('修改密码', { exact: true }).click();
+  await page.getByPlaceholder('输入当前密码', { exact: true }).waitFor();
+  await page.locator('.dialog-footer .ant-btn-primary').click();
+  await page.locator('.error-text').filter({ hasText: '请输入当前密码' }).waitFor();
+  await page.screenshot({ path: join(outputDir, 'member-self-password-required.png'), animations: 'disabled' });
+  await page.getByRole('button', { name: '取消', exact: true }).click();
+  await page.screenshot({ path: join(outputDir, 'member-password-reset-complete.png'), animations: 'disabled' });
+
+  const reloggedWeb = await openVueClient(browser, account.username, account.email, replacementPassword);
+  await assertVuePetRefresh(reloggedWeb, petName);
+  const webToken = await reloggedWeb.page.evaluate(() => localStorage.getItem('access_token'));
+  const webUser = assertOk(await api(reloggedWeb.page, '/auth/me', { token: webToken }), 'reset Web account');
+  if (webUser.id !== account.id) throw new Error('Web relogin selected a different account');
+  await reloggedWeb.page.screenshot({ path: join(outputDir, 'password-reset-web-relogin.png') });
+  const reloggedFlutter = await openClient(browser, urlB);
+  const flutterToken = await loginFlutterUi(reloggedFlutter.page, account.username, replacementPassword, account.id);
+  await assertFlutterPetRefresh(reloggedFlutter.page, flutterToken, petName);
+  await reloggedFlutter.page.screenshot({ path: join(outputDir, 'password-reset-flutter-relogin.png') });
+  await reloggedWeb.context.close();
+  await reloggedFlutter.context.close();
+  const accountSwitch = await assertAccountPresetSwitch(existing, [
+    { ...account, password: replacementPassword, token: reauthenticatedWebToken, petName },
+    { ...other, username: otherName, email: `${otherName}@example.com`, password: originalPassword },
+  ], outputDir);
+  await admin.context.close();
+  return { targetUserId: account.id, operatorUserId: operator.id, unrelatedUserId: other.id,
+    memberCreateUi: true, exactTargetResetUi: true, oldPasswordRejected: true,
+    oldWebAndFlutterJwtRejected: true, existingSocketCloseCode: 4001,
+    existingWebRedirectAndReauthUi: true, existingFlutterExpiredAndReauthUi: true,
+    flutterExpiredTokenRetained: true, expiredStartupSocketAttempts: expiredSockets.length,
+    expiredRealtimeShowsLoginRequired: true, accountSwitch,
+    operatorAndUnrelatedUnchanged: true, selfChangeRequiresOldPasswordUi: true,
+    webAndFlutterReloginSameAccount: true, petPreservedAfterRelogin: true };
+}
+
+async function seedAccountAvatar(page, account, color, name) {
+  const token = account.token || assertOk(await api(page, '/auth/login', {
+    method: 'POST', body: { username: account.username, password: account.password },
+  }), 'preset account login').access_token;
+  const response = await page.evaluate(async ({ apiBase, token, color, name }) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 50;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, 50, 50);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+    const form = new FormData();
+    form.append('name', name);
+    form.append('file', blob, 'account-avatar.png');
+    const result = await fetch(`${apiBase}/pet-config/me/avatars`, {
+      method: 'POST', headers: { authorization: `Bearer ${token}` }, body: form,
+    });
+    return { ok: result.ok, status: result.status, data: await result.json() };
+  }, { apiBase, token, color, name });
+  const config = assertOk(response, 'upload account avatar');
+  const preset = config.avatar_presets.find(item => item.name === name);
+  if (!preset?.asset?.startsWith(`/uploads/defaults/accounts/${account.id}/`)) {
+    throw new Error('Uploaded preset is not owned by its authenticated account');
+  }
+  let pets = assertOk(await api(page, '/pets', { token }), 'preset pets');
+  if (!pets.length) {
+    pets = [assertOk(await api(page, '/pets', { token, method: 'POST', body: {
+      name: `Preset account ${name}`, type: 'cat', avatar_url: preset.asset,
+    } }), 'seed isolated account pet')];
+  }
+  return { ...account, token, preset, color, petName: account.petName || pets[0].name };
+}
+
+async function assertDrawnPreset(page, anchor, rgb, outputDir, name, surface = anchor) {
+  await anchor.scrollIntoViewIfNeeded();
+  let coloredPixels = 0;
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const screenshot = await surface.screenshot();
+    coloredPixels = await page.evaluate(async ({ data, rgb }) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${data}`;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width; canvas.height = image.height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(image, 0, 0);
+      const pixels = ctx.getImageData(0, 0, image.width, image.height).data;
+      let count = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (rgb.every((value, index) => Math.abs(pixels[i + index] - value) < 5) && pixels[i + 3] > 230) count++;
+      }
+      return count;
+    }, { data: screenshot.toString('base64'), rgb });
+    if (coloredPixels >= 1000) break;
+    await page.waitForTimeout(100);
+  }
+  await page.screenshot({ path: join(outputDir, `${name}.png`), animations: 'disabled' });
+  if (coloredPixels < 1000) throw new Error(`${name}: uploaded preset was not painted (${coloredPixels} pixels)`);
+  return coloredPixels;
+}
+
+async function assertProfileMediaJourney(browser, client, account, pet, outputDir) {
+  if (!client) return null;
+  const page = client.page;
+  const runtimeErrors = [];
+  const onError = error => runtimeErrors.push(error.message);
+  page.on('pageerror', onError);
+  const token = await page.evaluate(() => localStorage.getItem('access_token'));
+  const identity = assertOk(await api(page, '/auth/me', { token }), 'profile Web identity');
+  if (identity.id !== account.id) throw new Error('Profile Web account differs');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${vueUrl}/profile`, { waitUntil: 'networkidle' });
+  await page.getByRole('heading', { name: pet.name, exact: true }).waitFor();
+
+  const fixture = async (color, name) => ({
+    name, mimeType: 'image/png',
+    buffer: Buffer.from(await page.evaluate(color => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 640; canvas.height = 480;
+      const context = canvas.getContext('2d');
+      context.fillStyle = color;
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL('image/png').split(',')[1];
+    }, color), 'base64'),
+  });
+  const avatarFile = await fixture('#19b564', 'profile-avatar.png');
+  const coverFile = await fixture('#ec3e7b', 'profile-cover.png');
+  const mediaRoot = target => page.locator(target === 'avatar'
+    ? '.avatar-ring' : '.cover-settings .avatar-upload');
+  const saves = [];
+  async function cropAndSave(target, file) {
+    await mediaRoot(target).locator('input[type="file"]').setInputFiles(file);
+    const dialog = page.getByRole('dialog');
+    await dialog.locator('.crop-canvas').waitFor();
+    await page.waitForFunction(image => image.complete && image.naturalWidth > 0,
+      await dialog.locator('.crop-source').elementHandle());
+    const response = await waitForActionResponse(page, response =>
+      response.request().method() === 'PATCH' && response.url().endsWith(`/pets/${pet.id}`),
+    () => dialog.getByRole('button', { name: /^确\s*定$/ }).click());
+    const saved = await response.json();
+    const url = saved[`${target}_url`];
+    if (!response.ok() || !url?.startsWith('/uploads/')) {
+      throw new Error(`Profile ${target} did not persist an uploaded URL`);
+    }
+    await dialog.waitFor({ state: 'hidden' });
+    await page.waitForFunction(({ selector, url }) => {
+      const image = document.querySelector(selector);
+      return image?.complete && image.naturalWidth > 0 && image.src.endsWith(url);
+    }, { selector: target === 'avatar' ? '.avatar-ring .avatar-img'
+      : '.cover-settings .avatar-img', url });
+    saves.push({ target, url });
+    return url;
+  }
+  let avatarUrl = await cropAndSave('avatar', avatarFile);
+  const coverUrl = await cropAndSave('cover', coverFile);
+  const mediaLayout = await page.evaluate(() => {
+    const avatar = document.querySelector('.avatar-ring .avatar-display');
+    const settings = document.querySelector('.cover-settings');
+    const a = avatar.getBoundingClientRect();
+    const b = settings.getBoundingClientRect();
+    const target = document.elementFromPoint(a.x + a.width / 2, a.y + a.height / 2);
+    return {
+      avatarClickable: avatar.contains(target),
+      controlsOverlapAvatar: a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top,
+      horizontalOverflow: document.documentElement.scrollWidth > innerWidth,
+    };
+  });
+  if (!mediaLayout.avatarClickable || mediaLayout.controlsOverlapAvatar || mediaLayout.horizontalOverflow) {
+    await page.screenshot({ path: join(outputDir, 'profile-media-layout-failure.png') });
+    throw new Error(`Profile media controls obstruct narrow-screen interaction: ${JSON.stringify(mediaLayout)}`);
+  }
+  await page.screenshot({ path: join(outputDir, 'profile-media-controls.png') });
+  // Reopen a durable backend image, not just a newly selected local blob.
+  await mediaRoot('avatar').locator('.avatar-display').click();
+  const recrop = page.getByRole('dialog');
+  await recrop.locator('.crop-canvas').waitFor();
+  await page.waitForFunction(image => image.complete && image.naturalWidth > 0,
+    await recrop.locator('.crop-source').elementHandle());
+  const recropped = await waitForActionResponse(page, response =>
+    response.request().method() === 'PATCH' && response.url().endsWith(`/pets/${pet.id}`),
+  () => recrop.getByRole('button', { name: /^确\s*定$/ }).click());
+  const recroppedPet = await recropped.json();
+  if (!recropped.ok() || !recroppedPet.avatar_url?.startsWith('/uploads/')) {
+    throw new Error('Durable uploaded avatar could not be recropped');
+  }
+  avatarUrl = recroppedPet.avatar_url;
+  await recrop.waitFor({ state: 'hidden' });
+
+  await page.reload({ waitUntil: 'networkidle' });
+  const persisted = assertOk(await api(page, `/pets/${pet.id}`, { token }), 'profile media reload');
+  if (persisted.avatar_url !== avatarUrl || persisted.cover_url !== coverUrl) {
+    throw new Error('Reload lost profile media');
+  }
+  await assertDrawnPreset(page, mediaRoot('avatar'), [25, 181, 100], outputDir,
+    'profile-web-uploaded-avatar');
+  for (const target of ['cover', 'avatar']) {
+    await page.locator('.avatar-section').hover();
+    const removed = await waitForActionResponse(page, response =>
+      response.request().method() === 'PATCH' && response.url().endsWith(`/pets/${pet.id}`),
+    () => mediaRoot(target).locator('.remove-btn').click());
+    const cleared = await removed.json();
+    if (!removed.ok() || cleared[`${target}_url`]) throw new Error(`Profile ${target} was not cleared`);
+    await mediaRoot(target).locator('.avatar-img').waitFor({ state: 'hidden' });
+  }
+  avatarUrl = await cropAndSave('avatar', avatarFile);
+  const finalPet = assertOk(await api(page, `/pets/${pet.id}`, { token }), 'profile final readback');
+  if (finalPet.avatar_url !== avatarUrl || finalPet.cover_url) throw new Error('Profile final media differs');
+
+  const reloggedWeb = await openVueClient(browser, account.username, account.email, account.password);
+  const reloggedFlutter = await openClient(browser, urlB);
+  reloggedWeb.page.on('pageerror', onError);
+  reloggedFlutter.page.on('pageerror', onError);
+  try {
+    const webToken = await reloggedWeb.page.evaluate(() => localStorage.getItem('access_token'));
+    if (assertOk(await api(reloggedWeb.page, '/auth/me', { token: webToken }), 'profile Web relogin').id !== account.id) {
+      throw new Error('Profile Web relogin identity differs');
+    }
+    await reloggedWeb.page.goto(`${vueUrl}/profile`, { waitUntil: 'networkidle' });
+    await assertDrawnPreset(reloggedWeb.page, reloggedWeb.page.locator('.avatar-ring'),
+      [25, 181, 100], outputDir, 'profile-web-media-relogin');
+    const flutterToken = await loginFlutterUi(reloggedFlutter.page, account.username, account.password, account.id);
+    await assertFlutterPetRefresh(reloggedFlutter.page, flutterToken, pet.name);
+    const flutterPet = assertOk(await api(reloggedFlutter.page, `/pets/${pet.id}`, { token: flutterToken }),
+      'profile Flutter authenticated readback');
+    if (flutterPet.avatar_url !== avatarUrl) throw new Error('Profile Flutter media differs');
+    // Flutter merges the pet name with neighboring text in its semantics tree.
+    // assertFlutterPetRefresh above verifies the pet; pixels verify the renderer.
+    await reloggedFlutter.page.screenshot({ path: join(outputDir, 'profile-flutter-relogin-before-paint.png') });
+    const pixels = await assertDrawnPreset(reloggedFlutter.page,
+      reloggedFlutter.page.locator('flutter-view'),
+      [25, 181, 100], outputDir, 'profile-flutter-uploaded-avatar',
+      reloggedFlutter.page.locator('flutter-view'));
+    if (runtimeErrors.length) throw new Error(`Profile runtime errors: ${runtimeErrors.join('; ')}`);
+    return { userId: account.id, petId: pet.id, saves, avatarUrl, mediaLayout,
+      uploadCropReplaceClearUi: true, durableImageRecropUi: true,
+      webRefreshAndRelogin: true, flutterUiLoginAndPaint: true,
+      flutterAvatarPixels: pixels, runtimeErrors: 0,
+      scope: 'Web profile media UI to Flutter home avatar; not all profile fields or native devices' };
+  } finally {
+    page.off('pageerror', onError);
+    await reloggedWeb.context.close();
+    await reloggedFlutter.context.close();
+  }
+}
+
+async function assertAccountPresetSwitch(existing, initialAccounts, outputDir) {
+  const web = existing.vue.page;
+  const flutter = existing.flutter.page;
+  const runtimeErrors = [];
+  const onPageError = error => runtimeErrors.push(error.name);
+  web.on('pageerror', onPageError);
+  flutter.on('pageerror', onPageError);
+  const stamp = Date.now();
+  const a = await seedAccountAvatar(web, initialAccounts[0], '#164feb', `Account A ${stamp}`);
+  const b = await seedAccountAvatar(web, initialAccounts[1], '#ed2675', `Account B ${stamp}`);
+  const documentMarker = crypto.randomUUID();
+  await web.evaluate(marker => { window.__haypetAccountSwitchDocument = marker; }, documentMarker);
+  await flutter.evaluate(marker => { window.__haypetAccountSwitchDocument = marker; }, documentMarker);
+  const results = [];
+  for (const [account, absent, rgb, phase] of [
+    [b, a, [237, 38, 117], 'account-b'], [a, b, [22, 79, 235], 'account-a-restored'],
+  ]) {
+    await web.locator('.d-settings-btn').click();
+    await web.getByRole('button', { name: '退出登录', exact: true }).click();
+    await web.waitForURL(/\/login(?:\?|$)/);
+    await web.locator('input[type="email"]').fill(account.email);
+    await web.locator('#form_item_password').fill(account.password);
+    await web.locator('button[type="submit"]').click();
+    await web.waitForURL(/\/(home)?$/);
+    await web.getByText(account.petName, { exact: true }).first().waitFor();
+    if (await web.getByText(absent.petName, { exact: true }).count()) throw new Error('Web exposes prior-account pet');
+    const token = await web.evaluate(() => localStorage.getItem('access_token'));
+    if (assertOk(await api(web, '/auth/me', { token }), 'switched Web account').id !== account.id) {
+      throw new Error('Web switched to the wrong account');
+    }
+    await web.locator('.d-settings-btn').click();
+    await web.getByRole('button', { name: '添加宠物', exact: true }).click();
+    const webPreset = web.locator('.avatar-preset').filter({ hasText: account.preset.name });
+    await webPreset.waitFor();
+    if (await web.locator('.avatar-preset').filter({ hasText: absent.preset.name }).count()) {
+      throw new Error('Web exposes prior-account avatar preset');
+    }
+    const img = webPreset.locator('img');
+    await web.waitForFunction(img => img.complete && img.naturalWidth === 50, await img.elementHandle());
+    if (new URL(await img.getAttribute('src'), vueUrl).origin !== new URL(apiBase).origin) {
+      throw new Error('Preset image did not use the backend origin');
+    }
+    const webPixels = await assertDrawnPreset(web, webPreset, rgb, outputDir, `${phase}-web-presets`);
+    const titleContrast = await web.locator('.ant-modal-content').evaluate(modal => {
+      const luminance = color => {
+        const channels = color.match(/[\d.]+/g).slice(0, 3).map(value => {
+          const channel = Number(value) / 255;
+          return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+        });
+        return channels.reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
+      };
+      const text = luminance(getComputedStyle(modal.querySelector('.create-pet-title')).color);
+      const background = luminance(getComputedStyle(modal).backgroundColor);
+      return (Math.max(text, background) + 0.05) / (Math.min(text, background) + 0.05);
+    });
+    if (titleContrast < 4.5) throw new Error(`Pet dialog title has insufficient contrast: ${titleContrast}`);
+    await web.getByRole('dialog').getByRole('button', { name: /^取\s*消$/ }).click();
+    // Return with app navigation, preserving the same composable/cache instance.
+    await web.locator('.d-logo').click();
+
+    const cloudPanel = await openFlutterCloudUi(flutter);
+    await flutter.locator('flt-semantics[role="button"]', { hasText: /^账号已连接/ }).first().click();
+    await flutter.getByRole('button', { name: '切换账号', exact: true }).click();
+    await submitFlutterCredentials(flutter, account.username, account.password, account.id);
+    await flutter.locator('flt-semantics[role="button"]', { hasText: /^返回$/ }).click();
+    await cloudPanel.waitFor({ state: 'hidden' });
+    await flutter.locator('flt-semantics[role="button"]', { hasText: /^云服务\n/ }).first().waitFor();
+    const profileEntry = flutter.locator('flt-semantics[role="button"]', { hasText: /^宠物档案\n/ }).first();
+    await profileEntry.click();
+    await flutter.getByText(account.petName, { exact: true }).first().waitFor();
+    if (await flutter.getByText(absent.petName, { exact: true }).count()) throw new Error('Flutter exposes prior-account pet');
+    await flutter.getByRole('checkbox', { name: '添加', exact: true }).first().click();
+    const flutterPreset = flutter.getByText(account.preset.name, { exact: true });
+    await flutterPreset.waitFor();
+    if (await flutter.getByText(absent.preset.name, { exact: true }).count()) {
+      throw new Error('Flutter exposes prior-account avatar preset');
+    }
+    // Flutter's canvas image is outside the text-only semantics bounds. The
+    // open modal dims the old profile, so only the uploaded preset has this RGB.
+    const flutterPixels = await assertDrawnPreset(flutter, flutterPreset, rgb, outputDir,
+      `${phase}-flutter-presets`, flutter.locator('flutter-view'));
+    const cancel = flutter.getByRole('button', { name: '取消', exact: true });
+    const viewport = flutter.viewportSize();
+    for (let scroll = 0; scroll < 12; scroll++) {
+      const bounds = await cancel.count() ? await cancel.boundingBox() : null;
+      if (bounds && bounds.y >= 0 && bounds.y + bounds.height < viewport.height) break;
+      await flutter.mouse.move(viewport.width / 2, viewport.height * 0.7);
+      await flutter.mouse.wheel(0, 500);
+      await flutter.waitForTimeout(100);
+    }
+    await cancel.click();
+    await cancel.waitFor({ state: 'hidden' });
+    await flutter.locator('flt-semantics[role="button"]', { hasText: /^返回$/ }).click();
+    await profileEntry.waitFor();
+    // A hovered tooltip can repeat the accessible name across consecutive backs.
+    await flutter.locator('flt-semantics[role="button"]', { hasText: /^返回$/ }).click();
+    await flutter.getByRole('button', { name: '首页', exact: true }).waitFor();
+    for (const page of [web, flutter]) {
+      if (await page.evaluate(() => window.__haypetAccountSwitchDocument) !== documentMarker) {
+        throw new Error('Account switch was masked by a page reload');
+      }
+    }
+    results.push({ userId: account.id, webPixels, flutterPixels, titleContrast });
+  }
+  web.off('pageerror', onPageError);
+  flutter.off('pageerror', onPageError);
+  if (runtimeErrors.length) throw new Error(`Account switch raised ${runtimeErrors.length} runtime errors: ${runtimeErrors.join(', ')}`);
+  return { sequence: [a.id, b.id, a.id], noDocumentReload: true,
+    petAndPresetIsolation: true, runtimeErrors: 0, decodedAvatarPixels: results };
+}
+
 async function assertVuePetRefresh(client, petName) {
   if (!client) return;
   await client.page.goto(`${vueUrl}/home`, { waitUntil: 'networkidle', timeout: 30000 });
@@ -244,12 +1147,14 @@ async function assertVuePetRefresh(client, petName) {
 async function assertVueReports(client, petName) {
   if (!client) return false;
   const errors = [];
-  client.page.on('pageerror', (error) => errors.push(error.message));
+  client.page.on('pageerror', (error) => errors.push({
+    url: client.page.url(), message: error.message, stack: error.stack,
+  }));
   const reports = [
-    ['/reports/weight?scope=year&year=2026', ['43', '品种基准']],
-    ['/reports/expense?scope=year&year=2026', ['98', '财务报告']],
-    ['/reports/event?scope=year&year=2026', ['网课真实验收', '事件']],
-    ['/annual-report?year=2026', [petName, '2026']],
+    [`/reports/weight?scope=year&year=${reportYear}`, ['43', '品种基准']],
+    [`/reports/expense?scope=year&year=${reportYear}`, ['98', '财务报告']],
+    [`/reports/event?scope=year&year=${reportYear}`, ['网课真实验收', '事件']],
+    [`/annual-report?year=${reportYear}`, [petName, String(reportYear)]],
   ];
   for (const [path, expected] of reports) {
     await client.page.goto(`${vueUrl}${path}`, { waitUntil: 'networkidle', timeout: 30000 });
@@ -282,7 +1187,7 @@ async function assertVueReports(client, petName) {
       throw new Error('Weight report did not apply the effective pet-config baseline');
     }
   }
-  if (errors.some((message) => /overflow|uncaught|failed/i.test(message))) {
+  if (errors.length) {
     throw new Error(`Report page errors: ${JSON.stringify(errors)}`);
   }
   return true;
@@ -291,9 +1196,15 @@ async function assertVueReports(client, petName) {
 async function connectSyncSocket(page, token) {
   await page.evaluate(
     ({ wsBase, token }) => {
+      window.__haypetSyncSocket?.close();
       window.__haypetSyncEvents = [];
-      window.__haypetSyncSocket = new WebSocket(`${wsBase}?token=${encodeURIComponent(token)}`);
-      window.__haypetSyncSocket.addEventListener('message', (event) => {
+      window.__haypetSyncCloseCode = null;
+      const socket = new WebSocket(`${wsBase}?token=${encodeURIComponent(token)}`);
+      window.__haypetSyncSocket = socket;
+      socket.addEventListener('close', (event) => {
+        if (window.__haypetSyncSocket === socket) window.__haypetSyncCloseCode = event.code;
+      });
+      socket.addEventListener('message', (event) => {
         try {
           window.__haypetSyncEvents.push(JSON.parse(event.data));
         } catch (_) {
@@ -311,6 +1222,7 @@ async function connectSyncSocket(page, token) {
 }
 
 const browser = await launchBrowser();
+const runArtifactDir = process.env.HAYPET_UI_AUDIT_DIR || join('output', 'playwright', `journey-${Date.now()}`);
 
 try {
   const clientA = await openClient(browser, urlA);
@@ -339,18 +1251,27 @@ try {
     password,
   );
 
-  const login = assertOk(
-    await api(clientB.page, '/auth/login', {
-      method: 'POST',
-      body: { username, password },
-    }),
-    'login',
-  );
-  const tokenB = login.access_token;
-  await putToken(clientB.page, tokenB);
+  const tokenB = await loginFlutterUi(clientB.page, username, password, register.user.id);
+  const vueUser = assertOk(await api(vueClient.page, '/auth/me', {
+    token: await vueClient.page.evaluate(() => localStorage.getItem('access_token')),
+  }), 'Vue authenticated account');
+  if (vueUser.id !== register.user.id) throw new Error('Vue and Flutter account IDs differ');
   await connectSyncSocket(clientB.page, tokenB);
 
   await assertFlutterAccountUi(clientA.page, tokenA);
+
+  const pet = assertOk(
+    await api(clientA.page, '/pets', {
+      method: 'POST', token: tokenA,
+      body: {
+        name: '同步鸟', type: 'parrot', species: 'budgerigar',
+        birth_date: '2024-04-12', contract_date: '2024-06-01', gender: 'male',
+        personality_tags: ['聪明'], habit_tags: ['爱唱歌'],
+        avatar_url: '/defaults/bird-avatar-green.svg',
+      },
+    }),
+    'create real-account pet',
+  );
 
   const firstPush = assertOk(
     await api(clientA.page, '/sync/push', {
@@ -364,9 +1285,10 @@ try {
             action: 'update',
             data: {
               id: 'browser-weight-1',
-              pet_id: 'pet-browser',
+              pet_id: pet.id,
               weight: 43,
               unit: 'g',
+              date: now.toISOString(),
             },
             device_id: 'browser-a',
             updated_at: now.toISOString(),
@@ -405,6 +1327,12 @@ try {
   if (!firstChange || firstChange.data?.weight !== 43) {
     throw new Error(`Device B did not pull A change: ${JSON.stringify(pullB)}`);
   }
+  const firstRecord = assertOk(await api(clientB.page, `/pets/${pet.id}/weights/browser-weight-1`, {
+    token: tokenB,
+  }), 'device B REST readback of pushed weight');
+  if (firstRecord.weight !== 43 || firstRecord.pet_id !== pet.id) {
+    throw new Error('Accepted push did not persist its business record');
+  }
 
   const secondTime = new Date(now.getTime() + 60 * 1000);
   const secondPush = assertOk(
@@ -419,7 +1347,7 @@ try {
             action: 'update',
             data: {
               id: 'browser-weight-1',
-              pet_id: 'pet-browser',
+              pet_id: pet.id,
               weight: 44,
               unit: 'g',
             },
@@ -445,6 +1373,12 @@ try {
   if (!secondChange || secondChange.data?.weight !== 44) {
     throw new Error(`Device A did not pull B change: ${JSON.stringify(pullA)}`);
   }
+  const editedRecord = assertOk(await api(vueClient.page, `/pets/${pet.id}/weights/browser-weight-1`, {
+    token: await vueClient.page.evaluate(() => localStorage.getItem('access_token')),
+  }), 'Vue-origin REST readback of pushed update');
+  if (editedRecord.weight !== 44 || editedRecord.date !== firstRecord.date) {
+    throw new Error('Pushed partial update lost the existing record fields');
+  }
 
   const stalePush = assertOk(
     await api(clientA.page, '/sync/push', {
@@ -468,6 +1402,15 @@ try {
   if (stalePush.results?.[0]?.status !== 'rejected') {
     throw new Error(`Expected stale push rejected, got ${JSON.stringify(stalePush)}`);
   }
+  const deletedPush = assertOk(await api(clientB.page, '/sync/push', {
+    method: 'POST', token: tokenB,
+    body: { changes: [{ entity_type: 'weight', entity_id: 'browser-weight-1',
+      action: 'delete', data: null, device_id: 'browser-b',
+      updated_at: new Date(secondTime.getTime() + 500).toISOString() }] },
+  }), 'delete protocol weight');
+  if (deletedPush.results?.[0]?.status !== 'accepted') throw new Error('Pushed delete was not accepted');
+  const deletedReadback = await api(clientA.page, `/pets/${pet.id}/weights/browser-weight-1`, { token: tokenA });
+  if (deletedReadback.status !== 404) throw new Error('Pushed delete left a readable record');
 
   await api(clientA.page, '/sync/push', {
     method: 'POST',
@@ -488,7 +1431,7 @@ try {
           action: 'update',
           data: {
             id: 'browser-photo-1',
-            pet_id: 'pet-browser',
+            pet_id: pet.id,
             name: '浏览器照片',
             url: 'https://example.com/browser-photo.jpg',
             type: 'image',
@@ -510,21 +1453,8 @@ try {
     throw new Error(`Payload pull missing settings/photo: ${JSON.stringify(payloadPull)}`);
   }
 
-  const pet = assertOk(
-    await api(clientA.page, '/pets', {
-      method: 'POST',
-      token: tokenA,
-      body: {
-        name: '同步鸟',
-        type: 'parrot',
-        species: 'budgerigar',
-        birth_date: '2024-04-12',
-        avatar_url: '/defaults/bird-avatar-green.svg',
-      },
-    }),
-    'create real-account pet',
-  );
-  for (const [weight, date] of [[42, '2026-05-13'], [42.5, '2026-06-13'], [43, '2026-07-13']]) {
+  const monthStart = `${reportYear}-${String(new Date().getMonth() + 1).padStart(2, '0')}-01`;
+  for (const [weight, date] of [[42, `${monthStart}T08:00:00`], [42.5, `${monthStart}T08:01:00`], [43, `${monthStart}T08:02:00`]]) {
     assertOk(
       await api(clientA.page, `/pets/${pet.id}/weights`, {
         method: 'POST', token: tokenA, body: { weight, unit: 'g', date },
@@ -532,7 +1462,7 @@ try {
       'create report weight',
     );
   }
-  for (const [amount, category, date] of [[98, 'food', '2026-06-13'], [128, 'medical', '2026-07-13']]) {
+  for (const [amount, category, date] of [[98, 'food', monthStart], [128, 'medical', monthStart]]) {
     assertOk(
       await api(clientA.page, `/pets/${pet.id}/expenses`, {
         method: 'POST', token: tokenA, body: { amount, category, date },
@@ -543,7 +1473,7 @@ try {
   assertOk(
     await api(clientA.page, `/pets/${pet.id}/events`, {
       method: 'POST', token: tokenA,
-      body: { record_type: 'checkin', description: '网课真实验收', date: '2026-07-13T08:00:00Z' },
+      body: { record_type: 'checkin', description: '网课真实验收', date: `${monthStart}T08:00:00Z` },
     }),
     'create report event',
   );
@@ -602,6 +1532,29 @@ try {
     'create lesson event',
   );
 
+  let browserPlaybackVerified = false;
+  if (vueClient) {
+    await vueClient.page.goto(`${vueUrl}/online-lessons`, { waitUntil: 'networkidle' });
+    await vueClient.page.locator('.audio-card').filter({ hasText: media.name }).click();
+    await vueClient.page.getByLabel('循环次数', { exact: true }).fill('1');
+    await vueClient.page.waitForFunction(() => {
+      const audio = document.querySelector('audio');
+      return audio instanceof HTMLAudioElement && audio.readyState >= HTMLMediaElement.HAVE_METADATA;
+    }, { timeout: 30000 });
+    const audioSource = await vueClient.page.locator('audio').getAttribute('src');
+    if (!audioSource || !audioSource.includes('/uploads/')) {
+      throw new Error(`Audio source was not resolved to backend media: ${audioSource}`);
+    }
+    const response = await waitForActionResponse(vueClient.page, response =>
+      response.request().method() === 'POST' && response.url().endsWith(`/pets/${pet.id}/events`),
+    () => vueClient.page.getByRole('button', { name: '开始播放', exact: true }).click());
+    const event = await response.json();
+    const metadata = typeof event.metadata === 'string' ? JSON.parse(event.metadata) : event.metadata;
+    if (!response.ok() || metadata?.completed !== true || metadata?.loop_count !== 1) {
+      throw new Error(`Audio playback did not persist completion: ${JSON.stringify(event)}`);
+    }
+    browserPlaybackVerified = true;
+  }
   const eventsOnB = assertOk(
     await api(clientB.page, `/pets/${pet.id}/events`, { token: tokenB }),
     'client B reads lesson events',
@@ -641,31 +1594,90 @@ try {
     throw new Error(`Admin storage missing account: ${JSON.stringify(adminStorage)}`);
   }
   const reportUiVerified = await assertVueReports(vueClient, pet.name);
+  const auditDir = process.env.HAYPET_UI_AUDIT_DIR || join('output', 'playwright', username);
+  const formJourney = await assertRecordForms(vueClient, clientB.page, tokenB, pet, auditDir);
+  await writeFile(join(auditDir, 'form-journey.json'), JSON.stringify({
+    recordedAt: new Date().toISOString(), backendOrigin: new URL(apiBase).origin,
+    accountClass: 'ephemeral-real', userId: register.user.id, ...formJourney,
+  }, null, 2));
+  const profileMediaJourney = await assertProfileMediaJourney(browser, vueClient, {
+    id: register.user.id, username, email: register.user.email, password,
+  }, pet, auditDir);
+  await writeFile(join(auditDir, 'profile-media-journey.json'), JSON.stringify({
+    recordedAt: new Date().toISOString(), backendOrigin: new URL(apiBase).origin,
+    accountClass: 'ephemeral-real', ...profileMediaJourney,
+  }, null, 2));
+  const flutterTabAudit = await (await import('./audit-web-pages.mjs')).auditFlutterTabs(
+    clientB.page, auditDir, enableFlutterSemantics, '46.1 g',
+  );
+  const pageAudit = vueClient
+    ? await (await import('./audit-web-pages.mjs')).auditWebPages(
+        vueClient, vueUrl, auditDir, register.user,
+      )
+    : null;
+  const memberPasswordJourney = await assertMemberPasswordJourney(browser, {
+    id: register.user.id, username, email: register.user.email, password,
+  }, pet.name, auditDir, { vue: vueClient, flutter: clientB });
+  await writeFile(join(auditDir, 'member-password-journey.json'), JSON.stringify({
+    recordedAt: new Date().toISOString(), backendOrigin: new URL(apiBase).origin,
+    accountClass: 'ephemeral-real', ...memberPasswordJourney,
+  }, null, 2));
 
-  console.log(
-    JSON.stringify(
-      {
+  const summary = {
         ok: true,
+        recordedAt: new Date().toISOString(),
+        backendOrigin: new URL(apiBase).origin,
+        accountClass: 'ephemeral-real',
+        userId: register.user.id,
+        flutterLoginUiVerified: true,
+        formJourney,
+        profileMediaJourney,
+        memberPasswordJourney,
         username,
         firstCursor: pullB.cursor,
         secondCursor: pullA.cursor,
         websocketEvents: websocketEventCount,
         payloadTypes: types,
+        recordProjectionProtocol: {
+          entityType: 'weight', petId: pet.id, createReadback: firstRecord.weight,
+          updateReadback: editedRecord.weight, deleteStatus: deletedReadback.status,
+          scope: 'authenticated push/pull plus REST readback, not native offline UI',
+        },
         onlineLessonEvents: eventsOnB.length,
         mediaBytes: petStorage.media_bytes,
         accountBytes: accountStorage.total_bytes,
         vueUiVerified: Boolean(vueClient),
         reportUiVerified,
+        browserPlaybackVerified,
+        pageAudit,
+        flutterTabAudit,
         aiStreamMode: aiMeta?.mode,
-      },
-      null,
-      2,
-    ),
-  );
+        notCovered: ['native devices', 'external AI', 'all CRUD/relogin/permission/animation states'],
+      };
+  await writeFile(join(auditDir, 'journey-summary.json'), JSON.stringify(summary, null, 2));
+  console.log(JSON.stringify(summary, null, 2));
 
   await clientA.context.close();
   await clientB.context.close();
   await vueClient?.context.close();
+} catch (error) {
+  await mkdir(runArtifactDir, { recursive: true });
+  const pages = browser.contexts().flatMap(context => context.pages());
+  const snapshots = [];
+  for (const [index, page] of pages.entries()) {
+    const snapshot = await page.evaluate(() => ({
+      url: location.origin + location.pathname,
+      text: document.body.innerText.slice(0, 10000),
+      labels: [...document.querySelectorAll('flt-semantics')].map(node =>
+        ({ role: node.getAttribute('role'), label: node.getAttribute('aria-label'), text: node.textContent?.slice(0, 200) })),
+    })).catch(() => ({ unavailable: true }));
+    snapshots.push(snapshot);
+    await page.screenshot({ path: join(runArtifactDir, `failure-${index}.png`) }).catch(() => {});
+  }
+  await writeFile(join(runArtifactDir, 'failure.json'), JSON.stringify({
+    recordedAt: new Date().toISOString(), message: error.message, snapshots,
+  }, null, 2));
+  throw error;
 } finally {
   await browser.close();
 }

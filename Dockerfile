@@ -1,5 +1,5 @@
 # Hay!Pet 2.0 Dockerfile
-# 多阶段构建：frontend (Node + Vite) + Python (FastAPI + Alembic)
+# Multi-stage build: Vue/Vite assets plus the FastAPI runtime.
 
 # ===== Stage 1: 前端构建 =====
 FROM node:20-alpine AS frontend-builder
@@ -43,8 +43,6 @@ COPY server/requirements.txt /app/requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 
 # 后端代码
-COPY server/alembic.ini /app/alembic.ini
-COPY server/alembic /app/alembic
 COPY server/src /app/src
 COPY server/server.py /app/server.py
 
@@ -71,4 +69,4 @@ EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=3 \
     CMD curl -fsSL http://localhost:8080/healthz || exit 1
 
-CMD ["sh", "-c", "alembic upgrade head && uvicorn server:app --host 0.0.0.0 --port 8080"]
+CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8080"]
