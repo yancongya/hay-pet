@@ -232,11 +232,8 @@ void main() {
       void verifyField(
           String field, dynamic actual, dynamic value, String label) {
         if (field == 'created_at' || field == 'updated_at') {
-          // Record rows still persist seconds. This checks UTC alignment at that
-          // precision; subsecond conflict parity remains a separate migration.
-          expect(
-              DateTime.parse(actual as String).millisecondsSinceEpoch ~/ 1000,
-              DateTime.parse(value as String).millisecondsSinceEpoch ~/ 1000,
+          expect(DateTime.parse(actual as String).microsecondsSinceEpoch,
+              DateTime.parse(value as String).microsecondsSinceEpoch,
               reason: '${expected.entityType} $label $field');
         } else {
           expect(actual, value, reason: '${expected.entityType} $label $field');
@@ -517,6 +514,7 @@ void main() {
       'nullAndEmptyClears': true,
       'uploadedBytes': uploaded['size_bytes'],
       'secondDriftRoundtrip': true,
+      'timestampPrecision': 'microseconds',
       'fileBackedAccountDatabases': true,
       'outboxReopenedBeforePush': true,
       'staleQueueRetained': true,
@@ -528,7 +526,6 @@ void main() {
         'native device runtime',
         'session ownership',
         'offline reconnect UI',
-        'subsecond Drift timestamps',
       ],
     };
     final evidenceDir =

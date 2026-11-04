@@ -109,8 +109,9 @@ Do not build a separate mock timeline inside a screen. If a screen needs visual 
   envelope. Legacy null values resolve to creation time on read without changing
   persisted rows. This does not repair historical missing projections.
 - Account partitioning has a separate implementation and test scope below.
-  Historical log-only record repair and subsecond Drift timestamp preservation
-  remain release gates. Do not infer them from this test.
+  Historical log-only record recovery remains a separate gate. Native subsecond
+  preservation is defined by the v10 migration contract below; it does not
+  recover precision already lost by older clients.
 
 Native record repository hardening (automated and controlled-transport
 real-account wrapper checks passed on 2026-11-04; native UI remains unverified):
@@ -183,10 +184,39 @@ in `docs/PLAN.md` and the dated verification report.
   Mismatched IDs/owners and stale REST timestamps reject; pet pull snapshots
   contain the committed full row, not just a partial submitted patch.
 - Settings and the Web queue use SharedPreferences; the native queue uses
-  account-scoped Drift v9 as described below. External backup
+  account-scoped Drift (outbox introduced in v9) as described below. External backup
   preferences/credentials and some runtime preferences are still global;
-  this is not complete application-wide account isolation. Legacy recovery,
-  millisecond migration and native-device acceptance remain separate work.
+  this is not complete application-wide account isolation. Legacy recovery
+  and native-device acceptance remain separate work.
+
+### Native Timestamp Precision (Schema v10)
+
+- All twelve business `created_at`, `updated_at` and nullable tag `deleted_at`
+  columns use the shared Drift `TypeConverter<DateTime, int>` to store signed
+  Unix microseconds. SQL ordering remains numeric; generated row/companion
+  values remain `DateTime`. Decoding stays local-time, matching previous Drift
+  behavior used by photo month grouping. Wire timestamps remain UTC ISO-8601.
+- Business `date`, `taken_at`, birth/check-in/reminder strings and outbox JSON
+  are not re-encoded. The queue and business rows now preserve the same
+  microsecond instant through file close/reopen and sync-builder round trips.
+- Pet refresh's child-change fingerprints use Drift's ISO timestamp serializer,
+  not its default millisecond JSON encoding. A one-microsecond child version
+  change during an in-flight empty/404 pet read prevents removal of that parent.
+- v2-v9 upgrades run DDL, seconds-to-microseconds conversion and `user_version`
+  in one transaction. After acquiring NativeDatabase's immediate transaction,
+  recheck the stored version to avoid repeating a completed concurrent upgrade.
+  Newly created tables already contain current columns and are not altered twice.
+- Legacy cells must be integer seconds within Dart's supported DateTime range;
+  malformed/fractional/out-of-range cells abort the upgrade without coercion,
+  partial conversion or deleting the database. Nullable tombstones remain null.
+  Previously truncated subseconds cannot be reconstructed and are not guessed.
+- Supported historical fixtures are frozen independently of today's generated
+  schema. Tests cover v2-v9, same-millisecond ordering, local/UTC instants,
+  negative epochs, nulls, failure/commit/reopen and abrupt writer-isolate exit.
+  These are native SQLite automation, not OS power-loss or physical-device proof.
+- Roll back an application upgrade only with a pre-upgrade database backup;
+  do not open v10 data with an old seconds-decoding binary. No automatic
+  downgrade or historical business-record resurrection is implemented.
 
 ### Native Durable Outbox
 

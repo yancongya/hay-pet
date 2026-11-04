@@ -13,9 +13,9 @@ import 'package:haypet_mobile/repositories/drift_weight_repository.dart';
 import 'package:haypet_mobile/services/sync_change_builder.dart';
 import 'package:haypet_mobile/services/sync_pull_applier_io.dart';
 
-const _createdAt = '2026-11-01T01:02:03.000Z';
-const _updatedAt = '2026-11-02T04:05:06.000Z';
-const _nextUpdatedAt = '2026-11-03T07:08:09.000Z';
+const _createdAt = '2026-11-01T01:02:03.123456Z';
+const _updatedAt = '2026-11-02T04:05:06.123456Z';
+const _nextUpdatedAt = '2026-11-02T04:05:06.123457Z';
 const _petId = 'pet-native-sync';
 const _media = ['/uploads/record-image.png', '/uploads/record-video.mp4'];
 const _lessonMetadata = <String, dynamic>{

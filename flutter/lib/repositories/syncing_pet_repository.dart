@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:drift/drift.dart' show ValueSerializer;
 import 'package:http/http.dart' as http;
 
 import '../database/app_database.dart';
@@ -63,6 +64,8 @@ class SyncingPetRepository implements PetRepository {
   Future<Map<String, String>> _childSnapshots() async {
     final database = _database;
     if (database == null) return const {};
+    const serializer =
+        ValueSerializer.defaults(serializeDateTimeValuesAsString: true);
     final children = <String, List<String>>{};
     void add(String petId, String type, Map<String, dynamic> row) {
       (children[petId] ??= []).add(jsonEncode([type, row]));
@@ -70,16 +73,16 @@ class SyncingPetRepository implements PetRepository {
 
     // A child's queue entry can also be acknowledged while the pet read waits.
     for (final row in await database.select(database.weightRows).get()) {
-      add(row.petId, 'weight', row.toJson());
+      add(row.petId, 'weight', row.toJson(serializer: serializer));
     }
     for (final row in await database.select(database.expenseRows).get()) {
-      add(row.petId, 'expense', row.toJson());
+      add(row.petId, 'expense', row.toJson(serializer: serializer));
     }
     for (final row in await database.select(database.eventRows).get()) {
-      add(row.petId, 'event', row.toJson());
+      add(row.petId, 'event', row.toJson(serializer: serializer));
     }
     for (final row in await database.select(database.photoRows).get()) {
-      add(row.petId, 'photo', row.toJson());
+      add(row.petId, 'photo', row.toJson(serializer: serializer));
     }
     return {
       for (final entry in children.entries)

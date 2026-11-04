@@ -482,6 +482,65 @@ void main() {
       });
     }
 
+    for (final type in ['weight', 'expense', 'event', 'photo']) {
+      for (final mode in ['list', 'get']) {
+        test(
+            'pet $mode retains $type changed by one microsecond during remote read',
+            () async {
+          await h.seed();
+          final first = DateTime.utc(2026, 11, 5, 12, 0, 0, 123, 456);
+          final next = first.add(const Duration(microseconds: 1));
+          final db = h.db;
+          switch (type) {
+            case 'weight':
+              await db.into(db.weightRows).insert(WeightRowsCompanion.insert(
+                  id: 'child',
+                  petId: h.id,
+                  weight: 42,
+                  date: '2026-11-05',
+                  createdAt: first,
+                  updatedAt: first));
+            case 'expense':
+              await db.into(db.expenseRows).insert(ExpenseRowsCompanion.insert(
+                  id: 'child',
+                  petId: h.id,
+                  amount: 42,
+                  category: 'food',
+                  date: '2026-11-05',
+                  createdAt: first,
+                  updatedAt: first));
+            case 'event':
+              await db.into(db.eventRows).insert(EventRowsCompanion.insert(
+                  id: 'child',
+                  petId: h.id,
+                  recordType: 'normal',
+                  description: 'Event',
+                  date: '2026-11-05',
+                  createdAt: first,
+                  updatedAt: first));
+            case 'photo':
+              await db.into(db.photoRows).insert(PhotoRowsCompanion.insert(
+                  id: 'child',
+                  petId: h.id,
+                  name: 'Photo',
+                  url: '/photo.png',
+                  createdAt: first));
+          }
+          final read = h.holdReads();
+          final reading = mode == 'list' ? h.list() : h.pet.getPet(h.id);
+          await read.started.future;
+          final column = type == 'photo' ? 'created_at' : 'updated_at';
+          await db.customStatement(
+              'UPDATE ${type}_rows SET $column = ? WHERE id = ?',
+              [next.microsecondsSinceEpoch, 'child']);
+          read.response.complete(
+              mode == 'list' ? h.listResponse([]) : http.Response('{}', 404));
+          await reading;
+          expect((await h.petLocal.getPet(h.id))?.id, h.id);
+        });
+      }
+    }
+
     test('child created and acknowledged during omitted pet list survives',
         () async {
       await h.seed();

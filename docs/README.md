@@ -18,6 +18,8 @@
 - [Research index](../.planning/research/README.md): still-relevant strategies and their evidence boundaries
 - [Creation recovery acceptance](verification/2026-11-05-creation-recovery.md):
   current native creation/receipt batch and real-account evidence
+- [Timestamp migration acceptance](verification/2026-11-05-timestamp-migration.md):
+  native v10 precision, old-file recovery boundaries and historical log-only audit
 - [Earlier regression evidence](verification/2026-11-03-regression.md): actions,
   field matrix, reproduced issues and explicit unverified states
 

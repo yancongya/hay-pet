@@ -33,13 +33,15 @@ git diff --check
 The authenticated mode also runs
 `flutter/test/record_sync_real_account_smoke_test.dart` against its owned backend.
 It verifies the actual Dart outbox, record projection, REST readback and a second
-in-memory Drift database with one authenticated user ID. Evidence is saved as
-`native-record-sync.json` under `HAYPET_UI_AUDIT_DIR`; native device execution,
-offline UI/account switching and subsecond database precision are not implied.
+file-backed Drift database with one authenticated user ID. Business timestamp
+comparisons retain microseconds. Evidence is saved as
+`native-record-sync.json` under `HAYPET_UI_AUDIT_DIR`; native device execution
+and offline UI/account switching are not implied.
 Outside that runner, the test skips unless `HAYPET_NATIVE_RECORD_API_BASE` points
 to an explicitly isolated backend. Do not point it at a personal/production DB.
 
-The canonical runner includes account-scoped database/queue/settings tests,
+The canonical runner includes v2-v9 timestamp migration/crash tests,
+account-scoped database/queue/settings tests,
 pending-safe pet/tag/photo refresh, guarded pull cursors, push receipt validation
 and pet/tag create-edit-delete backend contracts. These controlled regressions
 remain separate from its optional same-account browser journey.

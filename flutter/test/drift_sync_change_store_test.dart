@@ -12,6 +12,8 @@ import 'package:haypet_mobile/services/drift_sync_change_store.dart';
 import 'package:haypet_mobile/services/sync_change_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/legacy_database_fixture.dart';
+
 const _backend = 'https://outbox.test/api/v1';
 const _globalQueueKey = 'sync.pending_changes.v1';
 const _globalCountKey = 'sync.pending_count';
@@ -45,7 +47,7 @@ void main() {
       final SyncChangeStore store =
           DriftSyncChangeStore(database, scope: scope);
 
-      expect(database.schemaVersion, 9);
+      expect(database.schemaVersion, 10);
       expect(await store.listPending(), isEmpty);
       expect(await store.countPending(), 0);
       await _expectMarker(database, scope);
@@ -99,39 +101,19 @@ void main() {
     test('v8 file upgrade adds outbox tables without changing business rows',
         () async {
       final scope = _scope('a');
-      final database = files.open(scope);
-      final timestamp = DateTime.utc(2026, 11, 4, 12);
-      await database.into(database.petRows).insert(PetRowsCompanion.insert(
-            id: 'v8-pet',
-            name: 'Before upgrade',
-            notes: const Value('Keep this business row'),
-            personalityTagsJson: const Value('["curious","quiet"]'),
-            neutered: const Value(false),
-            allergies: const Value('none'),
-            createdAt: timestamp,
-            updatedAt: timestamp,
-          ));
-      final before = await database.select(database.petRows).getSingle();
-      // Keep the actual v8 business schema; only v9 introduced these tables.
-      await database.customStatement('DROP TABLE sync_outbox_rows');
-      await database.customStatement('DROP TABLE sync_outbox_states');
-      await database.customStatement('PRAGMA user_version = 8');
-      expect(
-          (await database.customSelect('PRAGMA user_version').getSingle())
-              .read<int>('user_version'),
-          8);
-      await files.close(database);
+      createLegacyDatabase(files.file(scope), 8);
 
       final legacy = _change('v8-pending', action: 'create');
       final raw = _legacyJson([legacy]);
       SharedPreferences.setMockInitialValues(_legacyValues(scope, raw, 1));
       final upgraded = files.open(scope);
-      expect((await upgraded.select(upgraded.petRows).getSingle()).toJson(),
-          before.toJson());
+      final before = await upgraded.select(upgraded.petRows).getSingle();
+      expect(before.createdAt.microsecondsSinceEpoch, -1000000);
+      expect(before.name, 'Before upgrade');
       expect(
           (await upgraded.customSelect('PRAGMA user_version').getSingle())
               .read<int>('user_version'),
-          9);
+          10);
       await _expectUnmigrated(upgraded);
       await _expectPending(
           DriftSyncChangeStore(upgraded, scope: scope), [legacy]);

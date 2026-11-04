@@ -127,18 +127,16 @@ class $PetRowsTable extends PetRows with TableInfo<$PetRowsTable, PetRow> {
   late final GeneratedColumn<String> medicalHistory = GeneratedColumn<String>(
       'medical_history', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
-  static const VerificationMeta _createdAtMeta =
-      const VerificationMeta('createdAt');
   @override
-  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
-      'created_at', aliasedName, false,
-      type: DriftSqlType.dateTime, requiredDuringInsert: true);
-  static const VerificationMeta _updatedAtMeta =
-      const VerificationMeta('updatedAt');
+  late final GeneratedColumnWithTypeConverter<DateTime, int> createdAt =
+      GeneratedColumn<int>('created_at', aliasedName, false,
+              type: DriftSqlType.int, requiredDuringInsert: true)
+          .withConverter<DateTime>($PetRowsTable.$convertercreatedAt);
   @override
-  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
-      'updated_at', aliasedName, false,
-      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  late final GeneratedColumnWithTypeConverter<DateTime, int> updatedAt =
+      GeneratedColumn<int>('updated_at', aliasedName, false,
+              type: DriftSqlType.int, requiredDuringInsert: true)
+          .withConverter<DateTime>($PetRowsTable.$converterupdatedAt);
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -264,18 +262,6 @@ class $PetRowsTable extends PetRows with TableInfo<$PetRowsTable, PetRow> {
           medicalHistory.isAcceptableOrUnknown(
               data['medical_history']!, _medicalHistoryMeta));
     }
-    if (data.containsKey('created_at')) {
-      context.handle(_createdAtMeta,
-          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
-    } else if (isInserting) {
-      context.missing(_createdAtMeta);
-    }
-    if (data.containsKey('updated_at')) {
-      context.handle(_updatedAtMeta,
-          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
-    } else if (isInserting) {
-      context.missing(_updatedAtMeta);
-    }
     return context;
   }
 
@@ -324,10 +310,12 @@ class $PetRowsTable extends PetRows with TableInfo<$PetRowsTable, PetRow> {
           .read(DriftSqlType.string, data['${effectivePrefix}allergies']),
       medicalHistory: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}medical_history']),
-      createdAt: attachedDatabase.typeMapping
-          .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
-      updatedAt: attachedDatabase.typeMapping
-          .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
+      createdAt: $PetRowsTable.$convertercreatedAt.fromSql(attachedDatabase
+          .typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}created_at'])!),
+      updatedAt: $PetRowsTable.$converterupdatedAt.fromSql(attachedDatabase
+          .typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}updated_at'])!),
     );
   }
 
@@ -335,6 +323,11 @@ class $PetRowsTable extends PetRows with TableInfo<$PetRowsTable, PetRow> {
   $PetRowsTable createAlias(String alias) {
     return $PetRowsTable(attachedDatabase, alias);
   }
+
+  static TypeConverter<DateTime, int> $convertercreatedAt =
+      const MicrosecondDateTimeConverter();
+  static TypeConverter<DateTime, int> $converterupdatedAt =
+      const MicrosecondDateTimeConverter();
 }
 
 class PetRow extends DataClass implements Insertable<PetRow> {
@@ -429,8 +422,14 @@ class PetRow extends DataClass implements Insertable<PetRow> {
     if (!nullToAbsent || medicalHistory != null) {
       map['medical_history'] = Variable<String>(medicalHistory);
     }
-    map['created_at'] = Variable<DateTime>(createdAt);
-    map['updated_at'] = Variable<DateTime>(updatedAt);
+    {
+      map['created_at'] =
+          Variable<int>($PetRowsTable.$convertercreatedAt.toSql(createdAt));
+    }
+    {
+      map['updated_at'] =
+          Variable<int>($PetRowsTable.$converterupdatedAt.toSql(updatedAt));
+    }
     return map;
   }
 
@@ -796,8 +795,8 @@ class PetRowsCompanion extends UpdateCompanion<PetRow> {
     Expression<bool>? neutered,
     Expression<String>? allergies,
     Expression<String>? medicalHistory,
-    Expression<DateTime>? createdAt,
-    Expression<DateTime>? updatedAt,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -938,10 +937,12 @@ class PetRowsCompanion extends UpdateCompanion<PetRow> {
       map['medical_history'] = Variable<String>(medicalHistory.value);
     }
     if (createdAt.present) {
-      map['created_at'] = Variable<DateTime>(createdAt.value);
+      map['created_at'] = Variable<int>(
+          $PetRowsTable.$convertercreatedAt.toSql(createdAt.value));
     }
     if (updatedAt.present) {
-      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+      map['updated_at'] = Variable<int>(
+          $PetRowsTable.$converterupdatedAt.toSql(updatedAt.value));
     }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
@@ -1023,18 +1024,16 @@ class $WeightRowsTable extends WeightRows
   late final GeneratedColumn<String> imagesJson = GeneratedColumn<String>(
       'images_json', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
-  static const VerificationMeta _createdAtMeta =
-      const VerificationMeta('createdAt');
   @override
-  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
-      'created_at', aliasedName, false,
-      type: DriftSqlType.dateTime, requiredDuringInsert: true);
-  static const VerificationMeta _updatedAtMeta =
-      const VerificationMeta('updatedAt');
+  late final GeneratedColumnWithTypeConverter<DateTime, int> createdAt =
+      GeneratedColumn<int>('created_at', aliasedName, false,
+              type: DriftSqlType.int, requiredDuringInsert: true)
+          .withConverter<DateTime>($WeightRowsTable.$convertercreatedAt);
   @override
-  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
-      'updated_at', aliasedName, false,
-      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  late final GeneratedColumnWithTypeConverter<DateTime, int> updatedAt =
+      GeneratedColumn<int>('updated_at', aliasedName, false,
+              type: DriftSqlType.int, requiredDuringInsert: true)
+          .withConverter<DateTime>($WeightRowsTable.$converterupdatedAt);
   @override
   List<GeneratedColumn> get $columns =>
       [id, petId, weight, unit, date, notes, imagesJson, createdAt, updatedAt];
@@ -1085,18 +1084,6 @@ class $WeightRowsTable extends WeightRows
           imagesJson.isAcceptableOrUnknown(
               data['images_json']!, _imagesJsonMeta));
     }
-    if (data.containsKey('created_at')) {
-      context.handle(_createdAtMeta,
-          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
-    } else if (isInserting) {
-      context.missing(_createdAtMeta);
-    }
-    if (data.containsKey('updated_at')) {
-      context.handle(_updatedAtMeta,
-          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
-    } else if (isInserting) {
-      context.missing(_updatedAtMeta);
-    }
     return context;
   }
 
@@ -1120,10 +1107,12 @@ class $WeightRowsTable extends WeightRows
           .read(DriftSqlType.string, data['${effectivePrefix}notes']),
       imagesJson: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}images_json']),
-      createdAt: attachedDatabase.typeMapping
-          .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
-      updatedAt: attachedDatabase.typeMapping
-          .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
+      createdAt: $WeightRowsTable.$convertercreatedAt.fromSql(attachedDatabase
+          .typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}created_at'])!),
+      updatedAt: $WeightRowsTable.$converterupdatedAt.fromSql(attachedDatabase
+          .typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}updated_at'])!),
     );
   }
 
@@ -1131,6 +1120,11 @@ class $WeightRowsTable extends WeightRows
   $WeightRowsTable createAlias(String alias) {
     return $WeightRowsTable(attachedDatabase, alias);
   }
+
+  static TypeConverter<DateTime, int> $convertercreatedAt =
+      const MicrosecondDateTimeConverter();
+  static TypeConverter<DateTime, int> $converterupdatedAt =
+      const MicrosecondDateTimeConverter();
 }
 
 class WeightRow extends DataClass implements Insertable<WeightRow> {
@@ -1167,8 +1161,14 @@ class WeightRow extends DataClass implements Insertable<WeightRow> {
     if (!nullToAbsent || imagesJson != null) {
       map['images_json'] = Variable<String>(imagesJson);
     }
-    map['created_at'] = Variable<DateTime>(createdAt);
-    map['updated_at'] = Variable<DateTime>(updatedAt);
+    {
+      map['created_at'] =
+          Variable<int>($WeightRowsTable.$convertercreatedAt.toSql(createdAt));
+    }
+    {
+      map['updated_at'] =
+          Variable<int>($WeightRowsTable.$converterupdatedAt.toSql(updatedAt));
+    }
     return map;
   }
 
@@ -1338,8 +1338,8 @@ class WeightRowsCompanion extends UpdateCompanion<WeightRow> {
     Expression<String>? date,
     Expression<String>? notes,
     Expression<String>? imagesJson,
-    Expression<DateTime>? createdAt,
-    Expression<DateTime>? updatedAt,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1406,10 +1406,12 @@ class WeightRowsCompanion extends UpdateCompanion<WeightRow> {
       map['images_json'] = Variable<String>(imagesJson.value);
     }
     if (createdAt.present) {
-      map['created_at'] = Variable<DateTime>(createdAt.value);
+      map['created_at'] = Variable<int>(
+          $WeightRowsTable.$convertercreatedAt.toSql(createdAt.value));
     }
     if (updatedAt.present) {
-      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+      map['updated_at'] = Variable<int>(
+          $WeightRowsTable.$converterupdatedAt.toSql(updatedAt.value));
     }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
@@ -1478,18 +1480,16 @@ class $ExpenseRowsTable extends ExpenseRows
   late final GeneratedColumn<String> imagesJson = GeneratedColumn<String>(
       'images_json', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
-  static const VerificationMeta _createdAtMeta =
-      const VerificationMeta('createdAt');
   @override
-  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
-      'created_at', aliasedName, false,
-      type: DriftSqlType.dateTime, requiredDuringInsert: true);
-  static const VerificationMeta _updatedAtMeta =
-      const VerificationMeta('updatedAt');
+  late final GeneratedColumnWithTypeConverter<DateTime, int> createdAt =
+      GeneratedColumn<int>('created_at', aliasedName, false,
+              type: DriftSqlType.int, requiredDuringInsert: true)
+          .withConverter<DateTime>($ExpenseRowsTable.$convertercreatedAt);
   @override
-  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
-      'updated_at', aliasedName, false,
-      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  late final GeneratedColumnWithTypeConverter<DateTime, int> updatedAt =
+      GeneratedColumn<int>('updated_at', aliasedName, false,
+              type: DriftSqlType.int, requiredDuringInsert: true)
+          .withConverter<DateTime>($ExpenseRowsTable.$converterupdatedAt);
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -1551,18 +1551,6 @@ class $ExpenseRowsTable extends ExpenseRows
           imagesJson.isAcceptableOrUnknown(
               data['images_json']!, _imagesJsonMeta));
     }
-    if (data.containsKey('created_at')) {
-      context.handle(_createdAtMeta,
-          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
-    } else if (isInserting) {
-      context.missing(_createdAtMeta);
-    }
-    if (data.containsKey('updated_at')) {
-      context.handle(_updatedAtMeta,
-          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
-    } else if (isInserting) {
-      context.missing(_updatedAtMeta);
-    }
     return context;
   }
 
@@ -1586,10 +1574,12 @@ class $ExpenseRowsTable extends ExpenseRows
           .read(DriftSqlType.string, data['${effectivePrefix}notes']),
       imagesJson: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}images_json']),
-      createdAt: attachedDatabase.typeMapping
-          .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
-      updatedAt: attachedDatabase.typeMapping
-          .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
+      createdAt: $ExpenseRowsTable.$convertercreatedAt.fromSql(attachedDatabase
+          .typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}created_at'])!),
+      updatedAt: $ExpenseRowsTable.$converterupdatedAt.fromSql(attachedDatabase
+          .typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}updated_at'])!),
     );
   }
 
@@ -1597,6 +1587,11 @@ class $ExpenseRowsTable extends ExpenseRows
   $ExpenseRowsTable createAlias(String alias) {
     return $ExpenseRowsTable(attachedDatabase, alias);
   }
+
+  static TypeConverter<DateTime, int> $convertercreatedAt =
+      const MicrosecondDateTimeConverter();
+  static TypeConverter<DateTime, int> $converterupdatedAt =
+      const MicrosecondDateTimeConverter();
 }
 
 class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
@@ -1633,8 +1628,14 @@ class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
     if (!nullToAbsent || imagesJson != null) {
       map['images_json'] = Variable<String>(imagesJson);
     }
-    map['created_at'] = Variable<DateTime>(createdAt);
-    map['updated_at'] = Variable<DateTime>(updatedAt);
+    {
+      map['created_at'] =
+          Variable<int>($ExpenseRowsTable.$convertercreatedAt.toSql(createdAt));
+    }
+    {
+      map['updated_at'] =
+          Variable<int>($ExpenseRowsTable.$converterupdatedAt.toSql(updatedAt));
+    }
     return map;
   }
 
@@ -1805,8 +1806,8 @@ class ExpenseRowsCompanion extends UpdateCompanion<ExpenseRow> {
     Expression<String>? date,
     Expression<String>? notes,
     Expression<String>? imagesJson,
-    Expression<DateTime>? createdAt,
-    Expression<DateTime>? updatedAt,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1873,10 +1874,12 @@ class ExpenseRowsCompanion extends UpdateCompanion<ExpenseRow> {
       map['images_json'] = Variable<String>(imagesJson.value);
     }
     if (createdAt.present) {
-      map['created_at'] = Variable<DateTime>(createdAt.value);
+      map['created_at'] = Variable<int>(
+          $ExpenseRowsTable.$convertercreatedAt.toSql(createdAt.value));
     }
     if (updatedAt.present) {
-      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+      map['updated_at'] = Variable<int>(
+          $ExpenseRowsTable.$converterupdatedAt.toSql(updatedAt.value));
     }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
@@ -2035,18 +2038,16 @@ class $EventRowsTable extends EventRows
   late final GeneratedColumn<String> nextDueDate = GeneratedColumn<String>(
       'next_due_date', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
-  static const VerificationMeta _createdAtMeta =
-      const VerificationMeta('createdAt');
   @override
-  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
-      'created_at', aliasedName, false,
-      type: DriftSqlType.dateTime, requiredDuringInsert: true);
-  static const VerificationMeta _updatedAtMeta =
-      const VerificationMeta('updatedAt');
+  late final GeneratedColumnWithTypeConverter<DateTime, int> createdAt =
+      GeneratedColumn<int>('created_at', aliasedName, false,
+              type: DriftSqlType.int, requiredDuringInsert: true)
+          .withConverter<DateTime>($EventRowsTable.$convertercreatedAt);
   @override
-  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
-      'updated_at', aliasedName, false,
-      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  late final GeneratedColumnWithTypeConverter<DateTime, int> updatedAt =
+      GeneratedColumn<int>('updated_at', aliasedName, false,
+              type: DriftSqlType.int, requiredDuringInsert: true)
+          .withConverter<DateTime>($EventRowsTable.$converterupdatedAt);
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -2201,18 +2202,6 @@ class $EventRowsTable extends EventRows
           nextDueDate.isAcceptableOrUnknown(
               data['next_due_date']!, _nextDueDateMeta));
     }
-    if (data.containsKey('created_at')) {
-      context.handle(_createdAtMeta,
-          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
-    } else if (isInserting) {
-      context.missing(_createdAtMeta);
-    }
-    if (data.containsKey('updated_at')) {
-      context.handle(_updatedAtMeta,
-          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
-    } else if (isInserting) {
-      context.missing(_updatedAtMeta);
-    }
     return context;
   }
 
@@ -2262,10 +2251,12 @@ class $EventRowsTable extends EventRows
           .read(DriftSqlType.string, data['${effectivePrefix}checkin_date']),
       nextDueDate: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}next_due_date']),
-      createdAt: attachedDatabase.typeMapping
-          .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
-      updatedAt: attachedDatabase.typeMapping
-          .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
+      createdAt: $EventRowsTable.$convertercreatedAt.fromSql(attachedDatabase
+          .typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}created_at'])!),
+      updatedAt: $EventRowsTable.$converterupdatedAt.fromSql(attachedDatabase
+          .typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}updated_at'])!),
     );
   }
 
@@ -2273,6 +2264,11 @@ class $EventRowsTable extends EventRows
   $EventRowsTable createAlias(String alias) {
     return $EventRowsTable(attachedDatabase, alias);
   }
+
+  static TypeConverter<DateTime, int> $convertercreatedAt =
+      const MicrosecondDateTimeConverter();
+  static TypeConverter<DateTime, int> $converterupdatedAt =
+      const MicrosecondDateTimeConverter();
 }
 
 class EventRow extends DataClass implements Insertable<EventRow> {
@@ -2362,8 +2358,14 @@ class EventRow extends DataClass implements Insertable<EventRow> {
     if (!nullToAbsent || nextDueDate != null) {
       map['next_due_date'] = Variable<String>(nextDueDate);
     }
-    map['created_at'] = Variable<DateTime>(createdAt);
-    map['updated_at'] = Variable<DateTime>(updatedAt);
+    {
+      map['created_at'] =
+          Variable<int>($EventRowsTable.$convertercreatedAt.toSql(createdAt));
+    }
+    {
+      map['updated_at'] =
+          Variable<int>($EventRowsTable.$converterupdatedAt.toSql(updatedAt));
+    }
     return map;
   }
 
@@ -2753,8 +2755,8 @@ class EventRowsCompanion extends UpdateCompanion<EventRow> {
     Expression<String>? parentTaskId,
     Expression<String>? checkinDate,
     Expression<String>? nextDueDate,
-    Expression<DateTime>? createdAt,
-    Expression<DateTime>? updatedAt,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -2899,10 +2901,12 @@ class EventRowsCompanion extends UpdateCompanion<EventRow> {
       map['next_due_date'] = Variable<String>(nextDueDate.value);
     }
     if (createdAt.present) {
-      map['created_at'] = Variable<DateTime>(createdAt.value);
+      map['created_at'] = Variable<int>(
+          $EventRowsTable.$convertercreatedAt.toSql(createdAt.value));
     }
     if (updatedAt.present) {
-      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+      map['updated_at'] = Variable<int>(
+          $EventRowsTable.$converterupdatedAt.toSql(updatedAt.value));
     }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
@@ -3051,12 +3055,11 @@ class $PhotoRowsTable extends PhotoRows
   late final GeneratedColumn<String> takenAt = GeneratedColumn<String>(
       'taken_at', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
-  static const VerificationMeta _createdAtMeta =
-      const VerificationMeta('createdAt');
   @override
-  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
-      'created_at', aliasedName, false,
-      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  late final GeneratedColumnWithTypeConverter<DateTime, int> createdAt =
+      GeneratedColumn<int>('created_at', aliasedName, false,
+              type: DriftSqlType.int, requiredDuringInsert: true)
+          .withConverter<DateTime>($PhotoRowsTable.$convertercreatedAt);
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -3173,12 +3176,6 @@ class $PhotoRowsTable extends PhotoRows
       context.handle(_takenAtMeta,
           takenAt.isAcceptableOrUnknown(data['taken_at']!, _takenAtMeta));
     }
-    if (data.containsKey('created_at')) {
-      context.handle(_createdAtMeta,
-          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
-    } else if (isInserting) {
-      context.missing(_createdAtMeta);
-    }
     return context;
   }
 
@@ -3222,8 +3219,9 @@ class $PhotoRowsTable extends PhotoRows
           .read(DriftSqlType.bool, data['${effectivePrefix}is_favorite'])!,
       takenAt: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}taken_at']),
-      createdAt: attachedDatabase.typeMapping
-          .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+      createdAt: $PhotoRowsTable.$convertercreatedAt.fromSql(attachedDatabase
+          .typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}created_at'])!),
     );
   }
 
@@ -3231,6 +3229,9 @@ class $PhotoRowsTable extends PhotoRows
   $PhotoRowsTable createAlias(String alias) {
     return $PhotoRowsTable(attachedDatabase, alias);
   }
+
+  static TypeConverter<DateTime, int> $convertercreatedAt =
+      const MicrosecondDateTimeConverter();
 }
 
 class PhotoRow extends DataClass implements Insertable<PhotoRow> {
@@ -3311,7 +3312,10 @@ class PhotoRow extends DataClass implements Insertable<PhotoRow> {
     if (!nullToAbsent || takenAt != null) {
       map['taken_at'] = Variable<String>(takenAt);
     }
-    map['created_at'] = Variable<DateTime>(createdAt);
+    {
+      map['created_at'] =
+          Variable<int>($PhotoRowsTable.$convertercreatedAt.toSql(createdAt));
+    }
     return map;
   }
 
@@ -3632,7 +3636,7 @@ class PhotoRowsCompanion extends UpdateCompanion<PhotoRow> {
     Expression<String>? metadataJson,
     Expression<bool>? isFavorite,
     Expression<String>? takenAt,
-    Expression<DateTime>? createdAt,
+    Expression<int>? createdAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -3756,7 +3760,8 @@ class PhotoRowsCompanion extends UpdateCompanion<PhotoRow> {
       map['taken_at'] = Variable<String>(takenAt.value);
     }
     if (createdAt.present) {
-      map['created_at'] = Variable<DateTime>(createdAt.value);
+      map['created_at'] = Variable<int>(
+          $PhotoRowsTable.$convertercreatedAt.toSql(createdAt.value));
     }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
@@ -3858,24 +3863,21 @@ class $UserTagRowsTable extends UserTagRows
       type: DriftSqlType.int,
       requiredDuringInsert: false,
       defaultValue: const Constant(1));
-  static const VerificationMeta _createdAtMeta =
-      const VerificationMeta('createdAt');
   @override
-  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
-      'created_at', aliasedName, false,
-      type: DriftSqlType.dateTime, requiredDuringInsert: true);
-  static const VerificationMeta _updatedAtMeta =
-      const VerificationMeta('updatedAt');
+  late final GeneratedColumnWithTypeConverter<DateTime, int> createdAt =
+      GeneratedColumn<int>('created_at', aliasedName, false,
+              type: DriftSqlType.int, requiredDuringInsert: true)
+          .withConverter<DateTime>($UserTagRowsTable.$convertercreatedAt);
   @override
-  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
-      'updated_at', aliasedName, false,
-      type: DriftSqlType.dateTime, requiredDuringInsert: true);
-  static const VerificationMeta _deletedAtMeta =
-      const VerificationMeta('deletedAt');
+  late final GeneratedColumnWithTypeConverter<DateTime, int> updatedAt =
+      GeneratedColumn<int>('updated_at', aliasedName, false,
+              type: DriftSqlType.int, requiredDuringInsert: true)
+          .withConverter<DateTime>($UserTagRowsTable.$converterupdatedAt);
   @override
-  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
-      'deleted_at', aliasedName, true,
-      type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  late final GeneratedColumnWithTypeConverter<DateTime?, int> deletedAt =
+      GeneratedColumn<int>('deleted_at', aliasedName, true,
+              type: DriftSqlType.int, requiredDuringInsert: false)
+          .withConverter<DateTime?>($UserTagRowsTable.$converterdeletedAtn);
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -3953,22 +3955,6 @@ class $UserTagRowsTable extends UserTagRows
       context.handle(_versionMeta,
           version.isAcceptableOrUnknown(data['version']!, _versionMeta));
     }
-    if (data.containsKey('created_at')) {
-      context.handle(_createdAtMeta,
-          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
-    } else if (isInserting) {
-      context.missing(_createdAtMeta);
-    }
-    if (data.containsKey('updated_at')) {
-      context.handle(_updatedAtMeta,
-          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
-    } else if (isInserting) {
-      context.missing(_updatedAtMeta);
-    }
-    if (data.containsKey('deleted_at')) {
-      context.handle(_deletedAtMeta,
-          deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta));
-    }
     return context;
   }
 
@@ -3998,12 +3984,15 @@ class $UserTagRowsTable extends UserTagRows
           .read(DriftSqlType.bool, data['${effectivePrefix}enabled'])!,
       version: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}version'])!,
-      createdAt: attachedDatabase.typeMapping
-          .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
-      updatedAt: attachedDatabase.typeMapping
-          .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
-      deletedAt: attachedDatabase.typeMapping
-          .read(DriftSqlType.dateTime, data['${effectivePrefix}deleted_at']),
+      createdAt: $UserTagRowsTable.$convertercreatedAt.fromSql(attachedDatabase
+          .typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}created_at'])!),
+      updatedAt: $UserTagRowsTable.$converterupdatedAt.fromSql(attachedDatabase
+          .typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}updated_at'])!),
+      deletedAt: $UserTagRowsTable.$converterdeletedAtn.fromSql(attachedDatabase
+          .typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}deleted_at'])),
     );
   }
 
@@ -4011,6 +4000,15 @@ class $UserTagRowsTable extends UserTagRows
   $UserTagRowsTable createAlias(String alias) {
     return $UserTagRowsTable(attachedDatabase, alias);
   }
+
+  static TypeConverter<DateTime, int> $convertercreatedAt =
+      const MicrosecondDateTimeConverter();
+  static TypeConverter<DateTime, int> $converterupdatedAt =
+      const MicrosecondDateTimeConverter();
+  static TypeConverter<DateTime, int> $converterdeletedAt =
+      const MicrosecondDateTimeConverter();
+  static TypeConverter<DateTime?, int?> $converterdeletedAtn =
+      NullAwareTypeConverter.wrap($converterdeletedAt);
 }
 
 class UserTagRow extends DataClass implements Insertable<UserTagRow> {
@@ -4058,10 +4056,17 @@ class UserTagRow extends DataClass implements Insertable<UserTagRow> {
     map['sort'] = Variable<int>(sort);
     map['enabled'] = Variable<bool>(enabled);
     map['version'] = Variable<int>(version);
-    map['created_at'] = Variable<DateTime>(createdAt);
-    map['updated_at'] = Variable<DateTime>(updatedAt);
+    {
+      map['created_at'] =
+          Variable<int>($UserTagRowsTable.$convertercreatedAt.toSql(createdAt));
+    }
+    {
+      map['updated_at'] =
+          Variable<int>($UserTagRowsTable.$converterupdatedAt.toSql(updatedAt));
+    }
     if (!nullToAbsent || deletedAt != null) {
-      map['deleted_at'] = Variable<DateTime>(deletedAt);
+      map['deleted_at'] = Variable<int>(
+          $UserTagRowsTable.$converterdeletedAtn.toSql(deletedAt));
     }
     return map;
   }
@@ -4281,9 +4286,9 @@ class UserTagRowsCompanion extends UpdateCompanion<UserTagRow> {
     Expression<int>? sort,
     Expression<bool>? enabled,
     Expression<int>? version,
-    Expression<DateTime>? createdAt,
-    Expression<DateTime>? updatedAt,
-    Expression<DateTime>? deletedAt,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<int>? deletedAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -4371,13 +4376,16 @@ class UserTagRowsCompanion extends UpdateCompanion<UserTagRow> {
       map['version'] = Variable<int>(version.value);
     }
     if (createdAt.present) {
-      map['created_at'] = Variable<DateTime>(createdAt.value);
+      map['created_at'] = Variable<int>(
+          $UserTagRowsTable.$convertercreatedAt.toSql(createdAt.value));
     }
     if (updatedAt.present) {
-      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+      map['updated_at'] = Variable<int>(
+          $UserTagRowsTable.$converterupdatedAt.toSql(updatedAt.value));
     }
     if (deletedAt.present) {
-      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+      map['deleted_at'] = Variable<int>(
+          $UserTagRowsTable.$converterdeletedAtn.toSql(deletedAt.value));
     }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
@@ -5138,11 +5146,15 @@ class $$PetRowsTableFilterComposer
       column: $table.medicalHistory,
       builder: (column) => ColumnFilters(column));
 
-  ColumnFilters<DateTime> get createdAt => $composableBuilder(
-      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+  ColumnWithTypeConverterFilters<DateTime, DateTime, int> get createdAt =>
+      $composableBuilder(
+          column: $table.createdAt,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
 
-  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
-      column: $table.updatedAt, builder: (column) => ColumnFilters(column));
+  ColumnWithTypeConverterFilters<DateTime, DateTime, int> get updatedAt =>
+      $composableBuilder(
+          column: $table.updatedAt,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
 }
 
 class $$PetRowsTableOrderingComposer
@@ -5215,10 +5227,10 @@ class $$PetRowsTableOrderingComposer
       column: $table.medicalHistory,
       builder: (column) => ColumnOrderings(column));
 
-  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+  ColumnOrderings<int> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnOrderings(column));
 
-  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
       column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
 }
 
@@ -5288,10 +5300,10 @@ class $$PetRowsTableAnnotationComposer
   GeneratedColumn<String> get medicalHistory => $composableBuilder(
       column: $table.medicalHistory, builder: (column) => column);
 
-  GeneratedColumn<DateTime> get createdAt =>
+  GeneratedColumnWithTypeConverter<DateTime, int> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
-  GeneratedColumn<DateTime> get updatedAt =>
+  GeneratedColumnWithTypeConverter<DateTime, int> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
 }
 
@@ -5487,11 +5499,15 @@ class $$WeightRowsTableFilterComposer
   ColumnFilters<String> get imagesJson => $composableBuilder(
       column: $table.imagesJson, builder: (column) => ColumnFilters(column));
 
-  ColumnFilters<DateTime> get createdAt => $composableBuilder(
-      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+  ColumnWithTypeConverterFilters<DateTime, DateTime, int> get createdAt =>
+      $composableBuilder(
+          column: $table.createdAt,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
 
-  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
-      column: $table.updatedAt, builder: (column) => ColumnFilters(column));
+  ColumnWithTypeConverterFilters<DateTime, DateTime, int> get updatedAt =>
+      $composableBuilder(
+          column: $table.updatedAt,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
 }
 
 class $$WeightRowsTableOrderingComposer
@@ -5524,10 +5540,10 @@ class $$WeightRowsTableOrderingComposer
   ColumnOrderings<String> get imagesJson => $composableBuilder(
       column: $table.imagesJson, builder: (column) => ColumnOrderings(column));
 
-  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+  ColumnOrderings<int> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnOrderings(column));
 
-  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
       column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
 }
 
@@ -5561,10 +5577,10 @@ class $$WeightRowsTableAnnotationComposer
   GeneratedColumn<String> get imagesJson => $composableBuilder(
       column: $table.imagesJson, builder: (column) => column);
 
-  GeneratedColumn<DateTime> get createdAt =>
+  GeneratedColumnWithTypeConverter<DateTime, int> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
-  GeneratedColumn<DateTime> get updatedAt =>
+  GeneratedColumnWithTypeConverter<DateTime, int> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
 }
 
@@ -5714,11 +5730,15 @@ class $$ExpenseRowsTableFilterComposer
   ColumnFilters<String> get imagesJson => $composableBuilder(
       column: $table.imagesJson, builder: (column) => ColumnFilters(column));
 
-  ColumnFilters<DateTime> get createdAt => $composableBuilder(
-      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+  ColumnWithTypeConverterFilters<DateTime, DateTime, int> get createdAt =>
+      $composableBuilder(
+          column: $table.createdAt,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
 
-  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
-      column: $table.updatedAt, builder: (column) => ColumnFilters(column));
+  ColumnWithTypeConverterFilters<DateTime, DateTime, int> get updatedAt =>
+      $composableBuilder(
+          column: $table.updatedAt,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
 }
 
 class $$ExpenseRowsTableOrderingComposer
@@ -5751,10 +5771,10 @@ class $$ExpenseRowsTableOrderingComposer
   ColumnOrderings<String> get imagesJson => $composableBuilder(
       column: $table.imagesJson, builder: (column) => ColumnOrderings(column));
 
-  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+  ColumnOrderings<int> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnOrderings(column));
 
-  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
       column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
 }
 
@@ -5788,10 +5808,10 @@ class $$ExpenseRowsTableAnnotationComposer
   GeneratedColumn<String> get imagesJson => $composableBuilder(
       column: $table.imagesJson, builder: (column) => column);
 
-  GeneratedColumn<DateTime> get createdAt =>
+  GeneratedColumnWithTypeConverter<DateTime, int> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
-  GeneratedColumn<DateTime> get updatedAt =>
+  GeneratedColumnWithTypeConverter<DateTime, int> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
 }
 
@@ -6007,11 +6027,15 @@ class $$EventRowsTableFilterComposer
   ColumnFilters<String> get nextDueDate => $composableBuilder(
       column: $table.nextDueDate, builder: (column) => ColumnFilters(column));
 
-  ColumnFilters<DateTime> get createdAt => $composableBuilder(
-      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+  ColumnWithTypeConverterFilters<DateTime, DateTime, int> get createdAt =>
+      $composableBuilder(
+          column: $table.createdAt,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
 
-  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
-      column: $table.updatedAt, builder: (column) => ColumnFilters(column));
+  ColumnWithTypeConverterFilters<DateTime, DateTime, int> get updatedAt =>
+      $composableBuilder(
+          column: $table.updatedAt,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
 }
 
 class $$EventRowsTableOrderingComposer
@@ -6091,10 +6115,10 @@ class $$EventRowsTableOrderingComposer
   ColumnOrderings<String> get nextDueDate => $composableBuilder(
       column: $table.nextDueDate, builder: (column) => ColumnOrderings(column));
 
-  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+  ColumnOrderings<int> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnOrderings(column));
 
-  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
       column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
 }
 
@@ -6167,10 +6191,10 @@ class $$EventRowsTableAnnotationComposer
   GeneratedColumn<String> get nextDueDate => $composableBuilder(
       column: $table.nextDueDate, builder: (column) => column);
 
-  GeneratedColumn<DateTime> get createdAt =>
+  GeneratedColumnWithTypeConverter<DateTime, int> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
-  GeneratedColumn<DateTime> get updatedAt =>
+  GeneratedColumnWithTypeConverter<DateTime, int> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
 }
 
@@ -6419,8 +6443,10 @@ class $$PhotoRowsTableFilterComposer
   ColumnFilters<String> get takenAt => $composableBuilder(
       column: $table.takenAt, builder: (column) => ColumnFilters(column));
 
-  ColumnFilters<DateTime> get createdAt => $composableBuilder(
-      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+  ColumnWithTypeConverterFilters<DateTime, DateTime, int> get createdAt =>
+      $composableBuilder(
+          column: $table.createdAt,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
 }
 
 class $$PhotoRowsTableOrderingComposer
@@ -6485,7 +6511,7 @@ class $$PhotoRowsTableOrderingComposer
   ColumnOrderings<String> get takenAt => $composableBuilder(
       column: $table.takenAt, builder: (column) => ColumnOrderings(column));
 
-  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+  ColumnOrderings<int> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnOrderings(column));
 }
 
@@ -6549,7 +6575,7 @@ class $$PhotoRowsTableAnnotationComposer
   GeneratedColumn<String> get takenAt =>
       $composableBuilder(column: $table.takenAt, builder: (column) => column);
 
-  GeneratedColumn<DateTime> get createdAt =>
+  GeneratedColumnWithTypeConverter<DateTime, int> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
 }
 
@@ -6753,14 +6779,20 @@ class $$UserTagRowsTableFilterComposer
   ColumnFilters<int> get version => $composableBuilder(
       column: $table.version, builder: (column) => ColumnFilters(column));
 
-  ColumnFilters<DateTime> get createdAt => $composableBuilder(
-      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+  ColumnWithTypeConverterFilters<DateTime, DateTime, int> get createdAt =>
+      $composableBuilder(
+          column: $table.createdAt,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
 
-  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
-      column: $table.updatedAt, builder: (column) => ColumnFilters(column));
+  ColumnWithTypeConverterFilters<DateTime, DateTime, int> get updatedAt =>
+      $composableBuilder(
+          column: $table.updatedAt,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
 
-  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
-      column: $table.deletedAt, builder: (column) => ColumnFilters(column));
+  ColumnWithTypeConverterFilters<DateTime?, DateTime, int> get deletedAt =>
+      $composableBuilder(
+          column: $table.deletedAt,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
 }
 
 class $$UserTagRowsTableOrderingComposer
@@ -6803,13 +6835,13 @@ class $$UserTagRowsTableOrderingComposer
   ColumnOrderings<int> get version => $composableBuilder(
       column: $table.version, builder: (column) => ColumnOrderings(column));
 
-  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+  ColumnOrderings<int> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnOrderings(column));
 
-  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
       column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
 
-  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+  ColumnOrderings<int> get deletedAt => $composableBuilder(
       column: $table.deletedAt, builder: (column) => ColumnOrderings(column));
 }
 
@@ -6852,13 +6884,13 @@ class $$UserTagRowsTableAnnotationComposer
   GeneratedColumn<int> get version =>
       $composableBuilder(column: $table.version, builder: (column) => column);
 
-  GeneratedColumn<DateTime> get createdAt =>
+  GeneratedColumnWithTypeConverter<DateTime, int> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
-  GeneratedColumn<DateTime> get updatedAt =>
+  GeneratedColumnWithTypeConverter<DateTime, int> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
 
-  GeneratedColumn<DateTime> get deletedAt =>
+  GeneratedColumnWithTypeConverter<DateTime?, int> get deletedAt =>
       $composableBuilder(column: $table.deletedAt, builder: (column) => column);
 }
 

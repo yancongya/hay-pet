@@ -9,6 +9,17 @@ import '../services/account_storage_scope.dart';
 
 part 'app_database.g.dart';
 
+class MicrosecondDateTimeConverter extends TypeConverter<DateTime, int> {
+  const MicrosecondDateTimeConverter();
+
+  @override
+  int toSql(DateTime value) => value.microsecondsSinceEpoch;
+
+  // Keep the previous local-time decode used by photo grouping and UI dates.
+  @override
+  DateTime fromSql(int fromDb) => DateTime.fromMicrosecondsSinceEpoch(fromDb);
+}
+
 class PetRows extends Table {
   TextColumn get id => text()();
   TextColumn get name => text()();
@@ -30,8 +41,10 @@ class PetRows extends Table {
   BoolColumn get neutered => boolean().nullable()();
   TextColumn get allergies => text().nullable()();
   TextColumn get medicalHistory => text().nullable()();
-  DateTimeColumn get createdAt => dateTime()();
-  DateTimeColumn get updatedAt => dateTime()();
+  IntColumn get createdAt =>
+      integer().map(const MicrosecondDateTimeConverter())();
+  IntColumn get updatedAt =>
+      integer().map(const MicrosecondDateTimeConverter())();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -45,8 +58,10 @@ class WeightRows extends Table {
   TextColumn get date => text()();
   TextColumn get notes => text().nullable()();
   TextColumn get imagesJson => text().nullable()();
-  DateTimeColumn get createdAt => dateTime()();
-  DateTimeColumn get updatedAt => dateTime()();
+  IntColumn get createdAt =>
+      integer().map(const MicrosecondDateTimeConverter())();
+  IntColumn get updatedAt =>
+      integer().map(const MicrosecondDateTimeConverter())();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -60,8 +75,10 @@ class ExpenseRows extends Table {
   TextColumn get date => text()();
   TextColumn get notes => text().nullable()();
   TextColumn get imagesJson => text().nullable()();
-  DateTimeColumn get createdAt => dateTime()();
-  DateTimeColumn get updatedAt => dateTime()();
+  IntColumn get createdAt =>
+      integer().map(const MicrosecondDateTimeConverter())();
+  IntColumn get updatedAt =>
+      integer().map(const MicrosecondDateTimeConverter())();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -90,8 +107,10 @@ class EventRows extends Table {
   TextColumn get parentTaskId => text().nullable()();
   TextColumn get checkinDate => text().nullable()();
   TextColumn get nextDueDate => text().nullable()();
-  DateTimeColumn get createdAt => dateTime()();
-  DateTimeColumn get updatedAt => dateTime()();
+  IntColumn get createdAt =>
+      integer().map(const MicrosecondDateTimeConverter())();
+  IntColumn get updatedAt =>
+      integer().map(const MicrosecondDateTimeConverter())();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -108,9 +127,12 @@ class UserTagRows extends Table {
   IntColumn get sort => integer().withDefault(const Constant(0))();
   BoolColumn get enabled => boolean().withDefault(const Constant(true))();
   IntColumn get version => integer().withDefault(const Constant(1))();
-  DateTimeColumn get createdAt => dateTime()();
-  DateTimeColumn get updatedAt => dateTime()();
-  DateTimeColumn get deletedAt => dateTime().nullable()();
+  IntColumn get createdAt =>
+      integer().map(const MicrosecondDateTimeConverter())();
+  IntColumn get updatedAt =>
+      integer().map(const MicrosecondDateTimeConverter())();
+  IntColumn get deletedAt =>
+      integer().nullable().map(const MicrosecondDateTimeConverter())();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -134,7 +156,8 @@ class PhotoRows extends Table {
   TextColumn get metadataJson => text().nullable()();
   BoolColumn get isFavorite => boolean().withDefault(const Constant(false))();
   TextColumn get takenAt => text().nullable()();
-  DateTimeColumn get createdAt => dateTime()();
+  IntColumn get createdAt =>
+      integer().map(const MicrosecondDateTimeConverter())();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -195,12 +218,25 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (m) => m.createAll(),
-        onUpgrade: (m, from, to) async {
+        onUpgrade: (m, from, to) => transaction(() async {
+          if (from < 2 || from > to) {
+            throw UnsupportedError(
+                'Unsupported database upgrade: $from -> $to');
+          }
+          // Another connection may have migrated after Drift read `from`.
+          // NativeDatabase holds BEGIN IMMEDIATE before this version recheck.
+          final storedVersion =
+              (await customSelect('PRAGMA user_version').getSingle())
+                  .read<int>('user_version');
+          if (storedVersion == to) return;
+          if (storedVersion != from) {
+            throw StateError('Database version changed during migration');
+          }
           if (from < 3) {
             await m.createTable(expenseRows);
             await m.createTable(eventRows);
@@ -208,16 +244,21 @@ class AppDatabase extends _$AppDatabase {
           if (from < 4) {
             await m.createTable(photoRows);
           }
-          if (from < 5) {
+          // Newly created tables already include the latest columns.
+          if (from >= 3 && from < 5) {
             await m.addColumn(eventRows, eventRows.metadataJson);
+          }
+          if (from >= 4 && from < 5) {
             await m.addColumn(photoRows, photoRows.mimeType);
             await m.addColumn(photoRows, photoRows.sizeBytes);
             await m.addColumn(photoRows, photoRows.durationSeconds);
             await m.addColumn(photoRows, photoRows.storageKey);
             await m.addColumn(photoRows, photoRows.metadataJson);
           }
-          if (from < 6) {
+          if (from >= 3 && from < 6) {
             await m.addColumn(eventRows, eventRows.tagIdsJson);
+          }
+          if (from < 6) {
             await m.createTable(userTagRows);
           }
           if (from < 7) {
@@ -233,8 +274,39 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(syncOutboxRows);
             await m.createTable(syncOutboxStates);
           }
-        },
+          if (from < 10) {
+            await _migrateTimestampPrecision();
+          }
+          // Drift sets this again after onUpgrade. Commit it with the data so a
+          // crash between those steps cannot multiply timestamps a second time.
+          await customStatement('PRAGMA user_version = $to');
+        }),
       );
+
+  Future<void> _migrateTimestampPrecision() async {
+    const columns = {
+      'pet_rows': ['created_at', 'updated_at'],
+      'weight_rows': ['created_at', 'updated_at'],
+      'expense_rows': ['created_at', 'updated_at'],
+      'event_rows': ['created_at', 'updated_at'],
+      'photo_rows': ['created_at'],
+      'user_tag_rows': ['created_at', 'updated_at', 'deleted_at'],
+    };
+    for (final table in columns.entries) {
+      for (final column in table.value) {
+        final invalid = await customSelect(
+          'SELECT 1 FROM ${table.key} WHERE $column IS NOT NULL AND '
+          "(typeof($column) != 'integer' OR "
+          '$column NOT BETWEEN -8640000000000 AND 8640000000000) LIMIT 1',
+        ).get();
+        if (invalid.isNotEmpty) {
+          throw StateError('Invalid legacy timestamp: ${table.key}.$column');
+        }
+      }
+      await customStatement('UPDATE ${table.key} SET '
+          '${table.value.map((column) => '$column = $column * 1000000').join(', ')}');
+    }
+  }
 }
 
 class _AccountScopeInterceptor extends QueryInterceptor {
