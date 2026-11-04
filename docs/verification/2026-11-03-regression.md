@@ -1,7 +1,9 @@
 # 2026-11-03 Regression and Governance
 
 Status: in progress. This is not a full-app or native-device acceptance claim.
-Latest execution: 2026-11-04.
+Latest execution: 2026-11-05.
+The November 3-4 tables retain their historical scope. Current batch results
+are in [Durable Native Outbox](#2026-11-05-durable-native-outbox).
 
 ## Environment and Evidence
 
@@ -1182,3 +1184,139 @@ Final infrastructure candidate: `python3 -m unittest discover -s scripts/tests -
 passed **14 tests**, and the staged whitespace check passed. Log:
 `/tmp/haypet-governance-infra-commit-20261105.log`. All tracked candidate files
 match the accepted working tree; runtime screenshots and image drafts are excluded.
+
+## 2026-11-05 Durable Native Outbox
+
+This batch keeps the existing sync protocol and record coordinator. Native IO
+now injects `DriftSyncChangeStore` with the same account-scoped `AppDatabase` as
+the repositories; Web retains scoped preferences. Schema v9 adds the outbox
+and its migration marker without changing business-row timestamp encoding.
+See [the durable-outbox contract](../flutter/DATA_CONTRACT.md#native-durable-outbox).
+
+| Field or boundary | Source and behavior | Evidence in this batch |
+| --- | --- | --- |
+| Account/backend identity | Verified `AccountStorageScope`, database provider and IO store factory | Separate file/queue tests for accounts, backends and visitor; same-database namespace mismatch rejected |
+| Record and queue write | Existing weight/expense/event coordinator transaction plus nested Drift outbox transaction | 36 file-backed create/edit/delete failure/reopen cases, including the success boundary |
+| Pending payload/version | `PendingSyncChange.toJson`, SQLite ordered rows and unique IDs | Exact payload, microseconds, device ID and retry metadata survive reopening |
+| Legacy queue ownership | Only this namespace's preferences; original JSON/count retained | Marker/import rollback, retry, corrupt/duplicate rejection, no global-queue adoption or replay |
+| Push acknowledgment | Compare the full submitted snapshot before applying its result | Concurrent v2 edit/delete is retained, including reused local IDs; stale sessions roll back |
+| Abrupt termination | Terminate the database-owning Dart isolate without graceful close | 12 real-file weight create/edit/delete cases at record/outbox/pre-commit/post-commit boundaries |
+| Real backend projection | Production syncing repositories, two account files, real JWTs and REST/push/pull | Source reopened before first push; same authenticated user, CRUD/null/empty/media readback verified |
+
+### Initial Results and Failed Browser Run
+
+Before the album test follow-up, unchanged production sources passed full
+Flutter **1713 tests, 3 environment-gated skips**, full analyze, **448** focused
+tests and **12** abrupt-isolate cases. Suite counts overlap; they must not be
+added into a claimed unique total. Logs: `/tmp/haypet-outbox-full-r3-20261105.log`,
+`/tmp/haypet-outbox-analyze-20261105.log`,
+`/tmp/haypet-outbox-focused-r2-20261105.log` and
+`/tmp/haypet-outbox-crash-20261105.log`.
+
+Earlier full runs failed on old test harness assumptions: preference-failure
+tests unintentionally selected native IO, A/B fixtures shared one database,
+and a native token fixture lacked a temporary path-provider directory. Tests
+now select the intended platform store and distinct account databases. No
+product assertions or timeouts were removed to turn those runs green. Their
+`full-r1` and `full-r2` logs remain failed attempts.
+
+Canonical r1 passed MCP SDK/SSE, 157 backend contracts, 391 Flutter sync/AI
+cases, 474 account/pending cases, config/tag real-account smokes, a fresh real
+Web build and the new file-backed record smoke. Its native account was
+`47fc975a-23d9-4e05-927c-343ce495140e` on `http://127.0.0.1:18080`; cursor 15,
+17,405 uploaded bytes and all record readbacks passed. Evidence:
+`output/playwright/outbox-20261105-r1/native-record-sync.json`.
+
+The aggregate run nevertheless **failed** while reopening the album video:
+the expected favorite button was absent and the preview displayed the image.
+Log: `/tmp/haypet-canonical-outbox-r1-20261105.log`. Failure JSON/screenshots are
+retained in `output/playwright/outbox-20261105-r1/`. All owned test ports were
+independently confirmed released; the developer's 5177/5190 were not touched.
+
+### Album Acceptance Follow-up
+
+A one-off diagnostic against the existing build completed the browser journey,
+but is not a new-build acceptance run. Its click-target capture found one
+192px tappable video tile, not an ambiguous parent group. Immediately after
+the close click, the screenshot still showed the outgoing preview while the
+old `!document.querySelector('video')` condition had already passed: the swipe
+to an image had removed that video earlier. This establishes an insufficient
+exit-readiness assertion, not a confirmed production media-index defect.
+
+The journey now waits for the close-preview control to disappear, rejects
+multiple tappable video targets instead of using `.first()`, and verifies the
+reopened decoded, paused video's exact canonical URL before checking favorite
+state. No forced click, fixed sleep, timeout increase or weaker assertion was
+introduced. Production album code is unchanged.
+
+New light/dark widget tests drive the real PhotosScreen/PhotoNotifier through
+same-name, same-timestamp attachments, favorite-induced reorder, video playback,
+swipe, complete close and exact-media-tile reopen. They verify media ID/URL,
+favorite isolation and controller disposal. All **4** photo-screen tests and
+focused analyze passed. This is an in-memory repository/fake-player test, not
+browser decoding or native-device evidence. The subagent was closed and its
+Flutter SDK slot released before the coordinator's final run.
+
+### Final Accepted Snapshot
+
+The final unchanged production/test snapshot passed full Flutter **1715 tests,
+3 environment-gated skips** and full `flutter analyze --no-pub`. Logs:
+`/tmp/haypet-outbox-full-r4-20261105.log` and
+`/tmp/haypet-outbox-analyze-r2-20261105.log`. Script/governance tests passed
+**14**, with JavaScript/Bash syntax and whitespace checks clean. The three
+gated real-account smokes also executed successfully in the canonical run.
+
+Canonical r2 completed with **exit 0** on November 5 (Asia/Shanghai), using
+`HAYPET_RUN_WEB_SMOKE=1 HAYPET_RUN_AUTH_JOURNEY=1` and isolated Flutter ports
+15190/15191, Vue 15177, API/config/tag/MCP 18080/18082/18083/18085. It rebuilt
+Flutter release Web in real mode and passed 157 backend contracts, 391 Flutter
+sync/AI cases, 474 account/pending cases, config/tag smokes, MCP SDK/SSE and the
+complete browser journey. These overlapping selections are not summed.
+
+Log: `/tmp/haypet-canonical-outbox-r2-20261105.log`. Evidence directory:
+`output/playwright/outbox-20261105-r2/`.
+
+- `native-record-sync.json`: same authenticated account
+  `9fcfa516-d65a-412f-980a-a1de14a7aafd`, two actual account database files,
+  source reopen before push, cursor 15, 17,405 uploaded bytes, three-type
+  CRUD/null/empty/check-in metadata and REST/second-Drift readback.
+- `journey-summary.json` and `form-journey.json`: Web/Flutter Web authenticate
+  as `106b7f0a-4b1a-4730-a5bc-7a27b36ce2bc` on `http://127.0.0.1:18080`.
+  Actual g-weight forms, uploads and bidirectional edits, video decoding,
+  playback/seek/mute, touch page change, paused same-source reopen, favorite/tag
+  realtime and deletion cancel/confirm passed. The new reopen assertion passed.
+- `profile-media-journey.json`: actual avatar/cover upload, crop/re-crop,
+  replacement/clear, refresh and fresh login; 4,389 uploaded-avatar pixels
+  detected in Flutter, no control overlap or horizontal overflow.
+- `member-password-journey.json`: exact-target reset, old-session revocation,
+  existing-client reauthentication and A -> B -> A pet/preset isolation without
+  document reload, zero captured runtime errors.
+- `results.json` / `flutter-results.json`: 90 Web render states plus 6
+  permission redirects, and 30 Flutter Web tab states, with no captured errors.
+  This is first-viewport coverage, not all scroll content or actions.
+
+The coordinator inspected the reopened-video, uploaded Flutter avatar, narrow
+dark Web profile, narrow dark Flutter insights and profile-media controls
+screenshots. All owned ports were independently checked with `lsof` after exit
+and had no listeners. Both subagents are closed; no SDK/test process remains.
+The original failed r1 remains failed evidence. No personal preview restart,
+push, release or deployment occurred.
+
+### Remaining Boundaries
+
+The isolate tests do not prove OS process-kill recovery, hardware power-loss
+durability or a mobile UI run. Photo/settings business writes still cross
+storage/transaction boundaries; pet/tag durable acceptance is separate. POST
+uncertain-result recovery, business-row subsecond migration and historical
+log-only repair remain P1 work. P2-P7 and physical-device acceptance remain open.
+
+A bounded read-only audit of the next P1 batch found that
+`RecordSyncCoordinator.create` sends POST without a persisted creation identity,
+then generates a different local ID after transport failure. Current server
+POSTs generate their own IDs; push deduplicates by entity ID/version, not request
+content. This is a static duplicate-creation path, not a reproduced incident or
+an audit of users' stored data. The next batch must preserve a stable creation
+identity before HTTP, recover canonical results without clearing newer edits or
+deletes, and test response loss after server commit. Merely sharing an ID or
+treating every stale-version rejection as success is insufficient. No automatic
+content-based deduplication or additional queue is authorized by this audit.

@@ -364,6 +364,10 @@ void main() {
 class _Harness {
   _Harness() {
     container = ProviderContainer(overrides: [
+      // These cases inject preference write failures (the Web storage path).
+      // Native outbox durability is tested against actual SQLite separately.
+      syncChangeStoreProvider.overrideWith((ref) =>
+          SyncChangeStore.scoped(ref.watch(accountStorageScopeProvider))),
       apiBaseUrlProvider.overrideWithValue(_backend),
       weightStateProvider.overrideWith((ref) {
         weightCreations++;

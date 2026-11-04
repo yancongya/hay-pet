@@ -140,6 +140,30 @@ class PhotoRows extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+class SyncOutboxRows extends Table {
+  IntColumn get sequence => integer().autoIncrement()();
+  TextColumn get localId => text().unique()();
+  TextColumn get entityType => text()();
+  TextColumn get entityId => text()();
+  // Keep the full snapshot, including subsecond versions and retry metadata.
+  TextColumn get snapshotJson => text()();
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+        {entityType, entityId},
+      ];
+}
+
+class SyncOutboxStates extends Table {
+  IntColumn get id => integer().withDefault(const Constant(1))();
+  TextColumn get namespace => text()();
+  TextColumn get legacyQueueJson => text().nullable()();
+  IntColumn get legacyCount => integer().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 @DriftDatabase(
   tables: [
     PetRows,
@@ -148,6 +172,8 @@ class PhotoRows extends Table {
     EventRows,
     PhotoRows,
     UserTagRows,
+    SyncOutboxRows,
+    SyncOutboxStates,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -169,7 +195,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -202,6 +228,10 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(petRows, petRows.neutered);
             await m.addColumn(petRows, petRows.allergies);
             await m.addColumn(petRows, petRows.medicalHistory);
+          }
+          if (from < 9) {
+            await m.createTable(syncOutboxRows);
+            await m.createTable(syncOutboxStates);
           }
         },
       );

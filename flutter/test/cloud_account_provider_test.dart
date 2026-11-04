@@ -8,6 +8,7 @@ import 'package:haypet_mobile/database/app_database.dart';
 import 'package:haypet_mobile/models/pet.dart';
 import 'package:haypet_mobile/models/sync_change.dart';
 import 'package:haypet_mobile/providers/cloud_account_provider.dart';
+import 'package:haypet_mobile/providers/account_storage_providers.dart';
 import 'package:haypet_mobile/providers/data_mode_provider.dart';
 import 'package:haypet_mobile/providers/database_providers.dart';
 import 'package:haypet_mobile/providers/session_providers.dart';
@@ -218,6 +219,11 @@ void main() {
           prefs.getString(_scope.preferenceKey('pending_changes'));
       expect(pendingBefore, isNotNull);
       final container = ProviderContainer(overrides: [
+        databaseProvider.overrideWith((ref) {
+          final database = AppDatabase.memory();
+          ref.onDispose(database.close);
+          return database;
+        }),
         apiBaseUrlProvider.overrideWithValue(_backend),
         accountApiClientProvider.overrideWith((ref) {
           final token =
@@ -269,6 +275,7 @@ void main() {
       expect(prefs.getString(_scope.preferenceKey('pending_changes')),
           pendingBefore);
       expect(await store.countPending(), 1);
+      expect(await container.read(syncChangeStoreProvider).countPending(), 1);
       expect(prefs.getString('current_device_id'), 'device-test');
       expect(
           prefs.getString(_scope.preferenceKey('device_id')), 'scoped-device');

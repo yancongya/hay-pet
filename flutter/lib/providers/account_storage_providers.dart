@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../services/account_storage_scope.dart';
 import '../services/sync_change_store.dart';
 import 'session_providers.dart';
+import 'sync_change_store_factory.dart'
+    if (dart.library.io) 'sync_change_store_factory_io.dart' as store_factory;
 
 final accountStorageScopeProvider = Provider<AccountStorageScope>((ref) {
   final session = ref.watch(sessionProvider);
@@ -23,5 +25,6 @@ final accountStorageScopeProvider = Provider<AccountStorageScope>((ref) {
 
 final syncChangeStoreProvider = Provider<SyncChangeStore>((ref) {
   ref.watch(accountStorageScopeProvider.select((scope) => scope.namespace));
-  return SyncChangeStore.scoped(ref.read(accountStorageScopeProvider));
+  return store_factory.createSyncChangeStore(
+      ref, ref.read(accountStorageScopeProvider));
 });

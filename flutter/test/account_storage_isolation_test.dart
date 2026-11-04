@@ -14,6 +14,7 @@ import 'package:haypet_mobile/repositories/drift_pet_repository.dart';
 import 'package:haypet_mobile/services/account_identity_store.dart';
 import 'package:haypet_mobile/services/account_storage_scope.dart';
 import 'package:haypet_mobile/services/sync_change_store.dart';
+import 'package:haypet_mobile/services/drift_sync_change_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const backend = 'https://example.test/api/v1';
@@ -147,6 +148,10 @@ void main() {
     await session.setToken('a-token', verifiedUserId: 'a');
     final aDb = container.read(databaseProvider);
     final aStore = container.read(syncChangeStoreProvider);
+    expect(
+        aStore,
+        isA<DriftSyncChangeStore>()
+            .having((store) => store.database, 'database', same(aDb)));
     final pet =
         await DriftPetRepository(aDb).createPet(const PetDraft(name: 'A'));
     await aStore.enqueue(_change('a'));
@@ -222,6 +227,15 @@ void main() {
   test(
       'verified token binding restores owner offline but never guesses from JWT claims',
       () async {
+    final dir = await Directory.systemTemp.createTemp('haypet-token-storage-');
+    const channel = MethodChannel('plugins.flutter.io/path_provider');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (_) async => dir.path);
+    addTearDown(() async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null);
+      await dir.delete(recursive: true);
+    });
     final container = _container();
     addTearDown(container.dispose);
     final session = container.read(sessionProvider.notifier);

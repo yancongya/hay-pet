@@ -721,25 +721,25 @@ class _Harness {
     }
   }
 
-  ProviderContainer container({AppDatabase? otherDatabase}) =>
-      ProviderContainer(overrides: [
-        apiBaseUrlProvider.overrideWithValue('http://test.local/api/v1'),
-        databaseProvider.overrideWith((ref) {
-          final owner =
-              ref.watch(sessionProvider.select((s) => s.accountUserId));
-          return owner == 'account-b' && otherDatabase != null
-              ? otherDatabase
-              : db;
-        }),
-        accountApiClientProvider.overrideWith((ref) {
-          final token = ref.watch(sessionProvider.select((s) => s.token));
-          return ApiClient(
-            baseUrl: 'http://test.local/api/v1',
-            httpClient: transport,
-            tokenProvider: () async => token,
-          );
-        }),
-      ]);
+  ProviderContainer container({AppDatabase? otherDatabase}) {
+    final other = otherDatabase ?? AppDatabase.memory();
+    if (otherDatabase == null) addTearDown(other.close);
+    return ProviderContainer(overrides: [
+      apiBaseUrlProvider.overrideWithValue('http://test.local/api/v1'),
+      databaseProvider.overrideWith((ref) {
+        final owner = ref.watch(sessionProvider.select((s) => s.accountUserId));
+        return owner == 'account-b' ? other : db;
+      }),
+      accountApiClientProvider.overrideWith((ref) {
+        final token = ref.watch(sessionProvider.select((s) => s.token));
+        return ApiClient(
+          baseUrl: 'http://test.local/api/v1',
+          httpClient: transport,
+          tokenProvider: () async => token,
+        );
+      }),
+    ]);
+  }
 
   Future<void> close() async {
     transport.close();

@@ -486,7 +486,10 @@ async function assertRecordForms(vueClient, flutterPage, token, pet, outputDir) 
   if (await page.locator('.photo-card', { hasText: 'lesson-smoke.mp3' }).count()) {
     throw new Error('Lesson audio leaked into Web album');
   }
-  await flutterPage.getByRole('group', { name: /^视频\s+体重记录(?:附件)?\s+/ }).first().click();
+  const recordVideoTile = flutterPage.getByRole('group', { name: /^视频\s+体重记录(?:附件)?\s+/ })
+    .and(flutterPage.locator('[flt-tappable]'));
+  // Reject ambiguous targets instead of clicking the first matching group.
+  await recordVideoTile.click();
   const albumVideo = await assertFlutterVideoPlayback(flutterPage, outputDir, 'album-video');
   const catalog = assertOk(await api(flutterPage, `/pets/${pet.id}/photos`, { token }), 'album catalog');
   const recordMedia = catalog.filter(photo => photo.source === 'record');
@@ -535,10 +538,19 @@ async function assertRecordForms(vueClient, flutterPage, token, pet, outputDir) 
   await flutterPage.waitForFunction(video => !video.isConnected && video.paused, previousVideo);
   albumVideo.touchPageChangeDisposedPlayer = true;
   await flutterPage.getByRole('button', { name: '关闭预览', exact: true }).click();
+  // The video was already removed by the swipe; its absence cannot prove exit.
+  await flutterPage.getByRole('button', { name: '关闭预览', exact: true }).waitFor({ state: 'hidden' });
   await flutterPage.waitForFunction(() => !document.querySelector('video'));
 
-  await flutterPage.getByRole('group', { name: /^视频\s+体重记录(?:附件)?\s+/ }).first().click();
+  await recordVideoTile.click();
+  const reopenedVideo = flutterPage.locator('video');
+  await reopenedVideo.waitFor({ state: 'attached' });
+  await flutterPage.waitForFunction(({ video, source }) =>
+    video.currentSrc === source && video.readyState >= 2 && video.paused,
+  { video: await reopenedVideo.elementHandle(), source: new URL(videoPhoto.url, apiBase).href });
   await flutterPage.getByRole('button', { name: '取消收藏', exact: true }).waitFor();
+  albumVideo.reopenedSameSourceAfterExit = true;
+  await flutterPage.screenshot({ path: join(outputDir, 'album-video-reopened.png') });
   await webVideoCard.click();
   const unfavorited = await waitForActionResponse(page, response =>
     response.request().method() === 'PUT' && response.url().endsWith(`/photos/${videoPhoto.id}`),

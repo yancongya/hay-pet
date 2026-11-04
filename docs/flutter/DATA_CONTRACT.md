@@ -128,10 +128,11 @@ real-account wrapper checks passed on 2026-11-04; native UI remains unverified):
 - REST reads and incremental pulls share the provided Drift database/cache gate.
   Pulls defer pending records and only remember remote versions after commit;
   failed/stale writes cannot advance that in-memory reference.
-- Enqueue and clear check persistence results and restore previous queue/count
-  on failure. Serialization is isolate-local and is not crash-atomic storage.
-- These checks do not replace account-partitioned files/queues, atomic durable
-  record/outbox persistence, uncertain-POST recovery or native-device acceptance.
+- Web enqueue and clear check preference persistence results and restore the
+  prior queue/count on failure. Native outbox persistence now uses the same
+  Drift instance as the repositories; see the durable-outbox contract below.
+- These checks do not replace uncertain-POST recovery, legacy-data recovery
+  or native-device acceptance.
 
 Session-boundary continuation (focused automation on 2026-11-05):
 
@@ -181,12 +182,46 @@ in `docs/PLAN.md` and the dated verification report.
   create/delete retains a deletion marker even when the row never arrived.
   Mismatched IDs/owners and stale REST timestamps reject; pet pull snapshots
   contain the committed full row, not just a partial submitted patch.
-- Local queue/settings use SharedPreferences, not a Drift transaction. Rollback
-  tests do not prove crash-atomic record/outbox writes. External backup
+- Settings and the Web queue use SharedPreferences; the native queue uses
+  account-scoped Drift v9 as described below. External backup
   preferences/credentials and some runtime preferences are still global;
   this is not complete application-wide account isolation. Uncertain POST
   recovery, legacy recovery, millisecond migration and native-device acceptance
   remain separate work.
+
+### Native Durable Outbox
+
+- `syncChangeStoreProvider` selects `DriftSyncChangeStore` on IO and retains
+  scoped SharedPreferences on Web. The IO factory injects `databaseProvider`,
+  the same account/backend connection used by repositories and pull. Token
+  renewal reuses it; changing identity changes both the file and queue.
+- Schema v9 adds `sync_outbox_rows` and `sync_outbox_states` without changing
+  business-row timestamp encoding. Each queued snapshot retains the local ID,
+  full payload, UTC microsecond version, device ID and retry metadata as JSON.
+  Entity/local-ID uniqueness and ordered reads preserve coalescing semantics.
+- Queue operations use Drift transactions, including nested calls from the
+  weight/expense/event coordinator. Business rows and offline create/update/
+  delete snapshots commit or roll back together. An outside reader cannot see
+  an uncommitted queue entry. No preference-store serial gate is taken while
+  holding the database transaction.
+- First use imports only this scope's old `pending_changes` preference. Queue,
+  migration marker and an exact copy of the old JSON/count commit together;
+  original preferences are never removed. A committed marker prevents replay
+  after acknowledgement, clear or restart. Corrupt/duplicate legacy queues
+  fail closed without writing a marker or deleting the originals. The global
+  unknown-owner queue is not read or assigned to the next account.
+- Push acknowledgement compares complete submitted snapshots, including retry
+  metadata; an in-flight v1 response cannot remove or modify a newer v2 edit
+  or deletion, even when its local ID is reused.
+- This batch tests transaction failures across all three record types and
+  abrupt writer-isolate termination with weight records. Real-account smoke
+  uses separate file-backed client databases and reopens the source before
+  pushing. Results and remaining gaps belong in the dated verification report.
+- Media/settings business writes do not gain atomicity merely because their
+  queue uses SQLite. PhotoNotifier and preference settings persistence still
+  cross storage/transaction boundaries. Pet/tag transaction paths require
+  separate durable acceptance. OS process kill, hardware power loss and device
+  UI acceptance are not inferred from isolate termination tests.
 
 ## Empty States
 

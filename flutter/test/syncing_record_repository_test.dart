@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:drift/drift.dart' hide isNull;
 import 'package:drift/native.dart';
@@ -24,7 +25,8 @@ import 'package:haypet_mobile/repositories/syncing_event_repository.dart';
 import 'package:haypet_mobile/repositories/syncing_expense_repository.dart';
 import 'package:haypet_mobile/repositories/syncing_weight_repository.dart';
 import 'package:haypet_mobile/services/sync_change_builder.dart';
-import 'package:haypet_mobile/services/sync_change_store.dart';
+import 'package:haypet_mobile/services/drift_sync_change_store.dart';
+import 'package:haypet_mobile/services/account_storage_scope.dart';
 import 'package:haypet_mobile/services/sync_pull_applier_io.dart';
 import 'package:haypet_mobile/providers/database_providers.dart';
 import 'package:haypet_mobile/providers/session_providers.dart';
@@ -71,7 +73,8 @@ void main() {
             await h.store.enqueue(action == 'delete'
                 ? tombstoneSyncChange(entityType: type, entityId: h.id)
                 : local!.copyWith(action: action));
-            final applier = SyncPullApplier(database: h.db);
+            final applier =
+                SyncPullApplier(database: h.db, changeStore: h.store);
             final changes = [
               {
                 'entity_type': type,
@@ -325,7 +328,7 @@ void main() {
         await h.get();
         h.interceptor.failCommit = true;
         await expectLater(
-            SyncPullApplier(database: h.db).applyChanges([
+            SyncPullApplier(database: h.db, changeStore: h.store).applyChanges([
               {
                 'entity_type': type,
                 'entity_id': h.id,
@@ -352,8 +355,10 @@ void main() {
           }
         };
         await expectLater(
-            SyncPullApplier(database: h.db, isCurrentSession: () => h.active)
-                .applyChanges([
+            SyncPullApplier(
+                database: h.db,
+                changeStore: h.store,
+                isCurrentSession: () => h.active).applyChanges([
               {
                 'entity_type': type,
                 'entity_id': h.id,
@@ -431,6 +436,53 @@ void main() {
         expect((await h.localGet())?.data?['notes'], 'Local');
       });
 
+      for (final operation in ['create', 'edit', 'delete']) {
+        for (final boundary in ['record', 'outbox', 'commit', 'success']) {
+          test('$operation file restart is atomic at $boundary', () async {
+            await h.close();
+            final dir = await Directory.systemTemp.createTemp('haypet-atomic-');
+            addTearDown(() => dir.delete(recursive: true));
+            final file = File('${dir.path}/account.sqlite');
+            final disk = _Harness(type, file: file);
+            addTearDown(disk.close);
+            if (operation != 'create') await disk.seed();
+            await disk.store.listPending();
+            disk.reply = (_) async => throw http.ClientException('offline');
+            disk.failAfterLocalWrite = boundary == 'record';
+            disk.interceptor.failAfterOutboxWrite = boundary == 'outbox';
+            disk.store.afterEnqueue = boundary == 'commit'
+                ? () => disk.interceptor.failCommit = true
+                : null;
+            if (boundary == 'success') {
+              await disk.operate(operation);
+            } else {
+              await expectLater(disk.operate(operation), throwsStateError);
+            }
+            await disk.close();
+            final reopened = _Harness(type, file: file);
+            addTearDown(reopened.close);
+            final rows = await reopened.localList();
+            final pending = await reopened.store.listPending();
+            if (boundary == 'success') {
+              expect(pending, hasLength(1));
+              expect(pending.single.action,
+                  operation == 'edit' ? 'update' : operation);
+              expect(rows, operation == 'delete' ? isEmpty : hasLength(1));
+              if (rows.isNotEmpty) {
+                expect(rows.single.entityId, pending.single.entityId);
+                expect(rows.single.data?['notes'], 'New');
+                expect(pending.single.data?['notes'], 'New');
+              }
+            } else {
+              expect(pending, isEmpty);
+              expect(rows, operation == 'create' ? isEmpty : hasLength(1));
+              if (rows.isNotEmpty) expect(rows.single.data?['notes'], 'Local');
+            }
+            await reopened.close();
+          });
+        }
+      }
+
       test(
           'local persistence error after remote success is not an offline create',
           () async {
@@ -445,7 +497,7 @@ void main() {
 }
 
 class _Harness {
-  _Harness(this.type) {
+  _Harness(this.type, {this.file}) {
     transport = MockClient((request) => reply(request));
     final client = ApiClient(
         httpClient: transport, tokenProvider: () async => 'test-account');
@@ -453,23 +505,28 @@ class _Harness {
         local: _FailingWeightCache(db, () => failCacheWrite, afterLocalWrite),
         remote: ApiWeightRepository(client),
         hasRemoteSession: () async => true,
+        changeStore: store,
         isCurrentSession: () => active);
     expense = SyncingExpenseRepository(
         local: _FailingExpenseCache(db, () => failCacheWrite, afterLocalWrite),
         remote: ApiExpenseRepository(client),
         hasRemoteSession: () async => true,
+        changeStore: store,
         isCurrentSession: () => active);
     event = SyncingEventRepository(
         local: _FailingEventCache(db, () => failCacheWrite, afterLocalWrite),
         remote: ApiEventRepository(client),
         hasRemoteSession: () async => true,
+        changeStore: store,
         isCurrentSession: () => active);
   }
   final String type;
+  final File? file;
   final interceptor = _CacheInterceptor();
-  late final db =
-      AppDatabase(NativeDatabase.memory().interceptWith(interceptor));
-  final store = const SyncChangeStore();
+  late final db = AppDatabase(
+      (file == null ? NativeDatabase.memory() : NativeDatabase(file!))
+          .interceptWith(interceptor));
+  late final store = _OutboxStore(db);
   late final MockClient transport;
   late final SyncingWeightRepository weight;
   late final SyncingExpenseRepository expense;
@@ -478,11 +535,13 @@ class _Harness {
   String id = 'record';
   bool active = true;
   bool failCacheWrite = false;
+  bool failAfterLocalWrite = false;
   bool databaseClosed = false;
   Completer<void>? localWriteStarted;
   Completer<void>? localWriteContinue;
 
   Future<void> afterLocalWrite() async {
+    if (failAfterLocalWrite) throw StateError('Failure after record SQL');
     localWriteStarted?.complete();
     final continuation = localWriteContinue;
     if (continuation != null) await continuation.future;
@@ -649,7 +708,18 @@ class _Harness {
 
 class _CacheInterceptor extends QueryInterceptor {
   bool failCommit = false;
+  bool failAfterOutboxWrite = false;
   void Function(List<Map<String, Object?>>)? onSelect;
+
+  @override
+  Future<int> runInsert(
+      QueryExecutor executor, String statement, List<Object?> args) async {
+    final result = await super.runInsert(executor, statement, args);
+    if (failAfterOutboxWrite && statement.contains('"sync_outbox_rows"')) {
+      throw StateError('Failure after outbox SQL');
+    }
+    return result;
+  }
 
   @override
   Future<void> commitTransaction(TransactionExecutor inner) {
@@ -663,6 +733,21 @@ class _CacheInterceptor extends QueryInterceptor {
     final rows = await super.runSelect(executor, statement, args);
     onSelect?.call(rows);
     return rows;
+  }
+}
+
+class _OutboxStore extends DriftSyncChangeStore {
+  _OutboxStore(super.database)
+      : super(
+            scope: AccountStorageScope.account(
+                backendUrl: 'https://test.local/api/v1', userId: 'user-a'));
+  void Function()? afterEnqueue;
+
+  @override
+  Future<void> enqueue(PendingSyncChange change,
+      {bool Function()? isCurrentSession}) async {
+    await super.enqueue(change, isCurrentSession: isCurrentSession);
+    afterEnqueue?.call();
   }
 }
 

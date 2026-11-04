@@ -1,4 +1,6 @@
 import 'dart:async';
+
+import 'package:haypet_mobile/services/sync_change_store.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -918,6 +920,11 @@ class _Harness {
       harness.photos = [harness.photo()];
     }
     harness.container = ProviderContainer(overrides: [
+      // API/UI harnesses use Web preference storage; cases supplying a native
+      // database keep the production Drift-backed queue provider.
+      if (database == null)
+        syncChangeStoreProvider.overrideWith((ref) =>
+            SyncChangeStore.scoped(ref.watch(accountStorageScopeProvider))),
       if (database != null) databaseProvider.overrideWithValue(database),
       petRepositoryProvider.overrideWithValue(harness.pets),
       weightRepositoryProvider.overrideWith((ref) =>

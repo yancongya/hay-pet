@@ -4,8 +4,10 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haypet_mobile/api/client.dart';
+import 'package:haypet_mobile/database/app_database.dart';
 import 'package:haypet_mobile/models/sync_change.dart';
 import 'package:haypet_mobile/providers/account_storage_providers.dart';
+import 'package:haypet_mobile/providers/database_providers.dart';
 import 'package:haypet_mobile/providers/session_providers.dart';
 import 'package:haypet_mobile/providers/sync_backup_provider.dart';
 import 'package:haypet_mobile/services/sync_change_store.dart';
@@ -79,7 +81,17 @@ void main() {
         () async {
       final started = Completer<void>();
       final response = Completer<http.Response>();
+      final databases = <String, AppDatabase>{};
+      addTearDown(() async {
+        for (final database in databases.values) {
+          await database.close();
+        }
+      });
       final container = ProviderContainer(overrides: [
+        databaseProvider.overrideWith((ref) {
+          final namespace = ref.watch(accountStorageScopeProvider).namespace;
+          return databases.putIfAbsent(namespace, AppDatabase.memory);
+        }),
         accountApiClientProvider.overrideWith((ref) {
           final token =
               ref.watch(sessionProvider.select((state) => state.token));

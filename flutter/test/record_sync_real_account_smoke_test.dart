@@ -21,7 +21,8 @@ import 'package:haypet_mobile/repositories/syncing_event_repository.dart';
 import 'package:haypet_mobile/repositories/syncing_expense_repository.dart';
 import 'package:haypet_mobile/repositories/syncing_weight_repository.dart';
 import 'package:haypet_mobile/services/sync_change_builder.dart';
-import 'package:haypet_mobile/services/sync_change_store.dart';
+import 'package:haypet_mobile/services/drift_sync_change_store.dart';
+import 'package:haypet_mobile/services/account_storage_scope.dart';
 import 'package:haypet_mobile/services/sync_engine.dart';
 import 'package:haypet_mobile/services/sync_pull_applier_io.dart';
 
@@ -38,16 +39,17 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final transport = http.Client();
     addTearDown(transport.close);
-    // These independent in-memory executors model two clients, not two handles
+    // These independent account files model two clients, not two handles
     // to the same database file. Keep the production warning enabled elsewhere.
     final priorWarning = driftRuntimeOptions.dontWarnAboutMultipleDatabases;
     driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
     addTearDown(() =>
         driftRuntimeOptions.dontWarnAboutMultipleDatabases = priorWarning);
-    final source = AppDatabase.memory();
-    final target = AppDatabase.memory();
-    addTearDown(source.close);
-    addTearDown(target.close);
+    final directory =
+        await Directory.systemTemp.createTemp('haypet-record-sync-');
+    addTearDown(() => directory.delete(recursive: true));
+    final sourceDir = await Directory('${directory.path}/source').create();
+    final targetDir = await Directory('${directory.path}/target').create();
     final username = 'native_records_${DateTime.now().microsecondsSinceEpoch}';
     const password = 'isolated-native-record-test';
     final anonymous = ApiClient(
@@ -76,6 +78,12 @@ void main() {
         tokenProvider: () async => tokenB);
     expect((await apiA.get('/auth/me'))['id'], userId);
     expect((await apiB.get('/auth/me'))['id'], userId);
+    final scope =
+        AccountStorageScope.account(backendUrl: baseUrl, userId: userId);
+    var source = AppDatabase.open(scope: scope, directory: sourceDir);
+    final target = AppDatabase.open(scope: scope, directory: targetDir);
+    addTearDown(() => source.close());
+    addTearDown(target.close);
     final pet = await apiA
         .post('/pets', body: {'name': 'Native record sync', 'type': 'parrot'});
     final petId = pet['id'] as String;
@@ -92,27 +100,34 @@ void main() {
       'completed': false,
       'nested': {'mode': 'repeat', 'next': null},
     };
-    const store = SyncChangeStore();
+    var store = DriftSyncChangeStore(source, scope: scope);
     final nativeTransport = _ControllableTransport(transport)..offline = true;
     final nativeApi = ApiClient(
         baseUrl: baseUrl,
         httpClient: nativeTransport,
         tokenProvider: () async => tokenA);
-    final weightRepo = SyncingWeightRepository(
-        local: DriftWeightRepository(source),
-        remote: ApiWeightRepository(nativeApi),
-        hasRemoteSession: () async => true,
-        changeStore: store);
-    final expenseRepo = SyncingExpenseRepository(
-        local: DriftExpenseRepository(source),
-        remote: ApiExpenseRepository(nativeApi),
-        hasRemoteSession: () async => true,
-        changeStore: store);
-    final eventRepo = SyncingEventRepository(
-        local: DriftEventRepository(source),
-        remote: ApiEventRepository(nativeApi),
-        hasRemoteSession: () async => true,
-        changeStore: store);
+    late SyncingWeightRepository weightRepo;
+    late SyncingExpenseRepository expenseRepo;
+    late SyncingEventRepository eventRepo;
+    void bindRepositories() {
+      weightRepo = SyncingWeightRepository(
+          local: DriftWeightRepository(source),
+          remote: ApiWeightRepository(nativeApi),
+          hasRemoteSession: () async => true,
+          changeStore: store);
+      expenseRepo = SyncingExpenseRepository(
+          local: DriftExpenseRepository(source),
+          remote: ApiExpenseRepository(nativeApi),
+          hasRemoteSession: () async => true,
+          changeStore: store);
+      eventRepo = SyncingEventRepository(
+          local: DriftEventRepository(source),
+          remote: ApiEventRepository(nativeApi),
+          hasRemoteSession: () async => true,
+          changeStore: store);
+    }
+
+    bindRepositories();
     final weight = await weightRepo.createWeight(
         petId,
         WeightDraft(
@@ -148,7 +163,6 @@ void main() {
             missedCount: 2,
             streak: 3,
             lastCheckinDate: '2026-11-02'));
-    final engine = SyncEngine(apiClient: apiA, store: store);
     final original = [
       weightSyncChange(record: weight, action: 'create'),
       expenseSyncChange(record: expense, action: 'create'),
@@ -165,6 +179,16 @@ void main() {
             notes: 'Edited offline',
             images: images));
     expect(await store.countPending(), 3);
+    final persistedQueue =
+        (await store.listPending()).map((c) => c.toJson()).toList();
+    await source.close();
+    SharedPreferences.setMockInitialValues({});
+    source = AppDatabase.open(scope: scope, directory: sourceDir);
+    store = DriftSyncChangeStore(source, scope: scope);
+    expect((await store.listPending()).map((c) => c.toJson()).toList(),
+        persistedQueue);
+    bindRepositories();
+    final engine = SyncEngine(apiClient: apiA, store: store);
     nativeTransport.offline = false;
     // Successful remote refreshes return empty arrays before the first push.
     // Production wrappers must keep the pending local records visible.
@@ -176,7 +200,9 @@ void main() {
     expect((push.accepted, push.rejected, push.skipped), (3, 0, 0));
     expect(await store.countPending(), 0);
     var cursor = 0;
-    final applier = SyncPullApplier(database: target);
+    final applier = SyncPullApplier(
+        database: target,
+        changeStore: DriftSyncChangeStore(target, scope: scope));
     final receivedVersions = <String, String>{};
 
     Future<void> pull() async {
@@ -201,7 +227,7 @@ void main() {
       void verifyField(
           String field, dynamic actual, dynamic value, String label) {
         if (field == 'created_at' || field == 'updated_at') {
-          // Schema v8 persists seconds. This checks UTC alignment at that
+          // Record rows still persist seconds. This checks UTC alignment at that
           // precision; subsecond conflict parity remains a separate migration.
           expect(
               DateTime.parse(actual as String).millisecondsSinceEpoch ~/ 1000,
@@ -322,6 +348,8 @@ void main() {
       'nullAndEmptyClears': true,
       'uploadedBytes': uploaded['size_bytes'],
       'secondDriftRoundtrip': true,
+      'fileBackedAccountDatabases': true,
+      'outboxReopenedBeforePush': true,
       'staleQueueRetained': true,
       'syncingRepositoryWrappers': true,
       'controlledTransportOutage': true,

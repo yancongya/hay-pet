@@ -4407,6 +4407,592 @@ class UserTagRowsCompanion extends UpdateCompanion<UserTagRow> {
   }
 }
 
+class $SyncOutboxRowsTable extends SyncOutboxRows
+    with TableInfo<$SyncOutboxRowsTable, SyncOutboxRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SyncOutboxRowsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _sequenceMeta =
+      const VerificationMeta('sequence');
+  @override
+  late final GeneratedColumn<int> sequence = GeneratedColumn<int>(
+      'sequence', aliasedName, false,
+      hasAutoIncrement: true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _localIdMeta =
+      const VerificationMeta('localId');
+  @override
+  late final GeneratedColumn<String> localId = GeneratedColumn<String>(
+      'local_id', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: true,
+      defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'));
+  static const VerificationMeta _entityTypeMeta =
+      const VerificationMeta('entityType');
+  @override
+  late final GeneratedColumn<String> entityType = GeneratedColumn<String>(
+      'entity_type', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _entityIdMeta =
+      const VerificationMeta('entityId');
+  @override
+  late final GeneratedColumn<String> entityId = GeneratedColumn<String>(
+      'entity_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _snapshotJsonMeta =
+      const VerificationMeta('snapshotJson');
+  @override
+  late final GeneratedColumn<String> snapshotJson = GeneratedColumn<String>(
+      'snapshot_json', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [sequence, localId, entityType, entityId, snapshotJson];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sync_outbox_rows';
+  @override
+  VerificationContext validateIntegrity(Insertable<SyncOutboxRow> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('sequence')) {
+      context.handle(_sequenceMeta,
+          sequence.isAcceptableOrUnknown(data['sequence']!, _sequenceMeta));
+    }
+    if (data.containsKey('local_id')) {
+      context.handle(_localIdMeta,
+          localId.isAcceptableOrUnknown(data['local_id']!, _localIdMeta));
+    } else if (isInserting) {
+      context.missing(_localIdMeta);
+    }
+    if (data.containsKey('entity_type')) {
+      context.handle(
+          _entityTypeMeta,
+          entityType.isAcceptableOrUnknown(
+              data['entity_type']!, _entityTypeMeta));
+    } else if (isInserting) {
+      context.missing(_entityTypeMeta);
+    }
+    if (data.containsKey('entity_id')) {
+      context.handle(_entityIdMeta,
+          entityId.isAcceptableOrUnknown(data['entity_id']!, _entityIdMeta));
+    } else if (isInserting) {
+      context.missing(_entityIdMeta);
+    }
+    if (data.containsKey('snapshot_json')) {
+      context.handle(
+          _snapshotJsonMeta,
+          snapshotJson.isAcceptableOrUnknown(
+              data['snapshot_json']!, _snapshotJsonMeta));
+    } else if (isInserting) {
+      context.missing(_snapshotJsonMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {sequence};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+        {entityType, entityId},
+      ];
+  @override
+  SyncOutboxRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SyncOutboxRow(
+      sequence: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}sequence'])!,
+      localId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}local_id'])!,
+      entityType: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}entity_type'])!,
+      entityId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}entity_id'])!,
+      snapshotJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}snapshot_json'])!,
+    );
+  }
+
+  @override
+  $SyncOutboxRowsTable createAlias(String alias) {
+    return $SyncOutboxRowsTable(attachedDatabase, alias);
+  }
+}
+
+class SyncOutboxRow extends DataClass implements Insertable<SyncOutboxRow> {
+  final int sequence;
+  final String localId;
+  final String entityType;
+  final String entityId;
+  final String snapshotJson;
+  const SyncOutboxRow(
+      {required this.sequence,
+      required this.localId,
+      required this.entityType,
+      required this.entityId,
+      required this.snapshotJson});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['sequence'] = Variable<int>(sequence);
+    map['local_id'] = Variable<String>(localId);
+    map['entity_type'] = Variable<String>(entityType);
+    map['entity_id'] = Variable<String>(entityId);
+    map['snapshot_json'] = Variable<String>(snapshotJson);
+    return map;
+  }
+
+  SyncOutboxRowsCompanion toCompanion(bool nullToAbsent) {
+    return SyncOutboxRowsCompanion(
+      sequence: Value(sequence),
+      localId: Value(localId),
+      entityType: Value(entityType),
+      entityId: Value(entityId),
+      snapshotJson: Value(snapshotJson),
+    );
+  }
+
+  factory SyncOutboxRow.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SyncOutboxRow(
+      sequence: serializer.fromJson<int>(json['sequence']),
+      localId: serializer.fromJson<String>(json['localId']),
+      entityType: serializer.fromJson<String>(json['entityType']),
+      entityId: serializer.fromJson<String>(json['entityId']),
+      snapshotJson: serializer.fromJson<String>(json['snapshotJson']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'sequence': serializer.toJson<int>(sequence),
+      'localId': serializer.toJson<String>(localId),
+      'entityType': serializer.toJson<String>(entityType),
+      'entityId': serializer.toJson<String>(entityId),
+      'snapshotJson': serializer.toJson<String>(snapshotJson),
+    };
+  }
+
+  SyncOutboxRow copyWith(
+          {int? sequence,
+          String? localId,
+          String? entityType,
+          String? entityId,
+          String? snapshotJson}) =>
+      SyncOutboxRow(
+        sequence: sequence ?? this.sequence,
+        localId: localId ?? this.localId,
+        entityType: entityType ?? this.entityType,
+        entityId: entityId ?? this.entityId,
+        snapshotJson: snapshotJson ?? this.snapshotJson,
+      );
+  SyncOutboxRow copyWithCompanion(SyncOutboxRowsCompanion data) {
+    return SyncOutboxRow(
+      sequence: data.sequence.present ? data.sequence.value : this.sequence,
+      localId: data.localId.present ? data.localId.value : this.localId,
+      entityType:
+          data.entityType.present ? data.entityType.value : this.entityType,
+      entityId: data.entityId.present ? data.entityId.value : this.entityId,
+      snapshotJson: data.snapshotJson.present
+          ? data.snapshotJson.value
+          : this.snapshotJson,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncOutboxRow(')
+          ..write('sequence: $sequence, ')
+          ..write('localId: $localId, ')
+          ..write('entityType: $entityType, ')
+          ..write('entityId: $entityId, ')
+          ..write('snapshotJson: $snapshotJson')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(sequence, localId, entityType, entityId, snapshotJson);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SyncOutboxRow &&
+          other.sequence == this.sequence &&
+          other.localId == this.localId &&
+          other.entityType == this.entityType &&
+          other.entityId == this.entityId &&
+          other.snapshotJson == this.snapshotJson);
+}
+
+class SyncOutboxRowsCompanion extends UpdateCompanion<SyncOutboxRow> {
+  final Value<int> sequence;
+  final Value<String> localId;
+  final Value<String> entityType;
+  final Value<String> entityId;
+  final Value<String> snapshotJson;
+  const SyncOutboxRowsCompanion({
+    this.sequence = const Value.absent(),
+    this.localId = const Value.absent(),
+    this.entityType = const Value.absent(),
+    this.entityId = const Value.absent(),
+    this.snapshotJson = const Value.absent(),
+  });
+  SyncOutboxRowsCompanion.insert({
+    this.sequence = const Value.absent(),
+    required String localId,
+    required String entityType,
+    required String entityId,
+    required String snapshotJson,
+  })  : localId = Value(localId),
+        entityType = Value(entityType),
+        entityId = Value(entityId),
+        snapshotJson = Value(snapshotJson);
+  static Insertable<SyncOutboxRow> custom({
+    Expression<int>? sequence,
+    Expression<String>? localId,
+    Expression<String>? entityType,
+    Expression<String>? entityId,
+    Expression<String>? snapshotJson,
+  }) {
+    return RawValuesInsertable({
+      if (sequence != null) 'sequence': sequence,
+      if (localId != null) 'local_id': localId,
+      if (entityType != null) 'entity_type': entityType,
+      if (entityId != null) 'entity_id': entityId,
+      if (snapshotJson != null) 'snapshot_json': snapshotJson,
+    });
+  }
+
+  SyncOutboxRowsCompanion copyWith(
+      {Value<int>? sequence,
+      Value<String>? localId,
+      Value<String>? entityType,
+      Value<String>? entityId,
+      Value<String>? snapshotJson}) {
+    return SyncOutboxRowsCompanion(
+      sequence: sequence ?? this.sequence,
+      localId: localId ?? this.localId,
+      entityType: entityType ?? this.entityType,
+      entityId: entityId ?? this.entityId,
+      snapshotJson: snapshotJson ?? this.snapshotJson,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (sequence.present) {
+      map['sequence'] = Variable<int>(sequence.value);
+    }
+    if (localId.present) {
+      map['local_id'] = Variable<String>(localId.value);
+    }
+    if (entityType.present) {
+      map['entity_type'] = Variable<String>(entityType.value);
+    }
+    if (entityId.present) {
+      map['entity_id'] = Variable<String>(entityId.value);
+    }
+    if (snapshotJson.present) {
+      map['snapshot_json'] = Variable<String>(snapshotJson.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncOutboxRowsCompanion(')
+          ..write('sequence: $sequence, ')
+          ..write('localId: $localId, ')
+          ..write('entityType: $entityType, ')
+          ..write('entityId: $entityId, ')
+          ..write('snapshotJson: $snapshotJson')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SyncOutboxStatesTable extends SyncOutboxStates
+    with TableInfo<$SyncOutboxStatesTable, SyncOutboxState> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SyncOutboxStatesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(1));
+  static const VerificationMeta _namespaceMeta =
+      const VerificationMeta('namespace');
+  @override
+  late final GeneratedColumn<String> namespace = GeneratedColumn<String>(
+      'namespace', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _legacyQueueJsonMeta =
+      const VerificationMeta('legacyQueueJson');
+  @override
+  late final GeneratedColumn<String> legacyQueueJson = GeneratedColumn<String>(
+      'legacy_queue_json', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _legacyCountMeta =
+      const VerificationMeta('legacyCount');
+  @override
+  late final GeneratedColumn<int> legacyCount = GeneratedColumn<int>(
+      'legacy_count', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [id, namespace, legacyQueueJson, legacyCount];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sync_outbox_states';
+  @override
+  VerificationContext validateIntegrity(Insertable<SyncOutboxState> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('namespace')) {
+      context.handle(_namespaceMeta,
+          namespace.isAcceptableOrUnknown(data['namespace']!, _namespaceMeta));
+    } else if (isInserting) {
+      context.missing(_namespaceMeta);
+    }
+    if (data.containsKey('legacy_queue_json')) {
+      context.handle(
+          _legacyQueueJsonMeta,
+          legacyQueueJson.isAcceptableOrUnknown(
+              data['legacy_queue_json']!, _legacyQueueJsonMeta));
+    }
+    if (data.containsKey('legacy_count')) {
+      context.handle(
+          _legacyCountMeta,
+          legacyCount.isAcceptableOrUnknown(
+              data['legacy_count']!, _legacyCountMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SyncOutboxState map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SyncOutboxState(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      namespace: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}namespace'])!,
+      legacyQueueJson: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}legacy_queue_json']),
+      legacyCount: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}legacy_count']),
+    );
+  }
+
+  @override
+  $SyncOutboxStatesTable createAlias(String alias) {
+    return $SyncOutboxStatesTable(attachedDatabase, alias);
+  }
+}
+
+class SyncOutboxState extends DataClass implements Insertable<SyncOutboxState> {
+  final int id;
+  final String namespace;
+  final String? legacyQueueJson;
+  final int? legacyCount;
+  const SyncOutboxState(
+      {required this.id,
+      required this.namespace,
+      this.legacyQueueJson,
+      this.legacyCount});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['namespace'] = Variable<String>(namespace);
+    if (!nullToAbsent || legacyQueueJson != null) {
+      map['legacy_queue_json'] = Variable<String>(legacyQueueJson);
+    }
+    if (!nullToAbsent || legacyCount != null) {
+      map['legacy_count'] = Variable<int>(legacyCount);
+    }
+    return map;
+  }
+
+  SyncOutboxStatesCompanion toCompanion(bool nullToAbsent) {
+    return SyncOutboxStatesCompanion(
+      id: Value(id),
+      namespace: Value(namespace),
+      legacyQueueJson: legacyQueueJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(legacyQueueJson),
+      legacyCount: legacyCount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(legacyCount),
+    );
+  }
+
+  factory SyncOutboxState.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SyncOutboxState(
+      id: serializer.fromJson<int>(json['id']),
+      namespace: serializer.fromJson<String>(json['namespace']),
+      legacyQueueJson: serializer.fromJson<String?>(json['legacyQueueJson']),
+      legacyCount: serializer.fromJson<int?>(json['legacyCount']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'namespace': serializer.toJson<String>(namespace),
+      'legacyQueueJson': serializer.toJson<String?>(legacyQueueJson),
+      'legacyCount': serializer.toJson<int?>(legacyCount),
+    };
+  }
+
+  SyncOutboxState copyWith(
+          {int? id,
+          String? namespace,
+          Value<String?> legacyQueueJson = const Value.absent(),
+          Value<int?> legacyCount = const Value.absent()}) =>
+      SyncOutboxState(
+        id: id ?? this.id,
+        namespace: namespace ?? this.namespace,
+        legacyQueueJson: legacyQueueJson.present
+            ? legacyQueueJson.value
+            : this.legacyQueueJson,
+        legacyCount: legacyCount.present ? legacyCount.value : this.legacyCount,
+      );
+  SyncOutboxState copyWithCompanion(SyncOutboxStatesCompanion data) {
+    return SyncOutboxState(
+      id: data.id.present ? data.id.value : this.id,
+      namespace: data.namespace.present ? data.namespace.value : this.namespace,
+      legacyQueueJson: data.legacyQueueJson.present
+          ? data.legacyQueueJson.value
+          : this.legacyQueueJson,
+      legacyCount:
+          data.legacyCount.present ? data.legacyCount.value : this.legacyCount,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncOutboxState(')
+          ..write('id: $id, ')
+          ..write('namespace: $namespace, ')
+          ..write('legacyQueueJson: $legacyQueueJson, ')
+          ..write('legacyCount: $legacyCount')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, namespace, legacyQueueJson, legacyCount);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SyncOutboxState &&
+          other.id == this.id &&
+          other.namespace == this.namespace &&
+          other.legacyQueueJson == this.legacyQueueJson &&
+          other.legacyCount == this.legacyCount);
+}
+
+class SyncOutboxStatesCompanion extends UpdateCompanion<SyncOutboxState> {
+  final Value<int> id;
+  final Value<String> namespace;
+  final Value<String?> legacyQueueJson;
+  final Value<int?> legacyCount;
+  const SyncOutboxStatesCompanion({
+    this.id = const Value.absent(),
+    this.namespace = const Value.absent(),
+    this.legacyQueueJson = const Value.absent(),
+    this.legacyCount = const Value.absent(),
+  });
+  SyncOutboxStatesCompanion.insert({
+    this.id = const Value.absent(),
+    required String namespace,
+    this.legacyQueueJson = const Value.absent(),
+    this.legacyCount = const Value.absent(),
+  }) : namespace = Value(namespace);
+  static Insertable<SyncOutboxState> custom({
+    Expression<int>? id,
+    Expression<String>? namespace,
+    Expression<String>? legacyQueueJson,
+    Expression<int>? legacyCount,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (namespace != null) 'namespace': namespace,
+      if (legacyQueueJson != null) 'legacy_queue_json': legacyQueueJson,
+      if (legacyCount != null) 'legacy_count': legacyCount,
+    });
+  }
+
+  SyncOutboxStatesCompanion copyWith(
+      {Value<int>? id,
+      Value<String>? namespace,
+      Value<String?>? legacyQueueJson,
+      Value<int?>? legacyCount}) {
+    return SyncOutboxStatesCompanion(
+      id: id ?? this.id,
+      namespace: namespace ?? this.namespace,
+      legacyQueueJson: legacyQueueJson ?? this.legacyQueueJson,
+      legacyCount: legacyCount ?? this.legacyCount,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (namespace.present) {
+      map['namespace'] = Variable<String>(namespace.value);
+    }
+    if (legacyQueueJson.present) {
+      map['legacy_queue_json'] = Variable<String>(legacyQueueJson.value);
+    }
+    if (legacyCount.present) {
+      map['legacy_count'] = Variable<int>(legacyCount.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncOutboxStatesCompanion(')
+          ..write('id: $id, ')
+          ..write('namespace: $namespace, ')
+          ..write('legacyQueueJson: $legacyQueueJson, ')
+          ..write('legacyCount: $legacyCount')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -4416,12 +5002,23 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $EventRowsTable eventRows = $EventRowsTable(this);
   late final $PhotoRowsTable photoRows = $PhotoRowsTable(this);
   late final $UserTagRowsTable userTagRows = $UserTagRowsTable(this);
+  late final $SyncOutboxRowsTable syncOutboxRows = $SyncOutboxRowsTable(this);
+  late final $SyncOutboxStatesTable syncOutboxStates =
+      $SyncOutboxStatesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
-  List<DatabaseSchemaEntity> get allSchemaEntities =>
-      [petRows, weightRows, expenseRows, eventRows, photoRows, userTagRows];
+  List<DatabaseSchemaEntity> get allSchemaEntities => [
+        petRows,
+        weightRows,
+        expenseRows,
+        eventRows,
+        photoRows,
+        userTagRows,
+        syncOutboxRows,
+        syncOutboxStates
+      ];
 }
 
 typedef $$PetRowsTableCreateCompanionBuilder = PetRowsCompanion Function({
@@ -6370,6 +6967,330 @@ typedef $$UserTagRowsTableProcessedTableManager = ProcessedTableManager<
     (UserTagRow, BaseReferences<_$AppDatabase, $UserTagRowsTable, UserTagRow>),
     UserTagRow,
     PrefetchHooks Function()>;
+typedef $$SyncOutboxRowsTableCreateCompanionBuilder = SyncOutboxRowsCompanion
+    Function({
+  Value<int> sequence,
+  required String localId,
+  required String entityType,
+  required String entityId,
+  required String snapshotJson,
+});
+typedef $$SyncOutboxRowsTableUpdateCompanionBuilder = SyncOutboxRowsCompanion
+    Function({
+  Value<int> sequence,
+  Value<String> localId,
+  Value<String> entityType,
+  Value<String> entityId,
+  Value<String> snapshotJson,
+});
+
+class $$SyncOutboxRowsTableFilterComposer
+    extends Composer<_$AppDatabase, $SyncOutboxRowsTable> {
+  $$SyncOutboxRowsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get sequence => $composableBuilder(
+      column: $table.sequence, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get localId => $composableBuilder(
+      column: $table.localId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get entityType => $composableBuilder(
+      column: $table.entityType, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get entityId => $composableBuilder(
+      column: $table.entityId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get snapshotJson => $composableBuilder(
+      column: $table.snapshotJson, builder: (column) => ColumnFilters(column));
+}
+
+class $$SyncOutboxRowsTableOrderingComposer
+    extends Composer<_$AppDatabase, $SyncOutboxRowsTable> {
+  $$SyncOutboxRowsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get sequence => $composableBuilder(
+      column: $table.sequence, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get localId => $composableBuilder(
+      column: $table.localId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get entityType => $composableBuilder(
+      column: $table.entityType, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get entityId => $composableBuilder(
+      column: $table.entityId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get snapshotJson => $composableBuilder(
+      column: $table.snapshotJson,
+      builder: (column) => ColumnOrderings(column));
+}
+
+class $$SyncOutboxRowsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SyncOutboxRowsTable> {
+  $$SyncOutboxRowsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get sequence =>
+      $composableBuilder(column: $table.sequence, builder: (column) => column);
+
+  GeneratedColumn<String> get localId =>
+      $composableBuilder(column: $table.localId, builder: (column) => column);
+
+  GeneratedColumn<String> get entityType => $composableBuilder(
+      column: $table.entityType, builder: (column) => column);
+
+  GeneratedColumn<String> get entityId =>
+      $composableBuilder(column: $table.entityId, builder: (column) => column);
+
+  GeneratedColumn<String> get snapshotJson => $composableBuilder(
+      column: $table.snapshotJson, builder: (column) => column);
+}
+
+class $$SyncOutboxRowsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $SyncOutboxRowsTable,
+    SyncOutboxRow,
+    $$SyncOutboxRowsTableFilterComposer,
+    $$SyncOutboxRowsTableOrderingComposer,
+    $$SyncOutboxRowsTableAnnotationComposer,
+    $$SyncOutboxRowsTableCreateCompanionBuilder,
+    $$SyncOutboxRowsTableUpdateCompanionBuilder,
+    (
+      SyncOutboxRow,
+      BaseReferences<_$AppDatabase, $SyncOutboxRowsTable, SyncOutboxRow>
+    ),
+    SyncOutboxRow,
+    PrefetchHooks Function()> {
+  $$SyncOutboxRowsTableTableManager(
+      _$AppDatabase db, $SyncOutboxRowsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SyncOutboxRowsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SyncOutboxRowsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SyncOutboxRowsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> sequence = const Value.absent(),
+            Value<String> localId = const Value.absent(),
+            Value<String> entityType = const Value.absent(),
+            Value<String> entityId = const Value.absent(),
+            Value<String> snapshotJson = const Value.absent(),
+          }) =>
+              SyncOutboxRowsCompanion(
+            sequence: sequence,
+            localId: localId,
+            entityType: entityType,
+            entityId: entityId,
+            snapshotJson: snapshotJson,
+          ),
+          createCompanionCallback: ({
+            Value<int> sequence = const Value.absent(),
+            required String localId,
+            required String entityType,
+            required String entityId,
+            required String snapshotJson,
+          }) =>
+              SyncOutboxRowsCompanion.insert(
+            sequence: sequence,
+            localId: localId,
+            entityType: entityType,
+            entityId: entityId,
+            snapshotJson: snapshotJson,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$SyncOutboxRowsTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $SyncOutboxRowsTable,
+    SyncOutboxRow,
+    $$SyncOutboxRowsTableFilterComposer,
+    $$SyncOutboxRowsTableOrderingComposer,
+    $$SyncOutboxRowsTableAnnotationComposer,
+    $$SyncOutboxRowsTableCreateCompanionBuilder,
+    $$SyncOutboxRowsTableUpdateCompanionBuilder,
+    (
+      SyncOutboxRow,
+      BaseReferences<_$AppDatabase, $SyncOutboxRowsTable, SyncOutboxRow>
+    ),
+    SyncOutboxRow,
+    PrefetchHooks Function()>;
+typedef $$SyncOutboxStatesTableCreateCompanionBuilder
+    = SyncOutboxStatesCompanion Function({
+  Value<int> id,
+  required String namespace,
+  Value<String?> legacyQueueJson,
+  Value<int?> legacyCount,
+});
+typedef $$SyncOutboxStatesTableUpdateCompanionBuilder
+    = SyncOutboxStatesCompanion Function({
+  Value<int> id,
+  Value<String> namespace,
+  Value<String?> legacyQueueJson,
+  Value<int?> legacyCount,
+});
+
+class $$SyncOutboxStatesTableFilterComposer
+    extends Composer<_$AppDatabase, $SyncOutboxStatesTable> {
+  $$SyncOutboxStatesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get namespace => $composableBuilder(
+      column: $table.namespace, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get legacyQueueJson => $composableBuilder(
+      column: $table.legacyQueueJson,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get legacyCount => $composableBuilder(
+      column: $table.legacyCount, builder: (column) => ColumnFilters(column));
+}
+
+class $$SyncOutboxStatesTableOrderingComposer
+    extends Composer<_$AppDatabase, $SyncOutboxStatesTable> {
+  $$SyncOutboxStatesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get namespace => $composableBuilder(
+      column: $table.namespace, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get legacyQueueJson => $composableBuilder(
+      column: $table.legacyQueueJson,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get legacyCount => $composableBuilder(
+      column: $table.legacyCount, builder: (column) => ColumnOrderings(column));
+}
+
+class $$SyncOutboxStatesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SyncOutboxStatesTable> {
+  $$SyncOutboxStatesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get namespace =>
+      $composableBuilder(column: $table.namespace, builder: (column) => column);
+
+  GeneratedColumn<String> get legacyQueueJson => $composableBuilder(
+      column: $table.legacyQueueJson, builder: (column) => column);
+
+  GeneratedColumn<int> get legacyCount => $composableBuilder(
+      column: $table.legacyCount, builder: (column) => column);
+}
+
+class $$SyncOutboxStatesTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $SyncOutboxStatesTable,
+    SyncOutboxState,
+    $$SyncOutboxStatesTableFilterComposer,
+    $$SyncOutboxStatesTableOrderingComposer,
+    $$SyncOutboxStatesTableAnnotationComposer,
+    $$SyncOutboxStatesTableCreateCompanionBuilder,
+    $$SyncOutboxStatesTableUpdateCompanionBuilder,
+    (
+      SyncOutboxState,
+      BaseReferences<_$AppDatabase, $SyncOutboxStatesTable, SyncOutboxState>
+    ),
+    SyncOutboxState,
+    PrefetchHooks Function()> {
+  $$SyncOutboxStatesTableTableManager(
+      _$AppDatabase db, $SyncOutboxStatesTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SyncOutboxStatesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SyncOutboxStatesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SyncOutboxStatesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String> namespace = const Value.absent(),
+            Value<String?> legacyQueueJson = const Value.absent(),
+            Value<int?> legacyCount = const Value.absent(),
+          }) =>
+              SyncOutboxStatesCompanion(
+            id: id,
+            namespace: namespace,
+            legacyQueueJson: legacyQueueJson,
+            legacyCount: legacyCount,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required String namespace,
+            Value<String?> legacyQueueJson = const Value.absent(),
+            Value<int?> legacyCount = const Value.absent(),
+          }) =>
+              SyncOutboxStatesCompanion.insert(
+            id: id,
+            namespace: namespace,
+            legacyQueueJson: legacyQueueJson,
+            legacyCount: legacyCount,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$SyncOutboxStatesTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $SyncOutboxStatesTable,
+    SyncOutboxState,
+    $$SyncOutboxStatesTableFilterComposer,
+    $$SyncOutboxStatesTableOrderingComposer,
+    $$SyncOutboxStatesTableAnnotationComposer,
+    $$SyncOutboxStatesTableCreateCompanionBuilder,
+    $$SyncOutboxStatesTableUpdateCompanionBuilder,
+    (
+      SyncOutboxState,
+      BaseReferences<_$AppDatabase, $SyncOutboxStatesTable, SyncOutboxState>
+    ),
+    SyncOutboxState,
+    PrefetchHooks Function()>;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -6386,4 +7307,8 @@ class $AppDatabaseManager {
       $$PhotoRowsTableTableManager(_db, _db.photoRows);
   $$UserTagRowsTableTableManager get userTagRows =>
       $$UserTagRowsTableTableManager(_db, _db.userTagRows);
+  $$SyncOutboxRowsTableTableManager get syncOutboxRows =>
+      $$SyncOutboxRowsTableTableManager(_db, _db.syncOutboxRows);
+  $$SyncOutboxStatesTableTableManager get syncOutboxStates =>
+      $$SyncOutboxStatesTableTableManager(_db, _db.syncOutboxStates);
 }

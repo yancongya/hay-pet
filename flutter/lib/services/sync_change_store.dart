@@ -28,7 +28,11 @@ class SyncChangeStore {
 
   List<PendingSyncChange> _readPending(SharedPreferences prefs) {
     _scope?.requireUsable();
-    final raw = prefs.getString(_queueKey);
+    return decodePending(prefs.getString(_queueKey));
+  }
+
+  /// Shared validation for preference migration and durable outbox snapshots.
+  static List<PendingSyncChange> decodePending(String? raw) {
     if (raw == null) return const [];
     try {
       final decoded = jsonDecode(raw);

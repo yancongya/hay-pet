@@ -309,9 +309,14 @@ void main() {
 
   test('production factory injects scoped settings and invalidates old session',
       () async {
+    final otherDatabase = AppDatabase.memory();
+    addTearDown(otherDatabase.close);
     final container = ProviderContainer(overrides: [
       apiBaseUrlProvider.overrideWithValue(_backend),
-      databaseProvider.overrideWithValue(database),
+      databaseProvider.overrideWith((ref) =>
+          ref.watch(accountStorageScopeProvider).userId == 'b'
+              ? otherDatabase
+              : database),
     ]);
     addTearDown(container.dispose);
     await container

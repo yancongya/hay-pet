@@ -134,6 +134,7 @@ run_step "Flutter sync and AI tests" \
 run_step "Flutter account scope and pending-change regression" \
   bash "$ROOT_DIR/scripts/run-flutter-test.sh" --no-pub --concurrency=1 \
     test/account_storage_isolation_test.dart test/account_settings_store_test.dart \
+    test/drift_sync_change_store_test.dart test/native_outbox_crash_test.dart \
     test/settings_scope_provider_test.dart test/settings_pull_scope_test.dart \
     test/web_settings_pull_scope_test.dart test/native_pull_pending_test.dart \
     test/native_photo_pending_test.dart test/native_pet_user_tag_pending_test.dart \
