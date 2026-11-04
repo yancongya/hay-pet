@@ -117,7 +117,7 @@ class _AnnualReportStoryScreenState extends State<AnnualReportStoryScreen> {
           keyName: 'album',
           kicker: '相册接触印样',
           title: '把附件也算进回忆里',
-          body: '这一年的照片、视频和记录附件，会按真实记录整理成一页接触印样。',
+          body: '这一年的照片和记录图片附件，会按真实记录整理成一页接触印样。',
           accent: const Color(0xFFA8DADC),
           builder: _buildAlbum,
         ),
@@ -142,6 +142,9 @@ class _AnnualReportStoryScreenState extends State<AnnualReportStoryScreen> {
     return '成长记录员';
   }
 
+  List<PetPhoto> get _imagePhotos =>
+      widget.photos.where((photo) => photo.type == 'image').toList();
+
   Future<void> _openPoster() async {
     await ReportPrintDialog.show(
       context,
@@ -149,6 +152,8 @@ class _AnnualReportStoryScreenState extends State<AnnualReportStoryScreen> {
       pet: widget.pet,
       metrics: widget.metrics,
       year: widget.year,
+      annualTitle: _annualTitle,
+      annualPhotoCount: _imagePhotos.length,
     );
   }
 
@@ -648,11 +653,11 @@ class _AnnualReportStoryScreenState extends State<AnnualReportStoryScreen> {
 
   Widget _buildAlbum(BuildContext context) {
     final attachments = <String>{
-      ...widget.photos.map((photo) => photo.url),
+      ..._imagePhotos.map((photo) => photo.url),
       ...widget.metrics.weight.records.expand((record) => record.images),
       ...widget.metrics.expense.records.expand((record) => record.images),
       ...widget.metrics.event.records.expand((record) => record.images),
-    }.where((item) => item.trim().isNotEmpty).toList();
+    }.where(_isImageAttachment).toList();
     final attachmentCount = attachments.length;
     final cells = math.max(6, math.min(12, attachmentCount + 6));
     return _PanelCard(
@@ -660,7 +665,7 @@ class _AnnualReportStoryScreenState extends State<AnnualReportStoryScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('附件回忆 $attachmentCount', style: _panelTitle),
+          Text('图片回忆 $attachmentCount', style: _panelTitle),
           const SizedBox(height: 14),
           GridView.builder(
             shrinkWrap: true,
@@ -699,7 +704,7 @@ class _AnnualReportStoryScreenState extends State<AnnualReportStoryScreen> {
                         )
                       : Icon(
                           filled
-                              ? Icons.video_file_outlined
+                              ? Icons.image_outlined
                               : Icons.add_photo_alternate_outlined,
                           color: const Color(0xFF1D1D1B)
                               .withValues(alpha: filled ? 0.8 : 0.25),
@@ -779,6 +784,16 @@ class _AnnualReportStoryScreenState extends State<AnnualReportStoryScreen> {
     }
     return values;
   }
+}
+
+bool _isImageAttachment(String value) {
+  final url = value.trim();
+  if (url.isEmpty || isVideoMedia(url)) return false;
+  final lower = url.toLowerCase();
+  if (lower.startsWith('data:')) return lower.startsWith('data:image/');
+  final path = Uri.tryParse(url)?.path.toLowerCase() ?? lower;
+  final extension = path.split('.').last;
+  return !const {'mp3', 'm4a', 'aac', 'wav', 'ogg', 'flac'}.contains(extension);
 }
 
 typedef _StoryBuilder = Widget Function(BuildContext context);

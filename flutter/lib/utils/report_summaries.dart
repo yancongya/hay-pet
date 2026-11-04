@@ -199,6 +199,8 @@ EventReportSummary buildEventReportSummary(InsightMetrics metrics) {
       ),
   ];
   final commonHits = event.commonEventHits;
+  final completionText =
+      event.completionRate == null ? '暂无可靠统计' : '${event.completionRate}%';
   return EventReportSummary(
     headline: event.records.isEmpty
         ? '还没有事件记录'
@@ -207,13 +209,15 @@ EventReportSummary buildEventReportSummary(InsightMetrics metrics) {
         ? '记录一次体检、洗澡或打卡后，这里会生成生活事件回顾。'
         : commonHits.isNotEmpty
             ? '最常出现的是「${top.label}」，并命中常见护理项：${commonHits.take(3).join('、')}。'
-            : '最常出现的是「${top.label}」，完成率 ${event.completionRate}%，这些记录串起了 ${metrics.activeDays} 个活跃日。',
+            : event.completionRate == null
+                ? '最常出现的是「${top.label}」，这些记录串起了 ${metrics.activeDays} 个活跃日；当前数据不足以可靠计算完成率。'
+                : '最常出现的是「${top.label}」，完成率 $completionText，这些记录串起了 ${metrics.activeDays} 个活跃日。',
     topEvent: top.label,
     topEventCount: '${top.value.toInt()} 次',
     eventCountText: '${event.records.length} 件',
     taskText: '${event.taskCount} 个',
     checkinText: '${event.totalCheckins} 次',
-    completionText: '${event.completionRate}%',
+    completionText: completionText,
     rows: rows,
     trend: event.trend,
   );

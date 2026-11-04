@@ -22,6 +22,8 @@ void main() {
               pet: _pet,
               metrics: _metrics,
               year: 2026,
+              annualTitle: scenario.annualTitle,
+              annualPhotoCount: scenario.annualPhotoCount,
             ),
           ),
         ),
@@ -34,6 +36,13 @@ void main() {
       FlutterError.onError = previousOnError;
 
       expect(find.text(scenario.expectedText), findsOneWidget);
+      if (scenario.kind == FlutterReportKind.event) {
+        expect(find.text('暂无可靠统计'), findsOneWidget);
+        expect(find.text('完成率 暂无可靠统计'), findsOneWidget);
+      }
+      if (scenario.annualPhotoCount > 0) {
+        expect(find.text('${scenario.annualPhotoCount}'), findsOneWidget);
+      }
       expect(find.text('下载图片'), findsOneWidget);
       expect(find.text('系统分享'), findsOneWidget);
       final qrCodes = tester.widgetList<QrImageView>(find.byType(QrImageView));
@@ -71,17 +80,29 @@ void main() {
 }
 
 const _scenarios = [
-  _ReportScenario(FlutterReportKind.annual, '口粮补给官'),
+  _ReportScenario(
+    FlutterReportKind.annual,
+    '鸟粮补给官',
+    annualTitle: '鸟粮补给官',
+    annualPhotoCount: 7,
+  ),
   _ReportScenario(FlutterReportKind.weight, '健康区间观察'),
   _ReportScenario(FlutterReportKind.expense, '本期照顾投入 500 元'),
   _ReportScenario(FlutterReportKind.event, '2026 小绿 的事件笔记'),
 ];
 
 class _ReportScenario {
-  const _ReportScenario(this.kind, this.expectedText);
+  const _ReportScenario(
+    this.kind,
+    this.expectedText, {
+    this.annualTitle,
+    this.annualPhotoCount = 0,
+  });
 
   final FlutterReportKind kind;
   final String expectedText;
+  final String? annualTitle;
+  final int annualPhotoCount;
 }
 
 final _pet = Pet(
@@ -153,7 +174,7 @@ final _metrics = InsightMetrics(
     taskCount: 2,
     totalCheckins: 17,
     averageStreak: 5,
-    completionRate: 94,
+    completionRate: null,
     commonEventHits: ['洗澡', '体检'],
     trend: [
       InsightTrendPoint(label: '1月', value: 2),

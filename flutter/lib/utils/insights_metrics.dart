@@ -139,7 +139,7 @@ class EventInsightMetrics {
   final int taskCount;
   final int totalCheckins;
   final int averageStreak;
-  final int completionRate;
+  final int? completionRate;
   final List<InsightTrendPoint> trend;
   final List<String> commonEventHits;
 
@@ -214,30 +214,39 @@ InsightMetrics buildInsightMetrics({
   PetConfig? petConfig,
 }) {
   final period = buildInsightPeriod(scope, focusDate);
+  bool belongsToPet(String petId) => pet == null || petId == pet.id;
   final weights = weightState.records
+      .where((record) => belongsToPet(record.petId))
       .where((record) => _containsTextDate(period, record.date))
       .toList()
     ..sort((a, b) => b.date.compareTo(a.date));
   final expenses = expenseState.records
+      .where((record) => belongsToPet(record.petId))
       .where((record) => _containsTextDate(period, record.date))
       .toList()
     ..sort((a, b) => b.date.compareTo(a.date));
-  final events = eventState.records
+  final petEvents =
+      eventState.records.where((record) => belongsToPet(record.petId)).toList();
+  final events = petEvents
       .where((record) => !record.isCheckinTask)
       .where((record) => !record.isSystem)
-      .where((record) => _containsTextDate(period, record.date))
+      .where((record) => _containsTextDate(period, _eventDateText(record)))
       .toList()
-    ..sort((a, b) => b.date.compareTo(a.date));
+    ..sort((a, b) => _eventDateText(b).compareTo(_eventDateText(a)));
+  final tasks = petEvents
+      .where((record) => record.isCheckinTask)
+      .where((record) => _containsTextDate(period, record.date))
+      .toList();
 
   final allDates = <String>{};
   for (final record in [...weights, ...expenses, ...events]) {
     final dateText = switch (record) {
       WeightRecord() => record.date,
       ExpenseRecord() => record.date,
-      EventRecord() => record.date,
+      EventRecord() => _eventDateText(record),
       _ => '',
     };
-    final date = DateTime.tryParse(dateText);
+    final date = _parseMetricDate(dateText);
     if (date != null) {
       allDates.add(_dateKey(date));
     }
@@ -263,7 +272,7 @@ InsightMetrics buildInsightMetrics({
     ),
     event: _buildEventMetrics(
       events,
-      eventState.checkinTasks,
+      tasks,
       scope,
       breed: breed,
       taxonomy: taxonomy,
@@ -429,16 +438,13 @@ EventInsightMetrics _buildEventMetrics(
   }
   final ranking = byType.entries.toList()
     ..sort((a, b) => b.value.compareTo(a.value));
-  final totalCheckins = tasks.fold<int>(
-    0,
-    (sum, task) => sum + task.totalCheckins,
-  );
-  final missed = tasks.fold<int>(0, (sum, task) => sum + task.missedCount);
-  final averageStreak = tasks.isEmpty
-      ? 0
-      : (tasks.fold<int>(0, (sum, task) => sum + task.streak) / tasks.length)
-          .round();
-  final completionBase = totalCheckins + missed;
+  final checkins = records.where((record) => record.isCheckinRecord).toList();
+  final taskIds = <String>{
+    ...tasks.map((task) => task.id),
+    ...checkins.map((record) => record.parentTaskId).whereType<String>(),
+  };
+  final totalCheckins = checkins.length;
+  final averageStreak = _averageObservedCheckinStreak(checkins);
   return EventInsightMetrics(
     records: records,
     typeRanking: [
@@ -450,15 +456,53 @@ EventInsightMetrics _buildEventMetrics(
           count: entry.value,
         ),
     ],
-    taskCount: tasks.length,
+    taskCount: taskIds.length,
     totalCheckins: totalCheckins,
     averageStreak: averageStreak,
-    completionRate: completionBase == 0
-        ? 0
-        : (totalCheckins / completionBase * 100).round(),
-    trend: _sumTrend(records, scope, (record) => record.date, (_) => 1),
+    // The model has no period-scoped missed-occurrence records, so a real
+    // completion percentage cannot be reconstructed from task lifetime totals.
+    completionRate: null,
+    trend: _sumTrend(records, scope, _eventDateText, (_) => 1),
     commonEventHits: _commonEventHits(records, breed, taxonomy),
   );
+}
+
+int _averageObservedCheckinStreak(List<EventRecord> records) {
+  if (records.isEmpty) return 0;
+  final datesByTask = <String, Set<DateTime>>{};
+  for (final record in records) {
+    final date = _parseMetricDate(record.checkinDate ?? record.date);
+    if (date == null) continue;
+    final key = record.parentTaskId ?? 'record:${record.id}';
+    datesByTask
+        .putIfAbsent(key, () => <DateTime>{})
+        .add(DateTime.utc(date.year, date.month, date.day));
+  }
+  if (datesByTask.isEmpty) return 0;
+
+  var totalLongest = 0;
+  for (final dates in datesByTask.values) {
+    final sorted = dates.toList()..sort();
+    var longest = 1;
+    var current = 1;
+    for (var index = 1; index < sorted.length; index++) {
+      if (sorted[index].difference(sorted[index - 1]).inDays == 1) {
+        current++;
+        if (current > longest) longest = current;
+      } else {
+        current = 1;
+      }
+    }
+    totalLongest += longest;
+  }
+  return (totalLongest / datesByTask.length).round();
+}
+
+String _eventDateText(EventRecord record) {
+  if (record.isCheckinRecord && record.checkinDate != null) {
+    return record.checkinDate!;
+  }
+  return record.date;
 }
 
 WeightBaseline? _buildWeightBaseline({
@@ -530,7 +574,7 @@ List<InsightTrendPoint> _weightTrend(
 ) {
   final map = <String, ({double sum, int count})>{};
   for (final record in records) {
-    final date = DateTime.tryParse(record.date);
+    final date = _parseMetricDate(record.date);
     if (date == null) continue;
     final key = _bucketKey(date, scope);
     final existing = map[key] ?? (sum: 0.0, count: 0);
@@ -555,7 +599,7 @@ List<InsightTrendPoint> _sumTrend<T>(
 ) {
   final map = <String, double>{};
   for (final record in records) {
-    final date = DateTime.tryParse(dateOf(record));
+    final date = _parseMetricDate(dateOf(record));
     if (date == null) continue;
     final key = _bucketKey(date, scope);
     map[key] = (map[key] ?? 0) + valueOf(record);
@@ -590,9 +634,14 @@ String _compactLabel(String key) {
 }
 
 bool _containsTextDate(InsightPeriod period, String dateText) {
-  final date = DateTime.tryParse(dateText);
+  final date = _parseMetricDate(dateText);
   if (date == null) return false;
   return period.contains(date);
+}
+
+DateTime? _parseMetricDate(String value) {
+  final calendarDate = value.length >= 10 ? value.substring(0, 10) : value;
+  return DateTime.tryParse(calendarDate);
 }
 
 String _dateKey(DateTime date) =>

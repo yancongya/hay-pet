@@ -8,6 +8,7 @@ import '../../providers/pet_config_provider.dart';
 import '../../providers/pet_providers.dart';
 import '../../providers/photo_providers.dart';
 import '../../providers/record_form_provider.dart';
+import '../../providers/session_providers.dart';
 import '../../providers/weight_providers.dart';
 import '../../models/record_type.dart';
 import '../../theme/tokens.dart';
@@ -25,6 +26,27 @@ import '../../widgets/dashboard_page.dart';
 import '../../widgets/hay_pet_bottom_bar.dart';
 import '../../widgets/pet_picker_tile.dart';
 import '../../widgets/record/record_form_dialog.dart';
+
+bool _sameReportSession(SessionState left, SessionState right) {
+  if (left.mode != right.mode) return false;
+  if (!left.isReal) {
+    return left.token == right.token && left.demoName == right.demoName;
+  }
+  final leftHasAccount =
+      left.accountUserId != null && left.accountBackend != null;
+  final rightHasAccount =
+      right.accountUserId != null && right.accountBackend != null;
+  if (leftHasAccount && rightHasAccount) {
+    return left.accountUserId == right.accountUserId &&
+        left.accountBackend == right.accountBackend;
+  }
+  return left.token == right.token && left.authRevision == right.authRevision;
+}
+
+DateTime? _parseReportDate(String value) {
+  final calendarDate = value.length >= 10 ? value.substring(0, 10) : value;
+  return DateTime.tryParse(calendarDate);
+}
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -114,25 +136,82 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       return;
     }
 
-    final weightState = ref.read(weightStateProvider);
-    final expenseState = ref.read(expenseStateProvider);
-    final eventState = ref.read(eventStateProvider);
-    final cachedPhotos = ref.read(photoStateProvider).photos;
-    final petConfig = ref.read(petConfigProvider).config;
+    final petId = pet.id;
+    final session = ref.read(sessionProvider);
+    await Future.wait([
+      ref.read(weightStateProvider.notifier).loadWeights(),
+      ref.read(expenseStateProvider.notifier).loadExpenses(),
+      ref.read(eventStateProvider.notifier).loadEvents(),
+      ref.read(photoStateProvider.notifier).load(petId, forceRefresh: true),
+    ]);
+    if (!mounted || !_isAnnualReportRequestCurrent(petId, session)) return;
+
+    var weightState = ref.read(weightStateProvider);
+    var expenseState = ref.read(expenseStateProvider);
+    var eventState = ref.read(eventStateProvider);
+    var photoState = ref.read(photoStateProvider);
+    final loadError = [
+      weightState.error,
+      expenseState.error,
+      eventState.error,
+      photoState.error,
+    ].whereType<String>().firstOrNull;
+    if (loadError != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(loadError)),
+      );
+      return;
+    }
+    if (photoState.petId != petId) return;
+
     final year = await _pickReportYear(
-      weightYears: weightState.records.map((record) => record.date),
-      expenseYears: expenseState.records.map((record) => record.date),
-      eventYears: eventState.records.map((record) => record.date),
-      photoYears: cachedPhotos.map(
-        (photo) => photo.takenAt ?? photo.createdAt.toIso8601String(),
-      ),
+      weightYears: weightState.records
+          .where((record) => record.petId == petId)
+          .map((record) => record.date),
+      expenseYears: expenseState.records
+          .where((record) => record.petId == petId)
+          .map((record) => record.date),
+      eventYears: eventState.records
+          .where((record) => record.petId == petId)
+          .where((record) => !record.isCheckinTask && !record.isSystem)
+          .map(
+            (record) => record.isCheckinRecord
+                ? record.checkinDate ?? record.date
+                : record.date,
+          ),
+      photoYears: photoState.photos
+          .where((photo) => photo.petId == petId && photo.type == 'image')
+          .map(
+            (photo) => photo.takenAt ?? photo.createdAt.toIso8601String(),
+          ),
     );
     if (year == null) return;
-    await ref.read(photoStateProvider.notifier).load(pet.id);
-    final allPhotos = ref.read(photoStateProvider).photos;
-    final photos = allPhotos.where((photo) {
-      final date = DateTime.tryParse(photo.takenAt ?? '') ?? photo.createdAt;
-      return date.year == year && !photo.isAudio;
+    if (!mounted || !_isAnnualReportRequestCurrent(petId, session)) return;
+
+    final currentPet = ref.read(petStateProvider).activePet;
+    if (currentPet == null || currentPet.id != petId) return;
+    weightState = ref.read(weightStateProvider);
+    expenseState = ref.read(expenseStateProvider);
+    eventState = ref.read(eventStateProvider);
+    photoState = ref.read(photoStateProvider);
+    final currentError = [
+      weightState.error,
+      expenseState.error,
+      eventState.error,
+      photoState.error,
+    ].whereType<String>().firstOrNull;
+    if (photoState.petId != petId) return;
+    if (currentError != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(currentError)),
+      );
+      return;
+    }
+    final petConfig = ref.read(petConfigProvider).config;
+    final photos = photoState.photos.where((photo) {
+      if (photo.petId != petId || photo.type != 'image') return false;
+      final date = _parseReportDate(photo.takenAt ?? '') ?? photo.createdAt;
+      return date.year == year;
     }).toList();
 
     final metrics = buildInsightMetrics(
@@ -141,17 +220,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       eventState: eventState,
       scope: InsightScope.year,
       focusDate: DateTime(year, 1, 1),
-      pet: pet,
+      pet: currentPet,
       petConfig: petConfig,
     );
     if (!mounted) return;
     await AnnualReportStoryScreen.show(
       context,
-      pet: pet,
+      pet: currentPet,
       metrics: metrics,
       year: year,
       photos: photos,
     );
+  }
+
+  bool _isAnnualReportRequestCurrent(String petId, SessionState session) {
+    final currentPetId = ref.read(petStateProvider).activePet?.id;
+    return currentPetId == petId &&
+        _sameReportSession(session, ref.read(sessionProvider));
   }
 
   Future<int?> _pickReportYear({
@@ -169,7 +254,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ...eventYears,
         ...photoYears,
       ])
-        if (DateTime.tryParse(dateText) case final date?) date.year,
+        if (_parseReportDate(dateText) case final date?) date.year,
     }.toList()
       ..sort((a, b) => b.compareTo(a));
 

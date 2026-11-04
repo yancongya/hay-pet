@@ -71,4 +71,156 @@ void main() {
     expect(metrics.expense.benchmark?.rangeText, '¥50-150');
     expect(metrics.event.commonEventHits, contains('洗澡'));
   });
+
+  test('filters another pet and derives check-ins from the selected period',
+      () {
+    final now = DateTime(2026, 7, 10);
+    final pet = Pet(
+      id: 'pet-1',
+      name: '小绿',
+      type: 'parrot',
+      species: 'budgerigar',
+      createdAt: now,
+      updatedAt: now,
+    );
+    WeightRecord weight(String id, String petId) => WeightRecord(
+          id: id,
+          petId: petId,
+          weight: 40,
+          date: '2026-07-02',
+          createdAt: now,
+          updatedAt: now,
+        );
+    ExpenseRecord expense(String id, String petId) => ExpenseRecord(
+          id: id,
+          petId: petId,
+          amount: 50,
+          category: 'food',
+          date: '2026-07-03',
+          createdAt: now,
+          updatedAt: now,
+        );
+    EventRecord event({
+      required String id,
+      required String petId,
+      required String date,
+      String category = 'normal',
+      String? parentTaskId,
+      String? checkinDate,
+      int totalCheckins = 0,
+    }) =>
+        EventRecord(
+          id: id,
+          petId: petId,
+          recordType: 'checkin',
+          description: id,
+          date: date,
+          eventCategory: category,
+          parentTaskId: parentTaskId,
+          checkinDate: checkinDate,
+          totalCheckins: totalCheckins,
+          createdAt: now,
+          updatedAt: now,
+        );
+
+    final metrics = buildInsightMetrics(
+      weightState: WeightState(
+        records: [
+          weight('own-weight', 'pet-1'),
+          weight('other-weight', 'pet-2')
+        ],
+      ),
+      expenseState: ExpenseState(
+        records: [
+          expense('own-expense', 'pet-1'),
+          expense('other-expense', 'pet-2'),
+        ],
+      ),
+      eventState: EventState(
+        records: [
+          event(id: 'own-event', petId: 'pet-1', date: '2026-07-04'),
+          event(id: 'other-event', petId: 'pet-2', date: '2026-07-04'),
+          event(
+            id: 'in-period-checkin',
+            petId: 'pet-1',
+            date: '2026-08-05',
+            category: 'checkin_record',
+            parentTaskId: 'task-1',
+            checkinDate: '2026-07-05',
+          ),
+          event(
+            id: 'outside-checkin',
+            petId: 'pet-1',
+            date: '2026-07-06',
+            category: 'checkin_record',
+            parentTaskId: 'task-1',
+            checkinDate: '2026-06-30',
+          ),
+          event(
+            id: 'task-1',
+            petId: 'pet-1',
+            date: '2026-01-01',
+            category: 'checkin_task',
+            totalCheckins: 99,
+          ),
+        ],
+      ),
+      scope: InsightScope.month,
+      focusDate: now,
+      pet: pet,
+    );
+
+    expect(metrics.weight.records.map((record) => record.id), ['own-weight']);
+    expect(metrics.expense.records.map((record) => record.id), ['own-expense']);
+    expect(
+      metrics.event.records.map((record) => record.id),
+      ['in-period-checkin', 'own-event'],
+    );
+    expect(metrics.event.taskCount, 1);
+    expect(metrics.event.totalCheckins, 1);
+    expect(metrics.event.averageStreak, 1);
+    expect(metrics.event.completionRate, isNull);
+    expect(metrics.totalRecords, 4);
+  });
+
+  test('normalizes check-in streak dates across daylight-saving offsets', () {
+    final now = DateTime(2026, 3, 10);
+    final pet = Pet(
+      id: 'pet-1',
+      name: '小绿',
+      type: 'parrot',
+      species: 'budgerigar',
+      createdAt: now,
+      updatedAt: now,
+    );
+    EventRecord checkin(String id, String checkinDate) => EventRecord(
+          id: id,
+          petId: pet.id,
+          recordType: 'checkin',
+          description: id,
+          date: checkinDate,
+          eventCategory: 'checkin_record',
+          parentTaskId: 'task-1',
+          checkinDate: checkinDate,
+          createdAt: now,
+          updatedAt: now,
+        );
+
+    final metrics = buildInsightMetrics(
+      weightState: const WeightState(),
+      expenseState: const ExpenseState(),
+      eventState: EventState(
+        records: [
+          checkin('before-dst', '2026-03-08T00:00:00-05:00'),
+          checkin('after-dst', '2026-03-09T00:00:00-04:00'),
+        ],
+      ),
+      scope: InsightScope.month,
+      focusDate: now,
+      pet: pet,
+    );
+
+    expect(metrics.event.totalCheckins, 2);
+    expect(metrics.event.averageStreak, 2);
+  });
 }

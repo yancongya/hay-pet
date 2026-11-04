@@ -85,6 +85,20 @@ Do not reproduce the Web mobile issue where type controls, report entry, time co
   `weightStateProvider`, `expenseStateProvider`, `eventStateProvider`, active
   pet and effective configuration. Keep calculations in this shared utility.
 - The selected period must filter all tab metrics consistently.
+- Filter every input by the selected pet. Check-in occurrences use their
+  `checkinDate` calendar day, including backdated entries; task lifetime counters
+  are not period statistics. Check-in count comes from observed occurrences,
+  and average streak is the mean of each represented task's longest observed
+  consecutive-day run in the selected period. Calendar days, not elapsed local
+  hours, determine adjacency across daylight-saving changes.
+- A completion percentage requires period-scoped expected/missed occurrences.
+  Until those exist, expose `completionRate: null` and display an unavailable
+  state instead of a fabricated percentage.
+- Annual entry loads records and photos before offering the current year and
+  years with data. It rechecks the selected pet/session and surfaces load errors
+  before opening a report. The image-only years, story contact sheet and poster
+  photo count exclude audio/video attachments; annual title and count come from
+  the same report snapshot, not fixed placeholder values.
 - Displayed values must preserve stored decimal precision and use the same
   unit conversion as records and home; avoid rounding a fractional gram to an integer.
 - Demo mode uses seeded mock repositories.
@@ -97,6 +111,11 @@ Required metrics:
 - Expense: total, average per day, average per transaction, count, category ranking.
 - Event: total count, type ranking, check-in task summary.
 - Share stats: four values for the active tab, matching Web `shareStats` semantics.
+
+The data checkpoint does not accept the complete report experience. Actual
+QR/deep-link handling, barcode decoding, shared avatar resolution, downloadable
+PNG dimensions, native sharing, intermediate animation frames and long-paper
+gestures remain in [the current plan](../../PLAN.md).
 
 ## Localization Contract
 

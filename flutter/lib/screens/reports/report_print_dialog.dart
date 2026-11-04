@@ -12,6 +12,17 @@ import '../../utils/report_summaries.dart';
 
 enum FlutterReportKind { annual, weight, expense, event }
 
+String _annualTitleFor(InsightMetrics metrics) {
+  if (metrics.expense.categoryRanking.isNotEmpty) {
+    return '${metrics.expense.categoryRanking.first.label}补给官';
+  }
+  if (metrics.event.typeRanking.isNotEmpty) {
+    return '${metrics.event.typeRanking.first.label}记录员';
+  }
+  if (metrics.weight.hasData) return '健康观察员';
+  return '成长记录员';
+}
+
 class ReportPrintDialog extends StatefulWidget {
   const ReportPrintDialog({
     super.key,
@@ -19,12 +30,16 @@ class ReportPrintDialog extends StatefulWidget {
     required this.pet,
     required this.metrics,
     required this.year,
+    this.annualTitle,
+    this.annualPhotoCount = 0,
   });
 
   final FlutterReportKind kind;
   final Pet pet;
   final InsightMetrics metrics;
   final int year;
+  final String? annualTitle;
+  final int annualPhotoCount;
 
   static Future<void> show(
     BuildContext context, {
@@ -32,6 +47,8 @@ class ReportPrintDialog extends StatefulWidget {
     required Pet pet,
     required InsightMetrics metrics,
     required int year,
+    String? annualTitle,
+    int annualPhotoCount = 0,
   }) {
     return showDialog<void>(
       context: context,
@@ -41,6 +58,8 @@ class ReportPrintDialog extends StatefulWidget {
         pet: pet,
         metrics: metrics,
         year: year,
+        annualTitle: annualTitle,
+        annualPhotoCount: annualPhotoCount,
       ),
     );
   }
@@ -222,6 +241,9 @@ class _ReportPrintDialogState extends State<ReportPrintDialog>
                                             pet: widget.pet,
                                             metrics: widget.metrics,
                                             year: widget.year,
+                                            annualTitle: widget.annualTitle,
+                                            annualPhotoCount:
+                                                widget.annualPhotoCount,
                                           ),
                                         ),
                                       ),
@@ -433,12 +455,16 @@ class _PosterForKind extends StatelessWidget {
     required this.pet,
     required this.metrics,
     required this.year,
+    required this.annualTitle,
+    required this.annualPhotoCount,
   });
 
   final FlutterReportKind kind;
   final Pet pet;
   final InsightMetrics metrics;
   final int year;
+  final String? annualTitle;
+  final int annualPhotoCount;
 
   @override
   Widget build(BuildContext context) {
@@ -447,6 +473,8 @@ class _PosterForKind extends StatelessWidget {
           pet: pet,
           metrics: metrics,
           year: year,
+          title: annualTitle ?? _annualTitleFor(metrics),
+          photoCount: annualPhotoCount,
         ),
       FlutterReportKind.weight => _WeightPoster(pet: pet, metrics: metrics),
       FlutterReportKind.expense => _ExpensePoster(pet: pet, metrics: metrics),
@@ -590,11 +618,15 @@ class _AnnualPoster extends StatelessWidget {
     required this.pet,
     required this.metrics,
     required this.year,
+    required this.title,
+    required this.photoCount,
   });
 
   final Pet pet;
   final InsightMetrics metrics;
   final int year;
+  final String title;
+  final int photoCount;
 
   @override
   Widget build(BuildContext context) {
@@ -602,7 +634,7 @@ class _AnnualPoster extends StatelessWidget {
       ('成长片段', '${metrics.totalRecords}'),
       ('记录天数', '${metrics.activeDays}'),
       ('生活事件', '${metrics.event.records.length}'),
-      ('照片回忆', '24'),
+      ('照片回忆', '$photoCount'),
     ];
     return _PosterBase(
       child: Padding(
@@ -627,7 +659,7 @@ class _AnnualPoster extends StatelessWidget {
                     const SizedBox(height: 14),
                     Text(pet.name, style: _captionBold),
                     const SizedBox(height: 8),
-                    const Text('口粮补给官', style: _posterTitle),
+                    Text(title, style: _posterTitle),
                   ],
                 ),
               ),
@@ -1057,8 +1089,7 @@ class _EventPoster extends StatelessWidget {
                     Text('打卡任务 ${metrics.event.taskCount} 个',
                         style: _smallMutedBold),
                     const SizedBox(height: 6),
-                    Text('完成率 ${metrics.event.completionRate}%',
-                        style: _bodyBold),
+                    Text('完成率 ${summary.completionText}', style: _bodyBold),
                     const SizedBox(height: 5),
                     Text(summary.analysis, style: _smallMuted),
                   ],

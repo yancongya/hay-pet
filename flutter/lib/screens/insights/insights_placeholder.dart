@@ -664,7 +664,9 @@ class _CheckinSummary extends StatelessWidget {
             ),
             InsightMetric(
               label: '完成率',
-              value: '${metrics.completionRate}%',
+              value: metrics.completionRate == null
+                  ? '暂无可靠统计'
+                  : '${metrics.completionRate}%',
               icon: Icons.pie_chart_outline,
               color: color,
             ),

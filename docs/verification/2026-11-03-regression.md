@@ -1131,3 +1131,26 @@ All owned test ports were independently checked with `lsof` after exit and had
 no listeners. Native file-crash recovery, physical devices, external AI/backups,
 kg/lb form correctness, all profile/tag fields and complete report/export/scan
 interactions are still unverified or open. No push, release or deployment occurred.
+
+### Report Data Batch Acceptance
+
+Web batch was committed as `7b4e2be`. The separate Flutter report batch removes
+fixed annual title/photo counts, waits for record/photo loading before the year
+picker, filters pet and calendar period, and derives backdated check-ins and
+observed streaks from occurrences. An unavailable period denominator yields
+`completionRate: null`, never a fabricated 0% or a task lifetime percentage.
+Image-only year, story and count tests cover image/video/audio cases.
+
+After the final media-filter edits, the coordinator reran the four actual files
+`annual_report_entry_test.dart`, `insights_weight_formatting_test.dart`,
+`insights_metrics_baseline_test.dart` and `report_print_dialog_test.dart`:
+**20 passed**, exit 0. Full `flutter analyze --no-pub` found no issues. Logs:
+`/tmp/haypet-reports-final-20261105.log` and
+`/tmp/haypet-reports-analyze-final-20261105.log`. The r4 real-mode build and
+integrated journey used this unchanged source; staged files match that source.
+
+This accepts report data/entry component behavior only. QR route/decoding,
+real barcode generation, report avatar resolution, system share, safe export
+filenames, PNG dimensions, animation intermediate frames and actual long-paper
+gestures remain open. The foundation's earlier 1602-test result is not relabeled
+as a full-suite test of this newer report code.
