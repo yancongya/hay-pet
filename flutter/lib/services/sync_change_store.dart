@@ -101,6 +101,7 @@ class SyncChangeStore {
   Future<void> reconcilePush({
     required List<PendingSyncChange> submitted,
     Set<String> acknowledgedLocalIds = const {},
+    Map<String, DateTime> acknowledgedVersions = const {},
     Map<String, String> retryErrors = const {},
     bool Function()? isCurrentSession,
   }) {

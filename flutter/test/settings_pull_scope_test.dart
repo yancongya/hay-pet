@@ -37,6 +37,7 @@ Map<String, dynamic> _change(Map<String, dynamic> data,
       'entity_id': key,
       'action': 'update',
       'data': data,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
     };
 
 void main() {
@@ -323,6 +324,7 @@ void main() {
         .read(sessionProvider.notifier)
         .setToken('a', verifiedUserId: 'a');
     final old = container.read(_applierProvider);
+    final nativeStoreA = container.read(accountSettingsStoreProvider);
     expect(
         (await old.applyChanges([
           _change({'theme': 'light'})
@@ -346,9 +348,11 @@ void main() {
         ]))
             .applied,
         1);
-    expect(await store.read(), {'theme': 'light'});
-    expect(await AccountSettingsStore(_account('b')).read(),
+    expect(await nativeStoreA.read(), {'theme': 'light'});
+    expect(await container.read(accountSettingsStoreProvider).read(),
         {'weight_unit': 'kg'});
+    expect(await store.read(), isEmpty);
+    expect(await AccountSettingsStore(_account('b')).read(), isEmpty);
   });
 
   test('factory guard rejects namespace-only changes before rebuilding applier',
@@ -376,6 +380,7 @@ void main() {
         0);
     expect(await store.read(), isEmpty);
     expect(await AccountSettingsStore(_account('b')).read(), isEmpty);
+    expect(await database.select(database.accountSettingsRows).get(), isEmpty);
   });
 }
 

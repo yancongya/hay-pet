@@ -124,6 +124,30 @@ void main() {
     ]);
   });
 
+  test(
+      'server versions are parsed as UTC and reconciled by local submission ID',
+      () async {
+    final store = _ReceiptStore();
+    final change = _change('snapshot', entityType: 'settings');
+    await store.enqueue(change);
+    final summary = await _engine(
+            MockClient((_) async => _response({
+                  'results': [
+                    {
+                      ..._result('snapshot', 'accepted',
+                          entityType: 'settings'),
+                      'effective_updated_at': '2026-11-05T00:00:00.123456',
+                    }
+                  ],
+                })),
+            store: store)
+        .pushPending();
+    final expected = DateTime.utc(2026, 11, 5, 0, 0, 0, 123, 456);
+    expect(summary.results.single.effectiveUpdatedAt, expected);
+    expect(store.versions, {change.localId: expected});
+    await _expectQueue(store, []);
+  });
+
   test('partial receipt retries omitted entries and resubmits only those',
       () async {
     final store = _ReceiptStore();
@@ -234,7 +258,13 @@ void main() {
     'empty object': {},
     for (final field in ['entity_type', 'entity_id', 'status'])
       'missing $field': {..._result('second', 'accepted')}..remove(field),
-    for (final field in ['entity_type', 'entity_id', 'status', 'reason'])
+    for (final field in [
+      'entity_type',
+      'entity_id',
+      'status',
+      'reason',
+      'effective_updated_at'
+    ])
       for (final value in <Object?>[null, 1, true, [], {}])
         '$field has invalid value $value': {
           ..._result('second', 'accepted'),
@@ -248,6 +278,11 @@ void main() {
         },
     for (final status in ['', 'unknown', 'Accepted', ' accepted '])
       'unknown status "$status"': _result('second', status),
+    for (final stamp in ['', 'not-a-date'])
+      'invalid server version "$stamp"': {
+        ..._result('second', 'accepted'),
+        'effective_updated_at': stamp,
+      },
   };
   for (final fixture in malformedEntries.entries) {
     test('rejects entire receipt after valid prefix: ${fixture.key}', () async {
@@ -542,18 +577,22 @@ http.Response _response(Object? receipt) =>
 
 class _ReceiptStore extends SyncChangeStore {
   int reconciliations = 0;
+  Map<String, DateTime> versions = {};
 
   @override
   Future<void> reconcilePush({
     required List<PendingSyncChange> submitted,
     Set<String> acknowledgedLocalIds = const {},
+    Map<String, DateTime> acknowledgedVersions = const {},
     Map<String, String> retryErrors = const {},
     bool Function()? isCurrentSession,
   }) {
     reconciliations++;
+    versions = Map.of(acknowledgedVersions);
     return super.reconcilePush(
       submitted: submitted,
       acknowledgedLocalIds: acknowledgedLocalIds,
+      acknowledgedVersions: acknowledgedVersions,
       retryErrors: retryErrors,
       isCurrentSession: isCurrentSession,
     );

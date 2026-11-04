@@ -33,8 +33,9 @@ git diff --check
 
 The authenticated mode serially runs
 `flutter/test/record_sync_real_account_smoke_test.dart` and
-`flutter/test/photo_sync_real_account_smoke_test.dart` against its owned backend.
-They verify the actual Dart outbox, business-table projection, REST readback and
+`flutter/test/photo_sync_real_account_smoke_test.dart`, followed by
+`flutter/test/settings_sync_real_account_smoke_test.dart`, against its owned backend.
+The record/photo cases verify the actual Dart outbox, business-table projection, REST readback and
 two independent file-backed Drift clients for each authenticated account.
 Photo coverage uploads real JPEG/WebM/WAV bytes, reopens files, checks account
 denial and retries a lost response after another session edits or deletes the
@@ -42,8 +43,16 @@ row. Business timestamp comparisons retain microseconds. Evidence is saved as
 `native-record-sync.json` and `native-photo-sync.json` under
 `HAYPET_UI_AUDIT_DIR`; native device execution, offline binary storage and
 offline UI/account switching are not implied.
-Outside that runner, both tests skip unless `HAYPET_NATIVE_RECORD_API_BASE`
+Outside that runner, these tests skip unless `HAYPET_NATIVE_RECORD_API_BASE`
 points to an explicitly isolated backend. Do not use a personal/production DB.
+
+The settings case additionally records `native-settings-sync.json`: native
+settings/outbox commit, file reopen, same-user two-client push/pull, pending
+and stale-response protection, fast-clock correction and control-account
+isolation. Native settings require the server's `effective_updated_at` receipt;
+older servers leave the queue pending for upgrade. It does not claim Vue's currently
+local-only settings UI participates in account sync. All three native tests use
+`HAYPET_NATIVE_RECORD_API_BASE` and the runner's evidence directory.
 
 The browser journey then uses actual Flutter Web album/audio file pickers,
 checks Vue image decoding and audio catalog updates without reloading, plays

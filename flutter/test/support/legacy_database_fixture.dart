@@ -4,9 +4,9 @@ import 'package:sqlite3/sqlite3.dart';
 
 // Frozen schema history, independent of today's generated Drift tables:
 // f8f2f99 (v2), 0b15a6a (v3), fa70afb (v4), e5c2fc8 (v5),
-// b088b1d (v6/v7), bb75da7 (v8), 932689a (v9).
+// b088b1d (v6/v7), bb75da7 (v8), 932689a (v9), abd20e2 (v10).
 void createLegacyDatabase(File file, int version) {
-  assert(version >= 2 && version <= 9);
+  assert(version >= 2 && version <= 10);
   final database = sqlite3.open(file.path);
   try {
     for (final entry in _schemas(version).entries) {
@@ -44,7 +44,7 @@ Map<String, Map<String, Object?>> legacyRows(int version) {
     'images_json': '["/storage/original.png"]',
     ...dates,
   };
-  return {
+  final rows = <String, Map<String, Object?>>{
     'pet_rows': {
       'id': 'legacy-pet',
       'name': 'Before upgrade',
@@ -111,6 +111,15 @@ Map<String, Map<String, Object?>> legacyRows(int version) {
         'legacy_count': 0,
       },
   };
+  if (version == 10) {
+    for (final table in legacyTimestampColumns.entries) {
+      for (final column in table.value) {
+        final value = rows[table.key]?[column];
+        if (value is int) rows[table.key]![column] = value * 1000000 + 123456;
+      }
+    }
+  }
+  return rows;
 }
 
 Map<String, List<String>> _schemas(int version) {

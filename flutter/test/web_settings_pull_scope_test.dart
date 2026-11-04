@@ -603,6 +603,7 @@ class _SwitchingSettingsStore extends AccountSettingsStore {
     Map<String, dynamic> patch, {
     required SyncChangeStore changeStore,
     bool Function()? isCurrentSession,
+    DateTime? updatedAt,
   }) async {
     final result = await super.applyRemote(patch,
         changeStore: changeStore, isCurrentSession: isCurrentSession);

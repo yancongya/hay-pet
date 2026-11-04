@@ -248,9 +248,9 @@ in `docs/PLAN.md` and the dated verification report.
   abrupt writer-isolate termination with weight records. Real-account smoke
   uses separate file-backed client databases and reopens the source before
   pushing. Results and remaining gaps belong in the dated verification report.
-- Photo metadata now uses the same transaction as its queue, as described
-  below. Preference settings still cross storage/transaction boundaries, and
-  binary media is not part of the metadata transaction. Pet/tag paths require
+- Photo metadata and native settings now use the same account transaction as
+  their queue, as described below. Binary media is not part of the metadata
+  transaction. Pet/tag paths require
   separate durable acceptance. OS process kill, hardware power loss and device
   UI acceptance are not inferred from isolate termination tests.
 
@@ -321,6 +321,37 @@ in `docs/PLAN.md` and the dated verification report.
   Full offline binary storage, native picker/permission and physical-device
   acceptance remain separate P1/P5 work.
 - Evidence: [photo synchronization acceptance](../verification/2026-11-05-photo-sync.md).
+
+### Durable Native Settings
+
+- `accountSettingsStoreProvider` selects the platform implementation and is
+  shared by `SettingsNotifier` and the pull factory. Native uses
+  `DriftAccountSettingsStore` and the same `databaseProvider`/
+  `DriftSyncChangeStore`; Web keeps `AccountSettingsStore` preferences.
+- Schema v11 adds one account-bound settings document without changing v10
+  timestamps. First access imports only the account/visitor namespaced legacy
+  document. The raw preference text is retained in the new row and untouched in
+  preferences; a committed marker prevents later reimport. Global legacy keys
+  are never attributed to a newly logged-in account.
+- Normalized settings and the provider's complete pending snapshot commit or
+  roll back together. Remote merge checks pending settings within the same
+  transaction and compares the retained whole-snapshot version after pending
+  acknowledgement. Provably older pages are consumed without mutation; equal
+  versions cannot alter known values, and missing versions reject. Session
+  changes and database/namespace mismatches reject before
+  publishing state. Invalid stored settings are preserved and reject writes;
+  startup may display defaults but must not overwrite the damaged document.
+- Native settings acknowledgement requires the receipt's server
+  `effective_updated_at`, persisted with dequeueing only when the submitted
+  snapshot still matches. Server clock clamping cannot strand the local version
+  in the future. Exact backend request fingerprints retain the original receipt
+  after later edits; conflicting same-version requests are not acknowledged.
+  Older servers without this receipt field leave settings pending for upgrade.
+- Migration preserves existing settings and queues, not proof that every
+  historical cross-storage write had completed. It does not guess repairs for
+  older mismatched snapshots, and does not implement Vue/backend settings APIs.
+- Feature contract and current evidence: [settings](features/settings.md),
+  [current plan](../PLAN.md). Native file tests do not imply device UI acceptance.
 
 ## Empty States
 

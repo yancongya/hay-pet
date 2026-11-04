@@ -44,8 +44,7 @@ class SyncPullApplier {
     var skipped = 0;
     for (final raw in changes.whereType<Map<String, dynamic>>()) {
       if (raw['entity_type'] == 'settings') {
-        // Preferences are not part of a Drift transaction. Count only their
-        // own guarded persistence result; record transactions remain separate.
+        // The platform settings store owns its transaction and pending check.
         if (await _applySettingsChange(raw)) {
           applied += 1;
         } else {
@@ -284,7 +283,13 @@ class SyncPullApplier {
       throw StateError(
           'Settings pull requires an account-scoped settings store');
     }
+    final rawVersion = change['updated_at'];
+    if (rawVersion != null && rawVersion is! String) {
+      throw const FormatException('Invalid pulled settings version');
+    }
     return store.applyRemote(data,
-        changeStore: _changeStore, isCurrentSession: _isCurrentSession);
+        changeStore: _changeStore,
+        isCurrentSession: _isCurrentSession,
+        updatedAt: rawVersion is String ? parseApiTimestamp(rawVersion) : null);
   }
 }

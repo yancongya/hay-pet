@@ -368,6 +368,8 @@ class _Harness {
       // Native outbox durability is tested against actual SQLite separately.
       syncChangeStoreProvider.overrideWith((ref) =>
           SyncChangeStore.scoped(ref.watch(accountStorageScopeProvider))),
+      accountSettingsStoreProvider.overrideWith((ref) =>
+          AccountSettingsStore(ref.watch(accountStorageScopeProvider))),
       apiBaseUrlProvider.overrideWithValue(_backend),
       weightStateProvider.overrideWith((ref) {
         weightCreations++;

@@ -5,6 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'account_storage_scope.dart';
 import 'sync_change_store.dart';
+import 'sync_change_builder.dart';
+import '../models/sync_change.dart';
 
 class AccountSettingsStore {
   const AccountSettingsStore(this.scope);
@@ -35,7 +37,7 @@ class AccountSettingsStore {
       _checkSession(isCurrentSession);
       final current = decodeStored(prefs.getString(preferenceKey));
       if (validated.isEmpty) return current;
-      final next = _merge(current, validated);
+      final next = merge(current, validated);
       await _persist(prefs, next,
           isCurrentSession: isCurrentSession, afterPersist: afterPersist);
       return next;
@@ -46,6 +48,7 @@ class AccountSettingsStore {
     Map<String, dynamic> patch, {
     required SyncChangeStore changeStore,
     bool Function()? isCurrentSession,
+    DateTime? updatedAt,
   }) async {
     final validated = normalizePatch(patch);
     return _serialized(() async {
@@ -63,10 +66,19 @@ class AccountSettingsStore {
       final prefs = await SharedPreferences.getInstance();
       _checkSession(isCurrentSession);
       final next =
-          _merge(decodeStored(prefs.getString(preferenceKey)), validated);
+          merge(decodeStored(prefs.getString(preferenceKey)), validated);
       await _persist(prefs, next, isCurrentSession: isCurrentSession);
       return true;
     });
+  }
+
+  Future<PendingSyncChange> createSyncChange({
+    required String key,
+    required Map<String, dynamic> data,
+    bool Function()? isCurrentSession,
+  }) async {
+    _checkSession(isCurrentSession);
+    return settingsSyncChange(key: key, data: data);
   }
 
   Future<void> _persist(
@@ -129,7 +141,7 @@ class AccountSettingsStore {
     return normalizePatch(decoded);
   }
 
-  static Map<String, dynamic> _merge(
+  static Map<String, dynamic> merge(
           Map<String, dynamic> current, Map<String, dynamic> patch) =>
       {
         ...current,

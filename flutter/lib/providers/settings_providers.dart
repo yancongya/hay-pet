@@ -5,7 +5,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/event_record.dart';
 import '../services/account_settings_store.dart';
 import '../services/account_storage_scope.dart';
-import '../services/sync_change_builder.dart';
 import '../services/sync_change_store.dart';
 import '../utils/weight_units.dart';
 import 'account_storage_providers.dart';
@@ -150,7 +149,7 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
   SettingsNotifier(this._ref)
       : _session = _ref.read(sessionProvider),
         _scope = _ref.read(accountStorageScopeProvider),
-        _store = AccountSettingsStore(_ref.read(accountStorageScopeProvider)),
+        _store = _ref.read(accountSettingsStoreProvider),
         _changeStore = _ref.read(syncChangeStoreProvider),
         super(const SettingsState()) {
     _ref.onDispose(() => _active = false);
@@ -320,9 +319,10 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
       String key, Map<String, dynamic> snapshot) async {
     if (!_isCurrent || !_session.isReal) return;
     await _changeStore.enqueue(
-      settingsSyncChange(
+      await _store.createSyncChange(
         key: key,
         data: _settingsSnapshot(_settingsFromMap(snapshot)),
+        isCurrentSession: () => _isCurrent,
       ),
       isCurrentSession: () => _isCurrent,
     );
@@ -412,5 +412,6 @@ final settingsProvider =
     StateNotifierProvider<SettingsNotifier, SettingsState>((ref) {
   ref.watch(sessionProvider);
   ref.watch(accountStorageScopeProvider.select((scope) => scope.namespace));
+  ref.watch(accountSettingsStoreProvider);
   return SettingsNotifier(ref);
 });

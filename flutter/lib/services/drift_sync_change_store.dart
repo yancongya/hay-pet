@@ -110,6 +110,7 @@ class DriftSyncChangeStore extends SyncChangeStore {
   Future<void> reconcilePush({
     required List<PendingSyncChange> submitted,
     Set<String> acknowledgedLocalIds = const {},
+    Map<String, DateTime> acknowledgedVersions = const {},
     Map<String, String> retryErrors = const {},
     bool Function()? isCurrentSession,
   }) {
@@ -118,6 +119,7 @@ class DriftSyncChangeStore extends SyncChangeStore {
         change.localId: jsonEncode(change.toJson()),
     };
     final acknowledged = Set<String>.of(acknowledgedLocalIds);
+    final versions = Map<String, DateTime>.of(acknowledgedVersions);
     final errors = Map<String, String>.of(retryErrors);
     return _transaction(() async {
       for (final current in await _read()) {
@@ -125,6 +127,27 @@ class DriftSyncChangeStore extends SyncChangeStore {
           continue;
         }
         if (acknowledged.contains(current.localId)) {
+          if (current.entityType == 'settings') {
+            final row = await database
+                .select(database.accountSettingsRows)
+                .getSingleOrNull();
+            if (row != null && row.namespace != scope.namespace) {
+              throw StateError('本地设置与当前账号不匹配，已停止同步');
+            }
+            if (row?.versionMicros ==
+                current.updatedAt.microsecondsSinceEpoch) {
+              final version = versions[current.localId];
+              if (version == null) {
+                throw const FormatException('设置同步回执缺少有效版本，请升级服务器后重试');
+              }
+              // Only the unchanged submitted document may adopt the server's
+              // clock-clamped version. Commit it together with dequeueing.
+              await (database.update(database.accountSettingsRows)
+                    ..where((row) => row.id.equals(1)))
+                  .write(AccountSettingsRowsCompanion(
+                      versionMicros: Value(version.microsecondsSinceEpoch)));
+            }
+          }
           await (database.delete(database.syncOutboxRows)
                 ..where((row) => row.localId.equals(current.localId)))
               .go();

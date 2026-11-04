@@ -1,6 +1,6 @@
 # Flutter Settings Contract
 
-Updated: 2026-11-03. This document owns required behavior and source entry
+Updated: 2026-11-05. This document owns required behavior and source entry
 points, not implementation progress. Current results and open defects belong
 in the [current plan](../../PLAN.md) and its verification report.
 
@@ -89,6 +89,33 @@ Trailing disabled controls must not disable the whole row's semantics.
 
 ## Data Safety
 
+- Native settings and their pending sync snapshot must use the same account
+  Drift connection and transaction. The provider and pull applier resolve one
+  shared platform store; Web retains its scoped preference adapter.
+- The native v11 store lazily imports only the verified account's namespaced
+  preference document, preserving the original bytes. Import markers and the
+  normalized document commit together; global legacy settings are not assigned
+  to whichever account logs in next. Corrupt documents and mismatched storage
+  scopes fail without replacement. Queue migration retains its own existing
+  preservation rules.
+- Remote settings check pending work and merge inside the same native
+  transaction, so a pending local save cannot be overwritten between the check
+  and persistence. Native settings retain a whole-snapshot version after queue
+  acknowledgement, so older delayed pulls are consumed without overwriting
+  newer state. Missing versions and equal-version changes to known values fail;
+  matching pulled versions can fill absent defaults. Local queue versions derive from
+  the committed document. Old-session writes cannot publish to another session.
+- Settings push receipts include the server's `effective_updated_at`. The native
+  outbox adopts it and acknowledges the unchanged submitted document in the same
+  transaction, including correction of a fast device clock. A newer local edit
+  cannot be changed by an old receipt. Missing versions retain pending work and
+  request a server upgrade instead of reporting synchronization success.
+  The backend reuses its exact request fingerprint for settings retries, so a
+  lost response replay does not overwrite an intervening remote edit. Equal
+  timestamps with conflicting payloads are rejected, not acknowledged.
+- These requirements do not by themselves connect Vue's currently local-only
+  settings store to the backend. End-to-end settings synchronization and
+  full field-level UI acceptance remain separate open work in PLAN.
 - Real-account imports/exports use the account-transfer contract, with
   preflight, explicit conflict handling and actual media bytes. Refresh both
   clients and read the backend after a write; a parsed package alone is not import success.

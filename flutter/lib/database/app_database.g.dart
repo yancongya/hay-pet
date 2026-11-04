@@ -5001,6 +5001,319 @@ class SyncOutboxStatesCompanion extends UpdateCompanion<SyncOutboxState> {
   }
 }
 
+class $AccountSettingsRowsTable extends AccountSettingsRows
+    with TableInfo<$AccountSettingsRowsTable, AccountSettingsRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AccountSettingsRowsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(1));
+  static const VerificationMeta _namespaceMeta =
+      const VerificationMeta('namespace');
+  @override
+  late final GeneratedColumn<String> namespace = GeneratedColumn<String>(
+      'namespace', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _snapshotJsonMeta =
+      const VerificationMeta('snapshotJson');
+  @override
+  late final GeneratedColumn<String> snapshotJson = GeneratedColumn<String>(
+      'snapshot_json', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _legacyJsonMeta =
+      const VerificationMeta('legacyJson');
+  @override
+  late final GeneratedColumn<String> legacyJson = GeneratedColumn<String>(
+      'legacy_json', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _versionMicrosMeta =
+      const VerificationMeta('versionMicros');
+  @override
+  late final GeneratedColumn<int> versionMicros = GeneratedColumn<int>(
+      'version_micros', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [id, namespace, snapshotJson, legacyJson, versionMicros];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'account_settings_rows';
+  @override
+  VerificationContext validateIntegrity(Insertable<AccountSettingsRow> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('namespace')) {
+      context.handle(_namespaceMeta,
+          namespace.isAcceptableOrUnknown(data['namespace']!, _namespaceMeta));
+    } else if (isInserting) {
+      context.missing(_namespaceMeta);
+    }
+    if (data.containsKey('snapshot_json')) {
+      context.handle(
+          _snapshotJsonMeta,
+          snapshotJson.isAcceptableOrUnknown(
+              data['snapshot_json']!, _snapshotJsonMeta));
+    } else if (isInserting) {
+      context.missing(_snapshotJsonMeta);
+    }
+    if (data.containsKey('legacy_json')) {
+      context.handle(
+          _legacyJsonMeta,
+          legacyJson.isAcceptableOrUnknown(
+              data['legacy_json']!, _legacyJsonMeta));
+    }
+    if (data.containsKey('version_micros')) {
+      context.handle(
+          _versionMicrosMeta,
+          versionMicros.isAcceptableOrUnknown(
+              data['version_micros']!, _versionMicrosMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  AccountSettingsRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AccountSettingsRow(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      namespace: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}namespace'])!,
+      snapshotJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}snapshot_json'])!,
+      legacyJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}legacy_json']),
+      versionMicros: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}version_micros']),
+    );
+  }
+
+  @override
+  $AccountSettingsRowsTable createAlias(String alias) {
+    return $AccountSettingsRowsTable(attachedDatabase, alias);
+  }
+}
+
+class AccountSettingsRow extends DataClass
+    implements Insertable<AccountSettingsRow> {
+  final int id;
+  final String namespace;
+  final String snapshotJson;
+  final String? legacyJson;
+  final int? versionMicros;
+  const AccountSettingsRow(
+      {required this.id,
+      required this.namespace,
+      required this.snapshotJson,
+      this.legacyJson,
+      this.versionMicros});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['namespace'] = Variable<String>(namespace);
+    map['snapshot_json'] = Variable<String>(snapshotJson);
+    if (!nullToAbsent || legacyJson != null) {
+      map['legacy_json'] = Variable<String>(legacyJson);
+    }
+    if (!nullToAbsent || versionMicros != null) {
+      map['version_micros'] = Variable<int>(versionMicros);
+    }
+    return map;
+  }
+
+  AccountSettingsRowsCompanion toCompanion(bool nullToAbsent) {
+    return AccountSettingsRowsCompanion(
+      id: Value(id),
+      namespace: Value(namespace),
+      snapshotJson: Value(snapshotJson),
+      legacyJson: legacyJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(legacyJson),
+      versionMicros: versionMicros == null && nullToAbsent
+          ? const Value.absent()
+          : Value(versionMicros),
+    );
+  }
+
+  factory AccountSettingsRow.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AccountSettingsRow(
+      id: serializer.fromJson<int>(json['id']),
+      namespace: serializer.fromJson<String>(json['namespace']),
+      snapshotJson: serializer.fromJson<String>(json['snapshotJson']),
+      legacyJson: serializer.fromJson<String?>(json['legacyJson']),
+      versionMicros: serializer.fromJson<int?>(json['versionMicros']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'namespace': serializer.toJson<String>(namespace),
+      'snapshotJson': serializer.toJson<String>(snapshotJson),
+      'legacyJson': serializer.toJson<String?>(legacyJson),
+      'versionMicros': serializer.toJson<int?>(versionMicros),
+    };
+  }
+
+  AccountSettingsRow copyWith(
+          {int? id,
+          String? namespace,
+          String? snapshotJson,
+          Value<String?> legacyJson = const Value.absent(),
+          Value<int?> versionMicros = const Value.absent()}) =>
+      AccountSettingsRow(
+        id: id ?? this.id,
+        namespace: namespace ?? this.namespace,
+        snapshotJson: snapshotJson ?? this.snapshotJson,
+        legacyJson: legacyJson.present ? legacyJson.value : this.legacyJson,
+        versionMicros:
+            versionMicros.present ? versionMicros.value : this.versionMicros,
+      );
+  AccountSettingsRow copyWithCompanion(AccountSettingsRowsCompanion data) {
+    return AccountSettingsRow(
+      id: data.id.present ? data.id.value : this.id,
+      namespace: data.namespace.present ? data.namespace.value : this.namespace,
+      snapshotJson: data.snapshotJson.present
+          ? data.snapshotJson.value
+          : this.snapshotJson,
+      legacyJson:
+          data.legacyJson.present ? data.legacyJson.value : this.legacyJson,
+      versionMicros: data.versionMicros.present
+          ? data.versionMicros.value
+          : this.versionMicros,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AccountSettingsRow(')
+          ..write('id: $id, ')
+          ..write('namespace: $namespace, ')
+          ..write('snapshotJson: $snapshotJson, ')
+          ..write('legacyJson: $legacyJson, ')
+          ..write('versionMicros: $versionMicros')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, namespace, snapshotJson, legacyJson, versionMicros);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AccountSettingsRow &&
+          other.id == this.id &&
+          other.namespace == this.namespace &&
+          other.snapshotJson == this.snapshotJson &&
+          other.legacyJson == this.legacyJson &&
+          other.versionMicros == this.versionMicros);
+}
+
+class AccountSettingsRowsCompanion extends UpdateCompanion<AccountSettingsRow> {
+  final Value<int> id;
+  final Value<String> namespace;
+  final Value<String> snapshotJson;
+  final Value<String?> legacyJson;
+  final Value<int?> versionMicros;
+  const AccountSettingsRowsCompanion({
+    this.id = const Value.absent(),
+    this.namespace = const Value.absent(),
+    this.snapshotJson = const Value.absent(),
+    this.legacyJson = const Value.absent(),
+    this.versionMicros = const Value.absent(),
+  });
+  AccountSettingsRowsCompanion.insert({
+    this.id = const Value.absent(),
+    required String namespace,
+    required String snapshotJson,
+    this.legacyJson = const Value.absent(),
+    this.versionMicros = const Value.absent(),
+  })  : namespace = Value(namespace),
+        snapshotJson = Value(snapshotJson);
+  static Insertable<AccountSettingsRow> custom({
+    Expression<int>? id,
+    Expression<String>? namespace,
+    Expression<String>? snapshotJson,
+    Expression<String>? legacyJson,
+    Expression<int>? versionMicros,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (namespace != null) 'namespace': namespace,
+      if (snapshotJson != null) 'snapshot_json': snapshotJson,
+      if (legacyJson != null) 'legacy_json': legacyJson,
+      if (versionMicros != null) 'version_micros': versionMicros,
+    });
+  }
+
+  AccountSettingsRowsCompanion copyWith(
+      {Value<int>? id,
+      Value<String>? namespace,
+      Value<String>? snapshotJson,
+      Value<String?>? legacyJson,
+      Value<int?>? versionMicros}) {
+    return AccountSettingsRowsCompanion(
+      id: id ?? this.id,
+      namespace: namespace ?? this.namespace,
+      snapshotJson: snapshotJson ?? this.snapshotJson,
+      legacyJson: legacyJson ?? this.legacyJson,
+      versionMicros: versionMicros ?? this.versionMicros,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (namespace.present) {
+      map['namespace'] = Variable<String>(namespace.value);
+    }
+    if (snapshotJson.present) {
+      map['snapshot_json'] = Variable<String>(snapshotJson.value);
+    }
+    if (legacyJson.present) {
+      map['legacy_json'] = Variable<String>(legacyJson.value);
+    }
+    if (versionMicros.present) {
+      map['version_micros'] = Variable<int>(versionMicros.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AccountSettingsRowsCompanion(')
+          ..write('id: $id, ')
+          ..write('namespace: $namespace, ')
+          ..write('snapshotJson: $snapshotJson, ')
+          ..write('legacyJson: $legacyJson, ')
+          ..write('versionMicros: $versionMicros')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -5013,6 +5326,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $SyncOutboxRowsTable syncOutboxRows = $SyncOutboxRowsTable(this);
   late final $SyncOutboxStatesTable syncOutboxStates =
       $SyncOutboxStatesTable(this);
+  late final $AccountSettingsRowsTable accountSettingsRows =
+      $AccountSettingsRowsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -5025,7 +5340,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         photoRows,
         userTagRows,
         syncOutboxRows,
-        syncOutboxStates
+        syncOutboxStates,
+        accountSettingsRows
       ];
 }
 
@@ -7323,6 +7639,180 @@ typedef $$SyncOutboxStatesTableProcessedTableManager = ProcessedTableManager<
     ),
     SyncOutboxState,
     PrefetchHooks Function()>;
+typedef $$AccountSettingsRowsTableCreateCompanionBuilder
+    = AccountSettingsRowsCompanion Function({
+  Value<int> id,
+  required String namespace,
+  required String snapshotJson,
+  Value<String?> legacyJson,
+  Value<int?> versionMicros,
+});
+typedef $$AccountSettingsRowsTableUpdateCompanionBuilder
+    = AccountSettingsRowsCompanion Function({
+  Value<int> id,
+  Value<String> namespace,
+  Value<String> snapshotJson,
+  Value<String?> legacyJson,
+  Value<int?> versionMicros,
+});
+
+class $$AccountSettingsRowsTableFilterComposer
+    extends Composer<_$AppDatabase, $AccountSettingsRowsTable> {
+  $$AccountSettingsRowsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get namespace => $composableBuilder(
+      column: $table.namespace, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get snapshotJson => $composableBuilder(
+      column: $table.snapshotJson, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get legacyJson => $composableBuilder(
+      column: $table.legacyJson, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get versionMicros => $composableBuilder(
+      column: $table.versionMicros, builder: (column) => ColumnFilters(column));
+}
+
+class $$AccountSettingsRowsTableOrderingComposer
+    extends Composer<_$AppDatabase, $AccountSettingsRowsTable> {
+  $$AccountSettingsRowsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get namespace => $composableBuilder(
+      column: $table.namespace, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get snapshotJson => $composableBuilder(
+      column: $table.snapshotJson,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get legacyJson => $composableBuilder(
+      column: $table.legacyJson, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get versionMicros => $composableBuilder(
+      column: $table.versionMicros,
+      builder: (column) => ColumnOrderings(column));
+}
+
+class $$AccountSettingsRowsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AccountSettingsRowsTable> {
+  $$AccountSettingsRowsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get namespace =>
+      $composableBuilder(column: $table.namespace, builder: (column) => column);
+
+  GeneratedColumn<String> get snapshotJson => $composableBuilder(
+      column: $table.snapshotJson, builder: (column) => column);
+
+  GeneratedColumn<String> get legacyJson => $composableBuilder(
+      column: $table.legacyJson, builder: (column) => column);
+
+  GeneratedColumn<int> get versionMicros => $composableBuilder(
+      column: $table.versionMicros, builder: (column) => column);
+}
+
+class $$AccountSettingsRowsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $AccountSettingsRowsTable,
+    AccountSettingsRow,
+    $$AccountSettingsRowsTableFilterComposer,
+    $$AccountSettingsRowsTableOrderingComposer,
+    $$AccountSettingsRowsTableAnnotationComposer,
+    $$AccountSettingsRowsTableCreateCompanionBuilder,
+    $$AccountSettingsRowsTableUpdateCompanionBuilder,
+    (
+      AccountSettingsRow,
+      BaseReferences<_$AppDatabase, $AccountSettingsRowsTable,
+          AccountSettingsRow>
+    ),
+    AccountSettingsRow,
+    PrefetchHooks Function()> {
+  $$AccountSettingsRowsTableTableManager(
+      _$AppDatabase db, $AccountSettingsRowsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AccountSettingsRowsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AccountSettingsRowsTableOrderingComposer(
+                  $db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AccountSettingsRowsTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String> namespace = const Value.absent(),
+            Value<String> snapshotJson = const Value.absent(),
+            Value<String?> legacyJson = const Value.absent(),
+            Value<int?> versionMicros = const Value.absent(),
+          }) =>
+              AccountSettingsRowsCompanion(
+            id: id,
+            namespace: namespace,
+            snapshotJson: snapshotJson,
+            legacyJson: legacyJson,
+            versionMicros: versionMicros,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required String namespace,
+            required String snapshotJson,
+            Value<String?> legacyJson = const Value.absent(),
+            Value<int?> versionMicros = const Value.absent(),
+          }) =>
+              AccountSettingsRowsCompanion.insert(
+            id: id,
+            namespace: namespace,
+            snapshotJson: snapshotJson,
+            legacyJson: legacyJson,
+            versionMicros: versionMicros,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$AccountSettingsRowsTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $AccountSettingsRowsTable,
+    AccountSettingsRow,
+    $$AccountSettingsRowsTableFilterComposer,
+    $$AccountSettingsRowsTableOrderingComposer,
+    $$AccountSettingsRowsTableAnnotationComposer,
+    $$AccountSettingsRowsTableCreateCompanionBuilder,
+    $$AccountSettingsRowsTableUpdateCompanionBuilder,
+    (
+      AccountSettingsRow,
+      BaseReferences<_$AppDatabase, $AccountSettingsRowsTable,
+          AccountSettingsRow>
+    ),
+    AccountSettingsRow,
+    PrefetchHooks Function()>;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -7343,4 +7833,6 @@ class $AppDatabaseManager {
       $$SyncOutboxRowsTableTableManager(_db, _db.syncOutboxRows);
   $$SyncOutboxStatesTableTableManager get syncOutboxStates =>
       $$SyncOutboxStatesTableTableManager(_db, _db.syncOutboxStates);
+  $$AccountSettingsRowsTableTableManager get accountSettingsRows =>
+      $$AccountSettingsRowsTableTableManager(_db, _db.accountSettingsRows);
 }

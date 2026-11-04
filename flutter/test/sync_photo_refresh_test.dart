@@ -37,6 +37,7 @@ import 'package:haypet_mobile/repositories/in_memory_weight_repository.dart';
 import 'package:haypet_mobile/screens/photos/photos_screen.dart';
 import 'package:haypet_mobile/screens/settings/sync_backup_screen.dart';
 import 'package:haypet_mobile/services/sync_pull_applier.dart';
+import 'package:haypet_mobile/services/account_settings_store.dart';
 import 'package:haypet_mobile/services/sync_realtime_service.dart';
 import 'package:haypet_mobile/utils/weight_units.dart';
 import 'package:http/http.dart' as http;
@@ -98,6 +99,7 @@ void main() {
             'entity_type': 'settings',
             'entity_id': 'preferences',
             'action': 'update',
+            'updated_at': '2026-11-05T01:00:00Z',
             'data': {'weight_unit': 'kg', 'theme': 'light', 'language': 'en'},
           }
         ], 1);
@@ -113,6 +115,64 @@ void main() {
         harness.container.read(weightStateProvider).unit, WeightUnit.kilogram);
     expect(harness.state.lastSyncCursor, 1);
     expect(harness.cursors, ['0', '0']);
+  });
+
+  test('native settings without a version retain data and the pull cursor',
+      () async {
+    final database = AppDatabase.memory();
+    final harness = await _Harness.create(database: database);
+    addTearDown(database.close);
+    addTearDown(harness.dispose);
+    harness.onPull = (_) async => _page([
+          {
+            'entity_type': 'settings',
+            'entity_id': 'theme',
+            'action': 'update',
+            'data': {'theme': 'dark'},
+          }
+        ], 1);
+    expect(await harness.sync.pullChanges(), isFalse);
+    expect(harness.state.lastSyncCursor, isNull);
+    expect(await database.select(database.accountSettingsRows).get(), isEmpty);
+    expect(harness.state.error, isNotNull);
+  });
+
+  test('acknowledged settings ignore an older page while advancing its cursor',
+      () async {
+    final database = AppDatabase.memory();
+    final harness = await _Harness.create(database: database);
+    addTearDown(database.close);
+    addTearDown(harness.dispose);
+    final store = harness.container.read(accountSettingsStoreProvider);
+    final queue = harness.container.read(syncChangeStoreProvider);
+    await store.update({'theme': 'dark'}, afterPersist: (snapshot) async {
+      await queue
+          .enqueue(await store.createSyncChange(key: 'theme', data: snapshot));
+    });
+    final pending = await queue.listPending();
+    await queue.reconcilePush(submitted: pending, acknowledgedLocalIds: {
+      pending.single.localId
+    }, acknowledgedVersions: {
+      pending.single.localId: pending.single.updatedAt
+    });
+    harness.onPull = (_) async => _page([
+          {
+            'entity_type': 'settings',
+            'entity_id': 'theme',
+            'action': 'update',
+            'updated_at': pending.single.updatedAt
+                .subtract(const Duration(microseconds: 1))
+                .toUtc()
+                .toIso8601String(),
+            'data': {'theme': 'light'},
+          }
+        ], 1);
+    expect(await harness.sync.pullChanges(), isTrue);
+    expect(harness.state.lastSyncCursor, 1);
+    expect(harness.container.read(settingsProvider).themeMode,
+        HayPetThemeMode.dark);
+    expect(await store.read(), {'theme': 'dark'});
+    expect(await queue.listPending(), isEmpty);
   });
 
   test('unknown-only settings never write credentials or stall native cursor',
@@ -925,6 +985,9 @@ class _Harness {
       if (database == null)
         syncChangeStoreProvider.overrideWith((ref) =>
             SyncChangeStore.scoped(ref.watch(accountStorageScopeProvider))),
+      if (database == null)
+        accountSettingsStoreProvider.overrideWith((ref) =>
+            AccountSettingsStore(ref.watch(accountStorageScopeProvider))),
       if (database != null) databaseProvider.overrideWithValue(database),
       petRepositoryProvider.overrideWithValue(harness.pets),
       weightRepositoryProvider.overrideWith((ref) =>

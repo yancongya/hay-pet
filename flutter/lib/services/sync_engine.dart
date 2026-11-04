@@ -2,6 +2,7 @@ import 'dart:async';
 
 import '../api/client.dart';
 import '../models/sync_change.dart';
+import '../utils/api_timestamp.dart';
 import 'sync_change_store.dart';
 
 typedef PushPending = Future<SyncPushSummary> Function({Set<String>? localIds});
@@ -73,6 +74,7 @@ class SyncEngine {
     final acceptedKeys = <(String, String)>{};
     final skippedKeys = <(String, String)>{};
     final resultReasons = <(String, String), String>{};
+    final resultVersions = <(String, String), DateTime>{};
     var accepted = 0;
     var rejected = 0;
     var skipped = 0;
@@ -80,6 +82,8 @@ class SyncEngine {
     for (final result in resultDetails) {
       final key = _entityKey(result.entityType, result.entityId);
       final reason = result.reason;
+      final version = result.effectiveUpdatedAt;
+      if (version != null) resultVersions[key] = version;
       if (reason != null && reason.trim().isNotEmpty) {
         resultReasons[key] = reason;
       }
@@ -99,11 +103,14 @@ class SyncEngine {
     }
 
     final acknowledgedLocalIds = <String>{};
+    final acknowledgedVersions = <String, DateTime>{};
     final retryErrors = <String, String>{};
     for (final change in pending) {
       final key = _entityKey(change.entityType, change.entityId);
       if (acceptedKeys.contains(key) || skippedKeys.contains(key)) {
         acknowledgedLocalIds.add(change.localId);
+        final version = resultVersions[key];
+        if (version != null) acknowledgedVersions[change.localId] = version;
       } else {
         retryErrors[change.localId] = resultReasons[key] ?? '服务器未接受该变更';
       }
@@ -112,6 +119,7 @@ class SyncEngine {
     await _store.reconcilePush(
       submitted: pending,
       acknowledgedLocalIds: acknowledgedLocalIds,
+      acknowledgedVersions: acknowledgedVersions,
       retryErrors: retryErrors,
       isCurrentSession: isCurrentSession,
     );
@@ -148,12 +156,15 @@ List<SyncPushResultDetail> _parsePushResults(
     final entityId = raw['entity_id'];
     final status = raw['status'];
     final reason = raw['reason'];
+    final effectiveVersion = raw['effective_updated_at'];
     if (entityType is! String ||
         entityType.trim().isEmpty ||
         entityId is! String ||
         entityId.trim().isEmpty ||
         status is! String ||
-        (raw.containsKey('reason') && reason is! String)) {
+        (raw.containsKey('reason') && reason is! String) ||
+        (raw.containsKey('effective_updated_at') &&
+            effectiveVersion is! String)) {
       throw const FormatException(
           'Invalid sync push result: invalid field type');
     }
@@ -174,6 +185,9 @@ List<SyncPushResultDetail> _parsePushResults(
         entityId: entityId,
         status: status,
         reason: reason as String?,
+        effectiveUpdatedAt: effectiveVersion is String
+            ? parseApiTimestamp(effectiveVersion)
+            : null,
       ),
     );
   }

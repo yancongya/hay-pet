@@ -402,6 +402,7 @@ class _CreationStore extends DriftSyncChangeStore {
   Future<void> reconcilePush({
     required List<PendingSyncChange> submitted,
     Set<String> acknowledgedLocalIds = const {},
+    Map<String, DateTime> acknowledgedVersions = const {},
     Map<String, String> retryErrors = const {},
     bool Function()? isCurrentSession,
   }) {
@@ -409,6 +410,7 @@ class _CreationStore extends DriftSyncChangeStore {
     return super.reconcilePush(
         submitted: submitted,
         acknowledgedLocalIds: acknowledgedLocalIds,
+        acknowledgedVersions: acknowledgedVersions,
         retryErrors: retryErrors,
         isCurrentSession: isCurrentSession);
   }

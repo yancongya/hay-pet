@@ -187,6 +187,17 @@ class SyncOutboxStates extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+class AccountSettingsRows extends Table {
+  IntColumn get id => integer().withDefault(const Constant(1))();
+  TextColumn get namespace => text()();
+  TextColumn get snapshotJson => text()();
+  TextColumn get legacyJson => text().nullable()();
+  IntColumn get versionMicros => integer().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 @DriftDatabase(
   tables: [
     PetRows,
@@ -197,6 +208,7 @@ class SyncOutboxStates extends Table {
     UserTagRows,
     SyncOutboxRows,
     SyncOutboxStates,
+    AccountSettingsRows,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -218,7 +230,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -276,6 +288,9 @@ class AppDatabase extends _$AppDatabase {
           }
           if (from < 10) {
             await _migrateTimestampPrecision();
+          }
+          if (from < 11) {
+            await m.createTable(accountSettingsRows);
           }
           // Drift sets this again after onUpgrade. Commit it with the data so a
           // crash between those steps cannot multiply timestamps a second time.

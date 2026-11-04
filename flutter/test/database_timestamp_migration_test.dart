@@ -122,6 +122,31 @@ void main() {
     });
   }
 
+  test('v10 adds settings without changing microseconds or existing rows',
+      () async {
+    createLegacyDatabase(file, 10);
+    for (var pass = 0; pass < 2; pass++) {
+      final database = open();
+      for (final entry in legacyRows(10).entries) {
+        final actual = (await database
+                .customSelect('SELECT * FROM ${entry.key}')
+                .getSingle())
+            .data;
+        for (final field in entry.value.entries) {
+          expect(actual[field.key], field.value,
+              reason: '${entry.key}.${field.key}');
+        }
+      }
+      expect(
+          await database.select(database.accountSettingsRows).get(), isEmpty);
+      expect(
+          (await database.customSelect('PRAGMA user_version').getSingle())
+              .read<int>('user_version'),
+          11);
+      await close(database);
+    }
+  });
+
   for (final version in [6, 9]) {
     test('v$version nullable tombstone remains null', () async {
       createLegacyDatabase(file, version);
@@ -175,7 +200,7 @@ void main() {
         try {
           final committed = checkpoint.endsWith('after-commit');
           expect(raw.select('PRAGMA user_version').single['user_version'],
-              committed ? 10 : version);
+              committed ? 11 : version);
           expect(
               raw
                   .select('SELECT created_at FROM pet_rows')
@@ -255,7 +280,7 @@ void main() {
         final raw = sql.sqlite3.open(file.path);
         try {
           expect(raw.select('PRAGMA user_version').single['user_version'],
-              checkpoint == 'after-commit' ? 10 : version);
+              checkpoint == 'after-commit' ? 11 : version);
         } finally {
           raw.close();
         }
@@ -269,7 +294,7 @@ Future<void> _expectUpgraded(AppDatabase database, int oldVersion) async {
   expect(
       (await database.customSelect('PRAGMA user_version').getSingle())
           .read<int>('user_version'),
-      10);
+      11);
   for (final entry in legacyRows(oldVersion).entries) {
     final actual =
         (await database.customSelect('SELECT * FROM ${entry.key}').getSingle())
@@ -294,6 +319,7 @@ Future<void> _expectUpgraded(AppDatabase database, int oldVersion) async {
   await database.select(database.userTagRows).get();
   await database.select(database.syncOutboxRows).get();
   await database.select(database.syncOutboxStates).get();
+  expect(await database.select(database.accountSettingsRows).get(), isEmpty);
 }
 
 Future<void> _insertTypedRows(AppDatabase db, DateTime date) async {
