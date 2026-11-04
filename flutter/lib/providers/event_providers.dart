@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/event_record.dart';
+import '../models/saved_record_creation.dart';
 import '../repositories/event_repository.dart';
 import '../repositories/event_repository_provider.dart'
     if (dart.library.io) '../repositories/event_repository_provider_io.dart';
@@ -124,9 +125,16 @@ class EventNotifier extends StateNotifier<EventState> {
   Future<void> addRecord(EventDraft draft) async {
     final petId = _activePetId;
     if (petId == null) return;
-    final record = await _repository.createEvent(petId, draft);
-    state =
-        state.copyWith(records: [record, ...state.records]..sort(_sortDesc));
+    final saved = await recoverSavedRecord<EventRecord>(
+        () => _repository.createEvent(petId, draft));
+    final record = saved.record;
+    state = state.copyWith(
+      records: [
+        record,
+        ...state.records.where((current) => current.id != record.id),
+      ]..sort(_sortDesc),
+      error: saved.warning,
+    );
   }
 
   Future<void> updateRecord(String id, EventDraft draft) async {
@@ -174,7 +182,9 @@ class EventNotifier extends StateNotifier<EventState> {
       checkinDate: today,
       tagIds: task.tagIds,
     );
-    final checkinRecord = await _repository.createEvent(petId, checkinDraft);
+    final saved = await recoverSavedRecord<EventRecord>(
+        () => _repository.createEvent(petId, checkinDraft));
+    final checkinRecord = saved.record;
 
     // 2. Update task stats
     final nextDue = _calculateNextDue(task);
@@ -205,9 +215,11 @@ class EventNotifier extends StateNotifier<EventState> {
 
     state = state.copyWith(
       records: [
-        for (final r in state.records) r.id == taskId ? updatedTask : r,
+        for (final r in state.records)
+          if (r.id != checkinRecord.id) r.id == taskId ? updatedTask : r,
         checkinRecord,
       ]..sort(_sortDesc),
+      error: saved.warning,
     );
     return true;
   }
@@ -258,9 +270,16 @@ class EventNotifier extends StateNotifier<EventState> {
       streak: 0,
       nextDueDate: today,
     );
-    final record = await _repository.createEvent(petId, taskDraft);
-    state =
-        state.copyWith(records: [record, ...state.records]..sort(_sortDesc));
+    final saved = await recoverSavedRecord<EventRecord>(
+        () => _repository.createEvent(petId, taskDraft));
+    final record = saved.record;
+    state = state.copyWith(
+      records: [
+        record,
+        ...state.records.where((current) => current.id != record.id),
+      ]..sort(_sortDesc),
+      error: saved.warning,
+    );
     return record;
   }
 }

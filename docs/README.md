@@ -16,7 +16,9 @@
 - [Current plan](PLAN.md): sole backlog, order, progress and evidence links
 - [Plan / Goal workflow](development-standards.md#planning-and-execution): lightweight execution without GSD
 - [Research index](../.planning/research/README.md): still-relevant strategies and their evidence boundaries
-- [Current regression evidence](verification/2026-11-03-regression.md): actions,
+- [Creation recovery acceptance](verification/2026-11-05-creation-recovery.md):
+  current native creation/receipt batch and real-account evidence
+- [Earlier regression evidence](verification/2026-11-03-regression.md): actions,
   field matrix, reproduced issues and explicit unverified states
 
 ## Flutter feature contracts

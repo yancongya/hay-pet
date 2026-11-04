@@ -1,11 +1,19 @@
 import '../api/client.dart';
 import '../models/expense_record.dart';
+import '../services/record_creation_sync.dart';
+import '../services/sync_change_store.dart';
 import 'expense_repository.dart';
 
 class ApiExpenseRepository implements ExpenseRepository {
   ApiExpenseRepository(this._apiClient);
 
   final ApiClient _apiClient;
+
+  Future<T> runCreation<T>(
+          SyncChangeStore store, Future<T> Function(PushCreation push) create,
+          {bool Function()? isCurrentSession}) =>
+      runRecordCreation(_apiClient, store, create,
+          isCurrentSession: isCurrentSession);
 
   @override
   Future<List<ExpenseRecord>> listExpenses(String petId) async {

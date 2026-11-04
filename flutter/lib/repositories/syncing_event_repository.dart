@@ -2,13 +2,14 @@ import '../models/event_record.dart';
 import '../services/sync_change_builder.dart';
 import '../services/sync_change_store.dart';
 import 'drift_event_repository.dart';
+import 'api_event_repository.dart';
 import 'event_repository.dart';
 import 'record_sync_coordinator.dart';
 
 class SyncingEventRepository implements EventRepository {
   SyncingEventRepository({
     required DriftEventRepository local,
-    required EventRepository remote,
+    required ApiEventRepository remote,
     required Future<bool> Function() hasRemoteSession,
     bool Function()? isCurrentSession,
     SyncChangeStore changeStore = const SyncChangeStore(),
@@ -20,7 +21,8 @@ class SyncingEventRepository implements EventRepository {
           localGet: local.getEvent,
           remoteGet: remote.getEvent,
           localCreate: local.createEvent,
-          remoteCreate: remote.createEvent,
+          runCreate: (create) => remote.runCreation(changeStore, create,
+              isCurrentSession: isCurrentSession),
           localUpdate: local.updateEvent,
           remoteUpdate: remote.updateEvent,
           localDelete: local.deleteEvent,

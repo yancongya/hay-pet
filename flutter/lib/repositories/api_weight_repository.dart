@@ -1,11 +1,19 @@
 import '../api/client.dart';
 import '../models/weight_record.dart';
+import '../services/record_creation_sync.dart';
+import '../services/sync_change_store.dart';
 import 'weight_repository.dart';
 
 class ApiWeightRepository implements WeightRepository {
   ApiWeightRepository(this._apiClient);
 
   final ApiClient _apiClient;
+
+  Future<T> runCreation<T>(
+          SyncChangeStore store, Future<T> Function(PushCreation push) create,
+          {bool Function()? isCurrentSession}) =>
+      runRecordCreation(_apiClient, store, create,
+          isCurrentSession: isCurrentSession);
 
   @override
   Future<List<WeightRecord>> listWeights(String petId) async {
@@ -19,8 +27,8 @@ class ApiWeightRepository implements WeightRepository {
   @override
   Future<WeightRecord?> getWeight(String petId, String id) async {
     try {
-      final response =
-          await _apiClient.get('/pets/$petId/weights/$id') as Map<String, dynamic>;
+      final response = await _apiClient.get('/pets/$petId/weights/$id')
+          as Map<String, dynamic>;
       return WeightRecord.fromJson(response);
     } on ApiException catch (error) {
       if (error.statusCode == 404) return null;

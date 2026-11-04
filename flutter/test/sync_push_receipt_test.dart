@@ -14,6 +14,74 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
+  test('selected push snapshots IDs while waiting behind background sync',
+      () async {
+    final store = _ReceiptStore();
+    final background = _change('background');
+    final selected = _change('selected');
+    final unrelated = _change('unrelated');
+    await store.enqueue(background);
+    final started = Completer<void>();
+    final release = Completer<void>();
+    var requests = 0;
+    final client = MockClient((request) async {
+      if (++requests == 1) {
+        expect(jsonDecode(request.body)['changes'], [background.toPushJson()]);
+        started.complete();
+        await release.future;
+        return _response({
+          'results': [_result('background', 'accepted')]
+        });
+      }
+      expect(jsonDecode(request.body)['changes'], [selected.toPushJson()]);
+      return _response({
+        'results': [_result('selected', 'accepted')]
+      });
+    });
+    final backgroundPush = _engine(client, store: store).pushPending();
+    await started.future;
+    await store.enqueue(selected);
+    await store.enqueue(unrelated);
+    final ids = {selected.localId};
+    final formPush = _engine(client, store: store).pushPending(localIds: ids);
+    ids.add(unrelated.localId);
+    expect(requests, 1);
+    release.complete();
+    expect((await backgroundPush).accepted, 1);
+    expect((await formPush).accepted, 1);
+    expect(requests, 2);
+    await _expectQueue(store, [unrelated]);
+  });
+
+  test(
+      'selected push does not resend a creation acknowledged by background sync',
+      () async {
+    final store = _ReceiptStore();
+    final selected = _change('selected');
+    await store.enqueue(selected);
+    final started = Completer<void>();
+    final release = Completer<void>();
+    var requests = 0;
+    final client = MockClient((request) async {
+      requests++;
+      started.complete();
+      await release.future;
+      return _response({
+        'results': [_result('selected', 'accepted')]
+      });
+    });
+    final backgroundPush = _engine(client, store: store).pushPending();
+    await started.future;
+    final formPush =
+        _engine(client, store: store).pushPending(localIds: {selected.localId});
+    release.complete();
+    expect((await backgroundPush).accepted, 1);
+    final summary = await formPush;
+    expect((summary.accepted, summary.skipped, summary.rejected), (0, 0, 0));
+    expect(requests, 1);
+    await _expectQueue(store, []);
+  });
+
   test('valid mixed receipt reconciles by entity key, not response order',
       () async {
     final store = _ReceiptStore();

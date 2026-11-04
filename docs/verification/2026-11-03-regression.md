@@ -4,6 +4,8 @@ Status: in progress. This is not a full-app or native-device acceptance claim.
 Latest execution: 2026-11-05.
 The November 3-4 tables retain their historical scope. Current batch results
 are in [Durable Native Outbox](#2026-11-05-durable-native-outbox).
+The subsequent creation-recovery batch has its own
+[November 5 acceptance record](2026-11-05-creation-recovery.md).
 
 ## Environment and Evidence
 

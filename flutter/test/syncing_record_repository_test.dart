@@ -261,6 +261,7 @@ void main() {
 
       for (final status in [401, 403, 409, 422, 500]) {
         for (final operation in ['create', 'edit', 'delete', 'list', 'get']) {
+          if (operation == 'create' && status == 500) continue;
           test('$operation propagates HTTP $status without offline writes',
               () async {
             if (operation != 'create') await h.seed();
@@ -277,12 +278,23 @@ void main() {
         }
       }
 
-      test('invalid response is not treated as an offline create', () async {
-        h.reply = (_) async => http.Response('not-json', 200);
-        await expectLater(h.create('New'), throwsFormatException);
-        expect(await h.store.countPending(), 0);
-        expect(await h.localList(), isEmpty);
-      });
+      for (final failure in ['server-error', 'invalid-response']) {
+        test('$failure preserves one creation with its original identity',
+            () async {
+          h.reply = (_) async => failure == 'server-error'
+              ? http.Response('{"detail":"unconfirmed"}', 500)
+              : http.Response('not-json', 200);
+          final created = await h.create('New');
+          final pending = (await h.store.listPending()).single;
+          final local = (await h.localList()).single;
+          expect(pending.entityId, created.entityId);
+          expect(local.entityId, created.entityId);
+          expect(pending.action, 'create');
+          expect(pending.data?['notes'], 'New');
+          expect(local.data?['notes'], 'New');
+          expect(pending.retryCount, 1);
+        });
+      }
 
       test(
           'production pull provider shares the cache and rejects the old session',
@@ -381,16 +393,27 @@ void main() {
           };
           final pending = h.operate(operation);
           await started.future;
+          final durableBeforeResponse =
+              (await h.store.listPending()).map((c) => c.toJson()).toList();
           h.active = false;
           response.complete(h.response(list: operation == 'list'));
           await expectLater(pending, throwsStateError);
-          expect((await h.localGet())?.data?['notes'],
-              operation == 'create' ? null : 'Local');
-          expect(await h.store.countPending(), 0);
+          if (operation == 'create') {
+            final queued = (await h.store.listPending()).single;
+            final local = (await h.localList()).single;
+            expect(local.entityId, queued.entityId);
+            expect(local.data?['notes'], 'New');
+            expect(
+                (await h.store.listPending()).map((c) => c.toJson()).toList(),
+                durableBeforeResponse);
+          } else {
+            expect((await h.localGet())?.data?['notes'], 'Local');
+            expect(await h.store.countPending(), 0);
+          }
         });
       }
 
-      test('late transport failure cannot queue under a changed session',
+      test('late transport failure preserves only the old durable creation',
           () async {
         final started = Completer<void>();
         final response = Completer<http.Response>();
@@ -400,11 +423,16 @@ void main() {
         };
         final pending = h.create('Old account');
         await started.future;
+        final durableBeforeResponse =
+            (await h.store.listPending()).single.toJson();
         h.active = false;
         response.completeError(http.ClientException('old request closed'));
         await expectLater(pending, throwsStateError);
-        expect(await h.localList(), isEmpty);
-        expect(await h.store.countPending(), 0);
+        final queued = (await h.store.listPending()).single;
+        expect(queued.toJson(), durableBeforeResponse);
+        final local = (await h.localList()).single;
+        expect(local.entityId, queued.entityId);
+        expect(local.data?['notes'], 'Old account');
       });
 
       for (final operation in ['create', 'edit', 'delete']) {
@@ -483,12 +511,15 @@ void main() {
         }
       }
 
-      test(
-          'local persistence error after remote success is not an offline create',
-          () async {
-        h.failCacheWrite = true;
-        h.reply = (_) async => h.response();
+      test('local creation write failure prevents HTTP dispatch', () async {
+        h.failAfterLocalWrite = true;
+        var requests = 0;
+        h.reply = (_) async {
+          requests++;
+          return h.response();
+        };
         await expectLater(h.create('New'), throwsStateError);
+        expect(requests, 0);
         expect(await h.store.countPending(), 0);
         expect(await h.localList(), isEmpty);
       });

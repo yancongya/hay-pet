@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 
 import '../database/app_database.dart';
 import '../models/event_record.dart';
+import '../utils/uuid.dart';
 import 'event_repository.dart';
 
 class DriftEventRepository implements EventRepository {
@@ -34,7 +35,7 @@ class DriftEventRepository implements EventRepository {
   Future<EventRecord> createEvent(String petId, EventDraft draft) async {
     final now = DateTime.now();
     final record = EventRecord(
-      id: 'event-${now.microsecondsSinceEpoch}',
+      id: 'event-${uuidV4()}',
       petId: petId,
       recordType: draft.recordType,
       description: draft.description,

@@ -118,9 +118,9 @@ real-account wrapper checks passed on 2026-11-04; native UI remains unverified):
 - Refresh/get must preserve pending creates/edits/deletes and local writes that
   finish while an older remote read is in flight. An acknowledged queue item
   must not let that older response erase the local version.
-- Only transport failures permit offline mutation fallback. Authentication,
-  permission, validation, server, decoding and local-storage failures propagate;
-  they must not create a second record or silently report a remote save.
+- Updates/deletes only use offline fallback for transport failures. Creation
+  uses the durable local-first contract below; a post-commit failure must not
+  create a second record or silently report a confirmed remote save.
 - Repositories bind API credentials to the session that created them and reject
   stale-session responses before updating the cache or pending queue.
 - Queue acknowledgement removes only submitted versions. Concurrent enqueues,
@@ -131,8 +131,8 @@ real-account wrapper checks passed on 2026-11-04; native UI remains unverified):
 - Web enqueue and clear check preference persistence results and restore the
   prior queue/count on failure. Native outbox persistence now uses the same
   Drift instance as the repositories; see the durable-outbox contract below.
-- These checks do not replace uncertain-POST recovery, legacy-data recovery
-  or native-device acceptance.
+- These earlier checks do not replace the dedicated creation-recovery evidence
+  below, legacy-data recovery or native-device acceptance.
 
 Session-boundary continuation (focused automation on 2026-11-05):
 
@@ -185,9 +185,8 @@ in `docs/PLAN.md` and the dated verification report.
 - Settings and the Web queue use SharedPreferences; the native queue uses
   account-scoped Drift v9 as described below. External backup
   preferences/credentials and some runtime preferences are still global;
-  this is not complete application-wide account isolation. Uncertain POST
-  recovery, legacy recovery, millisecond migration and native-device acceptance
-  remain separate work.
+  this is not complete application-wide account isolation. Legacy recovery,
+  millisecond migration and native-device acceptance remain separate work.
 
 ### Native Durable Outbox
 
@@ -222,6 +221,43 @@ in `docs/PLAN.md` and the dated verification report.
   cross storage/transaction boundaries. Pet/tag transaction paths require
   separate durable acceptance. OS process kill, hardware power loss and device
   UI acceptance are not inferred from isolate termination tests.
+
+### Durable Creation Recovery
+
+- Native weight/expense/event creation persists the record and its existing
+  outbox snapshot before HTTP, then submit that same identity through the
+  existing sync engine. It must not issue an anonymous-ID REST create followed
+  by a second, differently identified offline create. Web REST behavior is
+  unchanged by this native safety batch.
+- Preparation and first-result reconciliation reserve the existing push gate.
+  A background push cannot submit the new identity before its foreground
+  authorization/validation result is known. No second sync queue is introduced.
+- Exact accepted record requests have a durable fingerprint in the
+  existing server change log. A retry confirms that request even after a later
+  edit/delete or server timestamp clamping; it never replays old fields onto a
+  newer record. Different requests are not considered successful merely because
+  their timestamps match. Existing no-fingerprint logs retain their legacy
+  boundary and are not guessed into new receipts.
+- Definitive authorization/validation failure must be shown to the caller and
+  roll back only that unchanged new local record/queue item. Transport failure,
+  5xx or an unreadable receipt leave the already persisted identity recoverable;
+  retries must not generate another record. Session changes preserve the old
+  account's durable work without publishing it to the new account.
+- If post-commit receipt persistence or bookkeeping fails, the typed
+  `SavedRecordCreation` outcome carries the already durable record. Providers
+  retain that ID and present a saved-but-unconfirmed warning; the form must not
+  invite another create. Pre-commit failures and stale sessions still fail.
+- Newer local edits/deletes remain separate submitted snapshots. An old receipt
+  cannot acknowledge them or resurrect a deleted record. Queue mutation and
+  record rollback retain the shared transaction and account guards.
+- The accepted batch has passed 15 real-backend committed-response-loss cases
+  across three record types, with
+  file reopen, local/remote edit/delete, REST/second-Drift readback and unchanged
+  side effects on exact retry. Backend concurrency and migration tests passed;
+  35 Provider/widget tests cover saved-warning outcomes. Final full-suite and
+  new-build browser results are in the
+  [dated acceptance record](../verification/2026-11-05-creation-recovery.md).
+  These do not substitute for physical-device acceptance.
 
 ## Empty States
 

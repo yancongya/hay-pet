@@ -4,10 +4,13 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
+import '../api/client.dart';
 import '../database/app_database.dart';
 import '../models/sync_change.dart';
+import '../models/saved_record_creation.dart';
 import '../services/sync_change_builder.dart';
 import '../services/sync_change_store.dart';
+import '../services/record_creation_sync.dart';
 
 class RecordSyncCoordinator<R, D> {
   RecordSyncCoordinator({
@@ -18,7 +21,7 @@ class RecordSyncCoordinator<R, D> {
     required this.localGet,
     required this.remoteGet,
     required this.localCreate,
-    required this.remoteCreate,
+    required this.runCreate,
     required this.localUpdate,
     required this.remoteUpdate,
     required this.localDelete,
@@ -35,7 +38,8 @@ class RecordSyncCoordinator<R, D> {
   final String entityType;
   final Future<List<R>> Function(String) localList, remoteList;
   final Future<R?> Function(String, String) localGet, remoteGet;
-  final Future<R> Function(String, D) localCreate, remoteCreate;
+  final Future<R> Function(String, D) localCreate;
+  final Future<R> Function(Future<R> Function(PushCreation)) runCreate;
   final Future<R> Function(String, String, D) localUpdate, remoteUpdate;
   final Future<void> Function(String, String) localDelete, remoteDelete;
   final Future<void> Function(R) upsert;
@@ -221,33 +225,116 @@ class RecordSyncCoordinator<R, D> {
         if (!await hasRemoteSession()) {
           return _cache(() => localCreate(petId, draft));
         }
-        _checkSession();
-        final order = ++_gates.sequence;
-        final R remote;
-        try {
-          remote = await remoteCreate(petId, draft);
-        } catch (error) {
-          if (!_isTransportFailure(error)) rethrow;
-          return _cache(() async {
+        return runCreate((pushCreate) async {
+          _checkSession();
+          final order = ++_gates.sequence;
+          final prepared = await _cache(() async {
             final record = await localCreate(petId, draft);
-            await _enqueue(change(record, 'create'));
-            return record;
+            _validate(record, petId);
+            final pending = change(record, 'create');
+            await _enqueue(pending);
+            return (
+              record: record,
+              pending: pending,
+              fingerprint: _fingerprint(await localGet(petId, _id(record)))
+            );
           });
-        }
-        _validate(remote, petId);
-        // Local persistence failures must not run the offline-create branch.
-        return _cache(() async {
-          final id = _id(remote);
-          if (!_canApplyRemote(id, remote, order)) {
-            final current = await localGet(petId, id);
-            if (current == null) throw StateError('记录已被删除，请刷新后重试');
-            return current;
+          final id = _id(prepared.record);
+          try {
+            await pushCreate(prepared.pending);
+          } catch (error) {
+            _checkSession();
+            if (_isDefinitiveCreateFailure(error)) {
+              await _afterDurableCreate(
+                  prepared.record,
+                  () => _cache(() async {
+                        final pending = (await _pending())[id];
+                        if (pending != null &&
+                            _sameMutation(pending, prepared.pending) &&
+                            _fingerprint(await localGet(petId, id)) ==
+                                prepared.fingerprint) {
+                          await localDelete(petId, id);
+                          await store.reconcilePush(
+                              submitted: [pending],
+                              acknowledgedLocalIds: {pending.localId},
+                              isCurrentSession: isCurrentSession);
+                        }
+                      }));
+              rethrow;
+            }
+            if (!_isUncertainCreateFailure(error)) {
+              throw SavedRecordCreation(prepared.record, error);
+            }
+            return _afterDurableCreate(
+                prepared.record,
+                () => _cache(() async {
+                      final pending = (await _pending())[id];
+                      if (pending != null &&
+                          _sameMutation(pending, prepared.pending) &&
+                          error is! RecordCreationRejected &&
+                          error is! RecordCreationUnconfirmed) {
+                        await store.reconcilePush(submitted: [
+                          pending
+                        ], retryErrors: {
+                          pending.localId: '创建结果尚未确认，将使用同一记录重试'
+                        }, isCurrentSession: isCurrentSession);
+                      }
+                      final current = await localGet(petId, id);
+                      if (current == null) throw StateError('记录已被删除，请刷新后重试');
+                      return _fingerprint(current) == prepared.fingerprint
+                          ? prepared.record
+                          : current;
+                    }));
           }
-          await upsert(remote);
-          _rememberRemote(id, remote, await localGet(petId, id), order);
-          return remote;
+          return _afterDurableCreate(
+              prepared.record,
+              () => _cache(() async {
+                    final current = await localGet(petId, id);
+                    if (current == null) throw StateError('记录已被删除，请刷新后重试');
+                    if (!(await _pending()).containsKey(id) &&
+                        _fingerprint(current) == prepared.fingerprint) {
+                      // A confirmed push has a known request order, but its server version
+                      // may be clock-clamped. The next fresh pull/read supplies that version.
+                      _gates.remote[_key(id)] = _RemoteSnapshot(
+                          fingerprint: _fingerprint(current),
+                          version: null,
+                          order: order);
+                    }
+                    return _fingerprint(current) == prepared.fingerprint
+                        ? prepared.record
+                        : current;
+                  }));
         });
       });
+
+  Future<T> _afterDurableCreate<T>(R saved, Future<T> Function() work) async {
+    try {
+      return await work();
+    } catch (error) {
+      _checkSession();
+      throw SavedRecordCreation(saved, error);
+    }
+  }
+
+  bool _sameMutation(PendingSyncChange current, PendingSyncChange submitted) =>
+      current.localId == submitted.localId &&
+      jsonEncode(current.toPushJson()) == jsonEncode(submitted.toPushJson());
+
+  bool _isDefinitiveCreateFailure(Object error) {
+    if (error is RecordCreationRejected) return error.isDefinitive;
+    return error is ApiException &&
+        const {400, 401, 403, 404, 409, 422}.contains(error.statusCode);
+  }
+
+  bool _isUncertainCreateFailure(Object error) =>
+      _isTransportFailure(error) ||
+      error is FormatException ||
+      error is TypeError ||
+      error is RecordCreationRejected ||
+      (error is ApiException &&
+          (error.statusCode >= 500 ||
+              error.statusCode == 408 ||
+              error.statusCode == 429));
 
   Future<R> update(String petId, String id, D draft) => _mutation(() async {
         if (!await hasRemoteSession()) {

@@ -4,6 +4,8 @@ import '../api/client.dart';
 import '../models/sync_change.dart';
 import 'sync_change_store.dart';
 
+typedef PushPending = Future<SyncPushSummary> Function({Set<String>? localIds});
+
 class SyncEngine {
   const SyncEngine({
     required ApiClient apiClient,
@@ -26,22 +28,34 @@ class SyncEngine {
   // during HTTP: new edits must remain enqueueable while a push is in flight.
   static Future<void>? _pushes;
 
-  Future<SyncPushSummary> pushPending() async {
+  Future<SyncPushSummary> pushPending({Set<String>? localIds}) async {
+    final selection = localIds == null ? null : Set<String>.of(localIds);
+    return withPushLock((push) => push(localIds: selection));
+  }
+
+  /// Creation reserves the same gate before making a new outbox row visible.
+  /// A background request cannot submit it before its first result is resolved.
+  Future<T> withPushLock<T>(
+      Future<T> Function(PushPending push) operation) async {
     final previous = _pushes;
     final completion = Completer<void>();
     _pushes = completion.future;
     try {
       if (previous != null) await previous;
-      return await _pushPending();
+      _checkSession();
+      return await operation(_pushPending);
     } finally {
       if (identical(_pushes, completion.future)) _pushes = null;
       completion.complete();
     }
   }
 
-  Future<SyncPushSummary> _pushPending() async {
+  Future<SyncPushSummary> _pushPending({Set<String>? localIds}) async {
     _checkSession();
-    final pending = await _store.listPending();
+    final pending = (await _store.listPending())
+        .where(
+            (change) => localIds == null || localIds.contains(change.localId))
+        .toList();
     _checkSession();
     if (pending.isEmpty) {
       return const SyncPushSummary(accepted: 0, rejected: 0, skipped: 0);

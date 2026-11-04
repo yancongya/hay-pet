@@ -7,6 +7,9 @@ SQLITE_OPTIONAL_COLUMNS: dict[str, list[tuple[str, str]]] = {
     "users": [
         ("session_version", "INTEGER NOT NULL DEFAULT 0"),
     ],
+    "sync_changes": [
+        ("request_fingerprint", "VARCHAR(64)"),
+    ],
     "photos": [
         ("mime_type", "VARCHAR(100)"),
         ("size_bytes", "INTEGER"),
@@ -45,3 +48,8 @@ def ensure_runtime_schema(engine) -> None:
                     connection.execute(
                         text(f"ALTER TABLE {table} ADD COLUMN {name} {column_type}")
                     )
+        if "sync_changes" in table_names:
+            connection.execute(text(
+                "CREATE UNIQUE INDEX IF NOT EXISTS ix_sync_changes_user_request "
+                "ON sync_changes (user_id, request_fingerprint)"
+            ))

@@ -1,11 +1,19 @@
 import '../api/client.dart';
 import '../models/event_record.dart';
+import '../services/record_creation_sync.dart';
+import '../services/sync_change_store.dart';
 import 'event_repository.dart';
 
 class ApiEventRepository implements EventRepository {
   ApiEventRepository(this._apiClient);
 
   final ApiClient _apiClient;
+
+  Future<T> runCreation<T>(
+          SyncChangeStore store, Future<T> Function(PushCreation push) create,
+          {bool Function()? isCurrentSession}) =>
+      runRecordCreation(_apiClient, store, create,
+          isCurrentSession: isCurrentSession);
 
   @override
   Future<List<EventRecord>> listEvents(String petId) async {

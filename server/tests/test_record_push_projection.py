@@ -197,8 +197,11 @@ def test_full_outbox_lifecycle_projects_records_photos_and_canonical_stream(
     assert len(tombstones) == 3
     assert all(row["action"] == "delete" for row in tombstones)
     assert next(row for row in tombstones if row["entity_type"] == entity_type)["data"] is None
-    assert _push(api, restored)[0]["reason"] == "older_than_existing"
     before = _snapshot()
+    # This exact request was accepted before the delete; acknowledge its
+    # immutable receipt without restoring the record or its attachments.
+    replay = _push(api, restored)[0]
+    assert (replay["status"], replay["reason"]) == ("skipped", "idempotent")
     assert _push(api, deleted)[0]["status"] == "skipped"
     assert _snapshot() == before
 

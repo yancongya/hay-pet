@@ -16,6 +16,7 @@ import '../../providers/user_tag_providers.dart';
 import '../../theme/theme.dart';
 import '../../theme/tokens.dart';
 import '../../utils/taxonomy_resolver.dart';
+import '../../utils/user_facing_error.dart';
 import '../../utils/weight_units.dart';
 import 'image_upload_widget.dart';
 import 'category_icon_widget.dart';
@@ -185,6 +186,8 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
     if (_saving || _attachmentUploading) return false;
     if (!_validate()) return false;
     setState(() => _saving = true);
+    var saved = false;
+    String? warning;
     try {
       if (_activeType == RecordType.weight) {
         final w = double.parse(_weightCtrl.text);
@@ -203,6 +206,7 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
               .updateWeight(r.id, draft);
         } else {
           await ref.read(weightStateProvider.notifier).addWeight(draft);
+          warning = ref.read(weightStateProvider).error;
         }
       } else if (_editing && _activeType == RecordType.expense) {
         final r = ref.read(recordFormProvider).editRecord as ExpenseRecord;
@@ -242,6 +246,7 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
               notes: _notesCtrl.text,
               images: _images,
             ));
+        warning = ref.read(expenseStateProvider).error;
       } else if (_activeType == RecordType.event) {
         final draft = EventDraft(
           recordType: _eventType,
@@ -259,15 +264,20 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
         } else {
           await ref.read(eventStateProvider.notifier).addRecord(draft);
         }
+        warning = ref.read(eventStateProvider).error;
       }
+      saved = true;
+      if (mounted && warning != null) _showSnack(warning);
       ref.read(recordFormProvider.notifier).closeForm();
       if (mounted && closeDialog) Navigator.of(context).pop();
       return true;
     } catch (e) {
-      _showSnack('\u4fdd\u5b58\u5931\u8d25\uff1a$e');
+      if (mounted) {
+        _showSnack(userFacingError(e, fallback: '保存失败，请稍后重试'));
+      }
       return false;
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted && !saved) setState(() => _saving = false);
     }
   }
 

@@ -23,7 +23,9 @@ from src.services.user_tag_service import (
     update_user_tag,
 )
 from src.services.sync_changes import append_sync_change
-from src.services.record_sync import RECORD_INPUTS, RecordSyncError, project_record_change
+from src.services.record_sync import (
+    RECORD_INPUTS, RecordSyncError, project_record_change, record_request_fingerprint,
+)
 from ...websocket_manager import ws_manager
 
 router = APIRouter()
@@ -53,6 +55,21 @@ class SyncPushRequest(BaseModel):
     changes: List[SyncChangeInput]
 
 
+def _push_transaction(db: Session = Depends(get_db)):
+    # Reserve SQLite's writer before auth/receipt/LWW reads, also for mixed
+    # batches. A deferred BEGIN at the first savepoint is too late to serialize
+    # read-then-write decisions and max(change_id) allocation across connections.
+    connection = db.connection()
+    if (connection.dialect.name == "sqlite"
+            and not connection.connection.driver_connection.in_transaction):
+        connection.exec_driver_sql("BEGIN IMMEDIATE")
+    try:
+        yield db
+    except Exception:
+        db.rollback()
+        raise
+
+
 def _begin_savepoint(db: Session):
     # SQLite legacy transaction control does not BEGIN for SAVEPOINT.
     connection = db.connection()
@@ -65,7 +82,7 @@ def _begin_savepoint(db: Session):
 @router.post("/push")
 async def sync_push(
     request: SyncPushRequest,
-    db: Session = Depends(get_db),
+    db: Session = Depends(_push_transaction),
     current_user=Depends(get_current_user),
 ):
     """同步推送 - 批量处理变更"""
@@ -115,34 +132,7 @@ async def sync_push(
         # 时钟偏移防御
         max_allowed = now + timedelta(seconds=5)
         incoming_updated_at = min(updated_at, max_allowed)
-        
-        # LWW 冲突检查
-        existing = db.query(SyncChange).filter(
-            SyncChange.user_id == user_id,
-            SyncChange.entity_type == change.entity_type,
-            SyncChange.entity_id == change.entity_id,
-        ).order_by(SyncChange.updated_at.desc()).first()
-        
-        if existing:
-            if incoming_updated_at < existing.updated_at:
-                # 拒绝：incoming < existing
-                results.append({
-                    "entity_type": change.entity_type,
-                    "entity_id": change.entity_id,
-                    "status": "rejected",
-                    "reason": "older_than_existing",
-                })
-                continue
-            elif incoming_updated_at == existing.updated_at:
-                # 幂等跳过
-                results.append({
-                    "entity_type": change.entity_type,
-                    "entity_id": change.entity_id,
-                    "status": "skipped",
-                    "reason": "idempotent",
-                })
-                continue
-        
+
         if change.entity_type in RECORD_INPUTS:
             savepoint = _begin_savepoint(db)
             try:
@@ -150,6 +140,7 @@ async def sync_push(
                     db, user_id=user_id, entity_type=change.entity_type,
                     entity_id=change.entity_id, action=change.action, data=change.data,
                     updated_at=incoming_updated_at, device_id=change.device_id,
+                    request_fingerprint=record_request_fingerprint(user_id, change.model_dump()),
                 )
                 savepoint.commit()
             except (ValidationError, RecordSyncError) as error:
@@ -171,6 +162,33 @@ async def sync_push(
             })
             notifications.extend(record_notifications)
             continue
+
+        # LWW 冲突检查
+        existing = db.query(SyncChange).filter(
+            SyncChange.user_id == user_id,
+            SyncChange.entity_type == change.entity_type,
+            SyncChange.entity_id == change.entity_id,
+        ).order_by(SyncChange.updated_at.desc()).first()
+
+        if existing:
+            if incoming_updated_at < existing.updated_at:
+                # 拒绝：incoming < existing
+                results.append({
+                    "entity_type": change.entity_type,
+                    "entity_id": change.entity_id,
+                    "status": "rejected",
+                    "reason": "older_than_existing",
+                })
+                continue
+            elif incoming_updated_at == existing.updated_at:
+                # 幂等跳过
+                results.append({
+                    "entity_type": change.entity_type,
+                    "entity_id": change.entity_id,
+                    "status": "skipped",
+                    "reason": "idempotent",
+                })
+                continue
 
         if change.entity_type == "user_tag":
             from src.models.user_tag import UserTag

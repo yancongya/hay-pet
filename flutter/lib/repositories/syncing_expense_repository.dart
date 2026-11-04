@@ -2,13 +2,14 @@ import '../models/expense_record.dart';
 import '../services/sync_change_builder.dart';
 import '../services/sync_change_store.dart';
 import 'drift_expense_repository.dart';
+import 'api_expense_repository.dart';
 import 'expense_repository.dart';
 import 'record_sync_coordinator.dart';
 
 class SyncingExpenseRepository implements ExpenseRepository {
   SyncingExpenseRepository({
     required DriftExpenseRepository local,
-    required ExpenseRepository remote,
+    required ApiExpenseRepository remote,
     required Future<bool> Function() hasRemoteSession,
     bool Function()? isCurrentSession,
     SyncChangeStore changeStore = const SyncChangeStore(),
@@ -20,7 +21,8 @@ class SyncingExpenseRepository implements ExpenseRepository {
           localGet: local.getExpense,
           remoteGet: remote.getExpense,
           localCreate: local.createExpense,
-          remoteCreate: remote.createExpense,
+          runCreate: (create) => remote.runCreation(changeStore, create,
+              isCurrentSession: isCurrentSession),
           localUpdate: local.updateExpense,
           remoteUpdate: remote.updateExpense,
           localDelete: local.deleteExpense,

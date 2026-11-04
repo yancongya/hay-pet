@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/expense_record.dart';
+import '../models/saved_record_creation.dart';
 import '../repositories/expense_repository.dart';
 import '../repositories/expense_repository_provider.dart'
     if (dart.library.io) '../repositories/expense_repository_provider_io.dart';
@@ -84,9 +85,16 @@ class ExpenseNotifier extends StateNotifier<ExpenseState> {
   Future<void> addRecord(ExpenseDraft draft) async {
     final petId = _activePetId;
     if (petId == null) return;
-    final record = await _repository.createExpense(petId, draft);
-    state =
-        state.copyWith(records: [record, ...state.records]..sort(_sortDesc));
+    final saved = await recoverSavedRecord<ExpenseRecord>(
+        () => _repository.createExpense(petId, draft));
+    final record = saved.record;
+    state = state.copyWith(
+      records: [
+        record,
+        ...state.records.where((current) => current.id != record.id),
+      ]..sort(_sortDesc),
+      error: saved.warning,
+    );
   }
 
   Future<void> updateRecord(String id, ExpenseDraft draft) async {

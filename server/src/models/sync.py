@@ -26,6 +26,7 @@ class SyncChange(Base):
     
     # 变更数据
     data = Column(Text, nullable=True)  # JSON 格式的变更数据
+    request_fingerprint = Column(String(64), nullable=True)
     
     # 设备信息
     device_id = Column(String(100), nullable=True)
@@ -38,6 +39,7 @@ class SyncChange(Base):
     __table_args__ = (
         Index('ix_sync_changes_entity', 'entity_type', 'entity_id'),
         Index('ix_sync_changes_user_type', 'user_id', 'entity_type'),
+        Index('ix_sync_changes_user_request', 'user_id', 'request_fingerprint', unique=True),
     )
 
 

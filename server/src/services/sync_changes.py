@@ -19,6 +19,7 @@ def append_sync_change(
     data: dict | None,
     updated_at: datetime,
     device_id: str | None = None,
+    request_fingerprint: str | None = None,
 ) -> SyncChange:
     # Attachment reconciliation can queue several events inside a flush hook.
     with db.no_autoflush:
@@ -36,6 +37,7 @@ def append_sync_change(
         data=json.dumps(data) if data is not None else None,
         updated_at=updated_at,
         device_id=device_id,
+        request_fingerprint=request_fingerprint,
     )
     db.add(change)
     return change

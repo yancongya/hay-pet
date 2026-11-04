@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../models/saved_record_creation.dart';
 import '../models/weight_record.dart';
 import '../repositories/weight_repository.dart';
 import '../repositories/weight_repository_provider.dart'
@@ -124,9 +125,16 @@ class WeightNotifier extends StateNotifier<WeightState> {
   Future<void> addWeight(WeightDraft draft) async {
     final petId = _activePetId;
     if (petId == null) return;
-    final record = await _repository.createWeight(petId, draft);
-    state =
-        state.copyWith(records: [record, ...state.records]..sort(_sortDesc));
+    final saved = await recoverSavedRecord<WeightRecord>(
+        () => _repository.createWeight(petId, draft));
+    final record = saved.record;
+    state = state.copyWith(
+      records: [
+        record,
+        ...state.records.where((current) => current.id != record.id),
+      ]..sort(_sortDesc),
+      error: saved.warning,
+    );
   }
 
   Future<void> updateWeight(String id, WeightDraft draft) async {

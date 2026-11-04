@@ -109,6 +109,7 @@ void main() {
     late SyncingWeightRepository weightRepo;
     late SyncingExpenseRepository expenseRepo;
     late SyncingEventRepository eventRepo;
+    late SyncEngine engine;
     void bindRepositories() {
       weightRepo = SyncingWeightRepository(
           local: DriftWeightRepository(source),
@@ -125,6 +126,15 @@ void main() {
           remote: ApiEventRepository(nativeApi),
           hasRemoteSession: () async => true,
           changeStore: store);
+      engine = SyncEngine(apiClient: apiA, store: store);
+    }
+
+    Future<void> reopenSource() async {
+      await source.close();
+      SharedPreferences.setMockInitialValues({});
+      source = AppDatabase.open(scope: scope, directory: sourceDir);
+      store = DriftSyncChangeStore(source, scope: scope);
+      bindRepositories();
     }
 
     bindRepositories();
@@ -181,14 +191,9 @@ void main() {
     expect(await store.countPending(), 3);
     final persistedQueue =
         (await store.listPending()).map((c) => c.toJson()).toList();
-    await source.close();
-    SharedPreferences.setMockInitialValues({});
-    source = AppDatabase.open(scope: scope, directory: sourceDir);
-    store = DriftSyncChangeStore(source, scope: scope);
+    await reopenSource();
     expect((await store.listPending()).map((c) => c.toJson()).toList(),
         persistedQueue);
-    bindRepositories();
-    final engine = SyncEngine(apiClient: apiA, store: store);
     nativeTransport.offline = false;
     // Successful remote refreshes return empty arrays before the first push.
     // Production wrappers must keep the pending local records visible.
@@ -334,6 +339,170 @@ void main() {
           throwsA(isA<ApiException>()
               .having((error) => error.statusCode, 'status', 404)));
     }
+
+    Future<PendingSyncChange> createRecoveryRecord(
+            String type, String notes) async =>
+        switch (type) {
+          'weight' => weightSyncChange(
+              record: await weightRepo.createWeight(
+                  petId,
+                  WeightDraft(
+                      weight: 45.5, date: date, notes: notes, images: images)),
+              action: 'create'),
+          'expense' => expenseSyncChange(
+              record: await expenseRepo.createExpense(
+                  petId,
+                  ExpenseDraft(
+                      amount: 45.5,
+                      category: 'food',
+                      date: date,
+                      notes: notes,
+                      images: images)),
+              action: 'create'),
+          _ => eventSyncChange(
+              record: await eventRepo.createEvent(
+                  petId,
+                  EventDraft(
+                      recordType: 'online_lesson',
+                      description: 'Recovered lesson',
+                      date: date,
+                      notes: notes,
+                      images: images,
+                      metadata: metadata)),
+              action: 'create'),
+        };
+
+    Future<void> editRecoveryRecord(String type, String id) async {
+      switch (type) {
+        case 'weight':
+          await weightRepo.updateWeight(
+              petId,
+              id,
+              WeightDraft(
+                  weight: 46.25,
+                  date: date,
+                  notes: 'Edited after loss',
+                  images: images));
+        case 'expense':
+          await expenseRepo.updateExpense(
+              petId,
+              id,
+              ExpenseDraft(
+                  amount: 46.25,
+                  category: 'food',
+                  date: date,
+                  notes: 'Edited after loss',
+                  images: images));
+        default:
+          await eventRepo.updateEvent(
+              petId,
+              id,
+              EventDraft(
+                  recordType: 'online_lesson',
+                  description: 'Edited lesson',
+                  date: date,
+                  notes: 'Edited after loss',
+                  images: images,
+                  metadata: metadata));
+      }
+    }
+
+    Future<void> deleteRecoveryRecord(String type, String id) => switch (type) {
+          'weight' => weightRepo.deleteWeight(petId, id),
+          'expense' => expenseRepo.deleteExpense(petId, id),
+          _ => eventRepo.deleteEvent(petId, id),
+        };
+
+    Future<List<dynamic>> serverChanges() async {
+      final response = await apiB.get('/sync/pull?cursor=0&limit=1000');
+      expect(response['has_more'], isFalse);
+      return response['changes'] as List;
+    }
+
+    final creationRecovery = <Map<String, dynamic>>[];
+    for (final type in ['weight', 'expense', 'event']) {
+      for (final scenario in [
+        'retry',
+        'edit',
+        'delete',
+        'remote-edit',
+        'remote-delete'
+      ]) {
+        nativeTransport.dropNextSuccessfulPush = true;
+        final created =
+            await createRecoveryRecord(type, 'Response loss: $scenario');
+        final id = created.entityId;
+        final path = '/pets/$petId/${_path(type)}/$id';
+        expect(nativeTransport.dropNextSuccessfulPush, isFalse);
+        expect(
+            nativeTransport.lastDroppedResults!.single['status'], 'accepted');
+        final pending = (await store.listPending()).single;
+        expect(pending.toPushJson(), created.toPushJson());
+        expect(pending.retryCount, 1);
+        final beforeReopen = pending.toJson();
+        expect((await apiB.get(path))['id'], id);
+        expect(
+            (await apiB.get('/pets/$petId/${_path(type)}') as List)
+                .single['id'],
+            id);
+        expect((await apiB.get('/pets/$petId/photos') as List), hasLength(1));
+        await reopenSource();
+        expect((await store.listPending()).single.toJson(), beforeReopen);
+        expect((await _stored(source, type, petId, id))!.entityId, id);
+
+        if (scenario == 'edit') await editRecoveryRecord(type, id);
+        if (scenario == 'delete') await deleteRecoveryRecord(type, id);
+        if (scenario == 'remote-edit') {
+          await apiB.put(path, body: {'notes': 'Later from client B'});
+        }
+        if (scenario == 'remote-delete') await apiB.delete(path);
+        final changesBeforeRetry = await serverChanges();
+        final photosBeforeRetry = await apiB.get('/pets/$petId/photos');
+        await reopenSource();
+        final retried = await engine.pushPending();
+        final exactRetry = scenario != 'edit' && scenario != 'delete';
+        expect((retried.accepted, retried.skipped, retried.rejected),
+            exactRetry ? (0, 1, 0) : (1, 0, 0));
+        if (exactRetry) {
+          expect(retried.results.single.reason, 'idempotent');
+          expect(await serverChanges(), changesBeforeRetry);
+          expect(await apiB.get('/pets/$petId/photos'), photosBeforeRetry);
+        }
+        expect(await store.countPending(), 0);
+        await pull();
+        final deleted = scenario == 'delete' || scenario == 'remote-delete';
+        if (deleted) {
+          expect(await apiB.get('/pets/$petId/${_path(type)}'), isEmpty);
+          expect(await apiB.get('/pets/$petId/photos'), isEmpty);
+          expect(await _stored(target, type, petId, id), isNull);
+        } else {
+          final expectedNotes = scenario == 'edit'
+              ? 'Edited after loss'
+              : scenario == 'remote-edit'
+                  ? 'Later from client B'
+                  : 'Response loss: $scenario';
+          expect((await apiB.get(path))['notes'], expectedNotes);
+          expect((await _stored(target, type, petId, id))!.data!['notes'],
+              expectedNotes);
+          expect(
+              (await apiB.get('/pets/$petId/${_path(type)}') as List)
+                  .single['id'],
+              id);
+          expect((await apiB.get('/pets/$petId/photos') as List), hasLength(1));
+          await apiB.delete(path);
+        }
+        creationRecovery.add({
+          'entityType': type,
+          'entityId': id,
+          'scenario': scenario,
+          'committedResponseDropped': true,
+          'queueReopened': true,
+          'retryStatus': retried.results.single.status,
+          'noDuplicateRecordOrMedia': true,
+          'secondDriftVerified': true,
+        });
+      }
+    }
     final evidence = {
       'recordedAt': DateTime.now().toUtc().toIso8601String(),
       'backendOrigin': Uri.parse(baseUrl).origin,
@@ -354,6 +523,7 @@ void main() {
       'syncingRepositoryWrappers': true,
       'controlledTransportOutage': true,
       'pendingRefreshProtected': true,
+      'creationResponseLossRecovery': creationRecovery,
       'notCovered': [
         'native device runtime',
         'session ownership',
@@ -378,11 +548,23 @@ class _ControllableTransport extends http.BaseClient {
   _ControllableTransport(this.delegate);
   final http.Client delegate;
   bool offline = false;
+  bool dropNextSuccessfulPush = false;
+  List<dynamic>? lastDroppedResults;
 
   @override
-  Future<http.StreamedResponse> send(http.BaseRequest request) {
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
     if (offline) throw http.ClientException('Controlled transport outage');
-    return delegate.send(request);
+    final response = await delegate.send(request);
+    if (dropNextSuccessfulPush &&
+        request.url.path.endsWith('/sync/push') &&
+        response.statusCode == 200) {
+      final body = jsonDecode(await response.stream.bytesToString())
+          as Map<String, dynamic>;
+      lastDroppedResults = body['results'] as List;
+      dropNextSuccessfulPush = false;
+      throw http.ClientException('Response lost after actual backend commit');
+    }
+    return response;
   }
 }
 

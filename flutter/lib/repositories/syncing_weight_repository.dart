@@ -2,13 +2,14 @@ import '../models/weight_record.dart';
 import '../services/sync_change_builder.dart';
 import '../services/sync_change_store.dart';
 import 'drift_weight_repository.dart';
+import 'api_weight_repository.dart';
 import 'weight_repository.dart';
 import 'record_sync_coordinator.dart';
 
 class SyncingWeightRepository implements WeightRepository {
   SyncingWeightRepository({
     required DriftWeightRepository local,
-    required WeightRepository remote,
+    required ApiWeightRepository remote,
     required Future<bool> Function() hasRemoteSession,
     bool Function()? isCurrentSession,
     SyncChangeStore changeStore = const SyncChangeStore(),
@@ -20,7 +21,8 @@ class SyncingWeightRepository implements WeightRepository {
           localGet: local.getWeight,
           remoteGet: remote.getWeight,
           localCreate: local.createWeight,
-          remoteCreate: remote.createWeight,
+          runCreate: (create) => remote.runCreation(changeStore, create,
+              isCurrentSession: isCurrentSession),
           localUpdate: local.updateWeight,
           remoteUpdate: remote.updateWeight,
           localDelete: local.deleteWeight,

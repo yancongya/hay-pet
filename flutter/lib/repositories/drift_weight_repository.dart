@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 
 import '../database/app_database.dart';
 import '../models/weight_record.dart';
+import '../utils/uuid.dart';
 import 'weight_repository.dart';
 
 class DriftWeightRepository implements WeightRepository {
@@ -34,7 +35,7 @@ class DriftWeightRepository implements WeightRepository {
   Future<WeightRecord> createWeight(String petId, WeightDraft draft) async {
     final now = DateTime.now();
     final record = WeightRecord(
-      id: 'weight-${now.microsecondsSinceEpoch}',
+      id: 'weight-${uuidV4()}',
       petId: petId,
       weight: draft.weight,
       unit: draft.unit,

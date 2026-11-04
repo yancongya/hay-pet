@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 
 import '../database/app_database.dart';
 import '../models/expense_record.dart';
+import '../utils/uuid.dart';
 import 'expense_repository.dart';
 
 class DriftExpenseRepository implements ExpenseRepository {
@@ -34,7 +35,7 @@ class DriftExpenseRepository implements ExpenseRepository {
   Future<ExpenseRecord> createExpense(String petId, ExpenseDraft draft) async {
     final now = DateTime.now();
     final record = ExpenseRecord(
-      id: 'expense-${now.microsecondsSinceEpoch}',
+      id: 'expense-${uuidV4()}',
       petId: petId,
       amount: draft.amount,
       category: draft.category,
