@@ -1,11 +1,15 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
 import { authApi } from '@/api/auth'
 import { message } from 'ant-design-vue'
 import { Lock, X } from 'lucide-vue-next'
 
 const { t } = useI18n()
+const router = useRouter()
+const authStore = useAuthStore()
 const visible = defineModel<boolean>('visible', { default: false })
 
 const form = ref({
@@ -17,12 +21,14 @@ const loading = ref(false)
 const error = ref('')
 
 function handleClose() {
+  if (loading.value) return
   visible.value = false
   form.value = { oldPassword: '', newPassword: '', confirmPassword: '' }
   error.value = ''
 }
 
 async function handleSubmit() {
+  if (loading.value) return
   error.value = ''
 
   if (!form.value.oldPassword) {
@@ -44,8 +50,11 @@ async function handleSubmit() {
       old_password: form.value.oldPassword,
       new_password: form.value.newPassword,
     })
-    message.success(t('account.success.passwordChanged'))
+    message.success(t('account.success.passwordChangedSignIn'))
+    authStore.logout()
+    loading.value = false
     handleClose()
+    await router.replace('/login')
   } catch (err: any) {
     error.value = err.response?.data?.detail || t('common.error.operationFailed')
   } finally {
@@ -61,27 +70,28 @@ async function handleSubmit() {
         <div class="dialog-panel">
           <div class="dialog-header">
             <h3><Lock :size="18" /> {{ t('account.changePassword') }}</h3>
-            <button class="close-btn" @click="handleClose"><X :size="18" /></button>
+            <button class="close-btn" :disabled="loading" @click="handleClose"><X :size="18" /></button>
           </div>
 
           <div class="dialog-body">
+            <p class="password-warning">{{ t('account.hint.passwordRevokesSessions') }}</p>
             <div class="form-field">
               <label>{{ t('account.field.oldPassword') }}</label>
-              <a-input-password v-model:value="form.oldPassword" :placeholder="t('account.placeholder.oldPassword')" size="large" />
+              <a-input-password v-model:value="form.oldPassword" :disabled="loading" :placeholder="t('account.placeholder.oldPassword')" size="large" />
             </div>
             <div class="form-field">
               <label>{{ t('account.field.newPassword') }}</label>
-              <a-input-password v-model:value="form.newPassword" :placeholder="t('account.placeholder.newPassword')" size="large" />
+              <a-input-password v-model:value="form.newPassword" :disabled="loading" :placeholder="t('account.placeholder.newPassword')" size="large" />
             </div>
             <div class="form-field">
               <label>{{ t('account.field.confirmPassword') }}</label>
-              <a-input-password v-model:value="form.confirmPassword" :placeholder="t('account.placeholder.confirmNewPassword')" size="large" @keyup.enter="handleSubmit" />
+              <a-input-password v-model:value="form.confirmPassword" :disabled="loading" :placeholder="t('account.placeholder.confirmNewPassword')" size="large" @keyup.enter="handleSubmit" />
             </div>
             <p v-if="error" class="error-text">{{ error }}</p>
           </div>
 
           <div class="dialog-footer">
-            <button class="cancel-btn" @click="handleClose">{{ t('common.action.cancel') }}</button>
+            <button class="cancel-btn" :disabled="loading" @click="handleClose">{{ t('common.action.cancel') }}</button>
             <a-button type="primary" :loading="loading" @click="handleSubmit">
               {{ t('account.action.changePassword') }}
             </a-button>
@@ -130,6 +140,7 @@ async function handleSubmit() {
   color: var(--color-text-secondary); margin-bottom: 6px;
 }
 .error-text { color: var(--color-error); font-size: 13px; margin: 0; }
+.password-warning { color: var(--color-text-secondary); font-size: 13px; margin: 0; }
 .dialog-footer {
   display: flex; justify-content: flex-end; gap: 10px;
   padding: 16px 20px; border-top: 1px solid var(--color-border);

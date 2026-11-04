@@ -4,11 +4,11 @@ import { usePetStore } from './pet'
 import { MOCK_PHOTOS } from '@/mock/data'
 import { getTagColor } from '@/utils/tagColors'
 import { usePetConfig } from '@/composables/usePetConfig'
-import { normalizePhotoTagValue, photoTagsMatch, resolvePhotoTag } from '@/utils/photoTaxonomy'
-import type { PetConfig } from '@/api/petConfig'
-import { mediaApi, type MediaItem } from '@/api/media'
+import { resolvePhotoTag } from '@/utils/photoTaxonomy'
+import { mediaApi, resolveMediaUrl, type MediaItem } from '@/api/media'
 import { useUserTagsStore } from '@/stores/userTags'
-import { resolveScopedTag } from '@/utils/userTagResolver'
+import { useAuthStore } from '@/stores/auth'
+import { resolveScopedTag, type ResolvedTag } from '@/utils/userTagResolver'
 
 export interface Photo {
   id: string
@@ -28,6 +28,7 @@ export interface Photo {
   size_bytes?: number
   duration_seconds?: number
   storage_key?: string
+  thumbnail_url?: string
   metadata?: Record<string, unknown> | string
 }
 
@@ -38,6 +39,7 @@ export interface TagInfo {
   count: number
   sourceNames: string[]
   fixed: boolean
+  enabled?: boolean
 }
 
 interface AggregateResult {
@@ -51,16 +53,11 @@ interface AggregateResult {
   thisMonthCount: number
 }
 
-function isDemoMode(): boolean {
-  return !localStorage.getItem('access_token') || localStorage.getItem('access_token') === 'demo-token'
-}
-
 function buildAggregate(
   photos: Photo[],
-  tagColorOverrides: Map<string, string>,
-  config: PetConfig | null,
+  resolveTag: (value: string) => ResolvedTag,
 ): AggregateResult {
-  const tagCountMap = new Map<string, { resolved: ReturnType<typeof resolvePhotoTag>, count: number, sourceNames: Set<string> }>()
+  const tagCountMap = new Map<string, { resolved: ResolvedTag, count: number, sourceNames: Set<string> }>()
   const byMonth: Record<string, Photo[]> = {}
   const byCategory: Record<string, Photo[]> = {}
   const favoritePhotos: Photo[] = []
@@ -87,17 +84,19 @@ function buildAggregate(
     byCategory[cat].push(p)
 
     if (p.tags) {
+      const counted = new Set<string>()
       for (const t of p.tags) {
-        const override = tagColorOverrides.get(t)
-        const resolved = resolvePhotoTag(config, t, override || getTagColor(t))
-        const key = resolved.configured ? resolved.id : resolved.label
+        const resolved = resolveTag(t)
+        const key = resolved.id
+        if (!key) continue
         const existing = tagCountMap.get(key)
         if (existing) {
-          existing.count += 1
+          if (!counted.has(key)) existing.count += 1
           existing.sourceNames.add(t)
         } else {
           tagCountMap.set(key, { resolved, count: 1, sourceNames: new Set([t]) })
         }
+        counted.add(key)
       }
     }
   }
@@ -110,6 +109,7 @@ function buildAggregate(
       count,
       sourceNames: Array.from(sourceNames),
       fixed: resolved.fixed,
+      enabled: resolved.enabled,
     }))
     .sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'))
   const allTags = tagsWithInfo.map(tag => tag.name)
@@ -130,12 +130,18 @@ const EMPTY_AGGREGATE: AggregateResult = {
 
 export const usePhotosStore = defineStore('photos', () => {
   const photos = ref<Photo[]>([])
-  const loading = ref(false)
+  const pendingLoads = ref(0)
+  const loading = computed(() => pendingLoads.value > 0)
   const petStore = usePetStore()
+  const auth = useAuthStore()
   const petConfig = usePetConfig()
   const userTagsStore = useUserTagsStore()
   void petConfig.loadPetConfig()
-  void userTagsStore.fetchAll()
+  void userTagsStore.fetchAll().catch(() => {})
+  const accountTags = computed(() => userTagsStore.activeTags.filter(tag =>
+    tag.user_id === auth.user?.id && tag.scope === 'photo' && !tag.deleted_at,
+  ))
+  const isDemoMode = () => auth.isDemo && auth.token === 'demo-token'
 
   const searchQuery = ref('')
   const filterSource = ref<'all' | 'manual' | 'record'>('all')
@@ -160,6 +166,40 @@ export const usePhotosStore = defineStore('photos', () => {
   // --- Cached mock data (only remaps when pet changes) ---
   const cachedMockPetId = ref<string | null>(null)
   const cachedMockPhotos = ref<Photo[]>([])
+  let sessionGeneration = 0
+  let fetchSequence = 0
+  const latestFetch = new Map<string, number>()
+  const pendingPhotoIds = ref(new Set<string>())
+
+  watch([() => auth.user?.id, () => auth.token], () => {
+    sessionGeneration++
+    photos.value = []
+    cachedMockPetId.value = null
+    cachedMockPhotos.value = []
+    pendingLoads.value = 0
+    latestFetch.clear()
+    pendingPhotoIds.value = new Set()
+    searchQuery.value = ''
+    filterSource.value = 'all'
+    filterTags.value = []
+    filterMonth.value = null
+    filterYear.value = null
+    dateRange.value = null
+    timeScope.value = 'all'
+    tagColorOverrides.value.clear()
+    resetPagination()
+  }, { flush: 'sync' })
+
+  function captureSession() {
+    const generation = sessionGeneration
+    const token = auth.token
+    return () => generation === sessionGeneration && token === auth.token &&
+      token === localStorage.getItem('access_token')
+  }
+
+  function canPersist(): boolean {
+    return auth.isReal && !!auth.token && auth.token === localStorage.getItem('access_token')
+  }
 
   const currentPhotos = computed(() => {
     const petId = petStore.activePetId
@@ -179,27 +219,28 @@ export const usePhotosStore = defineStore('photos', () => {
       return cachedMockPhotos.value
     }
 
-    return photos.value.filter(p => p.pet_id === petId)
+    return canPersist() ? photos.value.filter(p => p.pet_id === petId) : []
   })
 
   // --- Single-pass aggregate over currentPhotos ---
   const aggregate = computed<AggregateResult>(() => {
     const list = currentPhotos.value
     if (list.length === 0) return EMPTY_AGGREGATE
-    return buildAggregate(list, tagColorOverrides.value, petConfig.config.value)
+    return buildAggregate(list, resolveTag)
   })
 
   const allTags = computed(() => aggregate.value.allTags)
   const tagsWithInfo = computed<TagInfo[]>(() => {
     const counts = new Map(aggregate.value.tagsWithInfo.map(tag => [tag.id, tag]))
-    return userTagsStore.byScope('photo', true).value.map(tag => ({
+    return [...accountTags.value].sort((a, b) => a.sort - b.sort).map<TagInfo>(tag => ({
       id: tag.id,
       name: tag.name,
-      color: tag.color || getTagColor(tag.name),
+      color: resolveTag(tag.id).color,
       count: counts.get(tag.id)?.count || 0,
       sourceNames: counts.get(tag.id)?.sourceNames || [tag.id],
       fixed: false,
-    })).concat(aggregate.value.tagsWithInfo.filter(tag => !userTagsStore.activeTags.some(userTag => userTag.id === tag.id)))
+      enabled: tag.enabled,
+    })).concat(aggregate.value.tagsWithInfo.filter(tag => !accountTags.value.some(userTag => userTag.id === tag.id)))
   })
   const byMonth = computed(() => aggregate.value.byMonth)
   const byCategory = computed(() => aggregate.value.byCategory)
@@ -225,7 +266,7 @@ export const usePhotosStore = defineStore('photos', () => {
 
     if (filterTags.value.length > 0) {
       const tags = filterTags.value
-      result = result.filter(p => tags.some(tag => p.tags?.some(photoTag => photoTagsMatch(petConfig.config.value, photoTag, tag))))
+      result = result.filter(p => tags.some(tag => p.tags?.some(photoTag => resolveTag(photoTag).id === resolveTag(tag).id)))
     }
 
     // Time scope filtering
@@ -254,11 +295,11 @@ export const usePhotosStore = defineStore('photos', () => {
       result = result.filter(p => p.created_at >= start && p.created_at <= end)
     }
 
-    if (searchQuery.value) {
-      const q = searchQuery.value.toLowerCase()
+    if (searchQuery.value.trim()) {
+      const q = searchQuery.value.trim().toLocaleLowerCase()
       result = result.filter(p =>
-        p.name.toLowerCase().includes(q) ||
-        p.tags?.some(t => resolvePhotoTag(petConfig.config.value, t).label.toLowerCase().includes(q)),
+        getPhotoDisplayName(p).toLocaleLowerCase().includes(q) ||
+        p.tags?.some(t => resolveTag(t).label.toLocaleLowerCase().includes(q)),
       )
     }
 
@@ -280,9 +321,9 @@ export const usePhotosStore = defineStore('photos', () => {
   }
 
   // Reset pagination when filters change
-  watch([filterSource, filterTags, filterMonth, dateRange, searchQuery], () => {
+  watch([filterSource, filterTags, filterMonth, dateRange, searchQuery, timeScope, currentMonth, currentYear], () => {
     resetPagination()
-  })
+  }, { deep: true })
 
   // --- Filter helpers ---
   function setMonth(month: string | null): void {
@@ -328,12 +369,32 @@ export const usePhotosStore = defineStore('photos', () => {
     timeScope.value = 'month'
   }
 
+  function resolveTag(value: string): ResolvedTag {
+    const resolved = resolveScopedTag('photo', value, accountTags.value, petConfig.config.value)
+    return resolved.source === 'legacy'
+      ? { ...resolved, color: tagColorOverrides.value.get(value) || getTagColor(value) }
+      : resolved
+  }
+
+  function getPhotoTags(photo: Photo): ResolvedTag[] {
+    return [...new Map(photo.tags.map(value => {
+      const resolved = resolveTag(value)
+      return [resolved.id, resolved] as const
+    })).values()].filter(tag => tag.id)
+  }
+
+  function getPhotoDisplayName(photo: Photo): string {
+    return photo.source === 'record' && photo.record_type && photo.name === `${photo.record_type} record`
+      ? resolvePhotoTag(petConfig.config.value, photo.record_type).label
+      : photo.name
+  }
+
   function getTagColorFromStore(tagName: string): string {
-    return resolvePhotoTag(petConfig.config.value, tagName, tagColorOverrides.value.get(tagName) || getTagColor(tagName)).color
+    return resolveTag(tagName).color
   }
 
   function getTagDisplayName(tagName: string): string {
-    return resolveScopedTag('photo', tagName, userTagsStore.activeTags, petConfig.config.value).label
+    return resolveTag(tagName).label
   }
 
   function normalizeMedia(item: MediaItem): Photo | null {
@@ -341,44 +402,65 @@ export const usePhotosStore = defineStore('photos', () => {
     const recordType = item.record_type === 'weight' || item.record_type === 'expense' || item.record_type === 'event'
       ? item.record_type
       : undefined
-    let tags: string[] = []
-    if (Array.isArray(item.tags)) tags = item.tags
-    else if (item.tags) { try { tags = JSON.parse(item.tags) } catch { tags = [item.tags] } }
+    let rawTags: unknown = item.tags
+    if (typeof rawTags === 'string') {
+      try { rawTags = JSON.parse(rawTags) } catch { rawTags = [rawTags] }
+    }
+    const tags = Array.isArray(rawTags) ? rawTags.filter((tag): tag is string => typeof tag === 'string') : []
     return { ...item, type: item.type, source: item.source === 'record' ? 'record' : 'manual', record_type: recordType, tags }
   }
 
-  async function fetchPhotos(): Promise<void> {
-    const petId = petStore.activePetId
-    if (!petId || isDemoMode()) return
-    loading.value = true
+  async function fetchPhotos(petId = petStore.activePetId): Promise<void> {
+    if (!petId || !canPersist()) return
+    const isCurrent = captureSession()
+    const request = ++fetchSequence
+    latestFetch.set(petId, request)
+    pendingLoads.value++
     try {
       const media = await mediaApi.list(petId)
+      if (!isCurrent() || latestFetch.get(petId) !== request) return
+      if (media.some(item => item.pet_id !== petId)) throw new Error('Media response pet mismatch')
       photos.value = [...photos.value.filter(photo => photo.pet_id !== petId), ...media.map(normalizeMedia).filter((item): item is Photo => item !== null)]
-    } finally { loading.value = false }
+    } catch (cause) {
+      if (isCurrent()) throw cause
+    } finally {
+      if (isCurrent()) pendingLoads.value--
+    }
   }
 
   // --- Mutations ---
   async function addPhoto(photo: Omit<Photo, 'id' | 'pet_id' | 'created_at'>): Promise<Photo | null> {
     const petId = petStore.activePetId
     if (!petId) return null
-
-    const newPhoto: Photo = {
-      ...photo,
-      id: `p-${Date.now()}`,
-      pet_id: petId,
-      created_at: new Date().toISOString(),
-    }
-
     if (isDemoMode()) {
-      photos.value.unshift(newPhoto)
+      // Initialize the existing visual cache before applying local demo edits.
+      void currentPhotos.value
+      const newPhoto: Photo = { ...photo, id: crypto.randomUUID(), pet_id: petId, created_at: new Date().toISOString() }
+      cachedMockPhotos.value.unshift(newPhoto)
       return newPhoto
     }
+    if (!canPersist()) return null
+    return createPhotoForPet(petId, photo, captureSession())
+  }
 
-    const created = await mediaApi.create(petId, photo)
-    const persisted = normalizeMedia(created)
-    if (!persisted) return null
-    photos.value.unshift(persisted)
-    return persisted
+  async function createPhotoForPet(
+    petId: string,
+    photo: Omit<Photo, 'id' | 'pet_id' | 'created_at'>,
+    isCurrent: () => boolean,
+  ): Promise<Photo | null> {
+    if (!isCurrent()) return null
+    try {
+      const created = await mediaApi.create(petId, photo)
+      if (!isCurrent()) return null
+      const persisted = normalizeMedia(created)
+      if (!persisted || persisted.pet_id !== petId) throw new Error('Invalid media create response')
+      latestFetch.delete(petId)
+      photos.value = [persisted, ...photos.value.filter(item => item.pet_id !== petId || item.id !== persisted.id)]
+      return persisted
+    } catch (cause) {
+      if (isCurrent()) throw cause
+      return null
+    }
   }
 
   async function uploadPhoto(file: File): Promise<Photo | null> {
@@ -388,17 +470,21 @@ export const usePhotosStore = defineStore('photos', () => {
       return addPhoto({
         name: file.name,
         url: URL.createObjectURL(file),
-        type: 'image',
+        type: file.type.startsWith('video/') ? 'video' : 'image',
         source: 'manual',
         tags: [],
         is_favorite: false,
       })
     }
+    if (!canPersist()) return null
+    const isCurrent = captureSession()
     const uploaded = await mediaApi.upload(petId, file)
-    return addPhoto({
+    if (!isCurrent()) return null
+    if (uploaded.type !== 'image' && uploaded.type !== 'video') throw new Error('Images or videos only')
+    return createPhotoForPet(petId, {
       name: uploaded.name,
       url: uploaded.url,
-      type: uploaded.type === 'video' ? 'video' : 'image',
+      type: uploaded.type,
       source: 'manual',
       tags: [],
       mime_type: uploaded.mime_type,
@@ -413,7 +499,7 @@ export const usePhotosStore = defineStore('photos', () => {
         height: uploaded.height,
       },
       is_favorite: false,
-    })
+    }, isCurrent)
   }
 
   async function syncFromRecord(params: {
@@ -422,73 +508,113 @@ export const usePhotosStore = defineStore('photos', () => {
     images: string[]
     category?: string
   }): Promise<void> {
-    const autoTags: string[] = []
+    const petId = petStore.activePetId
+    if (!petId || (!canPersist() && !isDemoMode())) return
+    const isCurrent = captureSession()
+    // The backend may already project attachments. Reuse its IDs and URLs.
+    if (canPersist()) await fetchPhotos(petId)
+    if (!isCurrent()) return
+    const existing = new Set(photos.value.filter(photo => photo.pet_id === petId &&
+      photo.record_id === params.record_id && photo.record_type === params.record_type,
+    ).map(photo => resolveMediaUrl(photo.url)))
+    const autoTags = [...new Set([params.record_type, ...(params.category ? [params.category] : [])])]
 
-    autoTags.push(params.record_type)
-
-    if (params.category) {
-      autoTags.push(params.category)
-      if (params.category.includes('疫苗') || params.category.includes('体检') ||
-          params.category.includes('驱虫') || params.category.includes('医疗')) {
-        autoTags.push('医疗')
-      }
-    }
-
-    for (const url of params.images) {
-      await addPhoto({
-        name: `${params.record_type} record`,
+    for (const url of new Set(params.images)) {
+      if (!isCurrent()) return
+      if (existing.has(resolveMediaUrl(url))) continue
+      const pathname = new URL(url, window.location.origin).pathname
+      const data = {
+        name: resolvePhotoTag(petConfig.config.value, params.record_type).label,
         url,
-        type: 'image',
-        source: 'record',
+        type: /\.(mp4|mov|webm|avi|mkv|m4v|ogv|ogg)$/i.test(pathname) || url.startsWith('data:video/') ? 'video' as const : 'image' as const,
+        source: 'record' as const,
         record_id: params.record_id,
         record_type: params.record_type,
         category: params.category,
         tags: autoTags,
         is_favorite: false,
-      })
+      }
+      if (isDemoMode()) await addPhoto(data)
+      else await createPhotoForPet(petId, data, isCurrent)
+      existing.add(resolveMediaUrl(url))
     }
   }
 
   async function deletePhoto(id: string): Promise<boolean> {
-    if (isDemoMode()) {
-      photos.value = photos.value.filter(p => p.id !== id)
-      return true
-    }
-
-    photos.value = photos.value.filter(p => p.id !== id)
-    return true
+    const photo = currentPhotos.value.find(item => item.id === id)
+    if (!photo || photo.source !== 'manual') return false
+    return mutatePhoto(photo, null)
   }
 
-  async function toggleFavorite(id: string): Promise<void> {
+  async function toggleFavorite(id: string): Promise<boolean> {
     const photo = currentPhotos.value.find(p => p.id === id)
-    if (photo) photo.is_favorite = !photo.is_favorite
+    return photo ? mutatePhoto(photo, { is_favorite: !photo.is_favorite }) : false
+  }
+
+  function isPhotoPending(id: string, petId = petStore.activePetId): boolean {
+    return pendingPhotoIds.value.has(`${petId}:${id}`)
+  }
+
+  async function mutatePhoto(photo: Photo, changes: Partial<MediaItem> | null): Promise<boolean> {
+    const key = `${photo.pet_id}:${photo.id}`
+    if (pendingPhotoIds.value.has(key)) return false
+    if (isDemoMode()) {
+      if (changes) Object.assign(photo, changes)
+      else cachedMockPhotos.value = cachedMockPhotos.value.filter(item => item.id !== photo.id)
+      return true
+    }
+    if (!canPersist()) return false
+    const isCurrent = captureSession()
+    pendingPhotoIds.value.add(key)
+    try {
+      if (changes) {
+        const tags = [...new Set(photo.tags.map(value => resolveTag(value).id))]
+        const payload = JSON.stringify(tags) === JSON.stringify(photo.tags) ? changes : { tags, ...changes }
+        const response = await mediaApi.update(photo.pet_id, photo.id, payload)
+        if (!isCurrent()) return false
+        const persisted = normalizeMedia(response)
+        if (!persisted || persisted.id !== photo.id || persisted.pet_id !== photo.pet_id) {
+          throw new Error('Invalid media update response')
+        }
+        photos.value = photos.value.map(item => item.pet_id === photo.pet_id && item.id === photo.id ? persisted : item)
+      } else {
+        await mediaApi.delete(photo.pet_id, photo.id)
+        if (!isCurrent()) return false
+        photos.value = photos.value.filter(item => item.pet_id !== photo.pet_id || item.id !== photo.id)
+      }
+      latestFetch.delete(photo.pet_id)
+      return true
+    } catch (cause) {
+      if (isCurrent()) throw cause
+      return false
+    } finally {
+      if (isCurrent()) pendingPhotoIds.value.delete(key)
+    }
   }
 
   async function addTagToPhoto(id: string, tag: string): Promise<void> {
     const photo = currentPhotos.value.find(p => p.id === id)
-    const resolved = resolveScopedTag('photo', tag, userTagsStore.activeTags, petConfig.config.value)
-    const normalized = resolved.source === 'user' ? resolved.id : normalizePhotoTagValue(petConfig.config.value, tag)
-    if (photo && !photo.tags.some(existing => photoTagsMatch(petConfig.config.value, existing, normalized))) {
-      const tags = [...photo.tags, normalized]
-      if (!isDemoMode()) await mediaApi.update(photo.pet_id, photo.id, { tags })
-      photo.tags = tags
+    const resolved = resolveTag(tag)
+    if (photo && resolved.id && resolved.enabled && !resolved.fixed) {
+      const tags = [...new Set([...photo.tags.map(value => resolveTag(value).id), resolved.id])]
+      if (JSON.stringify(tags) !== JSON.stringify(photo.tags)) await mutatePhoto(photo, { tags })
     }
   }
 
   async function removeTagFromPhoto(id: string, tag: string): Promise<void> {
     const photo = currentPhotos.value.find(p => p.id === id)
-    if (photo) {
-      const resolved = resolveScopedTag('photo', tag, userTagsStore.activeTags, petConfig.config.value)
-      const tags = photo.tags.filter(value => value !== resolved.id && !photoTagsMatch(petConfig.config.value, value, tag))
-      if (!isDemoMode()) await mediaApi.update(photo.pet_id, photo.id, { tags })
-      photo.tags = tags
+    const resolved = resolveTag(tag)
+    if (photo && !resolved.fixed) {
+      const tags = [...new Set(photo.tags.map(value => resolveTag(value).id))].filter(value => value !== resolved.id)
+      if (JSON.stringify(tags) !== JSON.stringify(photo.tags)) await mutatePhoto(photo, { tags })
     }
   }
 
   function toggleTag(tag: string): void {
-    const index = filterTags.value.indexOf(tag)
+    const id = resolveTag(tag).id
+    const index = filterTags.value.findIndex(value => resolveTag(value).id === id)
     if (index === -1) {
-      filterTags.value.push(tag)
+      filterTags.value.push(id)
     } else {
       filterTags.value.splice(index, 1)
     }
@@ -530,6 +656,10 @@ export const usePhotosStore = defineStore('photos', () => {
     hasMore,
     getTagColorFromStore,
     getTagDisplayName,
+    getPhotoDisplayName,
+    getPhotoTags,
+    resolveTag,
+    isPhotoPending,
     addPhoto,
     uploadPhoto,
     syncFromRecord,

@@ -1,4 +1,4 @@
-import axios from 'axios'
+import axios, { type InternalAxiosRequestConfig } from 'axios'
 
 // Demo 模式检测
 export function isDemoMode(): boolean {
@@ -26,9 +26,51 @@ const AUTH_WHITELIST = [
   '/pet-config',
 ]
 
+interface SessionRequestConfig extends InternalAxiosRequestConfig {
+  _retry?: boolean
+  _sessionToken?: string | null
+}
+
+type SessionListener = (previousToken: string, nextToken: string | null) => void
+const sessionListeners = new Set<SessionListener>()
+
+export function onSessionTokenChange(listener: SessionListener) {
+  sessionListeners.add(listener)
+  return () => { sessionListeners.delete(listener) }
+}
+
+export function isInvalidSessionError(error: unknown): boolean {
+  const response = (error as { response?: { status?: number; data?: { detail?: unknown } } } | null)?.response
+  return response?.status === 401 ||
+    (response?.status === 403 && response.data?.detail === '账号已被禁用')
+}
+
+function replaceSessionToken(expectedToken: string, nextToken: string | null): boolean {
+  if (localStorage.getItem('access_token') !== expectedToken) return false
+  if (nextToken) {
+    localStorage.setItem('access_token', nextToken)
+  } else {
+    localStorage.removeItem('access_token')
+    localStorage.removeItem('refresh_token')
+    localStorage.removeItem('demo_username')
+  }
+  sessionListeners.forEach(listener => listener(expectedToken, nextToken))
+  return true
+}
+
+function invalidateSession(expectedToken: string) {
+  if (replaceSessionToken(expectedToken, null)) window.location.href = '/login'
+}
+
 // 请求拦截器：自动附加 token
 client.interceptors.request.use(
   (config) => {
+    const request = config as SessionRequestConfig
+    const token = localStorage.getItem('access_token')
+    // A queued retry must never be re-authorized as a newly logged-in account.
+    if (request._retry && request._sessionToken !== token) {
+      return Promise.reject(new axios.CanceledError('Session changed', config))
+    }
     // 白名单路径跳过 demo 模式检查
     const isAuthRequest = AUTH_WHITELIST.some(path => config.url?.includes(path))
     
@@ -36,9 +78,11 @@ client.interceptors.request.use(
       return Promise.reject(new Error('DEMO_MODE_SKIP'))
     }
 
-    const token = localStorage.getItem('access_token')
+    request._sessionToken = token && token !== 'demo-token' ? token : null
     if (token && token !== 'demo-token') {
       config.headers.Authorization = `Bearer ${token}`
+    } else {
+      delete config.headers.Authorization
     }
     if (config.data instanceof FormData) {
       delete config.headers['Content-Type']
@@ -49,7 +93,11 @@ client.interceptors.request.use(
 )
 
 // 响应拦截器：处理 401 + token 刷新
-let refreshPromise: Promise<string> | null = null
+let refreshRequest: {
+  token: string
+  refreshToken: string
+  promise: Promise<string | null>
+} | null = null
 
 client.interceptors.response.use(
   (response) => response.data,
@@ -59,11 +107,19 @@ client.interceptors.response.use(
       return Promise.reject(error)
     }
 
-    const originalRequest = error.config
-    const isAuthRequest = AUTH_WHITELIST.some(path => originalRequest.url?.includes(path))
+    const originalRequest = error.config as SessionRequestConfig | undefined
+    if (!originalRequest || !isInvalidSessionError(error)) return Promise.reject(error)
+
+    const pathname = new URL(originalRequest.url ?? '', 'http://localhost').pathname.replace(/\/+$/, '')
+    const isAuthRequest = ['/auth/login', '/auth/register', '/auth/refresh'].some(path => pathname.endsWith(path))
 
     // 登录/注册失败不跳转，直接抛出错误
     if (isAuthRequest) {
+      return Promise.reject(error)
+    }
+
+    const requestToken = originalRequest._sessionToken
+    if (!requestToken || requestToken !== localStorage.getItem('access_token')) {
       return Promise.reject(error)
     }
 
@@ -73,30 +129,31 @@ client.interceptors.response.use(
 
       if (refreshToken) {
         try {
-          if (!refreshPromise) {
-            refreshPromise = axios.post(`${API_BASE}/auth/refresh`, {
+          if (!refreshRequest || refreshRequest.token !== requestToken || refreshRequest.refreshToken !== refreshToken) {
+            const promise: Promise<string | null> = axios.post(`${API_BASE}/auth/refresh`, {
               refresh_token: refreshToken,
             }).then(({ data }) => {
-              localStorage.setItem('access_token', data.access_token)
-              return data.access_token
+              const freshToken = data.access_token
+              if (typeof freshToken !== 'string' || !freshToken) throw new Error('Invalid refresh response')
+              return replaceSessionToken(requestToken, freshToken) ? freshToken : null
             }).finally(() => {
-              refreshPromise = null
+              if (refreshRequest?.promise === promise) refreshRequest = null
             })
+            refreshRequest = { token: requestToken, refreshToken, promise }
           }
 
-          const freshToken = await refreshPromise
+          const freshToken = await refreshRequest.promise
+          if (!freshToken || localStorage.getItem('access_token') !== freshToken) return Promise.reject(error)
+          originalRequest._sessionToken = freshToken
           originalRequest.headers.Authorization = `Bearer ${freshToken}`
           return client.request(originalRequest)
-        } catch {
-          localStorage.removeItem('access_token')
-          localStorage.removeItem('refresh_token')
-          window.location.href = '/login'
+        } catch (refreshError) {
+          if (isInvalidSessionError(refreshError)) invalidateSession(requestToken)
+          return Promise.reject(refreshError)
         }
-      } else {
-        localStorage.removeItem('access_token')
-        window.location.href = '/login'
       }
     }
+    invalidateSession(requestToken)
     return Promise.reject(error)
   },
 )

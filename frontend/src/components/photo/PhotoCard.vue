@@ -2,10 +2,12 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Heart, Play } from 'lucide-vue-next'
-import type { Photo } from '@/stores/photos'
+import { usePhotosStore, type Photo } from '@/stores/photos'
+import { resolveMediaUrl } from '@/api/media'
 import LazyImage from './LazyImage.vue'
 
 const { t } = useI18n()
+const photosStore = usePhotosStore()
 
 const props = defineProps<{
   photo: Photo
@@ -33,9 +35,10 @@ const thumbnailUrl = computed(() => {
   const metadata = typeof props.photo.metadata === 'string'
     ? (() => { try { return JSON.parse(props.photo.metadata) } catch { return {} } })()
     : (props.photo.metadata || {})
-  return typeof metadata.thumbnail_url === 'string' ? metadata.thumbnail_url : props.photo.url
+  return resolveMediaUrl(props.photo.thumbnail_url || (typeof metadata?.thumbnail_url === 'string' ? metadata.thumbnail_url : props.photo.url))
 })
 const displayUrl = computed(() => props.photo.type === 'video' ? props.photo.url : thumbnailUrl.value)
+const displayTags = computed(() => photosStore.getPhotoTags(props.photo))
 
 function handleClick() {
   emit('click', props.photo)
@@ -58,7 +61,7 @@ function handleTagClick(e: Event, tag: string) {
     <div class="card-media">
       <LazyImage
         :src="displayUrl"
-        :alt="photo.name"
+        :alt="photosStore.getPhotoDisplayName(photo)"
         :type="photo.type === 'video' ? 'video' : 'image'"
         :poster="photo.type === 'video' ? thumbnailUrl : undefined"
         class="media-lazy"
@@ -72,18 +75,18 @@ function handleTagClick(e: Event, tag: string) {
         {{ sourceLabel }}
       </span>
       <!-- Favorite Heart (top-right) -->
-      <button class="fav-btn" :class="{ active: photo.is_favorite }" @click="handleToggleFavorite">
+      <button class="fav-btn" :class="{ active: photo.is_favorite }" :disabled="photosStore.isPhotoPending(photo.id)" :title="t(photo.is_favorite ? 'photos.action.unfavorite' : 'photos.action.favorite')" @click="handleToggleFavorite">
         <Heart :size="16" :fill="photo.is_favorite ? 'currentColor' : 'none'" />
       </button>
       <!-- Tags Overlay (bottom) - clickable -->
-      <div v-if="photo.tags.length > 0" class="tags-overlay">
-        <span v-for="tag in photo.tags.slice(0, 3)" :key="tag" class="tag-chip" @click="handleTagClick($event, tag)">{{ tag }}</span>
-        <span v-if="photo.tags.length > 3" class="tag-chip">+{{ photo.tags.length - 3 }}</span>
+      <div v-if="displayTags.length > 0" class="tags-overlay">
+        <span v-for="tag in displayTags.slice(0, 3)" :key="tag.id" class="tag-chip" @click="handleTagClick($event, tag.id)">{{ tag.label }}</span>
+        <span v-if="displayTags.length > 3" class="tag-chip">+{{ displayTags.length - 3 }}</span>
       </div>
     </div>
     <!-- Info Below Image -->
     <div class="card-info">
-      <span class="card-name">{{ photo.name }}</span>
+      <span class="card-name">{{ photosStore.getPhotoDisplayName(photo) }}</span>
       <span class="card-date">{{ formattedDate }}</span>
     </div>
   </div>
@@ -212,6 +215,9 @@ function handleTagClick(e: Event, tag: string) {
 }
 
 .tag-chip {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   padding: 1px 7px;
   border-radius: var(--radius-full);
   font-size: 10px;

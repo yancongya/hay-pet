@@ -1,6 +1,7 @@
 ﻿<script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { usePetStore } from '@/stores/pet'
+import { useAuthStore } from '@/stores/auth'
 import { useEventsStore } from '@/stores/events'
 import { useI18n } from 'vue-i18n'
 import { MOCK_PET_PROFILES, type PetProfile } from '@/mock/data'
@@ -24,8 +25,11 @@ import DatePickerInput from '@/components/common/DatePickerInput.vue'
 import DatabaseStatsPanel from '@/components/common/DatabaseStatsPanel.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import { usePetConfig } from '@/composables/usePetConfig'
+import { formatCalendarDuration } from '@/utils/calendarDuration'
+import { mediaApi, resolveMediaUrl } from '@/api/media'
 
 const petStore = usePetStore()
+const authStore = useAuthStore()
 const eventsStore = useEventsStore()
 const { t } = useI18n()
 const currentPet = computed(() => petStore.currentPet)
@@ -187,29 +191,16 @@ watch(profile, (p) => {
 }, { immediate: true })
 
 // 计算年龄
-const age = computed(() => {
-  if (!currentPet.value?.birth_date) return null
-  const birth = new Date(currentPet.value.birth_date)
-  const now = new Date()
-  const years = now.getFullYear() - birth.getFullYear()
-  const months = now.getMonth() - birth.getMonth()
-  if (years > 0) return `${years}${t('common.unit.years')}${months > 0 ? months + t('common.unit.months') : ''}`
-  if (months > 0) return `${months}${t('common.unit.months')}`
-  const days = Math.floor((now.getTime() - birth.getTime()) / (1000 * 60 * 60 * 24))
-  return `${days}${t('common.unit.days')}`
-})
+const age = computed(() => formatCalendarDuration(currentPet.value?.birth_date, {
+  year: t('common.unit.years'), month: t('common.unit.months'),
+  lessThanMonth: t('common.duration.lessThanMonth'),
+}))
 
 // 计算契约时长
-const contractDuration = computed(() => {
-  if (!profile.value.contract_date) return null
-  const start = new Date(profile.value.contract_date)
-  const now = new Date()
-  const years = now.getFullYear() - start.getFullYear()
-  const months = now.getMonth() - start.getMonth()
-  if (years > 0) return `${years}${t('common.unit.year')}${months > 0 ? months + t('common.unit.months') : ''}`
-  if (months > 0) return `${months}${t('common.unit.months')}`
-  return t('common.duration.lessThanMonth')
-})
+const contractDuration = computed(() => formatCalendarDuration(profile.value.contract_date, {
+  year: t('common.unit.year'), month: t('common.unit.months'),
+  lessThanMonth: t('common.duration.lessThanMonth'),
+}))
 
 // 星座
 const zodiac = computed(() => {
@@ -265,24 +256,110 @@ async function removeTag(tag: string) {
 // ========= 头像/封面 =========
 const avatarUrl = ref('')
 const coverUrl = ref('')
+type PetMediaTarget = 'avatar' | 'cover'
+const mediaOperation = { avatar: 0, cover: 0 }
+let mediaDisposed = false
 
-watch(() => currentPet.value, (pet) => {
-  if (pet) {
-    avatarUrl.value = pet.avatar_url || ''
-    coverUrl.value = (pet as any).cover_url || ''
+function mediaField(target: PetMediaTarget) {
+  return target === 'avatar' ? 'avatar_url' : 'cover_url'
+}
+
+function petMediaValue(target: PetMediaTarget) {
+  const pet = currentPet.value
+  return target === 'avatar' ? pet?.avatar_url || '' : pet?.cover_url || ''
+}
+
+function setMediaPreview(target: PetMediaTarget, value: string) {
+  if (target === 'avatar') avatarUrl.value = value
+  else coverUrl.value = value
+}
+
+function invalidateMediaOperations() {
+  mediaOperation.avatar++
+  mediaOperation.cover++
+}
+
+function beginMediaOperation(target: PetMediaTarget) {
+  const petId = currentPet.value?.id
+  const userId = authStore.user?.id
+  const token = authStore.token
+  const operation = ++mediaOperation[target]
+  return {
+    petId,
+    isCurrent: () => !mediaDisposed &&
+      mediaOperation[target] === operation &&
+      currentPet.value?.id === petId &&
+      authStore.user?.id === userId &&
+      authStore.token === token,
   }
+}
+
+function isDurableMediaUrl(value: string) {
+  return /^(\/uploads\/|https?:\/\/)/i.test(value)
+}
+
+watch([() => currentPet.value?.id, () => authStore.user?.id, () => authStore.token], () => {
+  invalidateMediaOperations()
+  avatarUrl.value = currentPet.value?.avatar_url || ''
+  coverUrl.value = currentPet.value?.cover_url || ''
 }, { immediate: true })
 
-watch(avatarUrl, async (val) => {
-  if (currentPet.value && val !== currentPet.value.avatar_url) {
-    await petStore.updatePet(currentPet.value.id, { avatar_url: val })
-  }
+watch(() => currentPet.value, (pet) => {
+  if (!pet) return
+  if (!avatarUrl.value.startsWith('blob:')) avatarUrl.value = pet.avatar_url || ''
+  if (!coverUrl.value.startsWith('blob:')) coverUrl.value = pet.cover_url || ''
 })
 
-watch(coverUrl, async (val) => {
-  if (currentPet.value && val !== (currentPet.value as any).cover_url) {
-    await petStore.updatePet(currentPet.value.id, { cover_url: val } as any)
+async function handleMediaChange(target: PetMediaTarget, file: File, _previewUrl: string) {
+  const originalUrl = petMediaValue(target)
+  const operation = beginMediaOperation(target)
+  if (!operation.petId) {
+    setMediaPreview(target, originalUrl)
+    return
   }
+  try {
+    const uploaded = await mediaApi.upload(operation.petId, file)
+    if (!operation.isCurrent()) return
+    if (!isDurableMediaUrl(uploaded.url)) throw new Error('Invalid media URL')
+    const result = await petStore.updatePet(operation.petId, {
+      [mediaField(target)]: uploaded.url,
+    })
+    if (!operation.isCurrent()) return
+    if (!result) throw new Error('Pet media update was not applied')
+    setMediaPreview(target, uploaded.url)
+  } catch {
+    if (!operation.isCurrent()) return
+    setMediaPreview(target, originalUrl)
+    message.error(t('common.error.operationFailed'))
+  }
+}
+
+async function handleMediaRemove(target: PetMediaTarget) {
+  const originalUrl = petMediaValue(target)
+  const operation = beginMediaOperation(target)
+  if (!operation.petId) {
+    setMediaPreview(target, originalUrl)
+    return
+  }
+  try {
+    const result = await petStore.updatePet(operation.petId, {
+      [mediaField(target)]: '',
+    })
+    if (!operation.isCurrent()) return
+    if (!result) throw new Error('Pet media removal was not applied')
+    setMediaPreview(target, '')
+  } catch {
+    if (!operation.isCurrent()) return
+    setMediaPreview(target, originalUrl)
+    message.error(t('common.error.operationFailed'))
+  }
+}
+
+const coverBackgroundUrl = computed(() => resolveMediaUrl(coverUrl.value || avatarUrl.value))
+
+onBeforeUnmount(() => {
+  mediaDisposed = true
+  invalidateMediaOperations()
 })
 
 const coverBlur = ref(12)
@@ -317,14 +394,20 @@ async function saveHealthField(field: 'neutered' | 'allergies' | 'medical_histor
     <div
       class="avatar-section"
       :style="{
-        '--cover-bg': `url(${coverUrl || avatarUrl})`,
+        '--cover-bg': `url(${coverBackgroundUrl})`,
         '--cover-blur': coverBlur + 'px',
         '--cover-offset': coverOffset + '%',
       }"
     >
       <div class="cover-settings">
         <div class="cover-settings-top">
-          <AvatarUpload v-model="coverUrl" mode="cover" :size="48" />
+          <AvatarUpload
+            v-model="coverUrl"
+            mode="cover"
+            :size="48"
+            @change="(file, preview) => handleMediaChange('cover', file, preview)"
+            @remove="handleMediaRemove('cover')"
+          />
           <span class="cover-settings-label">{{ t('profile.cover.clickToChange') }}</span>
         </div>
         <div class="cover-setting-row">
@@ -336,7 +419,13 @@ async function saveHealthField(field: 'neutered' | 'allergies' | 'medical_histor
           <a-slider v-model:value="coverOffset" :min="-50" :max="50" :step="1" class="cover-slider" />
         </div>
       </div>
-      <AvatarUpload v-model="avatarUrl" :size="100" class="avatar-ring" />
+      <AvatarUpload
+        v-model="avatarUrl"
+        :size="100"
+        class="avatar-ring"
+        @change="(file, preview) => handleMediaChange('avatar', file, preview)"
+        @remove="handleMediaRemove('avatar')"
+      />
       <h1 class="pet-name">{{ currentPet.name }}</h1>
       <p class="pet-species">{{ getPetDescription(currentPet) }}</p>
     </div>
@@ -1014,8 +1103,16 @@ async function saveHealthField(field: 'neutered' | 'allergies' | 'medical_histor
     grid-column: span 1;
   }
 
-  .cover-settings {
-    width: 180px;
+  .avatar-section .cover-settings {
+    position: relative;
+    inset: auto;
+    order: 1;
+    width: min(100%, 320px);
+    box-sizing: border-box;
+    margin-top: 16px;
+    opacity: 1;
+    pointer-events: auto;
+    transform: none;
   }
 }
 </style>

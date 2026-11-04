@@ -1,0 +1,218 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, h, nextTick, reactive, ref } from 'vue'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { provideAccountSync, useAccountSync } from './useAccountSync'
+import type { SyncMessage } from './useSyncSocket'
+
+const mocks = vi.hoisted(() => ({
+  auth: vi.fn(), pet: vi.fn(), photo: vi.fn(), tag: vi.fn(),
+  weight: vi.fn(), expense: vi.fn(), event: vi.fn(), socket: vi.fn(),
+}))
+vi.mock('@/stores/auth', () => ({ useAuthStore: mocks.auth }))
+vi.mock('@/stores/pet', () => ({ usePetStore: mocks.pet }))
+vi.mock('@/stores/photos', () => ({ usePhotosStore: mocks.photo }))
+vi.mock('@/stores/userTags', () => ({ useUserTagsStore: mocks.tag }))
+vi.mock('@/stores/weight', () => ({ useWeightStore: mocks.weight }))
+vi.mock('@/stores/expenses', () => ({ useExpensesStore: mocks.expense }))
+vi.mock('@/stores/events', () => ({ useEventsStore: mocks.event }))
+vi.mock('./useSyncSocket', () => ({ useSyncSocket: mocks.socket }))
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  let reject!: (cause: Error) => void
+  const promise = new Promise<T>((ok, fail) => { resolve = ok; reject = fail })
+  return { promise, resolve, reject }
+}
+
+let token: string | null
+let auth: { token: string | null; isReal: boolean; user: { id: string } | null }
+let pet: { activePetId: string | null }
+let connection: {
+  isConnected: ReturnType<typeof ref<boolean>>
+  lastMessage: ReturnType<typeof ref<SyncMessage | null>>
+  connect: ReturnType<typeof vi.fn>
+  disconnect: ReturnType<typeof vi.fn>
+}
+let loaders: Record<string, ReturnType<typeof vi.fn>>
+let owner: ReturnType<typeof provideAccountSync>
+let consumer: NonNullable<ReturnType<typeof useAccountSync>>
+let wrapper: VueWrapper
+const showPage = ref(true)
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  token = 'token-A'
+  vi.stubGlobal('localStorage', { getItem: () => token })
+  auth = reactive({ token, isReal: true, user: { id: 'user-A' } })
+  pet = reactive({ activePetId: 'pet-A' })
+  connection = {
+    isConnected: ref(false), lastMessage: ref(null),
+    connect: vi.fn(), disconnect: vi.fn(() => { connection.isConnected.value = false }),
+  }
+  loaders = Object.fromEntries(['photo', 'user_tag', 'weight', 'expense', 'event']
+    .map(target => [target, vi.fn().mockResolvedValue(undefined)]))
+  mocks.auth.mockReturnValue(auth)
+  mocks.pet.mockReturnValue(pet)
+  mocks.socket.mockReturnValue(connection)
+  mocks.photo.mockReturnValue({ fetchPhotos: loaders.photo })
+  mocks.tag.mockReturnValue({ fetchAll: loaders.user_tag })
+  for (const target of ['weight', 'expense', 'event'] as const) {
+    mocks[target].mockReturnValue({ fetchRecords: loaders[target], error: ref(null) })
+  }
+  showPage.value = true
+  const Page = defineComponent({ setup() { consumer = useAccountSync()!; return () => h('div') } })
+  wrapper = mount(defineComponent({
+    setup() { owner = provideAccountSync(); return () => showPage.value ? h(Page) : h('div') },
+  }))
+})
+
+afterEach(() => {
+  wrapper.unmount()
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+  vi.clearAllMocks()
+})
+
+async function emit(entityType: string) {
+  connection.lastMessage.value = { type: 'sync_change', entity_type: entityType }
+  await nextTick()
+}
+
+describe('application-owned account synchronization', () => {
+  it('shares one connection with pages and does not disconnect on page navigation', async () => {
+    expect(mocks.socket).toHaveBeenCalledTimes(1)
+    expect(connection.connect).toHaveBeenCalledTimes(1)
+    expect(consumer).toBe(owner)
+    connection.disconnect.mockClear()
+    showPage.value = false
+    await nextTick()
+    expect(connection.disconnect).not.toHaveBeenCalled()
+    wrapper.unmount()
+    expect(connection.disconnect).toHaveBeenCalledTimes(1)
+  })
+
+  it('debounces photo notifications and refreshes only the existing photo store', async () => {
+    await emit('photo')
+    await emit('photo')
+    await vi.advanceTimersByTimeAsync(249)
+    expect(loaders.photo).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(loaders.photo).toHaveBeenCalledTimes(1)
+    expect(loaders.user_tag).not.toHaveBeenCalled()
+    expect(loaders.weight).not.toHaveBeenCalled()
+    expect(owner.error.value).toBeNull()
+    expect(owner.lastSyncTime.value).not.toBeNull()
+  })
+
+  it('refreshes record attachments with a record change and tags by their own stream', async () => {
+    await emit('weight')
+    await emit('user_tag')
+    await vi.advanceTimersByTimeAsync(250)
+    expect(loaders.weight).toHaveBeenCalledTimes(1)
+    expect(loaders.photo).toHaveBeenCalledTimes(1)
+    expect(loaders.user_tag).toHaveBeenCalledExactlyOnceWith(true)
+    expect(loaders.expense).not.toHaveBeenCalled()
+  })
+
+  it('catches up all current snapshots on connect, reconnect and manual sync', async () => {
+    connection.isConnected.value = true
+    await nextTick()
+    await flushPromises()
+    for (const loader of Object.values(loaders)) expect(loader).toHaveBeenCalledTimes(1)
+    connection.isConnected.value = false
+    await nextTick()
+    connection.isConnected.value = true
+    await nextTick()
+    await flushPromises()
+    expect(await consumer.refresh()).toBe(true)
+    for (const loader of Object.values(loaders)) expect(loader).toHaveBeenCalledTimes(3)
+  })
+
+  it('does one trailing refresh for notifications received during a load', async () => {
+    const delayed = deferred<void>()
+    loaders.photo.mockReturnValueOnce(delayed.promise)
+    await emit('photo')
+    await vi.advanceTimersByTimeAsync(250)
+    expect(owner.syncing.value).toBe(true)
+    await emit('photo')
+    await emit('photo')
+    await vi.advanceTimersByTimeAsync(250)
+    expect(loaders.photo).toHaveBeenCalledTimes(1)
+    delayed.resolve()
+    await flushPromises()
+    expect(loaders.photo).toHaveBeenCalledTimes(2)
+    expect(owner.syncing.value).toBe(false)
+  })
+
+  it('exposes failures and permits explicit retry without unhandled rejections', async () => {
+    loaders.photo.mockRejectedValueOnce(new Error('Offline'))
+    await emit('photo')
+    await vi.advanceTimersByTimeAsync(250)
+    expect(owner.error.value).toBe('Offline')
+    expect(owner.syncing.value).toBe(false)
+    expect(await owner.refresh()).toBe(true)
+    expect(owner.error.value).toBeNull()
+  })
+
+  it('does not latch a completed task when a trailing refresh beats its debounce timer', async () => {
+    const delayed = deferred<void>()
+    loaders.photo.mockReturnValueOnce(delayed.promise)
+    await emit('photo')
+    await vi.advanceTimersByTimeAsync(250)
+    await emit('photo')
+    delayed.resolve()
+    await flushPromises()
+    expect(loaders.photo).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(250)
+    expect(owner.syncing.value).toBe(false)
+    await emit('photo')
+    await vi.advanceTimersByTimeAsync(250)
+    expect(loaders.photo).toHaveBeenCalledTimes(3)
+  })
+
+  it('drops queued old-session work and ignores old completion/error status', async () => {
+    const oldRequest = deferred<void>()
+    loaders.photo.mockReturnValueOnce(oldRequest.promise)
+    await emit('photo')
+    await vi.advanceTimersByTimeAsync(250)
+    await emit('weight')
+    token = 'token-B'
+    auth.token = token
+    auth.user = { id: 'user-B' }
+    await nextTick()
+    await vi.advanceTimersByTimeAsync(250)
+    expect(loaders.weight).not.toHaveBeenCalled()
+    expect(owner.lastSyncTime.value).toBeNull()
+    const newRequest = deferred<void>()
+    loaders.photo.mockReturnValueOnce(newRequest.promise)
+    await emit('photo')
+    await vi.advanceTimersByTimeAsync(250)
+    oldRequest.reject(new Error('Late A failure'))
+    await flushPromises()
+    expect(owner.syncing.value).toBe(true)
+    expect(owner.error.value).toBeNull()
+    newRequest.resolve()
+    await flushPromises()
+    expect(owner.syncing.value).toBe(false)
+  })
+
+  it('does not make real requests for logout/demo, unknown messages or after disposal', async () => {
+    await emit('unsupported')
+    connection.lastMessage.value = { type: 'pong' }
+    await nextTick()
+    await vi.advanceTimersByTimeAsync(250)
+    for (const loader of Object.values(loaders)) expect(loader).not.toHaveBeenCalled()
+    token = null
+    auth.token = null
+    auth.user = null
+    auth.isReal = false
+    await nextTick()
+    await emit('photo')
+    expect(await owner.refresh()).toBe(false)
+    await vi.advanceTimersByTimeAsync(250)
+    expect(loaders.photo).not.toHaveBeenCalled()
+    wrapper.unmount()
+    expect(await owner.refresh()).toBe(false)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+})

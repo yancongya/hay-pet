@@ -1,5 +1,5 @@
 ﻿<script setup lang="ts">
-import { type Component } from 'vue'
+import { computed, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { Inbox } from 'lucide-vue-next'
@@ -15,19 +15,20 @@ interface Props {
   actionPath?: string
 }
 
-withDefaults(defineProps<Props>(), {
+const props = withDefaults(defineProps<Props>(), {
   text: '',
-  icon: Inbox,
   description: '',
   actionText: '',
   actionPath: '',
 })
+
+const iconComponent = computed(() => props.icon ?? Inbox)
 </script>
 
 <template>
   <div class="empty-state al-icon-wrapper">
     <div class="empty-icon-wrapper">
-      <component :is="icon" :size="56" :stroke-width="1.5" class="empty-icon" />
+      <component :is="iconComponent" :size="56" :stroke-width="1.5" class="empty-icon" />
     </div>
     <p class="empty-text">{{ text || t('common.empty.noData') }}</p>
     <p v-if="description" class="empty-desc">{{ description }}</p>

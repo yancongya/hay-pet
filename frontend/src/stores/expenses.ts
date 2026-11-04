@@ -3,7 +3,6 @@ import { useRecordStore } from '@/composables/useRecordStore'
 import type { BaseRecord } from '@/composables/useRecordStore'
 import { MOCK_EXPENSES } from '@/mock/data'
 import { expensesApi } from '@/api/expenses'
-import { usePetStore } from '@/stores/pet'
 
 export interface ExpenseRecord extends BaseRecord {
   category: string
@@ -12,7 +11,6 @@ export interface ExpenseRecord extends BaseRecord {
 }
 
 export const useExpensesStore = () => {
-  const petStore = usePetStore()
   const store = useRecordStore<ExpenseRecord>({
     type: 'expense',
     mockData: MOCK_EXPENSES as any,
@@ -20,11 +18,8 @@ export const useExpensesStore = () => {
     api: {
       list: expensesApi.list,
       create: expensesApi.create,
-      delete: (id: string) => {
-        const petId = petStore.activePetId
-        if (!petId) return Promise.resolve()
-        return expensesApi.delete(petId, id)
-      },
+      update: expensesApi.update,
+      delete: expensesApi.delete,
     },
   })
 

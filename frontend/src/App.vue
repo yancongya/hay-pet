@@ -5,10 +5,12 @@ import zhCN from 'ant-design-vue/es/locale/zh_CN'
 import enUS from 'ant-design-vue/es/locale/en_US'
 import { useSettingsStore } from '@/stores/settings'
 import { useI18n } from 'vue-i18n'
+import { provideAccountSync } from '@/composables/useAccountSync'
 
 const settingsStore = useSettingsStore()
 const { locale, t } = useI18n()
 const route = useRoute()
+provideAccountSync()
 
 // Apply theme class to <html>
 watchEffect(() => {

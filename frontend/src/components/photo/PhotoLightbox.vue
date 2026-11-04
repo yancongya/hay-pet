@@ -1,16 +1,18 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
+import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { X, ChevronLeft, ChevronRight, Heart, Trash2, Download, Plus } from 'lucide-vue-next'
-import type { Photo, TagInfo } from '@/stores/photos'
+import { usePhotosStore, type Photo, type TagInfo } from '@/stores/photos'
 
 const { t } = useI18n()
+const photosStore = usePhotosStore()
 
 const props = defineProps<{
   photos: Photo[]
   currentIndex: number
   visible: boolean
   allTags: TagInfo[]
+  tagSaving?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -23,6 +25,8 @@ const emit = defineEmits<{
 }>()
 
 const currentPhoto = computed(() => props.photos[props.currentIndex])
+const displayTags = computed(() => currentPhoto.value ? photosStore.getPhotoTags(currentPhoto.value) : [])
+const busy = computed(() => props.tagSaving || (currentPhoto.value && photosStore.isPhotoPending(currentPhoto.value.id)))
 const hasPrev = computed(() => props.currentIndex > 0)
 const hasNext = computed(() => props.currentIndex < props.photos.length - 1)
 
@@ -43,13 +47,13 @@ function next() {
 }
 
 function handleToggleFavorite() {
-  if (currentPhoto.value) {
+  if (currentPhoto.value && !busy.value) {
     emit('toggleFavorite', currentPhoto.value)
   }
 }
 
 function handleDelete() {
-  if (currentPhoto.value) {
+  if (currentPhoto.value?.source === 'manual' && !busy.value) {
     emit('delete', currentPhoto.value)
   }
 }
@@ -107,9 +111,9 @@ const showTagInput = ref(false)
 const tagSuggestions = computed(() => {
   if (!tagInput.value || !currentPhoto.value) return []
   const q = tagInput.value.toLowerCase()
-  const currentTags = currentPhoto.value.tags || []
+  const currentTags = new Set(displayTags.value.map(tag => tag.id))
   return props.allTags
-    .filter(t => t.name.toLowerCase().includes(q) && !currentTags.includes(t.name))
+    .filter(t => !t.fixed && t.enabled !== false && t.name.toLowerCase().includes(q) && !currentTags.has(t.id))
     .slice(0, 5)
 })
 
@@ -124,15 +128,14 @@ function toggleTagInput() {
 
 function handleAddTag(tagName: string) {
   const name = tagName.trim()
-  if (name && currentPhoto.value && !currentPhoto.value.tags.includes(name)) {
-    emit('addTag', currentPhoto.value.id, name)
+  const resolved = photosStore.resolveTag(name)
+  if (name && currentPhoto.value && !busy.value && !resolved.fixed && resolved.enabled && !displayTags.value.some(tag => tag.id === resolved.id)) {
+    emit('addTag', currentPhoto.value.id, resolved.id)
   }
-  tagInput.value = ''
-  showTagInput.value = false
 }
 
 function handleRemoveTag(tag: string) {
-  if (currentPhoto.value) {
+  if (currentPhoto.value && !busy.value && !photosStore.resolveTag(tag).fixed) {
     emit('removeTag', currentPhoto.value.id, tag)
   }
 }
@@ -141,7 +144,7 @@ function handleTagKeydown(e: KeyboardEvent) {
   if (e.key === 'Enter') {
     e.preventDefault()
     if (tagSuggestions.value.length > 0) {
-      handleAddTag(tagSuggestions.value[0].name)
+      handleAddTag(tagSuggestions.value[0].id)
     } else if (tagInput.value.trim()) {
       handleAddTag(tagInput.value)
     }
@@ -151,15 +154,10 @@ function handleTagKeydown(e: KeyboardEvent) {
   }
 }
 
-function getTagColorForTag(tagName: string): string {
-  const found = props.allTags.find(t => t.name === tagName || t.id === tagName || t.sourceNames.includes(tagName))
-  return found?.color || '#64748b'
-}
-
-function getTagLabel(tagName: string): string {
-  const found = props.allTags.find(t => t.name === tagName || t.id === tagName || t.sourceNames.includes(tagName))
-  return found?.name || tagName
-}
+watch([() => currentPhoto.value?.id, () => currentPhoto.value?.tags, () => props.visible], () => {
+  tagInput.value = ''
+  showTagInput.value = false
+})
 
 onMounted(() => {
   document.addEventListener('keydown', handleKeydown)
@@ -184,13 +182,13 @@ onUnmounted(() => {
         <div class="lb-top">
           <span class="lb-counter">{{ currentIndex + 1 }} / {{ photos.length }}</span>
           <div class="lb-actions">
-            <button class="lb-action-btn" :class="{ active: currentPhoto?.is_favorite }" @click="handleToggleFavorite">
+            <button class="lb-action-btn" :class="{ active: currentPhoto?.is_favorite }" :disabled="busy" :title="t(currentPhoto?.is_favorite ? 'photos.action.unfavorite' : 'photos.action.favorite')" @click="handleToggleFavorite">
               <Heart :size="18" :fill="currentPhoto?.is_favorite ? 'currentColor' : 'none'" />
             </button>
             <button class="lb-action-btn" @click="handleDownload">
               <Download :size="18" />
             </button>
-            <button class="lb-action-btn danger" @click="handleDelete">
+            <button v-if="currentPhoto?.source === 'manual'" class="lb-action-btn danger" :disabled="busy" :title="t('common.action.delete')" @click="handleDelete">
               <Trash2 :size="18" />
             </button>
             <button class="lb-action-btn" @click="close">
@@ -214,10 +212,12 @@ onUnmounted(() => {
             />
             <video
               v-else-if="currentPhoto?.type === 'video'"
+              :key="currentPhoto.id"
               :src="currentPhoto.url"
               class="lb-image"
               controls
-              autoplay
+              playsinline
+              preload="metadata"
             />
           </div>
 
@@ -228,28 +228,28 @@ onUnmounted(() => {
 
         <!-- Bottom Info + Tags -->
         <div v-if="currentPhoto" class="lb-bottom">
-          <span class="lb-name">{{ currentPhoto.name }}</span>
+          <span class="lb-name">{{ photosStore.getPhotoDisplayName(currentPhoto) }}</span>
           <span class="lb-date">{{ formattedDate }}</span>
 
           <!-- 标签显示 + 编辑 -->
           <div class="lb-tags-area">
             <div class="lb-tags">
               <span
-                v-for="tag in currentPhoto.tags"
-                :key="tag"
+                v-for="tag in displayTags"
+                :key="tag.id"
                 class="lb-tag"
                 :style="{
-                  '--tag-color': getTagColorForTag(tag),
-                  '--tag-bg': getTagColorForTag(tag) + '33',
+                  '--tag-color': tag.color,
+                  '--tag-bg': tag.color + '33',
                 }"
               >
-                <span class="lb-tag-dot" :style="{ background: getTagColorForTag(tag) }"></span>
-                {{ getTagLabel(tag) }}
-                <button class="lb-tag-remove" @click="handleRemoveTag(tag)">
+                <span class="lb-tag-dot" :style="{ background: tag.color }"></span>
+                {{ tag.label }}
+                <button v-if="!tag.fixed" class="lb-tag-remove" :disabled="busy" :title="t('photos.tag.remove')" @click="handleRemoveTag(tag.id)">
                   <X :size="10" />
                 </button>
               </span>
-              <button class="lb-tag-add" @click="toggleTagInput">
+              <button class="lb-tag-add" :disabled="busy" :title="t('photos.tag.add')" @click="toggleTagInput">
                 <Plus :size="12" />
               </button>
             </div>
@@ -259,6 +259,7 @@ onUnmounted(() => {
               <input
                 ref="tagInputRef"
                 v-model="tagInput"
+                :disabled="busy"
                 type="text"
                 :placeholder="t('photos.tag.addPlaceholder')"
                 class="lb-tag-input"
@@ -267,10 +268,11 @@ onUnmounted(() => {
               <div v-if="tagSuggestions.length > 0" class="lb-tag-suggestions">
                 <button
                   v-for="suggestion in tagSuggestions"
-                  :key="suggestion.name"
+                  :key="suggestion.id"
                   class="lb-suggestion"
                   :style="{ '--tag-color': suggestion.color }"
-                  @click="handleAddTag(suggestion.name)"
+                  :disabled="busy"
+                  @click="handleAddTag(suggestion.id)"
                 >
                   <span class="lb-suggestion-dot" :style="{ background: suggestion.color }"></span>
                   <span>{{ suggestion.name }}</span>

@@ -150,7 +150,7 @@ means isolated Flutter tests, not a real-account or native-device journey.
 | Login / user ID / token | `auth/login`, `auth/me` | `views/LoginView.vue`, `stores/auth.ts` | `screens/settings/sync_backup_screen.dart`, session/cloud account providers | Both login UIs, reset/relogin, old JWT denial, zero expired-startup sockets and actual A -> B -> A form switching without reload pass; native local/pending isolation remains separate |
 | Member password / target / permissions | `auth/members/{id}/password`, `auth/change-password` | `MemberManagementView.vue`, shared `PasswordChangeDialog.vue` | Existing login/session consumer | Exact target UI reset, unaffected operator/member, required old password, both-client new-password relogin; disabled-member/short-password cases are backend tests, pending-request cases are component tests |
 | Pet name/type/species/color/gender | `models/pet.py`, pets API | `views/HomeView.vue`, `views/PetProfileView.vue` | `models/pet.dart`, `screens/home/home_screen.dart`, `screens/pet_profile/pet_profile_screen.dart` | API seed and localized display checked; all-field bidirectional create/edit not complete |
-| Avatar and cover | `avatar_url`, `cover_url` | shared `PetAvatar.vue`, `AvatarUpload.vue` | shared `PetAvatar`, media resolver | Uploaded account presets and bundled images render in both create-pet dialogs after actual A -> B -> A switching; actual pet avatar/cover editing and saving need separate browser verification |
+| Avatar and cover | `avatar_url`, `cover_url`, media upload API | shared `PetAvatar.vue`, `AvatarUpload.vue`, `PetProfileView.vue` | shared `PetAvatar`, media resolver | November 5 r4: Web crop/upload/re-crop/clear, API readback, refresh and fresh Web/Flutter login pass; actual Flutter avatar pixels verified. Account preset A -> B -> A still passes. Flutter profile editing and report-avatar export remain separate |
 | Birthday / companionship | `birth_date`, `contract_date` | shared `utils/calendarDuration.ts` | `utils/pet_utils.dart` | Web age mismatch reproduced and corrected; calendar boundary unit tests; cross-client date editing remains |
 | Personality / habit tags | `personality_tags`, `habit_tags` | profile/home pet store | `petPersonalityTags`, pet repository | Seed/display and widget tag removal; full real-account tag edit/relogin remains |
 | Weight / unit / date / notes | weight API | `components/record/RecordForm.vue`, weight store | record composer, weight provider/repository | Both form create/edit, reload/readback and Web delete/cancel passed with g; decimal calculator/local timestamp widget tests pass; other units and date-control UI actions remain |
@@ -1050,3 +1050,84 @@ existing client UI regressions. It does not accept the uncommitted P3 changes,
 new Web crop UI, a new cross-client browser run or native-device behavior.
 Crash-atomic outbox writes, uncertain POST recovery, legacy data recovery and
 timestamp migration remain P1 work; this is not a claim that P1 is complete.
+
+### Integrated Browser Retry Findings
+
+Flutter foundation was committed as `7866e52`. The first integrated canonical
+run failed on an ambiguous Web profile `.pet-name` locator; it did not prove
+profile upload success. The second run (`account-scope-20261105-integrated-r2`)
+completed the real same-account record/media/album forms, but then exposed a
+product defect: at 390px, hovering the profile revealed `.cover-settings` over
+the avatar, blocking a normal re-crop click. Neither run is a full pass.
+
+The narrow-screen controls now stay in document flow below the avatar rather
+than forming a hover overlay. The same browser journey additionally checks
+hit-testing, control/avatar non-overlap and horizontal bounds before a normal
+click. No forced click or weakened timeout is used. Web full tests passed
+**416**, and the production build passed after this change; browser reacceptance
+remains pending. Large bundle warnings are unchanged.
+
+Both failed canonical runs released their owned servers, confirmed separately
+with `lsof` for 15190/15191/15177/18080/18082/18083/18085. Their logs and partial
+evidence remain separate (`/tmp/haypet-canonical-integrated[-r2]-20261105.log`);
+the failure is not overwritten by a later pass. The 14 script/governance tests
+also passed against the current working tree, not an independently staged
+Docker or script candidate.
+
+The coordinator's initial expanded report-test command included three nonexistent
+test filenames and failed. After locating the actual four report/insight files,
+the canonical runner passed **20 tests**, exit 0. Log:
+`/tmp/haypet-reports-integrated-r2-20261105.log`. This is component/utility evidence,
+not downloaded PNG, scan, native share or physical-device acceptance.
+
+The r3 run then passed normal Web profile upload, re-crop, clear, reload and
+fresh Web-login checks; inspected `profile-media-controls.png` confirms the
+390px controls no longer overlap the avatar. It failed later because the test
+expected an exact standalone Flutter pet-name text node, while Flutter merges
+that name in semantics. The helper now retains its existing pet-state and
+authenticated API checks, then measures the actual `flutter-view` pixels with
+the unchanged color threshold. r3 remains a failed aggregate run, not a pass.
+
+### Web and Integrated Batch Acceptance
+
+The final r4 canonical run completed with exit 0 on November 5 (Asia/Shanghai).
+It used `HAYPET_RUN_WEB_SMOKE=1 HAYPET_RUN_AUTH_JOURNEY=1`, isolated Flutter ports
+15190/15191, Vue 15177, and API/config/tag/MCP ports 18080/18082/18083/18085.
+No personal database or developer preview service was reused or restarted.
+
+- Backend contract selection: **157 passed**. Flutter sync/AI selection:
+  **355 passed**; account/pending selection: **402 passed**. These are suite
+  counts, not a sum of distinct cases. Config and private-tag real-account
+  repository smokes and a separate two-Drift real-account roundtrip passed.
+- Fresh real-mode Flutter release Web build, selected analyze, MCP SDK/SSE
+  session revocation, the complete browser journey and whitespace check passed.
+- Web candidate subtree `745e4bf4dea2231d0b24a10f3c547cadeedcb212` passed
+  **416 tests** and the real project-reference typecheck/build. Logs:
+  `/tmp/haypet-vue-integrated-r3-20261105.log` and
+  `/tmp/haypet-vue-build-integrated-r3-20261105.log`. Large-chunk warnings remain.
+
+Evidence directory: `output/playwright/account-scope-20261105-integrated-r4/`.
+Full log: `/tmp/haypet-canonical-integrated-r4-20261105.log`.
+The browser scenario authenticates both clients as user
+`4e992744-4e0b-4def-bb05-f157b17fb451` on `http://127.0.0.1:18080`.
+
+- `form-journey.json`: actual both-client g-weight forms, byte uploads and
+  edits; 78,475-byte video decoding/play/seek/mute, favorite/tag realtime,
+  deletion cancel/confirm and remote preview disposal.
+- `profile-media-journey.json`: actual Web avatar/cover crop, upload, stable
+  URL PATCH, durable-image re-crop, clear, refresh, fresh Web login and fresh
+  Flutter UI login; same user/pet API readback, **4,389 matching avatar pixels**,
+  zero runtime errors and no 390px control overlap or horizontal overflow.
+- `member-password-journey.json`: exact-target administrator reset, unaffected
+  accounts, revoked old JWTs/socket, existing-client reauthentication and real
+  A -> B -> A UI switching with preset-image isolation.
+- `results.json` / `flutter-results.json`: **90 Web render states + 6 permission
+  redirects**, and **30 Flutter Web tab states**, all with zero captured errors.
+  Representative profile light/dark mobile, actual uploaded-avatar and Flutter
+  dark-insights screenshots were inspected. This is not an exhaustive visual
+  review of every internal scrolling surface or action.
+
+All owned test ports were independently checked with `lsof` after exit and had
+no listeners. Native file-crash recovery, physical devices, external AI/backups,
+kg/lb form correctness, all profile/tag fields and complete report/export/scan
+interactions are still unverified or open. No push, release or deployment occurred.

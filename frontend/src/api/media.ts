@@ -1,5 +1,29 @@
 import client from './client'
 
+const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api/v1'
+
+/** Resolve backend-managed uploads for both Vite dev and deployed same-origin builds. */
+export function resolveMediaUrl(url?: string | null): string {
+  if (!url) return ''
+  if (/^(https?:|blob:|data:)/i.test(url)) return url
+  if (!url.startsWith('/uploads/')) return url
+
+  if (typeof window === 'undefined') return url
+  try {
+    return `${new URL(API_BASE, window.location.origin).origin}${url}`
+  } catch {
+    return url
+  }
+}
+
+function normalizeMediaItem(item: MediaItem): MediaItem {
+  return {
+    ...item,
+    url: resolveMediaUrl(item.url),
+    thumbnail_url: resolveMediaUrl(item.thumbnail_url),
+  }
+}
+
 export interface MediaUploadResult {
   name: string
   url: string
@@ -30,6 +54,7 @@ export interface MediaItem {
   size_bytes?: number
   duration_seconds?: number
   storage_key?: string
+  thumbnail_url?: string
   metadata?: Record<string, unknown> | string
   is_favorite: boolean
   taken_at?: string
@@ -43,14 +68,14 @@ export const mediaApi = {
     }
     const form = new FormData()
     form.append('file', file)
-    return client.post(`/pets/${petId}/media/upload`, form, {
+    return client.post<never, MediaUploadResult>(`/pets/${petId}/media/upload`, form, {
       headers: { 'Content-Type': 'multipart/form-data' },
       timeout: 120000,
     })
   },
 
   async uploadInChunks(petId: string, file: File): Promise<MediaUploadResult> {
-    const session = await client.post(`/pets/${petId}/media/upload-sessions`, {
+    const session = await client.post<never, { id: string; chunk_size: number; received: number[] }>(`/pets/${petId}/media/upload-sessions`, {
       filename: file.name,
       content_type: file.type || 'application/octet-stream',
       size_bytes: file.size,
@@ -66,19 +91,19 @@ export const mediaApi = {
         { headers: { 'Content-Type': 'application/octet-stream' }, timeout: 120000 },
       )
     }
-    return client.post(`/pets/${petId}/media/upload-sessions/${session.id}/complete`)
+    return client.post<never, MediaUploadResult>(`/pets/${petId}/media/upload-sessions/${session.id}/complete`)
   },
 
   list(petId: string): Promise<MediaItem[]> {
-    return client.get(`/pets/${petId}/photos`)
+    return client.get<never, MediaItem[]>(`/pets/${petId}/photos`).then(items => items.map(normalizeMediaItem))
   },
 
   create(petId: string, data: Partial<MediaItem>): Promise<MediaItem> {
-    return client.post(`/pets/${petId}/photos`, data)
+    return client.post<never, MediaItem>(`/pets/${petId}/photos`, data).then(normalizeMediaItem)
   },
 
   update(petId: string, id: string, data: Partial<MediaItem>): Promise<MediaItem> {
-    return client.put(`/pets/${petId}/photos/${id}`, data)
+    return client.put<never, MediaItem>(`/pets/${petId}/photos/${id}`, data).then(normalizeMediaItem)
   },
 
   delete(petId: string, id: string): Promise<void> {

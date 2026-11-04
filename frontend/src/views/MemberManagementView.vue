@@ -6,6 +6,7 @@ import { useAuthStore } from '@/stores/auth'
 import { authApi } from '@/api/auth'
 import client from '@/api/client'
 import AccountStorageMeta, { type AccountStorageMetaData } from '@/components/account/AccountStorageMeta.vue'
+import PasswordChangeDialog from '@/components/account/PasswordChangeDialog.vue'
 import type { UserResponse } from '@/api/auth'
 import { message, Modal } from 'ant-design-vue'
 import {
@@ -33,6 +34,7 @@ const createLoading = ref(false)
 
 // Password dialog
 const showPasswordDialog = ref(false)
+const showOwnPasswordDialog = ref(false)
 const passwordTarget = ref<UserResponse | null>(null)
 const passwordForm = ref({ newPassword: '', confirmPassword: '' })
 const passwordLoading = ref(false)
@@ -93,12 +95,19 @@ async function toggleEnabled(member: UserResponse) {
 }
 
 function openPasswordDialog(member: UserResponse) {
+  if (passwordLoading.value) return
+  if (member.id === authStore.user?.id) {
+    showOwnPasswordDialog.value = true
+    return
+  }
   passwordTarget.value = member
   passwordForm.value = { newPassword: '', confirmPassword: '' }
   showPasswordDialog.value = true
 }
 
 async function handleChangePassword() {
+  const target = passwordTarget.value
+  if (!target || passwordLoading.value) return
   if (!passwordForm.value.newPassword || passwordForm.value.newPassword.length < 6) {
     message.warning(t('account.error.passwordTooShort'))
     return
@@ -109,12 +118,11 @@ async function handleChangePassword() {
   }
   passwordLoading.value = true
   try {
-    await authApi.changePassword({
-      old_password: '', // Admin override - handled by backend
-      new_password: passwordForm.value.newPassword,
-    })
+    await authApi.resetMemberPassword(target.id, passwordForm.value.newPassword)
     message.success(t('account.success.passwordChanged'))
     showPasswordDialog.value = false
+    passwordTarget.value = null
+    passwordForm.value = { newPassword: '', confirmPassword: '' }
   } catch (err: any) {
     message.error(err.response?.data?.detail || t('common.error.operationFailed'))
   } finally {
@@ -310,6 +318,7 @@ function checkAccess() {
             </div>
             <div class="dialog-body">
               <p class="dialog-hint">{{ t('account.hint.changePasswordFor', { name: passwordTarget?.username }) }}</p>
+              <p class="dialog-hint">{{ t('account.hint.passwordRevokesSessions') }}</p>
               <div class="form-field">
                 <label>{{ t('account.field.newPassword') }}</label>
                 <a-input-password v-model:value="passwordForm.newPassword" :placeholder="t('account.placeholder.newPassword')" size="large" />
@@ -329,6 +338,7 @@ function checkAccess() {
         </div>
       </Transition>
     </Teleport>
+    <PasswordChangeDialog v-model:visible="showOwnPasswordDialog" />
     </template>
   </div>
 </template>

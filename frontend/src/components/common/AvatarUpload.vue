@@ -3,6 +3,7 @@ import { ref, computed, watch, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Camera, X, Move, ZoomIn, Image as ImageIcon, User } from 'lucide-vue-next'
 import { message } from 'ant-design-vue'
+import { resolveMediaUrl } from '@/api/media'
 
 const { t } = useI18n()
 
@@ -21,12 +22,14 @@ const props = withDefaults(defineProps<Props>(), {
 const emit = defineEmits<{
   'update:modelValue': [value: string]
   change: [file: File, url: string]
+  remove: []
 }>()
-
-
 
 const previewUrl = ref(props.modelValue)
 const fileInputRef = ref<HTMLInputElement>()
+let ownedPreviewUrl = ''
+let disposed = false
+let cropOperation = 0
 
 // 裁剪面板
 const showCropPanel = ref(false)
@@ -37,6 +40,7 @@ const cropY = ref(50)
 const cropScale = ref(100)
 const cropImg = ref<HTMLImageElement | null>(null)
 const cropPreviewRef = ref<HTMLElement>()
+const cropCanvasRef = ref<HTMLCanvasElement>()
 
 const isDragging = ref(false)
 const dragStartX = ref(0)
@@ -45,18 +49,19 @@ const dragStartCropX = ref(50)
 const dragStartCropY = ref(50)
 
 watch(() => props.modelValue, (val) => {
-  if (val !== previewUrl.value) previewUrl.value = val
+  if (val === previewUrl.value) return
+  cropOperation++
+  revokeOwnedPreview()
+  previewUrl.value = val
 })
 
-const cropImgStyle = computed(() => ({
-  transform: `translate(${(cropX.value - 50) * 0.8}px, ${(cropY.value - 50) * 0.8}px) scale(${cropScale.value / 100})`,
-  cursor: isDragging.value ? 'grabbing' : 'grab',
-}))
+const displayPreviewUrl = computed(() => resolveMediaUrl(previewUrl.value))
 
 function handleClick() {
   // 有当前图片时，直接打开裁剪面板调整
   if (previewUrl.value) {
-    cropImgUrl.value = previewUrl.value
+    clearCropSource()
+    cropImgUrl.value = displayPreviewUrl.value
     cropFile.value = null
     cropX.value = 50
     cropY.value = 50
@@ -69,7 +74,9 @@ function handleClick() {
 }
 
 function reselectImage() {
+  cropOperation++
   showCropPanel.value = false
+  clearCropSource()
   fileInputRef.value?.click()
 }
 
@@ -87,6 +94,8 @@ function handleFileChange(event: Event) {
     target.value = ''
     return
   }
+  cropOperation++
+  clearCropSource()
   cropFile.value = file
   cropImgUrl.value = URL.createObjectURL(file)
   cropX.value = 50
@@ -98,12 +107,13 @@ function handleFileChange(event: Event) {
 
 function onCropImgLoad(e: Event) {
   cropImg.value = e.target as HTMLImageElement
+  drawCropPreview()
 }
 
 function onCropWheel(e: WheelEvent) {
   e.preventDefault()
   const delta = e.deltaY > 0 ? -5 : 5
-  cropScale.value = Math.max(50, Math.min(200, cropScale.value + delta))
+  cropScale.value = Math.max(100, Math.min(200, cropScale.value + delta))
 }
 
 function startDrag(e: MouseEvent | TouchEvent) {
@@ -123,11 +133,21 @@ function onDrag(e: MouseEvent | TouchEvent) {
   if (!isDragging.value) return
   e.preventDefault()
   const point = 'touches' in e ? e.touches[0] : e
+  const img = cropImg.value
+  if (!point || !img) return
   const dx = point.clientX - dragStartX.value
   const dy = point.clientY - dragStartY.value
-  const sensitivity = 100 / (cropPreviewRef.value?.offsetWidth || 200)
-  cropX.value = Math.max(0, Math.min(100, dragStartCropX.value + dx * sensitivity))
-  cropY.value = Math.max(0, Math.min(100, dragStartCropY.value + dy * sensitivity))
+  const source = cropSourceRect(img)
+  const width = cropPreviewRef.value?.clientWidth || (props.mode === 'cover' ? 280 : 200)
+  const height = cropPreviewRef.value?.clientHeight || (props.mode === 'cover' ? 140 : 200)
+  const xRange = img.naturalWidth - source.width
+  const yRange = img.naturalHeight - source.height
+  if (xRange > 0) {
+    cropX.value = Math.max(0, Math.min(100, dragStartCropX.value - dx * source.width / width / xRange * 100))
+  }
+  if (yRange > 0) {
+    cropY.value = Math.max(0, Math.min(100, dragStartCropY.value - dy * source.height / height / yRange * 100))
+  }
 }
 
 function stopDrag() {
@@ -138,65 +158,151 @@ function stopDrag() {
   document.removeEventListener('touchend', stopDrag)
 }
 
+function revokeOwnedPreview() {
+  if (!ownedPreviewUrl) return
+  URL.revokeObjectURL(ownedPreviewUrl)
+  ownedPreviewUrl = ''
+}
+
+function clearCropSource() {
+  if (cropImgUrl.value.startsWith('blob:') && cropImgUrl.value !== ownedPreviewUrl) {
+    URL.revokeObjectURL(cropImgUrl.value)
+  }
+  cropImgUrl.value = ''
+  cropFile.value = null
+  cropImg.value = null
+}
+
+function cropSourceRect(img: HTMLImageElement) {
+  const targetAspect = props.mode === 'cover' ? 2 : 1
+  const imageAspect = img.naturalWidth / img.naturalHeight
+  let width = imageAspect > targetAspect
+    ? img.naturalHeight * targetAspect
+    : img.naturalWidth
+  let height = imageAspect > targetAspect
+    ? img.naturalHeight
+    : img.naturalWidth / targetAspect
+  const scale = Math.max(1, cropScale.value / 100)
+  width /= scale
+  height /= scale
+  return {
+    x: (img.naturalWidth - width) * (cropX.value / 100),
+    y: (img.naturalHeight - height) * (cropY.value / 100),
+    width,
+    height,
+  }
+}
+
+function drawCrop(
+  ctx: CanvasRenderingContext2D,
+  canvas: HTMLCanvasElement,
+  img: HTMLImageElement,
+) {
+  const source = cropSourceRect(img)
+  ctx.clearRect(0, 0, canvas.width, canvas.height)
+  ctx.drawImage(
+    img,
+    source.x,
+    source.y,
+    source.width,
+    source.height,
+    0,
+    0,
+    canvas.width,
+    canvas.height,
+  )
+}
+
+function drawCropPreview() {
+  const canvas = cropCanvasRef.value
+  const img = cropImg.value
+  if (!canvas || !img) return
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  try {
+    drawCrop(ctx, canvas, img)
+  } catch {
+    // confirmCrop reports canvas/CORS failures without discarding the source.
+  }
+}
+
+watch([cropX, cropY, cropScale], drawCropPreview, { flush: 'post' })
+
+function reportCropFailure(operation: number) {
+  if (disposed || operation !== cropOperation) return
+  message.error(t('common.error.operationFailed'))
+}
+
 function confirmCrop() {
   if (!cropImg.value) return
+  const operation = ++cropOperation
+  const sourceName = cropFile.value?.name.replace(/\.[^.]+$/, '') || `pet-${props.mode}`
   const canvas = document.createElement('canvas')
   const size = props.mode === 'cover' ? 800 : 400
   canvas.width = size
   canvas.height = props.mode === 'cover' ? 400 : size
-  const ctx = canvas.getContext('2d')!
-  const img = cropImg.value
-  const imgAspect = img.naturalWidth / img.naturalHeight
-  let sx = 0, sy = 0, sw = img.naturalWidth, sh = img.naturalHeight
-  if (imgAspect > 1) {
-    sw = img.naturalHeight
-    sx = (img.naturalWidth - sw) / 2 + (cropX.value - 50) / 50 * (img.naturalWidth - sw) / 2
-  } else {
-    sh = img.naturalWidth
-    sy = (img.naturalHeight - sh) / 2 + (cropY.value - 50) / 50 * (img.naturalHeight - sh) / 2
+  const ctx = canvas.getContext('2d')
+  if (!ctx) {
+    reportCropFailure(operation)
+    return
   }
-  const scale = cropScale.value / 100
-  const dw = size / scale
-  const dh = (props.mode === 'cover' ? 400 : size) / scale
-  ctx.drawImage(img, sx, sy, sw, sh, (size - dw) / 2, ((props.mode === 'cover' ? 400 : size) - dh) / 2, dw, dh)
-  canvas.toBlob((blob) => {
-    if (!blob) return
-    if (previewUrl.value && previewUrl.value.startsWith('blob:')) {
-      URL.revokeObjectURL(previewUrl.value)
-    }
-    const url = URL.createObjectURL(blob)
-    previewUrl.value = url
-    emit('update:modelValue', url)
-    showCropPanel.value = false
-    cropImgUrl.value = ''
-    cropFile.value = null
-  }, 'image/jpeg', 0.9)
+  const img = cropImg.value
+  try {
+    drawCrop(ctx, canvas, img)
+    canvas.toBlob((blob) => {
+      if (disposed || operation !== cropOperation) return
+      if (!blob) {
+        reportCropFailure(operation)
+        return
+      }
+      const file = new File([blob], `${sourceName}.jpg`, {
+        type: 'image/jpeg',
+        lastModified: Date.now(),
+      })
+      clearCropSource()
+      revokeOwnedPreview()
+      const url = URL.createObjectURL(file)
+      ownedPreviewUrl = url
+      previewUrl.value = url
+      emit('update:modelValue', url)
+      emit('change', file, url)
+      showCropPanel.value = false
+    }, 'image/jpeg', 0.9)
+  } catch {
+    reportCropFailure(operation)
+  }
 }
 
 function cancelCrop() {
+  cropOperation++
   showCropPanel.value = false
-  if (cropImgUrl.value.startsWith('blob:')) URL.revokeObjectURL(cropImgUrl.value)
-  cropImgUrl.value = ''
-  cropFile.value = null
+  clearCropSource()
 }
 
 function removeImage() {
-  if (previewUrl.value && previewUrl.value.startsWith('blob:')) {
-    URL.revokeObjectURL(previewUrl.value)
-  }
+  cropOperation++
+  revokeOwnedPreview()
   previewUrl.value = ''
   emit('update:modelValue', '')
+  emit('remove')
   showCropPanel.value = false
+  clearCropSource()
 }
 
-onUnmounted(() => stopDrag())
+onUnmounted(() => {
+  disposed = true
+  cropOperation++
+  stopDrag()
+  clearCropSource()
+  revokeOwnedPreview()
+})
 </script>
 
 <template>
   <div class="avatar-upload" :style="{ width: size + 'px', height: size + 'px' }">
     <!-- 头像/封面显示 -->
     <div class="avatar-display" :class="{ 'is-cover': mode === 'cover' }" @click="handleClick">
-      <img v-if="previewUrl" :src="previewUrl" class="avatar-img" alt="" />
+      <img v-if="previewUrl" :src="displayPreviewUrl" class="avatar-img" alt="" />
       <div v-else class="avatar-placeholder">
         <component :is="mode === 'cover' ? ImageIcon : User" :size="size * 0.25" />
       </div>
@@ -224,12 +330,20 @@ onUnmounted(() => stopDrag())
             <img
               v-if="cropImgUrl"
               :src="cropImgUrl"
-              class="crop-img"
-              :style="cropImgStyle"
+              class="crop-source"
+              crossorigin="anonymous"
               @load="onCropImgLoad"
+              @error="reportCropFailure(cropOperation)"
+              draggable="false"
+            />
+            <canvas
+              ref="cropCanvasRef"
+              class="crop-canvas"
+              :class="{ 'is-dragging': isDragging }"
+              :width="mode === 'cover' ? 800 : 400"
+              :height="400"
               @mousedown="startDrag"
               @touchstart.passive="startDrag"
-              draggable="false"
             />
             <div class="crop-border" />
           </div>
@@ -249,7 +363,7 @@ onUnmounted(() => stopDrag())
           <div class="crop-row">
             <ZoomIn :size="16" class="crop-icon" />
             <span class="crop-label">{{ t('avatar.crop.zoom') }}</span>
-            <a-slider v-model:value="cropScale" :min="50" :max="200" class="crop-slider" />
+            <a-slider v-model:value="cropScale" :min="100" :max="200" class="crop-slider" />
           </div>
         </div>
         <div class="crop-actions">
@@ -388,14 +502,21 @@ onUnmounted(() => stopDrag())
   border-radius: 8px;
 }
 
-.crop-img {
-  position: absolute;
-  inset: -50%;
-  width: 200%;
-  height: 200%;
-  object-fit: cover;
-  transform-origin: center;
+.crop-source {
+  display: none;
+}
+
+.crop-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: grab;
   user-select: none;
+  touch-action: none;
+}
+
+.crop-canvas.is-dragging {
+  cursor: grabbing;
 }
 
 .crop-border {

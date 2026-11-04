@@ -151,6 +151,7 @@ const { t } = useI18n()
 
 .header-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   flex-shrink: 0;
 }

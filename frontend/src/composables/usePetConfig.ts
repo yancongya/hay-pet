@@ -1,5 +1,8 @@
-import { computed, ref } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
+import { defineStore, storeToRefs } from 'pinia'
 import { petConfigApi, type PetConfig } from '@/api/petConfig'
+import { isDemoMode } from '@/api/client'
+import { useAuthStore } from '@/stores/auth'
 import { PET_TYPES, PARROT_BREEDS, OTHER_PET_BREEDS } from '@/config/pet-types'
 import { getColorsForBreed } from '@/config/parrot-colors'
 import { setBreedLookupConfig } from '@/utils/breedLookup'
@@ -16,10 +19,102 @@ export interface ConfigOption {
   label: string
 }
 
-const config = ref<PetConfig | null>(null)
-const loading = ref(false)
-const loaded = ref(false)
-const error = ref<string | null>(null)
+const usePetConfigStore = defineStore('petConfig', () => {
+  const auth = useAuthStore()
+  const config = ref<PetConfig | null>(null)
+  const loading = ref(false)
+  const loaded = ref(false)
+  const error = ref<string | null>(null)
+  let generation = 0
+  let sequence = 0
+  let pending: Promise<void> | null = null
+  let requested = false
+  let disposed = false
+
+  function clear() {
+    generation++
+    sequence++
+    pending = null
+    config.value = null
+    loading.value = false
+    loaded.value = false
+    error.value = null
+    setBreedLookupConfig(null)
+  }
+
+  function canLoad() {
+    return !disposed && auth.isReal && !!auth.user?.id && !!auth.token &&
+      auth.token === localStorage.getItem('access_token') && !isDemoMode()
+  }
+
+  async function loadPetConfig(force = false): Promise<void> {
+    requested = true
+    if (!canLoad()) {
+      clear()
+      return
+    }
+    if (!force && pending) return pending
+    if (!force && loaded.value) return
+    const session = generation
+    const request = ++sequence
+    const userId = auth.user?.id
+    const token = auth.token
+    const mode = auth.authMode
+    const isLatest = () => session === generation && request === sequence && canLoad() &&
+      userId === auth.user?.id && token === auth.token && mode === auth.authMode
+    loading.value = true
+    error.value = null
+    pending = (async () => {
+      try {
+        await Promise.resolve()
+        if (!isLatest()) return
+        const result = await petConfigApi.getEffective()
+        if (!isLatest()) return
+        config.value = result
+        setBreedLookupConfig(config.value)
+        loaded.value = true
+      } catch (cause: unknown) {
+        if (!isLatest()) return
+        error.value = cause instanceof Error ? cause.message : String(cause)
+        loaded.value = false
+      } finally {
+        if (session === generation && request === sequence) {
+          if (!canLoad()) clear()
+          else {
+            loading.value = false
+            pending = null
+          }
+        }
+      }
+    })()
+    return pending
+  }
+
+  function invalidateSession() {
+    clear()
+    const session = generation
+    // Auth actions update multiple fields; fetch only for their final session.
+    void Promise.resolve().then(() => {
+      if (session === generation && requested && canLoad()) return loadPetConfig()
+    })
+  }
+
+  watch([() => auth.user?.id, () => auth.token, () => auth.authMode], invalidateSession, { flush: 'sync' })
+  onScopeDispose(auth.$onAction(({ name, after }) => {
+    if (name !== 'login' && name !== 'register') return
+    after(() => {
+      // A successful relogin may return the same user ID and token.
+      if (!disposed) invalidateSession()
+    })
+  }, true))
+  onScopeDispose(() => {
+    disposed = true
+    clear()
+  })
+  clear()
+
+  return { config, loading, loaded, error, loadPetConfig }
+})
 
 function fallbackTypeOptions(): ConfigOption[] {
   const labels: Record<string, string> = {
@@ -69,23 +164,10 @@ function fallbackColorOptions(type: string, breed?: string): ConfigOption[] {
   }))
 }
 
-async function loadPetConfig(force = false) {
-  if (loaded.value && !force) return
-  loading.value = true
-  error.value = null
-  try {
-    config.value = await petConfigApi.getEffective()
-    setBreedLookupConfig(config.value)
-    loaded.value = true
-  } catch (err: any) {
-    error.value = err?.message || String(err)
-    loaded.value = true
-  } finally {
-    loading.value = false
-  }
-}
-
 export function usePetConfig() {
+  const store = usePetConfigStore()
+  const { config, loading, loaded, error } = storeToRefs(store)
+  const { loadPetConfig } = store
   const expenseCategories = computed(() => taxonomyItems(config.value, 'expense'))
   const eventTypes = computed(() => taxonomyItems(config.value, 'event'))
   const photoTags = computed(() => taxonomyItems(config.value, 'photo_tags'))

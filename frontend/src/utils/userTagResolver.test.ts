@@ -15,4 +15,17 @@ describe('userTagResolver', () => {
     expect(resolveScopedTag('photo', 'weight', [], config)).toMatchObject({ label: '体重记录', source: 'system', fixed: true })
     expect(resolveScopedTag('event', '旧标签', [], config)).toMatchObject({ id: '旧标签', label: '旧标签', source: 'legacy' })
   })
+  it('prefers IDs over colliding names and ignores tombstones', () => {
+    const collision = { ...tag, id: 'another-id', name: 'tag-1', normalized_name: 'tag-1' }
+    expect(resolveUserTag([collision, tag], 'tag-1')).toBe(tag)
+    expect(resolveUserTag([{ ...tag, deleted_at: '2026-11-03T00:00:00Z' }], 'tag-1')).toBeUndefined()
+  })
+  it('retains disabled labels and does not mark ordinary taxonomy as fixed', () => {
+    expect(resolveScopedTag('photo', 'tag-1', [{ ...tag, enabled: false }], config)).toMatchObject({ label: tag.name, enabled: false })
+    const ordinary = { ...config, record_categories: { ...config.record_categories, photo_tags: [
+      { id: 'daily', label: 'Daily', icon: 'Camera', color: '#123456', sort: 1, enabled: false, fixed: false },
+    ] } }
+    expect(resolveScopedTag('photo', 'daily', [], ordinary)).toMatchObject({ fixed: false, enabled: false })
+    expect(resolveScopedTag('photo', 'weight', [], ordinary)).toMatchObject({ id: 'weight', fixed: true })
+  })
 })

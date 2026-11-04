@@ -70,7 +70,11 @@ function handleCloseAi() {
   }
 }
 
-const themeIcons = { light: Sun, dark: Moon, system: Moon }
+const themeIcons = { light: Sun, dark: Moon, system: Monitor }
+
+function getThemeIcon(theme: string) {
+  return themeIcons[theme as keyof typeof themeIcons] || Monitor
+}
 
 function cycleTheme() {
   const next = settingsStore.theme === 'light' ? 'dark' : 'light'
@@ -180,7 +184,7 @@ function navigateTo(path: string) {
           <Plus :size="20" />
         </button>
         <button class="d-action-btn d-theme-btn" @click="cycleTheme" :title="t('settings.theme.' + settingsStore.theme)">
-          <component :is="themeIcons[settingsStore.theme]" :size="18" />
+          <component :is="getThemeIcon(settingsStore.theme)" :size="18" />
         </button>
         <button class="d-action-btn d-lang-btn" @click="toggleLanguage" :title="t('settings.section.language')">
           {{ settingsStore.language === 'zh-CN' ? '中' : 'En' }}

@@ -64,11 +64,9 @@ function convertWeight(weightInGrams: number, targetUnit: string): { value: numb
 function formatWeight(weightInGrams: number): string {
   const converted = convertWeight(weightInGrams, settingsStore.weightUnit)
   if (converted.value < 1 && converted.unit === 'kg') {
-    return `${(converted.value * 1000).toFixed(0)}g`
+    return `${(converted.value * 1000).toFixed(1)}g`
   }
-  return converted.value < 10
-    ? `${converted.value.toFixed(1)}${converted.unit}`
-    : `${converted.value.toFixed(0)}${converted.unit}`
+  return `${converted.value.toFixed(1)}${converted.unit}`
 }
 
 // 获取体重单位标签
@@ -570,7 +568,8 @@ const yearHeatmapData = computed(() => {
     </div>
 
     <!-- ======== WEIGHT VIEW ======== -->
-    <template v-if="selectedType === 'weight'">
+    <EmptyState v-if="selectedType === 'weight' && filteredWeights.length === 0" :text="t('insights.empty.noData')" />
+    <template v-if="selectedType === 'weight' && filteredWeights.length > 0">
       <!-- Hero: Weight -->
       <div class="hero-card">
         <div class="hero-left">

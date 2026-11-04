@@ -146,6 +146,7 @@ export default {
       highest: '最高', lowest: '最低', average: '平均', trendLabel: '趋势',
     },
     weightAnalysis: {
+      needMoreRecords: '数据不足，至少需要两次体重记录才能分析变化。',
       trendAnalysis: '体重趋势',
       stability: '稳定性',
       stable: '稳定',
@@ -431,6 +432,10 @@ export default {
       maxFiles: '最多 {max} 个文件', videoNotAllowed: '当前设置暂不支持视频',
       videoTooLarge: '视频最大 {max}MB', unsupportedFileType: '支持图片或视频文件',
       imageTooLarge: '图片最大 {max}MB',
+      selectPet: '请先选择宠物，再添加附件',
+      contextChanged: '账号或宠物已切换，请重新选择附件',
+      uploadFailed: '附件上传未完成，请确认账号和宠物后重试',
+      albumSyncFailed: '记录已保存，但相册索引更新失败，请稍后同步',
     },
     modal: { deleteConfirm: '确定要删除这个文件吗？' },
     label: { video: '视频' },
@@ -741,9 +746,11 @@ export default {
     },
     hint: {
       changePasswordFor: '为 {name} 设置新密码',
+      passwordRevokesSessions: '修改密码后，所有设备需要重新登录，已有访问令牌也会被撤销。',
     },
     success: {
       passwordChanged: '密码已修改',
+      passwordChangedSignIn: '密码已修改，请重新登录',
       memberCreated: '成员已创建',
       memberUpdated: '成员信息已更新',
     },

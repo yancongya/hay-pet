@@ -33,11 +33,9 @@ function convertWeight(weightInGrams: number, targetUnit: string): { value: numb
 function formatWeight(weightInGrams: number): string {
   const converted = convertWeight(weightInGrams, settingsStore.weightUnit)
   if (converted.value < 1 && converted.unit === 'kg') {
-    return `${(converted.value * 1000).toFixed(0)}g`
+    return `${(converted.value * 1000).toFixed(1)}g`
   }
-  return converted.value < 10
-    ? `${converted.value.toFixed(1)}${converted.unit}`
-    : `${converted.value.toFixed(0)}${converted.unit}`
+  return `${converted.value.toFixed(1)}${converted.unit}`
 }
 
 const safety = computed(() => {
@@ -109,7 +107,8 @@ const breedBaseline = computed(() => {
     <div class="card-head">
       <span class="card-title">{{ t('insights.weightAnalysis.safetyRange') }}</span>
     </div>
-    <div class="card-body">
+    <div v-if="records.length < 2" class="card-body">{{ t('insights.weightAnalysis.needMoreRecords') }}</div>
+    <div v-else class="card-body">
       <div class="sr-row">
         <span class="sr-label">{{ t('insights.weightAnalysis.mean30d') }}</span>
         <span class="sr-value">{{ formatWeight(safety.mean) }}</span>

@@ -1,9 +1,12 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Plus, Trash2, Eye, X, Film } from 'lucide-vue-next'
 import { message, Modal } from 'ant-design-vue'
 import { useSettingsStore } from '@/stores/settings'
+import { usePetStore } from '@/stores/pet'
+import { isDemoMode } from '@/api/client'
+import { mediaApi, resolveMediaUrl } from '@/api/media'
 
 const { t } = useI18n()
 
@@ -23,9 +26,15 @@ const props = withDefaults(defineProps<Props>(), {
 
 const emit = defineEmits<{
   'update:modelValue': [value: string[]]
+  busy: [value: boolean]
 }>()
 
 const settingsStore = useSettingsStore()
+const petStore = usePetStore()
+const uploading = ref(false)
+const pickedVideos = new Set<string>()
+let disposed = false
+onBeforeUnmount(() => { disposed = true })
 const fileList = ref<string[]>([...props.modelValue])
 const previewVisible = ref(false)
 const previewUrl = ref('')
@@ -51,13 +60,21 @@ function isVideoFile(file: File): boolean {
 }
 
 function isVideoUrl(url: string): boolean {
-  return /\.(mp4|webm|ogg)$/i.test(url) || url.includes('video/')
+  return pickedVideos.has(url) || /\.(mp4|webm|ogg|ogv|mov|m4v)(?:[?#].*)?$/i.test(url) || url.startsWith('data:video/')
 }
 
-function handleFileChange(event: Event) {
+async function handleFileChange(event: Event) {
   const input = event.target as HTMLInputElement
-  const files = input.files
-  if (!files) return
+  const files = Array.from(input.files || [])
+  input.value = ''
+  if (!files.length || props.disabled || uploading.value) return
+  const petId = petStore.activePetId
+  const token = localStorage.getItem('access_token')
+  const demo = isDemoMode()
+  if (!demo && !petId) {
+    message.warning(t('imageUpload.warning.selectPet'))
+    return
+  }
 
   const allowVideo = settingsStore.mediaSettings.allowVideo
   const maxSize = props.context === 'record'
@@ -65,13 +82,13 @@ function handleFileChange(event: Event) {
     : settingsStore.mediaSettings.maxAlbumSize
   const maxVideoSize = settingsStore.mediaSettings.maxVideoSize
 
-  for (let i = 0; i < files.length; i++) {
-    if (fileList.value.length >= props.maxCount) {
+  const selected: File[] = []
+  for (const file of files) {
+    if (fileList.value.length + selected.length >= props.maxCount) {
       message.warning(t('imageUpload.warning.maxFiles', { max: props.maxCount }))
       break
     }
 
-    const file = files[i]
     const isVideo = isVideoFile(file)
 
     if (isVideo && !allowVideo) {
@@ -95,14 +112,38 @@ function handleFileChange(event: Event) {
       }
     }
 
-    const url = URL.createObjectURL(file)
-    fileList.value.push(url)
+    selected.push(file)
   }
-
-  input.value = ''
+  if (!selected.length) return
+  uploading.value = true
+  emit('busy', true)
+  try {
+    const urls: string[] = []
+    for (const file of selected) {
+      const url = demo ? URL.createObjectURL(file) : (await mediaApi.upload(petId!, file)).url
+      if (disposed) return
+      if (petStore.activePetId !== petId || localStorage.getItem('access_token') !== token) {
+        throw new Error(t('imageUpload.warning.contextChanged'))
+      }
+      if (!demo && !/^\/uploads\/|^https?:\/\//i.test(url || '')) {
+        throw new Error(t('imageUpload.warning.uploadFailed'))
+      }
+      if (isVideoFile(file)) pickedVideos.add(url)
+      urls.push(url)
+    }
+    fileList.value = [...fileList.value, ...urls]
+  } catch {
+    if (!disposed) message.error(t('imageUpload.warning.uploadFailed'))
+  } finally {
+    if (!disposed) {
+      uploading.value = false
+      emit('busy', false)
+    }
+  }
 }
 
 function handleDelete(index: number) {
+  if (uploading.value || props.disabled) return
   Modal.confirm({
     title: t('common.modal.confirmDelete'),
     content: t('imageUpload.modal.deleteConfirm'),
@@ -120,15 +161,12 @@ function handleDelete(index: number) {
 }
 
 function handlePreview(url: string) {
-  previewUrl.value = url
+  previewUrl.value = resolveMediaUrl(url)
   previewType.value = isVideoUrl(url) ? 'video' : 'image'
   previewVisible.value = true
 }
 
-const canAdd = ref(true)
-watch(() => fileList.value.length, (val) => {
-  canAdd.value = val < props.maxCount
-})
+const canAdd = computed(() => fileList.value.length < props.maxCount && !uploading.value)
 </script>
 
 <template>
@@ -139,7 +177,7 @@ watch(() => fileList.value.length, (val) => {
         :key="index"
         class="image-item"
       >
-        <img v-if="!isVideoUrl(url)" :src="url" :alt="`${t('common.alt.file')} ${index + 1}`" class="image-preview" />
+        <img v-if="!isVideoUrl(url)" :src="resolveMediaUrl(url)" :alt="`${t('common.alt.file')} ${index + 1}`" class="image-preview" />
         <div v-else class="video-preview">
           <Film :size="24" />
           <span class="video-label">{{ t('imageUpload.label.video') }}</span>
@@ -148,7 +186,7 @@ watch(() => fileList.value.length, (val) => {
           <button type="button" class="action-btn preview-btn" @click.stop="handlePreview(url)">
             <Eye :size="14" />
           </button>
-          <button type="button" class="action-btn delete-btn" @click.stop="handleDelete(index)" :disabled="disabled">
+          <button type="button" class="action-btn delete-btn" @click.stop="handleDelete(index)" :disabled="disabled || uploading">
             <Trash2 :size="14" />
           </button>
         </div>

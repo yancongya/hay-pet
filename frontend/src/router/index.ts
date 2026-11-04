@@ -54,47 +54,98 @@ const router = createRouter({
   routes,
 })
 
-// 加载数据标记，避免重复加载
-let dataLoaded = false
+interface AccountBootstrap {
+  token: string | null
+  userId: string | undefined
+  mode: ReturnType<typeof useAuthStore>['authMode']
+  generation: number
+  loaded: boolean
+  pending: Promise<void> | null
+}
+
+const accountBootstraps = new WeakMap<ReturnType<typeof useAuthStore>, AccountBootstrap>()
+
+function getAccountBootstrap(auth: ReturnType<typeof useAuthStore>): AccountBootstrap {
+  const existing = accountBootstraps.get(auth)
+  if (existing) return existing
+  const state: AccountBootstrap = {
+    token: auth.token, userId: auth.user?.id, mode: auth.authMode,
+    generation: 0, loaded: false, pending: null,
+  }
+  accountBootstraps.set(auth, state)
+  // Subscribe before any guard redirect so even a same-token logout/login invalidates it.
+  auth.$subscribe((_mutation, account) => {
+    if (state.token === account.token && state.userId === account.user?.id && state.mode === account.authMode) return
+    state.token = account.token
+    state.userId = account.user?.id
+    state.mode = account.authMode
+    state.generation++
+    state.loaded = false
+    state.pending = null
+  }, { flush: 'sync', detached: true })
+  return state
+}
+
+function loadAccountData(auth: ReturnType<typeof useAuthStore>, state: AccountBootstrap): Promise<void> {
+  if (state.pending) return state.pending
+  const generation = state.generation
+  const token = auth.token
+  const isCurrent = () => generation === state.generation && auth.isReal &&
+    token === auth.token && token === localStorage.getItem('access_token')
+  const pending = (async () => {
+    const petStore = usePetStore()
+    const refreshed = await petStore.refreshPets()
+    if (!isCurrent()) return
+    if (petStore.error) throw new Error(petStore.error)
+    if (!refreshed) return
+    if (petStore.activePetId) {
+      const stores = [useWeightStore(), useExpensesStore(), useEventsStore()]
+      await Promise.all(stores.map(async store => {
+        await store.fetchRecords()
+        if (isCurrent() && store.error.value) throw new Error(store.error.value)
+      }))
+    }
+    if (isCurrent()) state.loaded = true
+  })().catch(error => {
+    if (isCurrent()) console.error('Failed to initialize real account data', error)
+  }).finally(() => {
+    if (state.pending === pending) state.pending = null
+  })
+  state.pending = pending
+  return pending
+}
 
 router.beforeEach(async (to, _from, next) => {
   const authStore = useAuthStore()
+  const bootstrap = getAccountBootstrap(authStore)
 
-  // 未登录且非独立页面 → 跳转登录
-  if (!authStore.isLoggedIn && !to.meta.standalone) {
-    next('/login')
-    return
-  }
-
-  // 已登录且访问登录页 → 跳转首页
-  if (authStore.isLoggedIn && to.name === 'Login') {
-    next('/')
-    return
-  }
-
-  // 已登录且是真实模式 → 加载数据（仅首次）
-  if (authStore.isReal && !dataLoaded) {
-    dataLoaded = true
-    try {
-      const petStore = usePetStore()
-      await petStore.refreshPets()
-      await Promise.all([
-        useWeightStore().fetchRecords(),
-        useExpensesStore().fetchRecords(),
-        useEventsStore().fetchRecords(),
-      ])
-    } catch (error) {
-      dataLoaded = false
-      console.error('Failed to initialize real account data', error)
+  while (true) {
+    if (authStore.isReal && authStore.isLoggedIn && authStore.token !== localStorage.getItem('access_token')) {
+      next(false)
+      return
     }
-  }
+    // 未登录且非独立页面 → 跳转登录
+    if (!authStore.isLoggedIn && !to.meta.standalone) {
+      next('/login')
+      return
+    }
 
-  // 登出后重置标记
-  if (!authStore.isLoggedIn) {
-    dataLoaded = false
-  }
+    // 已登录且访问登录页 → 跳转首页
+    if (authStore.isLoggedIn && to.name === 'Login') {
+      next('/')
+      return
+    }
 
-  next()
+    if (authStore.isReal && authStore.isLoggedIn && !bootstrap.loaded) {
+      const generation = bootstrap.generation
+      await loadAccountData(authStore, bootstrap)
+      // Re-evaluate access and bootstrap when getMe/login/logout changed the session.
+      if (generation !== bootstrap.generation || authStore.token !== localStorage.getItem('access_token')) continue
+    }
+
+    next()
+    return
+  }
 })
 
 router.afterEach((to) => {

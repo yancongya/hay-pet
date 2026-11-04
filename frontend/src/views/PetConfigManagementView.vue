@@ -424,7 +424,7 @@ onMounted(loadConfig)
       <article class="summary-card">
         <span>配置版本</span>
         <strong>v{{ config?.version || '-' }}</strong>
-        <small>{{ config?.updated_at || '未加载' }}</small>
+        <small :title="config?.updated_at">{{ config?.updated_at ? new Date(config.updated_at).toLocaleString('zh-CN') : '未加载' }}</small>
       </article>
       <article class="summary-card">
         <span>宠物类型</span>
@@ -667,6 +667,7 @@ onMounted(loadConfig)
 <style scoped>
 .btn-action {
   display: inline-flex;
+  white-space: nowrap;
   align-items: center;
   justify-content: center;
   gap: 6px;
@@ -757,6 +758,7 @@ onMounted(loadConfig)
 .summary-card {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   gap: 6px;
   padding: 16px;
 }
@@ -771,6 +773,10 @@ onMounted(loadConfig)
 .summary-card strong {
   font-size: 28px;
   line-height: 1;
+}
+
+.summary-card small {
+  overflow-wrap: anywhere;
 }
 
 .config-tabs {

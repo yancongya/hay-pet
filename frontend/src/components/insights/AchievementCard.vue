@@ -1,7 +1,18 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Award, Lock, Star } from 'lucide-vue-next'
+import {
+  Award,
+  Calendar,
+  Camera,
+  FileText,
+  Flame,
+  Heart,
+  Lock,
+  Scale,
+  Star,
+  Wallet,
+} from 'lucide-vue-next'
 import type { Achievement } from '@/utils/achievements'
 
 const { t } = useI18n()
@@ -13,12 +24,27 @@ const props = defineProps<{
 }>()
 
 const progressPercent = computed(() => Math.round(props.progress * 100))
+
+const iconMap = {
+  Award,
+  Calendar,
+  Camera,
+  FileText,
+  Flame,
+  Heart,
+  Scale,
+  Wallet,
+} as const
+
+function getAchievementIcon(iconName: string) {
+  return iconMap[iconName as keyof typeof iconMap] || Award
+}
 </script>
 
 <template>
   <div class="achievement-card" :class="{ unlocked, rare: achievement.rare }">
     <div class="achievement-icon">
-      <component :is="achievement.icon" :size="24" />
+      <component :is="getAchievementIcon(achievement.icon)" :size="24" />
       <div v-if="unlocked" class="unlock-badge">
         <Star :size="10" fill="currentColor" />
       </div>

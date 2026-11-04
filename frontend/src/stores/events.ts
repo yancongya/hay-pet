@@ -3,7 +3,6 @@ import { useRecordStore } from '@/composables/useRecordStore'
 import type { BaseRecord } from '@/composables/useRecordStore'
 import { MOCK_EVENTS } from '@/mock/data'
 import { eventsApi } from '@/api/events'
-import { usePetStore } from '@/stores/pet'
 import { usePetConfig } from '@/composables/usePetConfig'
 
 // 事件分类
@@ -15,7 +14,7 @@ export type RecurrenceType = 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly'
 export interface EventRecord extends BaseRecord {
   record_type: string
   description: string
-  next_due_date?: string
+  next_due_date?: string | null
   tag_ids?: string[]
   
   // 事件分类
@@ -24,7 +23,7 @@ export interface EventRecord extends BaseRecord {
   // 打卡任务字段（仅 checkin_task）
   recurrence_type?: RecurrenceType
   recurrence_interval?: number
-  reminder_time?: string
+  reminder_time?: string | null
   total_checkins?: number
   missed_count?: number
   streak?: number
@@ -44,7 +43,6 @@ export interface EventType {
 }
 
 export const useEventsStore = () => {
-  const petStore = usePetStore()
   const petConfig = usePetConfig()
   void petConfig.loadPetConfig()
 
@@ -55,11 +53,9 @@ export const useEventsStore = () => {
     api: {
       list: async (petId: string) => await eventsApi.list(petId) as EventRecord[],
       create: async (data: any) => await eventsApi.create(data) as EventRecord,
-      delete: (id: string) => {
-        const petId = petStore.activePetId
-        if (!petId) return Promise.resolve()
-        return eventsApi.delete(petId, id)
-      },
+      update: async (petId: string, id: string, data: Partial<EventRecord>) =>
+        await eventsApi.update(petId, id, data) as EventRecord,
+      delete: eventsApi.delete,
     },
   })
 

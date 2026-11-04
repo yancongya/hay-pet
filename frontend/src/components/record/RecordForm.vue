@@ -51,6 +51,8 @@ const {
 } = usePetConfig()
 
 const activeType = ref<RecordType>(props.defaultType)
+const attachmentUploading = ref(false)
+const saving = ref(false)
 
 const formData = ref({
   weight: null as number | null,
@@ -254,6 +256,7 @@ function nowLocal() {
 }
 
 function initForm() {
+  attachmentUploading.value = false
   if (props.editRecord && props.editType) {
     activeType.value = props.editType
     const r = props.editRecord
@@ -262,7 +265,7 @@ function initForm() {
       amount: r.amount ?? null, category: r.category || '',
       eventType: r.record_type || '',
       date: r.date ? r.date.slice(0, 16) : nowLocal(),
-      notes: r.notes || r.description || '', images: r.images || [],
+      notes: props.editType === 'event' ? (r.description ?? '') : (r.notes || ''), images: r.images || [],
       isCheckinTask: r.event_category === 'checkin_task',
       recurrenceType: r.recurrence_type || 'none',
       recurrenceInterval: r.recurrence_interval || 1,
@@ -302,44 +305,66 @@ function validate(): boolean {
 }
 
 async function handleSave() {
+  if (attachmentUploading.value || saving.value) return
+  saving.value = true
+  try {
+    await persistRecord()
+  } catch {
+    message.error(t('record.error.saveFailed'))
+  } finally {
+    saving.value = false
+  }
+}
+
+async function persistRecord() {
   if (!validate()) return
   const baseData = { date: formData.value.date, notes: formData.value.notes, images: formData.value.images }
-  let success = false
+  let savedRecord: { id: string } | null = null
   if (activeType.value === 'weight') {
-    success = isEditing.value
-      ? !!(await weightStore.updateRecord(props.editRecord.id, { ...baseData, weight: formData.value.weight!, unit: settingsStore.weightUnit }))
-      : !!(await weightStore.addRecord({ ...baseData, weight: formData.value.weight!, unit: settingsStore.weightUnit } as any))
+    savedRecord = isEditing.value
+      ? await weightStore.updateRecord(props.editRecord.id, { ...baseData, weight: formData.value.weight!, unit: settingsStore.weightUnit })
+      : await weightStore.addRecord({ ...baseData, weight: formData.value.weight!, unit: settingsStore.weightUnit } as any)
   } else if (activeType.value === 'expense') {
-    success = isEditing.value
-      ? !!(await expensesStore.updateRecord(props.editRecord.id, { ...baseData, amount: formData.value.amount!, category: formData.value.category, description: formData.value.notes }))
-      : !!(await expensesStore.addRecord({ ...baseData, amount: formData.value.amount!, category: formData.value.category, description: formData.value.notes } as any))
+    savedRecord = isEditing.value
+      ? await expensesStore.updateRecord(props.editRecord.id, { ...baseData, amount: formData.value.amount!, category: formData.value.category, description: formData.value.notes })
+      : await expensesStore.addRecord({ ...baseData, amount: formData.value.amount!, category: formData.value.category, description: formData.value.notes } as any)
   } else {
-    const eventCategory: EventCategory = formData.value.isCheckinTask ? 'checkin_task' : 'normal'
+    const priorCategory: EventCategory = props.editRecord?.event_category || 'normal'
+    const eventCategory: EventCategory = formData.value.isCheckinTask
+      ? 'checkin_task' : (priorCategory === 'checkin_task' ? 'normal' : priorCategory)
     const recurrenceData = formData.value.isCheckinTask ? {
       event_category: eventCategory,
       recurrence_type: formData.value.recurrenceType,
       recurrence_interval: formData.value.recurrenceInterval,
       reminder_time: formData.value.reminderTime,
-      total_checkins: 0,
-      missed_count: 0,
-      streak: 0,
-      next_due_date: formData.value.date.slice(0, 10),
-    } : { event_category: eventCategory }
+      ...(!isEditing.value || priorCategory !== 'checkin_task' ? {
+        total_checkins: 0,
+        missed_count: 0,
+        streak: 0,
+        next_due_date: formData.value.date.slice(0, 10),
+      } : {}),
+    } : {
+      event_category: eventCategory,
+      ...(priorCategory === 'checkin_task' ? {
+        recurrence_type: 'none' as RecurrenceType, recurrence_interval: 1,
+        reminder_time: null, next_due_date: null,
+      } : {}),
+    }
 
     if (isEditing.value) {
-      success = !!(await eventsStore.updateRecord(props.editRecord.id, { ...baseData, record_type: formData.value.eventType, description: formData.value.notes, tag_ids: formData.value.tagIds, ...recurrenceData }))
+      savedRecord = await eventsStore.updateRecord(props.editRecord.id, { ...baseData, notes: props.editRecord.notes ?? null, record_type: formData.value.eventType, description: formData.value.notes, tag_ids: formData.value.tagIds, ...recurrenceData })
     } else {
-      success = !!(await eventsStore.addRecord({ ...baseData, record_type: formData.value.eventType, description: formData.value.notes, tag_ids: formData.value.tagIds, ...recurrenceData } as any))
+      savedRecord = await eventsStore.addRecord({ ...baseData, record_type: formData.value.eventType, description: formData.value.notes, tag_ids: formData.value.tagIds, ...recurrenceData } as any)
     }
   }
-  if (success) {
+  if (savedRecord) {
     if (formData.value.images.length > 0) {
       await photosStore.syncFromRecord({
-        record_id: isEditing.value ? props.editRecord.id : `new-${Date.now()}`,
+        record_id: savedRecord.id,
         record_type: activeType.value,
         category: activeType.value === 'expense' ? formData.value.category : activeType.value === 'event' ? formData.value.eventType : undefined,
         images: formData.value.images,
-      })
+      }).catch(() => message.warning(t('imageUpload.warning.albumSyncFailed')))
     }
     message.success(isEditing.value ? t('record.success.updated') : t('record.success.saved'))
     emit('update:open', false)
@@ -349,7 +374,7 @@ async function handleSave() {
   }
 }
 
-function handleCancel() { emit('update:open', false) }
+function handleCancel() { if (!saving.value) emit('update:open', false) }
 </script>
 
 <template>
@@ -378,7 +403,6 @@ function handleCancel() { emit('update:open', false) }
                     <a-input-number v-model:value="formData.weight" :precision="1" :step="0.1" :min="0" placeholder="0.0" class="tx-big-num" />
                     <span class="tx-unit-label">{{ settingsStore.weightUnit }}</span>
                   </div>
-                  <span class="tx-value-hint">{{ t('record.unit.kilogram') }}</span>
                 </template>
                 <template v-if="activeType === 'expense'">
                   <div class="tx-big-row">
@@ -468,13 +492,13 @@ function handleCancel() { emit('update:open', false) }
               <!-- Images -->
               <div class="tx-section">
                 <label class="tx-label">{{ t('record.field.images') }}</label>
-                <ImageUpload v-model="formData.images" :max-count="3" />
+                <ImageUpload v-model="formData.images" :max-count="3" :disabled="saving" @busy="attachmentUploading = $event" />
               </div>
             </div>
           </div>
           <div class="tx-footer">
             <button class="tx-btn cancel" @click="handleCancel">{{ t('common.action.cancel') }}</button>
-            <button class="tx-btn save" @click="handleSave">{{ isEditing ? t('common.action.update') : t('common.action.save') }}</button>
+            <button class="tx-btn save" :disabled="saving || attachmentUploading" @click="handleSave">{{ isEditing ? t('common.action.update') : t('common.action.save') }}</button>
           </div>
         </div>
       </div>

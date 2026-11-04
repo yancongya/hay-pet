@@ -16,8 +16,8 @@ const FALLBACK_COLOR = '#64748b'
 
 export function resolveUserTag(tags: UserTag[], value: string): UserTag | undefined {
   const normalized = value.trim().toLocaleLowerCase()
-  return tags.find(tag =>
-    tag.id === value ||
+  const active = tags.filter(tag => !tag.deleted_at)
+  return active.find(tag => tag.id === value) || active.find(tag =>
     tag.name.toLocaleLowerCase() === normalized ||
     tag.normalized_name === normalized,
   )
@@ -42,10 +42,12 @@ export function resolveScopedTag(
     }
   }
   if (scope === 'photo') {
-    const system = resolvePhotoTag(config, value, FALLBACK_COLOR)
+    const configured = resolvePhotoTag(config, value, FALLBACK_COLOR)
+    const system = configured.configured ? configured : resolvePhotoTag(null, value, FALLBACK_COLOR)
     if (system.configured) {
-      return { id: system.id, label: system.label, color: system.color, source: 'system', fixed: true, enabled: true }
+      const item = config?.record_categories?.photo_tags.find(tag => tag.id === system.id)
+      return { id: system.id, label: system.label, color: system.color, source: 'system', fixed: system.fixed, enabled: item?.enabled !== false }
     }
   }
-  return { id: value, label: value, color: FALLBACK_COLOR, source: 'legacy', fixed: false, enabled: true }
+  return { id: value.trim(), label: value.trim(), color: FALLBACK_COLOR, source: 'legacy', fixed: false, enabled: true }
 }

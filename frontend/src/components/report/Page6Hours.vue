@@ -23,6 +23,10 @@ const iconMap: Record<string, any> = {
   evening: Sunset,
 }
 
+function getHourIcon(bucket: string) {
+  return iconMap[bucket] || Sun
+}
+
 const peakBucket = props.data.hourBuckets.reduce((max, h) => h.count > max.count ? h : max, props.data.hourBuckets[0])
 </script>
 
@@ -39,7 +43,7 @@ const peakBucket = props.data.hourBuckets.reduce((max, h) => h.count > max.count
         :class="{ peak: hour.bucket === peakBucket.bucket }"
       >
         <div class="hour-icon">
-          <component :is="iconMap[hour.bucket]" :size="28" />
+          <component :is="getHourIcon(hour.bucket)" :size="28" />
         </div>
         <div class="hour-label">{{ hour.label }}</div>
         <div class="hour-range">{{ hour.range }}</div>

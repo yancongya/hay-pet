@@ -1,8 +1,8 @@
 import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
+import { ref, computed, onScopeDispose } from 'vue'
 import { authApi } from '@/api/auth'
 import type { UserResponse } from '@/api/auth'
-import { isDemoMode } from '@/api/client'
+import { isDemoMode, isInvalidSessionError, onSessionTokenChange } from '@/api/client'
 
 export type AuthMode = 'demo' | 'real' | 'none'
 
@@ -12,6 +12,17 @@ export const useAuthStore = defineStore('auth', () => {
   const loading = ref(false)
   const error = ref<string | null>(null)
   const authMode = ref<AuthMode>('none')
+  let sessionGeneration = 0
+
+  onScopeDispose(onSessionTokenChange((previousToken, nextToken) => {
+    if (token.value !== previousToken) return
+    token.value = nextToken
+    if (!nextToken) {
+      sessionGeneration++
+      user.value = null
+      authMode.value = 'none'
+    }
+  }))
 
   const isLoggedIn = computed(() => !!token.value)
   const isDemo = computed(() => authMode.value === 'demo')
@@ -37,6 +48,7 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   function enterDemoMode(displayName?: string) {
+    sessionGeneration++
     const name = displayName?.trim() || '游客体验'
     authMode.value = 'demo'
     token.value = 'demo-token'
@@ -54,14 +66,19 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function fetchCurrentUser() {
-    if (isDemoMode()) return
+    if (isDemoMode() || !token.value || token.value !== localStorage.getItem('access_token')) return
+    const requestToken = token.value
+    const generation = sessionGeneration
+    // Refresh may rotate the token in this session; login/logout starts a new one.
+    const isCurrentSession = () => generation === sessionGeneration &&
+      !!token.value && token.value === localStorage.getItem('access_token')
 
     try {
       const data = await authApi.getMe()
-      user.value = data
+      if (isCurrentSession()) user.value = data
     } catch (err: any) {
-      // 只在 401 时登出，网络错误不清除登录状态
-      if (err.response?.status === 401) {
+      const failedToken = err?.config?._sessionToken ?? requestToken
+      if (isCurrentSession() && failedToken === token.value && isInvalidSessionError(err)) {
         logout()
       }
     }
@@ -73,9 +90,11 @@ export const useAuthStore = defineStore('auth', () => {
 
     try {
       const data = await authApi.login({ username, password })
+      sessionGeneration++
       token.value = data.access_token
       user.value = data.user
       authMode.value = 'real'
+      localStorage.removeItem('refresh_token')
       localStorage.setItem('access_token', data.access_token)
       return data
     } catch (err: any) {
@@ -93,9 +112,11 @@ export const useAuthStore = defineStore('auth', () => {
 
     try {
       const data = await authApi.register({ username, email, password })
+      sessionGeneration++
       token.value = data.access_token
       user.value = data.user
       authMode.value = 'real'
+      localStorage.removeItem('refresh_token')
       localStorage.setItem('access_token', data.access_token)
       return data
     } catch (err: any) {
@@ -108,6 +129,7 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   function logout() {
+    sessionGeneration++
     token.value = null
     user.value = null
     authMode.value = 'none'

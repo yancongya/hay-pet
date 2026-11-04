@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, type Component } from 'vue'
 import { Cat, Dog, Bird, Fish, Rabbit, Mouse, PawPrint } from 'lucide-vue-next'
+import { resolveMediaUrl } from '@/api/media'
 
 interface Pet {
   avatar_url?: string
@@ -33,7 +34,7 @@ const iconSize = computed(() => Math.round(props.size * 0.5))
 
 <template>
   <div class="pet-avatar" :style="{ width: size + 'px', height: size + 'px' }">
-    <img v-if="pet?.avatar_url" :src="pet.avatar_url" class="pet-avatar-img" />
+    <img v-if="pet?.avatar_url" :src="resolveMediaUrl(pet.avatar_url)" class="pet-avatar-img" />
     <component v-else :is="iconComponent" :size="iconSize" :stroke-width="1.5" class="pet-avatar-icon" />
   </div>
 </template>

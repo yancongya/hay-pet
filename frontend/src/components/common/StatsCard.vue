@@ -137,12 +137,12 @@ function handleClick() {
 
 .stats-change.up {
   color: var(--color-error);
-  background: var(--color-error);
+  background: var(--color-error-bg);
 }
 
 .stats-change.down {
   color: var(--color-success);
-  background: var(--color-success);
+  background: var(--color-success-bg);
 }
 
 .card-decoration {

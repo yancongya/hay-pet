@@ -61,6 +61,10 @@ export const authApi = {
     return client.post('/auth/change-password', data)
   },
 
+  resetMemberPassword(memberId: string, newPassword: string): Promise<{ message: string }> {
+    return client.post(`/auth/members/${memberId}/password`, { new_password: newPassword })
+  },
+
   listMembers(): Promise<UserResponse[]> {
     return client.get('/auth/members')
   },

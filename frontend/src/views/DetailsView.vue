@@ -358,7 +358,7 @@ watch(selectedType, () => {
 const groupedRecords = computed(() => {
   const groups: Record<string, UnifiedRecord[]> = {}
   displayedRecords.value.forEach(record => {
-    const dateKey = record.date.split('T')[0]
+    const dateKey = record.date.slice(0, 10)
     if (!groups[dateKey]) {
       groups[dateKey] = []
     }

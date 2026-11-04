@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "test": "vitest",
     "test:run": "vitest run",
-    "typecheck": "vue-tsc --noEmit",
+    "typecheck": "vue-tsc -b --noEmit",
     "lint": "eslint src",
     "check": "npm run typecheck && node scripts/check-imports.cjs && node scripts/check-api-calls.mjs",
     "check:imports": "node scripts/check-imports.cjs",

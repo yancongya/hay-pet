@@ -17,6 +17,10 @@ const settingsStore = useSettingsStore()
 
 const themeIcons = { light: Sun, dark: Moon, system: Monitor }
 
+function getThemeIcon(theme: string) {
+  return themeIcons[theme as keyof typeof themeIcons] || Monitor
+}
+
 function cycleTheme() {
   const order: Array<'light' | 'dark' | 'system'> = ['light', 'dark', 'system']
   const idx = order.indexOf(settingsStore.theme)
@@ -87,7 +91,7 @@ async function handleSubmit() {
 
     <div class="toolbar">
       <button class="tb-btn" @click="cycleTheme" :title="t('settings.theme.' + settingsStore.theme)">
-        <component :is="themeIcons[settingsStore.theme]" :size="17" />
+        <component :is="getThemeIcon(settingsStore.theme)" :size="17" />
       </button>
       <button class="tb-btn tb-lang" @click="toggleLanguage" :title="t('settings.section.language')">
         {{ settingsStore.language === 'zh-CN' ? '中' : 'En' }}

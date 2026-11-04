@@ -7,6 +7,7 @@ import { useEventsStore } from '@/stores/events'
 import { useWeightStore } from '@/stores/weight'
 import { useExpensesStore } from '@/stores/expenses'
 import { useSettingsStore } from '@/stores/settings'
+import { formatCalendarDuration } from '@/utils/calendarDuration'
 import { MOCK_PET_PROFILES, EVENT_TYPES, EXPENSE_CATEGORIES } from '@/mock/data'
 import { isDemoMode } from '@/api/client'
 import {
@@ -63,11 +64,9 @@ function convertWeight(weightInGrams: number, targetUnit: string): { value: numb
 function formatWeight(weightInGrams: number): string {
   const converted = convertWeight(weightInGrams, settingsStore.weightUnit)
   if (converted.value < 1 && converted.unit === 'kg') {
-    return `${(converted.value * 1000).toFixed(0)}g`
+    return `${(converted.value * 1000).toFixed(1)}g`
   }
-  return converted.value < 10
-    ? `${converted.value.toFixed(1)}${converted.unit}`
-    : `${converted.value.toFixed(0)}${converted.unit}`
+  return `${converted.value.toFixed(1)}${converted.unit}`
 }
 
 // 获取品种翻译
@@ -146,27 +145,15 @@ const profile = computed(() => {
   }
 })
 
-const age = computed(() => {
-  if (!currentPet.value?.birth_date) return null
-  const birth = new Date(currentPet.value.birth_date)
-  const now = new Date()
-  const years = now.getFullYear() - birth.getFullYear()
-  const months = now.getMonth() - birth.getMonth()
-  if (years > 0) return `${years}${t('common.unit.years')}${months > 0 ? months + t('common.unit.months') : ''}`
-  if (months > 0) return `${months}${t('common.unit.months')}`
-  return null
-})
+const age = computed(() => formatCalendarDuration(currentPet.value?.birth_date, {
+  year: t('common.unit.years'), month: t('common.unit.months'),
+  lessThanMonth: t('common.duration.lessThanMonth'),
+}))
 
-const contractDuration = computed(() => {
-  if (!profile.value?.contract_date) return null
-  const start = new Date(profile.value.contract_date)
-  const now = new Date()
-  const years = now.getFullYear() - start.getFullYear()
-  const months = now.getMonth() - start.getMonth()
-  if (years > 0) return `${years}${t('common.unit.year')}${months > 0 ? months + t('common.unit.months') : ''}`
-  if (months > 0) return `${months}${t('common.unit.months')}`
-  return t('common.duration.lessThanMonth')
-})
+const contractDuration = computed(() => formatCalendarDuration(profile.value?.contract_date, {
+  year: t('common.unit.year'), month: t('common.unit.months'),
+  lessThanMonth: t('common.duration.lessThanMonth'),
+}))
 
 const petIcons: Record<string, Component> = {
   cat: Cat,

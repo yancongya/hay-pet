@@ -3,7 +3,6 @@ import { useRecordStore } from '@/composables/useRecordStore'
 import type { BaseRecord } from '@/composables/useRecordStore'
 import { MOCK_WEIGHTS } from '@/mock/data'
 import { weightApi } from '@/api/weight'
-import { usePetStore } from '@/stores/pet'
 
 export interface WeightRecord extends BaseRecord {
   weight: number
@@ -11,7 +10,6 @@ export interface WeightRecord extends BaseRecord {
 }
 
 export const useWeightStore = () => {
-  const petStore = usePetStore()
   const store = useRecordStore<WeightRecord>({
     type: 'weight',
     mockData: MOCK_WEIGHTS as any,
@@ -19,11 +17,8 @@ export const useWeightStore = () => {
     api: {
       list: weightApi.list,
       create: weightApi.create,
-      delete: (id: string) => {
-        const petId = petStore.activePetId
-        if (!petId) return Promise.resolve()
-        return weightApi.delete(petId, id)
-      },
+      update: weightApi.update,
+      delete: weightApi.delete,
     },
   })
 

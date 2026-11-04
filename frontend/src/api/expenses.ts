@@ -7,6 +7,8 @@ export interface ExpenseRecord {
   amount: number
   date: string
   description?: string
+  notes?: string
+  images?: string[]
   created_at: string
 }
 
@@ -16,7 +18,11 @@ export interface CreateExpenseRequest {
   amount: number
   date: string
   description?: string
+  notes?: string
+  images?: string[]
 }
+
+export type UpdateExpenseRequest = Partial<Omit<CreateExpenseRequest, 'pet_id'>>
 
 export const expensesApi = {
   list(petId: string): Promise<ExpenseRecord[]> {
@@ -26,6 +32,10 @@ export const expensesApi = {
   create(data: CreateExpenseRequest): Promise<ExpenseRecord> {
     const { pet_id, ...payload } = data
     return client.post(`/pets/${pet_id}/expenses`, payload)
+  },
+
+  update(petId: string, id: string, data: UpdateExpenseRequest): Promise<ExpenseRecord> {
+    return client.put(`/pets/${petId}/expenses/${id}`, data)
   },
 
   delete(petId: string, id: string): Promise<void> {

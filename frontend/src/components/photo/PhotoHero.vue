@@ -13,6 +13,7 @@ defineProps<{
   tags: TagInfo[]
   activeTags: string[]
   viewMode: 'grid' | 'timeline' | 'waterfall'
+  uploading?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -76,7 +77,7 @@ const emit = defineEmits<{
         <button class="btn-ghost" :title="t('photos.tag.manage')" @click="emit('manageTags')">
           <Settings :size="16" />
         </button>
-        <button class="btn-primary-sm" @click="emit('upload')">
+        <button class="btn-primary-sm" :disabled="uploading" @click="emit('upload')">
           <Upload :size="14" />
           <span>{{ t('photos.action.upload') }}</span>
         </button>
@@ -95,10 +96,10 @@ const emit = defineEmits<{
         </button>
         <button
           v-for="tag in tags"
-          :key="tag.name"
+          :key="tag.id"
           class="tag-chip"
-          :class="{ active: activeTags.includes(tag.name) }"
-          @click="emit('tagToggle', tag.name)"
+          :class="{ active: activeTags.includes(tag.id) }"
+          @click="emit('tagToggle', tag.id)"
         >
           <span class="tag-dot" :style="{ background: tag.color }"></span>
           <span class="tag-name">{{ tag.name }}</span>

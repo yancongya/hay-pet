@@ -18,7 +18,9 @@ import PasswordChangeDialog from '@/components/account/PasswordChangeDialog.vue'
 import PetAvatar from '@/components/common/PetAvatar.vue'
 import client from '@/api/client'
 import { isDemoMode } from '@/api/client'
+import { resolveMediaUrl } from '@/api/media'
 import { usePetConfig } from '@/composables/usePetConfig'
+import { formatCalendarDuration } from '@/utils/calendarDuration'
 
 const { t } = useI18n()
 const settingsStore = useSettingsStore()
@@ -80,14 +82,10 @@ function getPetEmoji(type: string) {
 }
 
 function getAge(birthDate?: string) {
-  if (!birthDate) return null
-  const birth = new Date(birthDate)
-  const now = new Date()
-  const years = now.getFullYear() - birth.getFullYear()
-  const months = now.getMonth() - birth.getMonth()
-  if (years > 0) return `${years}${t('common.unit.years')}${months > 0 ? months + t('common.unit.months') : ''}`
-  if (months > 0) return `${months}${t('common.unit.months')}`
-  return null
+  return formatCalendarDuration(birthDate, {
+    year: t('common.unit.years'), month: t('common.unit.months'),
+    lessThanMonth: t('common.duration.lessThanMonth'),
+  })
 }
 
 // 拖拽排序
@@ -564,7 +562,7 @@ async function handleAddRemote() {
 }
 
 onMounted(() => {
-  loadBackups()
+  if (authStore.isAdmin) loadBackups()
 })
 
 // 数据管理
@@ -742,10 +740,10 @@ function handleClearData() {
           <div class="pet-info">
             <div class="pet-header">
               <span class="pet-name">{{ pet.name }}</span>
-              <a-tag v-if="pet.gender === 'male'" color="blue" size="small">
+              <a-tag v-if="pet.gender === 'male'" class="pet-gender" color="blue" size="small">
                 <Mars :size="12" /> {{ t('common.gender.male') }}
               </a-tag>
-              <a-tag v-else-if="pet.gender === 'female'" color="pink" size="small">
+              <a-tag v-else-if="pet.gender === 'female'" class="pet-gender" color="pink" size="small">
                 <Venus :size="12" /> {{ t('common.gender.female') }}
               </a-tag>
             </div>
@@ -878,12 +876,12 @@ function handleClearData() {
     <!-- Password Change Dialog -->
     <a-modal
       v-model:open="showCreatePetDialog"
-      title="添加宠物"
       :confirm-loading="creatingPet"
       ok-text="创建"
       cancel-text="取消"
       @ok="submitCreatePet"
     >
+      <template #title><span class="create-pet-title">添加宠物</span></template>
       <a-form layout="vertical">
         <a-form-item label="名字" required>
           <a-input v-model:value="createPetForm.name" placeholder="输入宠物名字" />
@@ -905,7 +903,7 @@ function handleClearData() {
               :class="{ selected: createPetForm.avatar_url === preset.asset }"
               @click="createPetForm.avatar_url = preset.asset"
             >
-              <img :src="preset.asset" :alt="preset.name || preset.label" />
+              <img :src="resolveMediaUrl(preset.asset)" :alt="preset.name || preset.label" />
               <span>{{ preset.name || preset.label }}</span>
             </button>
           </div>
@@ -917,6 +915,10 @@ function handleClearData() {
 </template>
 
 <style scoped>
+.create-pet-title {
+  color: var(--color-text);
+}
+
 .settings-page {
   display: flex;
   flex-direction: column;
@@ -1596,18 +1598,29 @@ function handleClearData() {
 
 .pet-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-sm);
+  gap: var(--space-xs) var(--space-sm);
   margin-bottom: var(--space-xs);
 }
 
 .pet-name {
+  flex-shrink: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   font-size: var(--font-size-md);
   font-weight: 600;
   color: var(--color-text);
 }
 
+.pet-gender {
+  flex-shrink: 0;
+  white-space: nowrap;
+  margin-inline-end: 0;
+}
+
 .pet-meta {
+  overflow-wrap: anywhere;
   font-size: var(--font-size-sm);
   color: var(--color-text-secondary);
   margin: 0;
@@ -1615,8 +1628,27 @@ function handleClearData() {
 
 .pet-actions {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: var(--space-sm);
+}
+
+@media (max-width: 576px) {
+  .pet-item {
+    gap: var(--space-sm);
+    padding: var(--space-sm);
+  }
+
+  .pet-actions {
+    gap: var(--space-xs);
+  }
+}
+
+@media (pointer: coarse) {
+  .pet-actions :deep(.ant-btn) {
+    min-width: var(--touch-target-min);
+    min-height: var(--touch-target-min);
+  }
 }
 
 .arrow-icon {

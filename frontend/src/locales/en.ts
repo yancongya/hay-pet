@@ -119,6 +119,7 @@ export default {
       highest: 'Highest', lowest: 'Lowest', average: 'Average', trendLabel: 'Trend',
     },
     weightAnalysis: {
+      needMoreRecords: 'At least two weight records are needed to analyze changes.',
       trendAnalysis: 'Weight Trend',
       stability: 'Stability',
       stable: 'Stable',
@@ -404,6 +405,10 @@ export default {
       maxFiles: 'Max {max} files', videoNotAllowed: 'Video not supported with current settings',
       videoTooLarge: 'Video max {max}MB', unsupportedFileType: 'Images or videos only',
       imageTooLarge: 'Image max {max}MB',
+      selectPet: 'Select a pet before adding attachments',
+      contextChanged: 'Account or pet changed. Select the attachments again',
+      uploadFailed: 'Attachment upload did not finish. Check the account and pet, then retry',
+      albumSyncFailed: 'Record saved, but the album index could not update. Sync again later',
     },
     modal: { deleteConfirm: 'Delete this file?' },
     label: { video: 'Video' },
@@ -716,9 +721,11 @@ export default {
     },
     hint: {
       changePasswordFor: 'Set a new password for {name}',
+      passwordRevokesSessions: 'All devices must sign in again. Existing access tokens will also be revoked.',
     },
     success: {
       passwordChanged: 'Password changed',
+      passwordChangedSignIn: 'Password changed. Please sign in again.',
       memberCreated: 'Member created',
       memberUpdated: 'Member updated',
     },

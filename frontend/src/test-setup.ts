@@ -9,13 +9,18 @@ const localStorageMock = {
 }
 vi.stubGlobal('localStorage', localStorageMock)
 
-// Mock window.location
-vi.stubGlobal('window', {
-  ...window,
-  location: {
-    ...window.location,
-    href: 'http://localhost/',
-    assign: vi.fn(),
-    replace: vi.fn(),
-  },
+const matchMediaMock = (query: string) => ({
+  matches: false,
+  media: query,
+  onchange: null,
+  addListener: vi.fn(),
+  removeListener: vi.fn(),
+  addEventListener: vi.fn(),
+  removeEventListener: vi.fn(),
+  dispatchEvent: vi.fn(() => false),
 })
+
+// Keep the actual DOM window, including non-enumerable Event constructors.
+// Only stub APIs that jsdom does not implement.
+Object.defineProperty(window, 'matchMedia', { configurable: true, value: matchMediaMock })
+vi.stubGlobal('matchMedia', matchMediaMock)
