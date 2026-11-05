@@ -10,6 +10,11 @@ import '../models/pet.dart';
 import '../models/sync_change.dart';
 import '../services/sync_change_builder.dart';
 import '../services/sync_change_store.dart';
+import '../api/client.dart';
+import '../services/drift_sync_change_store.dart';
+import '../services/native_pet_deletion_store.dart';
+import '../services/record_creation_sync.dart';
+import '../services/sync_rejection.dart';
 import 'drift_pet_repository.dart';
 import 'api_pet_repository.dart';
 import 'catalog_sync_mutations.dart';
@@ -41,6 +46,7 @@ class SyncingPetRepository implements PetRepository {
   final AppDatabase _database;
   final bool Function()? _isCurrentSession;
   final SyncChangeStore _changeStore;
+  late final _deletions = NativePetDeletionStore(_database);
 
   Map<String, int> get _mutations =>
       _petMutations[_database] ??= <String, int>{};
@@ -54,9 +60,9 @@ class SyncingPetRepository implements PetRepository {
     localGet: _local.getPet,
     localCreate: _local.createPet,
     localUpdate: _local.updatePet,
-    localDelete: _local.deletePet,
+    localDelete: _local.evictPet,
     restore: _local.upsertPet,
-    remove: _local.deletePet,
+    remove: _local.evictPet,
     change: (pet, action) => petSyncChange(pet: pet, action: action),
     run: <T>(operation) => _remote.runMutation<T>(_changeStore, operation,
         isCurrentSession: _isCurrentSession),
@@ -112,6 +118,16 @@ class SyncingPetRepository implements PetRepository {
     };
   }
 
+  Future<List<Pet>> _visibleLocal() async {
+    final pending = _pendingPets(await _changeStore.listPending());
+    return [
+      for (final pet in await _local.listPets())
+        if (pending[pet.id]?.action != 'delete' &&
+            !await _deletions.isSuppressed(pet.id))
+          pet,
+    ];
+  }
+
   @override
   Future<List<Pet>> listPets() async {
     final before = await _cache(() async => (
@@ -122,7 +138,7 @@ class SyncingPetRepository implements PetRepository {
         ));
     final useRemote = await _canUseRemote();
     _checkSession();
-    if (!useRemote) return before.rows.values.toList();
+    if (!useRemote) return _cache(_visibleLocal);
 
     final tracker = _remoteReads;
     final order = tracker.start();
@@ -132,7 +148,7 @@ class SyncingPetRepository implements PetRepository {
     } catch (error) {
       _checkSession();
       if (!_isTransportFailure(error)) rethrow;
-      return _cache(_local.listPets);
+      return _cache(_visibleLocal);
     }
     final snapshots = <String, ({String? fingerprint, DateTime? version})>{};
     return _cache(() async {
@@ -151,7 +167,8 @@ class SyncingPetRepository implements PetRepository {
         ...current.keys,
         ...incoming.keys,
       }) {
-        if (pending.containsKey(id) ||
+        if (await _deletions.isSuppressed(id) ||
+            pending.containsKey(id) ||
             before.mutations[id] != _mutations[id] ||
             !tracker.canApply(id,
                 before: _fingerprint(before.rows[id]),
@@ -166,7 +183,7 @@ class SyncingPetRepository implements PetRepository {
           accepted.add(id);
         } else if (!parents.contains(id) &&
             before.children[id] == children[id]) {
-          await _local.deletePet(id);
+          await _local.evictPet(id);
           accepted.add(id);
         }
       }
@@ -179,14 +196,13 @@ class SyncingPetRepository implements PetRepository {
         );
       }
       // Keep retained parent rows in place while their children have pending work.
-      return stored
-          .where((pet) => pending[pet.id]?.action != 'delete')
-          .toList();
+      return _visibleLocal();
     }, onCommitted: (_) => tracker.committed(order, snapshots));
   }
 
   @override
   Future<Pet?> getPet(String id) async {
+    if (await _cache(() => _deletions.isSuppressed(id))) return null;
     final before = await _cache(() async => (
           row: await _local.getPet(id),
           pending: await _changeStore.listPending(),
@@ -197,7 +213,10 @@ class SyncingPetRepository implements PetRepository {
     _checkSession();
     final pending = _pendingPets(before.pending)[id];
     if (pending?.action == 'delete') return null;
-    if (pending != null || !useRemote) return before.row;
+    if (pending != null || !useRemote) {
+      return _cache(() async =>
+          await _deletions.isSuppressed(id) ? null : _local.getPet(id));
+    }
     final tracker = _remoteReads;
     final order = tracker.start();
     final Pet? remotePet;
@@ -206,10 +225,12 @@ class SyncingPetRepository implements PetRepository {
     } catch (error) {
       _checkSession();
       if (!_isTransportFailure(error)) rethrow;
-      return _cache(() => _local.getPet(id));
+      return _cache(() async =>
+          await _deletions.isSuppressed(id) ? null : _local.getPet(id));
     }
     final snapshots = <String, ({String? fingerprint, DateTime? version})>{};
     return _cache(() async {
+      if (await _deletions.isSuppressed(id)) return null;
       final current = await _local.getPet(id);
       final queued = await _changeStore.listPending();
       final pending = _pendingPets(queued)[id];
@@ -231,7 +252,7 @@ class SyncingPetRepository implements PetRepository {
       } else if (!_pendingParents([...before.pending, ...queued])
               .contains(id) &&
           before.children == (await _childSnapshots())[id]) {
-        await _local.deletePet(id);
+        await _local.evictPet(id);
       } else {
         return current;
       }
@@ -251,7 +272,66 @@ class SyncingPetRepository implements PetRepository {
   Future<Pet> updatePet(String id, PetDraft draft) => _writes.update(id, draft);
 
   @override
-  Future<void> deletePet(String id) => _writes.delete(id);
+  Future<void> deletePet(String id) =>
+      guardRecordMutation(_database, 'pet', () async {
+        final remote = await _canUseRemote();
+        if (!remote) {
+          await _cache(() => _local.deletePet(id),
+              onCommitted: (_) => _markMutation(id));
+          return;
+        }
+        final queue = _changeStore;
+        if (queue is! DriftSyncChangeStore ||
+            !identical(queue.database, _database)) {
+          throw StateError('宠物删除与同步队列必须使用同一账号数据库');
+        }
+        await _remote.runMutation<void>(queue, (push) async {
+          final pending = await _cache(() async {
+            await queue.listPending();
+            final request =
+                await _deletions.prepare(id, namespace: queue.scope.namespace);
+            if (request != null) {
+              await queue.enqueue(request, isCurrentSession: _isCurrentSession);
+            }
+            return request;
+          }, onCommitted: (_) => _markMutation(id));
+          if (pending == null) return;
+          try {
+            await push(pending);
+            _checkSession();
+          } catch (error) {
+            _checkSession();
+            // Validated rejection receipts restore in DriftSyncChangeStore,
+            // including background retries after this repository was disposed.
+            if (error is RecordCreationRejected &&
+                isDefinitivePetDeletionRejection(error.reason)) {
+              _markMutation(id);
+              rethrow;
+            }
+            if (error is RecordCreationRejected ||
+                error is RecordCreationUnconfirmed) {
+              return;
+            }
+            if (!_isTransportFailure(error) &&
+                error is! ApiException &&
+                error is! FormatException &&
+                error is! TypeError) {
+              rethrow;
+            }
+            await _cache(() => queue.reconcilePush(
+                  submitted: [pending],
+                  retryErrors: {pending.localId: '删除结果尚未确认，将使用同一请求重试'},
+                  isCurrentSession: _isCurrentSession,
+                ));
+            if (error is ApiException &&
+                error.statusCode < 500 &&
+                error.statusCode != 408 &&
+                error.statusCode != 429) {
+              rethrow;
+            }
+          }
+        }, isCurrentSession: _isCurrentSession);
+      });
 
   void _markMutation(String id) => _mutations[id] = (_mutations[id] ?? 0) + 1;
 

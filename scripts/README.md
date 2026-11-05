@@ -67,6 +67,15 @@ retries without new logs, reject fresh writes, then replay child-before-parent
 tombstones into two file clients and reopen them. This is not unsent-child
 conflict resolution or local native deletion UI acceptance.
 
+The native-deletion case additionally caches the full tree, creates an offline
+child through the repository, and deletes locally. A later API edit rejects
+the exact deletion and must restore the tree/original outbox after reopen.
+A new explicit deletion then exercises accepted-response loss, exact retry
+and second-file tombstone replay. It is native Drift/API evidence, not native
+screen or OS-kill acceptance. The canonical regression also runs the recovery,
+child-guard and push-refresh suites; scope and failures are recorded in
+`docs/verification/2026-11-05-native-pet-deletion.md`.
+
 The browser journey then uses actual Flutter Web album/audio file pickers,
 checks Vue image decoding and audio catalog updates without reloading, plays
 the selected audio in Vue, and verifies the resulting event in Flutter without

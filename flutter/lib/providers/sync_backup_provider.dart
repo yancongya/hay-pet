@@ -833,16 +833,23 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
   Future<bool> _refreshPhotoRecordSources(
     _SyncPullRun run,
     List<dynamic> changes,
-  ) async {
-    final petId = _ref.read(petStateProvider).activePet?.id;
-    bool isCurrent() =>
-        _isCurrentPull(run) &&
-        _ref.read(petStateProvider).activePet?.id == petId;
+  ) {
     final types = changes
         .whereType<Map<String, dynamic>>()
         .where(_affectsPhotos)
-        .map((change) => change['entity_type'])
+        .map((change) => change['entity_type'] as String)
         .toSet();
+    return _refreshRecordSources(() => _isCurrentPull(run), types);
+  }
+
+  Future<bool> _refreshRecordSources(
+    bool Function() isCurrentRun,
+    Set<String> types,
+  ) async {
+    if (!isCurrentRun()) return false;
+    final petId = _ref.read(petStateProvider).activePet?.id;
+    bool isCurrent() =>
+        isCurrentRun() && _ref.read(petStateProvider).activePet?.id == petId;
     // Refresh existing record projections as well as canonical photo rows.
     // Recreating their notifiers would briefly empty an open attachment preview.
     for (final type in types) {
@@ -873,6 +880,44 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
         }
         error = _ref.read(eventStateProvider).error;
       }
+      if (error != null) throw StateError(error);
+    }
+    return isCurrent();
+  }
+
+  Future<bool> _refreshRejectedPetSources(bool Function() isCurrentRun) async {
+    if (!isCurrentRun()) return false;
+    final pets = _ref.read(petStateProvider.notifier);
+    await pets.loadPets();
+    if (!isCurrentRun()) return false;
+    final currentPets = _ref.read(petStateProvider);
+    if (!identical(_ref.read(petStateProvider.notifier), pets) ||
+        currentPets.loading ||
+        currentPets.error != null) {
+      throw StateError(currentPets.error ?? '宠物档案尚未刷新，请重试');
+    }
+    final petId = currentPets.activePet?.id;
+    bool isCurrent() =>
+        isCurrentRun() && _ref.read(petStateProvider).activePet?.id == petId;
+    // Compensation can restore children without changing the selected pet ID.
+    if (!await _refreshRecordSources(
+        isCurrent, const {'weight', 'expense', 'event'})) {
+      return false;
+    }
+    if (!isCurrent()) return false;
+    if (_ref.exists(photoStateProvider)) {
+      final photos = _ref.read(photoStateProvider.notifier);
+      final refresh = photos.load(petId, forceRefresh: true);
+      if (_ref.exists(recordAttachmentPhotosProvider)) {
+        photos
+            .mergeRecordAttachments(_ref.read(recordAttachmentPhotosProvider));
+      }
+      await refresh;
+      if (!isCurrent() ||
+          !identical(_ref.read(photoStateProvider.notifier), photos)) {
+        return false;
+      }
+      final error = _ref.read(photoStateProvider).error;
       if (error != null) throw StateError(error);
     }
     return isCurrent();
@@ -915,6 +960,13 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
         store: store,
         isCurrentSession: isCurrent,
       ).pushPending();
+      if (!isCurrent()) return false;
+      if (summary.results
+          .any((result) => result.entityType == 'pet' && result.isRejected)) {
+        final refreshed = await _refreshRejectedPetSources(isCurrent);
+        if (!isCurrent()) return false;
+        if (!refreshed) throw StateError('当前宠物已变更，请重试刷新');
+      }
       final pendingLocalChanges = await store.countPending();
       if (!isCurrent()) return false;
       state = state.copyWith(

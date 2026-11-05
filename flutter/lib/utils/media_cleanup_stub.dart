@@ -1,8 +1,8 @@
 import 'media_cleanup_types.dart';
+import '../services/sync_change_store.dart';
 
-Future<OrphanMediaScanResult> scanOrphanMediaFiles(
-  Set<String> referencedPaths,
-) async {
+Future<OrphanMediaScanResult> scanOrphanMediaFiles(Set<String> referencedPaths,
+    {SyncChangeStore? changeStore}) async {
   return const OrphanMediaScanResult(
     available: false,
     files: [],
@@ -10,6 +10,7 @@ Future<OrphanMediaScanResult> scanOrphanMediaFiles(
   );
 }
 
-Future<int> deleteOrphanMediaFiles(List<OrphanMediaFile> files) async {
+Future<int> deleteOrphanMediaFiles(List<OrphanMediaFile> files,
+    {SyncChangeStore? changeStore}) async {
   return 0;
 }

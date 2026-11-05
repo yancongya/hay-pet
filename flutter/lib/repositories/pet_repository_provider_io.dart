@@ -19,7 +19,8 @@ PetRepository createPetRepository(Ref ref) {
 
   final apiClient = ref.watch(accountApiClientProvider);
   final database = ref.watch(databaseProvider);
-  final local = DriftPetRepository(database);
+  final local = DriftPetRepository(database,
+      localDeletionNamespace: ref.read(accountStorageScopeProvider).namespace);
   if (source == RepositorySource.local) {
     return local;
   }

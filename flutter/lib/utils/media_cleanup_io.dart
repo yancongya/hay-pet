@@ -4,6 +4,9 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'media_cleanup_types.dart';
+import '../services/drift_sync_change_store.dart';
+import '../services/native_pet_deletion_store.dart';
+import '../services/sync_change_store.dart';
 
 const _mediaExtensions = {
   '.jpg',
@@ -18,9 +21,13 @@ const _mediaExtensions = {
   '.webm',
 };
 
-Future<OrphanMediaScanResult> scanOrphanMediaFiles(
-  Set<String> referencedPaths,
-) async {
+Future<OrphanMediaScanResult> scanOrphanMediaFiles(Set<String> referencedPaths,
+    {SyncChangeStore? changeStore}) async {
+  if (changeStore is DriftSyncChangeStore &&
+      await NativePetDeletionStore(changeStore.database).hasPending()) {
+    return const OrphanMediaScanResult(
+        available: false, files: [], reason: '宠物删除尚未确认，暂不能清理恢复快照中的媒体');
+  }
   final documents = await getApplicationDocumentsDirectory();
   final root = documents.path;
   final normalizedReferences =
@@ -44,13 +51,28 @@ Future<OrphanMediaScanResult> scanOrphanMediaFiles(
   return OrphanMediaScanResult(available: true, files: files);
 }
 
-Future<int> deleteOrphanMediaFiles(List<OrphanMediaFile> files) async {
+Future<int> deleteOrphanMediaFiles(List<OrphanMediaFile> files,
+    {SyncChangeStore? changeStore}) async {
+  if (changeStore is DriftSyncChangeStore) {
+    // Recheck after the confirmation dialog, holding the same database write
+    // transaction as deletion preparation until the filesystem work finishes.
+    return changeStore.database.transaction(() async {
+      if (await NativePetDeletionStore(changeStore.database).hasPending()) {
+        throw StateError('宠物删除尚未确认，请完成同步后再清理媒体');
+      }
+      return _deleteFiles(files);
+    });
+  }
+  return _deleteFiles(files);
+}
+
+Future<int> _deleteFiles(List<OrphanMediaFile> files) async {
   var deleted = 0;
   final documents = await getApplicationDocumentsDirectory();
   final root = _normalizePath(documents.path);
   for (final item in files) {
     final normalized = _normalizePath(item.path);
-    if (!normalized.startsWith(root)) continue;
+    if (!p.isWithin(root, normalized)) continue;
     final file = File(item.path);
     if (!await file.exists()) continue;
     await file.delete();

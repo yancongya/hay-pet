@@ -15,6 +15,7 @@ import '../repositories/drift_user_tag_repository.dart';
 import '../repositories/record_sync_coordinator.dart';
 import '../utils/api_timestamp.dart';
 import 'account_settings_store.dart';
+import 'native_pet_deletion_store.dart';
 
 import 'sync_change_builder.dart';
 import 'sync_change_store.dart';
@@ -54,39 +55,44 @@ class SyncPullApplier {
       }
       final didApply = await guardRecordCache(database, () async {
         if (_isCurrentSession?.call() == false) return false;
-        if (const {'pet', 'weight', 'expense', 'event', 'photo', 'user_tag'}
-            .contains(raw['entity_type'])) {
-          final pending = await _changeStore.listPending();
-          if (pending.any((item) =>
-              item.entityType == raw['entity_type'] &&
-              item.entityId == raw['entity_id'])) {
-            return false;
-          }
-          // Keep the owning pet visible until its pending child writes resolve.
-          if (raw['entity_type'] == 'pet' &&
-              raw['action'] == 'delete' &&
-              pending.any((item) =>
-                  const {'weight', 'expense', 'event', 'photo'}
-                      .contains(item.entityType) &&
-                  item.data?['pet_id'] == raw['entity_id'])) {
-            return false;
-          }
-        }
-        // A protected pending record is deferred. The sync provider keeps
-        // this page's cursor, so it is retried after the local queue resolves.
-        if (_isCurrentSession?.call() == false) return false;
         final type = raw['entity_type']?.toString();
         final id = raw['entity_id']?.toString();
         final isRecord = const {'weight', 'expense', 'event'}.contains(type);
         Map<String, dynamic>? stored;
         DateTime? version;
+        var appliedRecord = false;
         final applied = await database.transaction(() async {
+          final disposition =
+              await NativePetDeletionStore(database).pullDisposition(raw);
+          if (_isCurrentSession?.call() == false) return false;
+          // Pending deletions defer the cursor; confirmed deletions consume
+          // old changes without touching rows, queues or remote read trackers.
+          if (disposition != null) return disposition;
+          if (const {'pet', 'weight', 'expense', 'event', 'photo', 'user_tag'}
+              .contains(type)) {
+            final pending = await _changeStore.listPending();
+            if (pending.any(
+                (item) => item.entityType == type && item.entityId == id)) {
+              return false;
+            }
+            // Keep the owning pet visible until its pending child writes resolve.
+            if (type == 'pet' &&
+                raw['action'] == 'delete' &&
+                pending.any((item) =>
+                    const {'weight', 'expense', 'event', 'photo'}
+                        .contains(item.entityType) &&
+                    item.data?['pet_id'] == id)) {
+              return false;
+            }
+          }
+          if (_isCurrentSession?.call() == false) return false;
           final applied = await _applyChange(database, raw);
           if (applied && isRecord) {
             stored = await _existingRecordData(database, type!, id!);
             final stamp = raw['updated_at'] ??
                 (raw['data'] is Map ? raw['data']['updated_at'] : null);
             version = stamp is String ? parseApiTimestamp(stamp) : null;
+            appliedRecord = true;
           }
           if (_isCurrentSession?.call() == false) {
             throw StateError('登录账号已变更，请重试');
@@ -94,7 +100,7 @@ class SyncPullApplier {
           return applied;
         });
         // Only committed rows may become the reference for later REST reads.
-        if (applied && isRecord) {
+        if (appliedRecord) {
           rememberPulledRecord(database,
               entityType: type!,
               entityId: id!,

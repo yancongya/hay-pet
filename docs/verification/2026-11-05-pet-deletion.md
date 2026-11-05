@@ -124,6 +124,11 @@ were closed; the user's 5177/5190 preview was not restarted.
 
 ## Remaining Boundaries
 
+The following list records the server batch's boundary at its own acceptance.
+Subsequent local-tree compensation evidence is tracked separately in the
+[native deletion batch](2026-11-05-native-pet-deletion.md); remaining work is
+authoritative in [PLAN](../PLAN.md).
+
 - Local native pet deletion still needs atomic tree/outbox cancellation and
   safe restoration after definitive rejection; late child writes/readbacks
   must not recreate orphans. Existing compensation snapshots are in memory;

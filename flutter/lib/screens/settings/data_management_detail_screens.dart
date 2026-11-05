@@ -12,6 +12,7 @@ import '../../models/expense_record.dart';
 import '../../models/storage_stats.dart';
 import '../../models/weight_record.dart';
 import '../../providers/event_providers.dart';
+import '../../providers/account_storage_providers.dart';
 import '../../providers/data_mode_provider.dart';
 import '../../providers/expense_providers.dart';
 import '../../providers/pet_config_provider.dart';
@@ -430,7 +431,8 @@ class DataCleanupScreen extends ConsumerWidget {
             ),
             const SettingsDivider(),
             FutureBuilder<OrphanMediaScanResult>(
-              future: scanOrphanMediaFiles(referencedPaths),
+              future: scanOrphanMediaFiles(referencedPaths,
+                  changeStore: ref.watch(syncChangeStoreProvider)),
               builder: (context, scan) {
                 final result = scan.data;
                 final value = result == null
@@ -474,7 +476,8 @@ class DataCleanupScreen extends ConsumerWidget {
             ),
             const SettingsDivider(),
             FutureBuilder<OrphanMediaScanResult>(
-              future: scanOrphanMediaFiles(referencedPaths),
+              future: scanOrphanMediaFiles(referencedPaths,
+                  changeStore: ref.watch(syncChangeStoreProvider)),
               builder: (context, scan) {
                 final result = scan.data;
                 final enabled = result != null &&
@@ -498,6 +501,7 @@ class DataCleanupScreen extends ConsumerWidget {
                   onTap: enabled
                       ? () => _confirmDeleteOrphanMedia(
                             context,
+                            ref,
                             result.files,
                           )
                       : null,
@@ -995,8 +999,10 @@ Future<void> _copyCleanupReport(BuildContext context, WidgetRef ref) async {
 
 Future<void> _confirmDeleteOrphanMedia(
   BuildContext context,
+  WidgetRef ref,
   List<OrphanMediaFile> files,
 ) {
+  final store = ref.read(syncChangeStoreProvider);
   return showDialog<void>(
     context: context,
     builder: (context) {
@@ -1014,11 +1020,24 @@ Future<void> _confirmDeleteOrphanMedia(
             onPressed: () async {
               final navigator = Navigator.of(context);
               final messenger = ScaffoldMessenger.of(context);
-              final count = await deleteOrphanMediaFiles(files);
-              navigator.pop();
-              messenger.showSnackBar(
-                SnackBar(content: Text('已删除 $count 个孤儿媒体文件')),
-              );
+              try {
+                if (!identical(ref.read(syncChangeStoreProvider), store)) {
+                  throw StateError('登录账号已变更，请重新扫描后重试');
+                }
+                final count =
+                    await deleteOrphanMediaFiles(files, changeStore: store);
+                if (!context.mounted) return;
+                navigator.pop();
+                messenger.showSnackBar(
+                    SnackBar(content: Text('已删除 $count 个孤儿媒体文件')));
+              } catch (error) {
+                if (!context.mounted) return;
+                navigator.pop();
+                messenger.showSnackBar(SnackBar(
+                    content: Text(error is StateError
+                        ? error.message.toString()
+                        : '媒体清理失败，请重新扫描后重试')));
+              }
             },
             child: const Text('删除'),
           ),

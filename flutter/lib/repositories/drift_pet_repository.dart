@@ -3,13 +3,16 @@ import 'dart:convert';
 
 import '../database/app_database.dart';
 import '../models/pet.dart';
+import '../services/native_pet_deletion_store.dart';
 import '../utils/uuid.dart';
 import 'pet_repository.dart';
 
 class DriftPetRepository implements PetRepository {
-  DriftPetRepository(this._database);
+  DriftPetRepository(this._database, {String? localDeletionNamespace})
+      : _localDeletionNamespace = localDeletionNamespace;
 
   final AppDatabase _database;
+  final String? _localDeletionNamespace;
   AppDatabase get database => _database;
 
   @override
@@ -60,6 +63,7 @@ class DriftPetRepository implements PetRepository {
 
   @override
   Future<Pet> updatePet(String id, PetDraft draft) async {
+    await NativePetDeletionStore(_database).assertWritable(id);
     final existing = await getPet(id);
     if (existing == null) {
       throw StateError('Pet not found: $id');
@@ -95,6 +99,19 @@ class DriftPetRepository implements PetRepository {
 
   @override
   Future<void> deletePet(String id) async {
+    await _database.transaction(() async {
+      if (await getPet(id) == null) return;
+      final state =
+          await _database.select(_database.syncOutboxStates).getSingleOrNull();
+      await NativePetDeletionStore(_database).prepare(id,
+          namespace:
+              state?.namespace ?? _localDeletionNamespace ?? 'local-only',
+          localOnly: true);
+    });
+  }
+
+  /// A missing REST-list row is cache eviction, not proof of permanent deletion.
+  Future<void> evictPet(String id) async {
     await (_database.delete(_database.petRows)
           ..where((row) => row.id.equals(id)))
         .go();

@@ -8,6 +8,7 @@ import '../api/client.dart';
 import '../database/app_database.dart';
 import '../models/sync_change.dart';
 import '../models/saved_record_creation.dart';
+import '../services/native_pet_deletion_store.dart';
 import '../services/sync_change_builder.dart';
 import '../services/sync_change_store.dart';
 import '../services/record_creation_sync.dart';
@@ -32,7 +33,8 @@ class RecordSyncCoordinator<R, D> {
     required this.hasRemoteSession,
     required this.store,
     this.isCurrentSession,
-  }) : _gates = _cacheGates[database] ??= _RecordGates();
+  })  : _gates = _cacheGates[database] ??= _RecordGates(),
+        _deletions = NativePetDeletionStore(database);
 
   final AppDatabase database;
   final String entityType;
@@ -49,6 +51,7 @@ class RecordSyncCoordinator<R, D> {
   final bool Function()? isCurrentSession;
   final SyncChangeStore store;
   final _RecordGates _gates;
+  final NativePetDeletionStore _deletions;
 
   void _checkSession() {
     if (isCurrentSession?.call() == false) {
@@ -72,6 +75,12 @@ class RecordSyncCoordinator<R, D> {
             ..addAll(previous);
           rethrow;
         }
+      });
+
+  Future<T> _writableCache<T>(String petId, Future<T> Function() operation) =>
+      _cache(() async {
+        await _deletions.assertWritable(petId);
+        return operation();
       });
 
   Future<T> _mutation<T>(Future<T> Function() operation) =>
@@ -131,11 +140,19 @@ class RecordSyncCoordinator<R, D> {
       };
 
   Future<List<R>> list(String petId) async {
-    final before = await _cache(() async => (
-          rows: {for (final row in await localList(petId)) _id(row): row},
-          pending: await _pending(),
-        ));
-    if (!await hasRemoteSession()) return before.rows.values.toList();
+    final before = await _cache(() async {
+      if (await _deletions.isSuppressed(petId)) return null;
+      return (
+        rows: {for (final row in await localList(petId)) _id(row): row},
+        pending: await _pending(),
+      );
+    });
+    if (before == null) return <R>[];
+    Future<List<R>> visibleLocal() => _cache(() async {
+          if (await _deletions.isSuppressed(petId)) return <R>[];
+          return localList(petId);
+        });
+    if (!await hasRemoteSession()) return visibleLocal();
     _checkSession();
     final order = ++_gates.sequence;
     final List<R> remote;
@@ -143,12 +160,13 @@ class RecordSyncCoordinator<R, D> {
       remote = await remoteList(petId);
     } catch (error) {
       if (!_isTransportFailure(error)) rethrow;
-      return _cache(() => localList(petId));
-    }
-    for (final row in remote) {
-      _validate(row, petId);
+      return visibleLocal();
     }
     return _cache(() async {
+      if (await _deletions.isSuppressed(petId)) return <R>[];
+      for (final row in remote) {
+        _validate(row, petId);
+      }
       final current = {for (final row in await localList(petId)) _id(row): row};
       final pending = {...before.pending, ...await _pending()};
       final incoming = {for (final row in remote) _id(row): row};
@@ -187,12 +205,25 @@ class RecordSyncCoordinator<R, D> {
   }
 
   Future<R?> get(String petId, String id) async {
-    final before = await _cache(() async => (
-          row: await localGet(petId, id),
-          pending: (await _pending())[id],
-        ));
+    final before = await _cache(() async {
+      if (await _deletions.isSuppressed(petId)) return null;
+      return (
+        row: await localGet(petId, id),
+        pending: (await _pending())[id],
+      );
+    });
+    if (before == null) return null;
+    Future<R?> visibleLocal() => _cache(() async {
+          if (await _deletions.isSuppressed(petId) ||
+              (await _pending())[id]?.action == 'delete') {
+            return null;
+          }
+          return localGet(petId, id);
+        });
     if (before.pending?.action == 'delete') return null;
-    if (before.pending != null || !await hasRemoteSession()) return before.row;
+    if (before.pending != null || !await hasRemoteSession()) {
+      return visibleLocal();
+    }
     _checkSession();
     final order = ++_gates.sequence;
     final R? remote;
@@ -200,10 +231,11 @@ class RecordSyncCoordinator<R, D> {
       remote = await remoteGet(petId, id);
     } catch (error) {
       if (!_isTransportFailure(error)) rethrow;
-      return _cache(() => localGet(petId, id));
+      return visibleLocal();
     }
-    if (remote != null) _validate(remote, petId, id);
     return _cache(() async {
+      if (await _deletions.isSuppressed(petId)) return null;
+      if (remote != null) _validate(remote, petId, id);
       final current = await localGet(petId, id);
       if ((await _pending()).containsKey(id) ||
           _locallyChanged(id, before.row, current) ||
@@ -223,12 +255,12 @@ class RecordSyncCoordinator<R, D> {
 
   Future<R> create(String petId, D draft) => _mutation(() async {
         if (!await hasRemoteSession()) {
-          return _cache(() => localCreate(petId, draft));
+          return _writableCache(petId, () => localCreate(petId, draft));
         }
         return runCreate((pushCreate) async {
           _checkSession();
           final order = ++_gates.sequence;
-          final prepared = await _cache(() async {
+          final prepared = await _writableCache(petId, () async {
             final record = await localCreate(petId, draft);
             _validate(record, petId);
             final pending = change(record, 'create');
@@ -246,8 +278,9 @@ class RecordSyncCoordinator<R, D> {
             _checkSession();
             if (_isDefinitiveCreateFailure(error)) {
               await _afterDurableCreate(
+                  petId,
                   prepared.record,
-                  () => _cache(() async {
+                  () => _writableCache(petId, () async {
                         final pending = (await _pending())[id];
                         if (pending != null &&
                             _sameMutation(pending, prepared.pending) &&
@@ -263,11 +296,12 @@ class RecordSyncCoordinator<R, D> {
               rethrow;
             }
             if (!_isUncertainCreateFailure(error)) {
-              throw SavedRecordCreation(prepared.record, error);
+              return _reportSavedCreation(petId, prepared.record, error);
             }
             return _afterDurableCreate(
+                petId,
                 prepared.record,
-                () => _cache(() async {
+                () => _writableCache(petId, () async {
                       final pending = (await _pending())[id];
                       if (pending != null &&
                           _sameMutation(pending, prepared.pending) &&
@@ -287,8 +321,9 @@ class RecordSyncCoordinator<R, D> {
                     }));
           }
           return _afterDurableCreate(
+              petId,
               prepared.record,
-              () => _cache(() async {
+              () => _writableCache(petId, () async {
                     final current = await localGet(petId, id);
                     if (current == null) throw StateError('记录已被删除，请刷新后重试');
                     if (!(await _pending()).containsKey(id) &&
@@ -307,14 +342,22 @@ class RecordSyncCoordinator<R, D> {
         });
       });
 
-  Future<T> _afterDurableCreate<T>(R saved, Future<T> Function() work) async {
+  Future<T> _afterDurableCreate<T>(
+      String petId, R saved, Future<T> Function() work) async {
     try {
       return await work();
     } catch (error) {
       _checkSession();
-      throw SavedRecordCreation(saved, error);
+      return _reportSavedCreation(petId, saved, error);
     }
   }
+
+  Future<Never> _reportSavedCreation(String petId, R saved, Object error) =>
+      _writableCache<Never>(petId, () async {
+        // Check before publishing the saved child, then roll back this read-only
+        // transaction. A failing COMMIT must not erase a durable saved outcome.
+        throw SavedRecordCreation(saved, error);
+      });
 
   bool _sameMutation(PendingSyncChange current, PendingSyncChange submitted) =>
       current.localId == submitted.localId &&
@@ -338,13 +381,15 @@ class RecordSyncCoordinator<R, D> {
 
   Future<R> update(String petId, String id, D draft) => _mutation(() async {
         if (!await hasRemoteSession()) {
-          return _cache(() => localUpdate(petId, id, draft));
+          return _writableCache(petId, () => localUpdate(petId, id, draft));
         }
-        final before = await _cache(() async => (
-              row: await localGet(petId, id),
-              queued: (await _pending()).containsKey(id),
-            ));
-        Future<R> savePending() => _cache(() async {
+        final before = await _writableCache(
+            petId,
+            () async => (
+                  row: await localGet(petId, id),
+                  queued: (await _pending()).containsKey(id),
+                ));
+        Future<R> savePending() => _writableCache(petId, () async {
               final record = await localUpdate(petId, id, draft);
               await _enqueue(change(record, 'update'));
               return record;
@@ -362,7 +407,7 @@ class RecordSyncCoordinator<R, D> {
           return savePending();
         }
         _validate(remote, petId, id);
-        return _cache(() async {
+        return _writableCache(petId, () async {
           final current = await localGet(petId, id);
           if (_locallyChanged(id, before.row, current) ||
               !_canApplyRemote(id, remote, order)) {
@@ -377,14 +422,15 @@ class RecordSyncCoordinator<R, D> {
 
   Future<void> delete(String petId, String id) => _mutation(() async {
         if (!await hasRemoteSession()) {
-          return _cache(() => localDelete(petId, id));
+          return _writableCache(petId, () => localDelete(petId, id));
         }
-        Future<void> savePending() => _cache(() async {
+        Future<void> savePending() => _writableCache(petId, () async {
               await localDelete(petId, id);
               await _enqueue(tombstoneSyncChange(
                   entityType: entityType, entityId: id, petId: petId));
             });
-        if (await _cache(() async => (await _pending()).containsKey(id))) {
+        if (await _writableCache(
+            petId, () async => (await _pending()).containsKey(id))) {
           return savePending();
         }
         _checkSession();
@@ -395,7 +441,7 @@ class RecordSyncCoordinator<R, D> {
           if (!_isTransportFailure(error)) rethrow;
           return savePending();
         }
-        return _cache(() async {
+        return _writableCache(petId, () async {
           if (!_canApplyRemote(id, null, order) &&
               await localGet(petId, id) != null) {
             throw StateError('记录已发生变化，请刷新后重试');

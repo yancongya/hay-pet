@@ -2,6 +2,7 @@ import '../api/client.dart';
 import '../models/sync_change.dart';
 import 'sync_change_store.dart';
 import 'sync_engine.dart';
+import 'sync_rejection.dart';
 
 typedef PushCreation = Future<void> Function(PendingSyncChange creation);
 
@@ -38,32 +39,5 @@ class RecordCreationRejected extends ApiException {
   RecordCreationRejected(this.reason) : super(statusCode: 422, message: reason);
 
   final String reason;
-  bool get isDefinitive => const {
-        'invalid_record_payload',
-        'pet_not_found',
-        'record_not_found',
-        'account_mismatch',
-        'entity_id_mismatch',
-        'pet_id_mismatch',
-        'device_revoked',
-        'unsupported_entity_type',
-        'unsupported_action',
-        'record_deleted',
-        'invalid_photo_payload',
-        'photo_not_found',
-        'photo_identity_mismatch',
-        'photo_url_not_syncable',
-        'photo_storage_key_mismatch',
-        'photo_media_not_found',
-        'photo_not_record_attachment',
-        'photo_canonical_id_mismatch',
-        'photo_deleted',
-        'invalid_pet_payload',
-        'pet_deleted',
-        'invalid_user_tag_payload',
-        'Tag not found',
-        'Deleted tag ids cannot be reused',
-        'Tag id already exists',
-        'An active tag with this name already exists',
-      }.contains(reason);
+  bool get isDefinitive => isDefinitiveSyncRejection(reason);
 }

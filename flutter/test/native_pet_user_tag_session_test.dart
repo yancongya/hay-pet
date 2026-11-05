@@ -88,7 +88,15 @@ void main() {
                   h.operate(operation),
                   throwsA(isA<ApiException>()
                       .having((error) => error.statusCode, 'status', status)));
-              await h.expectUnchanged(before);
+              if (type == 'pet' && operation == 'delete') {
+                await h.expectSaved(operation);
+                expect(
+                    (await h.db.select(h.db.petDeletionRows).getSingle())
+                        .snapshotJson,
+                    isNotNull);
+              } else {
+                await h.expectUnchanged(before);
+              }
             }
             expect(h.requests, 1);
             if (isRead) expect(h.hooks.writes, 0);
@@ -446,7 +454,8 @@ const _tagDraft = UserTagDraft(scope: UserTagScope.event, name: 'New');
 class _Harness {
   _Harness(this.type) {
     db = AppDatabase(NativeDatabase.memory().interceptWith(interceptor));
-    store = _Queue(db, scope: scope);
+    store =
+        _Queue(db, scope: scope, deletionHooks: type == 'pet' ? hooks : null);
     transport = MockClient((request) {
       requests++;
       lastRequest = request;
@@ -554,6 +563,7 @@ class _Harness {
   Future<void> expectUnchanged(List<Map<String, dynamic>> before) async {
     expect(await rows(), before);
     expect(await store.listPending(), isEmpty);
+    expect(await db.select(db.petDeletionRows).get(), isEmpty);
   }
 
   Future<List<Map<String, dynamic>>> pendingJson() async =>
@@ -669,7 +679,8 @@ class _CommitInterceptor extends QueryInterceptor {
 }
 
 class _Queue extends DriftSyncChangeStore {
-  _Queue(super.database, {required super.scope});
+  _Queue(super.database, {required super.scope, this.deletionHooks});
+  final _CacheHooks? deletionHooks;
   Future<void> Function()? onEnqueue;
   bool holdAfterEnqueue = false;
 
@@ -678,6 +689,11 @@ class _Queue extends DriftSyncChangeStore {
       {bool Function()? isCurrentSession}) async {
     if (!holdAfterEnqueue) await onEnqueue?.call();
     await super.enqueue(change, isCurrentSession: isCurrentSession);
+    // Native tree deletion no longer calls the raw parent cache's delete hook.
+    // Inject after its complete tree/marker/outbox write, before outer COMMIT.
+    if (change.entityType == 'pet' && change.action == 'delete') {
+      await deletionHooks?.write(() async {});
+    }
     if (holdAfterEnqueue) await onEnqueue?.call();
   }
 }

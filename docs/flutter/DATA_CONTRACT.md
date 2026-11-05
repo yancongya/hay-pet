@@ -319,6 +319,37 @@ in `docs/PLAN.md` and the dated verification report.
   Those remain separate P1 work and must not be inferred from a successful
   server deletion or file-backed tombstone replay.
 
+### Native Pet Deletion Recovery
+
+- Native pet deletion commits the parent, all four child tables, proven
+  child outbox entries and a persistent compensation snapshot in one database
+  transaction. Unattributed legacy queue entries are not guessed or removed.
+- Drift v12 adds account-bound deletion markers. Pending markers defer pull
+  application for the parent and its children; confirmed markers consume old
+  changes without restoring rows. Late reads and writes check the marker inside
+  the cache transaction. The existing push lock serializes preparation with
+  already-submitted creations; no second sync engine is introduced.
+- Exact accepted receipts atomically clear the parent outbox and compensation
+  data while retaining a minimal deletion marker. A definitive rejection
+  restores the saved tree and original outbox (including retry metadata) only
+  if the attempted deletion still owns that state. Never overwrite new rows or
+  pending versions. A failed commit leaves both compensation and queue intact.
+- `older_than_existing` and `version_conflict` are terminal for this exact pet
+  deletion, so they restore rather than indefinitely suppress the tree. The
+  user can refresh and explicitly submit a new deletion; no automatic version
+  bump overrides a concurrent remote edit. Other entity policies are unchanged.
+- Background retry after a file reopen must use the same receipt path. Plain
+  HTTP failures or incomplete responses do not authorize compensating rollback
+  after a restart. User-visible unsent-child recovery/discard remains separate.
+- Pending compensation blocks queue clearing/replacement and orphan-media
+  cleanup. Record clear/import/logout retain markers; business JSON export is
+  not a replacement for a full local recovery image.
+- Focused, file-reopen, rejection, late write/pull, unchanged-selection provider
+  refresh and same-account backend checks passed in the
+  [native deletion batch](../verification/2026-11-05-native-pet-deletion.md).
+  These results do not prove native screen/OS lifecycle behavior or resolve
+  another device's deletion while this device holds never-uploaded children.
+
 ### Durable Creation Recovery
 
 - Native weight/expense/event creation persists the record and its existing

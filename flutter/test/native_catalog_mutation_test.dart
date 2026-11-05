@@ -145,7 +145,10 @@ void main() {
           '422',
           'receipt'
         ]) {
-          test('$operation rejection $rejection restores exact row and pending',
+          final uncertainDeletion =
+              type == 'pet' && operation == 'delete' && rejection != 'receipt';
+          test(
+              '$operation rejection $rejection ${uncertainDeletion ? 'retains durable deletion without entity receipt' : 'restores exact row and pending'}',
               () async {
             await h.seedFor(operation, previousPending: true);
             final before = await h.snapshot();
@@ -169,10 +172,20 @@ void main() {
                         (error) => error.statusCode, 'status', h.status)));
             expect(h.sent, hasLength(1));
             expect(h.sent.single, hasLength(1));
-            expect(await h.snapshot(), before);
+            if (uncertainDeletion) {
+              await h.expectDeleted();
+              expect((await h.catalogPending()).single.action, 'delete');
+              expect(
+                  (await h.db.select(h.db.petDeletionRows).getSingle())
+                      .snapshotJson,
+                  isNotNull);
+            } else {
+              expect(await h.snapshot(), before);
+            }
             expect(h.serverRows, isEmpty);
+            final after = await h.snapshot();
             await h.reopen();
-            expect(await h.snapshot(), before);
+            expect(await h.snapshot(), after);
           });
         }
 
@@ -559,7 +572,9 @@ void main() {
             expect(await h.snapshot(), before);
           });
           await entered.future.timeout(_deadline);
-          h.status = 403;
+          h.rejection = type == 'pet'
+              ? 'invalid_pet_payload'
+              : 'invalid_user_tag_payload';
           final rejected =
               expectLater(h.mutate(operation), throwsA(isA<ApiException>()));
           try {
@@ -853,7 +868,7 @@ class _Harness {
         late PendingSyncChange change;
         if (action == 'delete') {
           if (type == 'pet') {
-            await petLocal.deletePet(id);
+            await petLocal.evictPet(id);
             change = tombstoneSyncChange(entityType: type, entityId: id);
           } else {
             await tagLocal.deleteTag(id);
@@ -861,15 +876,33 @@ class _Harness {
           }
         } else {
           if (type == 'pet') {
-            await petLocal.updatePet(
-                id, const PetDraft(name: 'Newer', type: 'parrot'));
+            // Simulate a legacy/external producer that bypasses current write
+            // guards. A stale receipt must still preserve these newer bytes.
+            await (db.update(db.petRows)..where((row) => row.id.equals(id)))
+                .write(PetRowsCompanion(
+                    name: const Value('Newer'),
+                    updatedAt: Value(DateTime.now())));
           } else {
             await tagLocal.updateTag(id,
                 const UserTagDraft(scope: UserTagScope.photo, name: 'Newer'));
           }
           change = await localChange('update');
         }
-        await store.enqueue(change.copyWith(localId: reuseLocalId));
+        final newer = change.copyWith(localId: reuseLocalId);
+        if (type == 'pet') {
+          await (db.delete(db.syncOutboxRows)
+                ..where((row) =>
+                    row.entityType.equals(type) & row.entityId.equals(id)))
+              .go();
+          await db.into(db.syncOutboxRows).insert(
+              SyncOutboxRowsCompanion.insert(
+                  localId: newer.localId,
+                  entityType: newer.entityType,
+                  entityId: newer.entityId,
+                  snapshotJson: jsonEncode(newer.toJson())));
+        } else {
+          await store.enqueue(newer);
+        }
       });
 
   Future<void> expectSaved(String operation,

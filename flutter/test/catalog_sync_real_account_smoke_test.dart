@@ -8,9 +8,13 @@ import 'package:haypet_mobile/database/app_database.dart';
 import 'package:haypet_mobile/models/pet.dart';
 import 'package:haypet_mobile/models/sync_change.dart';
 import 'package:haypet_mobile/models/user_tag.dart';
+import 'package:haypet_mobile/models/weight_record.dart';
 import 'package:haypet_mobile/repositories/api_pet_repository.dart';
 import 'package:haypet_mobile/repositories/api_photo_repository.dart';
 import 'package:haypet_mobile/repositories/api_user_tag_repository.dart';
+import 'package:haypet_mobile/repositories/api_weight_repository.dart';
+import 'package:haypet_mobile/repositories/drift_weight_repository.dart';
+import 'package:haypet_mobile/repositories/syncing_weight_repository.dart';
 import 'package:haypet_mobile/repositories/drift_pet_repository.dart';
 import 'package:haypet_mobile/repositories/drift_user_tag_repository.dart';
 import 'package:haypet_mobile/repositories/syncing_pet_repository.dart';
@@ -203,7 +207,7 @@ void main() {
         'accepted_responses_dropped': network.droppedPushes - droppedBefore,
       });
     }
-    for (final deletion in ['rest', 'sync']) {
+    for (final deletion in ['rest', 'sync', 'native']) {
       results.add(await _verifyDeletedParentRecovery(
           source, target, network, remoteApi, deletion));
     }
@@ -300,9 +304,79 @@ Future<Map<String, dynamic>> _verifyDeletedParentRecovery(
   expect(await source.queue.countPending(), 4);
   await target.pull();
   expect(await _childCounts(target.database, petId), [1, 1, 1, 2]);
+  PendingSyncChange? nativeDeletion;
+  String? unsentChildId;
+  if (deletion == 'native') {
+    expect((await source.push()).skipped, 4);
+    await source.pull();
+    expect(await _childCounts(source.database, petId), [1, 1, 1, 2]);
+    network.offline = true;
+    final child = await SyncingWeightRepository(
+      local: DriftWeightRepository(source.database),
+      remote: ApiWeightRepository(source.api),
+      hasRemoteSession: () async => true,
+      changeStore: source.queue,
+    ).createWeight(
+        petId,
+        WeightDraft(
+            weight: 106,
+            unit: 'g',
+            date: stamp,
+            notes: 'Unsent local child must be included in compensation'));
+    unsentChildId = child.id;
+    final originalChildRequest = (await source.queue.listPending()).single;
+    expect(originalChildRequest.entityId, child.id);
+    await source.delete('pet', petId);
+    nativeDeletion = (await source.queue.listPending()).single;
+    expect(nativeDeletion.entityType, 'pet');
+    expect(nativeDeletion.action, 'delete');
+    expect(await _childCounts(source.database, petId), [0, 0, 0, 0]);
+    final marker =
+        await (source.database.select(source.database.petDeletionRows)
+              ..where((row) => row.petId.equals(petId)))
+            .getSingle();
+    final compensation = jsonDecode(marker.snapshotJson!) as Map;
+    expect(compensation['weight'], hasLength(2));
+    expect(compensation['outbox'], hasLength(1));
+    expect(compensation['outbox'][0]['entityId'], child.id);
+    await source.reopen();
+    expect((await source.queue.listPending()).single.toPushJson(),
+        nativeDeletion.toPushJson());
+    network.offline = false;
+    // A later Web/API edit makes this exact deletion terminally stale. Reopen
+    // recovery must restore the local child too, before a new user decision.
+    await remoteApi
+        .put('/pets/$petId', body: {'name': 'Edited after offline deletion'});
+    final rejected = await source.push();
+    expect(rejected.rejected, 1);
+    expect(rejected.results.single.reason, 'older_than_existing');
+    expect(await _childCounts(source.database, petId), [2, 1, 1, 2]);
+    expect((await source.queue.listPending()).single.toJson(),
+        originalChildRequest.toJson());
+    expect(
+        await (source.database.select(source.database.petDeletionRows)
+              ..where((row) => row.petId.equals(petId)))
+            .getSingleOrNull(),
+        isNull);
+    await source.reopen();
+    await source.refresh('pet');
+    expect(await source.name('pet', petId), 'Edited after offline deletion');
+    final rejectedIdentity = nativeDeletion.localId;
+    network.offline = true;
+    await source.delete('pet', petId);
+    nativeDeletion = (await source.queue.listPending()).single;
+    expect(nativeDeletion.localId, isNot(rejectedIdentity));
+    expect(await _childCounts(source.database, petId), [0, 0, 0, 0]);
+    await source.reopen();
+    network.offline = false;
+  }
   final before = await remoteApi.get('/sync/pull?cursor=0&limit=1000');
   final cursor = before['cursor'];
-  if (deletion == 'rest') {
+  if (deletion == 'native') {
+    network.dropNextPush = true;
+    await expectLater(source.push(), throwsA(isA<http.ClientException>()));
+    expect(network.droppedPushes, droppedBefore + 2);
+  } else if (deletion == 'rest') {
     await remoteApi.delete('/pets/$petId');
   } else {
     final deleted = await remoteApi.post('/sync/push', body: {
@@ -332,11 +406,22 @@ Future<Map<String, dynamic>> _verifyDeletedParentRecovery(
             .having((error) => error.statusCode, 'status', 404)));
   }
   await source.reopen();
-  expect((await source.queue.listPending()).map((row) => row.toPushJson()),
-      originals.map((row) => row.toPushJson()));
-  final recovered = await source.push();
   expect(
-      (recovered.accepted, recovered.rejected, recovered.skipped), (0, 0, 4));
+      (await source.queue.listPending()).map((row) => row.toPushJson()),
+      (nativeDeletion == null ? originals : [nativeDeletion])
+          .map((row) => row.toPushJson()));
+  final recovered = await source.push();
+  expect((recovered.accepted, recovered.rejected, recovered.skipped),
+      (0, 0, nativeDeletion == null ? 4 : 1));
+  if (nativeDeletion != null) {
+    final marker =
+        await (source.database.select(source.database.petDeletionRows)
+              ..where((row) => row.petId.equals(petId)))
+            .getSingle();
+    expect(marker.confirmed, isTrue);
+    expect(marker.snapshotJson, isNull);
+    expect(jsonDecode(marker.childIdsJson)['weight'], contains(unsentChildId));
+  }
   expect(await source.queue.listPending(), isEmpty);
   expect(await remoteApi.get('/sync/pull?cursor=$cursor&limit=1000'), after);
   // Fresh requests cannot reuse a receipt belonging to a deleted parent.
@@ -367,7 +452,14 @@ Future<Map<String, dynamic>> _verifyDeletedParentRecovery(
     'child_tombstones': tombstones.length - 1,
     'parent_tombstone_last': true,
     'accepted_response_lost_and_file_reopened': true,
-    'exact_child_retries_acknowledged_without_new_changes': true,
+    'exact_child_retries_acknowledged_without_new_changes':
+        nativeDeletion == null,
+    if (nativeDeletion != null)
+      'native_tree_removed_with_unsent_child': unsentChildId,
+    if (nativeDeletion != null)
+      'native_compensation_reopened_and_cleared_on_exact_receipt': true,
+    if (nativeDeletion != null)
+      'real_version_rejection_restored_tree_and_original_child_outbox': true,
     'fresh_child_requests_rejected': true,
     'second_file_client_tombstones_replayed_and_reopened': true,
     'not_verified': ['unsent_child_conflict_resolution', 'native_delete_ui'],

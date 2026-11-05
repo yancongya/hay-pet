@@ -6,7 +6,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../database/app_database.dart';
 import '../models/sync_change.dart';
 import 'account_storage_scope.dart';
+import 'native_pet_deletion_store.dart';
 import 'sync_change_store.dart';
+import 'sync_rejection.dart';
 
 /// Uses the repository's database so nested writes share its commit/rollback.
 class DriftSyncChangeStore extends SyncChangeStore {
@@ -75,6 +77,7 @@ class DriftSyncChangeStore extends SyncChangeStore {
   Future<void> enqueue(PendingSyncChange change,
           {bool Function()? isCurrentSession}) =>
       _transaction(() async {
+        await NativePetDeletionStore(database).assertEnqueue(change);
         await (database.delete(database.syncOutboxRows)
               ..where((row) =>
                   row.entityType.equals(change.entityType) &
@@ -99,6 +102,11 @@ class DriftSyncChangeStore extends SyncChangeStore {
     final replacement = List<PendingSyncChange>.of(changes);
     return _transaction(() async {
       _validateUnique(replacement);
+      await NativePetDeletionStore(database)
+          .assertQueueReplacement(replacement);
+      for (final change in replacement) {
+        await NativePetDeletionStore(database).assertEnqueue(change);
+      }
       await database.delete(database.syncOutboxRows).go();
       for (final change in replacement) {
         await _insert(change);
@@ -127,6 +135,8 @@ class DriftSyncChangeStore extends SyncChangeStore {
           continue;
         }
         if (acknowledged.contains(current.localId)) {
+          await NativePetDeletionStore(database)
+              .confirm(current, scope.namespace);
           if (current.entityType == 'settings') {
             final row = await database
                 .select(database.accountSettingsRows)
@@ -152,6 +162,11 @@ class DriftSyncChangeStore extends SyncChangeStore {
                 ..where((row) => row.localId.equals(current.localId)))
               .go();
         } else if (errors.containsKey(current.localId)) {
+          if (isDefinitivePetDeletionRejection(errors[current.localId]!) &&
+              await NativePetDeletionStore(database)
+                  .restoreRejected(current, scope.namespace)) {
+            continue;
+          }
           await (database.update(database.syncOutboxRows)
                 ..where((row) => row.localId.equals(current.localId)))
               .write(SyncOutboxRowsCompanion(
@@ -168,6 +183,7 @@ class DriftSyncChangeStore extends SyncChangeStore {
 
   @override
   Future<void> clear() => _transaction(() async {
+        await NativePetDeletionStore(database).assertQueueReplacement(const []);
         await database.delete(database.syncOutboxRows).go();
       });
 

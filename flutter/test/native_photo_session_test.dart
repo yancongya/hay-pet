@@ -291,19 +291,14 @@ void main() {
           await release.future;
         });
         await entered.future;
-        final requestStarted = Completer<void>();
         h.reply = (_) async {
-          requestStarted.complete();
           throw http.ClientException('offline');
         };
         if (operation == 'upload') h.sessionCheck = () async => false;
         final rejected = expectLater(h.operate(operation), _staleSession);
-        if (operation == 'update') {
-          await requestStarted.future;
-        } else {
-          await Future<void>.delayed(Duration.zero);
-        }
-        expect(h.requests, operation == 'update' ? 1 : 0);
+        await Future<void>.delayed(Duration.zero);
+        // Updates now check the deletion marker under this gate before HTTP.
+        expect(h.requests, 0);
         expect(h.hooks.calls, isEmpty);
         h.active = false;
         release.complete();

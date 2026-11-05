@@ -143,6 +143,8 @@ run_step "Flutter account scope and pending-change regression" \
     test/native_photo_pending_test.dart test/native_photo_session_test.dart \
     test/native_photo_atomic_test.dart test/native_pet_user_tag_pending_test.dart \
     test/native_pet_user_tag_session_test.dart test/native_catalog_mutation_test.dart \
+    test/native_pet_deletion_recovery_test.dart test/native_pet_deletion_child_guard_test.dart \
+    test/pet_deletion_push_refresh_test.dart \
     test/catalog_timestamp_test.dart test/catalog_creation_recovery_ui_test.dart \
     test/sync_push_receipt_test.dart test/user_tag_state_session_test.dart
 

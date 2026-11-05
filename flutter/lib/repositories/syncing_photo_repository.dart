@@ -10,6 +10,7 @@ import '../models/photo.dart';
 import '../models/saved_record_creation.dart';
 import '../models/sync_change.dart';
 import '../services/drift_sync_change_store.dart';
+import '../services/native_pet_deletion_store.dart';
 import '../services/record_creation_sync.dart';
 import '../services/sync_change_builder.dart';
 import '../services/sync_change_store.dart';
@@ -61,19 +62,23 @@ class SyncingPhotoRepository implements PhotoRepository {
     required List<int> bytes,
   }) async {
     final useRemote = await _checked(_hasRemoteSession);
+    await _cache(() => _assertWritable(petId));
     if (useRemote) {
       // The local metadata adapter does not persist bytes. Do not turn a
       // failed authenticated upload into a fictional local:// success.
-      return _checked(
+      final uploaded = await _checked(
         () => _remote.uploadMedia(petId, filename: filename, bytes: bytes),
       );
+      return _writableCache(petId, () async => uploaded);
     }
-    return _cache(
+    return _writableCache(
+      petId,
       () => _local.uploadMedia(petId, filename: filename, bytes: bytes),
     );
   }
 
   Future<List<PetPhoto>> _visibleLocal(String petId) async {
+    if (await _isSuppressed(petId)) return <PetPhoto>[];
     final photos = await _checked(() => _local.listPhotos(petId));
     final pending = await _pending();
     return photos
@@ -87,14 +92,18 @@ class SyncingPhotoRepository implements PhotoRepository {
     if (!useRemote) {
       return _cache(() => _visibleLocal(petId));
     }
-    final before = await _cache(() async => (
-          rows: {
-            for (final photo in await _checked(() => _local.listPhotos(petId)))
-              photo.id: _fingerprint(photo),
-          },
-          pending: await _pending(),
-          mutations: Map<String, int>.of(_mutations),
-        ));
+    final before = await _cache(() async {
+      if (await _isSuppressed(petId)) return null;
+      return (
+        rows: {
+          for (final photo in await _checked(() => _local.listPhotos(petId)))
+            photo.id: _fingerprint(photo),
+        },
+        pending: await _pending(),
+        mutations: Map<String, int>.of(_mutations),
+      );
+    });
+    if (before == null) return <PetPhoto>[];
     final order = _reads.start();
     final List<PetPhoto> remote;
     try {
@@ -105,11 +114,12 @@ class SyncingPhotoRepository implements PhotoRepository {
       return _cache(() => _visibleLocal(petId));
     }
     _checkSession();
-    for (final photo in remote) {
-      _validateResponse(photo, petId);
-    }
     final accepted = <String, ({String? fingerprint, DateTime? version})>{};
     return _cache(() async {
+      if (await _isSuppressed(petId)) return <PetPhoto>[];
+      for (final photo in remote) {
+        _validateResponse(photo, petId);
+      }
       final current = {
         for (final photo in await _checked(() => _local.listPhotos(petId)))
           photo.id: photo,
@@ -160,10 +170,11 @@ class SyncingPhotoRepository implements PhotoRepository {
           if (!useRemote) {
             throw StateError('附件尚未同步，请联网刷新后重试');
           }
+          await _cache(() => _assertWritable(petId));
           final canonical =
               await _checked(() => _remote.createPhoto(petId, photo));
           _validateResponse(canonical, petId);
-          return _cache(() async {
+          return _writableCache(petId, () async {
             final pending = (await _pending())[canonical.id];
             if (pending != null) {
               final current = await _findLocal(petId, canonical.id);
@@ -188,7 +199,8 @@ class SyncingPhotoRepository implements PhotoRepository {
             if (!useRemote) throw const RecordCreationUnconfirmed();
             await pushCreate(prepared.pending);
             _checkSession();
-            final current = await _cache(() => _findLocal(petId, draft.id));
+            final current =
+                await _writableCache(petId, () => _findLocal(petId, draft.id));
             if (current == null) throw StateError('照片已被删除，请刷新后重试');
             return current;
           } catch (error) {
@@ -200,7 +212,7 @@ class SyncingPhotoRepository implements PhotoRepository {
                         .contains(error.statusCode);
             if (definitive) {
               try {
-                await _cache(() async {
+                await _writableCache(petId, () async {
                   final current = await _findLocal(petId, draft.id);
                   final pending = (await _pending())[draft.id];
                   if (pending != null &&
@@ -216,13 +228,14 @@ class SyncingPhotoRepository implements PhotoRepository {
                 }, onCommitted: (_) => _markMutation(draft.id));
               } catch (cleanupError) {
                 _checkSession();
-                throw SavedRecordCreation(prepared.photo, cleanupError);
+                return _reportSavedCreation(
+                    petId, prepared.photo, cleanupError);
               }
               rethrow;
             }
             // The durable identity remains visible even if response parsing or
             // queue acknowledgement fails after the server committed.
-            throw SavedRecordCreation(prepared.photo, error);
+            return _reportSavedCreation(petId, prepared.photo, error);
           }
         }, isCurrentSession: _isCurrentSession);
       });
@@ -231,7 +244,7 @@ class SyncingPhotoRepository implements PhotoRepository {
       String petId, PetPhoto draft) async {
     ({PetPhoto photo, PendingSyncChange pending})? prepared;
     try {
-      return await _cache(() async {
+      return await _writableCache(petId, () async {
         final saved = await _local.createPhoto(petId, draft);
         _validateResponse(saved, petId, id: draft.id);
         final pending = await _enqueue(saved, 'create');
@@ -244,7 +257,7 @@ class SyncingPhotoRepository implements PhotoRepository {
       if (attempted != null) {
         // A driver can fail after COMMIT. Confirm the exact durable snapshot
         // before reporting a failed creation that could be retried with a new ID.
-        final durable = await _cache(() async {
+        final durable = await _writableCache(petId, () async {
           final pending = (await _pending())[draft.id];
           return pending != null &&
               jsonEncode(pending.toPushJson()) ==
@@ -254,7 +267,7 @@ class SyncingPhotoRepository implements PhotoRepository {
         });
         if (durable) {
           _markMutation(draft.id);
-          throw SavedRecordCreation(attempted.photo, error);
+          return _reportSavedCreation(petId, attempted.photo, error);
         }
       }
       rethrow;
@@ -267,11 +280,13 @@ class SyncingPhotoRepository implements PhotoRepository {
         _requireAtomicStore();
         _validateResponse(photo, petId);
         final useRemote = await _checked(_hasRemoteSession);
-        if (photo.isRecordAttachment &&
-            await _cache(() => _findLocal(petId, photo.id)) == null) {
-          throw StateError('附件尚未同步，请联网刷新后重试');
-        }
-        final queued = (await _pending()).containsKey(photo.id);
+        final queued = await _writableCache(petId, () async {
+          if (photo.isRecordAttachment &&
+              await _findLocal(petId, photo.id) == null) {
+            throw StateError('附件尚未同步，请联网刷新后重试');
+          }
+          return (await _pending()).containsKey(photo.id);
+        });
         if (useRemote && !queued) {
           PetPhoto? remote;
           try {
@@ -284,11 +299,12 @@ class SyncingPhotoRepository implements PhotoRepository {
             _checkSession();
             _validateResponse(remote, petId, id: photo.id);
             final updated = remote;
-            return _cache(() => _local.updatePhoto(petId, updated),
+            return _writableCache(
+                petId, () => _local.updatePhoto(petId, updated),
                 onCommitted: (photo) => _markMutation(photo.id));
           }
         }
-        return _cache(() async {
+        return _writableCache(petId, () async {
           final saved = await _local.updatePhoto(petId, photo);
           await _enqueue(saved, 'update');
           return saved;
@@ -299,22 +315,24 @@ class SyncingPhotoRepository implements PhotoRepository {
   Future<void> deletePhoto(String petId, String id) => _mutation(() async {
         _requireAtomicStore();
         final useRemote = await _checked(_hasRemoteSession);
-        final photo = await _cache(() => _findLocal(petId, id));
-        if (photo?.isRecordAttachment == true) {
-          throw StateError('记录附件请在对应记录中删除');
-        }
-        final queued = (await _pending()).containsKey(id);
+        final queued = await _writableCache(petId, () async {
+          final photo = await _findLocal(petId, id);
+          if (photo?.isRecordAttachment == true) {
+            throw StateError('记录附件请在对应记录中删除');
+          }
+          return (await _pending()).containsKey(id);
+        });
         if (useRemote && !queued) {
           try {
             await _checked(() => _remote.deletePhoto(petId, id));
-            return _cache(() => _local.deletePhoto(petId, id),
+            return _writableCache(petId, () => _local.deletePhoto(petId, id),
                 onCommitted: (_) => _markMutation(id));
           } catch (error) {
             _checkSession();
             if (!_isTransportFailure(error)) rethrow;
           }
         }
-        return _cache(() async {
+        return _writableCache(petId, () async {
           final current = await _findLocal(petId, id);
           final pending = (await _pending())[id];
           if (current == null && pending == null) {
@@ -405,6 +423,34 @@ class SyncingPhotoRepository implements PhotoRepository {
           return result;
         }),
       );
+
+  Future<bool> _isSuppressed(String petId) async {
+    final database = _database;
+    return database != null &&
+        await NativePetDeletionStore(database).isSuppressed(petId);
+  }
+
+  Future<void> _assertWritable(String petId) async {
+    final database = _database;
+    if (database != null) {
+      await NativePetDeletionStore(database).assertWritable(petId);
+    }
+  }
+
+  Future<T> _writableCache<T>(String petId, Future<T> Function() operation,
+          {void Function(T)? onCommitted}) =>
+      _cache(() async {
+        await _assertWritable(petId);
+        return operation();
+      }, onCommitted: onCommitted);
+
+  Future<Never> _reportSavedCreation(
+          String petId, PetPhoto saved, Object error) =>
+      _writableCache<Never>(petId, () async {
+        // Throw inside the guarded read so a failing COMMIT does not replace
+        // an already durable outcome. Deleted children never reach this path.
+        throw SavedRecordCreation(saved, error);
+      });
 
   void _validateResponse(PetPhoto photo, String petId, {String? id}) {
     if (photo.petId != petId ||
