@@ -178,7 +178,9 @@ def test_offline_create_then_edit_retains_create_and_merges_latest_snapshot(api,
         "entity_type": entity_type, "entity_id": edited["entity_id"],
         "status": "skipped", "reason": "idempotent",
     }
-    assert _push(api, original)[0]["reason"] == "older_than_existing"
+    assert _push(api, original)[0]["reason"] == (
+        "older_than_existing" if delivery == "coalesced" else "idempotent"
+    )
     assert _snapshot() == before
     assert _pull(api, stream["cursor"])["changes"] == []
 
@@ -217,7 +219,9 @@ def test_create_then_delete_keeps_tombstone_even_when_create_never_arrived(api, 
 
     before = _snapshot()
     assert _push(api, deleted)[0]["reason"] == "idempotent"
-    assert _push(api, original)[0]["reason"] == "older_than_existing"
+    assert _push(api, original)[0]["reason"] == (
+        "older_than_existing" if delivery == "coalesced" else "idempotent"
+    )
     assert _push(api, _later(original, 2))[0]["status"] == "rejected"
     assert _snapshot() == before
     assert _pull(api, stream["cursor"])["changes"] == []
@@ -259,7 +263,7 @@ def test_rest_row_timestamp_protects_against_stale_push_without_sync_history(api
     before = _snapshot()
     assert _push(api, original)[0]["reason"] == "older_than_existing"
     equal = {**original, "updated_at": row["updated_at"]}
-    assert _push(api, equal)[0]["reason"] == "idempotent"
+    assert _push(api, equal)[0]["reason"] == "version_conflict"
     assert _snapshot() == before
 
 
@@ -357,13 +361,13 @@ def test_tag_duplicate_name_merge_rolls_back_fields_version_and_stream(api):
 
 
 @pytest.mark.parametrize("entity_type", ENTITY_TYPES)
-def test_equal_instant_retry_with_timezone_offset_is_idempotent(api, entity_type):
+def test_equal_instant_with_different_version_string_is_not_an_exact_receipt(api, entity_type):
     original = _change(api, entity_type)
     assert _push(api, original)[0]["status"] == "accepted"
     instant = datetime.fromisoformat(original["updated_at"]).replace(tzinfo=timezone.utc)
     retry = {**original, "updated_at": instant.astimezone(timezone(timedelta(hours=8))).isoformat()}
     before = _snapshot()
-    assert _push(api, retry)[0]["reason"] == "idempotent"
+    assert _push(api, retry)[0]["reason"] == "version_conflict"
     assert _snapshot() == before
 
 

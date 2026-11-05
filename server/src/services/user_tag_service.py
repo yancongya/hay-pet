@@ -1,13 +1,11 @@
-import json
 import unicodedata
 from datetime import datetime
 
-from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from ..models.sync import SyncChange
 from ..models.user_tag import UserTag
 from ..utils.time import utc_now
+from .sync_changes import append_sync_change
 
 
 class UserTagError(ValueError):
@@ -60,19 +58,18 @@ def _append_change(
     tag: UserTag,
     action: str,
     device_id: str | None,
+    request_fingerprint: str | None,
 ) -> None:
-    next_change_id = (db.query(func.max(SyncChange.change_id)).scalar() or 0) + 1
-    db.add(
-        SyncChange(
-            change_id=next_change_id,
-            user_id=tag.user_id,
-            entity_type="user_tag",
-            entity_id=tag.id,
-            action=action,
-            data=json.dumps(serialize_user_tag(tag)),
-            device_id=device_id,
-            updated_at=tag.updated_at,
-        )
+    append_sync_change(
+        db,
+        user_id=tag.user_id,
+        entity_type="user_tag",
+        entity_id=tag.id,
+        action=action,
+        data=serialize_user_tag(tag),
+        device_id=device_id,
+        updated_at=tag.updated_at,
+        request_fingerprint=request_fingerprint,
     )
 
 
@@ -84,6 +81,7 @@ def create_user_tag(
     entity_id: str | None = None,
     updated_at: datetime | None = None,
     device_id: str | None = None,
+    request_fingerprint: str | None = None,
 ) -> UserTag:
     tag_id = entity_id or payload.get("id")
     if tag_id:
@@ -113,7 +111,7 @@ def create_user_tag(
     _ensure_unique(db, tag)
     db.add(tag)
     db.flush()
-    _append_change(db, tag, "create", device_id)
+    _append_change(db, tag, "create", device_id, request_fingerprint)
     return tag
 
 
@@ -125,6 +123,7 @@ def update_user_tag(
     *,
     updated_at: datetime | None = None,
     device_id: str | None = None,
+    request_fingerprint: str | None = None,
 ) -> UserTag:
     tag = db.query(UserTag).filter(UserTag.id == tag_id, UserTag.user_id == user_id).first()
     if not tag or tag.deleted_at is not None:
@@ -141,7 +140,7 @@ def update_user_tag(
     tag.updated_at = updated_at or utc_now()
     _ensure_unique(db, tag)
     db.flush()
-    _append_change(db, tag, "update", device_id)
+    _append_change(db, tag, "update", device_id, request_fingerprint)
     return tag
 
 
@@ -152,16 +151,17 @@ def delete_user_tag(
     *,
     updated_at: datetime | None = None,
     device_id: str | None = None,
+    request_fingerprint: str | None = None,
 ) -> UserTag:
     tag = db.query(UserTag).filter(UserTag.id == tag_id, UserTag.user_id == user_id).first()
     if not tag:
         raise UserTagError("Tag not found", 404)
-    if tag.deleted_at is not None:
+    if tag.deleted_at is not None and updated_at is None:
         return tag
     tag.updated_at = updated_at or utc_now()
     tag.deleted_at = tag.updated_at
     tag.enabled = False
     tag.version += 1
     db.flush()
-    _append_change(db, tag, "delete", device_id)
+    _append_change(db, tag, "delete", device_id, request_fingerprint)
     return tag

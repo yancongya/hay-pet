@@ -15,6 +15,7 @@ from src.utils.time import utc_now
 from src.models.sync import SyncChange, SyncCursor
 from src.models.device import Device
 from src.models.pet import Pet
+from src.models.user_tag import UserTag
 from src.schemas.pet import PetCreate, PetUpdate
 from src.schemas.user_tag import UserTagCreate, UserTagUpdate
 from src.services.user_tag_service import (
@@ -199,6 +200,46 @@ async def sync_push(
             SyncChange.entity_type == change.entity_type,
             SyncChange.entity_id == change.entity_id,
         )
+        catalog_fingerprint = None
+        if change.entity_type in {"pet", "user_tag"}:
+            payload = dict(change.data or {})
+            allowed_owners = (None, "", user_id) if change.entity_type == "user_tag" else (None, user_id)
+            reason = None
+            if payload.get("user_id") not in allowed_owners:
+                reason = "account_mismatch"
+            elif payload.get("id") not in (None, change.entity_id):
+                reason = "entity_id_mismatch"
+            else:
+                model = Pet if change.entity_type == "pet" else UserTag
+                row = db.get(model, change.entity_id)
+                foreign_history = db.query(SyncChange.id).filter(
+                    SyncChange.entity_type == change.entity_type,
+                    SyncChange.entity_id == change.entity_id,
+                    SyncChange.user_id != user_id,
+                ).first()
+                # IDs remain owned after physical deletion. Do not consult any
+                # receipt until both current rows and historical ownership agree.
+                if (row is not None and row.user_id != user_id) or foreign_history is not None:
+                    reason = "pet_not_found" if change.entity_type == "pet" else "Tag not found"
+            if reason is None:
+                try:
+                    catalog_fingerprint = record_request_fingerprint(user_id, change.model_dump())
+                except RecordSyncError:
+                    reason = f"invalid_{change.entity_type}_payload"
+            if reason is not None:
+                results.append({
+                    "entity_type": change.entity_type, "entity_id": change.entity_id,
+                    "status": "rejected", "reason": reason,
+                })
+                continue
+            receipt = history.filter(SyncChange.request_fingerprint == catalog_fingerprint).first()
+            if receipt is not None:
+                results.append({
+                    "entity_type": change.entity_type, "entity_id": change.entity_id,
+                    "status": "skipped", "reason": "idempotent",
+                })
+                continue
+
         settings_fingerprint = None
         if change.entity_type == "settings":
             try:
@@ -225,7 +266,7 @@ async def sync_push(
                 continue
             existing = history.order_by(SyncChange.updated_at.desc(), SyncChange.change_id.desc()).first()
         else:
-            existing = history.order_by(SyncChange.updated_at.desc()).first()
+            existing = history.order_by(SyncChange.updated_at.desc(), SyncChange.change_id.desc()).first()
 
         # LWW 冲突检查
         if existing:
@@ -239,6 +280,14 @@ async def sync_push(
                 })
                 continue
             elif incoming_updated_at == existing.updated_at:
+                if catalog_fingerprint is not None:
+                    # A snapshot or a matching effective stamp cannot prove the
+                    # original request, particularly after clock clamping.
+                    results.append({
+                        "entity_type": change.entity_type, "entity_id": change.entity_id,
+                        "status": "rejected", "reason": "version_conflict",
+                    })
+                    continue
                 if change.entity_type == "settings":
                     # Legacy rows can prove only a full action/data match.
                     # Canonical hashing also distinguishes JSON true from 1.
@@ -267,26 +316,9 @@ async def sync_push(
                 continue
 
         if change.entity_type == "user_tag":
-            from src.models.user_tag import UserTag
             from src.services.user_tag_service import serialize_user_tag
 
             payload = dict(change.data or {})
-            if payload.get("user_id") not in (None, "", user_id):
-                results.append({
-                    "entity_type": change.entity_type,
-                    "entity_id": change.entity_id,
-                    "status": "rejected",
-                    "reason": "account_mismatch",
-                })
-                continue
-            if payload.get("id") not in (None, change.entity_id):
-                results.append({
-                    "entity_type": change.entity_type,
-                    "entity_id": change.entity_id,
-                    "status": "rejected",
-                    "reason": "entity_id_mismatch",
-                })
-                continue
             payload.pop("id", None)
             payload.pop("user_id", None)
             payload.pop("normalized_name", None)
@@ -294,25 +326,17 @@ async def sync_push(
             payload.pop("updated_at", None)
             payload.pop("deleted_at", None)
             tag = db.get(UserTag, change.entity_id)
-            if tag is not None and tag.user_id != user_id:
-                results.append({
-                    "entity_type": change.entity_type,
-                    "entity_id": change.entity_id,
-                    "status": "rejected",
-                    "reason": "Tag not found",
-                })
-                continue
             if tag is not None and incoming_updated_at <= tag.updated_at:
                 results.append({
                     "entity_type": change.entity_type,
                     "entity_id": change.entity_id,
-                    "status": "skipped" if incoming_updated_at == tag.updated_at else "rejected",
-                    "reason": "idempotent" if incoming_updated_at == tag.updated_at else "older_than_existing",
+                    "status": "rejected",
+                    "reason": "version_conflict" if incoming_updated_at == tag.updated_at else "older_than_existing",
                 })
                 continue
             if change.action != "delete" and (
                 (tag is not None and tag.deleted_at is not None)
-                or (existing is not None and existing.action == "delete")
+                or history.filter(SyncChange.action == "delete").first() is not None
             ):
                 results.append({
                     "entity_type": change.entity_type,
@@ -339,6 +363,7 @@ async def sync_push(
                         entity_id=change.entity_id,
                         updated_at=incoming_updated_at,
                         device_id=change.device_id,
+                        request_fingerprint=catalog_fingerprint,
                     )
                 elif change.action in {"create", "update"}:
                     # An unacknowledged offline create keeps its action after edits.
@@ -353,6 +378,7 @@ async def sync_push(
                         values,
                         updated_at=incoming_updated_at,
                         device_id=change.device_id,
+                        request_fingerprint=catalog_fingerprint,
                     )
                     applied_action = "update"
                 elif tag is None:
@@ -366,6 +392,7 @@ async def sync_push(
                         data=None,
                         updated_at=incoming_updated_at,
                         device_id=change.device_id,
+                        request_fingerprint=catalog_fingerprint,
                     )
                 else:
                     delete_user_tag(
@@ -374,6 +401,7 @@ async def sync_push(
                         change.entity_id,
                         updated_at=incoming_updated_at,
                         device_id=change.device_id,
+                        request_fingerprint=catalog_fingerprint,
                     )
                 savepoint.commit()
             except ValidationError:
@@ -394,6 +422,9 @@ async def sync_push(
                     "reason": error.detail,
                 })
                 continue
+            except Exception:
+                savepoint.rollback()
+                raise
 
             results.append({
                 "entity_type": change.entity_type,
@@ -413,44 +444,20 @@ async def sync_push(
             from src.schemas.pet import PetResponse
 
             payload = dict(change.data or {})
-            if payload.get("user_id") not in (None, user_id):
-                results.append({
-                    "entity_type": change.entity_type,
-                    "entity_id": change.entity_id,
-                    "status": "rejected",
-                    "reason": "account_mismatch",
-                })
-                continue
-            if payload.get("id") not in (None, change.entity_id):
-                results.append({
-                    "entity_type": change.entity_type,
-                    "entity_id": change.entity_id,
-                    "status": "rejected",
-                    "reason": "entity_id_mismatch",
-                })
-                continue
             payload.pop("id", None)
             payload.pop("user_id", None)
             payload.pop("created_at", None)
             payload.pop("updated_at", None)
             pet = db.get(Pet, change.entity_id)
-            if pet is not None and pet.user_id != user_id:
-                results.append({
-                    "entity_type": change.entity_type,
-                    "entity_id": change.entity_id,
-                    "status": "rejected",
-                    "reason": "pet_not_found",
-                })
-                continue
             if pet is not None and pet.updated_at is not None and incoming_updated_at <= pet.updated_at:
                 results.append({
                     "entity_type": change.entity_type,
                     "entity_id": change.entity_id,
-                    "status": "skipped" if incoming_updated_at == pet.updated_at else "rejected",
-                    "reason": "idempotent" if incoming_updated_at == pet.updated_at else "older_than_existing",
+                    "status": "rejected",
+                    "reason": "version_conflict" if incoming_updated_at == pet.updated_at else "older_than_existing",
                 })
                 continue
-            if change.action != "delete" and existing is not None and existing.action == "delete":
+            if change.action != "delete" and history.filter(SyncChange.action == "delete").first() is not None:
                 results.append({
                     "entity_type": change.entity_type,
                     "entity_id": change.entity_id,
@@ -458,6 +465,13 @@ async def sync_push(
                     "reason": "pet_deleted",
                 })
                 continue
+            if change.action == "update" and pet is None:
+                results.append({
+                    "entity_type": change.entity_type, "entity_id": change.entity_id,
+                    "status": "rejected", "reason": "pet_not_found",
+                })
+                continue
+            savepoint = _begin_savepoint(db)
             try:
                 if change.action == "create" and pet is None:
                     validated = PetCreate.model_validate(payload)
@@ -469,14 +483,6 @@ async def sync_push(
                     )
                     db.add(pet)
                 elif change.action in {"create", "update"}:
-                    if pet is None:
-                        results.append({
-                            "entity_type": change.entity_type,
-                            "entity_id": change.entity_id,
-                            "status": "rejected",
-                            "reason": "pet_not_found",
-                        })
-                        continue
                     validated = PetUpdate.model_validate(payload)
                     values = validated.model_dump(exclude_unset=True)
                     PetCreate.model_validate({
@@ -489,7 +495,20 @@ async def sync_push(
                 elif pet is not None:
                     db.delete(pet)
                 db.flush()
+                append_sync_change(
+                    db,
+                    user_id=user_id,
+                    entity_type="pet",
+                    entity_id=change.entity_id,
+                    action=change.action,
+                    data=None if change.action == "delete" else PetResponse.model_validate(pet).model_dump(mode="json"),
+                    updated_at=incoming_updated_at,
+                    device_id=change.device_id,
+                    request_fingerprint=catalog_fingerprint,
+                )
+                savepoint.commit()
             except ValidationError:
+                savepoint.rollback()
                 results.append({
                     "entity_type": change.entity_type,
                     "entity_id": change.entity_id,
@@ -497,17 +516,9 @@ async def sync_push(
                     "reason": "invalid_pet_payload",
                 })
                 continue
-            append_sync_change(
-                db,
-                user_id=user_id,
-                entity_type="pet",
-                entity_id=change.entity_id,
-                action=change.action,
-                data=None if change.action == "delete" else PetResponse.model_validate(pet).model_dump(mode="json"),
-                updated_at=incoming_updated_at,
-                device_id=change.device_id,
-            )
-            db.flush()
+            except Exception:
+                savepoint.rollback()
+                raise
             results.append({
                 "entity_type": change.entity_type,
                 "entity_id": change.entity_id,
