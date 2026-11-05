@@ -5,6 +5,15 @@ import 'package:http/http.dart' as http;
 
 import '../api/client.dart';
 
+typedef MediaLocalReaders = ({
+  Future<String?> Function(String source) readUrl,
+  Future<Uint8List?> Function(String source) readBytes,
+});
+
+// Classify even malformed managed references so they never become public URLs.
+bool isManagedLocalMedia(String source) =>
+    source.trimLeft().toLowerCase().startsWith('local-media:');
+
 enum MediaAccessFailure {
   unauthenticated,
   forbidden,
@@ -50,6 +59,8 @@ class MediaAccessService {
     required ApiClient client,
     required bool Function() isCurrentSession,
     bool authenticated = true,
+    Future<String?> Function(String source)? localUrlReader,
+    Future<Uint8List?> Function(String source)? localBytesReader,
     http.Client? downloadClient,
     DateTime Function()? now,
     this.maxDownloadBytes = 100 * 1024 * 1024,
@@ -57,6 +68,8 @@ class MediaAccessService {
   })  : _client = client,
         _isCurrentSession = isCurrentSession,
         _authenticated = authenticated,
+        _localUrlReader = localUrlReader,
+        _localBytesReader = localBytesReader,
         _downloads = downloadClient ?? http.Client(),
         _now = now ?? DateTime.now,
         _origin = Uri.parse(client.baseUrl) {
@@ -72,6 +85,8 @@ class MediaAccessService {
   final ApiClient _client;
   final bool Function() _isCurrentSession;
   final bool _authenticated;
+  final Future<String?> Function(String source)? _localUrlReader;
+  final Future<Uint8List?> Function(String source)? _localBytesReader;
   final http.Client _downloads;
   final DateTime Function() _now;
   final Uri _origin;
@@ -134,7 +149,27 @@ class MediaAccessService {
 
   Future<String> _readUrl(String original, {bool refresh = false}) async {
     _checkSession();
+    final managed = isManagedLocalMedia(original);
     final path = _privatePath(original);
+    if (managed || path != null) {
+      final local = await _readLocal(
+          managed ? original : path!, _localUrlReader,
+          managed: managed);
+      if (local != null) {
+        final uri = Uri.tryParse(local);
+        if (!local.startsWith('file:///') ||
+            uri == null ||
+            uri.scheme != 'file' ||
+            !uri.hasAbsolutePath ||
+            uri.host.isNotEmpty ||
+            uri.userInfo.isNotEmpty ||
+            uri.hasQuery ||
+            uri.hasFragment) {
+          throw const FormatException('Invalid local media result');
+        }
+        return local;
+      }
+    }
     if (path == null) {
       final uri = Uri.tryParse(original);
       if (uri?.queryParameters.containsKey('access') == true ||
@@ -143,6 +178,29 @@ class MediaAccessService {
       }
       return original;
     }
+    return _readRemoteUrl(path, refresh: refresh);
+  }
+
+  Future<T?> _readLocal<T>(
+      String source, Future<T?> Function(String source)? reader,
+      {required bool managed}) async {
+    _checkSession();
+    if (reader == null) {
+      if (managed) {
+        throw MediaAccessException(MediaAccessFailure.invalidSource);
+      }
+      return null;
+    }
+    final value = await reader(source).timeout(downloadTimeout);
+    _checkSession();
+    if (value == null && managed) {
+      throw MediaAccessException(MediaAccessFailure.notFound, statusCode: 404);
+    }
+    return value;
+  }
+
+  Future<String> _readRemoteUrl(String path, {bool refresh = false}) async {
+    _checkSession();
     if (!_authenticated) {
       throw MediaAccessException(MediaAccessFailure.unauthenticated,
           statusCode: 401);
@@ -205,8 +263,8 @@ class MediaAccessService {
     return grant;
   }
 
-  /// Only downloads canonical uploads belonging to the configured API origin.
-  /// Grants are never followed to a redirect target or replaced by public reads.
+  /// Reads owned local media first, then same-origin canonical uploads.
+  /// A missing managed reference or local read error never falls back to HTTP.
   Future<Uint8List> readBytes(String original) async {
     try {
       final bytes = await _readBytes(original);
@@ -219,11 +277,27 @@ class MediaAccessService {
 
   Future<Uint8List> _readBytes(String original) async {
     _checkSession();
-    if (_privatePath(original) == null) {
+    final managed = isManagedLocalMedia(original);
+    final path = _privatePath(original);
+    if (!managed && path == null) {
       throw const FormatException('Only same-origin uploads can be downloaded');
     }
+    final local = await _readLocal(
+        managed ? original : path!, _localBytesReader,
+        managed: managed);
+    if (local != null) {
+      if (local.length > maxDownloadBytes) {
+        throw MediaAccessException(MediaAccessFailure.tooLarge,
+            statusCode: 413);
+      }
+      if (local.isEmpty) {
+        throw MediaAccessException(MediaAccessFailure.emptyMedia);
+      }
+      return local;
+    }
     for (var attempt = 0; attempt < 2; attempt++) {
-      final url = await readUrl(original, refresh: attempt > 0);
+      // A URL callback may return file:, but only the byte callback reads it.
+      final url = await _readRemoteUrl(path!, refresh: attempt > 0);
       _checkSession();
       final request = http.Request('GET', Uri.parse(url))
         ..followRedirects = false

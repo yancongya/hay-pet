@@ -14,6 +14,7 @@ class ApiPhotoRepository implements PhotoRepository {
   ApiPhotoRepository(this._apiClient);
 
   final ApiClient _apiClient;
+  String get backendUrl => _apiClient.baseUrl;
   final Map<String, String> _pendingUploads = {};
 
   Future<PetPhoto> runCreation(
@@ -49,6 +50,7 @@ class ApiPhotoRepository implements PhotoRepository {
     required String filename,
     required List<int> bytes,
     String? uploadKey,
+    Future<void> Function()? beforeSend,
   }) async {
     if (!RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(petId) ||
         filename.trim().isEmpty ||
@@ -81,7 +83,8 @@ class ApiPhotoRepository implements PhotoRepository {
     }
 
     try {
-      final result = await _transfer(petId, filename, content, inputHash, key);
+      final result = await _transfer(petId, filename, content, inputHash, key,
+          beforeSend: beforeSend);
       forget();
       return result;
     } on ApiException catch (error) {
@@ -94,7 +97,8 @@ class ApiPhotoRepository implements PhotoRepository {
   }
 
   Future<Map<String, dynamic>> _transfer(String petId, String filename,
-      Uint8List content, String inputHash, String uploadKey) async {
+      Uint8List content, String inputHash, String uploadKey,
+      {Future<void> Function()? beforeSend}) async {
     final response = await _apiClient.post(
       '/pets/$petId/media/upload-sessions',
       body: {
@@ -104,6 +108,7 @@ class ApiPhotoRepository implements PhotoRepository {
         'upload_key': uploadKey,
         'sha256': inputHash,
       },
+      beforeSend: beforeSend,
     );
     if (response is! Map<String, dynamic>) throw _invalidUploadReceipt();
     final id = response['id'];
@@ -128,7 +133,7 @@ class ApiPhotoRepository implements PhotoRepository {
       throw _invalidUploadReceipt();
     }
     if (state == 'completed') {
-      return _uploadResult(response['result'], petId, inputHash);
+      return validateUploadResult(response['result'], petId, inputHash);
     }
     final present = received.toSet();
     for (var index = 0; index < count; index++) {
@@ -140,15 +145,17 @@ class ApiPhotoRepository implements PhotoRepository {
       await _apiClient.putBytes(
         '/pets/$petId/media/upload-sessions/$id/chunks/$index',
         Uint8List.sublistView(content, start, end),
+        beforeSend: beforeSend,
       );
     }
     final result = await _apiClient.post(
       '/pets/$petId/media/upload-sessions/$id/complete',
+      beforeSend: beforeSend,
     );
-    return _uploadResult(result, petId, inputHash);
+    return validateUploadResult(result, petId, inputHash);
   }
 
-  Map<String, dynamic> _uploadResult(
+  static Map<String, dynamic> validateUploadResult(
       dynamic result, String petId, String inputHash) {
     if (result is! Map<String, dynamic>) throw _invalidUploadReceipt();
     final key = result['storage_key'];
@@ -175,7 +182,7 @@ class ApiPhotoRepository implements PhotoRepository {
     return result;
   }
 
-  FormatException _invalidUploadReceipt() =>
+  static FormatException _invalidUploadReceipt() =>
       const FormatException('上传会话或回执无效，请升级服务器后重试');
 
   @override

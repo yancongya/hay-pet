@@ -1,9 +1,12 @@
 from pydantic import BaseModel, ConfigDict
 from datetime import datetime
 from typing import Optional, List
+from .media_reference import MediaReferenceInput
 
 
-class ExpenseCreate(BaseModel):
+class ExpenseCreate(MediaReferenceInput):
+    _media_fields = ("images",)
+
     amount: float
     category: str
     date: str
@@ -11,7 +14,9 @@ class ExpenseCreate(BaseModel):
     images: Optional[List[str]] = None
 
 
-class ExpenseUpdate(BaseModel):
+class ExpenseUpdate(MediaReferenceInput):
+    _media_fields = ("images",)
+
     amount: Optional[float] = None
     category: Optional[str] = None
     date: Optional[str] = None

@@ -5,11 +5,143 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haypet_mobile/api/client.dart';
+import 'package:haypet_mobile/database/app_database.dart';
 import 'package:haypet_mobile/models/photo.dart';
 import 'package:haypet_mobile/repositories/api_photo_repository.dart';
+import 'package:haypet_mobile/services/account_storage_scope.dart';
+import 'package:haypet_mobile/services/native_media_store.dart';
 import 'package:http/http.dart' as http;
 
 void main() {
+  test(
+      'native media index resumes persisted input after real committed response loss',
+      () async {
+    final base = Platform.environment['HAYPET_NATIVE_RECORD_API_BASE'];
+    if (base == null || base.isEmpty) {
+      markTestSkipped(
+          'Requires an owned isolated backend, not developer data.');
+      return;
+    }
+    final directory =
+        await Directory.systemTemp.createTemp('haypet-native-media-real-');
+    final transport = http.Client();
+    AppDatabase? db;
+    addTearDown(() async {
+      await db?.close();
+      transport.close();
+      await directory.delete(recursive: true);
+    });
+    final anonymous = ApiClient(
+        baseUrl: base, httpClient: transport, tokenProvider: () async => null);
+    final name = 'native_media_${DateTime.now().microsecondsSinceEpoch}';
+    const password = 'disposable-native-media-only';
+    final registration = await anonymous.post('/auth/register', body: {
+      'username': name,
+      'email': '$name@haypet.invalid',
+      'password': password,
+    });
+    final login = await anonymous
+        .post('/auth/login', body: {'username': name, 'password': password});
+    final token = registration['access_token'] as String;
+    final userId = registration['user']['id'] as String;
+    final api = ApiClient(
+        baseUrl: base, httpClient: transport, tokenProvider: () async => token);
+    final reader = ApiClient(
+        baseUrl: base,
+        httpClient: transport,
+        tokenProvider: () async => login['access_token'] as String);
+    expect((await api.get('/auth/me'))['id'], userId);
+    expect((await reader.get('/auth/me'))['id'], userId);
+    final pet = await api
+        .post('/pets', body: {'name': 'Durable input', 'type': 'parrot'});
+    final petId = pet['id'] as String;
+    final scope = AccountStorageScope.account(backendUrl: base, userId: userId);
+    db = AppDatabase.open(scope: scope, directory: directory);
+    await db.into(db.petRows).insert(PetRowsCompanion.insert(
+        id: petId,
+        name: 'Durable input',
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now()));
+    NativeMediaStore store() =>
+        NativeMediaStore(db!, scope: scope, directory: directory);
+    Future<void> reopen() async {
+      await db!.close();
+      db = AppDatabase.open(scope: scope, directory: directory);
+    }
+
+    final content = _wave(9 * 1024 * 1024);
+    final loss = _CommittedReplyLoss(transport);
+    ApiPhotoRepository uploader() => ApiPhotoRepository(ApiClient(
+        baseUrl: base, httpClient: loss, tokenProvider: () async => token));
+    final results = <Map<String, dynamic>>[];
+    for (final phase in ['create', 'chunk', 'complete']) {
+      final staged =
+          await store().stage(petId, filename: '$phase.wav', bytes: content);
+      final source = staged['url'] as String;
+      await reopen();
+      expect(await store().readLocalBytes(source), content);
+      loss.begin(phase);
+      await expectLater(store().upload(source, uploader()),
+          throwsA(isA<http.ClientException>()));
+      expect(loss.dropped, 1);
+      await reopen();
+      final receipt = await store().upload(source, uploader());
+      expect(loss.keys.toSet(), hasLength(1));
+      expect(loss.sessionIds, hasLength(1));
+      expect(loss.chunks, [0, 1]);
+      final download = await transport.get(
+          Uri.parse(base).resolve(receipt['url'] as String),
+          headers: {'Authorization': 'Bearer ${login['access_token']}'});
+      expect(download.statusCode, 200);
+      final binary = download.bodyBytes;
+      expect(binary, content);
+      expect(receipt['stored_sha256'], sha256.convert(binary).toString());
+      await reopen();
+      final requests = loss.keys.length;
+      expect(await store().upload(source, uploader()), receipt);
+      expect(loss.keys, hasLength(requests + 1));
+      expect(loss.chunks, [0, 1]);
+      expect(await store().readLocalBytes(receipt['url'] as String), content);
+      final otherScope = AccountStorageScope.account(
+          backendUrl: base, userId: 'different-account');
+      await expectLater(
+          NativeMediaStore(db!, scope: otherScope, directory: directory)
+              .readLocalBytes(source),
+          throwsA(anything));
+      results.add({
+        'loss_stage': phase,
+        'input_size': content.length,
+        'stored_size': receipt['size_bytes'],
+        'input_sha256': receipt['input_sha256'],
+        'stored_sha256': receipt['stored_sha256'],
+        'stable_task_key': true,
+        'completed_receipt_reopened': true,
+        'other_account_denied': true
+      });
+    }
+    final evidence = {
+      'backend_origin': base,
+      'user_id': userId,
+      'account_class':
+          'isolated API account, two logins and native file-backed index',
+      'results': results,
+      'not_verified': [
+        'automatic_outbox_upload',
+        'business_url_remapping',
+        'web_ui',
+        'native_ui',
+        'physical_devices'
+      ]
+    };
+    final output = Platform.environment['HAYPET_NATIVE_RECORD_EVIDENCE_DIR'];
+    if (output != null && output.isNotEmpty) {
+      await Directory(output).create(recursive: true);
+      await File('$output/native-media-index.json')
+          .writeAsString(jsonEncode(evidence));
+    }
+    stdout.writeln(jsonEncode(evidence));
+  }, timeout: const Timeout(Duration(minutes: 4)));
+
   test('real media session survives committed HTTP response loss', () async {
     final base = Platform.environment['HAYPET_NATIVE_RECORD_API_BASE'];
     if (base == null || base.isEmpty) {

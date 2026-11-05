@@ -473,14 +473,16 @@ void main() {
     await db.customStatement('DROP TABLE remote_pet_deletion_rows');
     await db.customStatement(
         'ALTER TABLE account_settings_rows DROP COLUMN field_versions_json');
+    await db.customStatement('DROP TABLE native_media_rows');
+    await db.customStatement('DROP TABLE native_media_states');
     await db.customStatement('PRAGMA user_version = 11');
     await reopen();
-    expect(db.schemaVersion, 15);
+    expect(db.schemaVersion, 16);
     expect(await _snapshot(db), before);
     expect(
         (await db.customSelect('PRAGMA user_version').getSingle())
             .read<int>('user_version'),
-        15);
+        16);
     await reopen();
     expect(await _snapshot(db), before);
   });

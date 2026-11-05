@@ -166,7 +166,7 @@ def project_record_change(
         merged.update(payload)
         if entity_type == "event" and merged.get("tag_ids") is None:
             merged["tag_ids"] = []
-        values = schema.model_validate(merged).model_dump()
+        values = schema.model_validate(merged, context={"media_update_fields": payload.keys()}).model_dump()
         for field in ("weight", "amount"):
             if field in values and not math.isfinite(values[field]):
                 raise RecordSyncError("invalid_record_payload")

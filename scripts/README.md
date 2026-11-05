@@ -73,6 +73,13 @@ hashes, another authenticated login and foreign/deleted-pet denial. It exercises
 Dart HTTP code, not a picker UI, local offline file queue or physical device.
 The focused adapter tests are `api_photo_repository_test.dart` and
 `media_upload_retry_test.dart`; these do not require an app build.
+The same real-account file now also records `native-media-index.json`: actual
+account-scoped files/index and task keys survive reopening before/after lost
+responses; canonical uploads remain readable locally and another account is
+denied. This is a durable media-store prerequisite, not automatic business
+outbox upload or native UI. Focused entries are `native_media_store_test.dart`,
+`native_media_migration_test.dart` and `media_access_local_test.dart`; app builds
+are not needed for these native file/SQLite/adapter tests.
 
 The authenticated browser journey separately records `settings-journey.json`:
 all eleven settings leaves through Web and Flutter Web controls, same-user API

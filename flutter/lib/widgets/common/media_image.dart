@@ -58,8 +58,10 @@ class MediaImage extends StatelessWidget {
       } catch (error, stack) {
         content = _error(context, error, stack);
       }
-    } else if (url.startsWith('/uploads/') || shouldLoadAsNetworkImage(url)) {
-      content = _ResolvedNetworkImage(image: this);
+    } else if (isManagedLocalMedia(url) ||
+        url.startsWith('/uploads/') ||
+        shouldLoadAsNetworkImage(url)) {
+      content = _ResolvedMediaImage(image: this);
     } else if (url.startsWith('blob:')) {
       content = _publicNetwork(context);
     } else if (!kIsWeb &&
@@ -91,16 +93,16 @@ class MediaImage extends StatelessWidget {
   }
 }
 
-class _ResolvedNetworkImage extends ConsumerStatefulWidget {
-  const _ResolvedNetworkImage({required this.image});
+class _ResolvedMediaImage extends ConsumerStatefulWidget {
+  const _ResolvedMediaImage({required this.image});
   final MediaImage image;
 
   @override
-  ConsumerState<_ResolvedNetworkImage> createState() =>
-      _ResolvedNetworkImageState();
+  ConsumerState<_ResolvedMediaImage> createState() =>
+      _ResolvedMediaImageState();
 }
 
-class _ResolvedNetworkImageState extends ConsumerState<_ResolvedNetworkImage> {
+class _ResolvedMediaImageState extends ConsumerState<_ResolvedMediaImage> {
   MediaAccessService? _service;
   String? _original;
   Future<Uint8List>? _bytes;
@@ -110,8 +112,9 @@ class _ResolvedNetworkImageState extends ConsumerState<_ResolvedNetworkImage> {
     final image = widget.image;
     final service = ref.watch(mediaAccessProvider);
     try {
-      // Only the captured API origin can classify an upload as private.
-      if (!service.isPrivateMedia(image.url)) {
+      // Managed references are not private HTTP uploads or filesystem paths.
+      if (!isManagedLocalMedia(image.url) &&
+          !service.isPrivateMedia(image.url)) {
         return image._publicNetwork(context);
       }
       if (!identical(service, _service) || _original != image.url) {

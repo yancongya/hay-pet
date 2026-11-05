@@ -1,9 +1,12 @@
 from pydantic import BaseModel, Field, ConfigDict
 from datetime import datetime
 from typing import Any, Optional, List
+from .media_reference import MediaReferenceInput
 
 
-class EventCreate(BaseModel):
+class EventCreate(MediaReferenceInput):
+    _media_fields = ("images",)
+
     record_type: str
     description: str
     date: str
@@ -24,7 +27,9 @@ class EventCreate(BaseModel):
     checkin_date: Optional[str] = None
 
 
-class EventUpdate(BaseModel):
+class EventUpdate(MediaReferenceInput):
+    _media_fields = ("images",)
+
     record_type: Optional[str] = None
     description: Optional[str] = None
     date: Optional[str] = None

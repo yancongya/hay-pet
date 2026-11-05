@@ -31,7 +31,9 @@ void main() {
   late MediaAccessService media;
   var grants = 0;
 
-  Future<void> pump(WidgetTester tester) async {
+  Future<void> pump(WidgetTester tester,
+      {String audioUrl = '/uploads/lesson.mp3',
+      Future<String?> Function(String source)? localUrlReader}) async {
     SharedPreferences.setMockInitialValues({});
     player = _Player();
     events = InMemoryEventRepository();
@@ -44,12 +46,13 @@ void main() {
             id: 'audio',
             petId: pet.id,
             name: 'Private lesson',
-            url: '/uploads/lesson.mp3',
+            url: audioUrl,
             type: 'audio',
             category: 'course_audio',
             createdAt: DateTime(2026)));
     grants = 0;
-    media = testMediaAccess(onGrant: () => grants++);
+    media = testMediaAccess(
+        onGrant: () => grants++, localUrlReader: localUrlReader);
     selectedMedia = StateProvider((_) => media);
     container = ProviderContainer(overrides: [
       mediaAccessProvider.overrideWith((ref) => ref.watch(selectedMedia)),
@@ -94,6 +97,26 @@ void main() {
     expect(records.single.metadata['loop_count'], 1);
     expect((await photos.listPhotos(pet.id)).single.url, '/uploads/lesson.mp3');
     expect(records.single.metadata.toString(), isNot(contains('access=')));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('managed lesson audio resolves through the shared file reader',
+      (tester) async {
+    final original = 'local-media://${'a' * 64}/${'b' * 32}.mp3';
+    const fileUrl = 'file:///owned/media/lesson.mp3';
+    final reads = <String>[];
+    await pump(tester, audioUrl: original, localUrlReader: (source) async {
+      reads.add(source);
+      return fileUrl;
+    });
+    await tester.tap(find.text('开始播放'));
+    await tester.pumpAndSettle();
+    expect(reads, [original]);
+    expect(player.urls, [fileUrl]);
+    expect(grants, 0);
+    expect((await photos.listPhotos(pet.id)).single.url, original);
+    expect(await events.listEvents(pet.id), isEmpty);
+    expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
 

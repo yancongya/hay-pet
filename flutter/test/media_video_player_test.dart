@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -71,6 +72,42 @@ void main() {
     ]);
     expect(photos.map((photo) => photo.type), ['video', 'image']);
     expect(photos.every((photo) => photo.isRecordAttachment), isTrue);
+  });
+
+  testWidgets(
+      'native managed video passes only the resolved file URI to player',
+      (tester) async {
+    final original = 'local-media://${'a' * 64}/${'b' * 32}.mp4';
+    const fileUrl = 'file:///owned/media/video.mp4';
+    final reads = <String>[];
+    var grants = 0;
+    media.dispose();
+    media = testMediaAccess(
+        onGrant: () => grants++,
+        localUrlReader: (source) async {
+          reads.add(source);
+          return fileUrl;
+        });
+    addTearDown(media.dispose);
+    await pump(tester, url: original);
+    expect(reads, [original]);
+    expect(platform.sources.single.sourceType, DataSourceType.file);
+    expect(platform.sources.single.uri, fileUrl);
+    expect(grants, 0);
+    expect(tester.widget<MediaVideoPlayer>(find.byType(MediaVideoPlayer)).url,
+        original);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await flushDisposals(tester);
+  }, skip: kIsWeb);
+
+  testWidgets('managed video without a native reader never reaches the player',
+      (tester) async {
+    await pump(tester, url: 'local-media://${'a' * 64}/${'b' * 32}.mp4');
+    expect(platform.sources, isEmpty);
+    expect(find.text('视频无法播放，请检查网络或文件格式后重试'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
   });
 
   for (final size in [const Size(320, 568), const Size(1280, 720)]) {

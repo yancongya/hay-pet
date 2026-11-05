@@ -1,9 +1,12 @@
 from pydantic import BaseModel, ConfigDict
 from datetime import datetime
 from typing import Optional, List
+from .media_reference import MediaReferenceInput
 
 
-class WeightCreate(BaseModel):
+class WeightCreate(MediaReferenceInput):
+    _media_fields = ("images",)
+
     weight: float
     unit: str = "kg"
     date: str
@@ -11,7 +14,9 @@ class WeightCreate(BaseModel):
     images: Optional[List[str]] = None
 
 
-class WeightUpdate(BaseModel):
+class WeightUpdate(MediaReferenceInput):
+    _media_fields = ("images",)
+
     weight: Optional[float] = None
     unit: Optional[str] = None
     date: Optional[str] = None

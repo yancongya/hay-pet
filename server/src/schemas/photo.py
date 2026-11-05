@@ -1,9 +1,12 @@
 from pydantic import BaseModel, Field, ConfigDict
 from datetime import datetime
 from typing import Any, Optional, List
+from .media_reference import MediaReferenceInput
 
 
-class PhotoCreate(BaseModel):
+class PhotoCreate(MediaReferenceInput):
+    _media_fields = ("url",)
+
     name: str
     url: str
     type: str = "image"
@@ -21,7 +24,9 @@ class PhotoCreate(BaseModel):
     taken_at: Optional[str] = None
 
 
-class PhotoUpdate(BaseModel):
+class PhotoUpdate(MediaReferenceInput):
+    _media_fields = ("url",)
+
     name: Optional[str] = None
     tags: Optional[List[str]] = None
     metadata: Optional[dict[str, Any]] = None

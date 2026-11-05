@@ -196,6 +196,15 @@ in `docs/PLAN.md` and the dated verification report.
   This is not complete application-wide account isolation. Legacy recovery
   and native-device acceptance remain separate work.
 
+### Native Media Index (Schema v16)
+
+The [native media foundation](features/photos.md#native-media-foundation)
+defines account-owned files, stable upload-task receipts and shared reads.
+It uses the existing account database, not a second queue. Automatic upload
+prerequisites, atomic business/outbox URL replacement, pending UI and protected
+cleanup remain a separate integration gate; production upload failure must not
+be converted into local success until that gate is met.
+
 ### Native Timestamp Precision (Schema v10)
 
 - All twelve business `created_at`, `updated_at` and nullable tag `deleted_at`

@@ -6189,6 +6189,833 @@ class RemotePetDeletionRowsCompanion
   }
 }
 
+class $NativeMediaStatesTable extends NativeMediaStates
+    with TableInfo<$NativeMediaStatesTable, NativeMediaState> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $NativeMediaStatesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(1));
+  static const VerificationMeta _namespaceMeta =
+      const VerificationMeta('namespace');
+  @override
+  late final GeneratedColumn<String> namespace = GeneratedColumn<String>(
+      'namespace', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns => [id, namespace];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'native_media_states';
+  @override
+  VerificationContext validateIntegrity(Insertable<NativeMediaState> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('namespace')) {
+      context.handle(_namespaceMeta,
+          namespace.isAcceptableOrUnknown(data['namespace']!, _namespaceMeta));
+    } else if (isInserting) {
+      context.missing(_namespaceMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  NativeMediaState map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return NativeMediaState(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      namespace: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}namespace'])!,
+    );
+  }
+
+  @override
+  $NativeMediaStatesTable createAlias(String alias) {
+    return $NativeMediaStatesTable(attachedDatabase, alias);
+  }
+}
+
+class NativeMediaState extends DataClass
+    implements Insertable<NativeMediaState> {
+  final int id;
+  final String namespace;
+  const NativeMediaState({required this.id, required this.namespace});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['namespace'] = Variable<String>(namespace);
+    return map;
+  }
+
+  NativeMediaStatesCompanion toCompanion(bool nullToAbsent) {
+    return NativeMediaStatesCompanion(
+      id: Value(id),
+      namespace: Value(namespace),
+    );
+  }
+
+  factory NativeMediaState.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return NativeMediaState(
+      id: serializer.fromJson<int>(json['id']),
+      namespace: serializer.fromJson<String>(json['namespace']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'namespace': serializer.toJson<String>(namespace),
+    };
+  }
+
+  NativeMediaState copyWith({int? id, String? namespace}) => NativeMediaState(
+        id: id ?? this.id,
+        namespace: namespace ?? this.namespace,
+      );
+  NativeMediaState copyWithCompanion(NativeMediaStatesCompanion data) {
+    return NativeMediaState(
+      id: data.id.present ? data.id.value : this.id,
+      namespace: data.namespace.present ? data.namespace.value : this.namespace,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NativeMediaState(')
+          ..write('id: $id, ')
+          ..write('namespace: $namespace')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, namespace);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is NativeMediaState &&
+          other.id == this.id &&
+          other.namespace == this.namespace);
+}
+
+class NativeMediaStatesCompanion extends UpdateCompanion<NativeMediaState> {
+  final Value<int> id;
+  final Value<String> namespace;
+  const NativeMediaStatesCompanion({
+    this.id = const Value.absent(),
+    this.namespace = const Value.absent(),
+  });
+  NativeMediaStatesCompanion.insert({
+    this.id = const Value.absent(),
+    required String namespace,
+  }) : namespace = Value(namespace);
+  static Insertable<NativeMediaState> custom({
+    Expression<int>? id,
+    Expression<String>? namespace,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (namespace != null) 'namespace': namespace,
+    });
+  }
+
+  NativeMediaStatesCompanion copyWith(
+      {Value<int>? id, Value<String>? namespace}) {
+    return NativeMediaStatesCompanion(
+      id: id ?? this.id,
+      namespace: namespace ?? this.namespace,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (namespace.present) {
+      map['namespace'] = Variable<String>(namespace.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NativeMediaStatesCompanion(')
+          ..write('id: $id, ')
+          ..write('namespace: $namespace')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $NativeMediaRowsTable extends NativeMediaRows
+    with TableInfo<$NativeMediaRowsTable, NativeMediaRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $NativeMediaRowsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _namespaceMeta =
+      const VerificationMeta('namespace');
+  @override
+  late final GeneratedColumn<String> namespace = GeneratedColumn<String>(
+      'namespace', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _petIdMeta = const VerificationMeta('petId');
+  @override
+  late final GeneratedColumn<String> petId = GeneratedColumn<String>(
+      'pet_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _originalNameMeta =
+      const VerificationMeta('originalName');
+  @override
+  late final GeneratedColumn<String> originalName = GeneratedColumn<String>(
+      'original_name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _extensionMeta =
+      const VerificationMeta('extension');
+  @override
+  late final GeneratedColumn<String> extension = GeneratedColumn<String>(
+      'extension', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _mediaTypeMeta =
+      const VerificationMeta('mediaType');
+  @override
+  late final GeneratedColumn<String> mediaType = GeneratedColumn<String>(
+      'media_type', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _mimeTypeMeta =
+      const VerificationMeta('mimeType');
+  @override
+  late final GeneratedColumn<String> mimeType = GeneratedColumn<String>(
+      'mime_type', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _sizeBytesMeta =
+      const VerificationMeta('sizeBytes');
+  @override
+  late final GeneratedColumn<int> sizeBytes = GeneratedColumn<int>(
+      'size_bytes', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _inputSha256Meta =
+      const VerificationMeta('inputSha256');
+  @override
+  late final GeneratedColumn<String> inputSha256 = GeneratedColumn<String>(
+      'input_sha256', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _uploadKeyMeta =
+      const VerificationMeta('uploadKey');
+  @override
+  late final GeneratedColumn<String> uploadKey = GeneratedColumn<String>(
+      'upload_key', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: true,
+      defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'));
+  static const VerificationMeta _receiptJsonMeta =
+      const VerificationMeta('receiptJson');
+  @override
+  late final GeneratedColumn<String> receiptJson = GeneratedColumn<String>(
+      'receipt_json', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _remoteUrlMeta =
+      const VerificationMeta('remoteUrl');
+  @override
+  late final GeneratedColumn<String> remoteUrl = GeneratedColumn<String>(
+      'remote_url', aliasedName, true,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'));
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime, int> createdAt =
+      GeneratedColumn<int>('created_at', aliasedName, false,
+              type: DriftSqlType.int, requiredDuringInsert: true)
+          .withConverter<DateTime>($NativeMediaRowsTable.$convertercreatedAt);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        namespace,
+        petId,
+        originalName,
+        extension,
+        mediaType,
+        mimeType,
+        sizeBytes,
+        inputSha256,
+        uploadKey,
+        receiptJson,
+        remoteUrl,
+        createdAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'native_media_rows';
+  @override
+  VerificationContext validateIntegrity(Insertable<NativeMediaRow> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('namespace')) {
+      context.handle(_namespaceMeta,
+          namespace.isAcceptableOrUnknown(data['namespace']!, _namespaceMeta));
+    } else if (isInserting) {
+      context.missing(_namespaceMeta);
+    }
+    if (data.containsKey('pet_id')) {
+      context.handle(
+          _petIdMeta, petId.isAcceptableOrUnknown(data['pet_id']!, _petIdMeta));
+    } else if (isInserting) {
+      context.missing(_petIdMeta);
+    }
+    if (data.containsKey('original_name')) {
+      context.handle(
+          _originalNameMeta,
+          originalName.isAcceptableOrUnknown(
+              data['original_name']!, _originalNameMeta));
+    } else if (isInserting) {
+      context.missing(_originalNameMeta);
+    }
+    if (data.containsKey('extension')) {
+      context.handle(_extensionMeta,
+          extension.isAcceptableOrUnknown(data['extension']!, _extensionMeta));
+    } else if (isInserting) {
+      context.missing(_extensionMeta);
+    }
+    if (data.containsKey('media_type')) {
+      context.handle(_mediaTypeMeta,
+          mediaType.isAcceptableOrUnknown(data['media_type']!, _mediaTypeMeta));
+    } else if (isInserting) {
+      context.missing(_mediaTypeMeta);
+    }
+    if (data.containsKey('mime_type')) {
+      context.handle(_mimeTypeMeta,
+          mimeType.isAcceptableOrUnknown(data['mime_type']!, _mimeTypeMeta));
+    } else if (isInserting) {
+      context.missing(_mimeTypeMeta);
+    }
+    if (data.containsKey('size_bytes')) {
+      context.handle(_sizeBytesMeta,
+          sizeBytes.isAcceptableOrUnknown(data['size_bytes']!, _sizeBytesMeta));
+    } else if (isInserting) {
+      context.missing(_sizeBytesMeta);
+    }
+    if (data.containsKey('input_sha256')) {
+      context.handle(
+          _inputSha256Meta,
+          inputSha256.isAcceptableOrUnknown(
+              data['input_sha256']!, _inputSha256Meta));
+    } else if (isInserting) {
+      context.missing(_inputSha256Meta);
+    }
+    if (data.containsKey('upload_key')) {
+      context.handle(_uploadKeyMeta,
+          uploadKey.isAcceptableOrUnknown(data['upload_key']!, _uploadKeyMeta));
+    } else if (isInserting) {
+      context.missing(_uploadKeyMeta);
+    }
+    if (data.containsKey('receipt_json')) {
+      context.handle(
+          _receiptJsonMeta,
+          receiptJson.isAcceptableOrUnknown(
+              data['receipt_json']!, _receiptJsonMeta));
+    }
+    if (data.containsKey('remote_url')) {
+      context.handle(_remoteUrlMeta,
+          remoteUrl.isAcceptableOrUnknown(data['remote_url']!, _remoteUrlMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  NativeMediaRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return NativeMediaRow(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      namespace: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}namespace'])!,
+      petId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}pet_id'])!,
+      originalName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}original_name'])!,
+      extension: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}extension'])!,
+      mediaType: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}media_type'])!,
+      mimeType: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}mime_type'])!,
+      sizeBytes: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}size_bytes'])!,
+      inputSha256: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}input_sha256'])!,
+      uploadKey: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}upload_key'])!,
+      receiptJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}receipt_json']),
+      remoteUrl: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}remote_url']),
+      createdAt: $NativeMediaRowsTable.$convertercreatedAt.fromSql(
+          attachedDatabase.typeMapping
+              .read(DriftSqlType.int, data['${effectivePrefix}created_at'])!),
+    );
+  }
+
+  @override
+  $NativeMediaRowsTable createAlias(String alias) {
+    return $NativeMediaRowsTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<DateTime, int> $convertercreatedAt =
+      const MicrosecondDateTimeConverter();
+}
+
+class NativeMediaRow extends DataClass implements Insertable<NativeMediaRow> {
+  final String id;
+  final String namespace;
+  final String petId;
+  final String originalName;
+  final String extension;
+  final String mediaType;
+  final String mimeType;
+  final int sizeBytes;
+  final String inputSha256;
+  final String uploadKey;
+  final String? receiptJson;
+  final String? remoteUrl;
+  final DateTime createdAt;
+  const NativeMediaRow(
+      {required this.id,
+      required this.namespace,
+      required this.petId,
+      required this.originalName,
+      required this.extension,
+      required this.mediaType,
+      required this.mimeType,
+      required this.sizeBytes,
+      required this.inputSha256,
+      required this.uploadKey,
+      this.receiptJson,
+      this.remoteUrl,
+      required this.createdAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['namespace'] = Variable<String>(namespace);
+    map['pet_id'] = Variable<String>(petId);
+    map['original_name'] = Variable<String>(originalName);
+    map['extension'] = Variable<String>(extension);
+    map['media_type'] = Variable<String>(mediaType);
+    map['mime_type'] = Variable<String>(mimeType);
+    map['size_bytes'] = Variable<int>(sizeBytes);
+    map['input_sha256'] = Variable<String>(inputSha256);
+    map['upload_key'] = Variable<String>(uploadKey);
+    if (!nullToAbsent || receiptJson != null) {
+      map['receipt_json'] = Variable<String>(receiptJson);
+    }
+    if (!nullToAbsent || remoteUrl != null) {
+      map['remote_url'] = Variable<String>(remoteUrl);
+    }
+    {
+      map['created_at'] = Variable<int>(
+          $NativeMediaRowsTable.$convertercreatedAt.toSql(createdAt));
+    }
+    return map;
+  }
+
+  NativeMediaRowsCompanion toCompanion(bool nullToAbsent) {
+    return NativeMediaRowsCompanion(
+      id: Value(id),
+      namespace: Value(namespace),
+      petId: Value(petId),
+      originalName: Value(originalName),
+      extension: Value(extension),
+      mediaType: Value(mediaType),
+      mimeType: Value(mimeType),
+      sizeBytes: Value(sizeBytes),
+      inputSha256: Value(inputSha256),
+      uploadKey: Value(uploadKey),
+      receiptJson: receiptJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(receiptJson),
+      remoteUrl: remoteUrl == null && nullToAbsent
+          ? const Value.absent()
+          : Value(remoteUrl),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory NativeMediaRow.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return NativeMediaRow(
+      id: serializer.fromJson<String>(json['id']),
+      namespace: serializer.fromJson<String>(json['namespace']),
+      petId: serializer.fromJson<String>(json['petId']),
+      originalName: serializer.fromJson<String>(json['originalName']),
+      extension: serializer.fromJson<String>(json['extension']),
+      mediaType: serializer.fromJson<String>(json['mediaType']),
+      mimeType: serializer.fromJson<String>(json['mimeType']),
+      sizeBytes: serializer.fromJson<int>(json['sizeBytes']),
+      inputSha256: serializer.fromJson<String>(json['inputSha256']),
+      uploadKey: serializer.fromJson<String>(json['uploadKey']),
+      receiptJson: serializer.fromJson<String?>(json['receiptJson']),
+      remoteUrl: serializer.fromJson<String?>(json['remoteUrl']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'namespace': serializer.toJson<String>(namespace),
+      'petId': serializer.toJson<String>(petId),
+      'originalName': serializer.toJson<String>(originalName),
+      'extension': serializer.toJson<String>(extension),
+      'mediaType': serializer.toJson<String>(mediaType),
+      'mimeType': serializer.toJson<String>(mimeType),
+      'sizeBytes': serializer.toJson<int>(sizeBytes),
+      'inputSha256': serializer.toJson<String>(inputSha256),
+      'uploadKey': serializer.toJson<String>(uploadKey),
+      'receiptJson': serializer.toJson<String?>(receiptJson),
+      'remoteUrl': serializer.toJson<String?>(remoteUrl),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  NativeMediaRow copyWith(
+          {String? id,
+          String? namespace,
+          String? petId,
+          String? originalName,
+          String? extension,
+          String? mediaType,
+          String? mimeType,
+          int? sizeBytes,
+          String? inputSha256,
+          String? uploadKey,
+          Value<String?> receiptJson = const Value.absent(),
+          Value<String?> remoteUrl = const Value.absent(),
+          DateTime? createdAt}) =>
+      NativeMediaRow(
+        id: id ?? this.id,
+        namespace: namespace ?? this.namespace,
+        petId: petId ?? this.petId,
+        originalName: originalName ?? this.originalName,
+        extension: extension ?? this.extension,
+        mediaType: mediaType ?? this.mediaType,
+        mimeType: mimeType ?? this.mimeType,
+        sizeBytes: sizeBytes ?? this.sizeBytes,
+        inputSha256: inputSha256 ?? this.inputSha256,
+        uploadKey: uploadKey ?? this.uploadKey,
+        receiptJson: receiptJson.present ? receiptJson.value : this.receiptJson,
+        remoteUrl: remoteUrl.present ? remoteUrl.value : this.remoteUrl,
+        createdAt: createdAt ?? this.createdAt,
+      );
+  NativeMediaRow copyWithCompanion(NativeMediaRowsCompanion data) {
+    return NativeMediaRow(
+      id: data.id.present ? data.id.value : this.id,
+      namespace: data.namespace.present ? data.namespace.value : this.namespace,
+      petId: data.petId.present ? data.petId.value : this.petId,
+      originalName: data.originalName.present
+          ? data.originalName.value
+          : this.originalName,
+      extension: data.extension.present ? data.extension.value : this.extension,
+      mediaType: data.mediaType.present ? data.mediaType.value : this.mediaType,
+      mimeType: data.mimeType.present ? data.mimeType.value : this.mimeType,
+      sizeBytes: data.sizeBytes.present ? data.sizeBytes.value : this.sizeBytes,
+      inputSha256:
+          data.inputSha256.present ? data.inputSha256.value : this.inputSha256,
+      uploadKey: data.uploadKey.present ? data.uploadKey.value : this.uploadKey,
+      receiptJson:
+          data.receiptJson.present ? data.receiptJson.value : this.receiptJson,
+      remoteUrl: data.remoteUrl.present ? data.remoteUrl.value : this.remoteUrl,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NativeMediaRow(')
+          ..write('id: $id, ')
+          ..write('namespace: $namespace, ')
+          ..write('petId: $petId, ')
+          ..write('originalName: $originalName, ')
+          ..write('extension: $extension, ')
+          ..write('mediaType: $mediaType, ')
+          ..write('mimeType: $mimeType, ')
+          ..write('sizeBytes: $sizeBytes, ')
+          ..write('inputSha256: $inputSha256, ')
+          ..write('uploadKey: $uploadKey, ')
+          ..write('receiptJson: $receiptJson, ')
+          ..write('remoteUrl: $remoteUrl, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+      id,
+      namespace,
+      petId,
+      originalName,
+      extension,
+      mediaType,
+      mimeType,
+      sizeBytes,
+      inputSha256,
+      uploadKey,
+      receiptJson,
+      remoteUrl,
+      createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is NativeMediaRow &&
+          other.id == this.id &&
+          other.namespace == this.namespace &&
+          other.petId == this.petId &&
+          other.originalName == this.originalName &&
+          other.extension == this.extension &&
+          other.mediaType == this.mediaType &&
+          other.mimeType == this.mimeType &&
+          other.sizeBytes == this.sizeBytes &&
+          other.inputSha256 == this.inputSha256 &&
+          other.uploadKey == this.uploadKey &&
+          other.receiptJson == this.receiptJson &&
+          other.remoteUrl == this.remoteUrl &&
+          other.createdAt == this.createdAt);
+}
+
+class NativeMediaRowsCompanion extends UpdateCompanion<NativeMediaRow> {
+  final Value<String> id;
+  final Value<String> namespace;
+  final Value<String> petId;
+  final Value<String> originalName;
+  final Value<String> extension;
+  final Value<String> mediaType;
+  final Value<String> mimeType;
+  final Value<int> sizeBytes;
+  final Value<String> inputSha256;
+  final Value<String> uploadKey;
+  final Value<String?> receiptJson;
+  final Value<String?> remoteUrl;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const NativeMediaRowsCompanion({
+    this.id = const Value.absent(),
+    this.namespace = const Value.absent(),
+    this.petId = const Value.absent(),
+    this.originalName = const Value.absent(),
+    this.extension = const Value.absent(),
+    this.mediaType = const Value.absent(),
+    this.mimeType = const Value.absent(),
+    this.sizeBytes = const Value.absent(),
+    this.inputSha256 = const Value.absent(),
+    this.uploadKey = const Value.absent(),
+    this.receiptJson = const Value.absent(),
+    this.remoteUrl = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  NativeMediaRowsCompanion.insert({
+    required String id,
+    required String namespace,
+    required String petId,
+    required String originalName,
+    required String extension,
+    required String mediaType,
+    required String mimeType,
+    required int sizeBytes,
+    required String inputSha256,
+    required String uploadKey,
+    this.receiptJson = const Value.absent(),
+    this.remoteUrl = const Value.absent(),
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        namespace = Value(namespace),
+        petId = Value(petId),
+        originalName = Value(originalName),
+        extension = Value(extension),
+        mediaType = Value(mediaType),
+        mimeType = Value(mimeType),
+        sizeBytes = Value(sizeBytes),
+        inputSha256 = Value(inputSha256),
+        uploadKey = Value(uploadKey),
+        createdAt = Value(createdAt);
+  static Insertable<NativeMediaRow> custom({
+    Expression<String>? id,
+    Expression<String>? namespace,
+    Expression<String>? petId,
+    Expression<String>? originalName,
+    Expression<String>? extension,
+    Expression<String>? mediaType,
+    Expression<String>? mimeType,
+    Expression<int>? sizeBytes,
+    Expression<String>? inputSha256,
+    Expression<String>? uploadKey,
+    Expression<String>? receiptJson,
+    Expression<String>? remoteUrl,
+    Expression<int>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (namespace != null) 'namespace': namespace,
+      if (petId != null) 'pet_id': petId,
+      if (originalName != null) 'original_name': originalName,
+      if (extension != null) 'extension': extension,
+      if (mediaType != null) 'media_type': mediaType,
+      if (mimeType != null) 'mime_type': mimeType,
+      if (sizeBytes != null) 'size_bytes': sizeBytes,
+      if (inputSha256 != null) 'input_sha256': inputSha256,
+      if (uploadKey != null) 'upload_key': uploadKey,
+      if (receiptJson != null) 'receipt_json': receiptJson,
+      if (remoteUrl != null) 'remote_url': remoteUrl,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  NativeMediaRowsCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? namespace,
+      Value<String>? petId,
+      Value<String>? originalName,
+      Value<String>? extension,
+      Value<String>? mediaType,
+      Value<String>? mimeType,
+      Value<int>? sizeBytes,
+      Value<String>? inputSha256,
+      Value<String>? uploadKey,
+      Value<String?>? receiptJson,
+      Value<String?>? remoteUrl,
+      Value<DateTime>? createdAt,
+      Value<int>? rowid}) {
+    return NativeMediaRowsCompanion(
+      id: id ?? this.id,
+      namespace: namespace ?? this.namespace,
+      petId: petId ?? this.petId,
+      originalName: originalName ?? this.originalName,
+      extension: extension ?? this.extension,
+      mediaType: mediaType ?? this.mediaType,
+      mimeType: mimeType ?? this.mimeType,
+      sizeBytes: sizeBytes ?? this.sizeBytes,
+      inputSha256: inputSha256 ?? this.inputSha256,
+      uploadKey: uploadKey ?? this.uploadKey,
+      receiptJson: receiptJson ?? this.receiptJson,
+      remoteUrl: remoteUrl ?? this.remoteUrl,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (namespace.present) {
+      map['namespace'] = Variable<String>(namespace.value);
+    }
+    if (petId.present) {
+      map['pet_id'] = Variable<String>(petId.value);
+    }
+    if (originalName.present) {
+      map['original_name'] = Variable<String>(originalName.value);
+    }
+    if (extension.present) {
+      map['extension'] = Variable<String>(extension.value);
+    }
+    if (mediaType.present) {
+      map['media_type'] = Variable<String>(mediaType.value);
+    }
+    if (mimeType.present) {
+      map['mime_type'] = Variable<String>(mimeType.value);
+    }
+    if (sizeBytes.present) {
+      map['size_bytes'] = Variable<int>(sizeBytes.value);
+    }
+    if (inputSha256.present) {
+      map['input_sha256'] = Variable<String>(inputSha256.value);
+    }
+    if (uploadKey.present) {
+      map['upload_key'] = Variable<String>(uploadKey.value);
+    }
+    if (receiptJson.present) {
+      map['receipt_json'] = Variable<String>(receiptJson.value);
+    }
+    if (remoteUrl.present) {
+      map['remote_url'] = Variable<String>(remoteUrl.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(
+          $NativeMediaRowsTable.$convertercreatedAt.toSql(createdAt.value));
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NativeMediaRowsCompanion(')
+          ..write('id: $id, ')
+          ..write('namespace: $namespace, ')
+          ..write('petId: $petId, ')
+          ..write('originalName: $originalName, ')
+          ..write('extension: $extension, ')
+          ..write('mediaType: $mediaType, ')
+          ..write('mimeType: $mimeType, ')
+          ..write('sizeBytes: $sizeBytes, ')
+          ..write('inputSha256: $inputSha256, ')
+          ..write('uploadKey: $uploadKey, ')
+          ..write('receiptJson: $receiptJson, ')
+          ..write('remoteUrl: $remoteUrl, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -6207,6 +7034,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $PetDeletionRowsTable(this);
   late final $RemotePetDeletionRowsTable remotePetDeletionRows =
       $RemotePetDeletionRowsTable(this);
+  late final $NativeMediaStatesTable nativeMediaStates =
+      $NativeMediaStatesTable(this);
+  late final $NativeMediaRowsTable nativeMediaRows =
+      $NativeMediaRowsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -6222,7 +7053,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         syncOutboxStates,
         accountSettingsRows,
         petDeletionRows,
-        remotePetDeletionRows
+        remotePetDeletionRows,
+        nativeMediaStates,
+        nativeMediaRows
       ];
 }
 
@@ -9138,6 +9971,427 @@ typedef $$RemotePetDeletionRowsTableProcessedTableManager
         ),
         RemotePetDeletionRow,
         PrefetchHooks Function()>;
+typedef $$NativeMediaStatesTableCreateCompanionBuilder
+    = NativeMediaStatesCompanion Function({
+  Value<int> id,
+  required String namespace,
+});
+typedef $$NativeMediaStatesTableUpdateCompanionBuilder
+    = NativeMediaStatesCompanion Function({
+  Value<int> id,
+  Value<String> namespace,
+});
+
+class $$NativeMediaStatesTableFilterComposer
+    extends Composer<_$AppDatabase, $NativeMediaStatesTable> {
+  $$NativeMediaStatesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get namespace => $composableBuilder(
+      column: $table.namespace, builder: (column) => ColumnFilters(column));
+}
+
+class $$NativeMediaStatesTableOrderingComposer
+    extends Composer<_$AppDatabase, $NativeMediaStatesTable> {
+  $$NativeMediaStatesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get namespace => $composableBuilder(
+      column: $table.namespace, builder: (column) => ColumnOrderings(column));
+}
+
+class $$NativeMediaStatesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $NativeMediaStatesTable> {
+  $$NativeMediaStatesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get namespace =>
+      $composableBuilder(column: $table.namespace, builder: (column) => column);
+}
+
+class $$NativeMediaStatesTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $NativeMediaStatesTable,
+    NativeMediaState,
+    $$NativeMediaStatesTableFilterComposer,
+    $$NativeMediaStatesTableOrderingComposer,
+    $$NativeMediaStatesTableAnnotationComposer,
+    $$NativeMediaStatesTableCreateCompanionBuilder,
+    $$NativeMediaStatesTableUpdateCompanionBuilder,
+    (
+      NativeMediaState,
+      BaseReferences<_$AppDatabase, $NativeMediaStatesTable, NativeMediaState>
+    ),
+    NativeMediaState,
+    PrefetchHooks Function()> {
+  $$NativeMediaStatesTableTableManager(
+      _$AppDatabase db, $NativeMediaStatesTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$NativeMediaStatesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$NativeMediaStatesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$NativeMediaStatesTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String> namespace = const Value.absent(),
+          }) =>
+              NativeMediaStatesCompanion(
+            id: id,
+            namespace: namespace,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required String namespace,
+          }) =>
+              NativeMediaStatesCompanion.insert(
+            id: id,
+            namespace: namespace,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$NativeMediaStatesTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $NativeMediaStatesTable,
+    NativeMediaState,
+    $$NativeMediaStatesTableFilterComposer,
+    $$NativeMediaStatesTableOrderingComposer,
+    $$NativeMediaStatesTableAnnotationComposer,
+    $$NativeMediaStatesTableCreateCompanionBuilder,
+    $$NativeMediaStatesTableUpdateCompanionBuilder,
+    (
+      NativeMediaState,
+      BaseReferences<_$AppDatabase, $NativeMediaStatesTable, NativeMediaState>
+    ),
+    NativeMediaState,
+    PrefetchHooks Function()>;
+typedef $$NativeMediaRowsTableCreateCompanionBuilder = NativeMediaRowsCompanion
+    Function({
+  required String id,
+  required String namespace,
+  required String petId,
+  required String originalName,
+  required String extension,
+  required String mediaType,
+  required String mimeType,
+  required int sizeBytes,
+  required String inputSha256,
+  required String uploadKey,
+  Value<String?> receiptJson,
+  Value<String?> remoteUrl,
+  required DateTime createdAt,
+  Value<int> rowid,
+});
+typedef $$NativeMediaRowsTableUpdateCompanionBuilder = NativeMediaRowsCompanion
+    Function({
+  Value<String> id,
+  Value<String> namespace,
+  Value<String> petId,
+  Value<String> originalName,
+  Value<String> extension,
+  Value<String> mediaType,
+  Value<String> mimeType,
+  Value<int> sizeBytes,
+  Value<String> inputSha256,
+  Value<String> uploadKey,
+  Value<String?> receiptJson,
+  Value<String?> remoteUrl,
+  Value<DateTime> createdAt,
+  Value<int> rowid,
+});
+
+class $$NativeMediaRowsTableFilterComposer
+    extends Composer<_$AppDatabase, $NativeMediaRowsTable> {
+  $$NativeMediaRowsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get namespace => $composableBuilder(
+      column: $table.namespace, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get petId => $composableBuilder(
+      column: $table.petId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get originalName => $composableBuilder(
+      column: $table.originalName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get extension => $composableBuilder(
+      column: $table.extension, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get mediaType => $composableBuilder(
+      column: $table.mediaType, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get mimeType => $composableBuilder(
+      column: $table.mimeType, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get sizeBytes => $composableBuilder(
+      column: $table.sizeBytes, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get inputSha256 => $composableBuilder(
+      column: $table.inputSha256, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get uploadKey => $composableBuilder(
+      column: $table.uploadKey, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get receiptJson => $composableBuilder(
+      column: $table.receiptJson, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get remoteUrl => $composableBuilder(
+      column: $table.remoteUrl, builder: (column) => ColumnFilters(column));
+
+  ColumnWithTypeConverterFilters<DateTime, DateTime, int> get createdAt =>
+      $composableBuilder(
+          column: $table.createdAt,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
+}
+
+class $$NativeMediaRowsTableOrderingComposer
+    extends Composer<_$AppDatabase, $NativeMediaRowsTable> {
+  $$NativeMediaRowsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get namespace => $composableBuilder(
+      column: $table.namespace, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get petId => $composableBuilder(
+      column: $table.petId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get originalName => $composableBuilder(
+      column: $table.originalName,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get extension => $composableBuilder(
+      column: $table.extension, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get mediaType => $composableBuilder(
+      column: $table.mediaType, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get mimeType => $composableBuilder(
+      column: $table.mimeType, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get sizeBytes => $composableBuilder(
+      column: $table.sizeBytes, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get inputSha256 => $composableBuilder(
+      column: $table.inputSha256, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get uploadKey => $composableBuilder(
+      column: $table.uploadKey, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get receiptJson => $composableBuilder(
+      column: $table.receiptJson, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get remoteUrl => $composableBuilder(
+      column: $table.remoteUrl, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$NativeMediaRowsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $NativeMediaRowsTable> {
+  $$NativeMediaRowsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get namespace =>
+      $composableBuilder(column: $table.namespace, builder: (column) => column);
+
+  GeneratedColumn<String> get petId =>
+      $composableBuilder(column: $table.petId, builder: (column) => column);
+
+  GeneratedColumn<String> get originalName => $composableBuilder(
+      column: $table.originalName, builder: (column) => column);
+
+  GeneratedColumn<String> get extension =>
+      $composableBuilder(column: $table.extension, builder: (column) => column);
+
+  GeneratedColumn<String> get mediaType =>
+      $composableBuilder(column: $table.mediaType, builder: (column) => column);
+
+  GeneratedColumn<String> get mimeType =>
+      $composableBuilder(column: $table.mimeType, builder: (column) => column);
+
+  GeneratedColumn<int> get sizeBytes =>
+      $composableBuilder(column: $table.sizeBytes, builder: (column) => column);
+
+  GeneratedColumn<String> get inputSha256 => $composableBuilder(
+      column: $table.inputSha256, builder: (column) => column);
+
+  GeneratedColumn<String> get uploadKey =>
+      $composableBuilder(column: $table.uploadKey, builder: (column) => column);
+
+  GeneratedColumn<String> get receiptJson => $composableBuilder(
+      column: $table.receiptJson, builder: (column) => column);
+
+  GeneratedColumn<String> get remoteUrl =>
+      $composableBuilder(column: $table.remoteUrl, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DateTime, int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$NativeMediaRowsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $NativeMediaRowsTable,
+    NativeMediaRow,
+    $$NativeMediaRowsTableFilterComposer,
+    $$NativeMediaRowsTableOrderingComposer,
+    $$NativeMediaRowsTableAnnotationComposer,
+    $$NativeMediaRowsTableCreateCompanionBuilder,
+    $$NativeMediaRowsTableUpdateCompanionBuilder,
+    (
+      NativeMediaRow,
+      BaseReferences<_$AppDatabase, $NativeMediaRowsTable, NativeMediaRow>
+    ),
+    NativeMediaRow,
+    PrefetchHooks Function()> {
+  $$NativeMediaRowsTableTableManager(
+      _$AppDatabase db, $NativeMediaRowsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$NativeMediaRowsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$NativeMediaRowsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$NativeMediaRowsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> namespace = const Value.absent(),
+            Value<String> petId = const Value.absent(),
+            Value<String> originalName = const Value.absent(),
+            Value<String> extension = const Value.absent(),
+            Value<String> mediaType = const Value.absent(),
+            Value<String> mimeType = const Value.absent(),
+            Value<int> sizeBytes = const Value.absent(),
+            Value<String> inputSha256 = const Value.absent(),
+            Value<String> uploadKey = const Value.absent(),
+            Value<String?> receiptJson = const Value.absent(),
+            Value<String?> remoteUrl = const Value.absent(),
+            Value<DateTime> createdAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              NativeMediaRowsCompanion(
+            id: id,
+            namespace: namespace,
+            petId: petId,
+            originalName: originalName,
+            extension: extension,
+            mediaType: mediaType,
+            mimeType: mimeType,
+            sizeBytes: sizeBytes,
+            inputSha256: inputSha256,
+            uploadKey: uploadKey,
+            receiptJson: receiptJson,
+            remoteUrl: remoteUrl,
+            createdAt: createdAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String namespace,
+            required String petId,
+            required String originalName,
+            required String extension,
+            required String mediaType,
+            required String mimeType,
+            required int sizeBytes,
+            required String inputSha256,
+            required String uploadKey,
+            Value<String?> receiptJson = const Value.absent(),
+            Value<String?> remoteUrl = const Value.absent(),
+            required DateTime createdAt,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              NativeMediaRowsCompanion.insert(
+            id: id,
+            namespace: namespace,
+            petId: petId,
+            originalName: originalName,
+            extension: extension,
+            mediaType: mediaType,
+            mimeType: mimeType,
+            sizeBytes: sizeBytes,
+            inputSha256: inputSha256,
+            uploadKey: uploadKey,
+            receiptJson: receiptJson,
+            remoteUrl: remoteUrl,
+            createdAt: createdAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$NativeMediaRowsTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $NativeMediaRowsTable,
+    NativeMediaRow,
+    $$NativeMediaRowsTableFilterComposer,
+    $$NativeMediaRowsTableOrderingComposer,
+    $$NativeMediaRowsTableAnnotationComposer,
+    $$NativeMediaRowsTableCreateCompanionBuilder,
+    $$NativeMediaRowsTableUpdateCompanionBuilder,
+    (
+      NativeMediaRow,
+      BaseReferences<_$AppDatabase, $NativeMediaRowsTable, NativeMediaRow>
+    ),
+    NativeMediaRow,
+    PrefetchHooks Function()>;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -9164,4 +10418,8 @@ class $AppDatabaseManager {
       $$PetDeletionRowsTableTableManager(_db, _db.petDeletionRows);
   $$RemotePetDeletionRowsTableTableManager get remotePetDeletionRows =>
       $$RemotePetDeletionRowsTableTableManager(_db, _db.remotePetDeletionRows);
+  $$NativeMediaStatesTableTableManager get nativeMediaStates =>
+      $$NativeMediaStatesTableTableManager(_db, _db.nativeMediaStates);
+  $$NativeMediaRowsTableTableManager get nativeMediaRows =>
+      $$NativeMediaRowsTableTableManager(_db, _db.nativeMediaRows);
 }

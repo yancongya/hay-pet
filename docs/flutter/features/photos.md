@@ -132,13 +132,59 @@ P1 transfer prerequisite, separate from offline record persistence:
   keys are retained only in that repository until success or definitive refusal.
   A new upload after success gets a new key, so deleting/cleaning old media does
   not block intentionally uploading that file again. App-restart key persistence
-  belongs to the still-pending native task index. Small-file
+  is provided by the native media foundation below, not this adapter. Small-file
   multipart and existing Web uploads remain compatible, but are not claimed as
   crash-durable binary queues.
-- Still pending: account-scoped local file/index persistence, automatic upload
-  prerequisites in the existing outbox, transactional local-reference mapping,
+- Still pending: automatic upload prerequisites in the existing outbox,
+  transactional local-reference mapping,
   pending UI, cleanup/reference accounting and native-device acceptance. Until
   then, a failed upload remains an error and must not save a fictional URL.
+
+### Native Media Foundation
+
+Foundation accepted within the [2026-11-06 verification scope](../../verification/2026-11-06-native-media-index.md).
+Production upload fallback stays disabled until the existing outbox owns
+prerequisite upload and atomic reference replacement. These APIs alone do not
+prove complete offline synchronization or native UI acceptance.
+
+- Source anchors: Web `frontend/src/api/media.ts`, backend upload sessions,
+  Flutter `NativeMediaStore` / `nativeMediaStoreProvider`, and the shared
+  `MediaAccessService`. BeeCount `services/attachment_service.dart` supplies
+  the structural local-file/index pattern, not Hay!Pet ownership or retry rules.
+- Schema v16 adds an account-bound media index and namespace marker in the
+  existing Drift database. Files live in the application's documents directory
+  under `haypet_media/<account namespace>/`; filenames are generated locally.
+  A reference is `local-media://<namespace>/<uuid without dashes>.<extension>`,
+  never a filesystem path or a transferable server URL.
+- Save bytes with flush and same-directory rename before committing the index.
+  A failed or uncertain database commit must not delete possibly committed
+  bytes. A confirmed rollback may remove only files owned by that attempt.
+  This is crash-recovery design, not a claim of hardware power-loss durability.
+- Persist original name, media type/MIME, input byte count/hash, a unique task
+  key and the validated canonical upload receipt. Reopen/retry uses that key;
+  a new save gets a new key even for identical content. Server-transformed
+  bytes have separate size/hash metadata and do not replace the original file.
+  Upload revalidates even a persisted receipt through the keyed session so
+  remote deletion/cleanup cannot be hidden by a cached success. Scalar receipt
+  fields compare independently of JSON object order; changed values are denied.
+- Reads verify account, exact reference, regular-file path, length and SHA-256.
+  Indexed canonical URLs can resolve to the original locally owned bytes;
+  unindexed canonical URLs fall through to private remote reads. Missing or
+  corrupt indexed files fail explicitly instead of switching accounts or URLs.
+  Reads remain possible for a preserved deleted pet; staging/uploading requires
+  a writable pet. Captured-session checks surround every asynchronous boundary.
+- Web rejects managed-local references. Native images, video/audio and alarm
+  reads use the shared resolver, not filesystem logic in widgets. Backend REST
+  and sync reject newly supplied device-only references, preserving unchanged
+  historical fields on unrelated edits/deletion.
+- Visitor files use a separate local namespace; unverified/demo account scopes
+  cannot use the store. No general remote download cache, automatic eviction,
+  orphan cleanup, storage-stat UI or app export is introduced by this batch.
+  Those operations must protect pending/outbox and preserved-pet references.
+- Acceptance: real temporary files and file-backed Drift reopen, corruption,
+  namespace/session changes, failed/uncertain commits, stable-key lost-response
+  transfer with an isolated backend account, plus shared resolver tests. This
+  is not Web/Flutter UI, background execution or physical-device acceptance.
 
 ### Realtime Refresh
 

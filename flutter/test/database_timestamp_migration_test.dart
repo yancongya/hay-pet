@@ -9,6 +9,7 @@ import 'package:haypet_mobile/database/app_database.dart';
 import 'package:sqlite3/sqlite3.dart' as sql;
 
 import 'support/legacy_database_fixture.dart';
+import 'support/migration_executor_user.dart';
 
 void main() {
   late Directory directory;
@@ -142,7 +143,7 @@ void main() {
       expect(
           (await database.customSelect('PRAGMA user_version').getSingle())
               .read<int>('user_version'),
-          15);
+          16);
       await close(database);
     }
   });
@@ -200,7 +201,7 @@ void main() {
         try {
           final committed = checkpoint.endsWith('after-commit');
           expect(raw.select('PRAGMA user_version').single['user_version'],
-              committed ? 15 : version);
+              committed ? 16 : version);
           expect(
               raw
                   .select('SELECT created_at FROM pet_rows')
@@ -280,7 +281,7 @@ void main() {
         final raw = sql.sqlite3.open(file.path);
         try {
           expect(raw.select('PRAGMA user_version').single['user_version'],
-              checkpoint == 'after-commit' ? 15 : version);
+              checkpoint == 'after-commit' ? 16 : version);
         } finally {
           raw.close();
         }
@@ -294,7 +295,7 @@ Future<void> _expectUpgraded(AppDatabase database, int oldVersion) async {
   expect(
       (await database.customSelect('PRAGMA user_version').getSingle())
           .read<int>('user_version'),
-      15);
+      16);
   for (final entry in legacyRows(oldVersion).entries) {
     final actual =
         (await database.customSelect('SELECT * FROM ${entry.key}').getSingle())
@@ -396,7 +397,7 @@ class _MigrationFailure extends QueryInterceptor {
 
   @override
   Future<bool> ensureOpen(QueryExecutor executor, QueryExecutorUser user) =>
-      executor.ensureOpen(_InterceptMigration(user, this));
+      executor.ensureOpen(MigrationExecutorUser(user, this));
 
   Future<void> fail() async {
     failed = true;
@@ -424,25 +425,6 @@ class _MigrationFailure extends QueryInterceptor {
   }
 }
 
-// Drift supplies a separate executor to beforeOpen; ordinary query interception
-// does not cover migrations. Wrap that executor too so failures really occur.
-class _InterceptMigration implements QueryExecutorUser {
-  _InterceptMigration(this.user, this.interceptor, {this.beforeMigration});
-  final QueryExecutorUser user;
-  final QueryInterceptor interceptor;
-  final Future<void> Function()? beforeMigration;
-
-  @override
-  int get schemaVersion => user.schemaVersion;
-
-  @override
-  Future<void> beforeOpen(
-      QueryExecutor executor, OpeningDetails details) async {
-    await beforeMigration?.call();
-    await user.beforeOpen(executor.interceptWith(interceptor), details);
-  }
-}
-
 class _DelayedMigration extends QueryInterceptor {
   _DelayedMigration(this.finishAnotherMigration);
   final Future<void> Function() finishAnotherMigration;
@@ -451,7 +433,7 @@ class _DelayedMigration extends QueryInterceptor {
   @override
   Future<bool> ensureOpen(QueryExecutor executor, QueryExecutorUser user) =>
       executor.ensureOpen(
-          _InterceptMigration(user, this, beforeMigration: () async {
+          MigrationExecutorUser(user, this, beforeMigration: () async {
         calls++;
         await finishAnotherMigration();
       }));

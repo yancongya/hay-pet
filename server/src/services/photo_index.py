@@ -17,6 +17,7 @@ from ..models.pet import Pet
 from ..models.photo import Photo
 from ..models.weight import WeightRecord
 from ..schemas.photo import PhotoResponse
+from ..schemas.media_reference import is_device_media_reference
 from ..utils.time import utc_now
 from .catalog_sync import effective_catalog_timestamp, next_catalog_timestamp
 from .sync_changes import append_sync_change
@@ -152,6 +153,8 @@ def reconcile_record_photos(db: Session, record, *, deleted: bool = False) -> li
     now = utc_now()
     category = getattr(record, "category", None) or getattr(record, "record_type", None)
     for url in urls:
+        if is_device_media_reference(url):
+            continue
         photo = canonical.get(url)
         if photo is None:
             tags = [record_type] + ([category] if category else [])
@@ -183,7 +186,7 @@ def reconcile_record_photos(db: Session, record, *, deleted: bool = False) -> li
             photo.metadata_json = json.dumps(metadata)
             photo.updated_at = next_catalog_timestamp(db, photo, "photo", now=now, user_id=pet.user_id)
             append_photo_change(db, photo, pet.user_id, "delete")
-    return [canonical[url] for url in urls]
+    return [canonical[url] for url in urls if url in canonical]
 
 
 @event.listens_for(Session, "before_flush")

@@ -139,6 +139,8 @@ void main() {
     final pet = (await db.select(db.petRows).getSingle()).toJson();
     await db.customStatement(
         'ALTER TABLE account_settings_rows DROP COLUMN field_versions_json');
+    await db.customStatement('DROP TABLE native_media_rows');
+    await db.customStatement('DROP TABLE native_media_states');
     await db.customStatement('PRAGMA user_version = 14');
     await reopen();
     final row = await db.select(db.accountSettingsRows).getSingle();
@@ -151,7 +153,7 @@ void main() {
     expect(
         (await db.customSelect('PRAGMA user_version').getSingle())
             .read<int>('user_version'),
-        15);
+        16);
     await reopen();
     expect((await queue.listPending()).single.toJson(), item.toJson());
   });

@@ -1,9 +1,12 @@
 from pydantic import BaseModel, ConfigDict, Field
 from datetime import datetime
 from typing import List, Optional
+from .media_reference import MediaReferenceInput
 
 
-class PetCreate(BaseModel):
+class PetCreate(MediaReferenceInput):
+    _media_fields = ("avatar_url", "cover_url")
+
     name: str
     type: str = "parrot"
     species: str = ""
@@ -24,7 +27,9 @@ class PetCreate(BaseModel):
     medical_history: Optional[str] = None
 
 
-class PetUpdate(BaseModel):
+class PetUpdate(MediaReferenceInput):
+    _media_fields = ("avatar_url", "cover_url")
+
     name: Optional[str] = None
     type: Optional[str] = None
     species: Optional[str] = None

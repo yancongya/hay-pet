@@ -106,8 +106,10 @@ class ApiClient {
     return _handleResponse(response);
   }
 
-  Future<dynamic> putBytes(String path, List<int> bytes) async {
+  Future<dynamic> putBytes(String path, List<int> bytes,
+      {Future<void> Function()? beforeSend}) async {
     final headers = await _getHeaders();
+    await beforeSend?.call();
     headers['Content-Type'] = 'application/octet-stream';
     final response = await _httpClient.put(
       Uri.parse('$baseUrl$path'),

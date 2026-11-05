@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haypet_mobile/api/client.dart';
@@ -32,6 +33,8 @@ MediaAccessService testMediaAccess(
         int status = 200,
         bool Function()? isCurrentSession,
         void Function()? onGrant,
+        Future<String?> Function(String source)? localUrlReader,
+        Future<Uint8List?> Function(String source)? localBytesReader,
         Future<http.Response> Function(http.Request)? download}) =>
     MediaAccessService(
       client: ApiClient(
@@ -57,6 +60,8 @@ MediaAccessService testMediaAccess(
                 200);
           })),
       isCurrentSession: isCurrentSession ?? () => true,
+      localUrlReader: localUrlReader,
+      localBytesReader: localBytesReader,
       downloadClient: MockClient(download ??
           (_) async => http.Response.bytes(
               bytes ?? base64Decode(mediaTestPixel), status)),

@@ -483,7 +483,7 @@ async def sync_push(
                     PetCreate.model_validate({
                         **{field: getattr(pet, field) for field in PetCreate.model_fields},
                         **values,
-                    })
+                    }, context={"media_update_fields": values.keys()})
                     for key, value in values.items():
                         setattr(pet, key, value)
                     pet.updated_at = incoming_updated_at

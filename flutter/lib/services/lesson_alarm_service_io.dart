@@ -8,9 +8,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
 
 import '../api/client.dart';
+import '../database/app_database.dart';
 import 'account_identity_store.dart';
+import 'account_storage_scope.dart';
 import 'lesson_schedule_store.dart';
 import 'media_access_service.dart';
+import 'native_media_store.dart';
 
 const _lessonAlarmId = 24071;
 
@@ -44,6 +47,28 @@ Future<void> playScheduledLessonAlarm() async {
   }
 
   if (!await checkSession()) return;
+  final scope = AccountStorageScope.account(
+      backendUrl: account.backendUrl, userId: account.userId);
+  var mediaActive = true;
+  AppDatabase? mediaDatabase;
+  NativeMediaStore? localMedia;
+  Future<T?> withLocalMedia<T>(
+      Future<T?> Function(NativeMediaStore store) read) async {
+    if (!mediaActive || !await checkSession() || !mediaActive) {
+      throw MediaAccessException(MediaAccessFailure.staleSession);
+    }
+    final store = localMedia ??= NativeMediaStore(
+      mediaDatabase ??= AppDatabase.open(scope: scope),
+      scope: scope,
+      isCurrentSession: () => current && mediaActive,
+    );
+    final value = await read(store);
+    if (!mediaActive || !await checkSession() || !mediaActive) {
+      throw MediaAccessException(MediaAccessFailure.staleSession);
+    }
+    return value;
+  }
+
   final apiHttp = http.Client();
   final media = MediaAccessService(
     client: ApiClient(
@@ -53,7 +78,11 @@ Future<void> playScheduledLessonAlarm() async {
           if (!await checkSession()) throw StateError('Stale lesson session');
           return token;
         }),
-    isCurrentSession: () => current,
+    isCurrentSession: () => current && mediaActive,
+    localUrlReader: (source) =>
+        withLocalMedia((store) => store.readLocalUrl(source)),
+    localBytesReader: (source) =>
+        withLocalMedia((store) => store.readLocalBytes(source)),
   );
   final loopCount = schedule.loopCount;
   final timerMinutes = schedule.timerMinutes;
@@ -122,12 +151,17 @@ Future<void> playScheduledLessonAlarm() async {
     // The foreground UI surfaces failed background runs from this result.
   } finally {
     sessionTimer.cancel();
+    mediaActive = false;
+    media.dispose();
     try {
       await player.stop();
     } finally {
-      await player.dispose();
-      media.dispose();
-      apiHttp.close();
+      try {
+        await player.dispose();
+      } finally {
+        apiHttp.close();
+        await mediaDatabase?.close();
+      }
     }
     final endedAt = DateTime.now();
     if (await checkSession()) {

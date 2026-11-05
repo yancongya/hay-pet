@@ -227,6 +227,34 @@ class RemotePetDeletionRows extends Table {
   Set<Column> get primaryKey => {petId};
 }
 
+class NativeMediaStates extends Table {
+  IntColumn get id => integer().withDefault(const Constant(1))();
+  TextColumn get namespace => text()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+class NativeMediaRows extends Table {
+  TextColumn get id => text()();
+  TextColumn get namespace => text()();
+  TextColumn get petId => text()();
+  TextColumn get originalName => text()();
+  TextColumn get extension => text()();
+  TextColumn get mediaType => text()();
+  TextColumn get mimeType => text()();
+  IntColumn get sizeBytes => integer()();
+  TextColumn get inputSha256 => text()();
+  TextColumn get uploadKey => text().unique()();
+  TextColumn get receiptJson => text().nullable()();
+  TextColumn get remoteUrl => text().nullable().unique()();
+  IntColumn get createdAt =>
+      integer().map(const MicrosecondDateTimeConverter())();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 @DriftDatabase(
   tables: [
     PetRows,
@@ -240,6 +268,8 @@ class RemotePetDeletionRows extends Table {
     AccountSettingsRows,
     PetDeletionRows,
     RemotePetDeletionRows,
+    NativeMediaStates,
+    NativeMediaRows,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -261,7 +291,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 15;
+  int get schemaVersion => 16;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -336,6 +366,10 @@ class AppDatabase extends _$AppDatabase {
           if (from >= 11 && from < 15) {
             await m.addColumn(
                 accountSettingsRows, accountSettingsRows.fieldVersionsJson);
+          }
+          if (from < 16) {
+            await m.createTable(nativeMediaStates);
+            await m.createTable(nativeMediaRows);
           }
           // Drift sets this again after onUpgrade. Commit it with the data so a
           // crash between those steps cannot multiply timestamps a second time.

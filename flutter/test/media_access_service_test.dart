@@ -426,6 +426,7 @@ void main() {
     now = DateTime.now().toUtc();
     SharedPreferences.setMockInitialValues({});
     final container = ProviderContainer(overrides: [
+      mediaLocalReadersProvider.overrideWithValue(null),
       apiBaseUrlProvider.overrideWithValue(_base),
       accountApiClientProvider.overrideWith((ref) {
         final token = ref.watch(sessionProvider).token;

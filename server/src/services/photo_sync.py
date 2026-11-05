@@ -14,6 +14,7 @@ from ..models.pet import Pet
 from ..models.photo import Photo
 from ..models.sync import SyncChange
 from ..schemas.photo import PhotoCreate, PhotoUpdate
+from ..schemas.media_reference import is_device_media_reference
 from ..utils.time import utc_now
 from .photo_index import RECORD_MODELS, attachment_urls, media_type, serialize_photo
 from .catalog_sync import next_catalog_timestamp, version_precondition_reason
@@ -225,8 +226,12 @@ def project_photo_change(
             raise RecordSyncError("invalid_photo_payload")
         if pet is None:
             raise RecordSyncError("pet_not_found")
+        if is_device_media_reference(payload.get("url")):
+            raise RecordSyncError("photo_url_not_syncable")
         current = serialize_photo(photo).model_dump(mode="json") if photo is not None else {}
-        values = PhotoCreate.model_validate({**current, **payload}).model_dump()
+        values = PhotoCreate.model_validate(
+            {**current, **payload}, context={"media_update_fields": payload.keys()},
+        ).model_dump()
         if photo is not None:
             immutable = PhotoCreate.model_fields.keys() - PhotoUpdate.model_fields.keys()
             if any(values[field] != current[field] for field in immutable):
@@ -239,7 +244,9 @@ def project_photo_change(
         else:
             if values["record_id"] is not None or values["record_type"] is not None:
                 raise RecordSyncError("invalid_photo_payload")
-            _syncable_media(values, user_id, pet.id)
+            if (photo is None or "url" in payload or "storage_key" in payload
+                    or not is_device_media_reference(values["url"])):
+                _syncable_media(values, user_id, pet.id)
         if photo is None:
             created_at = _timestamp(payload.get("created_at", updated_at))
             if origin is not None:
