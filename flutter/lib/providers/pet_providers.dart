@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/pet.dart';
+import '../models/saved_record_creation.dart';
 import '../repositories/pet_repository.dart';
 import '../repositories/pet_repository_provider.dart'
     if (dart.library.io) '../repositories/pet_repository_provider_io.dart';
@@ -80,13 +81,16 @@ class PetNotifier extends StateNotifier<PetState> {
 
   Future<void> addPet(PetDraft draft) async {
     _checkMounted();
-    final pet = await _repository.createPet(draft);
+    final saved =
+        await recoverSavedRecord<Pet>(() => _repository.createPet(draft));
     if (!mounted) return;
+    final pet = saved.record;
     _loadRevision++;
     state = state.copyWith(
-      pets: [...state.pets, pet],
+      pets: [...state.pets.where((item) => item.id != pet.id), pet],
       activePetId: state.activePetId ?? pet.id,
       loading: false,
+      error: saved.warning,
     );
   }
 

@@ -241,6 +241,8 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
 
   Future<void> _showLessonTagManager() async {
     final nameController = TextEditingController();
+    var busy = false;
+    var sheetOpen = true;
     await showModalBottomSheet<void>(
       context: context,
       useSafeArea: true,
@@ -250,88 +252,135 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
           final tags = sheetRef.watch(
             userTagsByScopeProvider(UserTagScope.onlineLesson),
           );
-          return Padding(
-            padding: EdgeInsets.fromLTRB(
-              16,
-              16,
-              16,
-              MediaQuery.viewInsetsOf(context).bottom + 20,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('管理网课标签', style: HayPetTextStyles.title(context)),
-                const SizedBox(height: 12),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 280),
-                  child: ListView(
-                    shrinkWrap: true,
-                    children: [
-                      for (final tag in tags)
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: CircleAvatar(
-                            backgroundColor: _tagColor(tag.color),
-                            child: const Icon(Icons.tag, size: 18),
+          return StatefulBuilder(builder: (context, setSheetState) {
+            Future<void> mutateTag(
+              Future<void> Function(UserTagNotifier) mutate, {
+              bool clearInput = false,
+            }) async {
+              if (busy || !sheetOpen) return;
+              final notifier = sheetRef.read(userTagsProvider.notifier);
+              bool isCurrent() =>
+                  mounted &&
+                  sheetOpen &&
+                  context.mounted &&
+                  identical(ref.read(userTagsProvider.notifier), notifier);
+              setSheetState(() => busy = true);
+              try {
+                await mutate(notifier);
+                if (!mounted || !isCurrent()) return;
+                if (clearInput) nameController.clear();
+                final warning = clearInput ? notifier.mutationWarning : null;
+                if (warning != null) {
+                  ScaffoldMessenger.of(this.context).showSnackBar(
+                    SnackBar(content: Text(warning)),
+                  );
+                }
+              } catch (error) {
+                if (!mounted || !isCurrent()) return;
+                ScaffoldMessenger.of(this.context).showSnackBar(
+                  SnackBar(
+                      content:
+                          Text(userFacingError(error, fallback: '标签保存失败，请重试'))),
+                );
+              } finally {
+                if (sheetOpen && context.mounted) {
+                  setSheetState(() => busy = false);
+                }
+              }
+            }
+
+            return Padding(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                16,
+                16,
+                MediaQuery.viewInsetsOf(context).bottom + 20,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('管理网课标签', style: HayPetTextStyles.title(context)),
+                  const SizedBox(height: 12),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 280),
+                    child: ListView(
+                      shrinkWrap: true,
+                      children: [
+                        for (final tag in tags)
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: CircleAvatar(
+                              backgroundColor: _tagColor(tag.color),
+                              child: const Icon(Icons.tag, size: 18),
+                            ),
+                            title: Text(tag.name),
+                            trailing: Wrap(
+                              children: [
+                                IconButton(
+                                  tooltip: '编辑',
+                                  onPressed: busy
+                                      ? null
+                                      : () => mutateTag((notifier) =>
+                                          _editLessonTag(tag, notifier)),
+                                  icon: const Icon(Icons.edit_outlined),
+                                ),
+                                IconButton(
+                                  tooltip: '删除',
+                                  onPressed: busy
+                                      ? null
+                                      : () => mutateTag((notifier) =>
+                                          notifier.delete(tag.id)),
+                                  icon: const Icon(Icons.delete_outline),
+                                ),
+                              ],
+                            ),
                           ),
-                          title: Text(tag.name),
-                          trailing: Wrap(
-                            children: [
-                              IconButton(
-                                tooltip: '编辑',
-                                onPressed: () => _editLessonTag(tag),
-                                icon: const Icon(Icons.edit_outlined),
-                              ),
-                              IconButton(
-                                tooltip: '删除',
-                                onPressed: () => sheetRef
-                                    .read(userTagsProvider.notifier)
-                                    .delete(tag.id),
-                                icon: const Icon(Icons.delete_outline),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: nameController,
-                        decoration: const InputDecoration(
-                          labelText: '新标签名称',
-                          prefixIcon: Icon(Icons.tag),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: nameController,
+                          enabled: !busy,
+                          decoration: const InputDecoration(
+                            labelText: '新标签名称',
+                            prefixIcon: Icon(Icons.tag),
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    FilledButton(
-                      onPressed: () async {
-                        final name = nameController.text.trim();
-                        if (name.isEmpty) return;
-                        await sheetRef.read(userTagsProvider.notifier).create(
-                              UserTagDraft(
-                                scope: UserTagScope.onlineLesson,
-                                name: name,
-                                sort: tags.length * 10,
-                              ),
-                            );
-                        nameController.clear();
-                      },
-                      child: const Text('添加'),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          );
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        onPressed: busy
+                            ? null
+                            : () async {
+                                final name = nameController.text.trim();
+                                if (name.isEmpty) return;
+                                await mutateTag((notifier) async {
+                                  await notifier.create(
+                                    UserTagDraft(
+                                      scope: UserTagScope.onlineLesson,
+                                      name: name,
+                                      sort: tags.length * 10,
+                                    ),
+                                  );
+                                }, clearInput: true);
+                              },
+                        child: const Text('添加'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          });
         },
       ),
     );
+    sheetOpen = false;
     nameController.dispose();
   }
 
@@ -473,38 +522,73 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
     });
   }
 
-  Future<void> _editLessonTag(UserTag tag) async {
+  Future<void> _editLessonTag(UserTag tag, UserTagNotifier notifier) async {
     final controller = TextEditingController(text: tag.name);
-    final name = await showDialog<String>(
+    var saving = false;
+    var completed = false;
+    bool isCurrent() =>
+        mounted && identical(ref.read(userTagsProvider.notifier), notifier);
+    final route = DialogRoute<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('编辑标签'),
-        content: TextField(controller: controller, autofocus: true),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, controller.text),
-            child: const Text('保存'),
-          ),
-        ],
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: const Text('编辑标签'),
+          content: TextField(
+              controller: controller, autofocus: true, enabled: !saving),
+          actions: [
+            TextButton(
+              onPressed: saving ? null : () => Navigator.pop(dialogContext),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: saving
+                  ? null
+                  : () async {
+                      final name = controller.text.trim();
+                      if (saving || name.isEmpty || !isCurrent()) return;
+                      setDialogState(() => saving = true);
+                      try {
+                        await notifier.update(
+                          tag.id,
+                          UserTagDraft(
+                            scope: tag.scope,
+                            name: name,
+                            icon: tag.icon,
+                            color: tag.color,
+                            sort: tag.sort,
+                            enabled: tag.enabled,
+                          ),
+                        );
+                        if (isCurrent() && dialogContext.mounted) {
+                          completed = true;
+                          Navigator.pop(dialogContext);
+                        }
+                      } catch (error) {
+                        if (!mounted ||
+                            !isCurrent() ||
+                            !dialogContext.mounted) {
+                          return;
+                        }
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                              content: Text(userFacingError(error,
+                                  fallback: '标签保存失败，请重试'))),
+                        );
+                      } finally {
+                        if (!completed && dialogContext.mounted) {
+                          setDialogState(() => saving = false);
+                        }
+                      }
+                    },
+              child: const Text('保存'),
+            ),
+          ],
+        ),
       ),
     );
+    await Navigator.of(context).push(route);
+    await route.completed;
     controller.dispose();
-    if (name == null || name.trim().isEmpty) return;
-    await ref.read(userTagsProvider.notifier).update(
-          tag.id,
-          UserTagDraft(
-            scope: tag.scope,
-            name: name.trim(),
-            icon: tag.icon,
-            color: tag.color,
-            sort: tag.sort,
-            enabled: tag.enabled,
-          ),
-        );
   }
 
   void _syncPhotoState() {

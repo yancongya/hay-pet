@@ -139,6 +139,68 @@ def _deliver(api, original, final, delivery):
     assert [row["status"] for row in _push(api, *changes)] == ["accepted"] * len(changes)
 
 
+@pytest.mark.parametrize("write_path", ("rest", "sync"))
+@pytest.mark.parametrize("species_fields", ({}, {"species": ""}), ids=("omitted", "empty"))
+def test_minimal_pet_create_preserves_empty_species_in_readback_and_sync(api, write_path, species_fields):
+    client, headers, user_id = api
+    payload = {"name": "Minimal pet", "type": "cat", **species_fields}
+    change = _change(api, "pet")
+    change["data"] = payload
+    if write_path == "rest":
+        response = client.post("/api/v1/pets", headers=headers, json=payload)
+        assert response.status_code == 200, response.text
+        stored = response.json()
+        change["entity_id"] = stored["id"]
+    else:
+        assert _push(api, change)[0]["status"] == "accepted"
+        stored = _read(api, change)
+
+    assert stored is not None
+    assert stored["name"] == payload["name"]
+    assert stored["type"] == payload["type"]
+    assert stored["species"] == ""
+    assert stored["user_id"] == user_id
+    assert _read(api, change) == stored
+    changes = _pull(api)["changes"]
+    assert len(changes) == 1
+    snapshot = changes[0]
+    assert snapshot["entity_type"] == "pet"
+    assert snapshot["entity_id"] == stored["id"]
+    assert snapshot["action"] == "create"
+    assert snapshot["data"] == stored
+
+
+@pytest.mark.parametrize("write_path", ("rest", "sync"))
+def test_pet_update_clears_species_without_overwriting_omitted_fields(api, write_path):
+    original = _change(api, "pet")
+    assert _push(api, original)[0]["status"] == "accepted"
+    before = _read(api, original)
+    assert before["species"] == "test-species"
+    cursor = _pull(api)["cursor"]
+    patch = {"species": ""}
+    if write_path == "rest":
+        client, headers, _ = api
+        response = client.put(f"/api/v1/pets/{original['entity_id']}", headers=headers, json=patch)
+        assert response.status_code == 200, response.text
+        updated = response.json()
+    else:
+        edited = _later(original, action="update", data=patch)
+        assert _push(api, edited)[0]["status"] == "accepted"
+        updated = _read(api, original)
+
+    assert updated is not None
+    assert updated == {**before, "species": "", "updated_at": updated["updated_at"]}
+    assert datetime.fromisoformat(updated["updated_at"]) > datetime.fromisoformat(before["updated_at"])
+    assert _read(api, original) == updated
+    changes = _pull(api, cursor)["changes"]
+    assert len(changes) == 1
+    snapshot = changes[0]
+    assert snapshot["entity_type"] == "pet"
+    assert snapshot["entity_id"] == original["entity_id"]
+    assert snapshot["action"] == "update"
+    assert snapshot["data"] == updated
+
+
 @pytest.mark.parametrize("entity_type", ENTITY_TYPES)
 @pytest.mark.parametrize("delivery", DELIVERIES)
 def test_offline_create_then_edit_retains_create_and_merges_latest_snapshot(api, entity_type, delivery):
@@ -260,6 +322,9 @@ def test_rest_row_timestamp_protects_against_stale_push_without_sync_history(api
     row = created.json()
     original["entity_id"] = row["id"]
     original["data"]["id"] = row["id"]
+    with _database() as db:
+        db.query(SyncChange).filter_by(entity_type=entity_type, entity_id=row["id"]).delete()
+        db.commit()
     before = _snapshot()
     assert _push(api, original)[0]["reason"] == "older_than_existing"
     equal = {**original, "updated_at": row["updated_at"]}

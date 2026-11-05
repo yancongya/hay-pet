@@ -3,8 +3,10 @@ from datetime import datetime
 
 from sqlalchemy.orm import Session
 
+from ..models.sync import SyncChange
 from ..models.user_tag import UserTag
 from ..utils.time import utc_now
+from .catalog_sync import begin_catalog_write, next_catalog_timestamp
 from .sync_changes import append_sync_change
 
 
@@ -83,6 +85,7 @@ def create_user_tag(
     device_id: str | None = None,
     request_fingerprint: str | None = None,
 ) -> UserTag:
+    begin_catalog_write(db)
     tag_id = entity_id or payload.get("id")
     if tag_id:
         existing = db.query(UserTag).filter(UserTag.id == tag_id).first()
@@ -93,6 +96,10 @@ def create_user_tag(
                 else "Tag id already exists"
             )
             raise UserTagError(detail, 409)
+        if db.query(SyncChange.id).filter(
+            SyncChange.entity_type == "user_tag", SyncChange.entity_id == tag_id,
+        ).first() is not None:
+            raise UserTagError("Tag id already exists", 409)
     now = updated_at or utc_now()
     tag = UserTag(
         id=tag_id,
@@ -125,6 +132,7 @@ def update_user_tag(
     device_id: str | None = None,
     request_fingerprint: str | None = None,
 ) -> UserTag:
+    begin_catalog_write(db)
     tag = db.query(UserTag).filter(UserTag.id == tag_id, UserTag.user_id == user_id).first()
     if not tag or tag.deleted_at is not None:
         raise UserTagError("Tag not found", 404)
@@ -137,7 +145,7 @@ def update_user_tag(
     if "name" in payload:
         tag.normalized_name = normalize_tag_name(payload["name"])
     tag.version = incoming_version or tag.version + 1
-    tag.updated_at = updated_at or utc_now()
+    tag.updated_at = updated_at or next_catalog_timestamp(db, tag, "user_tag", now=utc_now())
     _ensure_unique(db, tag)
     db.flush()
     _append_change(db, tag, "update", device_id, request_fingerprint)
@@ -153,12 +161,13 @@ def delete_user_tag(
     device_id: str | None = None,
     request_fingerprint: str | None = None,
 ) -> UserTag:
+    begin_catalog_write(db)
     tag = db.query(UserTag).filter(UserTag.id == tag_id, UserTag.user_id == user_id).first()
     if not tag:
         raise UserTagError("Tag not found", 404)
     if tag.deleted_at is not None and updated_at is None:
         return tag
-    tag.updated_at = updated_at or utc_now()
+    tag.updated_at = updated_at or next_catalog_timestamp(db, tag, "user_tag", now=utc_now())
     tag.deleted_at = tag.updated_at
     tag.enabled = False
     tag.version += 1

@@ -225,6 +225,11 @@ def test_web_default_image_type_does_not_misclassify_record_video(catalog):
 
 def test_photo_crud_emits_account_scoped_sync_with_persisted_id(catalog):
     client, headers, base = catalog
+    initial = client.get("/api/v1/sync/pull?cursor=0", headers=headers).json()
+    assert [(row["entity_type"], row["entity_id"]) for row in initial["changes"]] == [
+        ("pet", base.rsplit("/", 1)[-1]),
+    ]
+    pull_url = f"/api/v1/sync/pull?cursor={initial['cursor']}"
     other_headers, _ = _account(client, "photo_outsider")
     photo = _post_photo(catalog, type="audio", mime_type="audio/wav",
                         source="course", category="course_audio",
@@ -232,7 +237,7 @@ def test_photo_crud_emits_account_scoped_sync_with_persisted_id(catalog):
     photo_url = f"{base}/photos/{photo['id']}"
     response = client.put(photo_url, headers=headers, json={"is_favorite": True})
     assert response.status_code == 200, response.text
-    changes = client.get("/api/v1/sync/pull?cursor=0", headers=headers).json()["changes"]
+    changes = client.get(pull_url, headers=headers).json()["changes"]
     assert [item["action"] for item in changes] == ["create", "update"]
     for change in changes:
         assert change["entity_type"] == "photo"
@@ -247,7 +252,7 @@ def test_photo_crud_emits_account_scoped_sync_with_persisted_id(catalog):
     assert client.get(f"{base}/photos?media_type=visual", headers=other_headers).status_code == 404
     assert client.get("/api/v1/sync/pull?cursor=0", headers=other_headers).json()["changes"] == []
     assert client.delete(photo_url, headers=headers).status_code == 200
-    changes = client.get("/api/v1/sync/pull?cursor=0", headers=headers).json()["changes"]
+    changes = client.get(pull_url, headers=headers).json()["changes"]
     assert [item["action"] for item in changes] == ["create", "update", "delete"]
     assert changes[-1]["entity_id"] == photo["id"]
 
@@ -294,6 +299,7 @@ def test_record_crud_maintains_canonical_ids_and_sync_without_client_photo_posts
 
 def test_record_index_and_sync_roll_back_with_record_transaction(catalog, monkeypatch):
     client, headers, base = catalog
+    before = client.get("/api/v1/sync/pull?cursor=0", headers=headers).json()
 
     def fail_after_flush(db):
         db.flush()
@@ -307,7 +313,7 @@ def test_record_index_and_sync_roll_back_with_record_transaction(catalog, monkey
             })
     assert client.get(f"{base}/weights", headers=headers).json() == []
     assert _list(catalog) == []
-    assert client.get("/api/v1/sync/pull?cursor=0", headers=headers).json()["changes"] == []
+    assert client.get("/api/v1/sync/pull?cursor=0", headers=headers).json() == before
 
 
 def test_record_index_retains_real_file_when_manual_catalog_entry_is_deleted(catalog):
@@ -338,6 +344,7 @@ def test_record_index_retains_real_file_when_manual_catalog_entry_is_deleted(cat
 
 def test_legacy_missing_index_is_materialized_by_existing_photo_post_not_get(catalog):
     client, headers, base = catalog
+    before = client.get("/api/v1/sync/pull?cursor=0", headers=headers).json()
     dependency = app.dependency_overrides[get_db]()
     db = next(dependency)
     try:
@@ -350,10 +357,10 @@ def test_legacy_missing_index_is_materialized_by_existing_photo_post_not_get(cat
     finally:
         dependency.close()
     assert _list(catalog) == []
-    assert client.get("/api/v1/sync/pull?cursor=0", headers=headers).json()["changes"] == []
+    assert client.get("/api/v1/sync/pull?cursor=0", headers=headers).json() == before
     photo = _post_photo(catalog, source="record", record_type="weight", record_id="legacy-record")
     repeated = _post_photo(catalog, source="record", record_type="weight", record_id="legacy-record")
     assert repeated["id"] == photo["id"]
     assert [item["id"] for item in _list(catalog)] == [photo["id"]]
-    changes = client.get("/api/v1/sync/pull?cursor=0", headers=headers).json()["changes"]
+    changes = client.get(f"/api/v1/sync/pull?cursor={before['cursor']}", headers=headers).json()["changes"]
     assert [change["action"] for change in changes] == ["create"]

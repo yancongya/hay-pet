@@ -2,14 +2,16 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haypet_mobile/api/client.dart';
 import 'package:haypet_mobile/database/app_database.dart';
 import 'package:haypet_mobile/models/pet.dart';
+import 'package:haypet_mobile/models/sync_change.dart';
 import 'package:haypet_mobile/models/user_tag.dart';
+import 'package:haypet_mobile/providers/account_storage_providers.dart';
 import 'package:haypet_mobile/providers/database_providers.dart';
 import 'package:haypet_mobile/providers/session_providers.dart';
 import 'package:haypet_mobile/repositories/api_pet_repository.dart';
@@ -25,21 +27,21 @@ import 'package:haypet_mobile/repositories/syncing_user_tag_repository.dart';
 import 'package:haypet_mobile/repositories/user_tag_repository.dart';
 import 'package:haypet_mobile/repositories/user_tag_repository_provider_io.dart'
     as tag_io;
-import 'package:haypet_mobile/services/sync_change_store.dart';
+import 'package:haypet_mobile/services/account_storage_scope.dart';
+import 'package:haypet_mobile/services/drift_sync_change_store.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-// Exercise the real store's asynchronous persistence boundary.
-// ignore: depend_on_referenced_packages
-import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   for (final type in ['pet', 'user_tag']) {
     group(type, () {
       late _Harness h;
-      setUp(() {
+      setUp(() async {
         SharedPreferences.setMockInitialValues({});
         h = _Harness(type);
+        await h.store.listPending();
       });
       tearDown(() => h.close());
 
@@ -51,6 +53,7 @@ void main() {
         'delete'
       ];
       for (final operation in operations) {
+        final isRead = operation == 'list' || operation == 'get';
         for (final available in [true, false]) {
           test(
               '$operation rejects invalidation at availability=$available completion',
@@ -71,29 +74,40 @@ void main() {
           });
         }
 
-        for (final status in [401, 403, 409, 422, 500]) {
-          test('$operation propagates HTTP $status without local writes',
+        for (final status in [400, 401, 403, 409, 422, 500]) {
+          test('$operation HTTP $status respects its persistence phase',
               () async {
             final before = await h.seedFor(operation);
             h.reply =
                 (_) async => http.Response('{"detail":"rejected"}', status);
-            await expectLater(
-                h.operate(operation),
-                throwsA(isA<ApiException>()
-                    .having((error) => error.statusCode, 'status', status)));
-            await h.expectUnchanged(before);
+            if (!isRead && status >= 500) {
+              await h.operate(operation);
+              await h.expectSaved(operation);
+            } else {
+              await expectLater(
+                  h.operate(operation),
+                  throwsA(isA<ApiException>()
+                      .having((error) => error.statusCode, 'status', status)));
+              await h.expectUnchanged(before);
+            }
             expect(h.requests, 1);
-            expect(h.hooks.writes, 0);
+            if (isRead) expect(h.hooks.writes, 0);
           });
         }
 
-        test('$operation propagates malformed JSON without local writes',
+        test('$operation malformed JSON respects its persistence phase',
             () async {
           final before = await h.seedFor(operation);
           h.reply = (_) async => http.Response('not-json', 200);
-          await expectLater(h.operate(operation), throwsFormatException);
-          await h.expectUnchanged(before);
-          expect(h.hooks.writes, 0);
+          if (isRead) {
+            await expectLater(h.operate(operation), throwsFormatException);
+            await h.expectUnchanged(before);
+            expect(h.hooks.writes, 0);
+          } else {
+            await h.operate(operation);
+            await h.expectSaved(operation);
+            expect(h.hooks.writes, 1);
+          }
         });
 
         for (final failure in <Object?>[
@@ -116,15 +130,25 @@ void main() {
             final pending = h.operate(operation);
             final rejected = expectLater(pending, throwsStateError);
             await started.future;
+            final durableRows = await h.rows();
+            final durableQueue = await h.pendingJson();
+            if (!isRead) await h.expectSaved(operation);
             h.active = false;
             if (failure == null) {
-              response.complete(h.response(operation));
+              response.complete(
+                  isRead ? h.response(operation) : h.receipt(h.lastRequest!));
             } else {
               response.completeError(failure);
             }
             await rejected;
-            await h.expectUnchanged(before);
-            expect(h.hooks.writes, 0);
+            if (isRead) {
+              await h.expectUnchanged(before);
+              expect(h.hooks.writes, 0);
+            } else {
+              expect(await h.rows(), durableRows);
+              expect(await h.pendingJson(), durableQueue);
+              expect(h.hooks.writes, 1);
+            }
           });
         }
 
@@ -211,7 +235,7 @@ void main() {
             h.hooks.writeError = error;
             await expectLater(h.operate(operation), throwsA(same(error)));
             await h.expectUnchanged(before);
-            expect(h.requests, 1);
+            expect(h.requests, isRead ? 1 : 0);
             expect(h.hooks.writes, 1);
           });
         }
@@ -219,14 +243,13 @@ void main() {
         test('$operation transaction commit failure is not offline fallback',
             () async {
           final before = await h.seedFor(operation);
-          h.reply = (_) async {
+          h.hooks.onWrite = () async {
             h.interceptor.failCommit = true;
-            return h.response(operation);
           };
           await expectLater(h.operate(operation), throwsStateError);
           h.interceptor.failCommit = false;
           await h.expectUnchanged(before);
-          expect(h.requests, 1);
+          expect(h.requests, isRead ? 1 : 0);
         });
       }
 
@@ -239,22 +262,16 @@ void main() {
           await h.expectUnchanged(before);
         });
 
-        for (final key in ['sync.pending_changes.v1', 'sync.pending_count']) {
-          test(
-              'session change during $operation $key write rolls back row and queue',
+        for (final phase in ['before enqueue', 'after enqueue']) {
+          test('session change $phase for $operation rolls back row and queue',
               () async {
             final before = await h.seedFor(operation);
-            final backend = _ControlledPreferences();
-            SharedPreferencesStorePlatform.instance = backend;
             final started = Completer<void>();
             final release = Completer<void>();
-            var blocked = false;
-            backend.onWrite = (writtenKey) async {
-              if (!blocked && writtenKey == 'flutter.$key') {
-                blocked = true;
-                started.complete();
-                await release.future;
-              }
+            h.store.holdAfterEnqueue = phase == 'after enqueue';
+            h.store.onEnqueue = () async {
+              started.complete();
+              await release.future;
             };
             h.reply = (_) async => throw http.ClientException('offline');
             final pending = h.operate(operation);
@@ -264,7 +281,7 @@ void main() {
             release.complete();
             await rejected;
             await h.expectUnchanged(before);
-            expect(await backend.getAll(), isEmpty);
+            expect(h.requests, 0);
           });
         }
       }
@@ -293,19 +310,62 @@ void main() {
         expect(h.requests, 0);
       });
 
+      test('visitor factory keeps CRUD local without constructing a queue',
+          () async {
+        final container = ProviderContainer(overrides: [
+          databaseProvider.overrideWithValue(h.db),
+          accountApiClientProvider
+              .overrideWithValue(ApiClient(httpClient: h.transport)),
+          syncChangeStoreProvider.overrideWith((ref) {
+            throw StateError('Visitor must not construct a sync queue');
+          }),
+        ]);
+        addTearDown(container.dispose);
+        await container.read(sessionProvider.notifier).logout();
+        if (type == 'pet') {
+          final repository = container
+              .read(Provider<PetRepository>(pet_io.createPetRepository));
+          expect(repository, isA<DriftPetRepository>());
+          final created = await repository.createPet(_petDraft);
+          expect((await repository.updatePet(created.id, _petDraft)).id,
+              created.id);
+          await repository.deletePet(created.id);
+          expect(await repository.listPets(), isEmpty);
+        } else {
+          final repository = container.read(
+              Provider<UserTagRepository>(tag_io.createUserTagRepository));
+          expect(repository, isA<DriftUserTagRepository>());
+          final created = await repository.createTag(_tagDraft);
+          expect((await repository.updateTag(created.id, _tagDraft)).id,
+              created.id);
+          await repository.deleteTag(created.id);
+          expect(await repository.listTags(), isEmpty);
+        }
+        expect(h.requests, 0);
+        expect(await h.db.select(h.db.syncOutboxRows).get(), isEmpty);
+      });
+
       for (final action in ['switch', 'logout', 'dispose']) {
         for (final offline in [false, true]) {
           test(
               'native provider binds account client and rejects $action offline=$offline',
               () async {
             final before = await h.seedFor('update');
+            final otherDatabase = AppDatabase.memory();
+            addTearDown(otherDatabase.close);
             final container = ProviderContainer(overrides: [
-              databaseProvider.overrideWithValue(h.db),
+              apiBaseUrlProvider.overrideWithValue(h.scope.backendUrl),
+              databaseProvider.overrideWith((ref) =>
+                  ref.watch(accountStorageScopeProvider).userId == 'account-a'
+                      ? h.db
+                      : otherDatabase),
               accountApiClientProvider.overrideWith((ref) {
                 final token =
                     ref.watch(sessionProvider.select((state) => state.token));
                 return ApiClient(
-                    httpClient: h.transport, tokenProvider: () async => token);
+                    baseUrl: h.scope.backendUrl,
+                    httpClient: h.transport,
+                    tokenProvider: () async => token);
               }),
             ]);
             var disposed = false;
@@ -341,11 +401,15 @@ void main() {
             final pending = mutate();
             final rejected = expectLater(pending, throwsStateError);
             await started.future;
+            await h.expectSaved('update');
+            final durableRows = await h.rows();
+            final durableQueue = await h.pendingJson();
+            expect(durableRows, isNot(before));
             switch (action) {
               case 'switch':
                 await container
                     .read(sessionProvider.notifier)
-                    .setToken('account-b');
+                    .setToken('account-b', verifiedUserId: 'account-b');
               case 'logout':
                 await container.read(sessionProvider.notifier).logout();
               case 'dispose':
@@ -355,11 +419,19 @@ void main() {
             if (offline) {
               response.completeError(http.ClientException('closed'));
             } else {
-              response.complete(h.response('update'));
+              response.complete(h.receipt(h.lastRequest!));
             }
             await rejected;
             await expectLater(mutate(), throwsStateError);
-            await h.expectUnchanged(before);
+            expect(await h.rows(), durableRows);
+            expect(await h.pendingJson(), durableQueue);
+            expect(await otherDatabase.select(otherDatabase.petRows).get(),
+                isEmpty);
+            expect(await otherDatabase.select(otherDatabase.userTagRows).get(),
+                isEmpty);
+            expect(
+                await otherDatabase.select(otherDatabase.syncOutboxRows).get(),
+                isEmpty);
             expect(h.requests, 1);
           });
         }
@@ -374,12 +446,20 @@ const _tagDraft = UserTagDraft(scope: UserTagScope.event, name: 'New');
 class _Harness {
   _Harness(this.type) {
     db = AppDatabase(NativeDatabase.memory().interceptWith(interceptor));
+    store = _Queue(db, scope: scope);
     transport = MockClient((request) {
       requests++;
+      lastRequest = request;
+      if (request.method != 'GET') {
+        expect(request.method, 'POST');
+        expect(request.url.path, '/api/v1/sync/push');
+      }
       return reply(request);
     });
     final api = ApiClient(
-        httpClient: transport, tokenProvider: () async => 'account-a');
+        baseUrl: scope.backendUrl,
+        httpClient: transport,
+        tokenProvider: () async => 'account-a');
     pet = SyncingPetRepository(
       local: _PetCache(db, hooks),
       database: db,
@@ -395,16 +475,19 @@ class _Harness {
       isCurrentSession: () => active,
       changeStore: store,
     );
-    reply = (request) async => response(request.method == 'GET' &&
-            (request.url.path.endsWith('/pets') ||
-                request.url.path.endsWith('/tags'))
-        ? 'list'
-        : 'update');
+    reply = (request) async => request.method == 'GET'
+        ? response(request.url.path.endsWith('/pets') ||
+                request.url.path.endsWith('/tags')
+            ? 'list'
+            : 'get')
+        : receipt(request);
   }
 
   final String type;
   final id = 'existing';
-  final store = const SyncChangeStore();
+  final scope = AccountStorageScope.account(
+      backendUrl: 'https://session.test/api/v1', userId: 'account-a');
+  late final _Queue store;
   final hooks = _CacheHooks();
   final interceptor = _CommitInterceptor();
   late final AppDatabase db;
@@ -415,6 +498,7 @@ class _Harness {
   Future<bool> Function() sessionCheck = () async => true;
   bool active = true;
   int requests = 0;
+  http.Request? lastRequest;
 
   Map<String, dynamic> data({String name = 'Remote'}) => {
         'id': id,
@@ -429,6 +513,24 @@ class _Harness {
 
   http.Response response(String operation) =>
       http.Response(jsonEncode(operation == 'list' ? [data()] : data()), 200);
+
+  http.Response receipt(http.Request request) {
+    final changes = (jsonDecode(request.body)
+        as Map<String, dynamic>)['changes'] as List<dynamic>;
+    return http.Response(
+        jsonEncode({
+          'results': [
+            for (final change in changes)
+              {
+                'entity_type': change['entity_type'],
+                'entity_id': change['entity_id'],
+                'status': 'accepted',
+                'effective_updated_at': change['updated_at'],
+              },
+          ],
+        }),
+        200);
+  }
 
   Future<List<Map<String, dynamic>>> seedFor(String operation) async {
     if (operation != 'create') {
@@ -452,6 +554,29 @@ class _Harness {
   Future<void> expectUnchanged(List<Map<String, dynamic>> before) async {
     expect(await rows(), before);
     expect(await store.listPending(), isEmpty);
+  }
+
+  Future<List<Map<String, dynamic>>> pendingJson() async =>
+      (await store.listPending()).map((change) => change.toJson()).toList();
+
+  Future<void> expectSaved(String operation) async {
+    final pending = (await store.listPending()).single;
+    final saved = await rows();
+    expect(pending.entityType, type);
+    expect(pending.action, operation);
+    if (operation == 'delete') {
+      expect(pending.entityId, id);
+      if (type == 'pet') {
+        expect(saved, isEmpty);
+      } else {
+        expect(saved.single['deletedAt'], isNotNull);
+        expect(saved.single['enabled'], isFalse);
+      }
+    } else {
+      expect(saved.single['name'], 'New');
+      expect(pending.entityId, saved.single['id']);
+      expect(pending.data!['name'], 'New');
+    }
   }
 
   Future<void> operate(String operation) async {
@@ -543,14 +668,16 @@ class _CommitInterceptor extends QueryInterceptor {
   }
 }
 
-class _ControlledPreferences extends InMemorySharedPreferencesStore {
-  _ControlledPreferences() : super.withData({});
-  Future<void> Function(String)? onWrite;
+class _Queue extends DriftSyncChangeStore {
+  _Queue(super.database, {required super.scope});
+  Future<void> Function()? onEnqueue;
+  bool holdAfterEnqueue = false;
 
   @override
-  Future<bool> setValue(String valueType, String key, Object value) async {
-    await super.setValue(valueType, key, value);
-    await onWrite?.call(key);
-    return true;
+  Future<void> enqueue(PendingSyncChange change,
+      {bool Function()? isCurrentSession}) async {
+    if (!holdAfterEnqueue) await onEnqueue?.call();
+    await super.enqueue(change, isCurrentSession: isCurrentSession);
+    if (holdAfterEnqueue) await onEnqueue?.call();
   }
 }

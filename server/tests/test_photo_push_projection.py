@@ -130,6 +130,16 @@ def _pull(api, cursor=0):
     return response.json()["changes"]
 
 
+def _initial_cursor(api):
+    # Own the fixture's legitimate pet create before asserting photo deltas.
+    changes = _pull(api)
+    assert [(row["entity_type"], row["entity_id"], row["action"]) for row in changes] == [
+        ("pet", api[3], "create"),
+    ]
+    assert changes[0]["data"]["user_id"] == api[2]
+    return changes[0]["change_id"]
+
+
 def _read(api, entity_id=None):
     url = f"/api/v1/pets/{api[3]}/photos" + (f"/{entity_id}" if entity_id else "")
     return api[0].get(url, headers=api[1])
@@ -146,6 +156,7 @@ def _assert_rejected(api, change, reason):
 @pytest.mark.parametrize("kind", ["image", "audio"])
 def test_stable_id_full_snapshot_and_edits_are_rest_readable(api, monkeypatch, action, kind):
     control = _account(api[0])
+    control_cursor = _initial_cursor(control)
     media = _upload(api, kind)
     change = _change(api, media, action=action)
     observed = []
@@ -168,11 +179,13 @@ def test_stable_id_full_snapshot_and_edits_are_rest_readable(api, monkeypatch, a
     assert _read(api).json() == [created]
     assert _read(control).json() == []
     assert _read((api[0], control[1], control[2], api[3])).status_code == 404
-    assert _pull(control) == []
+    assert _pull(control, control_cursor) == []
     assert _pull(api)[-1]["data"] == {**created, "updated_at": change["updated_at"]}
     assert _pull(api)[-1]["device_id"] == "photo-device"
     with _database() as db:
-        row = db.query(SyncChange).filter_by(entity_id=change["entity_id"]).one()
+        row = db.query(SyncChange).filter_by(
+            user_id=api[2], entity_type="photo", entity_id=change["entity_id"],
+        ).one()
         assert row.request_fingerprint == record_request_fingerprint(api[2], change)
 
     edit = _edit(change, {"name": "Edited", "tags": [], "metadata": None, "is_favorite": False})
@@ -187,6 +200,7 @@ def test_stable_id_full_snapshot_and_edits_are_rest_readable(api, monkeypatch, a
 
 
 def test_invalid_items_do_not_poison_same_batch(api):
+    initial_cursor = _initial_cursor(api)
     media = _upload(api)
     invalid = []
     for payload in ({"name": "No URL"}, {"url": media["url"]}, {**media, "name": None},
@@ -199,11 +213,16 @@ def test_invalid_items_do_not_poison_same_batch(api):
     assert [row["status"] for row in results] == ["accepted"] + ["rejected"] * len(invalid) + ["accepted"]
     assert {row["reason"] for row in results if row["status"] == "rejected"} == {"invalid_photo_payload"}
     assert {row["id"] for row in _read(api).json()} == {first["entity_id"], last["entity_id"]}
-    assert len(_pull(api)) == 2
+    changes = _pull(api, initial_cursor)
+    assert len(changes) == 2
+    assert [(row["entity_type"], row["entity_id"]) for row in changes] == [
+        ("photo", first["entity_id"]), ("photo", last["entity_id"]),
+    ]
 
 
 def test_global_photo_and_history_ownership_checked_before_lww_and_receipts(api):
     control = _account(api[0])
+    control_cursor = _initial_cursor(control)
     media = _upload(api)
     change = _change(api, media)
     assert _push(api, change)[0]["status"] == "accepted"
@@ -225,7 +244,7 @@ def test_global_photo_and_history_ownership_checked_before_lww_and_receipts(api)
     for action in ("create", "update", "delete"):
         attack = _change(control, media, entity_id=change["entity_id"], action=action)
         _assert_rejected(control, attack, "photo_not_found")
-    assert _pull(control) == []
+    assert _pull(control, control_cursor) == []
 
 
 def test_missing_row_receipt_rechecks_historical_pet_owner(api):
@@ -361,6 +380,7 @@ def test_exact_retry_after_rest_delete_with_clock_behind_push_version(api):
 def test_future_push_rest_edit_delete_remain_pullable_and_preserve_receipts(api, monkeypatch, kind):
     media = _upload(api, kind)
     control = _account(api[0])
+    control_cursor = _initial_cursor(control)
     clock = [utc_now()]
     monkeypatch.setattr(photo_sync, "utc_now", lambda: clock[0])
     monkeypatch.setattr(push_api, "utc_now", lambda: clock[0])
@@ -369,7 +389,12 @@ def test_future_push_rest_edit_delete_remain_pullable_and_preserve_receipts(api,
     initial = _pull(api)[-1]
     initial_version = datetime.fromisoformat(initial["updated_at"])
     assert initial_version == clock[0] + timedelta(seconds=5)
-    receipt = _snapshot()["sync_changes"][0]
+    receipts = [row for row in _snapshot()["sync_changes"]
+                if row["user_id"] == api[2] and row["entity_type"] == "photo"
+                and row["entity_id"] == change["entity_id"]
+                and row["request_fingerprint"] == record_request_fingerprint(api[2], change)]
+    assert len(receipts) == 1
+    receipt = receipts[0]
     url = f"/api/v1/pets/{api[3]}/photos/{change['entity_id']}"
     observed = []
 
@@ -426,7 +451,7 @@ def test_future_push_rest_edit_delete_remain_pullable_and_preserve_receipts(api,
     assert next(log for log in logs if log["id"] == receipt["id"]) == receipt
     assert all(log["request_fingerprint"] is None for log in logs if log["device_id"] is None)
     assert observed == ["update", "update", "delete"]
-    assert _pull(control) == []
+    assert _pull(control, control_cursor) == []
 
 
 @pytest.mark.parametrize("action", ["update", "delete"])
@@ -537,7 +562,9 @@ def test_log_only_legacy_write_is_rejected_as_missing_projection(api, legacy_act
     _assert_rejected(api, _edit(change, change["data"]), "photo_projection_missing")
     _assert_rejected(api, _edit(change, None, action="delete"), "photo_projection_missing")
     with _database() as db:
-        assert db.query(SyncChange).one().request_fingerprint is None
+        assert db.query(SyncChange).filter_by(
+            user_id=api[2], entity_type="photo", entity_id=change["entity_id"],
+        ).one().request_fingerprint is None
 
 
 @pytest.mark.parametrize("keep_log", [True, False])
@@ -549,7 +576,9 @@ def test_legacy_equal_version_is_conflict_and_does_not_guess_receipt(api, keep_l
         photo = db.get(Photo, response.json()["id"])
         stamp = photo.updated_at
         if not keep_log:
-            db.query(SyncChange).delete()
+            db.query(SyncChange).filter_by(
+                user_id=api[2], entity_type="photo", entity_id=photo.id,
+            ).delete()
             db.commit()
     change = _change(api, response.json(), entity_id=response.json()["id"], timestamp=stamp)
     _assert_rejected(api, change, "version_conflict")
@@ -704,6 +733,7 @@ def test_business_row_log_and_notifications_rollback_together(api, monkeypatch, 
 
 
 def test_rejected_item_savepoint_rolls_back_already_flushed_row_and_log(api, monkeypatch):
+    initial_cursor = _initial_cursor(api)
     media = _upload(api)
     first, rejected, last = [_change(api, media) for _ in range(3)]
     broadcast = AsyncMock()
@@ -720,7 +750,11 @@ def test_rejected_item_savepoint_rolls_back_already_flushed_row_and_log(api, mon
     results = _push(api, first, rejected, last)
     assert [row["status"] for row in results] == ["accepted", "rejected", "accepted"]
     assert {row["id"] for row in _read(api).json()} == {first["entity_id"], last["entity_id"]}
-    assert {row["entity_id"] for row in _pull(api)} == {first["entity_id"], last["entity_id"]}
+    changes = _pull(api, initial_cursor)
+    assert len(changes) == 2
+    assert {(row["entity_type"], row["entity_id"]) for row in changes} == {
+        ("photo", first["entity_id"]), ("photo", last["entity_id"]),
+    }
     assert broadcast.await_count == 2
 
 

@@ -54,9 +54,9 @@ def test_unified_logs_merge_system_and_sync_with_account_isolation():
     assert response.status_code == 200
     body = response.json()
     assert body["counts"]["system"] == 1
-    assert body["counts"]["sync"] == 2
+    assert body["counts"]["sync"] == 3
     assert {item["title"] for item in body["items"] if item["category"] == "sync"} == {
-        "event create", "settings update",
+        "pet create", "event create", "settings update",
     }
     assert {item["category"] for item in body["items"]} == {"system", "sync"}
 

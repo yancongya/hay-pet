@@ -34,7 +34,8 @@ git diff --check
 The authenticated mode serially runs
 `flutter/test/record_sync_real_account_smoke_test.dart` and
 `flutter/test/photo_sync_real_account_smoke_test.dart`, followed by
-`flutter/test/settings_sync_real_account_smoke_test.dart`, against its owned backend.
+`flutter/test/settings_sync_real_account_smoke_test.dart` and
+`flutter/test/catalog_sync_real_account_smoke_test.dart`, against its owned backend.
 The record/photo cases verify the actual Dart outbox, business-table projection, REST readback and
 two independent file-backed Drift clients for each authenticated account.
 Photo coverage uploads real JPEG/WebM/WAV bytes, reopens files, checks account
@@ -51,8 +52,15 @@ settings/outbox commit, file reopen, same-user two-client push/pull, pending
 and stale-response protection, fast-clock correction and control-account
 isolation. Native settings require the server's `effective_updated_at` receipt;
 older servers leave the queue pending for upgrade. It does not claim Vue's currently
-local-only settings UI participates in account sync. All three native tests use
+local-only settings UI participates in account sync. All four native tests use
 `HAYPET_NATIVE_RECORD_API_BASE` and the runner's evidence directory.
+
+The catalog case records `native-catalog-sync.json`: pet/user-tag stable-ID
+create, update and delete with committed-server response loss, file reopen,
+exact retry after remote edit/delete, offline create/edit coalescing and a
+second authenticated file client's pull. Offline create/delete emits a tombstone
+that an empty second client must consume. It also verifies control-account
+isolation. This does not prove native forms, every profile field or device UI.
 
 The browser journey then uses actual Flutter Web album/audio file pickers,
 checks Vue image decoding and audio catalog updates without reloading, plays
@@ -61,6 +69,9 @@ reloading. `form-journey.json` records IDs and readbacks;
 `journey-summary.json` is the complete successful-run summary. Partial artifacts
 from a failed run do not prove full acceptance. Screenshot sweeps are first-
 viewport checks, not full-page visual or Android/iOS media acceptance.
+The profile journey also changes/restores the pet name through an independent
+login's API request and observes the Web heading update without document reload.
+That catalog case proves realtime consumption, not a pet-name form edit.
 
 The canonical runner includes v2-v9 timestamp migration/crash tests,
 account-scoped database/queue/settings tests,

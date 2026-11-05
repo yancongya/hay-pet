@@ -15,6 +15,7 @@ import '../../theme/theme.dart';
 import '../../theme/tokens.dart';
 import '../../utils/media_resolver.dart';
 import '../../utils/pet_utils.dart';
+import '../../utils/user_facing_error.dart';
 import '../../widgets/common/pet_avatar.dart';
 
 class PetProfileScreen extends ConsumerWidget {
@@ -551,18 +552,30 @@ Future<void> _pickPetMedia(
   Pet pet,
   _PetMediaTarget target,
 ) async {
-  final picker = ImagePicker();
-  final file = await picker.pickImage(
-    source: ImageSource.gallery,
-    imageQuality: target == _PetMediaTarget.cover ? 88 : 86,
-    maxWidth: target == _PetMediaTarget.cover ? 1600 : 800,
-  );
-  if (file == null) return;
-  final bytes = await file.readAsBytes();
-  final mime = file.mimeType ?? 'image/jpeg';
-  final dataUrl = 'data:$mime;base64,${base64Encode(bytes)}';
-  if (!context.mounted) return;
-  await _savePetMedia(context, ref, pet, target, dataUrl);
+  final notifier = ref.read(petStateProvider.notifier);
+  bool isCurrent() =>
+      context.mounted &&
+      identical(ref.read(petStateProvider.notifier), notifier) &&
+      ref.read(petStateProvider).activePet?.id == pet.id;
+  try {
+    final picker = ImagePicker();
+    final file = await picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: target == _PetMediaTarget.cover ? 88 : 86,
+      maxWidth: target == _PetMediaTarget.cover ? 1600 : 800,
+    );
+    if (file == null) return;
+    final bytes = await file.readAsBytes();
+    final mime = file.mimeType ?? 'image/jpeg';
+    final dataUrl = 'data:$mime;base64,${base64Encode(bytes)}';
+    if (!context.mounted || !isCurrent()) return;
+    await _savePetMedia(context, ref, pet, target, dataUrl);
+  } catch (error) {
+    if (!context.mounted || !isCurrent()) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(userFacingError(error, fallback: '图片保存失败，请重试'))),
+    );
+  }
 }
 
 void _showPetMediaUrlDialog(
@@ -613,29 +626,32 @@ Future<void> _savePetMedia(
   String value,
 ) async {
   final oldValue = _targetMediaValue(pet, target);
-  await ref.read(petStateProvider.notifier).updatePet(
-        pet.id,
-        PetDraft(
-          name: pet.name,
-          type: pet.type,
-          species: pet.species,
-          color: pet.color,
-          gender: pet.gender,
-          birthDate: pet.birthDate,
-          contractDate: pet.contractDate,
-          bandNumber: pet.bandNumber,
-          birthplace: pet.birthplace,
-          breeder: pet.breeder,
-          avatarUrl: target == _PetMediaTarget.avatar ? value : pet.avatarUrl,
-          coverUrl: target == _PetMediaTarget.cover ? value : pet.coverUrl,
-          notes: pet.notes,
-          personalityTags: pet.personalityTags,
-          habitTags: pet.habitTags,
-          neutered: pet.neutered,
-          allergies: pet.allergies,
-          medicalHistory: pet.medicalHistory,
-        ),
-      );
+  final saved = await _savePetUpdate(
+    context,
+    ref,
+    pet,
+    PetDraft(
+      name: pet.name,
+      type: pet.type,
+      species: pet.species,
+      color: pet.color,
+      gender: pet.gender,
+      birthDate: pet.birthDate,
+      contractDate: pet.contractDate,
+      bandNumber: pet.bandNumber,
+      birthplace: pet.birthplace,
+      breeder: pet.breeder,
+      avatarUrl: target == _PetMediaTarget.avatar ? value : pet.avatarUrl,
+      coverUrl: target == _PetMediaTarget.cover ? value : pet.coverUrl,
+      notes: pet.notes,
+      personalityTags: pet.personalityTags,
+      habitTags: pet.habitTags,
+      neutered: pet.neutered,
+      allergies: pet.allergies,
+      medicalHistory: pet.medicalHistory,
+    ),
+  );
+  if (!saved) return;
   await _logProfileChange(
     ref,
     field: target.field,
@@ -760,8 +776,10 @@ class _BasicInfoSection extends ConsumerStatefulWidget {
 class _BasicInfoSectionState extends ConsumerState<_BasicInfoSection> {
   String? _editingField;
   dynamic _editValue;
+  bool _saving = false;
 
   void _startEdit(String field, dynamic currentValue) {
+    if (_saving) return;
     setState(() {
       _editingField = field;
       _editValue = currentValue ?? '';
@@ -769,6 +787,7 @@ class _BasicInfoSectionState extends ConsumerState<_BasicInfoSection> {
   }
 
   void _cancelEdit() {
+    if (_saving) return;
     setState(() {
       _editingField = null;
       _editValue = null;
@@ -776,64 +795,74 @@ class _BasicInfoSectionState extends ConsumerState<_BasicInfoSection> {
   }
 
   Future<void> _saveField(String field) async {
-    final pet = widget.pet;
-    final val = _editValue;
-    final oldVal = _profileFieldValue(pet, field);
-    final config = ref.read(petConfigProvider).config;
-    final nextType = field == 'type' ? val?.toString() ?? pet.type : pet.type;
-    final nextSpecies = field == 'type'
-        ? null
-        : field == 'species'
-            ? val?.toString()
-            : pet.species;
-    final nextBreed = config.breedById(nextSpecies);
-    final candidateColor = field == 'type' || field == 'species'
-        ? null
-        : field == 'color'
-            ? val?.toString()
-            : pet.color;
-    final nextColor = config
-            .colorsForBreed(nextBreed)
-            .any((item) => item.id == candidateColor)
-        ? candidateColor
-        : null;
-    await ref.read(petStateProvider.notifier).updatePet(
-          pet.id,
-          PetDraft(
-            name: field == 'name' ? val : pet.name,
-            type: nextType,
-            species: nextSpecies,
-            color: nextColor,
-            gender: field == 'gender' ? val : pet.gender,
-            birthDate: field == 'birthDate' ? val : pet.birthDate,
-            contractDate: field == 'contractDate' ? val : pet.contractDate,
-            bandNumber: field == 'bandNumber' ? val : pet.bandNumber,
-            birthplace: field == 'birthplace' ? val : pet.birthplace,
-            breeder: field == 'breeder' ? val : pet.breeder,
-            avatarUrl: pet.avatarUrl,
-            coverUrl: pet.coverUrl,
-            notes: field == 'notes' ? val : pet.notes,
-            personalityTags: pet.personalityTags,
-            habitTags: pet.habitTags,
-            neutered: pet.neutered,
-            allergies: pet.allergies,
-            medicalHistory: pet.medicalHistory,
-          ),
-        );
-    await _logProfileChange(
-      ref,
-      field: field,
-      oldValue: oldVal,
-      newValue: val,
-    );
-    setState(() {
-      _editingField = null;
-      _editValue = null;
-    });
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('已保存'), duration: Duration(seconds: 1)),
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      final pet = widget.pet;
+      final val = _editValue;
+      final oldVal = _profileFieldValue(pet, field);
+      final config = ref.read(petConfigProvider).config;
+      final nextType = field == 'type' ? val?.toString() ?? pet.type : pet.type;
+      final nextSpecies = field == 'type'
+          ? null
+          : field == 'species'
+              ? val?.toString()
+              : pet.species;
+      final nextBreed = config.breedById(nextSpecies);
+      final candidateColor = field == 'type' || field == 'species'
+          ? null
+          : field == 'color'
+              ? val?.toString()
+              : pet.color;
+      final nextColor = config
+              .colorsForBreed(nextBreed)
+              .any((item) => item.id == candidateColor)
+          ? candidateColor
+          : null;
+      final saved = await _savePetUpdate(
+        context,
+        ref,
+        pet,
+        PetDraft(
+          name: field == 'name' ? val : pet.name,
+          type: nextType,
+          species: nextSpecies,
+          color: nextColor,
+          gender: field == 'gender' ? val : pet.gender,
+          birthDate: field == 'birthDate' ? val : pet.birthDate,
+          contractDate: field == 'contractDate' ? val : pet.contractDate,
+          bandNumber: field == 'bandNumber' ? val : pet.bandNumber,
+          birthplace: field == 'birthplace' ? val : pet.birthplace,
+          breeder: field == 'breeder' ? val : pet.breeder,
+          avatarUrl: pet.avatarUrl,
+          coverUrl: pet.coverUrl,
+          notes: field == 'notes' ? val : pet.notes,
+          personalityTags: pet.personalityTags,
+          habitTags: pet.habitTags,
+          neutered: pet.neutered,
+          allergies: pet.allergies,
+          medicalHistory: pet.medicalHistory,
+        ),
       );
+      if (!saved) return;
+      await _logProfileChange(
+        ref,
+        field: field,
+        oldValue: oldVal,
+        newValue: val,
+      );
+      if (!mounted || widget.pet.id != pet.id) return;
+      setState(() {
+        _editingField = null;
+        _editValue = null;
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('已保存'), duration: Duration(seconds: 1)),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 
@@ -897,6 +926,7 @@ class _BasicInfoSectionState extends ConsumerState<_BasicInfoSection> {
                     ? l10n.profileNotFilled
                     : field.displayValue,
                 isEditing: _editingField == field.key,
+                busy: _saving,
                 editValue: _editValue,
                 kind: field.kind,
                 options: field.options,
@@ -937,6 +967,7 @@ class _InlineEditRow extends StatelessWidget {
     required this.onStartEdit,
     required this.onSave,
     required this.onCancel,
+    this.busy = false,
     this.editValue,
     this.options,
     this.config,
@@ -947,6 +978,7 @@ class _InlineEditRow extends StatelessWidget {
   final String label;
   final String value;
   final bool isEditing;
+  final bool busy;
   final _FieldKind kind;
   final dynamic editValue;
   final List<String>? options;
@@ -976,7 +1008,7 @@ class _InlineEditRow extends StatelessWidget {
   Widget _buildDisplay(BuildContext context) {
     return InkWell(
       key: ValueKey('profile-edit-$fieldKey'),
-      onTap: onStartEdit,
+      onTap: busy ? null : onStartEdit,
       borderRadius: BorderRadius.circular(8),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
@@ -1005,6 +1037,7 @@ class _InlineEditRow extends StatelessWidget {
       children: [
         if (kind == _FieldKind.text || kind == _FieldKind.textarea)
           TextField(
+            enabled: !busy,
             controller:
                 TextEditingController(text: editValue?.toString() ?? ''),
             onChanged: onChanged,
@@ -1029,7 +1062,7 @@ class _InlineEditRow extends StatelessWidget {
                 .map((o) => DropdownMenuItem(
                     value: o, child: Text(_optionLabel(o, config))))
                 .toList(),
-            onChanged: onChanged,
+            onChanged: busy ? null : onChanged,
           )
         else if (kind == _FieldKind.radio && options != null)
           Wrap(
@@ -1038,13 +1071,14 @@ class _InlineEditRow extends StatelessWidget {
                 .map((o) => ChoiceChip(
                       label: Text(_genderLabel(o)),
                       selected: editValue == o,
-                      onSelected: (_) => onChanged?.call(o),
+                      onSelected: busy ? null : (_) => onChanged?.call(o),
                     ))
                 .toList(),
           )
         else if (kind == _FieldKind.date)
           TextField(
             key: ValueKey('profile-date-$fieldKey'),
+            enabled: !busy,
             controller:
                 TextEditingController(text: editValue?.toString() ?? ''),
             readOnly: true,
@@ -1077,7 +1111,7 @@ class _InlineEditRow extends StatelessWidget {
         Row(
           children: [
             IconButton(
-              onPressed: onSave,
+              onPressed: busy ? null : onSave,
               icon: const Icon(Icons.check, size: 18),
               style: IconButton.styleFrom(
                   backgroundColor:
@@ -1086,7 +1120,7 @@ class _InlineEditRow extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             IconButton(
-              onPressed: onCancel,
+              onPressed: busy ? null : onCancel,
               icon: const Icon(Icons.close, size: 18),
               visualDensity: VisualDensity.compact,
             ),
@@ -1110,6 +1144,7 @@ class _TagsSection extends ConsumerStatefulWidget {
 class _TagsSectionState extends ConsumerState<_TagsSection> {
   late List<String> _tags;
   bool _showInput = false;
+  bool _saving = false;
   final _inputController = TextEditingController();
 
   static const _colors = [
@@ -1144,45 +1179,56 @@ class _TagsSectionState extends ConsumerState<_TagsSection> {
 
   Future<void> _addTag() async {
     final tag = _inputController.text.trim();
-    if (tag.isEmpty || _tags.contains(tag)) return;
+    if (_saving || tag.isEmpty || _tags.contains(tag)) return;
+    if (!await _saveTags([..._tags, tag]) || !mounted) return;
     setState(() {
-      _tags.add(tag);
       _inputController.clear();
       _showInput = false;
     });
-    await _saveTags();
   }
 
   Future<void> _removeTag(int index) async {
-    setState(() => _tags.removeAt(index));
-    await _saveTags();
+    if (_saving) return;
+    final tags = [..._tags]..removeAt(index);
+    await _saveTags(tags);
   }
 
-  Future<void> _saveTags() async {
+  Future<bool> _saveTags(List<String> tags) async {
+    if (_saving) return false;
     final pet = widget.pet;
-    await ref.read(petStateProvider.notifier).updatePet(
-          pet.id,
-          PetDraft(
-            name: pet.name,
-            type: pet.type,
-            species: pet.species,
-            color: pet.color,
-            gender: pet.gender,
-            birthDate: pet.birthDate,
-            contractDate: pet.contractDate,
-            bandNumber: pet.bandNumber,
-            birthplace: pet.birthplace,
-            breeder: pet.breeder,
-            avatarUrl: pet.avatarUrl,
-            coverUrl: pet.coverUrl,
-            notes: pet.notes,
-            personalityTags: _tags,
-            habitTags: const [],
-            neutered: pet.neutered,
-            allergies: pet.allergies,
-            medicalHistory: pet.medicalHistory,
-          ),
-        );
+    setState(() => _saving = true);
+    try {
+      final saved = await _savePetUpdate(
+        context,
+        ref,
+        pet,
+        PetDraft(
+          name: pet.name,
+          type: pet.type,
+          species: pet.species,
+          color: pet.color,
+          gender: pet.gender,
+          birthDate: pet.birthDate,
+          contractDate: pet.contractDate,
+          bandNumber: pet.bandNumber,
+          birthplace: pet.birthplace,
+          breeder: pet.breeder,
+          avatarUrl: pet.avatarUrl,
+          coverUrl: pet.coverUrl,
+          notes: pet.notes,
+          personalityTags: tags,
+          habitTags: const [],
+          neutered: pet.neutered,
+          allergies: pet.allergies,
+          medicalHistory: pet.medicalHistory,
+        ),
+      );
+      if (!saved || !mounted || widget.pet.id != pet.id) return false;
+      setState(() => _tags = tags);
+      return true;
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   @override
@@ -1217,7 +1263,7 @@ class _TagsSectionState extends ConsumerState<_TagsSection> {
                         fontWeight: FontWeight.w600,
                         fontSize: 12),
                     deleteIcon: const Icon(Icons.close, size: 14),
-                    onDeleted: () => _removeTag(i),
+                    onDeleted: _saving ? null : () => _removeTag(i),
                     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     visualDensity: VisualDensity.compact,
                   ),
@@ -1226,6 +1272,7 @@ class _TagsSectionState extends ConsumerState<_TagsSection> {
                     width: 100,
                     child: TextField(
                       controller: _inputController,
+                      enabled: !_saving,
                       autofocus: true,
                       onSubmitted: (_) => _addTag(),
                       decoration: InputDecoration(
@@ -1256,7 +1303,9 @@ class _TagsSectionState extends ConsumerState<_TagsSection> {
                     ),
                     backgroundColor:
                         Theme.of(context).colorScheme.primaryContainer,
-                    onPressed: () => setState(() => _showInput = true),
+                    onPressed: _saving
+                        ? null
+                        : () => setState(() => _showInput = true),
                     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
               ],
@@ -1281,6 +1330,7 @@ class _HealthSection extends ConsumerStatefulWidget {
 class _HealthSectionState extends ConsumerState<_HealthSection> {
   String? _editingField;
   dynamic _editValue;
+  bool _saving = false;
 
   @override
   Widget build(BuildContext context) {
@@ -1332,12 +1382,15 @@ class _HealthSectionState extends ConsumerState<_HealthSection> {
                                     ChoiceChip(
                                       label: Text(_neuteredLabel(option)),
                                       selected: _editValue == option,
-                                      onSelected: (_) =>
-                                          setState(() => _editValue = option),
+                                      onSelected: _saving
+                                          ? null
+                                          : (_) => setState(
+                                              () => _editValue = option),
                                     ),
                                 ],
                               )
                             : TextField(
+                                enabled: !_saving,
                                 controller: TextEditingController(
                                     text: _editValue?.toString() ?? ''),
                                 onChanged: (v) =>
@@ -1353,17 +1406,20 @@ class _HealthSectionState extends ConsumerState<_HealthSection> {
                               ),
                       ),
                       IconButton(
-                        onPressed: () => _saveHealthField(field),
+                        onPressed:
+                            _saving ? null : () => _saveHealthField(field),
                         icon: const Icon(Icons.check, size: 18),
                         visualDensity: VisualDensity.compact,
                       ),
                     ],
                   )
                 : InkWell(
-                    onTap: () => setState(() {
-                      _editingField = field;
-                      _editValue = rawValue;
-                    }),
+                    onTap: _saving
+                        ? null
+                        : () => setState(() {
+                              _editingField = field;
+                              _editValue = rawValue;
+                            }),
                     child: Row(
                       children: [
                         Expanded(
@@ -1386,39 +1442,47 @@ class _HealthSectionState extends ConsumerState<_HealthSection> {
   }
 
   Future<void> _saveHealthField(String field) async {
+    if (_saving) return;
     final pet = widget.pet;
-    await ref.read(petStateProvider.notifier).updatePet(
-          pet.id,
-          PetDraft(
-            name: pet.name,
-            type: pet.type,
-            species: pet.species,
-            color: pet.color,
-            gender: pet.gender,
-            birthDate: pet.birthDate,
-            contractDate: pet.contractDate,
-            bandNumber: pet.bandNumber,
-            birthplace: pet.birthplace,
-            breeder: pet.breeder,
-            avatarUrl: pet.avatarUrl,
-            coverUrl: pet.coverUrl,
-            notes: pet.notes,
-            personalityTags: pet.personalityTags,
-            habitTags: pet.habitTags,
-            neutered: field == 'neutered' ? _editValue as bool? : pet.neutered,
-            allergies: field == 'allergies'
-                ? _emptyToNull(_editValue?.toString() ?? '')
-                : pet.allergies,
-            medicalHistory: field == 'medicalHistory'
-                ? _emptyToNull(_editValue?.toString() ?? '')
-                : pet.medicalHistory,
-          ),
-        );
-    if (mounted) {
-      setState(() {
-        _editingField = null;
-        _editValue = null;
-      });
+    setState(() => _saving = true);
+    try {
+      final saved = await _savePetUpdate(
+        context,
+        ref,
+        pet,
+        PetDraft(
+          name: pet.name,
+          type: pet.type,
+          species: pet.species,
+          color: pet.color,
+          gender: pet.gender,
+          birthDate: pet.birthDate,
+          contractDate: pet.contractDate,
+          bandNumber: pet.bandNumber,
+          birthplace: pet.birthplace,
+          breeder: pet.breeder,
+          avatarUrl: pet.avatarUrl,
+          coverUrl: pet.coverUrl,
+          notes: pet.notes,
+          personalityTags: pet.personalityTags,
+          habitTags: pet.habitTags,
+          neutered: field == 'neutered' ? _editValue as bool? : pet.neutered,
+          allergies: field == 'allergies'
+              ? _emptyToNull(_editValue?.toString() ?? '')
+              : pet.allergies,
+          medicalHistory: field == 'medicalHistory'
+              ? _emptyToNull(_editValue?.toString() ?? '')
+              : pet.medicalHistory,
+        ),
+      );
+      if (saved && mounted && widget.pet.id == pet.id) {
+        setState(() {
+          _editingField = null;
+          _editValue = null;
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 }
@@ -1488,6 +1552,7 @@ class _PetFormSheetState extends ConsumerState<_PetFormSheet> {
   late String _type;
   late String _gender;
   late String? _avatarUrl;
+  bool _saving = false;
 
   @override
   void initState() {
@@ -1533,7 +1598,7 @@ class _PetFormSheetState extends ConsumerState<_PetFormSheet> {
       cancelText: '取消',
       confirmText: '确定',
     );
-    if (picked != null) controller.text = _formatDate(picked);
+    if (picked != null && mounted) controller.text = _formatDate(picked);
   }
 
   @override
@@ -1687,14 +1752,15 @@ class _PetFormSheetState extends ConsumerState<_PetFormSheet> {
               children: [
                 Expanded(
                   child: OutlinedButton(
-                    onPressed: () => Navigator.of(context).pop(),
+                    onPressed:
+                        _saving ? null : () => Navigator.of(context).pop(),
                     child: const Text('取消'),
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: ElevatedButton(
-                    onPressed: _submit,
+                    onPressed: _saving ? null : _submit,
                     child: const Text('保存'),
                   ),
                 ),
@@ -1707,6 +1773,7 @@ class _PetFormSheetState extends ConsumerState<_PetFormSheet> {
   }
 
   Future<void> _submit() async {
+    if (_saving) return;
     final name = _nameController.text.trim();
     if (name.isEmpty) return;
     final draft = PetDraft(
@@ -1730,17 +1797,66 @@ class _PetFormSheetState extends ConsumerState<_PetFormSheet> {
       medicalHistory: widget.pet?.medicalHistory,
     );
     final notifier = ref.read(petStateProvider.notifier);
-    if (widget.pet == null) {
-      await notifier.addPet(draft);
-    } else {
-      await notifier.updatePet(widget.pet!.id, draft);
-      await _logProfileChanges(ref, widget.pet!, draft);
+    bool isCurrent() =>
+        mounted && identical(ref.read(petStateProvider.notifier), notifier);
+    var completed = false;
+    setState(() => _saving = true);
+    try {
+      if (widget.pet == null) {
+        await notifier.addPet(draft);
+      } else {
+        await notifier.updatePet(widget.pet!.id, draft);
+        if (!mounted || !isCurrent()) return;
+        await _logProfileChanges(ref, widget.pet!, draft);
+      }
+      if (!mounted || !isCurrent()) return;
+      final warning = ref.read(petStateProvider).error;
+      if (warning != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(warning)),
+        );
+      }
+      completed = true;
+      Navigator.of(context).pop();
+    } catch (error) {
+      if (!mounted || !isCurrent()) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+            content: Text(userFacingError(error, fallback: '宠物档案保存失败，请重试'))),
+      );
+    } finally {
+      if (mounted && !completed) setState(() => _saving = false);
     }
-    if (mounted) Navigator.of(context).pop();
   }
 }
 
 // ============ Helpers ============
+
+Future<bool> _savePetUpdate(
+  BuildContext context,
+  WidgetRef ref,
+  Pet pet,
+  PetDraft draft,
+) async {
+  final notifier = ref.read(petStateProvider.notifier);
+  bool isCurrent() =>
+      context.mounted &&
+      identical(ref.read(petStateProvider.notifier), notifier) &&
+      ref.read(petStateProvider).activePet?.id == pet.id;
+  if (!isCurrent()) return false;
+  try {
+    await notifier.updatePet(pet.id, draft);
+    return isCurrent();
+  } catch (error) {
+    if (context.mounted && isCurrent()) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+            content: Text(userFacingError(error, fallback: '宠物档案保存失败，请重试'))),
+      );
+    }
+    return false;
+  }
+}
 
 String _descriptionForPet(Pet pet, PetConfig config) {
   final parts = [

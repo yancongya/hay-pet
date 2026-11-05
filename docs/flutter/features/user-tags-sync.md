@@ -65,6 +65,19 @@ creating a new tag cannot reuse its deleted ID.
   sets `deleted_at`. Re-enabling a non-deleted tag is an ordinary update.
 - Flutter enqueues offline changes and resolves them with the existing sync
   conflict result UI.
+- Native CRUD commits the local tag and its stable-ID outbox snapshot in one
+  account-scoped Drift transaction before HTTP. Creation, editing and deletion
+  use the existing push gate; no REST-first fallback creates a second ID after
+  response loss. Pending creates remain creates when edited before acknowledgement.
+- The backend fingerprints the original account/action/data/version request.
+  Exact retries return the original receipt before LWW and cannot overwrite a
+  later remote edit or resurrect a deletion. Same-version different requests
+  remain conflicts. Business writes and their receipt share one transaction.
+- Native deletion advances both the timestamp and tag version. Definitively
+  rejected mutations restore only their unchanged row/outbox pair; uncertain
+  transport results retain it for retry. A session change after local commit
+  keeps data in the old account's database and prevents publishing it into the
+  new account's UI.
 - A client must never accept a payload for another account.
 - Web shared tag requests and mutations belong to the account/token generation.
   Clear them on logout or same-user relogin, ignore superseded list responses,

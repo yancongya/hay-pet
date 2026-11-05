@@ -1363,6 +1363,7 @@ class _TagManagerSheet extends ConsumerStatefulWidget {
 
 class _TagManagerSheetState extends ConsumerState<_TagManagerSheet> {
   final _controller = TextEditingController();
+  bool _busy = false;
 
   @override
   void dispose() {
@@ -1394,13 +1395,14 @@ class _TagManagerSheetState extends ConsumerState<_TagManagerSheet> {
               Expanded(
                 child: TextField(
                   controller: _controller,
+                  enabled: !_busy,
                   decoration: const InputDecoration(labelText: '新增标签'),
                   onSubmitted: (_) => _addTag(),
                 ),
               ),
               const SizedBox(width: HayPetSpacing.sm),
               FilledButton(
-                onPressed: _addTag,
+                onPressed: _busy ? null : _addTag,
                 child: const Text('添加'),
               ),
             ],
@@ -1418,9 +1420,10 @@ class _TagManagerSheetState extends ConsumerState<_TagManagerSheet> {
                     subtitle: Text('${tag.count} 张照片'),
                     trailing: userTags.any((item) => item.id == tag.name)
                         ? IconButton(
-                            onPressed: () => ref
-                                .read(userTagsProvider.notifier)
-                                .delete(tag.name),
+                            onPressed: _busy
+                                ? null
+                                : () => _mutateTag(
+                                    (notifier) => notifier.delete(tag.name)),
                             icon: const Icon(Icons.delete_outline),
                           )
                         : const Icon(Icons.lock_outline, size: 18),
@@ -1435,11 +1438,40 @@ class _TagManagerSheetState extends ConsumerState<_TagManagerSheet> {
 
   Future<void> _addTag() async {
     final name = _controller.text.trim();
-    if (name.isEmpty) return;
-    await ref
-        .read(userTagsProvider.notifier)
-        .create(UserTagDraft(scope: UserTagScope.photo, name: name));
-    _controller.clear();
+    if (_busy || name.isEmpty) return;
+    await _mutateTag((notifier) async {
+      await notifier
+          .create(UserTagDraft(scope: UserTagScope.photo, name: name));
+    }, clearInput: true);
+  }
+
+  Future<void> _mutateTag(
+    Future<void> Function(UserTagNotifier) mutate, {
+    bool clearInput = false,
+  }) async {
+    if (_busy) return;
+    final notifier = ref.read(userTagsProvider.notifier);
+    bool isCurrent() =>
+        mounted && identical(ref.read(userTagsProvider.notifier), notifier);
+    setState(() => _busy = true);
+    try {
+      await mutate(notifier);
+      if (!mounted || !isCurrent()) return;
+      if (clearInput) _controller.clear();
+      final warning = notifier.mutationWarning;
+      if (warning != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(warning)),
+        );
+      }
+    } catch (error) {
+      if (!mounted || !isCurrent()) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(userFacingError(error, fallback: '标签保存失败，请重试'))),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 }
 

@@ -9,6 +9,19 @@ class DriftUserTagRepository implements UserTagRepository {
   DriftUserTagRepository(this.database);
   final AppDatabase database;
 
+  Future<UserTag?> getTag(String id) async {
+    final row = await (database.select(database.userTagRows)
+          ..where((row) => row.id.equals(id)))
+        .getSingleOrNull();
+    return row == null ? null : _fromRow(row);
+  }
+
+  Future<void> removeTag(String id) async {
+    await (database.delete(database.userTagRows)
+          ..where((row) => row.id.equals(id)))
+        .go();
+  }
+
   @override
   Future<List<UserTag>> listTags(
       {UserTagScope? scope, bool includeDeleted = false}) async {
@@ -46,7 +59,9 @@ class DriftUserTagRepository implements UserTagRepository {
     final existing = await (database.select(database.userTagRows)
           ..where((row) => row.id.equals(id)))
         .getSingleOrNull();
-    if (existing == null) throw StateError('User tag not found: $id');
+    if (existing == null || existing.deletedAt != null) {
+      throw StateError('标签已被删除或不存在');
+    }
     final tag = UserTag(
         id: id,
         userId: existing.userId,
@@ -59,17 +74,22 @@ class DriftUserTagRepository implements UserTagRepository {
         enabled: draft.enabled,
         version: existing.version + 1,
         createdAt: existing.createdAt,
-        updatedAt: DateTime.now().toUtc());
+        updatedAt: _nextVersion(existing.updatedAt));
     await upsertTag(tag);
     return tag;
   }
 
   @override
   Future<void> deleteTag(String id) async {
+    final existing = await getTag(id);
+    if (existing == null || existing.isDeleted) return;
+    final now = _nextVersion(existing.updatedAt);
     await (database.update(database.userTagRows)
           ..where((row) => row.id.equals(id)))
         .write(UserTagRowsCompanion(
-            deletedAt: Value(DateTime.now().toUtc()),
+            deletedAt: Value(now),
+            updatedAt: Value(now),
+            version: Value(existing.version + 1),
             enabled: const Value(false)));
   }
 
@@ -106,4 +126,11 @@ class DriftUserTagRepository implements UserTagRepository {
       createdAt: Value(tag.createdAt),
       updatedAt: Value(tag.updatedAt),
       deletedAt: Value(tag.deletedAt));
+
+  DateTime _nextVersion(DateTime previous) {
+    final now = DateTime.now().toUtc();
+    return now.isAfter(previous)
+        ? now
+        : previous.add(const Duration(microseconds: 1));
+  }
 }

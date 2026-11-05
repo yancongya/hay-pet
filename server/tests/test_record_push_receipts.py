@@ -25,7 +25,7 @@ from src.services import record_sync
 from src.utils.time import utc_now
 from src.websocket_manager import ws_manager
 from test_record_push_projection import (
-    CASES, IMAGES, _account, _change, _database, _pull, _push, _read, _snapshot, api,
+    CASES, IMAGES, _account, _change, _database, _initial_cursor, _pull, _push, _read, _snapshot, api,
 )
 
 
@@ -165,6 +165,7 @@ def test_newer_request_cannot_reuse_deleted_record_id(api, entity_type, path, mo
 
 @pytest.mark.parametrize("entity_type,path,model,payload", CASES)
 def test_batch_duplicates_and_reordered_json_write_once(api, monkeypatch, entity_type, path, model, payload):
+    initial_cursor = _initial_cursor(api)
     change = _change(api, entity_type, payload)
     equivalent = deepcopy(change)
     equivalent["data"] = dict(reversed(list(change["data"].items())))
@@ -176,7 +177,9 @@ def test_batch_duplicates_and_reordered_json_write_once(api, monkeypatch, entity
     assert all(row.get("reason") == "idempotent" for row in results[1:3])
     assert results[-1]["reason"] == "version_conflict"
     _assert_receipts(api, model, [change])
-    assert len(_pull(api)["changes"]) == 3
+    changes = _pull(api, initial_cursor)["changes"]
+    assert len(changes) == 3
+    assert sorted(row["entity_type"] for row in changes) == sorted([entity_type, "photo", "photo"])
     assert broadcast.await_count == 3
 
 
@@ -186,6 +189,7 @@ def test_receipts_are_user_scoped_and_do_not_bypass_ownership(api, entity_type, 
     client, headers, _, pet_id = api
     other_headers, other_user, other_pet = _account(client, "receipt_other")
     other = (client, other_headers, other_user, other_pet)
+    other_cursor = _initial_cursor(other)
     change = _change(api, entity_type, payload)
     assert _push(api, change)[0]["status"] == "accepted"
     if deleted:
@@ -199,7 +203,7 @@ def test_receipts_are_user_scoped_and_do_not_bypass_ownership(api, entity_type, 
     foreign_pet = _push(api, {**change, "data": {**change["data"], "pet_id": other_pet}})[0]
     assert foreign_pet["reason"] == ("pet_not_found" if deleted else "pet_id_mismatch")
     assert _snapshot() == before
-    assert _pull(other)["changes"] == []
+    assert _pull(other, other_cursor)["changes"] == []
 
 
 @pytest.mark.parametrize("entity_type,path,model,payload", CASES)
@@ -310,6 +314,7 @@ def test_legacy_null_receipt_keeps_timestamp_compatibility(api, entity_type, pat
 def test_independent_connections_serialize_before_first_read_and_apply_once(
     api, monkeypatch, entity_type, path, model, payload, requests,
 ):
+    initial_cursor = _initial_cursor(api)
     # Separate TestClient portals actually overlap; one portal runs sync push
     # to completion before its first await and would hide this race.
     change = _change(api, entity_type, payload, timestamp=utc_now() + timedelta(days=1))
@@ -376,7 +381,9 @@ def test_independent_connections_serialize_before_first_read_and_apply_once(
     with _database() as db:
         for item in accepted:
             assert db.get(model, item["entity_id"]).notes == item["data"]["notes"]
-    assert len(_pull(api)["changes"]) == 3 * len(accepted)
+    changes = _pull(api, initial_cursor)["changes"]
+    assert len(changes) == 3 * len(accepted)
+    assert sorted(row["entity_type"] for row in changes) == sorted([entity_type, "photo", "photo"] * len(accepted))
     assert broadcast.await_count == 3 * len(accepted)
 
 

@@ -9,6 +9,8 @@ import '../models/user_tag.dart';
 import '../services/sync_change_builder.dart';
 import '../services/sync_change_store.dart';
 import 'drift_user_tag_repository.dart';
+import 'api_user_tag_repository.dart';
+import 'catalog_sync_mutations.dart';
 import 'record_sync_coordinator.dart';
 import 'user_tag_repository.dart';
 
@@ -20,10 +22,29 @@ class SyncingUserTagRepository implements UserTagRepository {
       this.isCurrentSession,
       this.changeStore = const SyncChangeStore()});
   final DriftUserTagRepository local;
-  final UserTagRepository remote;
+  final ApiUserTagRepository remote;
   final Future<bool> Function() hasRemoteSession;
   final bool Function()? isCurrentSession;
   final SyncChangeStore changeStore;
+
+  late final _writes = CatalogSyncMutations<UserTag, UserTagDraft>(
+    database: local.database,
+    entityType: 'user_tag',
+    store: changeStore,
+    localGet: local.getTag,
+    localCreate: local.createTag,
+    localUpdate: local.updateTag,
+    localDelete: local.deleteTag,
+    restore: local.upsertTag,
+    remove: local.removeTag,
+    change: (tag, action) => userTagSyncChange(tag: tag, action: action),
+    run: <T>(operation) => remote.runMutation<T>(changeStore, operation,
+        isCurrentSession: isCurrentSession),
+    hasRemoteSession: () => _remoteAvailable,
+    isCurrentSession: isCurrentSession,
+    isDeleted: (tag) => tag.isDeleted,
+    onCommitted: _markMutation,
+  );
 
   Map<String, int> get _mutations =>
       _tagMutations[local.database] ??= <String, int>{};
@@ -122,101 +143,14 @@ class SyncingUserTagRepository implements UserTagRepository {
   }
 
   @override
-  Future<UserTag> createTag(UserTagDraft draft) async {
-    final useRemote = await _remoteAvailable;
-    _checkSession();
-    if (useRemote) {
-      UserTag? remoteTag;
-      try {
-        remoteTag = await remote.createTag(draft);
-      } catch (error) {
-        _checkSession();
-        if (!_isTransportFailure(error)) rethrow;
-      }
-      if (remoteTag != null) {
-        final tag = remoteTag;
-        return _cache(() async {
-          await local.upsertTag(tag);
-          return tag;
-        }, onCommitted: (tag) => _markMutation(tag.id));
-      }
-    }
-    return _cache(() async {
-      final tag = await local.createTag(draft);
-      _checkSession();
-      await changeStore.enqueue(userTagSyncChange(tag: tag, action: 'create'),
-          isCurrentSession: isCurrentSession);
-      return tag;
-    }, onCommitted: (tag) => _markMutation(tag.id));
-  }
+  Future<UserTag> createTag(UserTagDraft draft) => _writes.create(draft);
 
   @override
-  Future<UserTag> updateTag(String id, UserTagDraft draft) async {
-    final useRemote = await _remoteAvailable;
-    _checkSession();
-    final queued = await _cache(() async {
-      final pending = await _pending();
-      final tags = await local.listTags(includeDeleted: true);
-      if (pending[id]?.action == 'delete' ||
-          tags.any((tag) => tag.id == id && tag.isDeleted)) {
-        throw StateError('User tag was deleted: $id');
-      }
-      return pending.containsKey(id);
-    });
-    if (useRemote && !queued) {
-      UserTag? remoteTag;
-      try {
-        remoteTag = await remote.updateTag(id, draft);
-      } catch (error) {
-        _checkSession();
-        if (!_isTransportFailure(error)) rethrow;
-      }
-      if (remoteTag != null) {
-        final tag = remoteTag;
-        return _cache(() async {
-          await local.upsertTag(tag);
-          return tag;
-        }, onCommitted: (tag) => _markMutation(tag.id));
-      }
-    }
-    return _cache(() async {
-      final tag = await local.updateTag(id, draft);
-      _checkSession();
-      final pending = (await _pending())[id];
-      await changeStore.enqueue(
-          userTagSyncChange(
-              tag: tag,
-              action: pending?.action == 'create' ? 'create' : 'update'),
-          isCurrentSession: isCurrentSession);
-      return tag;
-    }, onCommitted: (tag) => _markMutation(tag.id));
-  }
+  Future<UserTag> updateTag(String id, UserTagDraft draft) =>
+      _writes.update(id, draft);
 
   @override
-  Future<void> deleteTag(String id) async {
-    var pending = true;
-    final useRemote = await _remoteAvailable;
-    _checkSession();
-    final queued = await _cache(() async => (await _pending()).containsKey(id));
-    if (useRemote && !queued) {
-      try {
-        await remote.deleteTag(id);
-        pending = false;
-      } catch (error) {
-        _checkSession();
-        if (!_isTransportFailure(error)) rethrow;
-      }
-    }
-    return _cache(() async {
-      await local.deleteTag(id);
-      _checkSession();
-      if (pending) {
-        await changeStore.enqueue(
-            tombstoneSyncChange(entityType: 'user_tag', entityId: id),
-            isCurrentSession: isCurrentSession);
-      }
-    }, onCommitted: (_) => _markMutation(id));
-  }
+  Future<void> deleteTag(String id) => _writes.delete(id);
 
   void _markMutation(String id) => _mutations[id] = (_mutations[id] ?? 0) + 1;
 

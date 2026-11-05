@@ -1,3 +1,5 @@
+import '../utils/api_timestamp.dart';
+
 class Pet {
   final String id;
   final String name;
@@ -94,7 +96,7 @@ class Pet {
   }
 
   factory Pet.fromJson(Map<String, dynamic> json) {
-    final createdAt = DateTime.parse(json['created_at'] as String);
+    final createdAt = parseApiTimestamp(json['created_at'] as String);
     final updatedAtText = json['updated_at'] as String?;
     return Pet(
       id: json['id'],
@@ -118,7 +120,7 @@ class Pet {
       medicalHistory: json['medical_history'] as String?,
       createdAt: createdAt,
       updatedAt:
-          updatedAtText == null ? createdAt : DateTime.parse(updatedAtText),
+          updatedAtText == null ? createdAt : parseApiTimestamp(updatedAtText),
     );
   }
 
@@ -127,7 +129,7 @@ class Pet {
       'id': id,
       'name': name,
       'type': type,
-      'species': species,
+      'species': species ?? '',
       'color': color,
       'gender': gender,
       'birth_date': birthDate,
@@ -192,7 +194,7 @@ class PetDraft {
     return {
       'name': name,
       'type': type,
-      'species': species,
+      'species': species ?? '',
       'color': color,
       'gender': gender,
       'birth_date': birthDate,

@@ -3,12 +3,14 @@ import 'dart:convert';
 
 import '../database/app_database.dart';
 import '../models/pet.dart';
+import '../utils/uuid.dart';
 import 'pet_repository.dart';
 
 class DriftPetRepository implements PetRepository {
   DriftPetRepository(this._database);
 
   final AppDatabase _database;
+  AppDatabase get database => _database;
 
   @override
   Future<List<Pet>> listPets() async {
@@ -30,7 +32,7 @@ class DriftPetRepository implements PetRepository {
   Future<Pet> createPet(PetDraft draft) async {
     final now = DateTime.now();
     final pet = Pet(
-      id: 'pet-${now.microsecondsSinceEpoch}',
+      id: uuidV4(),
       name: draft.name,
       type: draft.type,
       species: draft.species,
@@ -83,7 +85,7 @@ class DriftPetRepository implements PetRepository {
       allergies: draft.allergies,
       medicalHistory: draft.medicalHistory,
       createdAt: existing.createdAt,
-      updatedAt: DateTime.now(),
+      updatedAt: _nextVersion(existing.updatedAt),
     );
     await (_database.update(_database.petRows)
           ..where((row) => row.id.equals(id)))
@@ -168,4 +170,11 @@ class DriftPetRepository implements PetRepository {
   List<String> _decodeTags(String value) => (jsonDecode(value) as List<dynamic>)
       .map((item) => item.toString())
       .toList();
+
+  DateTime _nextVersion(DateTime previous) {
+    final now = DateTime.now();
+    return now.isAfter(previous)
+        ? now
+        : previous.add(const Duration(microseconds: 1));
+  }
 }

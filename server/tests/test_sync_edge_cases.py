@@ -55,6 +55,16 @@ def _push(client: TestClient, headers: dict[str, str], *changes: dict):
     )
 
 
+def _event_changes(client: TestClient, headers: dict[str, str]) -> list[dict]:
+    changes = client.get("/api/v1/sync/pull?cursor=0", headers=headers).json()["changes"]
+    pet = client.get("/api/v1/pets", headers=headers).json()[0]
+    assert changes[0]["entity_type"] == "pet"
+    assert changes[0]["action"] == "create"
+    assert changes[0]["data"] == pet
+    assert all(change["entity_type"] == "event" for change in changes[1:])
+    return changes[1:]
+
+
 def test_lww_rejects_stale_update_and_pull_keeps_winner():
     client = TestClient(app)
     headers = _headers(client, "edge_lww")
@@ -75,9 +85,7 @@ def test_lww_rejects_stale_update_and_pull_keeps_winner():
         "status": "rejected",
         "reason": "older_than_existing",
     }
-    assert [c["data"]["description"] for c in client.get(
-        "/api/v1/sync/pull?cursor=0", headers=headers
-    ).json()["changes"]] == ["winner"]
+    assert [c["data"]["description"] for c in _event_changes(client, headers)] == ["winner"]
 
 
 def test_equal_timestamp_duplicate_is_skipped_without_duplicate_event():
@@ -91,7 +99,7 @@ def test_equal_timestamp_duplicate_is_skipped_without_duplicate_event():
 
     assert first.json()["results"][0]["status"] == "accepted"
     assert duplicate.json()["results"][0]["status"] == "skipped"
-    assert len(client.get("/api/v1/sync/pull?cursor=0", headers=headers).json()["changes"]) == 1
+    assert len(_event_changes(client, headers)) == 1
 
 
 def test_tombstone_rejects_older_update_and_prevents_resurrection():
@@ -107,7 +115,7 @@ def test_tombstone_rejects_older_update_and_prevents_resurrection():
     )
 
     assert resurrection.json()["results"][0]["reason"] == "older_than_existing"
-    changes = client.get("/api/v1/sync/pull?cursor=0", headers=headers).json()["changes"]
+    changes = _event_changes(client, headers)
     assert [(change["action"], change["data"]) for change in changes] == [("delete", None)]
 
 
@@ -125,12 +133,12 @@ def test_pull_and_lww_state_are_isolated_per_account():
     )
 
     assert second_push.json()["results"][0]["status"] == "rejected"
-    assert client.get("/api/v1/sync/pull?cursor=0", headers=second).json()["changes"] == []
+    assert _event_changes(client, second) == []
     assert _push(client, second, _change("own-id", now, value="account-b")).json()["results"][0]["status"] == "accepted"
-    assert client.get("/api/v1/sync/pull?cursor=0", headers=first).json()["changes"][0][
+    assert _event_changes(client, first)[0][
         "data"
     ]["description"] == "account-a"
-    assert client.get("/api/v1/sync/pull?cursor=0", headers=second).json()["changes"][0][
+    assert _event_changes(client, second)[0][
         "data"
     ]["description"] == "account-b"
 
@@ -156,4 +164,4 @@ def test_revoked_device_cannot_heartbeat_or_push():
 
     assert heartbeat.status_code == 404
     assert pushed.json()["results"][0]["reason"] == "device_revoked"
-    assert client.get("/api/v1/sync/pull?cursor=0", headers=headers).json()["changes"] == []
+    assert _event_changes(client, headers) == []

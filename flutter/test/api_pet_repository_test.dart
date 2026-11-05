@@ -7,6 +7,60 @@ import 'package:haypet_mobile/repositories/api_pet_repository.dart';
 import 'package:http/http.dart' as http;
 
 void main() {
+  test('pet sync snapshots encode an unselected species as an empty string',
+      () {
+    final pet = Pet(
+      id: 'minimal-pet',
+      name: 'Minimal',
+      type: 'parrot',
+      createdAt: DateTime.utc(2026, 11, 5),
+      updatedAt: DateTime.utc(2026, 11, 5),
+    );
+    expect(pet.toJson()['species'], '');
+    expect(pet.toJson()['color'], isNull);
+    expect(
+        pet.copyWith(species: 'budgerigar').toJson()['species'], 'budgerigar');
+  });
+
+  for (final method in ['POST', 'PUT']) {
+    test('minimal pet $method explicitly creates or clears species', () async {
+      final client = _FakeClient((request) async {
+        expect(request.method, method);
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['species'], '');
+        expect(body['color'], isNull);
+        expect(body['personality_tags'], ['calm']);
+        expect(body['habit_tags'], ['morning']);
+        return http.Response(
+          jsonEncode({
+            ...body,
+            'id': 'minimal-pet',
+            'created_at': '2026-11-05T08:00:00.123456Z',
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+      addTearDown(client.close);
+      final repository = ApiPetRepository(ApiClient(
+        baseUrl: 'http://test.local/api/v1',
+        httpClient: client,
+        tokenProvider: () async => 'test-token',
+      ));
+      const draft = PetDraft(
+        name: 'Minimal',
+        personalityTags: ['calm'],
+        habitTags: ['morning'],
+      );
+      final pet = method == 'POST'
+          ? await repository.createPet(draft)
+          : await repository.updatePet('minimal-pet', draft);
+      expect(pet.species, '');
+      expect(pet.personalityTags, ['calm']);
+      expect(pet.habitTags, ['morning']);
+    });
+  }
+
   test('ApiPetRepository maps FastAPI pets and uses bearer token', () async {
     final client = _FakeClient((request) async {
       expect(request.method, 'GET');

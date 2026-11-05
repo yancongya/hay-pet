@@ -1,10 +1,18 @@
 import '../api/client.dart';
 import '../models/user_tag.dart';
+import '../services/record_creation_sync.dart';
+import '../services/sync_change_store.dart';
 import 'user_tag_repository.dart';
 
 class ApiUserTagRepository implements UserTagRepository {
   ApiUserTagRepository(this._client);
   final ApiClient _client;
+
+  Future<T> runMutation<T>(
+          SyncChangeStore store, Future<T> Function(PushCreation) operation,
+          {bool Function()? isCurrentSession}) =>
+      runRecordCreation(_client, store, operation,
+          isCurrentSession: isCurrentSession);
 
   @override
   Future<List<UserTag>> listTags(
@@ -13,7 +21,8 @@ class ApiUserTagRepository implements UserTagRepository {
       if (scope != null) 'scope': scope.apiValue,
       if (includeDeleted) 'include_deleted': 'true',
     };
-    final path = Uri(path: '/tags', queryParameters: query.isEmpty ? null : query);
+    final path =
+        Uri(path: '/tags', queryParameters: query.isEmpty ? null : query);
     final response = await _client.get(path.toString()) as List<dynamic>;
     return response
         .whereType<Map<String, dynamic>>()

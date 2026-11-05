@@ -138,10 +138,12 @@ real-account wrapper checks passed on 2026-11-04; native UI remains unverified):
 Session-boundary continuation (focused automation on 2026-11-05):
 
 - Native pet/tag providers also capture their creating session/API client and
-  reject late success/failure before cache writes or offline enqueues. Only
-  transport failures allow offline fallback; HTTP, decoding and storage errors
-  propagate. Their pending-safe refresh was added in the account-scope
-  continuation below.
+  reject late success/failure before publishing to a replacement session. Their
+  mutations now commit locally before HTTP: a later session change preserves
+  that durable work only in the old account, while pre-commit changes roll back.
+  Definitive rejection restores the unchanged attempted row/outbox; uncertain
+  transport or malformed receipts keep it pending. Their pending-safe refresh
+  remains separate from the durable mutation path below.
 - Push uses the session-bound API client, rechecks after waiting/HTTP, and
   passes its session guard into queue reconciliation and persistence rollback.
   Switching accounts resets push status; old completions cannot publish their
@@ -185,7 +187,7 @@ in `docs/PLAN.md` and the dated verification report.
   create/delete retains a deletion marker even when the row never arrived.
   Mismatched IDs/owners and stale REST timestamps reject; pet pull snapshots
   contain the committed full row, not just a partial submitted patch.
-- Settings and the Web queue use SharedPreferences; the native queue uses
+- Web settings and queue use SharedPreferences; native settings and queue use
   account-scoped Drift (outbox introduced in v9) as described below. External backup
   preferences/credentials and some runtime preferences are still global;
   this is not complete application-wide account isolation. Legacy recovery
@@ -250,9 +252,38 @@ in `docs/PLAN.md` and the dated verification report.
   pushing. Results and remaining gaps belong in the dated verification report.
 - Photo metadata and native settings now use the same account transaction as
   their queue, as described below. Binary media is not part of the metadata
-  transaction. Pet/tag paths require
-  separate durable acceptance. OS process kill, hardware power loss and device
+  transaction. Pet/tag durable mutations are described below; their current
+  acceptance status is recorded in PLAN. OS process kill, hardware power loss and device
   UI acceptance are not inferred from isolate termination tests.
+
+### Durable Pet And Tag Mutations
+
+- Pet REST drafts and sync snapshots encode an unselected/cleared `species`
+  as `""`, matching `PetCreate` and `PetResponse`; local nullable selection state
+  must not send `species: null`. Other nullable fields keep explicit null and
+  the two tag arrays remain separate. This does not change partial-update
+  semantics: omitted fields are preserved by the backend.
+- `CatalogSyncMutations` shares only the existing mutation/cache/push gates and
+  transactional write lifecycle. Pet and tag wrappers retain their distinct
+  read/merge logic. The local entity and outbox must use the same verified
+  account database connection; preference or foreign queues fail before writes.
+- Create uses a UUID; update and delete advance beyond both the row and pending
+  version. Each row/snapshot or tombstone is committed before submitting that
+  exact item through `/sync/push`. Edits coalesce unacknowledged creates without
+  assigning a different identity. Backend-naive timestamps mean UTC.
+- Definitive rejection restores the prior entity and pending item only while
+  both still match the attempted mutation. Offline/5xx/unreadable responses
+  retain the durable item. Post-commit internal creation errors carry the saved
+  entity through `SavedRecordCreation`; providers and dialogs retain its ID and
+  show the existing saved-but-unconfirmed warning instead of resubmitting.
+- Backend pet/tag requests use account-scoped exact receipts before LWW,
+  including after later remote edit/delete. Ownership is checked first, even
+  for historical tombstones. REST pet CRUD writes a full snapshot/tombstone in
+  its business transaction; REST pet/tag clocks advance past row/history so
+  edits after fast-clock pushes remain visible. Deleted IDs cannot be reused.
+- File-backed, real-account and UI-widget verification remain separate from
+  Android/iOS device acceptance and from all profile fields. Parent/child
+  pending-deletion workflows and offline media bytes require separate evidence.
 
 ### Durable Creation Recovery
 

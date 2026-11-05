@@ -73,6 +73,19 @@ def _pull(api, cursor=0, **params):
     return response.json()
 
 
+def _initial_cursor(api):
+    # Consume only the fixture's pet create; retain every later side effect.
+    page = _pull(api)
+    pet_id = api[2].rsplit("/", 1)[-1]
+    assert [(row["entity_type"], row["entity_id"], row["action"]) for row in page["changes"]] == [
+        ("pet", pet_id, "create"),
+    ]
+    assert page["changes"][0]["data"]["user_id"] == api[3]
+    assert page["cursor"] == page["changes"][0]["change_id"]
+    assert page["has_more"] is False
+    return page["cursor"]
+
+
 def _create(api, path, payload, images=IMAGES):
     client, headers, base, _ = api
     response = client.post(f"{base}/{path}", headers=headers, json={
@@ -97,7 +110,7 @@ def _snapshot():
 
 
 @pytest.fixture
-def committed_notifications(monkeypatch):
+def committed_notifications(api, monkeypatch):
     seen = []
 
     async def observe(**notification):
@@ -167,9 +180,10 @@ def test_rest_lifecycle_emits_full_snapshots_tombstone_and_exact_photo_events(
     api, committed_notifications, entity_type, path, model, payload, clear_value,
 ):
     client, headers, base, user_id = api
+    initial_cursor = _initial_cursor(api)
     created = _create(api, path, payload, images=[*IMAGES, IMAGES[0]])
     url = f"{base}/{path}/{created['id']}"
-    page = _pull(api)
+    page = _pull(api, initial_cursor)
     stream = list(page["changes"])
     cursor = page["cursor"]
     assert len(stream) == 3
@@ -249,7 +263,7 @@ def test_rest_lifecycle_emits_full_snapshots_tombstone_and_exact_photo_events(
     assert ids == sorted(set(ids))
     assert [item["change_id"] for item in committed_notifications] == ids
     assert {item["user_id"] for item in committed_notifications} == {user_id}
-    paginated, next_cursor = [], 0
+    paginated, next_cursor = [], initial_cursor
     for _ in range(len(stream) + 1):
         page = _pull(api, next_cursor, limit=1)
         paginated.extend(page["changes"])
@@ -257,7 +271,8 @@ def test_rest_lifecycle_emits_full_snapshots_tombstone_and_exact_photo_events(
         next_cursor = page["cursor"]
     assert paginated == stream
     assert next_cursor == cursor
-    assert client.get("/sync/pull?cursor=0", headers=headers).json()["changes"] == stream
+    assert client.get("/sync/pull", headers=headers,
+                      params={"cursor": initial_cursor}).json()["changes"] == stream
 
 
 @pytest.mark.parametrize("entity_type,path,model,payload", CASES)
@@ -404,10 +419,12 @@ def test_ordinary_record_sync_and_ownership_are_account_scoped(
 ):
     client, headers, base, _ = api
     created = _create(api, path, payload)
-    other_headers, _ = _account(client, "rest_sync_other")
+    other_headers, other_user_id = _account(client, "rest_sync_other")
     other_pet = client.post("/api/v1/pets", headers=other_headers,
                             json={"name": "Other account", "type": "parrot"}).json()
     other_base = f"/api/v1/pets/{other_pet['id']}"
+    other = (client, other_headers, other_base, other_user_id)
+    other_cursor = _initial_cursor(other)
     before = _snapshot()
     broadcast = AsyncMock()
     monkeypatch.setattr(ws_manager, "broadcast_sync_change", broadcast)
@@ -420,8 +437,8 @@ def test_ordinary_record_sync_and_ownership_are_account_scoped(
                        json={**payload, "date": "2026-11-03"}).status_code == 404
     assert _snapshot() == before
     broadcast.assert_not_awaited()
-    assert client.get("/api/v1/sync/pull?cursor=0", headers=other_headers).json() == {
-        "changes": [], "cursor": 0, "has_more": False,
+    assert _pull(other, other_cursor) == {
+        "changes": [], "cursor": other_cursor, "has_more": False,
     }
     owned_stream = _pull(api)
     # Business projection must reject an ID belonging to another account.
@@ -438,13 +455,18 @@ def test_ordinary_record_sync_and_ownership_are_account_scoped(
 @pytest.mark.parametrize("entity_type", ["weight", "expense", "event", "user_tag"])
 def test_push_broadcasts_only_after_batch_commit(api, monkeypatch, entity_type):
     client, headers, base, user_id = api
+    initial_cursor = _initial_cursor(api)
     observed = []
     entity_ids = [str(uuid4()), str(uuid4())]
 
     async def observe(**notification):
         with _database() as db:
-            changes = db.query(SyncChange).filter_by(user_id=user_id).all()
+            changes = db.query(SyncChange).filter(
+                SyncChange.user_id == user_id, SyncChange.change_id > initial_cursor,
+            ).all()
+            assert len(changes) == len(entity_ids)
             assert {change.entity_id for change in changes} == set(entity_ids)
+            assert {change.entity_type for change in changes} == {entity_type}
         observed.append(notification)
 
     monkeypatch.setattr(ws_manager, "broadcast_sync_change", observe)
@@ -462,6 +484,8 @@ def test_push_broadcasts_only_after_batch_commit(api, monkeypatch, entity_type):
 @pytest.mark.parametrize("entity_type", ["weight", "expense", "event", "user_tag"])
 def test_failed_push_commit_does_not_broadcast_uncommitted_changes(api, monkeypatch, entity_type):
     client, headers, base, _ = api
+    initial_cursor = _initial_cursor(api)
+    before = _snapshot()
     broadcast = AsyncMock()
     monkeypatch.setattr(ws_manager, "broadcast_sync_change", broadcast)
 
@@ -477,7 +501,10 @@ def test_failed_push_commit_does_not_broadcast_uncommitted_changes(api, monkeypa
                 "data": _push_payload(entity_type, base, "failed"), "updated_at": utc_now().isoformat(),
             }]})
     broadcast.assert_not_awaited()
-    assert _pull(api)["changes"] == []
+    assert _snapshot() == before
+    assert _pull(api, initial_cursor) == {
+        "changes": [], "cursor": initial_cursor, "has_more": False,
+    }
 
 
 def _push_payload(entity_type, base, name):

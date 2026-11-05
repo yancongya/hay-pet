@@ -109,6 +109,18 @@ def _pull(api, cursor=0):
     return response.json()
 
 
+def _initial_cursor(api):
+    # Preserve the fixture pet event and measure subsequent record/photo writes.
+    page = _pull(api)
+    assert [(row["entity_type"], row["entity_id"], row["action"]) for row in page["changes"]] == [
+        ("pet", api[3], "create"),
+    ]
+    assert page["changes"][0]["data"]["user_id"] == api[2]
+    assert page["cursor"] == page["changes"][0]["change_id"]
+    assert page["has_more"] is False
+    return page["cursor"]
+
+
 def _read(api, path, entity_id):
     client, headers, _, pet_id = api
     return client.get(f"/api/v1/pets/{pet_id}/{path}/{entity_id}", headers=headers)
@@ -120,6 +132,7 @@ def _read(api, path, entity_id):
 def test_full_outbox_lifecycle_projects_records_photos_and_canonical_stream(
     api, monkeypatch, entity_type, path, model, payload, initial_action, clear_value,
 ):
+    initial_cursor = _initial_cursor(api)
     # A local create followed by an offline edit is coalesced into one update.
     change = _change(api, entity_type, payload, action=initial_action)
     observed = []
@@ -145,7 +158,7 @@ def test_full_outbox_lifecycle_projects_records_photos_and_canonical_stream(
     created = created.json()
     for key in (*payload, "images", "notes", "date", "created_at", "pet_id"):
         assert created[key] == change["data"][key]
-    stream = _pull(api)
+    stream = _pull(api, initial_cursor)
     assert len(stream["changes"]) == 3
     photo_ids = {row["entity_id"] for row in stream["changes"] if row["entity_type"] == "photo"}
     assert len(photo_ids) == 2
@@ -211,6 +224,7 @@ def test_ownership_identity_and_invalid_payload_rejection_does_not_poison_batch(
     client, headers, _, pet_id = api
     other_headers, other_user, other_pet = _account(client, "record_push_other")
     other = (client, other_headers, other_user, other_pet)
+    other_cursor = _initial_cursor(other)
     change = _change(api, entity_type, payload)
     assert _push(api, change)[0]["status"] == "accepted"
     owned = _read(api, path, change["entity_id"]).json()
@@ -246,7 +260,7 @@ def test_ownership_identity_and_invalid_payload_rejection_does_not_poison_batch(
     results = _push(api, *invalid_new, good)
     assert [row["status"] for row in results] == ["rejected"] * 4 + ["accepted"]
     assert _read(api, path, good["entity_id"]).status_code == 200
-    assert _pull(other)["changes"] == []
+    assert _pull(other, other_cursor)["changes"] == []
 
 
 @pytest.mark.parametrize("entity_type,path,model,payload", CASES)
@@ -334,7 +348,9 @@ def test_record_timestamp_protects_legacy_rows_without_change_log(api, entity_ty
     change = _change(api, entity_type, payload)
     assert _push(api, change)[0]["status"] == "accepted"
     with _database() as db:
-        db.query(SyncChange).delete()
+        db.query(SyncChange).filter_by(
+            user_id=api[2], entity_type=entity_type, entity_id=change["entity_id"],
+        ).delete()
         db.commit()
     before = _snapshot()
     stale = {**change, "action": "update", "data": {"notes": "Stale"},

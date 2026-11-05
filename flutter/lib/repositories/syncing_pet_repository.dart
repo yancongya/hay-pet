@@ -11,13 +11,15 @@ import '../models/sync_change.dart';
 import '../services/sync_change_builder.dart';
 import '../services/sync_change_store.dart';
 import 'drift_pet_repository.dart';
+import 'api_pet_repository.dart';
+import 'catalog_sync_mutations.dart';
 import 'pet_repository.dart';
 import 'record_sync_coordinator.dart';
 
 class SyncingPetRepository implements PetRepository {
   SyncingPetRepository({
     required DriftPetRepository local,
-    required PetRepository remote,
+    required ApiPetRepository remote,
     required Future<bool> Function() hasRemoteSession,
     AppDatabase? database,
     bool Function()? isCurrentSession,
@@ -25,22 +27,43 @@ class SyncingPetRepository implements PetRepository {
   })  : _local = local,
         _remote = remote,
         _hasRemoteSession = hasRemoteSession,
-        _database = database,
+        _database = database ?? local.database,
         _isCurrentSession = isCurrentSession,
-        _changeStore = changeStore;
+        _changeStore = changeStore {
+    if (!identical(_database, local.database)) {
+      throw StateError('宠物缓存必须使用同一账号数据库');
+    }
+  }
 
   final DriftPetRepository _local;
-  final PetRepository _remote;
+  final ApiPetRepository _remote;
   final Future<bool> Function() _hasRemoteSession;
-  final AppDatabase? _database;
+  final AppDatabase _database;
   final bool Function()? _isCurrentSession;
   final SyncChangeStore _changeStore;
 
   Map<String, int> get _mutations =>
-      _petMutations[_database ?? _local] ??= <String, int>{};
+      _petMutations[_database] ??= <String, int>{};
 
-  RemoteReadTracker get _remoteReads =>
-      remoteReadTracker(_database ?? _local, 'pet');
+  RemoteReadTracker get _remoteReads => remoteReadTracker(_database, 'pet');
+
+  late final _writes = CatalogSyncMutations<Pet, PetDraft>(
+    database: _database,
+    entityType: 'pet',
+    store: _changeStore,
+    localGet: _local.getPet,
+    localCreate: _local.createPet,
+    localUpdate: _local.updatePet,
+    localDelete: _local.deletePet,
+    restore: _local.upsertPet,
+    remove: _local.deletePet,
+    change: (pet, action) => petSyncChange(pet: pet, action: action),
+    run: <T>(operation) => _remote.runMutation<T>(_changeStore, operation,
+        isCurrentSession: _isCurrentSession),
+    hasRemoteSession: _canUseRemote,
+    isCurrentSession: _isCurrentSession,
+    onCommitted: _markMutation,
+  );
 
   String? _fingerprint(Pet? pet) => pet == null
       ? null
@@ -63,7 +86,6 @@ class SyncingPetRepository implements PetRepository {
 
   Future<Map<String, String>> _childSnapshots() async {
     final database = _database;
-    if (database == null) return const {};
     const serializer =
         ValueSerializer.defaults(serializeDateTimeValuesAsString: true);
     final children = <String, List<String>>{};
@@ -223,104 +245,13 @@ class SyncingPetRepository implements PetRepository {
   }
 
   @override
-  Future<Pet> createPet(PetDraft draft) async {
-    final useRemote = await _canUseRemote();
-    _checkSession();
-    if (useRemote) {
-      Pet? remotePet;
-      try {
-        remotePet = await _remote.createPet(draft);
-      } catch (error) {
-        _checkSession();
-        if (!_isTransportFailure(error)) rethrow;
-      }
-      if (remotePet != null) {
-        final pet = remotePet;
-        return _cache(() async {
-          await _local.upsertPet(pet);
-          return pet;
-        }, onCommitted: (pet) => _markMutation(pet.id));
-      }
-    }
-    return _cache(() async {
-      final localPet = await _local.createPet(draft);
-      _checkSession();
-      if (useRemote) {
-        await _changeStore.enqueue(
-          petSyncChange(pet: localPet, action: 'create'),
-          isCurrentSession: _isCurrentSession,
-        );
-      }
-      return localPet;
-    }, onCommitted: (pet) => _markMutation(pet.id));
-  }
+  Future<Pet> createPet(PetDraft draft) => _writes.create(draft);
 
   @override
-  Future<Pet> updatePet(String id, PetDraft draft) async {
-    final useRemote = await _canUseRemote();
-    _checkSession();
-    final queued = await _cache(() async =>
-        _pendingPets(await _changeStore.listPending()).containsKey(id));
-    if (useRemote && !queued) {
-      Pet? remotePet;
-      try {
-        remotePet = await _remote.updatePet(id, draft);
-      } catch (error) {
-        _checkSession();
-        if (!_isTransportFailure(error)) rethrow;
-      }
-      if (remotePet != null) {
-        final pet = remotePet;
-        return _cache(() async {
-          await _local.upsertPet(pet);
-          return pet;
-        }, onCommitted: (pet) => _markMutation(pet.id));
-      }
-    }
-    return _cache(() async {
-      final localPet = await _local.updatePet(id, draft);
-      _checkSession();
-      if (useRemote) {
-        final pending = _pendingPets(await _changeStore.listPending())[id];
-        await _changeStore.enqueue(
-          petSyncChange(
-              pet: localPet,
-              action: pending?.action == 'create' ? 'create' : 'update'),
-          isCurrentSession: _isCurrentSession,
-        );
-      }
-      return localPet;
-    }, onCommitted: (pet) => _markMutation(pet.id));
-  }
+  Future<Pet> updatePet(String id, PetDraft draft) => _writes.update(id, draft);
 
   @override
-  Future<void> deletePet(String id) async {
-    var pending = false;
-    final useRemote = await _canUseRemote();
-    _checkSession();
-    final queued = await _cache(() async =>
-        _pendingPets(await _changeStore.listPending()).containsKey(id));
-    pending = useRemote && queued;
-    if (useRemote && !queued) {
-      try {
-        await _remote.deletePet(id);
-      } catch (error) {
-        _checkSession();
-        if (!_isTransportFailure(error)) rethrow;
-        pending = true;
-      }
-    }
-    return _cache(() async {
-      await _local.deletePet(id);
-      _checkSession();
-      if (pending) {
-        await _changeStore.enqueue(
-          tombstoneSyncChange(entityType: 'pet', entityId: id),
-          isCurrentSession: _isCurrentSession,
-        );
-      }
-    }, onCommitted: (_) => _markMutation(id));
-  }
+  Future<void> deletePet(String id) => _writes.delete(id);
 
   void _markMutation(String id) => _mutations[id] = (_mutations[id] ?? 0) + 1;
 
@@ -341,7 +272,7 @@ class SyncingPetRepository implements PetRepository {
 
   Future<T> _cache<T>(Future<T> Function() operation,
           {void Function(T)? onCommitted}) =>
-      guardRecordCache(_database ?? _local, () async {
+      guardRecordCache(_database, () async {
         _checkSession();
         Future<T> run() async {
           _checkSession();
@@ -351,7 +282,7 @@ class SyncingPetRepository implements PetRepository {
         }
 
         // Native providers supply the same database as the local repository.
-        final result = await (_database?.transaction(run) ?? run());
+        final result = await _database.transaction(run);
         _checkSession();
         onCommitted?.call(result);
         return result;

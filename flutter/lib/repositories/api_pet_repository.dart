@@ -1,11 +1,19 @@
 import '../api/client.dart';
 import '../models/pet.dart';
+import '../services/record_creation_sync.dart';
+import '../services/sync_change_store.dart';
 import 'pet_repository.dart';
 
 class ApiPetRepository implements PetRepository {
   ApiPetRepository(this._apiClient);
 
   final ApiClient _apiClient;
+
+  Future<T> runMutation<T>(
+          SyncChangeStore store, Future<T> Function(PushCreation) operation,
+          {bool Function()? isCurrentSession}) =>
+      runRecordCreation(_apiClient, store, operation,
+          isCurrentSession: isCurrentSession);
 
   @override
   Future<List<Pet>> listPets() async {

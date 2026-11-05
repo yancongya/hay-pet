@@ -1,3 +1,5 @@
+import '../utils/api_timestamp.dart';
+
 enum UserTagScope {
   photo,
   event,
@@ -50,7 +52,9 @@ class UserTag {
   bool get isDeleted => deletedAt != null;
 
   factory UserTag.fromJson(Map<String, dynamic> json) {
-    final createdAt = DateTime.parse(json['created_at'].toString());
+    final createdAt = parseApiTimestamp(json['created_at'] as String);
+    final updatedAt = json['updated_at'] as String?;
+    final deletedAt = json['deleted_at'] as String?;
     return UserTag(
       id: json['id'].toString(),
       userId: json['user_id']?.toString() ?? '',
@@ -63,9 +67,8 @@ class UserTag {
       enabled: json['enabled'] as bool? ?? true,
       version: (json['version'] as num?)?.toInt() ?? 1,
       createdAt: createdAt,
-      updatedAt:
-          DateTime.tryParse(json['updated_at']?.toString() ?? '') ?? createdAt,
-      deletedAt: DateTime.tryParse(json['deleted_at']?.toString() ?? ''),
+      updatedAt: updatedAt == null ? createdAt : parseApiTimestamp(updatedAt),
+      deletedAt: deletedAt == null ? null : parseApiTimestamp(deletedAt),
     );
   }
 

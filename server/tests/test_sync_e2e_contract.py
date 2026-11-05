@@ -61,9 +61,11 @@ def test_sync_two_device_incremental_pull_and_conflict_contract():
     assert pull_b.status_code == 200
     pull_b_body = pull_b.json()
     assert pull_b_body["has_more"] is False
-    assert pull_b_body["changes"][0]["entity_type"] == "weight"
-    assert pull_b_body["changes"][0]["device_id"] == "device-a"
-    assert pull_b_body["changes"][0]["data"]["weight"] == 43.0
+    assert [change["entity_type"] for change in pull_b_body["changes"]] == ["pet", "weight"]
+    assert pull_b_body["changes"][0]["entity_id"] == pet_id
+    assert pull_b_body["changes"][0]["action"] == "create"
+    assert pull_b_body["changes"][1]["device_id"] == "device-a"
+    assert pull_b_body["changes"][1]["data"]["weight"] == 43.0
     cursor_after_a = pull_b_body["cursor"]
 
     push_b = client.post(
@@ -201,10 +203,13 @@ def test_sync_photo_settings_and_system_audit_payload_contract():
     changes = pull.json()["changes"]
 
     assert [change["entity_type"] for change in changes] == [
+        "pet",
         "photo",
         "settings",
         "event",
     ]
-    assert changes[0]["data"]["tags"] == ["体重记录"]
-    assert changes[1]["data"]["settings"]["theme"] == "dark"
-    assert changes[2]["data"]["event_category"] == "system"
+    assert changes[0]["entity_id"] == pet_id
+    assert changes[0]["action"] == "create"
+    assert changes[1]["data"]["tags"] == ["体重记录"]
+    assert changes[2]["data"]["settings"]["theme"] == "dark"
+    assert changes[3]["data"]["event_category"] == "system"

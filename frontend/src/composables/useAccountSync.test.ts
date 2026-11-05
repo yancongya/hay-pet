@@ -27,7 +27,11 @@ function deferred<T>() {
 
 let token: string | null
 let auth: { token: string | null; isReal: boolean; user: { id: string } | null }
-let pet: { activePetId: string | null }
+let pet: {
+  activePetId: string | null
+  error: string | null
+  refreshPets: ReturnType<typeof vi.fn>
+}
 let connection: {
   isConnected: ReturnType<typeof ref<boolean>>
   lastMessage: ReturnType<typeof ref<SyncMessage | null>>
@@ -45,13 +49,14 @@ beforeEach(() => {
   token = 'token-A'
   vi.stubGlobal('localStorage', { getItem: () => token })
   auth = reactive({ token, isReal: true, user: { id: 'user-A' } })
-  pet = reactive({ activePetId: 'pet-A' })
   connection = {
     isConnected: ref(false), lastMessage: ref(null),
     connect: vi.fn(), disconnect: vi.fn(() => { connection.isConnected.value = false }),
   }
-  loaders = Object.fromEntries(['photo', 'user_tag', 'weight', 'expense', 'event', 'lesson']
+  loaders = Object.fromEntries(['pet', 'photo', 'user_tag', 'weight', 'expense', 'event', 'lesson']
     .map(target => [target, vi.fn().mockResolvedValue(undefined)]))
+  loaders.pet.mockResolvedValue(true)
+  pet = reactive({ activePetId: 'pet-A', error: null, refreshPets: loaders.pet })
   mocks.auth.mockReturnValue(auth)
   mocks.pet.mockReturnValue(pet)
   mocks.socket.mockReturnValue(connection)
@@ -75,12 +80,139 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-async function emit(entityType: string) {
-  connection.lastMessage.value = { type: 'sync_change', entity_type: entityType }
+async function emit(entityType: string, action?: string) {
+  connection.lastMessage.value = { type: 'sync_change', entity_type: entityType, action }
   await nextTick()
 }
 
 describe('application-owned account synchronization', () => {
+  it.each(['create', 'update', 'delete'])('reloads the existing pet catalog for a pet %s notification', async action => {
+    await emit('pet', action)
+    await vi.advanceTimersByTimeAsync(249)
+    expect(loaders.pet).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(loaders.pet).toHaveBeenCalledExactlyOnceWith()
+    for (const [target, loader] of Object.entries(loaders)) {
+      if (target !== 'pet') expect(loader).not.toHaveBeenCalled()
+    }
+    expect(owner.error.value).toBeNull()
+    expect(owner.lastSyncTime.value).not.toBeNull()
+  })
+
+  it.each([
+    { result: false, storeError: 'Pet unavailable', expected: 'Pet unavailable' },
+    { result: false, storeError: null, expected: '宠物档案同步失败，请稍后重试' },
+    { result: true, storeError: 'Pet reload incomplete', expected: 'Pet reload incomplete' },
+  ])('fails the drain for pet result=$result error=$storeError and allows retry', async ({ result, storeError, expected }) => {
+    loaders.pet.mockImplementationOnce(async () => {
+      pet.error = storeError
+      return result
+    })
+    expect(await owner.refresh()).toBe(false)
+    expect(owner.error.value).toBe(expected)
+    expect(owner.lastSyncTime.value).toBeNull()
+    expect(owner.syncing.value).toBe(false)
+    pet.error = null
+    expect(await owner.refresh()).toBe(true)
+    expect(loaders.pet).toHaveBeenCalledTimes(2)
+    expect(owner.error.value).toBeNull()
+    expect(owner.lastSyncTime.value).not.toBeNull()
+  })
+
+  it('catches rejected pet notifications without marking them synchronized', async () => {
+    loaders.pet.mockRejectedValueOnce(new Error('Pet transport failed'))
+    await emit('pet', 'update')
+    await vi.advanceTimersByTimeAsync(250)
+    expect(owner.error.value).toBe('Pet transport failed')
+    expect(owner.lastSyncTime.value).toBeNull()
+    expect(owner.syncing.value).toBe(false)
+    expect(await owner.refresh()).toBe(true)
+    expect(owner.error.value).toBeNull()
+  })
+
+  it.each(['pet-B', null])('drains new selection %s after pet reconciliation without another pet reload', async nextPetId => {
+    const catalog = deferred<boolean>()
+    loaders.pet.mockImplementationOnce(async () => {
+      const result = await catalog.promise
+      pet.activePetId = nextPetId
+      return result
+    })
+    const refresh = owner.refresh()
+    await flushPromises()
+    for (const loader of Object.values(loaders)) expect(loader).toHaveBeenCalledTimes(1)
+    catalog.resolve(true)
+    expect(await refresh).toBe(true)
+    await flushPromises()
+    expect(loaders.pet).toHaveBeenCalledTimes(1)
+    for (const [target, loader] of Object.entries(loaders)) {
+      if (target !== 'pet') expect(loader).toHaveBeenCalledTimes(2)
+    }
+    expect(owner.syncing.value).toBe(false)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(loaders.pet).toHaveBeenCalledTimes(1)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('refreshes active-pet consumers without requesting the pet catalog', async () => {
+    pet.activePetId = 'pet-B'
+    await nextTick()
+    await flushPromises()
+    expect(loaders.pet).not.toHaveBeenCalled()
+    for (const [target, loader] of Object.entries(loaders)) {
+      if (target !== 'pet') expect(loader).toHaveBeenCalledTimes(1)
+    }
+    expect(owner.syncing.value).toBe(false)
+  })
+
+  it('coalesces in-flight pet notifications and does not latch their trailing timer', async () => {
+    const delayed = deferred<boolean>()
+    loaders.pet.mockReturnValueOnce(delayed.promise)
+    await emit('pet', 'create')
+    await vi.advanceTimersByTimeAsync(250)
+    await emit('pet', 'update')
+    await emit('pet', 'delete')
+    expect(loaders.pet).toHaveBeenCalledTimes(1)
+    delayed.resolve(true)
+    await flushPromises()
+    expect(loaders.pet).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(250)
+    expect(owner.syncing.value).toBe(false)
+    await emit('pet', 'create')
+    await vi.advanceTimersByTimeAsync(250)
+    expect(loaders.pet).toHaveBeenCalledTimes(3)
+  })
+
+  it.each(['success', 'false', 'error'])('ignores old-session pet %s without ending the new drain', async outcome => {
+    const oldCatalog = deferred<boolean>()
+    loaders.pet.mockReturnValueOnce(oldCatalog.promise)
+    const oldRefresh = owner.refresh(['pet'])
+    await emit('pet', 'delete')
+    token = 'token-B'
+    auth.token = token
+    auth.user = { id: 'user-B' }
+    await nextTick()
+    await vi.advanceTimersByTimeAsync(250)
+    expect(loaders.pet).toHaveBeenCalledTimes(1)
+    expect(owner.lastSyncTime.value).toBeNull()
+
+    const newCatalog = deferred<boolean>()
+    loaders.pet.mockReturnValueOnce(newCatalog.promise)
+    const newRefresh = owner.refresh(['pet'])
+    if (outcome === 'error') oldCatalog.reject(new Error('Late pet error'))
+    else oldCatalog.resolve(outcome === 'success')
+    expect(await oldRefresh).toBe(false)
+    expect(owner.syncing.value).toBe(true)
+    expect(owner.error.value).toBeNull()
+    expect(owner.lastSyncTime.value).toBeNull()
+
+    newCatalog.resolve(true)
+    expect(await newRefresh).toBe(true)
+    expect(loaders.pet).toHaveBeenCalledTimes(2)
+    expect(owner.syncing.value).toBe(false)
+    expect(owner.error.value).toBeNull()
+    expect(owner.lastSyncTime.value).not.toBeNull()
+  })
+
   it('shares one connection with pages and does not disconnect on page navigation', async () => {
     expect(mocks.socket).toHaveBeenCalledTimes(1)
     expect(connection.connect).toHaveBeenCalledTimes(1)

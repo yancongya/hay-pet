@@ -982,6 +982,32 @@ async function assertProfileMediaJourney(browser, client, account, pet, outputDi
   await page.goto(`${vueUrl}/profile`, { waitUntil: 'networkidle' });
   await page.getByRole('heading', { name: pet.name, exact: true }).waitFor();
 
+  const remoteName = `${pet.name} sync`;
+  const documentMarker = await page.evaluate(() => {
+    window.__catalogDocumentMarker = `${Date.now()}-${Math.random()}`;
+    return window.__catalogDocumentMarker;
+  });
+  const remoteLogin = assertOk(await api(page, '/auth/login', {
+    method: 'POST', body: { username: account.username, password: account.password },
+  }), 'independent pet editor login');
+  if (remoteLogin.user.id !== account.id) throw new Error('Pet editor account differs');
+  assertOk(await api(page, `/pets/${pet.id}`, {
+    token: remoteLogin.access_token, method: 'PUT', body: { name: remoteName },
+  }), 'independent API pet rename');
+  await page.getByRole('heading', { name: remoteName, exact: true }).waitFor();
+  await page.screenshot({ path: join(outputDir, 'profile-catalog-realtime.png'), animations: 'disabled' });
+  assertOk(await api(page, `/pets/${pet.id}`, {
+    token: remoteLogin.access_token, method: 'PUT', body: { name: pet.name },
+  }), 'restore API pet name');
+  await page.getByRole('heading', { name: pet.name, exact: true }).waitFor();
+  if (await page.evaluate(() => window.__catalogDocumentMarker) !== documentMarker) {
+    throw new Error('Pet realtime check unexpectedly reloaded the document');
+  }
+  const catalogRealtime = {
+    userId: account.id, petId: pet.id, renamed: remoteName, restored: pet.name,
+    noDocumentReload: true, source: 'independent API login, not a form edit',
+  };
+
   const fixture = async (color, name) => ({
     name, mimeType: 'image/png',
     buffer: Buffer.from(await page.evaluate(color => {
@@ -1101,7 +1127,7 @@ async function assertProfileMediaJourney(browser, client, account, pet, outputDi
       [25, 181, 100], outputDir, 'profile-flutter-uploaded-avatar',
       reloggedFlutter.page.locator('flutter-view'));
     if (runtimeErrors.length) throw new Error(`Profile runtime errors: ${runtimeErrors.join('; ')}`);
-    return { userId: account.id, petId: pet.id, saves, avatarUrl, mediaLayout,
+    return { userId: account.id, petId: pet.id, catalogRealtime, saves, avatarUrl, mediaLayout,
       uploadCropReplaceClearUi: true, durableImageRecropUi: true,
       webRefreshAndRelogin: true, flutterUiLoginAndPaint: true,
       flutterAvatarPixels: pixels, runtimeErrors: 0,

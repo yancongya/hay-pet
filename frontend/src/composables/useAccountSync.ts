@@ -9,10 +9,11 @@ import { useEventsStore } from '@/stores/events'
 import { useOnlineLessonsStore } from '@/stores/onlineLessons'
 import { useSyncSocket } from '@/composables/useSyncSocket'
 
-type EntityTarget = 'photo' | 'user_tag' | 'weight' | 'expense' | 'event'
+type EntityTarget = 'pet' | 'photo' | 'user_tag' | 'weight' | 'expense' | 'event'
 type Target = EntityTarget | 'lesson'
-const entities: EntityTarget[] = ['photo', 'user_tag', 'weight', 'expense', 'event']
+const entities: EntityTarget[] = ['pet', 'photo', 'user_tag', 'weight', 'expense', 'event']
 const targets: Target[] = [...entities, 'lesson']
+const selectionTargets = targets.filter(target => target !== 'pet')
 const accountSyncKey: InjectionKey<ReturnType<typeof provideAccountSync>> = Symbol('account-sync')
 
 /** One connection for the application; pages consume the same stores and status. */
@@ -41,6 +42,11 @@ export function provideAccountSync() {
   }
 
   async function load(target: Target) {
+    if (target === 'pet') {
+      const refreshed = await pets.refreshPets()
+      if (!refreshed || pets.error) throw new Error(pets.error || '宠物档案同步失败，请稍后重试')
+      return
+    }
     if (target === 'photo') return photos.fetchPhotos()
     if (target === 'user_tag') return tags.fetchAll(true)
     if (target === 'lesson') return lessons.fetchAll({ throwOnError: true })
@@ -116,7 +122,8 @@ export function provideAccountSync() {
   }, { immediate: true })
 
   watch(() => pets.activePetId, () => {
-    if (isRealSession()) void refresh()
+    // Catalog reconciliation may change the selection; do not reload that catalog again.
+    if (isRealSession()) void refresh(selectionTargets)
   })
 
   onUnmounted(() => {

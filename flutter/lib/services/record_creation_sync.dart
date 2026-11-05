@@ -58,5 +58,12 @@ class RecordCreationRejected extends ApiException {
         'photo_not_record_attachment',
         'photo_canonical_id_mismatch',
         'photo_deleted',
+        'invalid_pet_payload',
+        'pet_deleted',
+        'invalid_user_tag_payload',
+        'Tag not found',
+        'Deleted tag ids cannot be reused',
+        'Tag id already exists',
+        'An active tag with this name already exists',
       }.contains(reason);
 }

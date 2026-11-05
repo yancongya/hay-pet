@@ -17,16 +17,15 @@ import 'package:haypet_mobile/repositories/drift_user_tag_repository.dart';
 import 'package:haypet_mobile/repositories/drift_weight_repository.dart';
 import 'package:haypet_mobile/repositories/syncing_pet_repository.dart';
 import 'package:haypet_mobile/repositories/syncing_user_tag_repository.dart';
+import 'package:haypet_mobile/services/account_storage_scope.dart';
+import 'package:haypet_mobile/services/drift_sync_change_store.dart';
 import 'package:haypet_mobile/services/sync_change_builder.dart';
-import 'package:haypet_mobile/services/sync_change_store.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-// Exercise the real queue's asynchronous persistence and rollback behavior.
-// ignore: depend_on_referenced_packages
-import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   for (final type in ['pet', 'user_tag']) {
     group(type, () {
       late _Harness h;
@@ -192,40 +191,37 @@ void main() {
           expect(await h.rows(), before);
         });
 
-        for (final key in ['pending_changes.v1', 'pending_count']) {
-          test('$action queue failure rolls back local storage ($key)',
+        for (final phase in ['before enqueue', 'after enqueue']) {
+          test('$action queue failure rolls back local storage ($phase)',
               () async {
             if (action != 'create') await h.seed();
+            await h.store.listPending();
             final before = await h.rows();
-            final preferences = _FailingPreferences('flutter.sync.$key');
-            SharedPreferencesStorePlatform.instance = preferences;
+            h.store.failAt = phase;
             h.offline();
             await expectLater(h.mutate(action), throwsStateError);
             expect(await h.rows(), before);
             expect(await h.store.listPending(), isEmpty);
-            expect(await preferences.getAll(), isEmpty);
+            expect(h.requests, 0);
             await h.mutate(action);
             expect(await h.store.countPending(), 1);
           });
         }
       }
 
-      test(
-          'pending create edits and deletes keep the ID without premature REST',
+      test('pending create edits and deletes keep the ID through sync push',
           () async {
         h.offline();
         await h.mutate('create');
         final id = h.id;
         final requests = h.requests;
-        h.reply =
-            (_) async => http.Response('{"detail":"not pushed yet"}', 404);
         await h.mutate('update', name: 'Changed again');
         expect(h.id, id);
         expect((await h.store.listPending()).single.entityId, id);
         expect((await h.store.listPending()).single.data!['name'],
             'Changed again');
         await h.mutate('delete');
-        expect(h.requests, requests);
+        expect(h.requests, requests + 2);
         expect((await h.store.listPending()).single.action, 'delete');
       });
 
@@ -240,7 +236,7 @@ void main() {
         expect((await listing).single['name'], 'Changed without timestamp');
       });
 
-      test('in-flight list also preserves a successful REST mutation',
+      test('in-flight list also preserves an acknowledged local mutation',
           () async {
         await h.seed();
         final read = h.holdReads(remoteWrites: true);
@@ -249,7 +245,7 @@ void main() {
         await h.mutate('update');
         expect(await h.store.listPending(), isEmpty);
         read.response.complete(h.listResponse([h.data(name: 'Old')]));
-        expect((await listing).single['name'], 'Remote write');
+        expect((await listing).single['name'], 'Edited');
       });
 
       for (final failure in ['write', 'commit']) {
@@ -263,16 +259,16 @@ void main() {
           if (failure == 'write') {
             h.hooks.failNext = true;
           } else {
-            final reply = h.reply;
-            h.reply = (request) {
-              if (request.method != 'GET') h.interceptor.failNext = true;
-              return reply(request);
+            h.hooks.onWrite = () {
+              h.hooks.onWrite = null;
+              h.interceptor.failNext = true;
             };
           }
           await expectLater(h.mutate('update'), throwsStateError);
           expect(await h.rows(), before);
           expect(await h.store.listPending(), isEmpty);
-          expect(h.requests, 2);
+          // The failed local transaction prevents a mutation HTTP request.
+          expect(h.requests, 1);
           expect(h.hooks.writes, 1);
           read.response.complete(
               h.listResponse([h.data(name: 'Accepted after rollback')]));
@@ -659,19 +655,28 @@ void main() {
 class _Harness {
   _Harness(this.type) {
     db = AppDatabase(NativeDatabase.memory().interceptWith(interceptor));
+    store = _Queue(db,
+        scope: AccountStorageScope.account(
+            backendUrl: 'https://pending.test/api/v1', userId: 'test-account'));
     petLocal = _PetCache(db, hooks);
     tagLocal = _TagCache(db, hooks);
     transport = MockClient((request) {
       requests++;
+      if (request.method != 'GET') {
+        expect(request.method, 'POST');
+        expect(request.url.path, '/api/v1/sync/push');
+      }
       return reply(request);
     });
     api = ApiClient(
-        httpClient: transport, tokenProvider: () async => 'test-account');
+        baseUrl: 'https://pending.test/api/v1',
+        httpClient: transport,
+        tokenProvider: () async => 'test-account');
     recreateRepositories();
   }
 
   final String type;
-  final store = const SyncChangeStore();
+  late final _Queue store;
   final hooks = _WriteHooks();
   final interceptor = _CommitInterceptor();
   late final AppDatabase db;
@@ -753,8 +758,21 @@ class _Harness {
         return read.response.future;
       }
       if (remoteWrites) {
-        return Future.value(
-            http.Response(jsonEncode(data(name: 'Remote write')), 200));
+        final changes = (jsonDecode(request.body)
+            as Map<String, dynamic>)['changes'] as List<dynamic>;
+        return Future.value(http.Response(
+            jsonEncode({
+              'results': [
+                for (final change in changes)
+                  {
+                    'entity_type': change['entity_type'],
+                    'entity_id': change['entity_id'],
+                    'status': 'accepted',
+                    'effective_updated_at': change['updated_at'],
+                  },
+              ],
+            }),
+            200));
       }
       throw http.ClientException('controlled outage');
     };
@@ -820,14 +838,17 @@ class _WriteHooks {
   bool failNext = false;
   int? failOnWrite;
   int writes = 0;
+  void Function()? onWrite;
 
-  Future<void> write(Future<void> Function() operation) async {
-    await operation();
+  Future<T> write<T>(Future<T> Function() operation) async {
+    final result = await operation();
     writes++;
+    onWrite?.call();
     if (failNext || writes == failOnWrite) {
       failNext = false;
       throw StateError('Controlled cache write failure');
     }
+    return result;
   }
 }
 
@@ -835,6 +856,17 @@ class _PetCache extends DriftPetRepository {
   _PetCache(super.database, this.hooks);
   final _WriteHooks hooks;
   int replacements = 0;
+
+  @override
+  Future<Pet> createPet(PetDraft draft) =>
+      hooks.write(() => super.createPet(draft));
+
+  @override
+  Future<Pet> updatePet(String id, PetDraft draft) =>
+      hooks.write(() => super.updatePet(id, draft));
+
+  @override
+  Future<void> deletePet(String id) => hooks.write(() => super.deletePet(id));
 
   @override
   Future<void> upsertPet(Pet pet) => hooks.write(() => super.upsertPet(pet));
@@ -868,18 +900,21 @@ class _CommitInterceptor extends QueryInterceptor {
   }
 }
 
-class _FailingPreferences extends InMemorySharedPreferencesStore {
-  _FailingPreferences(this.failKey) : super.withData({});
-  final String failKey;
-  bool failed = false;
+class _Queue extends DriftSyncChangeStore {
+  _Queue(super.database, {required super.scope});
+  String? failAt;
 
   @override
-  Future<bool> setValue(String valueType, String key, Object value) async {
-    await super.setValue(valueType, key, value);
-    if (!failed && key == failKey) {
-      failed = true;
-      return false;
+  Future<void> enqueue(PendingSyncChange change,
+      {bool Function()? isCurrentSession}) async {
+    final phase = failAt;
+    failAt = null;
+    if (phase == 'before enqueue') {
+      throw StateError('Controlled failure before enqueue');
     }
-    return true;
+    await super.enqueue(change, isCurrentSession: isCurrentSession);
+    if (phase == 'after enqueue') {
+      throw StateError('Controlled failure after enqueue');
+    }
   }
 }

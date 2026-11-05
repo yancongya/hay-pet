@@ -60,18 +60,20 @@ def test_sync_push_pull_api_v1_contract():
 
     assert pull_response.status_code == 200
     body = pull_response.json()
-    assert body["cursor"] >= 1
+    assert body["cursor"] >= 2
     assert body["has_more"] is False
-    assert len(body["changes"]) == 1
-    assert body["changes"][0]["entity_type"] == "pet"
-    assert body["changes"][0]["entity_id"] == pet_id
+    assert len(body["changes"]) == 2
+    assert [change["action"] for change in body["changes"]] == ["create", "update"]
+    assert body["changes"][0]["data"] == pet
+    assert all(change["entity_type"] == "pet" and change["entity_id"] == pet_id
+               for change in body["changes"])
     persisted = client.get(f"/api/v1/pets/{pet_id}", headers=headers)
     assert persisted.status_code == 200
     snapshot = persisted.json()
     assert snapshot["name"] == "Kiwi"
     assert snapshot["type"] == pet["type"]
     assert snapshot["user_id"] == pet["user_id"]
-    assert body["changes"][0]["data"] == snapshot
+    assert body["changes"][1]["data"] == snapshot
 
 
 def test_legacy_sync_prefix_still_works():

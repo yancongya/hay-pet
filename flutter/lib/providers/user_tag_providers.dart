@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../models/saved_record_creation.dart';
 import '../models/user_tag.dart';
 import '../repositories/user_tag_repository.dart';
 import '../repositories/user_tag_repository_provider.dart'
@@ -25,6 +26,9 @@ class UserTagNotifier extends StateNotifier<AsyncValue<List<UserTag>>> {
   UserTagNotifier(this.repository) : super(const AsyncLoading());
   final UserTagRepository repository;
   int _loadRevision = 0;
+  String? _mutationWarning;
+
+  String? get mutationWarning => _mutationWarning;
 
   Future<void> load() async {
     if (!mounted) return;
@@ -41,8 +45,12 @@ class UserTagNotifier extends StateNotifier<AsyncValue<List<UserTag>>> {
 
   Future<UserTag> create(UserTagDraft draft) async {
     _checkMounted();
-    final tag = await repository.createTag(draft);
+    _mutationWarning = null;
+    final saved =
+        await recoverSavedRecord<UserTag>(() => repository.createTag(draft));
     _checkMounted();
+    final tag = saved.record;
+    _mutationWarning = saved.warning;
     _loadRevision++;
     state = AsyncData([
       ...(state.valueOrNull ?? const []).where((item) => item.id != tag.id),
@@ -53,6 +61,7 @@ class UserTagNotifier extends StateNotifier<AsyncValue<List<UserTag>>> {
 
   Future<void> update(String id, UserTagDraft draft) async {
     _checkMounted();
+    _mutationWarning = null;
     final tag = await repository.updateTag(id, draft);
     _checkMounted();
     _loadRevision++;
@@ -66,6 +75,7 @@ class UserTagNotifier extends StateNotifier<AsyncValue<List<UserTag>>> {
 
   Future<void> delete(String id) async {
     _checkMounted();
+    _mutationWarning = null;
     await repository.deleteTag(id);
     _checkMounted();
     _loadRevision++;
