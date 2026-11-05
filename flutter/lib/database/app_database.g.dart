@@ -5676,6 +5676,423 @@ class PetDeletionRowsCompanion extends UpdateCompanion<PetDeletionRow> {
   }
 }
 
+class $RemotePetDeletionRowsTable extends RemotePetDeletionRows
+    with TableInfo<$RemotePetDeletionRowsTable, RemotePetDeletionRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $RemotePetDeletionRowsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _petIdMeta = const VerificationMeta('petId');
+  @override
+  late final GeneratedColumn<String> petId = GeneratedColumn<String>(
+      'pet_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _namespaceMeta =
+      const VerificationMeta('namespace');
+  @override
+  late final GeneratedColumn<String> namespace = GeneratedColumn<String>(
+      'namespace', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _proofJsonMeta =
+      const VerificationMeta('proofJson');
+  @override
+  late final GeneratedColumn<String> proofJson = GeneratedColumn<String>(
+      'proof_json', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _snapshotJsonMeta =
+      const VerificationMeta('snapshotJson');
+  @override
+  late final GeneratedColumn<String> snapshotJson = GeneratedColumn<String>(
+      'snapshot_json', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _childIdsJsonMeta =
+      const VerificationMeta('childIdsJson');
+  @override
+  late final GeneratedColumn<String> childIdsJson = GeneratedColumn<String>(
+      'child_ids_json', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime, int> discoveredAt =
+      GeneratedColumn<int>('discovered_at', aliasedName, false,
+              type: DriftSqlType.int, requiredDuringInsert: true)
+          .withConverter<DateTime>(
+              $RemotePetDeletionRowsTable.$converterdiscoveredAt);
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime?, int> resolvedAt =
+      GeneratedColumn<int>('resolved_at', aliasedName, true,
+              type: DriftSqlType.int, requiredDuringInsert: false)
+          .withConverter<DateTime?>(
+              $RemotePetDeletionRowsTable.$converterresolvedAtn);
+  @override
+  List<GeneratedColumn> get $columns => [
+        petId,
+        namespace,
+        proofJson,
+        snapshotJson,
+        childIdsJson,
+        discoveredAt,
+        resolvedAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'remote_pet_deletion_rows';
+  @override
+  VerificationContext validateIntegrity(
+      Insertable<RemotePetDeletionRow> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('pet_id')) {
+      context.handle(
+          _petIdMeta, petId.isAcceptableOrUnknown(data['pet_id']!, _petIdMeta));
+    } else if (isInserting) {
+      context.missing(_petIdMeta);
+    }
+    if (data.containsKey('namespace')) {
+      context.handle(_namespaceMeta,
+          namespace.isAcceptableOrUnknown(data['namespace']!, _namespaceMeta));
+    } else if (isInserting) {
+      context.missing(_namespaceMeta);
+    }
+    if (data.containsKey('proof_json')) {
+      context.handle(_proofJsonMeta,
+          proofJson.isAcceptableOrUnknown(data['proof_json']!, _proofJsonMeta));
+    } else if (isInserting) {
+      context.missing(_proofJsonMeta);
+    }
+    if (data.containsKey('snapshot_json')) {
+      context.handle(
+          _snapshotJsonMeta,
+          snapshotJson.isAcceptableOrUnknown(
+              data['snapshot_json']!, _snapshotJsonMeta));
+    }
+    if (data.containsKey('child_ids_json')) {
+      context.handle(
+          _childIdsJsonMeta,
+          childIdsJson.isAcceptableOrUnknown(
+              data['child_ids_json']!, _childIdsJsonMeta));
+    } else if (isInserting) {
+      context.missing(_childIdsJsonMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {petId};
+  @override
+  RemotePetDeletionRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return RemotePetDeletionRow(
+      petId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}pet_id'])!,
+      namespace: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}namespace'])!,
+      proofJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}proof_json'])!,
+      snapshotJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}snapshot_json']),
+      childIdsJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}child_ids_json'])!,
+      discoveredAt: $RemotePetDeletionRowsTable.$converterdiscoveredAt.fromSql(
+          attachedDatabase.typeMapping.read(
+              DriftSqlType.int, data['${effectivePrefix}discovered_at'])!),
+      resolvedAt: $RemotePetDeletionRowsTable.$converterresolvedAtn.fromSql(
+          attachedDatabase.typeMapping
+              .read(DriftSqlType.int, data['${effectivePrefix}resolved_at'])),
+    );
+  }
+
+  @override
+  $RemotePetDeletionRowsTable createAlias(String alias) {
+    return $RemotePetDeletionRowsTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<DateTime, int> $converterdiscoveredAt =
+      const MicrosecondDateTimeConverter();
+  static TypeConverter<DateTime, int> $converterresolvedAt =
+      const MicrosecondDateTimeConverter();
+  static TypeConverter<DateTime?, int?> $converterresolvedAtn =
+      NullAwareTypeConverter.wrap($converterresolvedAt);
+}
+
+class RemotePetDeletionRow extends DataClass
+    implements Insertable<RemotePetDeletionRow> {
+  final String petId;
+  final String namespace;
+  final String proofJson;
+  final String? snapshotJson;
+  final String childIdsJson;
+  final DateTime discoveredAt;
+  final DateTime? resolvedAt;
+  const RemotePetDeletionRow(
+      {required this.petId,
+      required this.namespace,
+      required this.proofJson,
+      this.snapshotJson,
+      required this.childIdsJson,
+      required this.discoveredAt,
+      this.resolvedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['pet_id'] = Variable<String>(petId);
+    map['namespace'] = Variable<String>(namespace);
+    map['proof_json'] = Variable<String>(proofJson);
+    if (!nullToAbsent || snapshotJson != null) {
+      map['snapshot_json'] = Variable<String>(snapshotJson);
+    }
+    map['child_ids_json'] = Variable<String>(childIdsJson);
+    {
+      map['discovered_at'] = Variable<int>($RemotePetDeletionRowsTable
+          .$converterdiscoveredAt
+          .toSql(discoveredAt));
+    }
+    if (!nullToAbsent || resolvedAt != null) {
+      map['resolved_at'] = Variable<int>(
+          $RemotePetDeletionRowsTable.$converterresolvedAtn.toSql(resolvedAt));
+    }
+    return map;
+  }
+
+  RemotePetDeletionRowsCompanion toCompanion(bool nullToAbsent) {
+    return RemotePetDeletionRowsCompanion(
+      petId: Value(petId),
+      namespace: Value(namespace),
+      proofJson: Value(proofJson),
+      snapshotJson: snapshotJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(snapshotJson),
+      childIdsJson: Value(childIdsJson),
+      discoveredAt: Value(discoveredAt),
+      resolvedAt: resolvedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(resolvedAt),
+    );
+  }
+
+  factory RemotePetDeletionRow.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return RemotePetDeletionRow(
+      petId: serializer.fromJson<String>(json['petId']),
+      namespace: serializer.fromJson<String>(json['namespace']),
+      proofJson: serializer.fromJson<String>(json['proofJson']),
+      snapshotJson: serializer.fromJson<String?>(json['snapshotJson']),
+      childIdsJson: serializer.fromJson<String>(json['childIdsJson']),
+      discoveredAt: serializer.fromJson<DateTime>(json['discoveredAt']),
+      resolvedAt: serializer.fromJson<DateTime?>(json['resolvedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'petId': serializer.toJson<String>(petId),
+      'namespace': serializer.toJson<String>(namespace),
+      'proofJson': serializer.toJson<String>(proofJson),
+      'snapshotJson': serializer.toJson<String?>(snapshotJson),
+      'childIdsJson': serializer.toJson<String>(childIdsJson),
+      'discoveredAt': serializer.toJson<DateTime>(discoveredAt),
+      'resolvedAt': serializer.toJson<DateTime?>(resolvedAt),
+    };
+  }
+
+  RemotePetDeletionRow copyWith(
+          {String? petId,
+          String? namespace,
+          String? proofJson,
+          Value<String?> snapshotJson = const Value.absent(),
+          String? childIdsJson,
+          DateTime? discoveredAt,
+          Value<DateTime?> resolvedAt = const Value.absent()}) =>
+      RemotePetDeletionRow(
+        petId: petId ?? this.petId,
+        namespace: namespace ?? this.namespace,
+        proofJson: proofJson ?? this.proofJson,
+        snapshotJson:
+            snapshotJson.present ? snapshotJson.value : this.snapshotJson,
+        childIdsJson: childIdsJson ?? this.childIdsJson,
+        discoveredAt: discoveredAt ?? this.discoveredAt,
+        resolvedAt: resolvedAt.present ? resolvedAt.value : this.resolvedAt,
+      );
+  RemotePetDeletionRow copyWithCompanion(RemotePetDeletionRowsCompanion data) {
+    return RemotePetDeletionRow(
+      petId: data.petId.present ? data.petId.value : this.petId,
+      namespace: data.namespace.present ? data.namespace.value : this.namespace,
+      proofJson: data.proofJson.present ? data.proofJson.value : this.proofJson,
+      snapshotJson: data.snapshotJson.present
+          ? data.snapshotJson.value
+          : this.snapshotJson,
+      childIdsJson: data.childIdsJson.present
+          ? data.childIdsJson.value
+          : this.childIdsJson,
+      discoveredAt: data.discoveredAt.present
+          ? data.discoveredAt.value
+          : this.discoveredAt,
+      resolvedAt:
+          data.resolvedAt.present ? data.resolvedAt.value : this.resolvedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RemotePetDeletionRow(')
+          ..write('petId: $petId, ')
+          ..write('namespace: $namespace, ')
+          ..write('proofJson: $proofJson, ')
+          ..write('snapshotJson: $snapshotJson, ')
+          ..write('childIdsJson: $childIdsJson, ')
+          ..write('discoveredAt: $discoveredAt, ')
+          ..write('resolvedAt: $resolvedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(petId, namespace, proofJson, snapshotJson,
+      childIdsJson, discoveredAt, resolvedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is RemotePetDeletionRow &&
+          other.petId == this.petId &&
+          other.namespace == this.namespace &&
+          other.proofJson == this.proofJson &&
+          other.snapshotJson == this.snapshotJson &&
+          other.childIdsJson == this.childIdsJson &&
+          other.discoveredAt == this.discoveredAt &&
+          other.resolvedAt == this.resolvedAt);
+}
+
+class RemotePetDeletionRowsCompanion
+    extends UpdateCompanion<RemotePetDeletionRow> {
+  final Value<String> petId;
+  final Value<String> namespace;
+  final Value<String> proofJson;
+  final Value<String?> snapshotJson;
+  final Value<String> childIdsJson;
+  final Value<DateTime> discoveredAt;
+  final Value<DateTime?> resolvedAt;
+  final Value<int> rowid;
+  const RemotePetDeletionRowsCompanion({
+    this.petId = const Value.absent(),
+    this.namespace = const Value.absent(),
+    this.proofJson = const Value.absent(),
+    this.snapshotJson = const Value.absent(),
+    this.childIdsJson = const Value.absent(),
+    this.discoveredAt = const Value.absent(),
+    this.resolvedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  RemotePetDeletionRowsCompanion.insert({
+    required String petId,
+    required String namespace,
+    required String proofJson,
+    this.snapshotJson = const Value.absent(),
+    required String childIdsJson,
+    required DateTime discoveredAt,
+    this.resolvedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : petId = Value(petId),
+        namespace = Value(namespace),
+        proofJson = Value(proofJson),
+        childIdsJson = Value(childIdsJson),
+        discoveredAt = Value(discoveredAt);
+  static Insertable<RemotePetDeletionRow> custom({
+    Expression<String>? petId,
+    Expression<String>? namespace,
+    Expression<String>? proofJson,
+    Expression<String>? snapshotJson,
+    Expression<String>? childIdsJson,
+    Expression<int>? discoveredAt,
+    Expression<int>? resolvedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (petId != null) 'pet_id': petId,
+      if (namespace != null) 'namespace': namespace,
+      if (proofJson != null) 'proof_json': proofJson,
+      if (snapshotJson != null) 'snapshot_json': snapshotJson,
+      if (childIdsJson != null) 'child_ids_json': childIdsJson,
+      if (discoveredAt != null) 'discovered_at': discoveredAt,
+      if (resolvedAt != null) 'resolved_at': resolvedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  RemotePetDeletionRowsCompanion copyWith(
+      {Value<String>? petId,
+      Value<String>? namespace,
+      Value<String>? proofJson,
+      Value<String?>? snapshotJson,
+      Value<String>? childIdsJson,
+      Value<DateTime>? discoveredAt,
+      Value<DateTime?>? resolvedAt,
+      Value<int>? rowid}) {
+    return RemotePetDeletionRowsCompanion(
+      petId: petId ?? this.petId,
+      namespace: namespace ?? this.namespace,
+      proofJson: proofJson ?? this.proofJson,
+      snapshotJson: snapshotJson ?? this.snapshotJson,
+      childIdsJson: childIdsJson ?? this.childIdsJson,
+      discoveredAt: discoveredAt ?? this.discoveredAt,
+      resolvedAt: resolvedAt ?? this.resolvedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (petId.present) {
+      map['pet_id'] = Variable<String>(petId.value);
+    }
+    if (namespace.present) {
+      map['namespace'] = Variable<String>(namespace.value);
+    }
+    if (proofJson.present) {
+      map['proof_json'] = Variable<String>(proofJson.value);
+    }
+    if (snapshotJson.present) {
+      map['snapshot_json'] = Variable<String>(snapshotJson.value);
+    }
+    if (childIdsJson.present) {
+      map['child_ids_json'] = Variable<String>(childIdsJson.value);
+    }
+    if (discoveredAt.present) {
+      map['discovered_at'] = Variable<int>($RemotePetDeletionRowsTable
+          .$converterdiscoveredAt
+          .toSql(discoveredAt.value));
+    }
+    if (resolvedAt.present) {
+      map['resolved_at'] = Variable<int>($RemotePetDeletionRowsTable
+          .$converterresolvedAtn
+          .toSql(resolvedAt.value));
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RemotePetDeletionRowsCompanion(')
+          ..write('petId: $petId, ')
+          ..write('namespace: $namespace, ')
+          ..write('proofJson: $proofJson, ')
+          ..write('snapshotJson: $snapshotJson, ')
+          ..write('childIdsJson: $childIdsJson, ')
+          ..write('discoveredAt: $discoveredAt, ')
+          ..write('resolvedAt: $resolvedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -5692,6 +6109,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $AccountSettingsRowsTable(this);
   late final $PetDeletionRowsTable petDeletionRows =
       $PetDeletionRowsTable(this);
+  late final $RemotePetDeletionRowsTable remotePetDeletionRows =
+      $RemotePetDeletionRowsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -5706,7 +6125,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         syncOutboxRows,
         syncOutboxStates,
         accountSettingsRows,
-        petDeletionRows
+        petDeletionRows,
+        remotePetDeletionRows
       ];
 }
 
@@ -8369,6 +8789,225 @@ typedef $$PetDeletionRowsTableProcessedTableManager = ProcessedTableManager<
     ),
     PetDeletionRow,
     PrefetchHooks Function()>;
+typedef $$RemotePetDeletionRowsTableCreateCompanionBuilder
+    = RemotePetDeletionRowsCompanion Function({
+  required String petId,
+  required String namespace,
+  required String proofJson,
+  Value<String?> snapshotJson,
+  required String childIdsJson,
+  required DateTime discoveredAt,
+  Value<DateTime?> resolvedAt,
+  Value<int> rowid,
+});
+typedef $$RemotePetDeletionRowsTableUpdateCompanionBuilder
+    = RemotePetDeletionRowsCompanion Function({
+  Value<String> petId,
+  Value<String> namespace,
+  Value<String> proofJson,
+  Value<String?> snapshotJson,
+  Value<String> childIdsJson,
+  Value<DateTime> discoveredAt,
+  Value<DateTime?> resolvedAt,
+  Value<int> rowid,
+});
+
+class $$RemotePetDeletionRowsTableFilterComposer
+    extends Composer<_$AppDatabase, $RemotePetDeletionRowsTable> {
+  $$RemotePetDeletionRowsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get petId => $composableBuilder(
+      column: $table.petId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get namespace => $composableBuilder(
+      column: $table.namespace, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get proofJson => $composableBuilder(
+      column: $table.proofJson, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get snapshotJson => $composableBuilder(
+      column: $table.snapshotJson, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get childIdsJson => $composableBuilder(
+      column: $table.childIdsJson, builder: (column) => ColumnFilters(column));
+
+  ColumnWithTypeConverterFilters<DateTime, DateTime, int> get discoveredAt =>
+      $composableBuilder(
+          column: $table.discoveredAt,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnWithTypeConverterFilters<DateTime?, DateTime, int> get resolvedAt =>
+      $composableBuilder(
+          column: $table.resolvedAt,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
+}
+
+class $$RemotePetDeletionRowsTableOrderingComposer
+    extends Composer<_$AppDatabase, $RemotePetDeletionRowsTable> {
+  $$RemotePetDeletionRowsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get petId => $composableBuilder(
+      column: $table.petId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get namespace => $composableBuilder(
+      column: $table.namespace, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get proofJson => $composableBuilder(
+      column: $table.proofJson, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get snapshotJson => $composableBuilder(
+      column: $table.snapshotJson,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get childIdsJson => $composableBuilder(
+      column: $table.childIdsJson,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get discoveredAt => $composableBuilder(
+      column: $table.discoveredAt,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get resolvedAt => $composableBuilder(
+      column: $table.resolvedAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$RemotePetDeletionRowsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $RemotePetDeletionRowsTable> {
+  $$RemotePetDeletionRowsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get petId =>
+      $composableBuilder(column: $table.petId, builder: (column) => column);
+
+  GeneratedColumn<String> get namespace =>
+      $composableBuilder(column: $table.namespace, builder: (column) => column);
+
+  GeneratedColumn<String> get proofJson =>
+      $composableBuilder(column: $table.proofJson, builder: (column) => column);
+
+  GeneratedColumn<String> get snapshotJson => $composableBuilder(
+      column: $table.snapshotJson, builder: (column) => column);
+
+  GeneratedColumn<String> get childIdsJson => $composableBuilder(
+      column: $table.childIdsJson, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DateTime, int> get discoveredAt =>
+      $composableBuilder(
+          column: $table.discoveredAt, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DateTime?, int> get resolvedAt =>
+      $composableBuilder(
+          column: $table.resolvedAt, builder: (column) => column);
+}
+
+class $$RemotePetDeletionRowsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $RemotePetDeletionRowsTable,
+    RemotePetDeletionRow,
+    $$RemotePetDeletionRowsTableFilterComposer,
+    $$RemotePetDeletionRowsTableOrderingComposer,
+    $$RemotePetDeletionRowsTableAnnotationComposer,
+    $$RemotePetDeletionRowsTableCreateCompanionBuilder,
+    $$RemotePetDeletionRowsTableUpdateCompanionBuilder,
+    (
+      RemotePetDeletionRow,
+      BaseReferences<_$AppDatabase, $RemotePetDeletionRowsTable,
+          RemotePetDeletionRow>
+    ),
+    RemotePetDeletionRow,
+    PrefetchHooks Function()> {
+  $$RemotePetDeletionRowsTableTableManager(
+      _$AppDatabase db, $RemotePetDeletionRowsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$RemotePetDeletionRowsTableFilterComposer(
+                  $db: db, $table: table),
+          createOrderingComposer: () =>
+              $$RemotePetDeletionRowsTableOrderingComposer(
+                  $db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$RemotePetDeletionRowsTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> petId = const Value.absent(),
+            Value<String> namespace = const Value.absent(),
+            Value<String> proofJson = const Value.absent(),
+            Value<String?> snapshotJson = const Value.absent(),
+            Value<String> childIdsJson = const Value.absent(),
+            Value<DateTime> discoveredAt = const Value.absent(),
+            Value<DateTime?> resolvedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              RemotePetDeletionRowsCompanion(
+            petId: petId,
+            namespace: namespace,
+            proofJson: proofJson,
+            snapshotJson: snapshotJson,
+            childIdsJson: childIdsJson,
+            discoveredAt: discoveredAt,
+            resolvedAt: resolvedAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String petId,
+            required String namespace,
+            required String proofJson,
+            Value<String?> snapshotJson = const Value.absent(),
+            required String childIdsJson,
+            required DateTime discoveredAt,
+            Value<DateTime?> resolvedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              RemotePetDeletionRowsCompanion.insert(
+            petId: petId,
+            namespace: namespace,
+            proofJson: proofJson,
+            snapshotJson: snapshotJson,
+            childIdsJson: childIdsJson,
+            discoveredAt: discoveredAt,
+            resolvedAt: resolvedAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$RemotePetDeletionRowsTableProcessedTableManager
+    = ProcessedTableManager<
+        _$AppDatabase,
+        $RemotePetDeletionRowsTable,
+        RemotePetDeletionRow,
+        $$RemotePetDeletionRowsTableFilterComposer,
+        $$RemotePetDeletionRowsTableOrderingComposer,
+        $$RemotePetDeletionRowsTableAnnotationComposer,
+        $$RemotePetDeletionRowsTableCreateCompanionBuilder,
+        $$RemotePetDeletionRowsTableUpdateCompanionBuilder,
+        (
+          RemotePetDeletionRow,
+          BaseReferences<_$AppDatabase, $RemotePetDeletionRowsTable,
+              RemotePetDeletionRow>
+        ),
+        RemotePetDeletionRow,
+        PrefetchHooks Function()>;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -8393,4 +9032,6 @@ class $AppDatabaseManager {
       $$AccountSettingsRowsTableTableManager(_db, _db.accountSettingsRows);
   $$PetDeletionRowsTableTableManager get petDeletionRows =>
       $$PetDeletionRowsTableTableManager(_db, _db.petDeletionRows);
+  $$RemotePetDeletionRowsTableTableManager get remotePetDeletionRows =>
+      $$RemotePetDeletionRowsTableTableManager(_db, _db.remotePetDeletionRows);
 }

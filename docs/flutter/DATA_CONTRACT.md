@@ -416,6 +416,43 @@ in `docs/PLAN.md` and the dated verification report.
   These results do not prove native screen/OS lifecycle behavior or resolve
   another device's deletion while this device holds never-uploaded children.
 
+### Native Remote Deletion Preservation
+
+The preservation primitive and read-only sync summary are implemented. Scoped
+automation and real-account evidence are recorded in
+[the preservation verification](../verification/2026-11-05-remote-pet-preservation.md);
+recovery/discard interaction and native-device acceptance remain open in PLAN.
+
+- Before native push, and after each pull page arrives, resolve parent IDs from
+  pending requests and incoming deletions using explicit or cached row ownership,
+  then query explicit deletion evidence in bounded batches. Child-first pages
+  are checked even with no pending work. Unknown legacy ownership stays untouched.
+  A 404 or missing
+  proof never authorizes local deletion. Web's server-first repositories do
+  not use this native recovery store.
+- Persist a separate remote-deletion marker, full cached tree and matching
+  original outbox snapshots in the same Drift transaction before removing the
+  live tree/queue entries. Preserve cached dependency context for check-ins,
+  record attachments and lesson audio; do not call local intentional-deletion
+  compensation to pretend this was the user's own deletion.
+- Reserve the existing push lock, then cache gate/transaction for this change.
+  Recheck the account session and capture current rows after the proof request.
+  A late response cannot overwrite or remove preserved work. Normal pull pages
+  may consume suppressed parent/child changes only after the preservation
+  commits; their own cursor is unchanged by the proof lookup.
+- Inside each pull deletion's cache transaction, recheck pending work for the
+  whole owning pet, including cached ownership for legacy requests. New sibling
+  work that arrived during HTTP or projection refresh defers deletion without
+  losing dependency rows. The next preflight can preserve the complete tree.
+- The proof lookup has a 15-second overall timeout. It releases the push lock
+  on failure, and late responses cannot write data or request another batch.
+- Keep a minimal suppression marker after explicit recovery/discard, so old
+  pulls, refreshes and writes cannot recreate the deleted tree. Pending recovery
+  snapshots block orphan-media cleanup and unsafe global queue replacement.
+  Clearing ordinary records or signing out does not erase this recovery area.
+- Recovery/discard UI and media-safe remapping remain required parts of the
+  full workflow, not implied by committing the preservation primitive.
+
 ### Durable Creation Recovery
 
 - Native weight/expense/event creation persists the record and its existing

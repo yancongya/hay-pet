@@ -16,6 +16,7 @@ import '../repositories/record_sync_coordinator.dart';
 import '../utils/api_timestamp.dart';
 import 'account_settings_store.dart';
 import 'native_pet_deletion_store.dart';
+import 'native_pet_tree_snapshot.dart';
 
 import 'sync_change_builder.dart';
 import 'sync_change_store.dart';
@@ -75,14 +76,18 @@ class SyncPullApplier {
                 (item) => item.entityType == type && item.entityId == id)) {
               return false;
             }
-            // Keep the owning pet visible until its pending child writes resolve.
-            if (type == 'pet' &&
-                raw['action'] == 'delete' &&
-                pending.any((item) =>
-                    const {'weight', 'expense', 'event', 'photo'}
-                        .contains(item.entityType) &&
-                    item.data?['pet_id'] == id)) {
-              return false;
+            // Recheck under the cache transaction: pending siblings may have
+            // arrived during proof HTTP or the provider's projection refresh.
+            if (raw['action'] == 'delete' && pending.isNotEmpty) {
+              final data = raw['data'];
+              final parent = await NativePetTreeSnapshot.parentId(database,
+                  type!, id!, data is Map<String, dynamic> ? data : null);
+              if (parent != null &&
+                  (await NativePetTreeSnapshot.pendingParentIds(
+                          database, pending))
+                      .contains(parent)) {
+                return false;
+              }
             }
           }
           if (_isCurrentSession?.call() == false) return false;

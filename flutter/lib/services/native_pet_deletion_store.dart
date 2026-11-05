@@ -4,6 +4,8 @@ import 'package:drift/drift.dart';
 
 import '../database/app_database.dart';
 import '../models/sync_change.dart';
+import 'native_pet_tree_snapshot.dart';
+import 'native_remote_pet_deletion_store.dart';
 import 'sync_change_builder.dart';
 import 'sync_change_store.dart';
 
@@ -32,7 +34,9 @@ class NativePetDeletionStore {
     }
   }
 
-  Future<bool> isSuppressed(String petId) async => await _marker(petId) != null;
+  Future<bool> isSuppressed(String petId) async =>
+      await _marker(petId) != null ||
+      await NativeRemotePetDeletionStore(database).marker(petId) != null;
 
   Future<void> assertWritable(String petId) async {
     if (await isSuppressed(petId)) {
@@ -44,17 +48,22 @@ class NativePetDeletionStore {
       (await (database.select(database.petDeletionRows)
                 ..where((row) => row.confirmed.equals(false)))
               .get())
-          .isNotEmpty;
+          .isNotEmpty ||
+      await NativeRemotePetDeletionStore(database).hasPending();
 
   Future<bool?> pullDisposition(Map<String, dynamic> change) async {
     final type = change['entity_type'];
     final id = change['entity_id'];
-    if (type == 'pet' && id is String) return (await _marker(id))?.confirmed;
+    final remote =
+        await NativeRemotePetDeletionStore(database).pullDisposition(change);
+    if (type == 'pet' && id is String) {
+      return (await _marker(id))?.confirmed ?? remote;
+    }
     if (!_childTypes.contains(type) || id is! String) return null;
     final data = change['data'];
     final petId = data is Map ? data['pet_id'] : null;
     final markers = await database.select(database.petDeletionRows).get();
-    bool? result;
+    bool? result = remote;
     for (final marker in markers) {
       await _checkNamespace(marker.namespace);
       final ids = _object(marker.childIdsJson);
@@ -85,49 +94,14 @@ class NativePetDeletionStore {
       }
       return _pending(pending);
     }
-    final pet = await (database.select(database.petRows)
-          ..where((row) => row.id.equals(petId)))
-        .getSingleOrNull();
-    if (pet == null) throw StateError('宠物尚未缓存或已删除，请刷新后重试');
-    final weights = await database.select(database.weightRows).get();
-    final expenses = await database.select(database.expenseRows).get();
-    final events = await database.select(database.eventRows).get();
-    final photos = await database.select(database.photoRows).get();
-    final owners = <String, Map<String, String>>{
-      'weight': {for (final row in weights) row.id: row.petId},
-      'expense': {for (final row in expenses) row.id: row.petId},
-      'event': {for (final row in events) row.id: row.petId},
-      'photo': {for (final row in photos) row.id: row.petId},
-    };
-    final childIds = <String, Set<String>>{
-      for (final type in _childTypes)
-        type: {
-          for (final entry in owners[type]!.entries)
-            if (entry.value == petId) entry.key
-        },
-    };
-    final removed = <SyncOutboxRow>[];
-    var version = pet.updatedAt;
-    for (final row in await database.select(database.syncOutboxRows).get()) {
-      final change = _pending(row);
-      var belongs = change.entityType == 'pet' && change.entityId == petId;
-      if (_childTypes.contains(change.entityType)) {
-        final claimed = change.data?['pet_id'];
-        final owner = owners[change.entityType]![change.entityId];
-        belongs = claimed == petId || owner == petId;
-        if (belongs &&
-            ((claimed != null && claimed != petId) ||
-                (owner != null && owner != petId))) {
-          throw StateError('待同步记录的宠物归属冲突，已停止删除');
-        }
-        if (belongs) childIds[change.entityType]!.add(change.entityId);
-      }
-      if (belongs) {
-        removed.add(row);
-        if (change.updatedAt.isAfter(version)) version = change.updatedAt;
-      }
+    if (await NativeRemotePetDeletionStore(database).marker(petId) != null) {
+      throw StateError('宠物已在其他设备删除，请先处理本机保留数据');
     }
-    if (localOnly && removed.isNotEmpty) {
+    final snapshot = await NativePetTreeSnapshot.capture(database, petId);
+    final pet = snapshot.pet;
+    if (pet == null) throw StateError('宠物尚未缓存或已删除，请刷新后重试');
+    final version = snapshot.latestVersion!;
+    if (localOnly && snapshot.outboxRows.isNotEmpty) {
       throw StateError('存在待同步数据，请通过云同步账号删除宠物');
     }
     var request = tombstoneSyncChange(entityType: 'pet', entityId: petId);
@@ -137,63 +111,21 @@ class NativePetDeletionStore {
           updatedAt: next,
           localId: 'pet:$petId:delete:${next.microsecondsSinceEpoch}');
     }
-    final snapshot = {
-      'pet': pet.toJson(serializer: _serializer),
-      'weight': [
-        for (final row in weights)
-          if (row.petId == petId) row.toJson(serializer: _serializer)
-      ],
-      'expense': [
-        for (final row in expenses)
-          if (row.petId == petId) row.toJson(serializer: _serializer)
-      ],
-      'event': [
-        for (final row in events)
-          if (row.petId == petId) row.toJson(serializer: _serializer)
-      ],
-      'photo': [
-        for (final row in photos)
-          if (row.petId == petId) row.toJson(serializer: _serializer)
-      ],
-      'outbox': [for (final row in removed) row.toJson()],
-    };
     await database
         .into(database.petDeletionRows)
         .insert(PetDeletionRowsCompanion.insert(
           petId: petId,
           namespace: namespace,
           requestJson: jsonEncode(request.toJson()),
-          snapshotJson: Value(localOnly ? null : jsonEncode(snapshot)),
+          snapshotJson: Value(localOnly ? null : jsonEncode(snapshot.toJson())),
           childIdsJson: jsonEncode({
-            for (final entry in childIds.entries)
+            for (final entry in snapshot.childIds.entries)
               entry.key: entry.value.toList()..sort()
           }),
           confirmed: Value(localOnly),
         ));
-    await _removeTree(petId);
-    for (final row in removed) {
-      await (database.delete(database.syncOutboxRows)
-            ..where((item) => item.sequence.equals(row.sequence)))
-          .go();
-    }
+    await snapshot.removeLiveTree(database);
     return localOnly ? null : request;
-  }
-
-  Future<void> _removeTree(String id) async {
-    await (database.delete(database.weightRows)
-          ..where((row) => row.petId.equals(id)))
-        .go();
-    await (database.delete(database.expenseRows)
-          ..where((row) => row.petId.equals(id)))
-        .go();
-    await (database.delete(database.eventRows)
-          ..where((row) => row.petId.equals(id)))
-        .go();
-    await (database.delete(database.photoRows)
-          ..where((row) => row.petId.equals(id)))
-        .go();
-    await (database.delete(database.petRows)..where((row) => row.id.equals(id)))
-        .go();
   }
 
   Future<void> confirm(PendingSyncChange request, String namespace) async {
@@ -291,6 +223,7 @@ class NativePetDeletionStore {
   }
 
   Future<void> assertQueueReplacement(List<PendingSyncChange> changes) async {
+    await NativeRemotePetDeletionStore(database).assertQueueReplacement();
     for (final marker
         in await database.select(database.petDeletionRows).get()) {
       await _checkNamespace(marker.namespace);
@@ -302,6 +235,11 @@ class NativePetDeletionStore {
   }
 
   Future<void> assertEnqueue(PendingSyncChange change) async {
+    if (await NativeRemotePetDeletionStore(database)
+            .pullDisposition(change.toPushJson()) !=
+        null) {
+      throw StateError('宠物已在其他设备删除，不能新增同步请求');
+    }
     if (change.entityType == 'pet' && change.action == 'delete') {
       final marker = await _marker(change.entityId);
       if (marker == null ||
@@ -322,16 +260,8 @@ class NativePetDeletionStore {
           .map((row) => (row as Map).cast<String, dynamic>());
   static PendingSyncChange _request(PetDeletionRow marker) =>
       SyncChangeStore.decodePending('[${marker.requestJson}]').single;
-  static PendingSyncChange _pending(SyncOutboxRow row) {
-    final pending =
-        SyncChangeStore.decodePending('[${row.snapshotJson}]').single;
-    if (pending.localId != row.localId ||
-        pending.entityId != row.entityId ||
-        pending.entityType != row.entityType) {
-      throw const FormatException('本地同步队列索引与原始请求不一致');
-    }
-    return pending;
-  }
+  static PendingSyncChange _pending(SyncOutboxRow row) =>
+      NativePetTreeSnapshot.pending(row);
 
   static bool _same(PendingSyncChange a, PendingSyncChange b) =>
       a.localId == b.localId &&

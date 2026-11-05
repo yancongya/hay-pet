@@ -1,13 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/sync_change.dart';
-import '../../providers/sync_backup_provider.dart';
 import '../../providers/account_storage_providers.dart';
+import '../../providers/remote_pet_deletion_recovery_provider.dart';
 import '../../providers/session_providers.dart';
+import '../../providers/sync_backup_provider.dart';
+import '../../services/remote_pet_deletion_recovery.dart';
 import '../../services/sync_realtime_service.dart';
-import '../../utils/user_facing_error.dart';
 import '../../theme/tokens.dart';
+import '../../utils/user_facing_error.dart';
 import 'settings_subpage_widgets.dart';
 
 class SyncDetailScreen extends ConsumerStatefulWidget {
@@ -18,41 +22,82 @@ class SyncDetailScreen extends ConsumerStatefulWidget {
 }
 
 class _SyncDetailScreenState extends ConsumerState<SyncDetailScreen> {
-  List<PendingSyncChange> _pending = const [];
+  List<PendingSyncChange>? _pending;
+  List<RemotePetRecoveryItem>? _retained;
   String? _queueError;
+  String? _recoveryError;
+  int _loadGeneration = 0;
 
   @override
   void initState() {
     super.initState();
-    _loadPending();
+    _loadSummary();
   }
 
-  Future<void> _loadPending() async {
+  void _loadSummary() {
+    if (!mounted) return;
+    final generation = ++_loadGeneration;
     final session = ref.read(sessionProvider);
+    setState(() {
+      _pending = null;
+      _retained = null;
+      _queueError = null;
+      _recoveryError = null;
+    });
+    // Session listeners run before all dependent providers are invalidated.
+    // Clear immediately, then read the new account after that propagation.
+    scheduleMicrotask(() {
+      if (!_isCurrentLoad(generation, session)) return;
+      unawaited(_loadPending(generation, session));
+      unawaited(_loadRetained(generation, session));
+    });
+  }
+
+  bool _isCurrentLoad(int generation, SessionState session) =>
+      mounted &&
+      generation == _loadGeneration &&
+      identical(ref.read(sessionProvider), session);
+
+  Future<void> _loadPending(int generation, SessionState session) async {
     try {
       final pending = await ref.read(syncChangeStoreProvider).listPending();
-      if (!mounted || !identical(ref.read(sessionProvider), session)) return;
+      if (!_isCurrentLoad(generation, session)) return;
       setState(() {
         _pending = pending;
         _queueError = null;
       });
     } catch (error) {
-      if (!mounted || !identical(ref.read(sessionProvider), session)) return;
+      if (!_isCurrentLoad(generation, session)) return;
       setState(() {
-        _pending = const [];
         _queueError = userFacingError(error, fallback: '待同步队列读取失败');
+      });
+    }
+  }
+
+  Future<void> _loadRetained(int generation, SessionState session) async {
+    try {
+      final retained = await ref.read(remotePetDeletionRecoveryProvider).list();
+      if (!_isCurrentLoad(generation, session)) return;
+      setState(() {
+        _retained = retained;
+        _recoveryError = null;
+      });
+    } catch (error) {
+      if (!_isCurrentLoad(generation, session)) return;
+      setState(() {
+        _recoveryError = userFacingError(error, fallback: '本机保留数据读取失败');
       });
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(sessionProvider, (_, __) {
-      setState(() {
-        _pending = const [];
-        _queueError = null;
-      });
-      _loadPending();
+    ref.listen(sessionProvider, (_, __) => _loadSummary());
+    ref.listen(syncBackupProvider, (previous, next) {
+      if ((previous?.syncing == true && !next.syncing) ||
+          (previous?.pushing == true && !next.pushing)) {
+        _loadSummary();
+      }
     });
     final sync = ref.watch(syncBackupProvider);
     return SettingsSubpageScaffold(
@@ -63,10 +108,44 @@ class _SyncDetailScreenState extends ConsumerState<SyncDetailScreen> {
         SummaryCard(
           icon: Icons.sync_alt_outlined,
           title: '同步状态',
-          value: _queueError == null ? '${_pending.length} 条待同步' : '队列暂不可用',
+          value: _summaryValue,
           subtitle:
               '上传 ${sync.lastPushAccepted ?? 0}/${sync.lastPushRejected ?? 0}/${sync.lastPushSkipped ?? 0} · 应用 ${sync.lastAppliedChanges ?? 0} · 跳过 ${sync.lastApplySkipped ?? 0}',
         ),
+        if (_recoveryError != null || _hasRetained) ...[
+          const SizedBox(height: 12),
+          SettingsSection(
+            key: const ValueKey('remote-pet-recovery-section'),
+            children: [
+              SettingsInfoTile(
+                icon: _recoveryError != null
+                    ? Icons.warning_amber_rounded
+                    : Icons.inventory_2_outlined,
+                title: '本机保留数据',
+                subtitle: _recoveryError == null
+                    ? '原宠物已在其他设备删除，本机记录已保留。'
+                    : '读取失败，暂时无法确认保留数量',
+              ),
+              if (_recoveryError != null) ...[
+                const SettingsDivider(),
+                SettingsInfoTile(
+                  icon: Icons.error_outline,
+                  title: '保留列表读取失败',
+                  subtitle: _recoveryError!,
+                ),
+              ] else
+                for (final item in _retained!) ...[
+                  const SettingsDivider(),
+                  SettingsInfoTile(
+                    key: ValueKey('remote-pet-recovery-${item.petId}'),
+                    icon: Icons.pets_outlined,
+                    title: item.petName.trim().isEmpty ? '未命名宠物' : item.petName,
+                    subtitle: '本机保留 ${item.pendingCount} 条待同步变更',
+                  ),
+                ],
+            ],
+          ),
+        ],
         const SizedBox(height: 12),
         SettingsSection(
           children: [
@@ -99,7 +178,6 @@ class _SyncDetailScreenState extends ConsumerState<SyncDetailScreen> {
                   ? null
                   : () async {
                       await ref.read(syncBackupProvider.notifier).syncNow();
-                      await _loadPending();
                     },
             ),
           ],
@@ -158,10 +236,7 @@ class _SyncDetailScreenState extends ConsumerState<SyncDetailScreen> {
             SettingsInfoTile(
               icon: Icons.pending_actions_outlined,
               title: '本地待同步队列',
-              subtitle: _queueError ??
-                  (_pending.isEmpty
-                      ? '本地队列为空'
-                      : '失败 ${_failedPending.length} · 待推送 ${_readyPending.length}'),
+              subtitle: _queueSubtitle,
             ),
             const SettingsDivider(),
             if (_queueError != null)
@@ -170,11 +245,19 @@ class _SyncDetailScreenState extends ConsumerState<SyncDetailScreen> {
                 title: '暂时无法确认待同步数量',
                 subtitle: _queueError!,
               )
-            else if (_pending.isEmpty)
+            else if (_pending == null)
               const SettingsInfoTile(
-                icon: Icons.check_circle_outline,
-                title: '没有待同步变更',
-                subtitle: '本地队列为空',
+                icon: Icons.hourglass_empty,
+                title: '正在读取待同步队列',
+                subtitle: '待同步数量尚未确认',
+              )
+            else if (_pending!.isEmpty)
+              SettingsInfoTile(
+                icon: _retained?.isEmpty == true
+                    ? Icons.check_circle_outline
+                    : Icons.info_outline,
+                title: _retained?.isEmpty == true ? '没有待同步变更' : '当前推送队列为空',
+                subtitle: _emptyQueueSubtitle,
               )
             else ...[
               for (var i = 0; i < _failedPending.length; i++) ...[
@@ -215,11 +298,41 @@ class _SyncDetailScreenState extends ConsumerState<SyncDetailScreen> {
     );
   }
 
+  bool get _hasRetained => _retained?.isNotEmpty == true;
+
+  int get _retainedCount =>
+      _retained!.fold(0, (total, item) => total + item.pendingCount);
+
+  String get _summaryValue {
+    final queue = _queueError != null
+        ? '队列暂不可用'
+        : _pending == null
+            ? '正在读取待同步队列'
+            : '${_pending!.length} 条待同步';
+    if (_recoveryError != null) return '$queue\n本机保留数量暂不可用';
+    if (_hasRetained) return '$queue\n本机保留数据 $_retainedCount 条';
+    return queue;
+  }
+
+  String get _queueSubtitle {
+    if (_queueError != null) return _queueError!;
+    if (_pending == null) return '正在读取待同步队列';
+    if (_pending!.isEmpty) return '本地队列为空';
+    return '失败 ${_failedPending.length} · 待推送 ${_readyPending.length}';
+  }
+
+  String get _emptyQueueSubtitle {
+    if (_recoveryError != null) return '本机保留数据读取失败，保留数量尚未确认';
+    if (_retained == null) return '本机保留数据数量尚未确认';
+    if (_hasRetained) return '另有 $_retainedCount 条变更已保留在本机，尚未同步';
+    return '本地队列为空';
+  }
+
   List<PendingSyncChange> get _failedPending =>
-      _pending.where((change) => change.lastError != null).toList();
+      _pending!.where((change) => change.lastError != null).toList();
 
   List<PendingSyncChange> get _readyPending =>
-      _pending.where((change) => change.lastError == null).toList();
+      _pending!.where((change) => change.lastError == null).toList();
 }
 
 String _realtimeText(SyncBackupState sync) {

@@ -21,6 +21,7 @@ import 'package:haypet_mobile/providers/event_providers.dart';
 import 'package:haypet_mobile/providers/expense_providers.dart';
 import 'package:haypet_mobile/providers/pet_providers.dart';
 import 'package:haypet_mobile/providers/photo_providers.dart';
+import 'package:haypet_mobile/providers/remote_pet_deletion_recovery_provider.dart';
 import 'package:haypet_mobile/providers/session_providers.dart';
 import 'package:haypet_mobile/providers/settings_providers.dart';
 import 'package:haypet_mobile/providers/sync_backup_provider.dart';
@@ -28,6 +29,10 @@ import 'package:haypet_mobile/providers/unified_records_provider.dart';
 import 'package:haypet_mobile/providers/user_tag_providers.dart';
 import 'package:haypet_mobile/providers/weight_providers.dart';
 import 'package:haypet_mobile/repositories/api_photo_repository.dart';
+import 'package:haypet_mobile/repositories/api_pet_repository.dart';
+import 'package:haypet_mobile/repositories/drift_pet_repository.dart';
+import 'package:haypet_mobile/repositories/drift_weight_repository.dart';
+import 'package:haypet_mobile/repositories/syncing_pet_repository.dart';
 import 'package:haypet_mobile/repositories/drift_photo_repository.dart';
 import 'package:haypet_mobile/repositories/in_memory_event_repository.dart';
 import 'package:haypet_mobile/repositories/in_memory_expense_repository.dart';
@@ -38,6 +43,7 @@ import 'package:haypet_mobile/screens/photos/photos_screen.dart';
 import 'package:haypet_mobile/screens/settings/sync_backup_screen.dart';
 import 'package:haypet_mobile/services/sync_pull_applier.dart';
 import 'package:haypet_mobile/services/account_settings_store.dart';
+import 'package:haypet_mobile/services/sync_change_builder.dart';
 import 'package:haypet_mobile/services/sync_realtime_service.dart';
 import 'package:haypet_mobile/utils/weight_units.dart';
 import 'package:http/http.dart' as http;
@@ -130,6 +136,95 @@ void main() {
     expect(await harness.sync.pullChanges(), isTrue);
     expect(harness.cursors, ['0', '0']);
     expect(harness.state.lastSyncCursor, 1);
+  });
+
+  test('native pending tree is preserved before sparse cascade pages apply',
+      () async {
+    final db = AppDatabase.memory();
+    addTearDown(db.close);
+    final harness = await _Harness.create(database: db, nativePets: true);
+    addTearDown(harness.dispose);
+    final survivor =
+        await harness.pets.createPet(const PetDraft(name: 'Survivor'));
+    final notifier = harness.container.read(petStateProvider.notifier);
+    await notifier.loadPets();
+    notifier.setActivePet(harness.pet.id);
+    final local = await DriftWeightRepository(db).createWeight(
+      harness.pet.id,
+      const WeightDraft(
+          weight: 44.5, unit: 'g', date: '2026-11-05', notes: 'offline-unsent'),
+    );
+    final queue = harness.container.read(syncChangeStoreProvider);
+    await queue.enqueue(weightSyncChange(record: local, action: 'create'));
+    await db.into(db.photoRows).insert(PhotoRowsCompanion.insert(
+          id: 'cached-photo',
+          petId: harness.pet.id,
+          name: 'Keep dependency context',
+          url: '/uploads/source.jpg',
+          createdAt: DateTime.utc(2026, 11, 5),
+        ));
+    var deleted = false;
+    final order = <String>[];
+    harness.onEvidence = (request) async {
+      order.add('proof');
+      expect(request.url.queryParametersAll['pet_id'], [harness.pet.id]);
+      return _json({
+        'deletions': [
+          if (deleted)
+            {
+              'entity_type': 'pet',
+              'entity_id': harness.pet.id,
+              'action': 'delete',
+              'data': null,
+              'change_id': 2,
+              'updated_at': '2026-11-05T12:00:00Z',
+            }
+        ]
+      });
+    };
+    harness.onPull = (request) async {
+      order.add('pull');
+      if (!deleted) {
+        deleted = true;
+        await harness.pets.deletePet(harness.pet.id);
+        harness.missingPhotoOwners.add(harness.pet.id);
+        harness.photos = [harness.photo(petId: survivor.id)];
+      }
+      if (request.url.queryParameters['cursor'] == '0') {
+        return _page([
+          {
+            'entity_type': 'photo',
+            'entity_id': 'cached-photo',
+            'action': 'delete',
+          }
+        ], 1, hasMore: true);
+      }
+      return _page([
+        {
+          'entity_type': 'pet',
+          'entity_id': harness.pet.id,
+          'action': 'delete',
+        }
+      ], 2);
+    };
+    harness.photoReads.clear();
+    final pulled = await harness.sync.pullChanges();
+    expect(pulled, isTrue, reason: harness.state.error);
+    expect(order.take(2), ['pull', 'proof']);
+    expect(harness.state.lastSyncCursor, 2);
+    expect(harness.state.error, isNull);
+    expect(harness.container.read(petStateProvider).activePet?.id, survivor.id);
+    expect(harness.photoReads, isNotEmpty);
+    expect(harness.photoReads, everyElement(survivor.id));
+    expect(await queue.listPending(), isEmpty);
+    final items =
+        await harness.container.read(remotePetDeletionRecoveryProvider).list();
+    expect(items.single.pendingCount, 1);
+    final marker = await db.select(db.remotePetDeletionRows).getSingle();
+    final saved = jsonDecode(marker.snapshotJson!) as Map;
+    expect(saved['photo'].single['id'], 'cached-photo');
+    expect(saved['weight'].single['notes'], 'offline-unsent');
+    expect(await DriftPetRepository(db).getPet(harness.pet.id), isNull);
   });
 
   test('deleting the final pet clears loaded media without a stale owner read',
@@ -1103,6 +1198,8 @@ class _Harness {
   Completer<http.Response>? photoGate;
   Future<http.Response> Function(http.Request)? onPull;
   Future<http.Response> Function(http.Request)? onAccount;
+  Future<http.Response> Function(http.Request)? onEvidence;
+  final missingPhotoOwners = <String>{};
 
   SyncBackupNotifier get sync => container.read(syncBackupProvider.notifier);
   SyncBackupState get state => container.read(syncBackupProvider);
@@ -1115,6 +1212,7 @@ class _Harness {
     bool withPet = true,
     bool recordProjection = false,
     AppDatabase? database,
+    bool nativePets = false,
   }) async {
     SharedPreferences.setMockInitialValues({
       'auto_sync': autoSync,
@@ -1136,7 +1234,15 @@ class _Harness {
         accountSettingsStoreProvider.overrideWith((ref) =>
             AccountSettingsStore(ref.watch(accountStorageScopeProvider))),
       if (database != null) databaseProvider.overrideWithValue(database),
-      petRepositoryProvider.overrideWithValue(harness.pets),
+      if (nativePets)
+        petRepositoryProvider.overrideWith((ref) => SyncingPetRepository(
+              local: DriftPetRepository(database!),
+              remote: ApiPetRepository(ref.watch(accountApiClientProvider)),
+              changeStore: ref.watch(syncChangeStoreProvider),
+              hasRemoteSession: () async => true,
+            ))
+      else
+        petRepositoryProvider.overrideWithValue(harness.pets),
       weightRepositoryProvider.overrideWith((ref) =>
           ref.watch(sessionProvider).token == 'account-b'
               ? harness.nextWeights
@@ -1192,9 +1298,24 @@ class _Harness {
       pullTokens.add(request.headers['Authorization']);
       return await onPull?.call(request) ?? _page([], 0);
     }
+    if (request.url.path.endsWith('/sync/pet-deletions')) {
+      return await onEvidence?.call(request) ?? _json({'deletions': []});
+    }
+    if (request.url.path.endsWith('/pets') && request.method == 'GET') {
+      return _json((await pets.listPets())
+          .map((pet) => {
+                ...pet.toJson(),
+                'created_at': pet.createdAt.toUtc().toIso8601String(),
+                'updated_at': pet.updatedAt.toUtc().toIso8601String(),
+              })
+          .toList());
+    }
     if (request.url.path.endsWith('/photos')) {
       final petId = request.url.pathSegments.reversed.skip(1).first;
       photoReads.add(petId);
+      if (missingPhotoOwners.contains(petId)) {
+        return _json({'detail': 'Pet not found'}, 404);
+      }
       if (!photoStarted.isCompleted) photoStarted.complete();
       if (photoGate != null) return photoGate!.future;
       if (photoFailure) return _json({'detail': 'offline'}, 503);

@@ -36,6 +36,15 @@ class FlutterTestRunnerTest(unittest.TestCase):
     def test_hook_failure_with_zero_exit_is_rejected(self):
         self.assertEqual(self.run_flutter('echo "build.dart returned with exit code: -2."').returncode, 1)
 
+    def test_interrupted_failed_reporter_with_zero_exit_is_rejected(self):
+        result = self.run_flutter('echo "00:06 +56 -1: loading example_test.dart [E]"\nexit 0')
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('despite a zero exit code', result.stderr)
+
+    def test_disk_full_with_zero_exit_is_rejected(self):
+        result = self.run_flutter('echo "FileSystemException: No space left on device" >&2\nexit 0')
+        self.assertEqual(result.returncode, 1)
+
 
 if __name__ == '__main__':
     unittest.main()

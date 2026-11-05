@@ -25,6 +25,7 @@ import 'photo_providers.dart';
 import 'session_providers.dart';
 import 'settings_providers.dart';
 import 'account_storage_providers.dart';
+import 'remote_pet_deletion_recovery_provider.dart';
 import 'sync_pull_applier_factory.dart'
     if (dart.library.io) 'sync_pull_applier_factory_io.dart';
 import 'weight_providers.dart';
@@ -736,6 +737,12 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
           changes.any((change) => change is! Map<String, dynamic>)) {
         throw const FormatException('同步游标未有效前进，请重试');
       }
+      // A cascade may commit during GET. Resolve deletion proof after the
+      // page arrives, before any child tombstone can remove recovery context.
+      if (!await _prepareRemotePetDeletions(() => _isCurrentPull(run),
+          incomingChanges: changes.cast<Map<String, dynamic>>())) {
+        return false;
+      }
       // Apply before publishing UI updates or committing this page's cursor.
       // Unsupported operations are legitimate skips. Known native entities must
       // apply successfully (including idempotent deletes) before acknowledgement.
@@ -885,7 +892,27 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
     return isCurrent();
   }
 
-  Future<bool> _refreshRejectedPetSources(bool Function() isCurrentRun) async {
+  Future<bool> _prepareRemotePetDeletions(bool Function() isCurrentRun,
+      {List<Map<String, dynamic>> incomingChanges = const []}) async {
+    if (!isCurrentRun()) return false;
+    final recovery = _ref.read(remotePetDeletionRecoveryProvider);
+    final preserved = await recovery.prepare(incomingChanges: incomingChanges);
+    if (!isCurrentRun()) return false;
+    final activePetId = _ref.read(petStateProvider).activePet?.id;
+    final suppressed =
+        activePetId != null && await recovery.isSuppressed(activePetId);
+    if (!isCurrentRun()) return false;
+    if (preserved > 0 || suppressed) {
+      if (!await _refreshPetSources(isCurrentRun)) return false;
+      if (!isCurrentRun()) return false;
+      final pending = await _ref.read(syncChangeStoreProvider).countPending();
+      if (!isCurrentRun()) return false;
+      state = state.copyWith(pendingLocalChanges: pending);
+    }
+    return isCurrentRun();
+  }
+
+  Future<bool> _refreshPetSources(bool Function() isCurrentRun) async {
     if (!isCurrentRun()) return false;
     final pets = _ref.read(petStateProvider.notifier);
     await pets.loadPets();
@@ -899,7 +926,7 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
     final petId = currentPets.activePet?.id;
     bool isCurrent() =>
         isCurrentRun() && _ref.read(petStateProvider).activePet?.id == petId;
-    // Compensation can restore children without changing the selected pet ID.
+    // Reconcile projections after local compensation or remote preservation.
     if (!await _refreshRecordSources(
         isCurrent, const {'weight', 'expense', 'event'})) {
       return false;
@@ -955,6 +982,10 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
     state = state.copyWith(pushing: true, error: null);
     final store = _ref.read(syncChangeStoreProvider);
     try {
+      if (!await _prepareRemotePetDeletions(isCurrent)) {
+        if (isCurrent()) throw StateError('当前宠物已变更，请重试同步');
+        return false;
+      }
       final summary = await SyncEngine(
         apiClient: _ref.read(accountApiClientProvider),
         store: store,
@@ -963,7 +994,7 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
       if (!isCurrent()) return false;
       if (summary.results
           .any((result) => result.entityType == 'pet' && result.isRejected)) {
-        final refreshed = await _refreshRejectedPetSources(isCurrent);
+        final refreshed = await _refreshPetSources(isCurrent);
         if (!isCurrent()) return false;
         if (!refreshed) throw StateError('当前宠物已变更，请重试刷新');
       }

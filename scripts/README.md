@@ -9,7 +9,7 @@ See [governance](../docs/repository-governance.md) for ownership and evidence ru
 | Entry | Owner / purpose | Platform | Data mode | Evidence |
 | --- | --- | --- | --- | --- |
 | `smoke-sync-e2e.sh` | Cross-client regression orchestration | macOS/Linux | Disposable SQLite + real API accounts | Contract, required MCP SDK/SSE, optional browser/sync |
-| `run-flutter-test.sh` | Flutter test runner; rejects native-asset false success | macOS/Linux | Fixtures or explicit test-account env | Test coverage only |
+| `run-flutter-test.sh` | Flutter test runner; rejects test/native-asset/disk-full false success | macOS/Linux | Fixtures or explicit test-account env | Test coverage only |
 | `test-sync-edge-cases.sh` | Sync service focused regression | macOS/Linux | Isolated tests | Sync contracts |
 | `check-native-config.py` | Native plugin/permission declarations | Python 3 platforms | None | Static only |
 | `audit-record-history.py` | Backend historical record classification; [contract](../docs/record-history-audit.md) | Python + server dependencies | Explicit user IDs in an authorized standalone SQLite copy; read-only | Bounded classification, not restoration or UI acceptance |

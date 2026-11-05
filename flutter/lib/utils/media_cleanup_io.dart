@@ -26,7 +26,7 @@ Future<OrphanMediaScanResult> scanOrphanMediaFiles(Set<String> referencedPaths,
   if (changeStore is DriftSyncChangeStore &&
       await NativePetDeletionStore(changeStore.database).hasPending()) {
     return const OrphanMediaScanResult(
-        available: false, files: [], reason: '宠物删除尚未确认，暂不能清理恢复快照中的媒体');
+        available: false, files: [], reason: '仍有宠物删除恢复数据，暂不能清理快照中的媒体');
   }
   final documents = await getApplicationDocumentsDirectory();
   final root = documents.path;
@@ -58,7 +58,7 @@ Future<int> deleteOrphanMediaFiles(List<OrphanMediaFile> files,
     // transaction as deletion preparation until the filesystem work finishes.
     return changeStore.database.transaction(() async {
       if (await NativePetDeletionStore(changeStore.database).hasPending()) {
-        throw StateError('宠物删除尚未确认，请完成同步后再清理媒体');
+        throw StateError('仍有宠物删除恢复数据，请先处理后再清理媒体');
       }
       return _deleteFiles(files);
     });

@@ -17,7 +17,7 @@ if [[ "$STATUS" -ne 0 ]]; then
   exit "$STATUS"
 fi
 
-if grep -Eqi 'Building native assets failed|build\.dart returned with exit code|Uncaught (exception|error)|Unhandled exception' "$LOG_FILE"; then
-  echo '[flutter-test] Flutter reported a runtime/native asset failure despite a zero exit code.' >&2
+if grep -Eqi 'Building native assets failed|build\.dart returned with exit code|Uncaught (exception|error)|Unhandled exception|Some tests failed|No space left on device|[[:space:]]\[E\]([[:space:]]|$)' "$LOG_FILE"; then
+  echo '[flutter-test] Flutter reported a test/runtime failure despite a zero exit code.' >&2
   exit 1
 fi

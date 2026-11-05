@@ -21,6 +21,7 @@ import 'package:haypet_mobile/repositories/syncing_pet_repository.dart';
 import 'package:haypet_mobile/repositories/syncing_user_tag_repository.dart';
 import 'package:haypet_mobile/services/account_storage_scope.dart';
 import 'package:haypet_mobile/services/drift_sync_change_store.dart';
+import 'package:haypet_mobile/services/native_remote_pet_deletion_recovery.dart';
 import 'package:haypet_mobile/services/sync_change_builder.dart';
 import 'package:haypet_mobile/services/sync_engine.dart';
 import 'package:haypet_mobile/services/sync_pull_applier_io.dart';
@@ -218,6 +219,8 @@ void main() {
     }
     results.add(await _verifyForegroundChildDependency(
         source, target, network, remoteApi));
+    results.add(await _verifyRemoteDeletionPreservation(
+        source, target, network, remoteApi));
     final control = await anonymous.post('/auth/register', body: {
       'username': '${username}_control',
       'email': '${username}_control@haypet.invalid',
@@ -230,8 +233,9 @@ void main() {
     expect((await controlApi.get('/sync/pull?cursor=0'))['changes'], isEmpty);
     expect(await controlApi.get('/pets'), isEmpty);
     expect(await controlApi.get('/tags?include_deleted=true'), isEmpty);
-    for (final result in results.where(
-        (row) => row['scenario'] == 'parent_delete_child_receipt_recovery')) {
+    for (final result in results.where((row) =>
+        row['scenario'] == 'parent_delete_child_receipt_recovery' ||
+        row['scenario'] == 'remote_delete_unsent_child_preservation')) {
       expect(
           await controlApi
               .get('/sync/pet-deletions?pet_id=${result['pet_id']}'),
@@ -256,6 +260,152 @@ void main() {
       }));
     }
   });
+}
+
+Future<Map<String, dynamic>> _verifyRemoteDeletionPreservation(_Client source,
+    _Client target, _ControlledTransport network, ApiClient remoteApi) async {
+  final petId = await source.create('pet', 'Remote deletion preservation');
+  final survivorId = await source.create('pet', 'Preservation survivor');
+  final upload = await ApiPhotoRepository(remoteApi).uploadMedia(petId,
+      filename: 'preserved-dependency.jpg',
+      bytes: await File('assets/images/cat-avatar.jpg').readAsBytes());
+  final stamp = DateTime.now().toUtc().toIso8601String();
+  final remoteWeight = await ApiWeightRepository(remoteApi).createWeight(
+      petId,
+      WeightDraft(
+          weight: 106,
+          unit: 'g',
+          date: stamp,
+          images: [upload['url'] as String],
+          notes: 'Cached dependency with real uploaded attachment'));
+  await source.pull();
+  await target.pull();
+  expect(await _childCounts(source.database, petId), [1, 0, 0, 1]);
+
+  network.offline = true;
+  final unsent = await source.weights.createWeight(
+      petId,
+      WeightDraft(
+          weight: 107.5,
+          unit: 'g',
+          date: stamp,
+          notes: 'Unsent local observation preserved after remote deletion'));
+  final survivor = await source.weights.createWeight(survivorId,
+      WeightDraft(weight: 80, unit: 'g', date: stamp, notes: 'Still syncable'));
+  network.offline = false;
+  final originalRows =
+      await source.database.select(source.database.syncOutboxRows).get();
+  expect(originalRows, hasLength(2));
+  final original = originalRows.singleWhere((row) => row.entityId == unsent.id);
+  final survivorRequest = (await source.queue.listPending())
+      .singleWhere((row) => row.entityId == survivor.id);
+  final before = await remoteApi.get('/sync/pull?cursor=0&limit=1000');
+  final initialCursor = before['cursor'] as int;
+  await remoteApi.delete('/pets/$petId');
+  await source.reopen();
+  expect(await source.queue.countPending(), 2);
+
+  final first =
+      await source.api.get('/sync/pull?cursor=$initialCursor&limit=1');
+  expect(first['has_more'], isTrue);
+  expect(first['changes'].single['entity_type'], isNot('pet'));
+  expect(await source.recovery.prepare(), 1);
+  final item = (await source.recovery.list()).single;
+  expect(item.petId, petId);
+  expect(item.petName, 'Remote deletion preservation');
+  expect(item.pendingByType, {'weight': 1});
+  expect(item.changeId, greaterThan(first['cursor'] as int));
+  expect((await source.queue.listPending()).single.toJson(),
+      survivorRequest.toJson());
+  final marker =
+      await (source.database.select(source.database.remotePetDeletionRows)
+            ..where((row) => row.petId.equals(petId)))
+          .getSingle();
+  final snapshot = jsonDecode(marker.snapshotJson!) as Map;
+  expect(snapshot['outbox'].single['snapshotJson'], original.snapshotJson);
+  expect(snapshot['weight'], hasLength(2));
+  expect((snapshot['weight'] as List).map((row) => row['id']),
+      containsAll([unsent.id, remoteWeight.id]));
+  expect(snapshot['photo'].single['url'], upload['url']);
+  expect(snapshot['photo'].single['sizeBytes'], upload['size_bytes']);
+  expect(await _childCounts(source.database, petId), [0, 0, 0, 0]);
+  expect(await source.name('pet', petId), isNull);
+
+  // Consume the already-arrived child page only after preservation commits.
+  var cursor = initialCursor;
+  var page = first;
+  var pages = 0;
+  while (true) {
+    final changes = page['changes'] as List;
+    // A full page keeps has_more true; the terminal empty page keeps its cursor.
+    if (changes.isEmpty) {
+      expect(page['has_more'], isFalse);
+      expect(page['cursor'], cursor);
+      break;
+    }
+    expect(pages, lessThan(3));
+    expect(await source.recovery.prepare(), 0);
+    final applied = await SyncPullApplier(
+            database: source.database, changeStore: source.queue)
+        .applyChanges(changes);
+    expect(applied.skipped, 0);
+    expect(page['cursor'] as int, greaterThan(cursor));
+    cursor = page['cursor'] as int;
+    pages++;
+    expect(page['has_more'], isTrue);
+    page = await source.api.get('/sync/pull?cursor=$cursor&limit=1');
+  }
+  expect(pages, 3);
+  expect(cursor, item.changeId);
+  await source.reopen();
+  final reopened =
+      await (source.database.select(source.database.remotePetDeletionRows)
+            ..where((row) => row.petId.equals(petId)))
+          .getSingle();
+  expect(reopened.snapshotJson, marker.snapshotJson);
+  expect(reopened.proofJson, marker.proofJson);
+  expect((await source.recovery.list()).single.pendingCount, 1);
+  await expectLater(source.queue.clear(), throwsStateError);
+  expect((await source.push()).accepted, 1);
+  expect(await source.queue.listPending(), isEmpty);
+  await source.refresh('pet');
+  await source.pull();
+  await target.pull();
+  await target.reopen();
+  for (final client in [source, target]) {
+    expect(await client.name('pet', petId), isNull);
+    expect(await _childCounts(client.database, petId), [0, 0, 0, 0]);
+    expect(await client.name('pet', survivorId), 'Preservation survivor');
+    final localSurvivor = await DriftWeightRepository(client.database)
+        .getWeight(survivorId, survivor.id);
+    expect(localSurvivor?.notes, 'Still syncable');
+  }
+  expect(await target.recovery.list(), isEmpty);
+  expect((await source.recovery.list()).single.pendingCount, 1);
+  final serverSurvivor =
+      await remoteApi.get('/pets/$survivorId/weights') as List;
+  expect(serverSurvivor.single['id'], survivor.id);
+  expect(serverSurvivor.single['weight'], 80);
+  return {
+    'scenario': 'remote_delete_unsent_child_preservation',
+    'pet_id': petId,
+    'unsent_child_id': unsent.id,
+    'surviving_pet_id': survivorId,
+    'surviving_child_id': survivor.id,
+    'original_queue_bytes_preserved': true,
+    'cached_uploaded_attachment_metadata_preserved': true,
+    'preservation_and_proof_identical_after_file_reopen': true,
+    'child_first_pages_consumed_after_preservation': pages,
+    'terminal_empty_page_kept_cursor': true,
+    'ordinary_queue_clear_blocked': true,
+    'surviving_pet_synced_to_second_file_client': true,
+    'stale_full_pull_did_not_resurrect_deleted_tree': true,
+    'not_verified': [
+      'recovery_or_discard_ui',
+      'binary_media_recovery',
+      'native_ui'
+    ],
+  };
 }
 
 Future<Map<String, dynamic>> _verifySelectedChildDependency(
@@ -811,6 +961,9 @@ class _Client {
   late SyncingPetRepository pets;
   late SyncingUserTagRepository tags;
   late SyncingWeightRepository weights;
+  NativeRemotePetDeletionRecovery get recovery =>
+      NativeRemotePetDeletionRecovery(
+          store: queue, apiClient: api, isCurrentSession: () => true);
   void _open() {
     database = AppDatabase.open(scope: scope, directory: directory);
     queue = DriftSyncChangeStore(database, scope: scope);

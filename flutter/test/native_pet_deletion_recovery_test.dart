@@ -470,14 +470,15 @@ void main() {
       () async {
     final before = await _snapshot(db);
     await db.customStatement('DROP TABLE pet_deletion_rows');
+    await db.customStatement('DROP TABLE remote_pet_deletion_rows');
     await db.customStatement('PRAGMA user_version = 11');
     await reopen();
-    expect(db.schemaVersion, 12);
+    expect(db.schemaVersion, 13);
     expect(await _snapshot(db), before);
     expect(
         (await db.customSelect('PRAGMA user_version').getSingle())
             .read<int>('user_version'),
-        12);
+        13);
     await reopen();
     expect(await _snapshot(db), before);
   });
