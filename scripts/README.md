@@ -36,6 +36,13 @@ The authenticated mode serially runs
 `flutter/test/photo_sync_real_account_smoke_test.dart`, followed by
 `flutter/test/settings_sync_real_account_smoke_test.dart` and
 `flutter/test/catalog_sync_real_account_smoke_test.dart`, against its owned backend.
+The required backend contract group includes `test_pet_deletion_evidence.py`:
+bounded same-account deletion-proof lookup, foreign/ambiguous history rejection,
+and unchanged pull cursors. These API checks do not prove native conflict
+recovery or its UI, which remain separate acceptance work.
+The catalog real-account case queries that endpoint through both authenticated
+Dart clients before the parent tombstone page, checks unchanged pending data
+and pull responses, and verifies a separate account receives no proof.
 The record/photo cases verify the actual Dart outbox, business-table projection, REST readback and
 two independent file-backed Drift clients for each authenticated account.
 Photo coverage uploads real JPEG/WebM/WAV bytes, reopens files, checks account

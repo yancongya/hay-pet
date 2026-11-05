@@ -230,6 +230,13 @@ void main() {
     expect((await controlApi.get('/sync/pull?cursor=0'))['changes'], isEmpty);
     expect(await controlApi.get('/pets'), isEmpty);
     expect(await controlApi.get('/tags?include_deleted=true'), isEmpty);
+    for (final result in results.where(
+        (row) => row['scenario'] == 'parent_delete_child_receipt_recovery')) {
+      expect(
+          await controlApi
+              .get('/sync/pet-deletions?pet_id=${result['pet_id']}'),
+          {'deletions': []});
+    }
     final evidence = Platform.environment['HAYPET_NATIVE_RECORD_EVIDENCE_DIR'];
     if (evidence != null) {
       await Directory(evidence).create(recursive: true);
@@ -240,6 +247,7 @@ void main() {
         'account_class': 'disposable real API account with two logins',
         'results': results,
         'control_account_isolated': true,
+        'deletion_evidence_control_account_isolated': true,
         'not_verified': [
           'native_ui',
           'physical_devices',
@@ -467,6 +475,8 @@ Future<Map<String, dynamic>> _verifyDeletedParentRecovery(
     ApiClient remoteApi,
     String deletion) async {
   final petId = await source.create('pet', 'Parent-delete-$deletion');
+  final evidencePath = '/sync/pet-deletions?pet_id=$petId&pet_id=$petId';
+  expect(await source.api.get(evidencePath), {'deletions': []});
   final upload = await ApiPhotoRepository(remoteApi).uploadMedia(petId,
       filename: 'parent-deletion.jpg',
       bytes: await File('assets/images/cat-avatar.jpg').readAsBytes());
@@ -616,6 +626,31 @@ Future<Map<String, dynamic>> _verifyDeletedParentRecovery(
   expect(tombstones.last['entity_id'], petId);
   expect(tombstones.take(5).map((row) => row['data']['pet_id']),
       everyElement(petId));
+  final firstPage = await remoteApi.get('/sync/pull?cursor=$cursor&limit=1');
+  expect(firstPage['has_more'], isTrue);
+  expect(firstPage['changes'].single['entity_type'], isNot('pet'));
+  final pendingBeforeEvidence =
+      (await source.queue.listPending()).map((row) => row.toJson()).toList();
+  final expectedEvidence = {
+    'deletions': [
+      {
+        'entity_type': 'pet',
+        'entity_id': petId,
+        'action': 'delete',
+        'data': null,
+        'change_id': tombstones.last['change_id'],
+        'updated_at': tombstones.last['updated_at'],
+      }
+    ],
+  };
+  for (final api in [source.api, target.api]) {
+    expect(await api.get(evidencePath), expectedEvidence);
+  }
+  expect(tombstones.last['change_id'], greaterThan(firstPage['cursor']));
+  expect((await source.queue.listPending()).map((row) => row.toJson()),
+      pendingBeforeEvidence);
+  expect(await remoteApi.get('/sync/pull?cursor=$cursor&limit=1'), firstPage);
+  expect(await remoteApi.get('/sync/pull?cursor=$cursor&limit=1000'), after);
   for (final route in ['weights', 'expenses', 'events', 'photos']) {
     await expectLater(
         remoteApi.get('/pets/$petId/$route'),
@@ -668,6 +703,9 @@ Future<Map<String, dynamic>> _verifyDeletedParentRecovery(
     'child_ids': originals.map((row) => row.entityId).toList(),
     'child_tombstones': tombstones.length - 1,
     'parent_tombstone_last': true,
+    'deletion_evidence_two_logins_equal': true,
+    'deletion_evidence_available_before_parent_page': true,
+    'deletion_evidence_preserved_pending_and_pull': true,
     'accepted_response_lost_and_file_reopened': true,
     'exact_child_retries_acknowledged_without_new_changes':
         nativeDeletion == null,

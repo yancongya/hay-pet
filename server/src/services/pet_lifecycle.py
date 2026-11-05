@@ -2,7 +2,8 @@
 
 from datetime import datetime
 
-from sqlalchemy.orm import Session
+from sqlalchemy import func
+from sqlalchemy.orm import Session, aliased
 
 from ..models.event import EventRecord
 from ..models.expense import ExpenseRecord
@@ -14,15 +15,41 @@ from .catalog_sync import next_catalog_timestamp
 from .sync_changes import append_sync_change
 
 
+def verified_parent_deletions(
+    db: Session, pet_ids: list[str], user_id: str,
+) -> list[SyncChange]:
+    """Return explicit owned tombstones, never infer deletion from missing rows."""
+    requested = list(dict.fromkeys(pet_ids))
+    if not requested:
+        return []
+    # Bound returned rows by requested IDs, not by the length of their history.
+    # Choose the latest log before testing its action; an old delete is no proof.
+    latest = db.query(func.max(SyncChange.change_id).label("change_id")).filter(
+        SyncChange.entity_type == "pet",
+        SyncChange.entity_id.in_(requested),
+        SyncChange.user_id == user_id,
+    ).group_by(SyncChange.entity_id).subquery()
+    foreign = aliased(SyncChange)
+    has_pet = db.query(Pet.id).filter(Pet.id == SyncChange.entity_id).exists()
+    has_foreign_history = db.query(foreign.id).filter(
+        foreign.entity_type == "pet",
+        foreign.entity_id == SyncChange.entity_id,
+        foreign.user_id != user_id,
+    ).exists()
+    # Evaluate all evidence in one read snapshot, without flushing caller state.
+    with db.no_autoflush:
+        tombstones = db.query(SyncChange).join(
+            latest, SyncChange.change_id == latest.c.change_id,
+        ).filter(
+            SyncChange.action == "delete", SyncChange.change_id > 0,
+            ~has_pet, ~has_foreign_history,
+        ).all()
+    by_id = {change.entity_id: change for change in tombstones}
+    return [by_id[pet_id] for pet_id in requested if pet_id in by_id]
+
+
 def verified_parent_deletion(db: Session, pet_id: str, user_id: str) -> bool:
-    """A missing row alone is not deletion or ownership evidence."""
-    if db.get(Pet, pet_id) is not None:
-        return False
-    history = db.query(SyncChange).filter_by(entity_type="pet", entity_id=pet_id)
-    if history.filter(SyncChange.user_id != user_id).first() is not None:
-        return False
-    latest = history.filter_by(user_id=user_id).order_by(SyncChange.change_id.desc()).first()
-    return latest is not None and latest.action == "delete"
+    return bool(verified_parent_deletions(db, [pet_id], user_id))
 
 
 def delete_pet_lifecycle(

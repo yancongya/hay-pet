@@ -319,6 +319,44 @@ in `docs/PLAN.md` and the dated verification report.
   conflict recovery/discard UI remains unfinished and must not be inferred
   from a successful server deletion or file-backed tombstone replay.
 
+### Remote Pet Deletion Evidence
+
+- `GET /sync/pet-deletions?pet_id=<id>&pet_id=<id>` is an authenticated,
+  read-only lookup for 1-100 explicitly requested pet IDs (1-200 characters,
+  nonblank, no surrounding whitespace). Duplicate IDs return one result in
+  first-requested order. This is deletion evidence, not another sync stream.
+- Return `{"deletions": [...]}` containing minimal sync envelopes with
+  `entity_type: "pet"`, `entity_id`, `action: "delete"`, `data: null`,
+  positive `change_id` and `updated_at`. A proof requires an absent current
+  pet row, the latest same-account pet log being a deletion, and no foreign
+  pet history for that ID. Live, unknown, foreign or ambiguous IDs are omitted
+  indistinguishably. Missing rows, 404 responses and list omissions are never
+  proofs. Use the same predicate as exact child receipts after parent deletion.
+- The lookup does not change rows, queues, files, logs or any sync cursor. It
+  may return a parent tombstone beyond the caller's current pull page so that
+  a native client can preserve a pending child before consuming cascade pages.
+  A proof's `change_id` must never be assigned to the normal pull cursor.
+- Client integration is a separate batch: discover relevant parent IDs from
+  owned local rows/outbox, persist the proof and preserved work atomically,
+  then consume normal pages. Recovery to a surviving pet, discard confirmation,
+  media protection and dependency remapping remain unimplemented until their
+  own acceptance evidence is recorded. This endpoint alone does not unblock
+  the Flutter UI or authorize deletion of local pending work.
+- Recovery implementation must create new record/photo IDs and reupload owned
+  media through `SyncingPhotoRepository.uploadMedia`; do not rewrite the old
+  key or transfer an existing entity to a new `pet_id`. Use returned file
+  metadata, then find canonical record attachments by target pet, record type,
+  new record ID and new URL. Remap `parent_task_id`, attachment `record_id` and
+  known lesson `metadata.audio_id` references, not arbitrary metadata strings.
+- Source-media access is not yet private: `server/src/main.py` still mounts
+  `/uploads` as static files. A recovery byte-read API must verify current
+  ownership or explicit deletion evidence, constrain source keys/real paths,
+  reject foreign origins, and close static bypasses as part of the media
+  security work. Existing display URL resolution is not authorization.
+  Missing originals retain the recovery item with an actionable error;
+  permission/transport failures are not missing-file evidence. Never silently
+  drop attachments, unlink sources or treat `local://` metadata as saved bytes.
+
 ### Pending Pet Dependencies
 
 - Native record/photo requests identify their pet by `data.pet_id`. A pending

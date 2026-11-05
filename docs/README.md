@@ -20,6 +20,8 @@
   current native creation/receipt batch and real-account evidence
 - [Timestamp migration acceptance](verification/2026-11-05-timestamp-migration.md):
   native v10 precision, old-file recovery boundaries and historical log-only audit
+- [Remote deletion evidence](verification/2026-11-05-pet-deletion-evidence.md):
+  authenticated proof lookup and real-account tests; native conflict recovery remains separate
 - [Historical record audit](record-history-audit.md): bounded read-only copy
   classification, manual-confirmation boundaries and evidence
 - [Earlier regression evidence](verification/2026-11-03-regression.md): actions,
