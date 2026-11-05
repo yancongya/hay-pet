@@ -5,9 +5,18 @@
 
 import { toPng } from 'html-to-image'
 import QRCode from 'qrcode'
+import { watch } from 'vue'
+import { prepareMediaExport } from '@/composables/useMediaSource'
+import { captureMediaSession, mediaSessionVersion, ownedUploadPath, readMediaBlob } from '@/api/mediaAccess'
 
 // 默认链接（仓库地址）
 const DEFAULT_LINK = 'https://github.com/haypet/haypet-2.0'
+const activeExports = new WeakMap<HTMLElement, Promise<string>>()
+interface ExportOptions {
+  pixelRatio?: number
+  backgroundColor?: string
+  fileName?: string
+}
 
 /**
  * 生成二维码 Data URL
@@ -37,12 +46,20 @@ export async function generateQRCode(
  */
 export async function exportToPng(
   element: HTMLElement,
-  options?: {
-    pixelRatio?: number
-    backgroundColor?: string
-    fileName?: string
-  }
+  options?: ExportOptions,
 ): Promise<string> {
+  const current = captureMediaSession()
+  const previous = activeExports.get(element)
+  const pending = (previous || Promise.resolve()).catch(() => {}).then(() => {
+    if (!current()) throw new Error('Media session changed')
+    return renderPng(element, options, current)
+  })
+  activeExports.set(element, pending)
+  try { return await pending }
+  finally { if (activeExports.get(element) === pending) activeExports.delete(element) }
+}
+
+async function renderPng(element: HTMLElement, options: ExportOptions | undefined, current: () => boolean) {
   const defaultOptions = {
     pixelRatio: 2,
     backgroundColor: '#1a1510',
@@ -51,13 +68,63 @@ export async function exportToPng(
 
   const config = { ...defaultOptions, ...options }
 
-  const dataUrl = await toPng(element, {
-    cacheBust: true,
-    pixelRatio: config.pixelRatio,
-    backgroundColor: config.backgroundColor,
-  })
+  const wasConnected = element.isConnected
+  await prepareMediaExport(element)
 
-  return dataUrl
+  const images = [...element.querySelectorAll<HTMLImageElement>('img[data-media-source]')]
+    .filter(image => ownedUploadPath(image.dataset.mediaSource))
+  const snapshots = await Promise.all(images.map(async image => ({
+    image, source: image.getAttribute('src')!, canonical: image.dataset.mediaSource!,
+    blob: await readMediaBlob(image.dataset.mediaSource!),
+  })))
+  if (!current()) throw new Error('Media session changed')
+  if (snapshots.some(({ image, canonical, source }) => !element.contains(image) ||
+      image.dataset.mediaSource !== canonical || image.getAttribute('src') !== source)) {
+    throw new Error('Report media changed')
+  }
+  // Inline verified bytes so the renderer cannot swallow a private-media HTTP
+  // failure or cache a grant under a query-free, cross-session identity.
+  const replacements = snapshots.map(snapshot => ({ ...snapshot, url: URL.createObjectURL(snapshot.blob) }))
+  const controller = new AbortController()
+  const interrupted = new Promise<never>((_resolve, reject) => {
+    controller.signal.addEventListener('abort', () => reject(controller.signal.reason), { once: true })
+  })
+  const timer = setTimeout(() => controller.abort(new Error('Report export timed out')), 30_000)
+  const stop = watch(mediaSessionVersion, () => controller.abort(new Error('Media session changed')), { flush: 'sync' })
+  try {
+    replacements.forEach(({ image, url }) => { image.src = url })
+    const dataUrl = await Promise.race([toPng(element, {
+      cacheBust: false,
+      includeQueryParams: true,
+      fetchRequestInit: { credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer', signal: controller.signal },
+      pixelRatio: config.pixelRatio,
+      backgroundColor: config.backgroundColor,
+    }), interrupted])
+    if (!current()) throw new Error('Media session changed')
+    if ((wasConnected && !element.isConnected) || replacements.some(({ image, canonical, url }) =>
+      !element.contains(image) || image.dataset.mediaSource !== canonical || image.getAttribute('src') !== url)) {
+      throw new Error('Report media changed')
+    }
+    return dataUrl
+  } finally {
+    clearTimeout(timer)
+    stop()
+    controller.abort(new Error('Report export closed'))
+    replacements.forEach(({ image, url, source, canonical }) => {
+      if (image.getAttribute('src') === url) {
+        if (current() && image.dataset.mediaSource === canonical) image.src = source
+        else image.removeAttribute('src')
+      }
+      URL.revokeObjectURL(url)
+    })
+  }
+}
+
+export async function exportAndDownloadPng(element: HTMLElement, options?: ExportOptions) {
+  const current = captureMediaSession()
+  const dataUrl = await exportToPng(element, options)
+  if (!current()) throw new Error('Media session changed')
+  downloadImage(dataUrl, options?.fileName)
 }
 
 /**

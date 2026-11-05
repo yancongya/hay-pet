@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import { ImageOff } from 'lucide-vue-next'
+import MediaDisplay from '@/components/common/MediaDisplay.vue'
 
 const props = withDefaults(defineProps<{
   src: string
@@ -48,7 +49,6 @@ function createObserver() {
 
 function handleError() {
   hasError.value = true
-  loadedSrc.value = ''
 }
 
 watch(() => props.src, (newSrc) => {
@@ -86,24 +86,29 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- Image -->
-    <img
-      v-if="isVisible && type === 'image' && !hasError"
+    <MediaDisplay
+      v-if="isVisible && loadedSrc && type === 'image'"
+      v-show="!hasError"
       :src="loadedSrc"
       :alt="alt"
       class="lazy-media"
       loading="lazy"
       @error="handleError"
+      @load="hasError = false"
     />
 
     <!-- Video -->
-    <video
-      v-if="isVisible && type === 'video' && !hasError"
+    <MediaDisplay
+      v-if="isVisible && loadedSrc && type === 'video'"
+      v-show="!hasError"
+      type="video"
       :src="loadedSrc"
       :poster="poster"
       class="lazy-media"
       preload="metadata"
       muted
       @error="handleError"
+      @load="hasError = false"
     />
   </div>
 </template>

@@ -2,7 +2,7 @@
 import { ref, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Trash2, X } from 'lucide-vue-next'
-import { resolveMediaUrl } from '@/api/media'
+import MediaDisplay from './MediaDisplay.vue'
 
 const { t } = useI18n()
 
@@ -35,7 +35,7 @@ const previewUrl = ref('')
 const previewType = ref<'image' | 'video'>('image')
 
 function handlePreviewMedia(url: string, type: 'image' | 'video' = 'image') {
-  previewUrl.value = resolveMediaUrl(url)
+  previewUrl.value = url
   previewType.value = type
   previewVisible.value = true
 }
@@ -64,7 +64,7 @@ function isVideo(url: string): boolean {
         class="image-thumb"
         @click.stop="handlePreviewMedia(url, isVideo(url) ? 'video' : 'image')"
       >
-        <img v-if="!isVideo(url)" :src="resolveMediaUrl(url)" :alt="`${t('common.alt.image')} ${index + 1}`" />
+        <MediaDisplay v-if="!isVideo(url)" :src="url" :alt="`${t('common.alt.image')} ${index + 1}`" />
         <div v-else class="video-thumb-overlay">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="white"><polygon points="5,3 19,12 5,21" /></svg>
         </div>
@@ -89,8 +89,8 @@ function isVideo(url: string): boolean {
           <button type="button" class="preview-close" @click="previewVisible = false">
             <X :size="24" />
           </button>
-          <img v-if="previewType === 'image'" :src="previewUrl" class="preview-media" :alt="t('common.alt.preview')" @click.stop />
-          <video v-else :src="previewUrl" class="preview-media" controls autoplay @click.stop />
+          <MediaDisplay v-if="previewType === 'image'" :src="previewUrl" class="preview-media" :alt="t('common.alt.preview')" @click.stop />
+          <MediaDisplay v-else type="video" :src="previewUrl" class="preview-media" controls autoplay @click.stop />
         </div>
       </Transition>
     </Teleport>

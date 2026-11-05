@@ -1,5 +1,6 @@
 ﻿<script setup lang="ts">
 import { computed } from 'vue'
+import MediaDisplay from '@/components/common/MediaDisplay.vue'
 import { useI18n } from 'vue-i18n'
 import { Calendar, Heart, Play } from 'lucide-vue-next'
 import type { Photo } from '@/stores/photos'
@@ -64,8 +65,8 @@ function getGlobalIndex(photo: Photo): number {
           class="timeline-photo"
           @click="emit('photoClick', getGlobalIndex(photo))"
         >
-          <img v-if="photo.type === 'image'" :src="photo.url" :alt="photo.name" loading="lazy" />
-          <video v-else :src="photo.url" muted preload="metadata" />
+          <MediaDisplay v-if="photo.type === 'image'" :src="photo.url" :alt="photo.name" loading="lazy" />
+          <MediaDisplay v-else type="video" :src="photo.url" muted preload="metadata" />
           <div v-if="photo.type === 'video'" class="video-play">
             <Play :size="18" fill="currentColor" />
           </div>

@@ -15,6 +15,7 @@ from ..schemas.photo import PhotoCreate, PhotoUpdate, PhotoResponse
 from ..utils.auth import get_current_user
 from ..websocket_manager import ws_manager
 from ..services.photo_sync import next_photo_timestamp
+from ..services.media_image_safety import passive_svg
 from ..services.photo_index import (
     append_photo_change,
     attachment_urls,
@@ -36,7 +37,7 @@ media_router = APIRouter(prefix="/api/v1/pets/{pet_id}/media", tags=["media"])
 
 ALLOWED_MEDIA_PREFIXES = ("image/", "video/", "audio/")
 ALLOWED_AUDIO_SUFFIXES = {".mp3", ".m4a", ".aac", ".wav", ".ogg", ".flac"}
-ALLOWED_IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic"}
+ALLOWED_IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic", ".svg"}
 ALLOWED_VIDEO_SUFFIXES = {".mp4", ".mov", ".webm", ".avi", ".mkv"}
 MAX_UPLOAD_BYTES = max(MEDIA_LIMITS.values())
 UPLOAD_CHUNK_BYTES = 5 * 1024 * 1024
@@ -53,7 +54,7 @@ def _media_identity(filename: str, content_type: str) -> tuple[str, str, str]:
     media_type = content_type.split("/", 1)[0]
     if media_type == "application" and suffix in ALLOWED_IMAGE_SUFFIXES:
         media_type = "image"
-        content_type = "image/png" if suffix == ".png" else "image/jpeg"
+        content_type = {".png": "image/png", ".svg": "image/svg+xml"}.get(suffix, "image/jpeg")
     if media_type == "application" and suffix in ALLOWED_VIDEO_SUFFIXES:
         media_type = "video"
         content_type = "video/webm" if suffix == ".webm" else "video/mp4"
@@ -62,6 +63,8 @@ def _media_identity(filename: str, content_type: str) -> tuple[str, str, str]:
         content_type = "audio/mpeg" if suffix == ".mp3" else f"audio/{suffix.lstrip('.')}"
     if not content_type.startswith(ALLOWED_MEDIA_PREFIXES) and suffix not in ALLOWED_AUDIO_SUFFIXES:
         raise HTTPException(status_code=400, detail="Unsupported media type")
+    if suffix == ".svg" and media_type == "image":
+        content_type = "image/svg+xml"
     return media_type, content_type, suffix
 
 
@@ -70,9 +73,11 @@ def _store_media_content(
 ) -> dict:
     media_type, content_type, suffix = _media_identity(filename, content_type)
     enforce_media_limit(media_type, len(content))
+    if suffix == ".svg" and (media_type != "image" or not passive_svg(content)):
+        raise HTTPException(status_code=400, detail="Invalid or unsafe SVG image")
     upload_dir = Path(settings.DATA_DIR) / "uploads" / user_id / pet_id
     upload_dir.mkdir(parents=True, exist_ok=True)
-    processed = process_image(content, suffix) if media_type == "image" else None
+    processed = process_image(content, suffix) if media_type == "image" and suffix != ".svg" else None
     original_size = len(content)
     if processed:
         content, suffix, content_type = processed.content, processed.suffix, processed.mime_type

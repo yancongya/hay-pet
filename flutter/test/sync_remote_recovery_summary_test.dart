@@ -45,8 +45,9 @@ void main() {
     expect(find.text('本机保留 3 条待同步变更'), findsOneWidget);
     final section = tester.widget<SettingsSection>(find.byKey(_recoveryKey));
     for (final tile in section.children.whereType<SettingsInfoTile>()) {
-      expect(tile.onTap, isNull);
-      expect(tile.trailing, isNull);
+      final isRetainedItem = tile.key != null;
+      expect(tile.onTap, isRetainedItem ? isNotNull : isNull);
+      expect(tile.trailing, isRetainedItem ? isA<Icon>() : isNull);
     }
     expect(find.textContaining('恢复'), findsNothing);
     expect(find.textContaining('丢弃'), findsNothing);

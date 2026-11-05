@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { BookOpen, Clock3, Headphones, Play, RotateCcw, Settings, Trash2 } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
 import MediaUpload from '@/components/library/MediaUpload.vue'
@@ -9,27 +9,69 @@ import TagSelector from '@/components/tags/TagSelector.vue'
 import TagChips from '@/components/tags/TagChips.vue'
 import TagManager from '@/components/tags/TagManager.vue'
 import { useUserTags } from '@/composables/useUserTags'
+import { useMediaPlayback } from '@/composables/useMediaSource'
+import { captureMediaSession, ownedUploadPath } from '@/api/mediaAccess'
+import { useAuthStore } from '@/stores/auth'
+import { usePetStore } from '@/stores/pet'
 
 const { t } = useI18n()
 const lessonsStore = useOnlineLessonsStore()
 const userTags = useUserTags('online_lesson')
+const auth = useAuthStore()
+const pets = usePetStore()
 
 const activeAudio = ref<MediaItem | null>(null)
 const loopCount = ref(1)
 const timerMinutes = ref(10)
 const playerRef = ref<HTMLAudioElement | null>(null)
-const playingStartedAt = ref<number | null>(null)
 const completedLoops = ref(0)
+const starting = ref(false)
 const selectedTagIds = ref<string[]>([])
 const managerVisible = ref(false)
 const scheduledAt = ref('')
 let scheduleTimer: number | null = null
+let stopTimer: number | null = null
+let selectionVersion = 0
+let disposed = false
+interface PlaybackRun {
+  audio: MediaItem
+  current: () => boolean
+  startedAt: number
+  claimed: boolean
+  looping: boolean
+}
+let playbackRun: PlaybackRun | null = null
 
 const totalMinutes = computed(() => Math.round(lessonsStore.stats.totalSeconds / 60))
-const activeSrc = computed(() => activeAudio.value?.url || '')
+const playback = useMediaPlayback(() => activeAudio.value?.url, playerRef)
+const { src: activeSrc, error: mediaError } = playback
+
+function cancelPlayback() {
+  selectionVersion++
+  playbackRun = null
+  starting.value = false
+  playerRef.value?.pause()
+  if (stopTimer !== null) window.clearTimeout(stopTimer)
+  stopTimer = null
+}
+
+function captureSelection() {
+  const current = captureMediaSession()
+  const version = selectionVersion
+  const id = activeAudio.value?.id
+  return () => !disposed && current() && version === selectionVersion && activeAudio.value?.id === id
+}
+
+watch([() => auth.user?.id, () => auth.token, () => pets.activePetId], () => {
+  cancelPlayback()
+  activeAudio.value = null
+  clearSchedule()
+}, { flush: 'sync' })
 
 onMounted(async () => {
+  const current = captureSelection()
   await Promise.all([lessonsStore.fetchAll(), userTags.load()])
+  if (!current()) return
   const saved = localStorage.getItem('online_lessons_schedule')
   if (saved) {
     try {
@@ -42,7 +84,12 @@ onMounted(async () => {
     } catch { /* ignore */ }
   }
 })
-onBeforeUnmount(() => { if (scheduleTimer !== null) window.clearTimeout(scheduleTimer) })
+onBeforeUnmount(() => {
+  disposed = true
+  cancelPlayback()
+  if (scheduleTimer !== null) window.clearTimeout(scheduleTimer)
+  if (stopTimer !== null) window.clearTimeout(stopTimer)
+})
 
 function formatSize(bytes?: number): string {
   if (!bytes) return '未知大小'
@@ -62,14 +109,15 @@ function onUploadError(message: string) {
 }
 
 async function handleUpload(file: File) {
+  const current = captureSelection()
   const item = await lessonsStore.uploadAudio(file, selectedTagIds.value)
-  if (item) activeAudio.value = item
+  if (item && current()) selectAudio(item)
 }
 
 function selectAudio(item: MediaItem) {
+  cancelPlayback()
   activeAudio.value = item
   completedLoops.value = 0
-  playingStartedAt.value = null
   selectedTagIds.value = Array.isArray(item.tags) ? [...item.tags] : []
 }
 
@@ -79,17 +127,42 @@ async function saveAudioTags() {
 }
 
 async function startPlayback() {
-  if (!playerRef.value || !activeAudio.value) return
+  if (!activeAudio.value || starting.value) return
+  const current = captureSelection()
+  starting.value = true
+  try {
+    const player = await playback.ready()
+    if (!current()) return
+    await player.play()
+    if (!current()) { player.pause(); return }
+    beginPlaybackRun()
+  } catch {
+    if (current()) lessonsStore.error = '音频暂时无法播放，请重试'
+  } finally {
+    if (current()) starting.value = false
+  }
+}
+
+function beginPlaybackRun() {
+  if (!activeAudio.value || !activeSrc.value || mediaError.value || playback.restoring.value) return
+  if (playbackRun && !playbackRun.claimed && playbackRun.current()) return
+  const run: PlaybackRun = {
+    audio: activeAudio.value, current: captureSelection(), startedAt: Date.now(), claimed: false, looping: false,
+  }
+  playbackRun = run
   completedLoops.value = 0
-  playingStartedAt.value = Date.now()
-  await playerRef.value.play()
+  if (stopTimer !== null) window.clearTimeout(stopTimer)
   if (timerMinutes.value > 0) {
-    window.setTimeout(() => {
-      if (!playerRef.value || playerRef.value.paused) return
+    stopTimer = window.setTimeout(() => {
+      if (!run.current() || run.claimed || !playerRef.value || playerRef.value.paused) return
       playerRef.value.pause()
-      void commitPlayback(false, 'timer')
+      void commitPlayback(run, false, 'timer')
     }, timerMinutes.value * 60 * 1000)
   }
+}
+
+function handlePlay() {
+  if (!starting.value) beginPlaybackRun()
 }
 
 function armSchedule() {
@@ -98,13 +171,15 @@ function armSchedule() {
   if (!scheduledAt.value || !activeAudio.value) return
   const delay = new Date(scheduledAt.value).getTime() - Date.now()
   if (delay <= 0) return
+  const current = captureSelection()
   scheduleTimer = window.setTimeout(async () => {
     try {
       await nextTick()
+      if (!current()) return
       await startPlayback()
-      clearSchedule()
+      if (current()) clearSchedule()
     } catch {
-      lessonsStore.error = '浏览器阻止了自动播放，请点击开始播放'
+      if (current()) lessonsStore.error = '浏览器阻止了自动播放，请点击开始播放'
     }
   }, Math.min(delay, 2_147_483_647))
 }
@@ -128,28 +203,42 @@ function clearSchedule() {
 }
 
 async function handleEnded() {
-  if (!playerRef.value || !activeAudio.value) return
+  const run = playbackRun
+  const player = playerRef.value
+  if (!run || run.claimed || run.looping || !run.current() || !player?.ended ||
+      !activeSrc.value || mediaError.value || playback.restoring.value) return
   completedLoops.value += 1
   if (completedLoops.value < loopCount.value) {
-    playerRef.value.currentTime = 0
-    await playerRef.value.play()
+    run.looping = true
+    player.currentTime = 0
+    try {
+      await player.play()
+      if (!run.current() || playbackRun !== run || run.claimed) player.pause()
+    } catch {
+      if (run.current()) lessonsStore.error = '音频暂时无法播放，请重试'
+    } finally { run.looping = false }
     return
   }
-  await commitPlayback(true, 'completed')
+  await commitPlayback(run, true, 'completed')
 }
 
-async function commitPlayback(completed: boolean, stoppedReason: 'completed' | 'timer' | 'manual') {
-  if (!activeAudio.value) return
-  const playedSeconds = playingStartedAt.value
-    ? Math.max(1, Math.round((Date.now() - playingStartedAt.value) / 1000))
-    : Math.max(1, Math.round(playerRef.value?.currentTime || 0))
-  playingStartedAt.value = null
-  await lessonsStore.recordPlayback(activeAudio.value, {
-    played_seconds: playedSeconds,
-    loop_count: Math.max(1, completedLoops.value || loopCount.value),
-    completed,
-    stopped_reason: stoppedReason,
-  })
+async function commitPlayback(run: PlaybackRun, completed: boolean, stoppedReason: 'completed' | 'timer') {
+  if (run.claimed || playbackRun !== run || !run.current()) return
+  // Claim before awaiting: duplicate ended events and timer races must never
+  // repeat an ambiguous business POST, even when persistence fails.
+  run.claimed = true
+  if (stopTimer !== null) window.clearTimeout(stopTimer)
+  stopTimer = null
+  try {
+    await lessonsStore.recordPlayback(run.audio, {
+      played_seconds: Math.max(1, Math.round((Date.now() - run.startedAt) / 1000)),
+      loop_count: Math.max(1, completedLoops.value || loopCount.value),
+      completed,
+      stopped_reason: stoppedReason,
+    })
+  } catch {
+    if (run.current()) lessonsStore.error = '播放记录保存失败，请刷新确认'
+  }
 }
 </script>
 
@@ -210,7 +299,8 @@ async function commitPlayback(completed: boolean, stoppedReason: 'completed' | '
           <span>{{ formatSize(activeAudio.size_bytes) }} · {{ formatSeconds(activeAudio.duration_seconds) }}</span>
         </div>
       </div>
-      <audio ref="playerRef" :src="activeSrc" controls @ended="handleEnded" />
+      <audio ref="playerRef" :src="activeSrc || undefined" :crossorigin="ownedUploadPath(activeAudio?.url) ? 'anonymous' : undefined" controls referrerpolicy="no-referrer" @play="handlePlay" @error="playback.retry" @loadedmetadata="playback.loadedMetadata" @canplay="playback.loaded" @ended="handleEnded" />
+      <p v-if="mediaError" class="error-text">音频暂时无法播放，请重试</p>
       <TagChips :tags="selectedTagIds.map(userTags.resolve)" />
       <div class="player-controls">
         <label>
@@ -221,7 +311,7 @@ async function commitPlayback(completed: boolean, stoppedReason: 'completed' | '
           定时关闭（分钟）
           <input v-model.number="timerMinutes" type="number" min="0" max="240">
         </label>
-        <button type="button" class="primary-action" @click="startPlayback">
+        <button type="button" class="primary-action" :disabled="starting" @click="startPlayback">
           <Play :size="18" />
           开始播放
         </button>

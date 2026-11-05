@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import MediaDisplay from '@/components/common/MediaDisplay.vue'
 import { message, Modal } from 'ant-design-vue'
 import {
   Bird,
@@ -556,7 +557,7 @@ onMounted(loadConfig)
       <div class="avatar-list">
         <article v-for="(preset, index) in avatars" :key="`${preset.id}-${index}`" class="avatar-row">
           <div class="avatar-preview">
-            <img v-if="String(preset.asset || '').startsWith('/') || String(preset.asset || '').startsWith('http')" :src="preset.asset" alt="">
+            <MediaDisplay v-if="String(preset.asset || '').startsWith('/') || String(preset.asset || '').startsWith('http')" :src="preset.asset" alt="" />
             <span v-else>{{ String(preset.name || preset.id || '?').slice(0, 1) }}</span>
           </div>
           <div class="avatar-fields">

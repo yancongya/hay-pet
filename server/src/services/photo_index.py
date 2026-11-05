@@ -8,7 +8,7 @@ import uuid
 
 from fastapi import HTTPException
 from sqlalchemy import event
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from ..config import settings
 from ..models.event import EventRecord
@@ -18,6 +18,7 @@ from ..models.photo import Photo
 from ..models.weight import WeightRecord
 from ..schemas.photo import PhotoResponse
 from ..utils.time import utc_now
+from .catalog_sync import effective_catalog_timestamp, next_catalog_timestamp
 from .sync_changes import append_sync_change
 
 
@@ -59,6 +60,12 @@ def serialize_photo(photo: Photo) -> PhotoResponse:
     data["tags"] = _json_value(photo.tags, list) if photo.tags else None
     data["metadata_json"] = _json_value(photo.metadata_json, dict) if photo.metadata_json else None
     data["type"] = media_type(photo.url, photo.type, photo.mime_type)
+    db = object_session(photo)
+    if db is not None:
+        with db.no_autoflush:
+            pet = db.get(Pet, photo.pet_id)
+        if pet is not None:
+            data["updated_at"] = effective_catalog_timestamp(db, photo, "photo", user_id=pet.user_id)
     return PhotoResponse.model_validate(data)
 
 
@@ -167,14 +174,14 @@ def reconcile_record_photos(db: Session, record, *, deleted: bool = False) -> li
                 photo.metadata_json = json.dumps(metadata)
                 photo.category = category
                 photo.taken_at = record.date
-                photo.updated_at = now
+                photo.updated_at = next_catalog_timestamp(db, photo, "photo", now=now, user_id=pet.user_id)
                 append_photo_change(db, photo, pet.user_id, "update" if active else "create")
     for photo in photos:
         metadata = _json_value(photo.metadata_json, dict)
         if (photo.url.strip() not in urls or canonical[photo.url.strip()] is not photo) and metadata.get(_ACTIVE, True):
             metadata[_ACTIVE] = False
             photo.metadata_json = json.dumps(metadata)
-            photo.updated_at = now
+            photo.updated_at = next_catalog_timestamp(db, photo, "photo", now=now, user_id=pet.user_id)
             append_photo_change(db, photo, pet.user_id, "delete")
     return [canonical[url] for url in urls]
 

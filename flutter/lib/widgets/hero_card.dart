@@ -4,6 +4,7 @@ import '../models/pet.dart';
 import '../theme/tokens.dart';
 import '../utils/pet_utils.dart';
 import 'common/pet_avatar.dart';
+import 'common/media_image.dart';
 
 class HeroCard extends StatelessWidget {
   const HeroCard({
@@ -20,9 +21,8 @@ class HeroCard extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final hasCover = pet?.coverUrl != null && pet!.coverUrl!.isNotEmpty;
     final primary = Theme.of(context).colorScheme.primary;
-    final subtitle = pet == null
-        ? '先选择一只宠物，首页会自动显示封面、标签和饲养信息。'
-        : petSubtitle(pet!);
+    final subtitle =
+        pet == null ? '先选择一只宠物，首页会自动显示封面、标签和饲养信息。' : petSubtitle(pet!);
     final feedSummary = pet == null ? '饲养时间待补充' : feedingSummary(pet!);
 
     return Material(
@@ -43,7 +43,7 @@ class HeroCard extends StatelessWidget {
               fit: StackFit.expand,
               children: [
                 if (hasCover)
-                  Image.network(
+                  MediaImage(
                     pet!.coverUrl!,
                     fit: BoxFit.cover,
                     errorBuilder: (_, __, ___) => _FallbackBackground(
@@ -113,13 +113,16 @@ class HeroCard extends StatelessWidget {
                         runSpacing: 8,
                         children: [
                           _MetaChip(
-                            label: '类型 ${pet == null ? '未填写' : displayPetType(pet!.type)}',
+                            label:
+                                '类型 ${pet == null ? '未填写' : displayPetType(pet!.type)}',
                           ),
                           _MetaChip(
-                            label: '品种 ${pet == null ? '未填写' : displaySpecies(pet!.species)}',
+                            label:
+                                '品种 ${pet == null ? '未填写' : displaySpecies(pet!.species)}',
                           ),
                           _MetaChip(
-                            label: '性别 ${pet == null ? '未知' : displayPetGender(pet!.gender)}',
+                            label:
+                                '性别 ${pet == null ? '未知' : displayPetGender(pet!.gender)}',
                           ),
                           _MetaChip(label: feedSummary),
                         ],

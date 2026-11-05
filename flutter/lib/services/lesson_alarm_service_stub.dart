@@ -1,3 +1,5 @@
+import 'lesson_schedule_store.dart';
+
 class LessonAlarmService {
   static Future<void> initialize() async {}
 
@@ -8,6 +10,7 @@ class LessonAlarmService {
     required String audioUrl,
     required int loopCount,
     required int timerMinutes,
+    LessonAccountBinding? account,
   }) async =>
       false;
 

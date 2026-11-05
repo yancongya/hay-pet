@@ -1,5 +1,6 @@
 ﻿<script setup lang="ts">
 import { computed } from 'vue'
+import MediaDisplay from '@/components/common/MediaDisplay.vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { usePetStore } from '@/stores/pet'
@@ -315,7 +316,7 @@ function confirmCheckin(task: any) {
     <!-- 欢迎横幅 -->
     <div class="welcome-banner" :class="{ 'has-cover': currentPet?.cover_url }">
       <div v-if="currentPet?.cover_url" class="welcome-cover">
-        <img :src="currentPet.cover_url" alt="" />
+        <MediaDisplay :src="currentPet.cover_url" alt="" />
       </div>
       <div class="welcome-overlay" />
       <div class="welcome-content">

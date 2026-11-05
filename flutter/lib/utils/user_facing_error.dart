@@ -1,11 +1,15 @@
 import 'dart:convert';
 
 import '../api/client.dart';
+import '../services/media_access_service.dart';
 
 String userFacingError(
   Object error, {
   String fallback = '操作失败，请稍后重试',
 }) {
+  if (error is MediaAccessException) {
+    return error.message;
+  }
   if (error is ApiException) {
     final detail = _apiDetail(error.message);
     final known = _knownMessage(detail);

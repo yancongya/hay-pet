@@ -28,10 +28,11 @@ const AUTH_WHITELIST = [
 
 interface SessionRequestConfig extends InternalAxiosRequestConfig {
   _retry?: boolean
+  _sessionBound?: boolean
   _sessionToken?: string | null
 }
 
-type SessionListener = (previousToken: string, nextToken: string | null) => void
+type SessionListener = (previousToken: string | null, nextToken: string | null) => void
 const sessionListeners = new Set<SessionListener>()
 
 export function onSessionTokenChange(listener: SessionListener) {
@@ -45,7 +46,11 @@ export function isInvalidSessionError(error: unknown): boolean {
     (response?.status === 403 && response.data?.detail === '账号已被禁用')
 }
 
-function replaceSessionToken(expectedToken: string, nextToken: string | null): boolean {
+export function setSessionToken(nextToken: string | null) {
+  replaceSessionToken(localStorage.getItem('access_token'), nextToken)
+}
+
+function replaceSessionToken(expectedToken: string | null, nextToken: string | null): boolean {
   if (localStorage.getItem('access_token') !== expectedToken) return false
   if (nextToken) {
     localStorage.setItem('access_token', nextToken)
@@ -68,7 +73,7 @@ client.interceptors.request.use(
     const request = config as SessionRequestConfig
     const token = localStorage.getItem('access_token')
     // A queued retry must never be re-authorized as a newly logged-in account.
-    if (request._retry && request._sessionToken !== token) {
+    if ((request._retry || request._sessionBound) && request._sessionToken !== token) {
       return Promise.reject(new axios.CanceledError('Session changed', config))
     }
     // 白名单路径跳过 demo 模式检查

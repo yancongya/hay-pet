@@ -105,7 +105,7 @@ def test_wav_catalog_storage_download_and_lesson_reference_survive(catalog, cont
     detail = client.get(f"{base}/photos/{media['id']}", headers=headers)
     assert detail.json()["type"] == "audio"
     assert detail.json()["metadata"] == {"origin": "online_lessons"}
-    downloaded = client.get(media["url"])
+    downloaded = client.get(media["url"], headers=headers)
     assert downloaded.status_code == 200
     assert downloaded.content == content
     with wave.open(io.BytesIO(downloaded.content), "rb") as audio:
@@ -331,15 +331,15 @@ def test_record_index_retains_real_file_when_manual_catalog_entry_is_deleted(cat
     assert projected["storage_key"] == uploaded["storage_key"]
     assert projected["size_bytes"] == uploaded["size_bytes"]
     assert projected["metadata"]["thumbnail_url"] == uploaded["thumbnail_url"]
-    downloaded = client.get(uploaded["url"]).content
+    downloaded = client.get(uploaded["url"], headers=headers).content
     assert client.delete(f"{base}/photos/{manual['id']}", headers=headers).status_code == 200
-    response = client.get(uploaded["url"])
+    response = client.get(uploaded["url"], headers=headers)
     assert response.status_code == 200
     assert response.content == downloaded
-    assert client.get(uploaded["thumbnail_url"]).status_code == 200
+    assert client.get(uploaded["thumbnail_url"], headers=headers).status_code == 200
     assert client.delete(f"{base}/weights/{record['id']}", headers=headers).status_code == 200
     assert _list(catalog) == []
-    assert client.get(uploaded["url"]).content == downloaded
+    assert client.get(uploaded["url"], headers=headers).content == downloaded
 
 
 def test_legacy_missing_index_is_materialized_by_existing_photo_post_not_get(catalog):

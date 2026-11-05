@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haypet_mobile/models/expense_record.dart';
 import 'package:haypet_mobile/models/pet.dart';
+import 'package:haypet_mobile/providers/media_access_provider.dart';
 import 'package:haypet_mobile/screens/reports/report_print_dialog.dart';
 import 'package:haypet_mobile/utils/insights_metrics.dart';
 import 'package:haypet_mobile/utils/weight_units.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'support/media_access_fixture.dart';
 
 void main() {
   testWidgets('renders annual and insight print reports', (tester) async {
@@ -13,20 +16,24 @@ void main() {
       final flutterErrors = <FlutterErrorDetails>[];
       final previousOnError = FlutterError.onError;
       FlutterError.onError = flutterErrors.add;
+      final media = testMediaAccess();
+      addTearDown(media.dispose);
 
       await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: ReportPrintDialog(
-              kind: scenario.kind,
-              pet: _pet,
-              metrics: _metrics,
-              year: 2026,
-              annualTitle: scenario.annualTitle,
-              annualPhotoCount: scenario.annualPhotoCount,
-            ),
-          ),
-        ),
+        ProviderScope(
+            overrides: [mediaAccessProvider.overrideWithValue(media)],
+            child: MaterialApp(
+              home: Scaffold(
+                body: ReportPrintDialog(
+                  kind: scenario.kind,
+                  pet: _pet,
+                  metrics: _metrics,
+                  year: 2026,
+                  annualTitle: scenario.annualTitle,
+                  annualPhotoCount: scenario.annualPhotoCount,
+                ),
+              ),
+            )),
       );
 
       for (var i = 0; i < 42; i++) {
@@ -75,7 +82,36 @@ void main() {
         isEmpty,
         reason: '${scenario.kind.name} reverse animation should not overflow',
       );
+      await tester.pumpWidget(const SizedBox());
     }
+  });
+
+  testWidgets('account switch removes an old report and its export controls',
+      (tester) async {
+    final a = testMediaAccess();
+    final b = testMediaAccess();
+    addTearDown(a.dispose);
+    addTearDown(b.dispose);
+    final selected = StateProvider((_) => a);
+    final container = ProviderContainer(overrides: [
+      mediaAccessProvider.overrideWith((ref) => ref.watch(selected)),
+    ]);
+    addTearDown(container.dispose);
+    await tester.pumpWidget(UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+            home: ReportPrintDialog(
+                kind: FlutterReportKind.annual,
+                pet: _pet,
+                metrics: _metrics,
+                year: 2026))));
+    await tester.pump(const Duration(seconds: 4));
+    a.dispose();
+    container.read(selected.notifier).state = b;
+    await tester.pump();
+    expect(find.text('账号状态已变更，请重新打开报告'), findsOneWidget);
+    expect(find.text('下载图片'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
   });
 }
 

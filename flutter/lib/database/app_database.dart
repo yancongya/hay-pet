@@ -215,6 +215,7 @@ class RemotePetDeletionRows extends Table {
   TextColumn get namespace => text()();
   TextColumn get proofJson => text()();
   TextColumn get snapshotJson => text().nullable()();
+  TextColumn get restorationJson => text().nullable()();
   TextColumn get childIdsJson => text()();
   IntColumn get discoveredAt =>
       integer().map(const MicrosecondDateTimeConverter())();
@@ -259,7 +260,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 13;
+  int get schemaVersion => 14;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -326,6 +327,10 @@ class AppDatabase extends _$AppDatabase {
           }
           if (from < 13) {
             await m.createTable(remotePetDeletionRows);
+          }
+          if (from >= 13 && from < 14) {
+            await m.addColumn(
+                remotePetDeletionRows, remotePetDeletionRows.restorationJson);
           }
           // Drift sets this again after onUpgrade. Commit it with the data so a
           // crash between those steps cannot multiply timestamps a second time.

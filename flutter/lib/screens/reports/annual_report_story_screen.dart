@@ -8,6 +8,7 @@ import '../../models/photo.dart';
 import '../../utils/insights_metrics.dart';
 import '../../utils/media_resolver.dart';
 import '../../utils/report_summaries.dart';
+import '../../widgets/common/media_image.dart';
 import '../../widgets/common/pet_avatar.dart';
 import 'report_print_dialog.dart';
 
@@ -678,8 +679,7 @@ class _AnnualReportStoryScreenState extends State<AnnualReportStoryScreen> {
             ),
             itemBuilder: (context, index) {
               final filled = index < attachmentCount;
-              final resolved =
-                  filled ? resolveMediaUrl(attachments[index]) : null;
+              final resolved = filled ? attachments[index] : null;
               return DecoratedBox(
                 decoration: BoxDecoration(
                   color: filled
@@ -693,8 +693,8 @@ class _AnnualReportStoryScreenState extends State<AnnualReportStoryScreen> {
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(11),
-                  child: resolved != null && shouldLoadAsNetworkImage(resolved)
-                      ? Image.network(
+                  child: resolved != null
+                      ? MediaImage(
                           resolved,
                           fit: BoxFit.cover,
                           errorBuilder: (_, __, ___) => const Icon(

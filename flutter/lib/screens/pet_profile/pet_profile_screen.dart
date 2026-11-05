@@ -13,9 +13,9 @@ import '../../providers/pet_config_provider.dart';
 import '../../providers/pet_providers.dart';
 import '../../theme/theme.dart';
 import '../../theme/tokens.dart';
-import '../../utils/media_resolver.dart';
 import '../../utils/pet_utils.dart';
 import '../../utils/user_facing_error.dart';
+import '../../widgets/common/media_image.dart';
 import '../../widgets/common/pet_avatar.dart';
 
 class PetProfileScreen extends ConsumerWidget {
@@ -176,7 +176,7 @@ class _ProfileHero extends StatelessWidget {
                           ),
                         ),
                       )
-                    : Image.network(
+                    : MediaImage(
                         coverUrl,
                         fit: BoxFit.cover,
                         errorBuilder: (_, __, ___) => DecoratedBox(
@@ -672,7 +672,8 @@ String? _targetMediaValue(Pet pet, _PetMediaTarget target) {
 }
 
 String? _mediaUrl(String? value) {
-  return resolveMediaUrl(value);
+  final url = value?.trim();
+  return url == null || url.isEmpty ? null : url;
 }
 
 // ============ Stats Row ============

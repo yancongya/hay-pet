@@ -3,12 +3,14 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../l10n/app_localizations.dart';
-import '../../utils/media_resolver.dart';
+import '../../providers/media_access_provider.dart';
+import '../../services/media_access_service.dart';
 
-class MediaVideoPlayer extends StatefulWidget {
+class MediaVideoPlayer extends ConsumerStatefulWidget {
   const MediaVideoPlayer({
     super.key,
     required this.url,
@@ -19,10 +21,10 @@ class MediaVideoPlayer extends StatefulWidget {
   final bool active;
 
   @override
-  State<MediaVideoPlayer> createState() => _MediaVideoPlayerState();
+  ConsumerState<MediaVideoPlayer> createState() => _MediaVideoPlayerState();
 }
 
-class _MediaVideoPlayerState extends State<MediaVideoPlayer>
+class _MediaVideoPlayerState extends ConsumerState<MediaVideoPlayer>
     with WidgetsBindingObserver {
   VideoPlayerController? _controller;
   Timer? _initializationTimeout;
@@ -32,6 +34,12 @@ class _MediaVideoPlayerState extends State<MediaVideoPlayer>
   bool _routeCurrent = true;
   int _playRequest = 0;
   double? _seekPosition;
+  late MediaAccessService _media;
+  int _loadRequest = 0;
+  DateTime? _lastRenewal;
+  bool _wasPlaying = false;
+  Duration _lastPosition = Duration.zero;
+  double _lastVolume = 1;
 
   @override
   void initState() {
@@ -39,6 +47,16 @@ class _MediaVideoPlayerState extends State<MediaVideoPlayer>
     WidgetsBinding.instance.addObserver(this);
     _foreground = WidgetsBinding.instance.lifecycleState == null ||
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+    _media = ref.read(mediaAccessProvider);
+    ref.listenManual(mediaAccessProvider, (_, next) {
+      _media = next;
+      _lastRenewal = null;
+      _release();
+      if (mounted) {
+        setState(() {});
+        if (widget.active) unawaited(_load());
+      }
+    });
     if (widget.active) unawaited(_load());
   }
 
@@ -53,6 +71,7 @@ class _MediaVideoPlayerState extends State<MediaVideoPlayer>
   void didUpdateWidget(MediaVideoPlayer oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.url != widget.url || oldWidget.active != widget.active) {
+      _lastRenewal = null;
       _release();
       if (widget.active) unawaited(_load());
     }
@@ -71,6 +90,7 @@ class _MediaVideoPlayerState extends State<MediaVideoPlayer>
   }
 
   void _release() {
+    _loadRequest++;
     _playRequest++;
     _initializationTimeout?.cancel();
     _initializationTimeout = null;
@@ -85,11 +105,24 @@ class _MediaVideoPlayerState extends State<MediaVideoPlayer>
     }
   }
 
-  Future<void> _load() async {
+  Future<void> _load(
+      {bool refresh = false,
+      Duration? position,
+      bool resume = false,
+      double volume = 1}) async {
     _release();
+    final request = _loadRequest;
+    final playRequest = _playRequest;
+    final media = _media;
+    bool current() =>
+        mounted &&
+        request == _loadRequest &&
+        identical(media, _media) &&
+        media.isCurrentSession;
     VideoPlayerController? controller;
     try {
-      final source = resolveMediaUrl(widget.url) ?? widget.url;
+      final source = await media.readUrl(widget.url, refresh: refresh);
+      if (!current()) return;
       final uri = Uri.parse(source);
       if (source.startsWith('assets/')) {
         controller = VideoPlayerController.asset(source);
@@ -112,12 +145,24 @@ class _MediaVideoPlayerState extends State<MediaVideoPlayer>
         }
       });
       await controller.initialize();
+      if (!current()) return;
+      await controller.setVolume(volume);
+      if (!current()) return;
+      if (position != null) await controller.seekTo(position);
+      if (!current()) return;
+      if (resume &&
+          playRequest == _playRequest &&
+          widget.active &&
+          _foreground &&
+          _routeCurrent) {
+        await controller.play();
+      }
     } catch (_) {
-      if (mounted && identical(_controller, controller)) {
+      if (current() && identical(_controller, controller)) {
         setState(() => _failed = true);
       }
     }
-    if (mounted && identical(_controller, controller)) {
+    if (current() && identical(_controller, controller)) {
       _initializationTimeout?.cancel();
       _initializationTimeout = null;
       setState(() {});
@@ -125,6 +170,26 @@ class _MediaVideoPlayerState extends State<MediaVideoPlayer>
   }
 
   void _changed() {
+    final value = _controller?.value;
+    if (value?.hasError == true &&
+        (_lastRenewal == null ||
+            DateTime.now().difference(_lastRenewal!) >
+                const Duration(seconds: 30)) &&
+        _media.isCurrentSession &&
+        _media.isPrivateMedia(widget.url)) {
+      _lastRenewal = DateTime.now();
+      unawaited(_load(
+          refresh: true,
+          position: _lastPosition,
+          resume: _wasPlaying,
+          volume: _lastVolume));
+      return;
+    }
+    if (value != null && !value.hasError) {
+      _wasPlaying = value.isPlaying;
+      _lastPosition = value.position;
+      _lastVolume = value.volume;
+    }
     if (mounted) setState(() {});
   }
 
@@ -199,7 +264,8 @@ class _MediaVideoPlayerState extends State<MediaVideoPlayer>
                   style: const TextStyle(color: Colors.white)),
               TextButton.icon(
                 key: const ValueKey('video-retry'),
-                onPressed: () => setState(() => unawaited(_load())),
+                onPressed: () =>
+                    setState(() => unawaited(_load(refresh: true))),
                 icon: const Icon(Icons.refresh),
                 label: Text(l10n.retry),
                 style: TextButton.styleFrom(foregroundColor: Colors.white),

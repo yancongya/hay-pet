@@ -3,8 +3,11 @@ import 'dart:async';
 import '../api/client.dart';
 import '../database/app_database.dart';
 import '../repositories/record_sync_coordinator.dart';
+import '../repositories/photo_repository.dart';
 import 'account_storage_scope.dart';
 import 'drift_sync_change_store.dart';
+import 'media_access_service.dart';
+import 'native_pet_restoration_executor.dart';
 import 'native_pet_tree_snapshot.dart';
 import 'native_remote_pet_deletion_store.dart';
 import 'pet_deletion_evidence.dart';
@@ -17,12 +20,43 @@ class NativeRemotePetDeletionRecovery extends RemotePetDeletionRecovery {
     required this.apiClient,
     required this.isCurrentSession,
     this.evidenceTimeout = const Duration(seconds: 15),
+    this.media,
+    this.photos,
+    this.restorationIoTimeout = const Duration(minutes: 2),
+    this.restorationRunTimeout = const Duration(minutes: 10),
   });
 
   final DriftSyncChangeStore store;
   final ApiClient apiClient;
   final bool Function() isCurrentSession;
   final Duration evidenceTimeout;
+  final MediaAccessService? media;
+  final PhotoRepository? photos;
+  final Duration restorationIoTimeout, restorationRunTimeout;
+  late final _restoration = NativePetRestorationExecutor(
+    store: store,
+    apiClient: apiClient,
+    checkSession: _checkSession,
+    media: media,
+    photos: photos,
+    ioTimeout: restorationIoTimeout,
+    runTimeout: restorationRunTimeout,
+  );
+
+  @override
+  Future<RemotePetRecoveryPreview> preview(RemotePetRecoveryItem item) =>
+      _restoration.preview(item);
+
+  @override
+  Future<RemotePetRecoveryResult> restore(
+          RemotePetRecoveryItem item, RemotePetRecoveryDestination destination,
+          {bool restart = false,
+          void Function(RemotePetRecoveryProgress)? onProgress}) =>
+      _restoration.restore(item, destination,
+          restart: restart, onProgress: onProgress);
+
+  @override
+  void cancel() => _restoration.cancel();
   AppDatabase get database => store.database;
   NativeRemotePetDeletionStore get _recovery =>
       NativeRemotePetDeletionStore(database);
@@ -139,6 +173,7 @@ class NativeRemotePetDeletionRecovery extends RemotePetDeletionRecovery {
     return result;
   }
 
+  @override
   Future<void> discard(RemotePetRecoveryItem item) => SyncEngine(
         apiClient: apiClient,
         store: store,

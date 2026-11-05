@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/pet.dart';
 import '../theme/tokens.dart';
+import 'common/media_image.dart';
 
 class WelcomeBanner extends StatelessWidget {
   const WelcomeBanner({
@@ -45,7 +46,7 @@ class WelcomeBanner extends StatelessWidget {
               Positioned.fill(
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(HayPetRadius.xl),
-                  child: Image.network(
+                  child: MediaImage(
                     pet!.coverUrl!,
                     fit: BoxFit.cover,
                     errorBuilder: (_, __, ___) => const SizedBox.shrink(),

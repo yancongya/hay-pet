@@ -3,7 +3,7 @@ import { ref, computed, watch, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Camera, X, Move, ZoomIn, Image as ImageIcon, User } from 'lucide-vue-next'
 import { message } from 'ant-design-vue'
-import { resolveMediaUrl } from '@/api/media'
+import MediaDisplay from './MediaDisplay.vue'
 
 const { t } = useI18n()
 
@@ -55,13 +55,12 @@ watch(() => props.modelValue, (val) => {
   previewUrl.value = val
 })
 
-const displayPreviewUrl = computed(() => resolveMediaUrl(previewUrl.value))
 
 function handleClick() {
   // 有当前图片时，直接打开裁剪面板调整
   if (previewUrl.value) {
     clearCropSource()
-    cropImgUrl.value = displayPreviewUrl.value
+    cropImgUrl.value = previewUrl.value
     cropFile.value = null
     cropX.value = 50
     cropY.value = 50
@@ -302,7 +301,7 @@ onUnmounted(() => {
   <div class="avatar-upload" :style="{ width: size + 'px', height: size + 'px' }">
     <!-- 头像/封面显示 -->
     <div class="avatar-display" :class="{ 'is-cover': mode === 'cover' }" @click="handleClick">
-      <img v-if="previewUrl" :src="displayPreviewUrl" class="avatar-img" alt="" />
+      <MediaDisplay v-if="previewUrl" :src="previewUrl" class="avatar-img" alt="" />
       <div v-else class="avatar-placeholder">
         <component :is="mode === 'cover' ? ImageIcon : User" :size="size * 0.25" />
       </div>
@@ -327,7 +326,7 @@ onUnmounted(() => {
             :class="{ 'is-cover': mode === 'cover' }"
             @wheel.prevent="onCropWheel"
           >
-            <img
+            <MediaDisplay
               v-if="cropImgUrl"
               :src="cropImgUrl"
               class="crop-source"

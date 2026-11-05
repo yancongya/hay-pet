@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { message } from 'ant-design-vue'
 import { computed, ref } from 'vue'
 import { Check, ClipboardList, Download, HeartPulse, Link, ReceiptText, Share2, Stethoscope, Weight, X } from 'lucide-vue-next'
-import { copyToClipboard, downloadImage, exportToPng, shareContent } from '@/utils/share'
+import { copyToClipboard, exportAndDownloadPng, shareContent } from '@/utils/share'
 import QRCode from './QRCode.vue'
+import MediaDisplay from '@/components/common/MediaDisplay.vue'
 
 type ReportType = 'weight' | 'expense' | 'event'
 type Scope = 'month' | 'quarter' | 'year' | 'all'
@@ -64,7 +66,6 @@ const emit = defineEmits<{
 const posterRef = ref<HTMLElement>()
 const downloading = ref(false)
 const copied = ref(false)
-const avatarFailed = ref(false)
 
 const title = computed(() => {
   if (props.type === 'expense') return '照顾花费收据'
@@ -105,7 +106,6 @@ const expenseBenchmarkLabel = computed(() => {
 const topEvent = computed(() => props.eventRanking[0] || { name: '暂无事件', count: 0 })
 const maxWeightPoint = computed(() => Math.max(...props.weightTrend.map(item => item.value), 1))
 const dataScopeLabel = computed(() => props.usedFallback ? '当前周期无记录，已使用最近记录' : '当前筛选周期')
-const avatarSrc = computed(() => avatarFailed.value ? '' : props.petAvatar)
 const avatarInitial = computed(() => props.petName.slice(0, 1) || '宠')
 const barcodeBars = computed(() => {
   const seed = `${props.petName}-${props.type}-${props.year}-${props.month}-${props.expenseTotal || 0}`
@@ -160,17 +160,16 @@ function close() {
 }
 
 async function handleDownload() {
-  if (!posterRef.value) return
+  if (!posterRef.value || downloading.value) return
   downloading.value = true
   try {
-    const dataUrl = await exportToPng(posterRef.value, {
+    await exportAndDownloadPng(posterRef.value, {
       pixelRatio: 2,
       backgroundColor: '#f5f1e8',
       fileName: fileName.value,
     })
-    downloadImage(dataUrl, fileName.value)
-  } catch (error) {
-    console.error('Failed to download insight report:', error)
+  } catch {
+    message.error('报告导出失败，请重试')
   } finally {
     downloading.value = false
   }
@@ -217,8 +216,7 @@ async function handleShare() {
               <div class="receipt-head">
                 <div class="poster-identity receipt-identity">
                   <div class="poster-avatar">
-                    <img v-if="avatarSrc" :src="avatarSrc" :alt="petName" @error="avatarFailed = true" />
-                    <span v-else>{{ avatarInitial }}</span>
+                    <MediaDisplay :src="petAvatar" :alt="petName"><span>{{ avatarInitial }}</span></MediaDisplay>
                   </div>
                   <div>
                     <span>Hay!Pet CARE RECEIPT</span>
@@ -261,8 +259,7 @@ async function handleShare() {
               <div class="health-cover">
                 <div class="poster-identity">
                   <div class="poster-avatar health-avatar">
-                    <img v-if="avatarSrc" :src="avatarSrc" :alt="petName" @error="avatarFailed = true" />
-                    <span v-else>{{ avatarInitial }}</span>
+                    <MediaDisplay :src="petAvatar" :alt="petName"><span>{{ avatarInitial }}</span></MediaDisplay>
                   </div>
                   <div>
                     <span>健康报告</span>
@@ -331,8 +328,7 @@ async function handleShare() {
               <div class="note-title">
                 <div class="poster-identity note-identity">
                   <div class="poster-avatar">
-                    <img v-if="avatarSrc" :src="avatarSrc" :alt="petName" @error="avatarFailed = true" />
-                    <span v-else>{{ avatarInitial }}</span>
+                    <MediaDisplay :src="petAvatar" :alt="petName"><span>{{ avatarInitial }}</span></MediaDisplay>
                   </div>
                   <div>
                     <ClipboardList :size="24" />

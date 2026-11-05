@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
+import MediaDisplay from '@/components/common/MediaDisplay.vue'
 import type { AnnualReportData } from '@/utils/report'
 
 defineProps<{
@@ -33,7 +34,7 @@ onMounted(() => {
     </div>
 
     <div class="pet-avatar" v-if="data.petAvatar">
-      <img :src="data.petAvatar" :alt="data.petName" />
+      <MediaDisplay :src="data.petAvatar" :alt="data.petName" />
     </div>
   </div>
 </template>

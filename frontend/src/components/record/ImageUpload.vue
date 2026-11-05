@@ -6,7 +6,8 @@ import { message, Modal } from 'ant-design-vue'
 import { useSettingsStore } from '@/stores/settings'
 import { usePetStore } from '@/stores/pet'
 import { isDemoMode } from '@/api/client'
-import { mediaApi, resolveMediaUrl } from '@/api/media'
+import { mediaApi } from '@/api/media'
+import MediaDisplay from '@/components/common/MediaDisplay.vue'
 
 const { t } = useI18n()
 
@@ -161,7 +162,7 @@ function handleDelete(index: number) {
 }
 
 function handlePreview(url: string) {
-  previewUrl.value = resolveMediaUrl(url)
+  previewUrl.value = url
   previewType.value = isVideoUrl(url) ? 'video' : 'image'
   previewVisible.value = true
 }
@@ -177,7 +178,7 @@ const canAdd = computed(() => fileList.value.length < props.maxCount && !uploadi
         :key="index"
         class="image-item"
       >
-        <img v-if="!isVideoUrl(url)" :src="resolveMediaUrl(url)" :alt="`${t('common.alt.file')} ${index + 1}`" class="image-preview" />
+        <MediaDisplay v-if="!isVideoUrl(url)" :src="url" :alt="`${t('common.alt.file')} ${index + 1}`" class="image-preview" />
         <div v-else class="video-preview">
           <Film :size="24" />
           <span class="video-label">{{ t('imageUpload.label.video') }}</span>
@@ -222,8 +223,8 @@ const canAdd = computed(() => fileList.value.length < props.maxCount && !uploadi
           <button type="button" class="preview-close" @click="previewVisible = false">
             <X :size="24" />
           </button>
-          <img v-if="previewType === 'image'" :src="previewUrl" class="preview-media" :alt="t('common.alt.preview')" @click.stop />
-          <video v-else :src="previewUrl" class="preview-media" controls autoplay @click.stop />
+          <MediaDisplay v-if="previewType === 'image'" :src="previewUrl" class="preview-media" :alt="t('common.alt.preview')" @click.stop />
+          <MediaDisplay v-else type="video" :src="previewUrl" class="preview-media" controls autoplay @click.stop />
         </div>
       </Transition>
     </Teleport>

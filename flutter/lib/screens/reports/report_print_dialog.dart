@@ -3,12 +3,16 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../models/pet.dart';
+import '../../providers/media_access_provider.dart';
+import '../../services/media_access_service.dart';
 import '../../utils/export_downloader.dart';
 import '../../utils/insights_metrics.dart';
 import '../../utils/report_summaries.dart';
+import '../../widgets/common/media_image.dart';
 
 enum FlutterReportKind { annual, weight, expense, event }
 
@@ -23,7 +27,7 @@ String _annualTitleFor(InsightMetrics metrics) {
   return '成长记录员';
 }
 
-class ReportPrintDialog extends StatefulWidget {
+class ReportPrintDialog extends ConsumerStatefulWidget {
   const ReportPrintDialog({
     super.key,
     required this.kind,
@@ -65,10 +69,10 @@ class ReportPrintDialog extends StatefulWidget {
   }
 
   @override
-  State<ReportPrintDialog> createState() => _ReportPrintDialogState();
+  ConsumerState<ReportPrintDialog> createState() => _ReportPrintDialogState();
 }
 
-class _ReportPrintDialogState extends State<ReportPrintDialog>
+class _ReportPrintDialogState extends ConsumerState<ReportPrintDialog>
     with SingleTickerProviderStateMixin {
   final _posterKey = GlobalKey();
   late final AnimationController _controller;
@@ -78,10 +82,12 @@ class _ReportPrintDialogState extends State<ReportPrintDialog>
   late final Animation<double> _actionsOpacity;
   bool _saving = false;
   double _dragOffset = 0;
+  late final MediaAccessService _media;
 
   @override
   void initState() {
     super.initState();
+    _media = ref.read(mediaAccessProvider);
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 3800),
@@ -116,6 +122,7 @@ class _ReportPrintDialogState extends State<ReportPrintDialog>
   }
 
   Future<void> _savePoster() async {
+    if (_saving || !_media.isCurrentSession) return;
     final boundary =
         _posterKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
     if (boundary == null) return;
@@ -123,6 +130,8 @@ class _ReportPrintDialogState extends State<ReportPrintDialog>
     try {
       final image = await boundary.toImage(pixelRatio: 3);
       final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      image.dispose();
+      if (!mounted || !_media.isCurrentSession) return;
       if (byteData == null) return;
       final bytes = byteData.buffer.asUint8List();
       final fileName =
@@ -132,14 +141,14 @@ class _ReportPrintDialogState extends State<ReportPrintDialog>
         fileName: fileName,
         mimeType: 'image/png',
       );
-      if (!mounted) return;
+      if (!mounted || !_media.isCurrentSession) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('已生成图片：$savedPath')),
       );
-    } catch (error) {
-      if (!mounted) return;
+    } catch (_) {
+      if (!mounted || !_media.isCurrentSession) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('生成图片失败：$error')),
+        const SnackBar(content: Text('生成图片失败，请重试')),
       );
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -167,6 +176,17 @@ class _ReportPrintDialogState extends State<ReportPrintDialog>
 
   @override
   Widget build(BuildContext context) {
+    final currentMedia = ref.watch(mediaAccessProvider);
+    if (!identical(currentMedia, _media) || !_media.isCurrentSession) {
+      return AlertDialog(
+        content: const Text('账号状态已变更，请重新打开报告'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('关闭'))
+        ],
+      );
+    }
     final posterHeight = _posterHeight();
     final screenHeight = MediaQuery.sizeOf(context).height;
     return Material(
@@ -590,7 +610,7 @@ class _PetAvatar extends StatelessWidget {
                         ),
                       ),
               )
-            : Image.network(
+            : MediaImage(
                 avatarUrl,
                 width: size,
                 height: size,

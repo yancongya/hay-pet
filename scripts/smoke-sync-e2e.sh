@@ -126,7 +126,7 @@ run_step "MCP SDK/SSE real-account session smoke (required)" \
   "$SERVER_PYTHON" scripts/smoke-mcp-session.py --port "$MCP_API_PORT"
 
 run_step "Server sync contract tests" \
-  bash -lc "cd server && '$SERVER_PYTHON' -m pytest tests/test_sync_contract.py tests/test_sync_e2e_contract.py tests/test_settings_sync_receipts.py tests/test_user_tags_contract.py tests/test_event_tag_ids_contract.py tests/test_record_push_projection.py tests/test_record_rest_sync.py tests/test_photo_push_projection.py tests/test_pet_tag_push_lifecycle.py tests/test_pet_tag_sync_receipts.py tests/test_pet_delete_lifecycle.py tests/test_pet_deletion_evidence.py"
+  bash -lc "cd server && '$SERVER_PYTHON' -m pytest tests/test_sync_contract.py tests/test_sync_e2e_contract.py tests/test_settings_sync_receipts.py tests/test_user_tags_contract.py tests/test_event_tag_ids_contract.py tests/test_record_push_projection.py tests/test_record_rest_sync.py tests/test_photo_push_projection.py tests/test_pet_tag_push_lifecycle.py tests/test_pet_tag_sync_receipts.py tests/test_pet_delete_lifecycle.py tests/test_pet_deletion_evidence.py tests/test_private_media.py tests/test_media_namespaces.py tests/test_media_ranges.py tests/test_recovery_update_guards.py"
 
 run_step "Flutter sync and AI tests" \
   bash "$ROOT_DIR/scripts/run-flutter-test.sh" --concurrency=1 test/sync_engine_test.dart test/sync_change_store_test.dart test/sync_change_store_session_test.dart test/sync_queue_zone_test.dart test/syncing_record_repository_test.dart test/sync_realtime_service_test.dart test/ai_chat_provider_test.dart test/pet_config_repository_test.dart test/media_resolver_test.dart test/user_facing_error_test.dart test/user_tag_sync_test.dart test/native_record_sync_test.dart test/native_record_draft_fidelity_test.dart test/record_api_timestamp_test.dart test/record_form_dialog_contract_test.dart
@@ -146,10 +146,20 @@ run_step "Flutter account scope and pending-change regression" \
     test/native_pet_deletion_recovery_test.dart test/native_pet_deletion_child_guard_test.dart \
     test/pet_deletion_evidence_test.dart test/native_remote_pet_deletion_recovery_test.dart \
     test/sync_remote_recovery_summary_test.dart \
+    test/native_pet_restoration_plan_test.dart test/native_pet_restoration_executor_test.dart \
+    test/remote_pet_recovery_screen_test.dart \
     test/pet_deletion_push_refresh_test.dart \
     test/catalog_timestamp_test.dart test/catalog_creation_recovery_ui_test.dart \
     test/sync_push_receipt_test.dart test/sync_pet_dependency_test.dart \
     test/user_tag_state_session_test.dart
+
+run_step "Flutter private media consumers" \
+  bash "$ROOT_DIR/scripts/run-flutter-test.sh" --no-pub --concurrency=1 \
+    test/media_access_service_test.dart test/media_access_widget_test.dart \
+    test/ai_chat_media_test.dart test/online_lessons_media_test.dart \
+    test/pet_avatar_test.dart test/media_video_player_test.dart \
+    test/image_upload_widget_test.dart test/photos_screen_test.dart \
+    test/lesson_schedule_store_test.dart test/report_print_dialog_test.dart
 
 run_step "Pet config real-account pull smoke" \
   bash scripts/smoke-pet-config-sync.sh

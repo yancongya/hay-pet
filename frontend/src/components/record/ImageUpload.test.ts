@@ -15,7 +15,13 @@ vi.mock('@/api/media', () => ({
   resolveMediaUrl: (url: string) => url?.startsWith('/uploads/') ? `https://media.test${url}` : url || '',
 }))
 vi.mock('@/stores/pet', () => ({ usePetStore: () => mocks.pet }))
-vi.mock('@/api/client', () => ({ isDemoMode: () => false }))
+vi.mock('@/api/client', () => ({
+  isDemoMode: () => false,
+  onSessionTokenChange: () => () => {},
+  default: { post: vi.fn(async (_url, data) => ({ items: data.paths.map((path: string) => ({
+    path, url: `${path}?access=test-grant`, expires_at: new Date(Date.now() + 600_000).toISOString(),
+  })) })) },
+}))
 vi.mock('@/stores/settings', () => ({ useSettingsStore: () => ({
   mediaSettings: { allowVideo: true, maxRecordPhotoSize: 10, maxAlbumSize: 10, maxVideoSize: 50 },
 }) }))
@@ -53,7 +59,7 @@ describe('real record media', () => {
     await flushPromises()
     expect(wrapper.emitted('update:modelValue')).toEqual([[['/uploads/image.webp']]])
     expect(wrapper.emitted('busy')).toEqual([[true], [false]])
-    expect(wrapper.get('img').attributes('src')).toBe('https://media.test/uploads/image.webp')
+    expect(wrapper.get('img').attributes('src')).toBe('https://media.test/uploads/image.webp?access=test-grant')
     wrapper.unmount()
   })
 
@@ -74,7 +80,7 @@ describe('real record media', () => {
       expect(wrapper.emitted('update:modelValue')).toBeUndefined()
       expect(onBusy.mock.calls).toEqual(scenario === 'unmount' ? [[true]] : [[true], [false]])
       if (scenario !== 'unmount') {
-        expect(wrapper.get('img').attributes('src')).toBe('https://media.test/uploads/prior.webp')
+        expect(wrapper.get('img').attributes('src')).toBe('https://media.test/uploads/prior.webp?access=test-grant')
         wrapper.unmount()
       }
     },
@@ -92,11 +98,14 @@ describe('real record media', () => {
 
   it('uses the shared resolver for row thumbnails, previews and avatars', async () => {
     const row = mount(RecordRow, { props: { title: 'Record', images: ['/uploads/image.webp'] }, global: global() })
-    expect(row.get('.image-thumb img').attributes('src')).toBe('https://media.test/uploads/image.webp')
+    await flushPromises()
+    expect(row.get('.image-thumb img').attributes('src')).toBe('https://media.test/uploads/image.webp?access=test-grant')
     await row.get('.image-thumb').trigger('click')
-    expect(row.get('.preview-media').attributes('src')).toBe('https://media.test/uploads/image.webp')
+    await flushPromises()
+    expect(row.get('.preview-media').attributes('src')).toBe('https://media.test/uploads/image.webp?access=test-grant')
     const avatar = mount(PetAvatar, { props: { pet: { avatar_url: '/uploads/avatar.webp' } } })
-    expect(avatar.get('img').attributes('src')).toBe('https://media.test/uploads/avatar.webp')
+    await flushPromises()
+    expect(avatar.get('img').attributes('src')).toBe('https://media.test/uploads/avatar.webp?access=test-grant')
     row.unmount()
     avatar.unmount()
   })

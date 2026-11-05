@@ -3,6 +3,9 @@ import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { X, ChevronLeft, ChevronRight, Heart, Trash2, Download, Plus } from 'lucide-vue-next'
 import { usePhotosStore, type Photo, type TagInfo } from '@/stores/photos'
+import MediaDisplay from '@/components/common/MediaDisplay.vue'
+import { downloadMedia } from '@/api/mediaAccess'
+import { message } from 'ant-design-vue'
 
 const { t } = useI18n()
 const photosStore = usePhotosStore()
@@ -58,12 +61,13 @@ function handleDelete() {
   }
 }
 
-function handleDownload() {
+async function handleDownload() {
   if (currentPhoto.value) {
-    const a = document.createElement('a')
-    a.href = currentPhoto.value.url
-    a.download = currentPhoto.value.name || 'download'
-    a.click()
+    try {
+      await downloadMedia(currentPhoto.value.url, currentPhoto.value.name || 'download')
+    } catch {
+      message.error('媒体下载失败，请重试')
+    }
   }
 }
 
@@ -204,14 +208,15 @@ onUnmounted(() => {
           </button>
 
           <div class="lb-image-wrap">
-            <img
+            <MediaDisplay
               v-if="currentPhoto?.type === 'image'"
               :src="currentPhoto.url"
               :alt="currentPhoto.name"
               class="lb-image"
             />
-            <video
+            <MediaDisplay
               v-else-if="currentPhoto?.type === 'video'"
+              type="video"
               :key="currentPhoto.id"
               :src="currentPhoto.url"
               class="lb-image"

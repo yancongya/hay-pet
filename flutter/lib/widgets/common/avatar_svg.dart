@@ -11,10 +11,17 @@ import 'package:vector_graphics_compiler/vector_graphics_compiler.dart'
 // Compile untrusted SVGs before handing them to the renderer. flutter_svg 2.3's
 // cache can leak rejected loader futures even when errorBuilder is supplied.
 class AvatarSvg extends StatefulWidget {
-  const AvatarSvg({super.key, required this.url, required this.fallback});
+  const AvatarSvg(
+      {super.key,
+      required this.url,
+      required this.fallback,
+      this.bytes,
+      this.fit = BoxFit.cover});
 
   final String url;
   final Widget fallback;
+  final Uint8List? bytes;
+  final BoxFit fit;
 
   @override
   State<AvatarSvg> createState() => _AvatarSvgState();
@@ -33,7 +40,8 @@ class _AvatarSvgState extends State<AvatarSvg> {
   @override
   void didUpdateWidget(AvatarSvg oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.url != widget.url) {
+    if (oldWidget.url != widget.url ||
+        !identical(oldWidget.bytes, widget.bytes)) {
       _client?.close();
       _loaded = _load(widget.url);
     }
@@ -41,12 +49,18 @@ class _AvatarSvgState extends State<AvatarSvg> {
 
   Future<_CompiledSvg> _load(String url) async {
     String source;
-    if (url.startsWith('data:')) {
+    if (widget.bytes != null) {
+      source = utf8.decode(widget.bytes!);
+    } else if (url.startsWith('data:')) {
       source = utf8.decode(UriData.parse(url).contentAsBytes());
     } else {
       final client = _client = http.Client();
       try {
-        final response = await client.get(Uri.parse(url));
+        final request = http.Request('GET', Uri.parse(url))
+          ..followRedirects = false;
+        final response =
+            await http.Response.fromStream(await client.send(request))
+                .timeout(const Duration(seconds: 30));
         if (response.statusCode != 200) {
           throw http.ClientException('Avatar SVG could not be loaded');
         }
@@ -74,7 +88,7 @@ class _AvatarSvgState extends State<AvatarSvg> {
             return widget.fallback;
           }
           return SvgPicture(snapshot.data!,
-              fit: BoxFit.cover, errorBuilder: (_, __, ___) => widget.fallback);
+              fit: widget.fit, errorBuilder: (_, __, ___) => widget.fallback);
         },
       );
 }

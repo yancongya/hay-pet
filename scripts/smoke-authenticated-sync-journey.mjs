@@ -546,7 +546,9 @@ async function assertRecordForms(vueClient, flutterPage, token, pet, outputDir) 
   const reopenedVideo = flutterPage.locator('video');
   await reopenedVideo.waitFor({ state: 'attached' });
   await flutterPage.waitForFunction(({ video, source }) =>
-    video.currentSrc === source && video.readyState >= 2 && video.paused,
+    video.currentSrc && new URL(video.currentSrc).origin === new URL(source).origin &&
+    new URL(video.currentSrc).pathname === new URL(source).pathname &&
+    video.readyState >= 2 && video.paused,
   { video: await reopenedVideo.elementHandle(), source: new URL(videoPhoto.url, apiBase).href });
   await flutterPage.getByRole('button', { name: '取消收藏', exact: true }).waitFor();
   albumVideo.reopenedSameSourceAfterExit = true;
@@ -1141,7 +1143,8 @@ async function assertProfileMediaJourney(browser, client, account, pet, outputDi
     await dialog.waitFor({ state: 'hidden' });
     await page.waitForFunction(({ selector, url }) => {
       const image = document.querySelector(selector);
-      return image?.complete && image.naturalWidth > 0 && image.src.endsWith(url);
+      return image?.complete && image.naturalWidth > 0 &&
+        new URL(image.src).pathname === new URL(url, location.href).pathname;
     }, { selector: target === 'avatar' ? '.avatar-ring .avatar-img'
       : '.cover-settings .avatar-img', url });
     saves.push({ target, url });

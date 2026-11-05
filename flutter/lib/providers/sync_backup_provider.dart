@@ -912,6 +912,15 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
     return isCurrentRun();
   }
 
+  Future<void> refreshAfterPetRecovery() async {
+    final session = _ref.read(sessionProvider);
+    bool isCurrent() =>
+        mounted && identical(_ref.read(sessionProvider), session);
+    if (!await _refreshPetSources(isCurrent)) return;
+    final pending = await _ref.read(syncChangeStoreProvider).countPending();
+    if (isCurrent()) state = state.copyWith(pendingLocalChanges: pending);
+  }
+
   Future<bool> _refreshPetSources(bool Function() isCurrentRun) async {
     if (!isCurrentRun()) return false;
     final pets = _ref.read(petStateProvider.notifier);

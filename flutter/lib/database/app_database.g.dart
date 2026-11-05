@@ -5705,6 +5705,12 @@ class $RemotePetDeletionRowsTable extends RemotePetDeletionRows
   late final GeneratedColumn<String> snapshotJson = GeneratedColumn<String>(
       'snapshot_json', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _restorationJsonMeta =
+      const VerificationMeta('restorationJson');
+  @override
+  late final GeneratedColumn<String> restorationJson = GeneratedColumn<String>(
+      'restoration_json', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _childIdsJsonMeta =
       const VerificationMeta('childIdsJson');
   @override
@@ -5729,6 +5735,7 @@ class $RemotePetDeletionRowsTable extends RemotePetDeletionRows
         namespace,
         proofJson,
         snapshotJson,
+        restorationJson,
         childIdsJson,
         discoveredAt,
         resolvedAt
@@ -5768,6 +5775,12 @@ class $RemotePetDeletionRowsTable extends RemotePetDeletionRows
           snapshotJson.isAcceptableOrUnknown(
               data['snapshot_json']!, _snapshotJsonMeta));
     }
+    if (data.containsKey('restoration_json')) {
+      context.handle(
+          _restorationJsonMeta,
+          restorationJson.isAcceptableOrUnknown(
+              data['restoration_json']!, _restorationJsonMeta));
+    }
     if (data.containsKey('child_ids_json')) {
       context.handle(
           _childIdsJsonMeta,
@@ -5793,6 +5806,8 @@ class $RemotePetDeletionRowsTable extends RemotePetDeletionRows
           .read(DriftSqlType.string, data['${effectivePrefix}proof_json'])!,
       snapshotJson: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}snapshot_json']),
+      restorationJson: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}restoration_json']),
       childIdsJson: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}child_ids_json'])!,
       discoveredAt: $RemotePetDeletionRowsTable.$converterdiscoveredAt.fromSql(
@@ -5823,6 +5838,7 @@ class RemotePetDeletionRow extends DataClass
   final String namespace;
   final String proofJson;
   final String? snapshotJson;
+  final String? restorationJson;
   final String childIdsJson;
   final DateTime discoveredAt;
   final DateTime? resolvedAt;
@@ -5831,6 +5847,7 @@ class RemotePetDeletionRow extends DataClass
       required this.namespace,
       required this.proofJson,
       this.snapshotJson,
+      this.restorationJson,
       required this.childIdsJson,
       required this.discoveredAt,
       this.resolvedAt});
@@ -5842,6 +5859,9 @@ class RemotePetDeletionRow extends DataClass
     map['proof_json'] = Variable<String>(proofJson);
     if (!nullToAbsent || snapshotJson != null) {
       map['snapshot_json'] = Variable<String>(snapshotJson);
+    }
+    if (!nullToAbsent || restorationJson != null) {
+      map['restoration_json'] = Variable<String>(restorationJson);
     }
     map['child_ids_json'] = Variable<String>(childIdsJson);
     {
@@ -5864,6 +5884,9 @@ class RemotePetDeletionRow extends DataClass
       snapshotJson: snapshotJson == null && nullToAbsent
           ? const Value.absent()
           : Value(snapshotJson),
+      restorationJson: restorationJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(restorationJson),
       childIdsJson: Value(childIdsJson),
       discoveredAt: Value(discoveredAt),
       resolvedAt: resolvedAt == null && nullToAbsent
@@ -5880,6 +5903,7 @@ class RemotePetDeletionRow extends DataClass
       namespace: serializer.fromJson<String>(json['namespace']),
       proofJson: serializer.fromJson<String>(json['proofJson']),
       snapshotJson: serializer.fromJson<String?>(json['snapshotJson']),
+      restorationJson: serializer.fromJson<String?>(json['restorationJson']),
       childIdsJson: serializer.fromJson<String>(json['childIdsJson']),
       discoveredAt: serializer.fromJson<DateTime>(json['discoveredAt']),
       resolvedAt: serializer.fromJson<DateTime?>(json['resolvedAt']),
@@ -5893,6 +5917,7 @@ class RemotePetDeletionRow extends DataClass
       'namespace': serializer.toJson<String>(namespace),
       'proofJson': serializer.toJson<String>(proofJson),
       'snapshotJson': serializer.toJson<String?>(snapshotJson),
+      'restorationJson': serializer.toJson<String?>(restorationJson),
       'childIdsJson': serializer.toJson<String>(childIdsJson),
       'discoveredAt': serializer.toJson<DateTime>(discoveredAt),
       'resolvedAt': serializer.toJson<DateTime?>(resolvedAt),
@@ -5904,6 +5929,7 @@ class RemotePetDeletionRow extends DataClass
           String? namespace,
           String? proofJson,
           Value<String?> snapshotJson = const Value.absent(),
+          Value<String?> restorationJson = const Value.absent(),
           String? childIdsJson,
           DateTime? discoveredAt,
           Value<DateTime?> resolvedAt = const Value.absent()}) =>
@@ -5913,6 +5939,9 @@ class RemotePetDeletionRow extends DataClass
         proofJson: proofJson ?? this.proofJson,
         snapshotJson:
             snapshotJson.present ? snapshotJson.value : this.snapshotJson,
+        restorationJson: restorationJson.present
+            ? restorationJson.value
+            : this.restorationJson,
         childIdsJson: childIdsJson ?? this.childIdsJson,
         discoveredAt: discoveredAt ?? this.discoveredAt,
         resolvedAt: resolvedAt.present ? resolvedAt.value : this.resolvedAt,
@@ -5925,6 +5954,9 @@ class RemotePetDeletionRow extends DataClass
       snapshotJson: data.snapshotJson.present
           ? data.snapshotJson.value
           : this.snapshotJson,
+      restorationJson: data.restorationJson.present
+          ? data.restorationJson.value
+          : this.restorationJson,
       childIdsJson: data.childIdsJson.present
           ? data.childIdsJson.value
           : this.childIdsJson,
@@ -5943,6 +5975,7 @@ class RemotePetDeletionRow extends DataClass
           ..write('namespace: $namespace, ')
           ..write('proofJson: $proofJson, ')
           ..write('snapshotJson: $snapshotJson, ')
+          ..write('restorationJson: $restorationJson, ')
           ..write('childIdsJson: $childIdsJson, ')
           ..write('discoveredAt: $discoveredAt, ')
           ..write('resolvedAt: $resolvedAt')
@@ -5952,7 +5985,7 @@ class RemotePetDeletionRow extends DataClass
 
   @override
   int get hashCode => Object.hash(petId, namespace, proofJson, snapshotJson,
-      childIdsJson, discoveredAt, resolvedAt);
+      restorationJson, childIdsJson, discoveredAt, resolvedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -5961,6 +5994,7 @@ class RemotePetDeletionRow extends DataClass
           other.namespace == this.namespace &&
           other.proofJson == this.proofJson &&
           other.snapshotJson == this.snapshotJson &&
+          other.restorationJson == this.restorationJson &&
           other.childIdsJson == this.childIdsJson &&
           other.discoveredAt == this.discoveredAt &&
           other.resolvedAt == this.resolvedAt);
@@ -5972,6 +6006,7 @@ class RemotePetDeletionRowsCompanion
   final Value<String> namespace;
   final Value<String> proofJson;
   final Value<String?> snapshotJson;
+  final Value<String?> restorationJson;
   final Value<String> childIdsJson;
   final Value<DateTime> discoveredAt;
   final Value<DateTime?> resolvedAt;
@@ -5981,6 +6016,7 @@ class RemotePetDeletionRowsCompanion
     this.namespace = const Value.absent(),
     this.proofJson = const Value.absent(),
     this.snapshotJson = const Value.absent(),
+    this.restorationJson = const Value.absent(),
     this.childIdsJson = const Value.absent(),
     this.discoveredAt = const Value.absent(),
     this.resolvedAt = const Value.absent(),
@@ -5991,6 +6027,7 @@ class RemotePetDeletionRowsCompanion
     required String namespace,
     required String proofJson,
     this.snapshotJson = const Value.absent(),
+    this.restorationJson = const Value.absent(),
     required String childIdsJson,
     required DateTime discoveredAt,
     this.resolvedAt = const Value.absent(),
@@ -6005,6 +6042,7 @@ class RemotePetDeletionRowsCompanion
     Expression<String>? namespace,
     Expression<String>? proofJson,
     Expression<String>? snapshotJson,
+    Expression<String>? restorationJson,
     Expression<String>? childIdsJson,
     Expression<int>? discoveredAt,
     Expression<int>? resolvedAt,
@@ -6015,6 +6053,7 @@ class RemotePetDeletionRowsCompanion
       if (namespace != null) 'namespace': namespace,
       if (proofJson != null) 'proof_json': proofJson,
       if (snapshotJson != null) 'snapshot_json': snapshotJson,
+      if (restorationJson != null) 'restoration_json': restorationJson,
       if (childIdsJson != null) 'child_ids_json': childIdsJson,
       if (discoveredAt != null) 'discovered_at': discoveredAt,
       if (resolvedAt != null) 'resolved_at': resolvedAt,
@@ -6027,6 +6066,7 @@ class RemotePetDeletionRowsCompanion
       Value<String>? namespace,
       Value<String>? proofJson,
       Value<String?>? snapshotJson,
+      Value<String?>? restorationJson,
       Value<String>? childIdsJson,
       Value<DateTime>? discoveredAt,
       Value<DateTime?>? resolvedAt,
@@ -6036,6 +6076,7 @@ class RemotePetDeletionRowsCompanion
       namespace: namespace ?? this.namespace,
       proofJson: proofJson ?? this.proofJson,
       snapshotJson: snapshotJson ?? this.snapshotJson,
+      restorationJson: restorationJson ?? this.restorationJson,
       childIdsJson: childIdsJson ?? this.childIdsJson,
       discoveredAt: discoveredAt ?? this.discoveredAt,
       resolvedAt: resolvedAt ?? this.resolvedAt,
@@ -6057,6 +6098,9 @@ class RemotePetDeletionRowsCompanion
     }
     if (snapshotJson.present) {
       map['snapshot_json'] = Variable<String>(snapshotJson.value);
+    }
+    if (restorationJson.present) {
+      map['restoration_json'] = Variable<String>(restorationJson.value);
     }
     if (childIdsJson.present) {
       map['child_ids_json'] = Variable<String>(childIdsJson.value);
@@ -6084,6 +6128,7 @@ class RemotePetDeletionRowsCompanion
           ..write('namespace: $namespace, ')
           ..write('proofJson: $proofJson, ')
           ..write('snapshotJson: $snapshotJson, ')
+          ..write('restorationJson: $restorationJson, ')
           ..write('childIdsJson: $childIdsJson, ')
           ..write('discoveredAt: $discoveredAt, ')
           ..write('resolvedAt: $resolvedAt, ')
@@ -8795,6 +8840,7 @@ typedef $$RemotePetDeletionRowsTableCreateCompanionBuilder
   required String namespace,
   required String proofJson,
   Value<String?> snapshotJson,
+  Value<String?> restorationJson,
   required String childIdsJson,
   required DateTime discoveredAt,
   Value<DateTime?> resolvedAt,
@@ -8806,6 +8852,7 @@ typedef $$RemotePetDeletionRowsTableUpdateCompanionBuilder
   Value<String> namespace,
   Value<String> proofJson,
   Value<String?> snapshotJson,
+  Value<String?> restorationJson,
   Value<String> childIdsJson,
   Value<DateTime> discoveredAt,
   Value<DateTime?> resolvedAt,
@@ -8832,6 +8879,10 @@ class $$RemotePetDeletionRowsTableFilterComposer
 
   ColumnFilters<String> get snapshotJson => $composableBuilder(
       column: $table.snapshotJson, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get restorationJson => $composableBuilder(
+      column: $table.restorationJson,
+      builder: (column) => ColumnFilters(column));
 
   ColumnFilters<String> get childIdsJson => $composableBuilder(
       column: $table.childIdsJson, builder: (column) => ColumnFilters(column));
@@ -8869,6 +8920,10 @@ class $$RemotePetDeletionRowsTableOrderingComposer
       column: $table.snapshotJson,
       builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get restorationJson => $composableBuilder(
+      column: $table.restorationJson,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<String> get childIdsJson => $composableBuilder(
       column: $table.childIdsJson,
       builder: (column) => ColumnOrderings(column));
@@ -8901,6 +8956,9 @@ class $$RemotePetDeletionRowsTableAnnotationComposer
 
   GeneratedColumn<String> get snapshotJson => $composableBuilder(
       column: $table.snapshotJson, builder: (column) => column);
+
+  GeneratedColumn<String> get restorationJson => $composableBuilder(
+      column: $table.restorationJson, builder: (column) => column);
 
   GeneratedColumn<String> get childIdsJson => $composableBuilder(
       column: $table.childIdsJson, builder: (column) => column);
@@ -8949,6 +9007,7 @@ class $$RemotePetDeletionRowsTableTableManager extends RootTableManager<
             Value<String> namespace = const Value.absent(),
             Value<String> proofJson = const Value.absent(),
             Value<String?> snapshotJson = const Value.absent(),
+            Value<String?> restorationJson = const Value.absent(),
             Value<String> childIdsJson = const Value.absent(),
             Value<DateTime> discoveredAt = const Value.absent(),
             Value<DateTime?> resolvedAt = const Value.absent(),
@@ -8959,6 +9018,7 @@ class $$RemotePetDeletionRowsTableTableManager extends RootTableManager<
             namespace: namespace,
             proofJson: proofJson,
             snapshotJson: snapshotJson,
+            restorationJson: restorationJson,
             childIdsJson: childIdsJson,
             discoveredAt: discoveredAt,
             resolvedAt: resolvedAt,
@@ -8969,6 +9029,7 @@ class $$RemotePetDeletionRowsTableTableManager extends RootTableManager<
             required String namespace,
             required String proofJson,
             Value<String?> snapshotJson = const Value.absent(),
+            Value<String?> restorationJson = const Value.absent(),
             required String childIdsJson,
             required DateTime discoveredAt,
             Value<DateTime?> resolvedAt = const Value.absent(),
@@ -8979,6 +9040,7 @@ class $$RemotePetDeletionRowsTableTableManager extends RootTableManager<
             namespace: namespace,
             proofJson: proofJson,
             snapshotJson: snapshotJson,
+            restorationJson: restorationJson,
             childIdsJson: childIdsJson,
             discoveredAt: discoveredAt,
             resolvedAt: resolvedAt,

@@ -6,23 +6,27 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:intl/intl.dart';
 
-import '../../api/client.dart';
 import '../../models/event_record.dart';
 import '../../models/photo.dart';
 import '../../models/user_tag.dart';
 import '../../providers/event_providers.dart';
+import '../../providers/media_access_provider.dart';
+import '../../providers/session_providers.dart';
 import '../../providers/pet_providers.dart';
 import '../../providers/photo_providers.dart';
 import '../../providers/user_tag_providers.dart';
 import '../../services/lesson_alarm_service.dart';
 import '../../services/lesson_schedule_store.dart';
+import '../../services/media_access_service.dart';
 import '../../theme/tokens.dart';
 import '../../utils/user_facing_error.dart';
 import '../../widgets/common/app_empty.dart';
 import '../../widgets/lesson_schedule_countdown.dart';
 
 class OnlineLessonsScreen extends ConsumerStatefulWidget {
-  const OnlineLessonsScreen({super.key});
+  const OnlineLessonsScreen({super.key, this.player});
+
+  final AudioPlayer? player;
 
   @override
   ConsumerState<OnlineLessonsScreen> createState() =>
@@ -32,7 +36,7 @@ class OnlineLessonsScreen extends ConsumerStatefulWidget {
 class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
   static const int _maxAudioBytes = 100 * 1024 * 1024;
 
-  final AudioPlayer _player = AudioPlayer();
+  late final AudioPlayer _player = widget.player ?? AudioPlayer();
   StreamSubscription<PlayerState>? _playerStateSubscription;
   String? _loadedPetId;
   PetPhoto? _activeAudio;
@@ -47,10 +51,33 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
   DateTime? _scheduledAt;
   String? _scheduledAudioId;
   bool _committingBackgroundResult = false;
+  MediaAccessService? _playbackMedia;
+  EventNotifier? _playbackNotifier;
+  PetPhoto? _playingAudio;
+  String? _playbackPetId;
+  Timer? _playbackTimer;
+  int _playbackGeneration = 0;
+  bool _startingPlayback = false;
+  bool _handlingLoop = false;
+  bool _recoveringPlayback = false;
+  DateTime? _lastPlaybackRenewal;
 
   @override
   void initState() {
     super.initState();
+    ref.listenManual(mediaAccessProvider, (_, __) {
+      _discardPlayback();
+      _scheduleTimer?.cancel();
+      _countdownTimer?.cancel();
+      if (mounted) {
+        setState(() {
+          _activeAudio = null;
+          _loadedPetId = null;
+          _scheduledAt = null;
+          _scheduledAudioId = null;
+        });
+      }
+    });
     _restoreLocalSchedule();
   }
 
@@ -59,6 +86,8 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
     _playerStateSubscription?.cancel();
     _scheduleTimer?.cancel();
     _countdownTimer?.cancel();
+    _playbackTimer?.cancel();
+    _playbackGeneration++;
     _player.dispose();
     super.dispose();
   }
@@ -66,6 +95,10 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
   @override
   Widget build(BuildContext context) {
     final pet = ref.watch(petStateProvider).activePet;
+    ref.listen(petStateProvider.select((state) => state.activePet?.id),
+        (_, next) {
+      if (next != _playbackPetId) _discardPlayback();
+    });
     final photoState = ref.watch(photoStateProvider);
     final eventState = ref.watch(eventStateProvider);
     final lessonTags = ref.watch(
@@ -385,9 +418,15 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
   }
 
   Future<void> _restoreLocalSchedule() async {
+    final media = ref.read(mediaAccessProvider);
     await _commitBackgroundPlaybackResult();
     final schedule = await const LessonScheduleStore().load();
-    if (schedule == null) return;
+    if (!mounted ||
+        !media.isCurrentSession ||
+        schedule == null ||
+        !_matchesAccount(schedule.account)) {
+      return;
+    }
     _loopCount = schedule.loopCount;
     _timerMinutes = schedule.timerMinutes;
     _scheduledAt = schedule.at;
@@ -399,6 +438,13 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
 
   Future<void> _scheduleLocalPlayback() async {
     if (_activeAudio == null) return;
+    final media = ref.read(mediaAccessProvider);
+    final audio = _activeAudio!;
+    final account = _accountBinding();
+    if (account == null) {
+      _showPlaybackError();
+      return;
+    }
     final now = DateTime.now();
     final date = await showDatePicker(
       context: context,
@@ -411,32 +457,45 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
       context: context,
       initialTime: TimeOfDay.fromDateTime(now.add(const Duration(minutes: 1))),
     );
-    if (time == null) return;
+    if (time == null ||
+        !mounted ||
+        !media.isCurrentSession ||
+        !_matchesAccount(account)) {
+      return;
+    }
     final at =
         DateTime(date.year, date.month, date.day, time.hour, time.minute);
     if (!at.isAfter(DateTime.now())) return;
-    final audioUrl = _resolveMediaUrl(_activeAudio!.url);
+    final audioUrl = audio.url;
     await const LessonScheduleStore().save(
       LessonSchedule(
         at: at,
-        audioId: _activeAudio!.id,
-        audioName: _activeAudio!.name,
+        audioId: audio.id,
+        audioName: audio.name,
         audioUrl: audioUrl,
         loopCount: _loopCount,
         timerMinutes: _timerMinutes,
+        account: account,
       ),
     );
+    if (!mounted || !media.isCurrentSession || !_matchesAccount(account)) {
+      return;
+    }
     final scheduledInBackground = await LessonAlarmService.schedule(
       at: at,
-      audioId: _activeAudio!.id,
-      audioName: _activeAudio!.name,
+      audioId: audio.id,
+      audioName: audio.name,
       audioUrl: audioUrl,
       loopCount: _loopCount,
       timerMinutes: _timerMinutes,
+      account: account,
     );
+    if (!mounted || !media.isCurrentSession || !_matchesAccount(account)) {
+      return;
+    }
     setState(() {
       _scheduledAt = at;
-      _scheduledAudioId = _activeAudio!.id;
+      _scheduledAudioId = audio.id;
     });
     _armLocalSchedule();
     _startCountdown();
@@ -454,29 +513,41 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
         ref.read(petStateProvider).activePet == null) {
       return;
     }
-    const store = LessonPlaybackResultStore();
-    final result = await store.load();
-    if (result == null) return;
     _committingBackgroundResult = true;
+    const store = LessonPlaybackResultStore();
+    final media = ref.read(mediaAccessProvider);
+    final notifier = ref.read(eventStateProvider.notifier);
     try {
-      await ref.read(eventStateProvider.notifier).addRecord(
-            EventDraft(
-              recordType: 'online_lesson',
-              description:
-                  '定时播放《${result.audioName}》${(result.playedSeconds / 60).round().clamp(1, 1440)} 分钟',
-              date: result.startedAt.toIso8601String(),
-              notes: '网课后台定时播放完成',
-              metadata: {
-                'audio_id': result.audioId,
-                'audio_name': result.audioName,
-                'played_seconds': result.playedSeconds,
-                'loop_count': result.completedLoops,
-                'completed': true,
-                'stopped_reason': 'background_schedule',
-              },
-            ),
-          );
-      await store.clear();
+      final result = await store.load();
+      if (!mounted ||
+          !media.isCurrentSession ||
+          result == null ||
+          !_matchesAccount(result.account)) {
+        return;
+      }
+      if (result.playedSeconds == 0) {
+        await store.clear();
+        if (mounted && media.isCurrentSession) _showPlaybackError();
+        return;
+      }
+      await notifier.addRecord(
+        EventDraft(
+          recordType: 'online_lesson',
+          description:
+              '定时播放《${result.audioName}》${(result.playedSeconds / 60).round().clamp(1, 1440)} 分钟',
+          date: result.startedAt.toIso8601String(),
+          notes: result.completed ? '网课后台定时播放完成' : '网课后台播放中止',
+          metadata: {
+            'audio_id': result.audioId,
+            'audio_name': result.audioName,
+            'played_seconds': result.playedSeconds,
+            'loop_count': result.completedLoops,
+            'completed': result.completed,
+            'stopped_reason': 'background_schedule',
+          },
+        ),
+      );
+      if (mounted && media.isCurrentSession) await store.clear();
     } catch (_) {
       // Keep the result for a later retry instead of silently losing history.
     } finally {
@@ -592,10 +663,12 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
   }
 
   void _syncPhotoState() {
+    if (!mounted) return;
     final petId = ref.read(petStateProvider).activePet?.id;
     if (petId == null || petId == _loadedPetId) return;
     _loadedPetId = petId;
     ref.read(photoStateProvider.notifier).load(petId);
+    unawaited(_restoreLocalSchedule());
   }
 
   Future<void> _pickAndUploadAudio() async {
@@ -667,82 +740,243 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
 
   Future<void> _startPlayback() async {
     final audio = _activeAudio;
-    if (audio == null) return;
-    final url = _resolveMediaUrl(audio.url);
-    if (url.startsWith('memory://') || url.startsWith('local://')) {
+    if (audio == null || _startingPlayback) return;
+    if (_startedAt != null && _playingAudio?.id == audio.id) return;
+    if (_startedAt != null) {
+      await _commitPlayback(completed: false, reason: 'changed');
+    }
+    if (!mounted) return;
+    final media = ref.read(mediaAccessProvider);
+    final notifier = ref.read(eventStateProvider.notifier);
+    final petId = ref.read(petStateProvider).activePet?.id;
+    if (petId == null || audio.petId != petId) return;
+    if (audio.url.startsWith('memory://') || audio.url.startsWith('local://')) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('本地预览音频暂不支持播放，请使用真实账号上传后播放')),
       );
       return;
     }
-    _completedLoops = 0;
-    _startedAt = DateTime.now();
-    await _playerStateSubscription?.cancel();
-    await _player.setUrl(url);
-    await _player.play();
-    _playerStateSubscription = _player.playerStateStream.listen((state) {
-      if (state.processingState == ProcessingState.completed) {
-        _handleCompletedLoop();
-      }
-    });
-    if (_timerMinutes > 0) {
-      Future<void>.delayed(Duration(minutes: _timerMinutes), () {
-        if (_player.playing) {
-          _player.pause();
-          _commitPlayback(completed: false, reason: 'timer');
+    final generation = ++_playbackGeneration;
+    bool current() =>
+        mounted &&
+        media.isCurrentSession &&
+        generation == _playbackGeneration &&
+        ref.read(petStateProvider).activePet?.id == petId &&
+        identical(ref.read(eventStateProvider.notifier), notifier);
+    _startingPlayback = true;
+    try {
+      final url = await media.readUrl(audio.url);
+      if (!current()) return;
+      await _playerStateSubscription?.cancel();
+      if (!current()) return;
+      await _player.setUrl(url);
+      if (!current()) return;
+      _playbackMedia = media;
+      _playbackNotifier = notifier;
+      _playbackPetId = petId;
+      _playingAudio = audio;
+      _completedLoops = 0;
+      _lastPlaybackRenewal = null;
+      _startedAt = DateTime.now();
+      _playerStateSubscription = _player.playerStateStream.listen((state) {
+        if (current() &&
+            !_recoveringPlayback &&
+            state.processingState == ProcessingState.completed) {
+          unawaited(_handleCompletedLoop());
         }
-      });
+      }, onError: (Object _) => unawaited(_recoverPlayback(generation)));
+      unawaited(_play(generation));
+      _playbackTimer?.cancel();
+      if (_timerMinutes > 0) {
+        _playbackTimer = Timer(Duration(minutes: _timerMinutes), () {
+          if (current()) {
+            unawaited(_commitPlayback(completed: false, reason: 'timer'));
+          }
+        });
+      }
+    } catch (_) {
+      if (current()) _showPlaybackError();
+    } finally {
+      if (generation == _playbackGeneration) _startingPlayback = false;
     }
   }
 
   Future<void> _handleCompletedLoop() async {
-    _completedLoops += 1;
-    if (_completedLoops < _loopCount) {
-      await _player.seek(Duration.zero);
-      await _player.play();
-      return;
+    if (_handlingLoop || _startedAt == null || !_currentPlayback) return;
+    _handlingLoop = true;
+    final generation = _playbackGeneration;
+    try {
+      _completedLoops += 1;
+      if (_completedLoops < _loopCount) {
+        await _player.seek(Duration.zero);
+        if (_currentPlayback && generation == _playbackGeneration) {
+          unawaited(_play(generation));
+        }
+      } else {
+        await _commitPlayback(completed: true, reason: 'completed');
+      }
+    } catch (_) {
+      await _recoverPlayback(generation);
+    } finally {
+      _handlingLoop = false;
     }
-    await _commitPlayback(completed: true, reason: 'completed');
   }
 
   Future<void> _commitPlayback({
     required bool completed,
     required String reason,
   }) async {
-    final audio = _activeAudio;
-    if (audio == null || _startedAt == null) return;
+    final audio = _playingAudio;
+    final startedAt = _startedAt;
+    final media = _playbackMedia;
+    final notifier = _playbackNotifier;
+    final petId = _playbackPetId;
+    if (audio == null ||
+        startedAt == null ||
+        !_currentPlayback ||
+        notifier == null) {
+      return;
+    }
+    _startedAt = null;
+    _playbackGeneration++;
+    _playbackTimer?.cancel();
     await _playerStateSubscription?.cancel();
     _playerStateSubscription = null;
     final playedSeconds =
-        DateTime.now().difference(_startedAt!).inSeconds.clamp(1, 86400);
-    _startedAt = null;
-    await _player.pause();
-    await ref.read(eventStateProvider.notifier).addRecord(
-          EventDraft(
-            recordType: 'online_lesson',
-            description:
-                '播放《${audio.name}》${(playedSeconds / 60).round().clamp(1, 1440)} 分钟',
-            date: DateTime.now().toIso8601String(),
-            notes: completed ? '网课播放完成' : '网课播放中止',
-            metadata: {
-              'audio_id': audio.id,
-              'audio_name': audio.name,
-              'played_seconds': playedSeconds,
-              'loop_count': _completedLoops == 0 ? _loopCount : _completedLoops,
-              'completed': completed,
-              'stopped_reason': reason,
-            },
-            tagIds: _selectedLessonTagIds.toList(),
-          ),
-        );
+        DateTime.now().difference(startedAt).inSeconds.clamp(1, 86400);
+    try {
+      await _player.pause();
+    } catch (_) {
+      if (mounted && media?.isCurrentSession == true) _showPlaybackError();
+    }
+    if (!mounted ||
+        media?.isCurrentSession != true ||
+        ref.read(petStateProvider).activePet?.id != petId ||
+        !identical(ref.read(eventStateProvider.notifier), notifier)) {
+      return;
+    }
+    try {
+      await notifier.addRecord(
+        EventDraft(
+          recordType: 'online_lesson',
+          description:
+              '播放《${audio.name}》${(playedSeconds / 60).round().clamp(1, 1440)} 分钟',
+          date: startedAt.toIso8601String(),
+          notes: completed ? '网课播放完成' : '网课播放中止',
+          metadata: {
+            'audio_id': audio.id,
+            'audio_name': audio.name,
+            'played_seconds': playedSeconds,
+            'loop_count': _completedLoops,
+            'completed': completed,
+            'stopped_reason': reason,
+          },
+          tagIds: _selectedLessonTagIds.toList(),
+        ),
+      );
+    } catch (_) {
+      if (mounted && media!.isCurrentSession) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('播放记录保存失败，请重试')));
+      }
+    }
   }
 
-  String _resolveMediaUrl(String url) {
-    if (url.startsWith('/uploads/')) {
-      final apiOrigin = Uri.parse(apiClient.baseUrl).replace(path: '');
-      return '${apiOrigin.toString().replaceAll(RegExp(r'/$'), '')}$url';
+  bool get _currentPlayback =>
+      mounted &&
+      _playbackMedia?.isCurrentSession == true &&
+      ref.read(petStateProvider).activePet?.id == _playbackPetId &&
+      identical(ref.read(eventStateProvider.notifier), _playbackNotifier);
+
+  Future<void> _play(int generation) async {
+    if (!_currentPlayback || generation != _playbackGeneration) return;
+    try {
+      await _player.play();
+    } catch (_) {
+      await _recoverPlayback(generation);
     }
-    return url;
+  }
+
+  Future<void> _recoverPlayback(int generation) async {
+    if (!_currentPlayback ||
+        generation != _playbackGeneration ||
+        _recoveringPlayback) {
+      return;
+    }
+    final media = _playbackMedia!;
+    final audio = _playingAudio!;
+    _recoveringPlayback = true;
+    try {
+      if ((_lastPlaybackRenewal != null &&
+              DateTime.now().difference(_lastPlaybackRenewal!) <
+                  const Duration(seconds: 30)) ||
+          !media.isPrivateMedia(audio.url)) {
+        throw StateError('Playback failed');
+      }
+      _lastPlaybackRenewal = DateTime.now();
+      final position = _player.position;
+      final url = await media.readUrl(audio.url, refresh: true);
+      if (!_currentPlayback || generation != _playbackGeneration) return;
+      await _player.setUrl(url, initialPosition: position);
+      if (!_currentPlayback || generation != _playbackGeneration) return;
+      _recoveringPlayback = false;
+      unawaited(_play(generation));
+    } catch (_) {
+      if (_currentPlayback && generation == _playbackGeneration) {
+        _showPlaybackError();
+        await _commitPlayback(completed: false, reason: 'media_error');
+      }
+    } finally {
+      _recoveringPlayback = false;
+    }
+  }
+
+  void _discardPlayback() {
+    _playbackGeneration++;
+    _startedAt = null;
+    _playingAudio = null;
+    _playbackMedia = null;
+    _playbackNotifier = null;
+    _playbackPetId = null;
+    _startingPlayback = false;
+    _recoveringPlayback = false;
+    _playbackTimer?.cancel();
+    _playerStateSubscription?.cancel();
+    _playerStateSubscription = null;
+    unawaited(_player.stop().catchError((Object _) {}));
+  }
+
+  void _showPlaybackError() {
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('音频无法读取或播放，请检查登录状态和文件后重试')));
+    }
+  }
+
+  LessonAccountBinding? _accountBinding() {
+    final session = ref.read(sessionProvider);
+    final petId = ref.read(petStateProvider).activePet?.id;
+    if (!session.isReal ||
+        session.accountUserId == null ||
+        session.token == null ||
+        petId == null) {
+      return null;
+    }
+    return LessonAccountBinding(
+        backendUrl: ref.read(accountApiClientProvider).baseUrl,
+        userId: session.accountUserId!,
+        petId: petId,
+        sessionFingerprint: LessonAccountBinding.fingerprint(session.token!));
+  }
+
+  bool _matchesAccount(LessonAccountBinding? account) {
+    final session = ref.read(sessionProvider);
+    return account?.matches(
+            backendUrl: ref.read(accountApiClientProvider).baseUrl,
+            userId: session.accountUserId,
+            petId: ref.read(petStateProvider).activePet?.id,
+            token: session.token) ??
+        false;
   }
 }
 

@@ -2,13 +2,15 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haypet_mobile/models/pet.dart';
-import 'package:haypet_mobile/utils/media_resolver.dart';
+import 'package:haypet_mobile/providers/media_access_provider.dart';
 import 'package:haypet_mobile/widgets/common/avatar_svg.dart';
 import 'package:haypet_mobile/widgets/common/pet_avatar.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'support/media_access_fixture.dart';
 
 const _pixel =
     'iVBORw0KGgoAAAANSUhEUgAAADIAAAAyCAYAAAAeP4ixAAAASElEQVR42u3PMQ0AMAgAsGFjL/4tYQU08JLWQSN/9TsgREREREREREREREREREREREREREREREREREREREREREREREREREQ2BgNuaUcSjuqqAAAAAElFTkSuQmCC';
@@ -22,10 +24,20 @@ Future<void> _pumpAvatar(WidgetTester tester, String? url) async {
     createdAt: DateTime(2026),
     updatedAt: DateTime(2026),
   );
-  await tester.pumpWidget(MaterialApp(
-    home: Center(child: PetAvatar(pet: pet, size: 54)),
-  ));
+  final media = testMediaAccess(
+      bytes: [0], status: url?.contains('.SVG') == true ? 404 : 200);
+  addTearDown(media.dispose);
+  await tester.pumpWidget(ProviderScope(
+      overrides: [mediaAccessProvider.overrideWithValue(media)],
+      child: MaterialApp(
+        home: Center(child: PetAvatar(pet: pet, size: 54)),
+      )));
   await tester.pumpAndSettle();
+  if (url?.startsWith('/uploads/') == true) {
+    await pumpUntilMedia(
+        tester, () => find.byIcon(Icons.cruelty_free).evaluate().isNotEmpty,
+        reason: 'Private avatar read/decode failure must show its fallback');
+  }
 }
 
 void main() {
@@ -34,8 +46,7 @@ void main() {
     const path = '/uploads/defaults/accounts/owner/avatar.png';
     await _pumpAvatar(tester, path);
     final image = tester.widget<Image>(find.byType(Image));
-    expect(image.image, isA<NetworkImage>());
-    expect((image.image as NetworkImage).url, resolveMediaUrl(path));
+    expect(image.image, isA<MemoryImage>());
     expect(image.errorBuilder, isNotNull);
     expect(find.byIcon(Icons.cruelty_free), findsOneWidget);
     expect(tester.getSize(find.byType(PetAvatar)), const Size(54, 54));
@@ -46,8 +57,7 @@ void main() {
       (tester) async {
     const path = '/uploads/defaults/accounts/owner/avatar.SVG?v=1';
     await _pumpAvatar(tester, path);
-    expect(tester.widget<AvatarSvg>(find.byType(AvatarSvg)).url,
-        resolveMediaUrl(path));
+    expect(find.byType(AvatarSvg), findsNothing);
     expect(find.byIcon(Icons.cruelty_free), findsOneWidget);
     expect(find.byType(SvgPicture), findsNothing);
     expect(tester.takeException(), isNull);
@@ -101,14 +111,18 @@ void main() {
 
   testWidgets('preset-only usage shares the same image renderer',
       (tester) async {
-    await tester.pumpWidget(const MaterialApp(
-        home: Center(
-      child: PetAvatar.image(imageUrl: '/uploads/preset.png', size: 54),
-    )));
-    await tester.pumpAndSettle();
+    final media = testMediaAccess();
+    addTearDown(media.dispose);
+    await tester.pumpWidget(ProviderScope(
+        overrides: [mediaAccessProvider.overrideWithValue(media)],
+        child: const MaterialApp(
+            home: Center(
+          child: PetAvatar.image(imageUrl: '/uploads/preset.png', size: 54),
+        ))));
+    await pumpUntilMedia(tester, () => find.byType(Image).evaluate().isNotEmpty,
+        reason: 'Private preset must finish loading');
     final image = tester.widget<Image>(find.byType(Image));
-    expect((image.image as NetworkImage).url,
-        resolveMediaUrl('/uploads/preset.png'));
+    expect(image.image, isA<MemoryImage>());
     expect(tester.getSize(find.byType(PetAvatar)), const Size(54, 54));
     expect(tester.takeException(), isNull);
   });

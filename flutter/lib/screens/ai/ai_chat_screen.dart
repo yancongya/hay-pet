@@ -8,7 +8,10 @@ import 'package:intl/intl.dart';
 import '../../models/ai_chat.dart';
 import '../../providers/ai_chat_provider.dart';
 import '../../providers/ai_settings_provider.dart';
+import '../../services/media_access_service.dart';
 import '../../theme/tokens.dart';
+import '../../utils/user_facing_error.dart';
+import '../../widgets/common/media_image.dart';
 import '../settings/ai_settings_screen.dart';
 
 class AIChatScreen extends ConsumerStatefulWidget {
@@ -374,37 +377,79 @@ class _MarkdownMessage extends StatelessWidget {
       fontSize: 14,
     );
 
-    return MarkdownBody(
-      data: data,
-      selectable: false,
-      softLineBreak: true,
-      styleSheet: MarkdownStyleSheet(
-        p: base,
-        strong: base.copyWith(fontWeight: FontWeight.w900),
-        em: base.copyWith(fontStyle: FontStyle.italic),
-        h1: base.copyWith(fontSize: 20, fontWeight: FontWeight.w900),
-        h2: base.copyWith(fontSize: 18, fontWeight: FontWeight.w900),
-        h3: base.copyWith(fontSize: 16, fontWeight: FontWeight.w900),
-        listBullet: base.copyWith(color: secondary),
-        blockquote: base.copyWith(color: secondary),
-        code: base.copyWith(
-          fontFamily: 'monospace',
-          fontWeight: FontWeight.w700,
-          backgroundColor: codeBg,
+    return LayoutBuilder(builder: (context, constraints) {
+      final imageWidth = constraints.maxWidth.isFinite
+          ? constraints.maxWidth.clamp(0.0, 320.0)
+          : 320.0;
+      Widget imageError(
+              BuildContext context, Object error, StackTrace? stack) =>
+          Center(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.broken_image_outlined),
+            const SizedBox(height: HayPetSpacing.xs),
+            Text(
+                error is MediaAccessException
+                    ? userFacingError(error)
+                    : '图片无法加载',
+                textAlign: TextAlign.center,
+                style: base),
+          ]));
+      return MarkdownBody(
+        data: data,
+        selectable: false,
+        softLineBreak: true,
+        imageBuilder: (uri, title, alt) {
+          // Chat content must not open arbitrary local files on native clients.
+          final allowed = const {'http', 'https'}.contains(uri.scheme) ||
+              (uri.scheme == 'data' &&
+                  uri.toString().startsWith('data:image/')) ||
+              (!uri.hasScheme &&
+                  !uri.hasAuthority &&
+                  (uri.path.startsWith('/uploads/') ||
+                      uri.path.startsWith('/defaults/')));
+          return Semantics(
+            image: true,
+            label: alt?.trim().isNotEmpty == true ? alt : '聊天图片',
+            child: SizedBox(
+              width: imageWidth,
+              height: 200,
+              child: allowed
+                  ? MediaImage(uri.toString(),
+                      fit: BoxFit.contain, errorBuilder: imageError)
+                  : imageError(
+                      context, const FormatException('Invalid image'), null),
+            ),
+          );
+        },
+        styleSheet: MarkdownStyleSheet(
+          p: base,
+          strong: base.copyWith(fontWeight: FontWeight.w900),
+          em: base.copyWith(fontStyle: FontStyle.italic),
+          h1: base.copyWith(fontSize: 20, fontWeight: FontWeight.w900),
+          h2: base.copyWith(fontSize: 18, fontWeight: FontWeight.w900),
+          h3: base.copyWith(fontSize: 16, fontWeight: FontWeight.w900),
+          listBullet: base.copyWith(color: secondary),
+          blockquote: base.copyWith(color: secondary),
+          code: base.copyWith(
+            fontFamily: 'monospace',
+            fontWeight: FontWeight.w700,
+            backgroundColor: codeBg,
+          ),
+          codeblockDecoration: BoxDecoration(
+            color: codeBg,
+            borderRadius: HayPetRadius.smAll,
+            border: Border.all(color: HayPetBorder.card(context)),
+          ),
+          codeblockPadding: const EdgeInsets.all(HayPetSpacing.sm),
+          horizontalRuleDecoration: BoxDecoration(
+            border:
+                Border(top: BorderSide(color: HayPetBorder.divider(context))),
+          ),
+          pPadding: const EdgeInsets.only(bottom: HayPetSpacing.xs),
+          listBulletPadding: const EdgeInsets.only(right: HayPetSpacing.sm),
         ),
-        codeblockDecoration: BoxDecoration(
-          color: codeBg,
-          borderRadius: HayPetRadius.smAll,
-          border: Border.all(color: HayPetBorder.card(context)),
-        ),
-        codeblockPadding: const EdgeInsets.all(HayPetSpacing.sm),
-        horizontalRuleDecoration: BoxDecoration(
-          border: Border(top: BorderSide(color: HayPetBorder.divider(context))),
-        ),
-        pPadding: const EdgeInsets.only(bottom: HayPetSpacing.xs),
-        listBulletPadding: const EdgeInsets.only(right: HayPetSpacing.sm),
-      ),
-    );
+      );
+    });
   }
 }
 

@@ -1,5 +1,6 @@
 ﻿<script setup lang="ts">
 import { Heart, Play } from 'lucide-vue-next'
+import MediaDisplay from '@/components/common/MediaDisplay.vue'
 import type { Photo } from '@/stores/photos'
 
 defineProps<{
@@ -21,8 +22,8 @@ const emit = defineEmits<{
       class="waterfall-item"
       @click="emit('photoClick', index)"
     >
-      <img v-if="photo.type === 'image'" :src="photo.url" :alt="photo.name" loading="lazy" />
-      <video v-else :src="photo.url" muted preload="metadata" />
+      <MediaDisplay v-if="photo.type === 'image'" :src="photo.url" :alt="photo.name" loading="lazy" />
+      <MediaDisplay v-else type="video" :src="photo.url" muted preload="metadata" />
       <div v-if="photo.type === 'video'" class="video-play">
         <Play :size="18" fill="currentColor" />
       </div>

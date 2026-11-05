@@ -13,6 +13,7 @@ import '../../services/sync_realtime_service.dart';
 import '../../theme/tokens.dart';
 import '../../utils/user_facing_error.dart';
 import 'settings_subpage_widgets.dart';
+import 'remote_pet_recovery_screen.dart';
 
 class SyncDetailScreen extends ConsumerStatefulWidget {
   const SyncDetailScreen({super.key});
@@ -141,6 +142,13 @@ class _SyncDetailScreenState extends ConsumerState<SyncDetailScreen> {
                     icon: Icons.pets_outlined,
                     title: item.petName.trim().isEmpty ? '未命名宠物' : item.petName,
                     subtitle: '本机保留 ${item.pendingCount} 条待同步变更',
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () async {
+                      await Navigator.of(context).push(MaterialPageRoute<void>(
+                        builder: (_) => RemotePetRecoveryScreen(item: item),
+                      ));
+                      _loadSummary();
+                    },
                   ),
                 ],
             ],

@@ -7,7 +7,6 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 from pydantic import TypeAdapter
-from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ..config import settings
@@ -17,6 +16,7 @@ from ..models.sync import SyncChange
 from ..schemas.photo import PhotoCreate, PhotoUpdate
 from ..utils.time import utc_now
 from .photo_index import RECORD_MODELS, attachment_urls, media_type, serialize_photo
+from .catalog_sync import next_catalog_timestamp, version_precondition_reason
 from .pet_lifecycle import verified_parent_deletion
 from .record_sync import RecordSyncError
 from .sync_changes import append_sync_change
@@ -24,15 +24,7 @@ from .sync_changes import append_sync_change
 
 def next_photo_timestamp(db: Session, photo: Photo, user_id: str) -> datetime:
     """Use the same monotonic REST version policy as commit_record_change."""
-    with db.no_autoflush:
-        previous = db.query(func.max(SyncChange.updated_at)).filter_by(
-            user_id=user_id, entity_type="photo", entity_id=photo.id,
-        ).scalar()
-    return max([
-        utc_now(),
-        *(stamp + timedelta(microseconds=1)
-          for stamp in (previous, photo.updated_at or photo.created_at) if stamp is not None),
-    ])
+    return next_catalog_timestamp(db, photo, "photo", now=utc_now(), user_id=user_id)
 
 
 def _timestamp(value) -> datetime:
@@ -190,8 +182,30 @@ def project_photo_change(
     versions = [latest.updated_at] if latest is not None else []
     if photo is not None:
         versions.append(photo.updated_at or photo.created_at)
+    version = max(versions) if versions else None
+    reason = version_precondition_reason(
+        payload, action=action, current=version if photo is not None else None, entity_type="photo",
+    )
+    if reason is not None:
+        raise RecordSyncError(reason)
+    pristine = payload.get("require_unmodified_record_attachment", False)
+    if (type(pristine) is not bool or (pristine and
+            (action != "update" or "expected_updated_at" not in payload))):
+        raise RecordSyncError("invalid_photo_payload")
+    if pristine:
+        initial = logs[0] if len(logs) == 1 else None
+        initial_data = json.loads(initial.data) if initial is not None and initial.data else {}
+        if (photo is None or photo.source != "record" or initial is None
+                or initial.action != "create" or initial.request_fingerprint is not None
+                or initial.device_id is not None or initial.change_id <= 0
+                or version != initial.updated_at or initial_data.get("source") != "record"
+                or any(initial_data.get(field) != getattr(photo, field)
+                       for field in ("id", "pet_id", "record_id", "record_type", "url"))):
+            raise RecordSyncError("version_conflict")
+    if "expected_updated_at" in payload:
+        # A successful compare-and-set must advance even past legacy future clocks.
+        updated_at = max(updated_at, version + timedelta(microseconds=1))
     if versions:
-        version = max(versions)
         if updated_at < version:
             raise RecordSyncError("older_than_existing")
         if updated_at == version:

@@ -1,11 +1,16 @@
 import 'dart:io';
+import 'dart:async';
 
 import 'package:android_alarm_manager_plus/android_alarm_manager_plus.dart';
 import 'package:flutter/widgets.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:http/http.dart' as http;
 
+import '../api/client.dart';
+import 'account_identity_store.dart';
 import 'lesson_schedule_store.dart';
+import 'media_access_service.dart';
 
 const _lessonAlarmId = 24071;
 
@@ -16,24 +21,97 @@ Future<void> playScheduledLessonAlarm() async {
   await prefs.reload();
   final schedule = await const LessonScheduleStore().load(requireFuture: false);
   if (schedule == null || schedule.audioUrl.isEmpty) return;
+  final account = schedule.account;
+  final token = prefs.getString('access_token');
+  if (account == null || token == null) return;
+  var current = true;
+  Future<bool> checkSession() async {
+    if (!current) return false;
+    try {
+      await prefs.reload();
+      final owner = await const AccountIdentityStore()
+          .lookup(backendUrl: account.backendUrl, token: token);
+      current = prefs.getString('access_token') == token &&
+          account.matches(
+              backendUrl: account.backendUrl,
+              userId: owner,
+              petId: account.petId,
+              token: token);
+    } catch (_) {
+      current = false;
+    }
+    return current;
+  }
+
+  if (!await checkSession()) return;
+  final apiHttp = http.Client();
+  final media = MediaAccessService(
+    client: ApiClient(
+        baseUrl: account.backendUrl,
+        httpClient: apiHttp,
+        tokenProvider: () async {
+          if (!await checkSession()) throw StateError('Stale lesson session');
+          return token;
+        }),
+    isCurrentSession: () => current,
+  );
   final loopCount = schedule.loopCount;
   final timerMinutes = schedule.timerMinutes;
   final startedAt = DateTime.now();
   final deadline = startedAt.add(Duration(minutes: timerMinutes));
   var completedLoops = 0;
   final player = AudioPlayer();
+  DateTime? playbackStarted;
+  DateTime? lastRenewal;
+  var checkingSession = false;
+  final sessionTimer = Timer.periodic(const Duration(seconds: 1), (_) async {
+    if (checkingSession) return;
+    checkingSession = true;
+    try {
+      if (!await checkSession()) await player.stop();
+    } catch (_) {
+      current = false;
+    } finally {
+      checkingSession = false;
+    }
+  });
 
   try {
-    await player.setUrl(schedule.audioUrl);
+    final url = await media.readUrl(schedule.audioUrl);
+    if (!await checkSession()) return;
+    await player.setUrl(url);
+    if (!await checkSession()) return;
+    playbackStarted = DateTime.now();
     for (var index = 0;
-        index < loopCount && DateTime.now().isBefore(deadline);
+        index < loopCount && current && DateTime.now().isBefore(deadline);
         index += 1) {
-      await player.seek(Duration.zero);
-      final remaining = deadline.difference(DateTime.now());
-      await Future.any<void>([
-        player.play(),
-        Future<void>.delayed(remaining),
-      ]);
+      for (var attempt = 0; attempt < 2; attempt++) {
+        try {
+          if (attempt == 0) await player.seek(Duration.zero);
+          if (!await checkSession()) break;
+          final remaining = deadline.difference(DateTime.now());
+          if (remaining.isNegative) break;
+          await Future.any<void>(
+              [player.play(), Future<void>.delayed(remaining)]);
+          break;
+        } catch (_) {
+          if (attempt > 0 ||
+              !await checkSession() ||
+              !media.isPrivateMedia(schedule.audioUrl) ||
+              (lastRenewal != null &&
+                  DateTime.now().difference(lastRenewal) <
+                      const Duration(seconds: 30))) {
+            rethrow;
+          }
+          lastRenewal = DateTime.now();
+          final position = player.position;
+          final renewed = await media.readUrl(schedule.audioUrl, refresh: true);
+          if (!await checkSession()) break;
+          await player.setUrl(renewed, initialPosition: position);
+          if (!await checkSession()) break;
+        }
+      }
+      if (!await checkSession()) break;
       if (player.processingState == ProcessingState.completed) {
         completedLoops += 1;
       } else {
@@ -43,20 +121,32 @@ Future<void> playScheduledLessonAlarm() async {
   } catch (_) {
     // The foreground UI surfaces failed background runs from this result.
   } finally {
-    await player.stop();
-    await player.dispose();
+    sessionTimer.cancel();
+    try {
+      await player.stop();
+    } finally {
+      await player.dispose();
+      media.dispose();
+      apiHttp.close();
+    }
     final endedAt = DateTime.now();
-    await const LessonPlaybackResultStore().save(
-      LessonPlaybackResult(
-        audioId: schedule.audioId,
-        audioName: schedule.audioName,
-        startedAt: startedAt,
-        endedAt: endedAt,
-        playedSeconds: endedAt.difference(startedAt).inSeconds,
-        completedLoops: completedLoops,
-      ),
-    );
-    await const LessonScheduleStore().clear();
+    if (await checkSession()) {
+      await const LessonPlaybackResultStore().save(
+        LessonPlaybackResult(
+          audioId: schedule.audioId,
+          audioName: schedule.audioName,
+          startedAt: playbackStarted ?? startedAt,
+          endedAt: endedAt,
+          playedSeconds: playbackStarted == null
+              ? 0
+              : endedAt.difference(playbackStarted).inSeconds,
+          completedLoops: completedLoops,
+          completed: completedLoops == loopCount,
+          account: account,
+        ),
+      );
+      await const LessonScheduleStore().clear();
+    }
   }
 }
 
@@ -74,6 +164,7 @@ class LessonAlarmService {
     required String audioUrl,
     required int loopCount,
     required int timerMinutes,
+    LessonAccountBinding? account,
   }) async {
     if (!Platform.isAndroid) return false;
     await const LessonScheduleStore().save(
@@ -84,6 +175,7 @@ class LessonAlarmService {
         audioUrl: audioUrl,
         loopCount: loopCount,
         timerMinutes: timerMinutes,
+        account: account,
       ),
     );
     return AndroidAlarmManager.oneShotAt(

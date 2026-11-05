@@ -1,8 +1,9 @@
 import { defineStore } from 'pinia'
-import { ref, computed, onScopeDispose } from 'vue'
+import { ref, computed, onScopeDispose, watch } from 'vue'
 import { authApi } from '@/api/auth'
 import type { UserResponse } from '@/api/auth'
-import { isDemoMode, isInvalidSessionError, onSessionTokenChange } from '@/api/client'
+import { isDemoMode, isInvalidSessionError, onSessionTokenChange, setSessionToken } from '@/api/client'
+import { bindMediaSession, clearMediaAccess } from '@/api/mediaAccess'
 
 export type AuthMode = 'demo' | 'real' | 'none'
 
@@ -13,6 +14,9 @@ export const useAuthStore = defineStore('auth', () => {
   const error = ref<string | null>(null)
   const authMode = ref<AuthMode>('none')
   let sessionGeneration = 0
+
+  watch([token, () => user.value?.id], clearMediaAccess, { flush: 'sync' })
+  onScopeDispose(bindMediaSession(() => token.value))
 
   onScopeDispose(onSessionTokenChange((previousToken, nextToken) => {
     if (token.value !== previousToken) return
@@ -61,7 +65,7 @@ export const useAuthStore = defineStore('auth', () => {
       is_enabled: true,
       created_at: new Date().toISOString(),
     }
-    localStorage.setItem('access_token', 'demo-token')
+    setSessionToken('demo-token')
     localStorage.setItem('demo_username', name)
   }
 
@@ -95,7 +99,7 @@ export const useAuthStore = defineStore('auth', () => {
       user.value = data.user
       authMode.value = 'real'
       localStorage.removeItem('refresh_token')
-      localStorage.setItem('access_token', data.access_token)
+      setSessionToken(data.access_token)
       return data
     } catch (err: any) {
       const msg = err.response?.data?.detail || '登录失败，请稍后重试'
@@ -117,7 +121,7 @@ export const useAuthStore = defineStore('auth', () => {
       user.value = data.user
       authMode.value = 'real'
       localStorage.removeItem('refresh_token')
-      localStorage.setItem('access_token', data.access_token)
+      setSessionToken(data.access_token)
       return data
     } catch (err: any) {
       const msg = err.response?.data?.detail || '注册失败，请稍后重试'
@@ -133,7 +137,7 @@ export const useAuthStore = defineStore('auth', () => {
     token.value = null
     user.value = null
     authMode.value = 'none'
-    localStorage.removeItem('access_token')
+    setSessionToken(null)
     localStorage.removeItem('refresh_token')
     localStorage.removeItem('demo_username')
   }

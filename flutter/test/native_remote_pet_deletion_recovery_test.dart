@@ -956,7 +956,8 @@ void main() {
     });
   }
 
-  test('v12 to v13 retains local markers, raw queue and microseconds on reopen',
+  test(
+      'v12 to current retains local markers, raw queue and microseconds on reopen',
       () async {
     final confirmed = await h.prepareLocal('pet-b');
     await h.store.reconcilePush(
@@ -998,8 +999,8 @@ void main() {
     expect(
         (await h.db.customSelect('PRAGMA user_version').getSingle())
             .read<int>('user_version'),
-        13);
-    expect(h.db.schemaVersion, 13);
+        14);
+    expect(h.db.schemaVersion, 14);
     expect(await h.snapshot(), before);
     expect(await h.db.select(h.db.remotePetDeletionRows).get(), isEmpty);
     expect(await h.local.isSuppressed('pet-b'), isTrue);

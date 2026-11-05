@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../widgets/common/media_image.dart';
+
 import '../../models/photo.dart';
 import '../../models/user_tag.dart';
 import '../../providers/pet_providers.dart';
@@ -1526,8 +1528,8 @@ class AlbumMedia extends StatelessWidget {
         errorBuilder: (_, __, ___) => _broken(context),
       );
     }
-    return Image.network(
-      resolveMediaUrl(url) ?? url,
+    return MediaImage(
+      url,
       fit: fit,
       errorBuilder: (_, __, ___) => _broken(context),
     );

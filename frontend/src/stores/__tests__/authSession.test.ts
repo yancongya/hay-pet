@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite
 import client from '@/api/client'
 import type { AuthTokenResponse, UserResponse } from '@/api/auth'
 import { useAuthStore } from '@/stores/auth'
+import { resolveMediaAccess } from '@/api/mediaAccess'
 
 function deferred<T>() {
   let resolve!: (value: T) => void
@@ -33,6 +34,7 @@ let pinia: ReturnType<typeof createPinia>
 let adapter: Mock<AxiosAdapter>
 let storage: Map<string, string>
 let location: { href: string }
+let mediaInterceptor: number
 
 beforeEach(() => {
   storage = new Map()
@@ -47,11 +49,20 @@ beforeEach(() => {
   setActivePinia(pinia)
   adapter = vi.fn<AxiosAdapter>()
   client.defaults.adapter = adapter
+  mediaInterceptor = client.interceptors.request.use(config => {
+    if (config.url === '/media/read-urls') {
+      expect(config.adapter).toBe('fetch')
+      expect(config.fetchOptions?.redirect).toBe('error')
+      config.adapter = adapter
+    }
+    return config
+  })
 })
 
 afterEach(() => {
   disposePinia(pinia)
   client.defaults.adapter = originalAdapter
+  client.interceptors.request.eject(mediaInterceptor)
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
@@ -369,6 +380,25 @@ describe('existing refresh path', () => {
 })
 
 describe('current user request ownership', () => {
+  it('invalidates private media for direct auth mutations and refuses mismatched stored credentials', async () => {
+    Object.assign(location, { origin: 'http://localhost' })
+    const store = await login('A')
+    const path = '/uploads/A/pet/photo.jpg'
+    adapter.mockImplementation(config => Promise.resolve(response(config, { items: [{
+      path, url: `${path}?access=test-grant`, expires_at: new Date(Date.now() + 600_000).toISOString(),
+    }] })))
+    await resolveMediaAccess(path)
+    const count = adapter.mock.calls.length
+    store.token = 'direct-B'
+    await expect(resolveMediaAccess(path)).rejects.toThrow('authentication')
+    expect(adapter).toHaveBeenCalledTimes(count)
+    storage.set('access_token', 'direct-B')
+    await resolveMediaAccess(path)
+    expect(adapter).toHaveBeenCalledTimes(count + 1)
+    store.logout()
+    await expect(resolveMediaAccess(path)).rejects.toThrow('authentication')
+  })
+
   it.each(['success', 'unauthorized', 'disabled'])('ignores late A getMe %s after B login', async outcome => {
     const store = await login('A')
     const sent = deferred<InternalAxiosRequestConfig>()

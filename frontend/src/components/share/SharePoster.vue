@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { PawPrint } from 'lucide-vue-next'
 import QRCode from './QRCode.vue'
+import MediaDisplay from '@/components/common/MediaDisplay.vue'
 
 interface Props {
   year: number
@@ -29,13 +30,8 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 const posterRef = ref<HTMLElement>()
-const avatarFailed = ref(false)
 
 const title = computed(() => props.achievements[0] || '年度陪伴家')
-const avatarSrc = computed(() => {
-  if (avatarFailed.value || !props.petAvatar) return ''
-  return props.petAvatar
-})
 const primaryStats = computed(() => props.stats.slice(0, 4))
 
 defineExpose({
@@ -61,8 +57,7 @@ defineExpose({
       <div class="poster-stamp">{{ year }}<br />年鉴</div>
       <div class="pet-avatar-frame">
         <div class="pet-avatar">
-          <img v-if="avatarSrc" :src="avatarSrc" :alt="petName" @error="avatarFailed = true" />
-          <PawPrint v-else :size="42" />
+          <MediaDisplay :src="petAvatar" :alt="petName"><PawPrint :size="42" /></MediaDisplay>
         </div>
         <span class="avatar-caption">{{ petName }}</span>
       </div>

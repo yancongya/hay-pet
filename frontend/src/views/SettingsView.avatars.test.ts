@@ -5,6 +5,7 @@ import { ref } from 'vue'
 import Antd from 'ant-design-vue'
 import { describe, expect, it, vi } from 'vitest'
 import { resolveMediaUrl } from '@/api/media'
+import client from '@/api/client'
 import { usePetStore } from '@/stores/pet'
 import zh from '@/locales/zh-CN'
 import SettingsView from './SettingsView.vue'
@@ -26,6 +27,10 @@ vi.mock('@/composables/usePetConfig', () => ({
 
 describe('Settings create-pet avatar presets', () => {
   it('resolves uploaded images while saving the canonical preset path', async () => {
+    vi.mocked(localStorage.getItem).mockImplementation(key => key === 'access_token' ? 'account-token' : null)
+    const post = vi.spyOn(client, 'post').mockImplementation(async (_url, data: any) => ({ items: data.paths.map((path: string) => ({
+      path, url: `${path}?access=test-grant`, expires_at: new Date(Date.now() + 600_000).toISOString(),
+    })) }))
     const pinia = createPinia()
     const pets = usePetStore(pinia)
     const create = vi.spyOn(pets, 'addPet').mockResolvedValue(null)
@@ -34,6 +39,7 @@ describe('Settings create-pet avatar presets', () => {
         plugins: [pinia, Antd, createI18n({ legacy: false, locale: 'zh-CN', messages: { 'zh-CN': zh } })],
         renderStubDefaultSlot: true,
         stubs: {
+          MediaDisplay: false,
           ACard: { template: '<section><slot name="extra" /><slot /></section>' },
           ASelect: { template: '<div><slot /></div>' },
           AModal: { name: 'AModal', props: ['open'], template: '<section v-if="open"><slot /></section>' },
@@ -48,7 +54,7 @@ describe('Settings create-pet avatar presets', () => {
       const avatars = wrapper.findAll('.avatar-preset')
       expect(avatars).toHaveLength(2)
       expect(avatars.map(avatar => avatar.get('img').attributes('src')))
-        .toEqual(presets.map(preset => resolveMediaUrl(preset.asset)))
+        .toEqual([presets[0]!.asset, `${resolveMediaUrl(presets[1]!.asset)}?access=test-grant`])
       await avatars[1]!.trigger('click')
       expect(avatars[1]!.classes()).toContain('selected')
       wrapper.findComponent({ name: 'AInput' }).vm.$emit('update:value', 'Milo')
@@ -59,6 +65,7 @@ describe('Settings create-pet avatar presets', () => {
       }))
     } finally {
       wrapper.unmount()
+      post.mockRestore()
     }
   })
 })

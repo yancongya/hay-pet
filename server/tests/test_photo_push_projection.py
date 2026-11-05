@@ -85,7 +85,7 @@ def _upload(api, kind="image"):
                            files={"file": (filename, content.getvalue(), mime)})
     assert response.status_code == 200, response.text
     media = response.json()
-    downloaded = client.get(media["url"])
+    downloaded = client.get(media["url"], headers=headers)
     assert downloaded.status_code == 200
     assert len(downloaded.content) == media["size_bytes"]
     return {
@@ -176,7 +176,8 @@ def test_stable_id_full_snapshot_and_edits_are_rest_readable(api, monkeypatch, a
     assert _push(api, change)[0]["status"] == "accepted"
     created = _read(api, change["entity_id"]).json()
     assert created == {**media, "id": change["entity_id"], "pet_id": api[3],
-                       "created_at": change["data"]["created_at"]}
+                       "created_at": change["data"]["created_at"],
+                       "updated_at": change["updated_at"]}
     assert _read(api).json() == [created]
     assert _read(control).json() == []
     assert _read((api[0], control[1], control[2], api[3])).status_code == 404
@@ -193,11 +194,39 @@ def test_stable_id_full_snapshot_and_edits_are_rest_readable(api, monkeypatch, a
     assert _push(api, edit)[0]["status"] == "accepted"
     assert _read(api, change["entity_id"]).json() == {
         **created, "name": "Edited", "tags": None, "metadata": None, "is_favorite": False,
+        "updated_at": edit["updated_at"],
     }
     before = _snapshot()
     assert [row["status"] for row in _push(api, change, edit)] == ["skipped", "skipped"]
     assert _snapshot() == before
     assert len(observed) == 2
+
+
+def test_album_list_exposes_current_server_version_for_followup_update(api, monkeypatch):
+    clock = [utc_now()]
+    monkeypatch.setattr(photo_sync, "utc_now", lambda: clock[0])
+    monkeypatch.setattr(push_api, "utc_now", lambda: clock[0])
+    change = _change(api, _upload(api), timestamp=clock[0] + timedelta(days=10))
+    change["data"]["created_at"] = (clock[0] - timedelta(days=2)).isoformat()
+    assert _push(api, change)[0]["status"] == "accepted"
+    listed = _read(api).json()[0]
+    server_version = datetime.fromisoformat(listed["updated_at"])
+    assert server_version == clock[0] + timedelta(seconds=5)
+    assert listed["updated_at"] != listed["created_at"]
+    assert listed["updated_at"] != change["updated_at"]
+    assert _read(api, listed["id"]).json()["updated_at"] == listed["updated_at"]
+    with _database() as db:
+        assert db.get(Photo, listed["id"]).updated_at == server_version
+    _assert_rejected(api, _edit(change, {"name": "Stale local clock"},
+                               timestamp=clock[0]), "older_than_existing")
+    clock[0] += timedelta(seconds=1)
+    followup = _edit(change, {"name": "Canonical restored attachment"},
+                     timestamp=server_version + timedelta(microseconds=1))
+    assert _push(api, followup)[0]["status"] == "accepted"
+    refreshed = _read(api).json()[0]
+    assert refreshed["name"] == "Canonical restored attachment"
+    assert refreshed["updated_at"] == followup["updated_at"]
+    assert refreshed["created_at"] == listed["created_at"]
 
 
 def test_invalid_items_do_not_poison_same_batch(api):

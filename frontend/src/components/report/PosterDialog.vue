@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { message } from 'ant-design-vue'
 import { ref } from 'vue'
+import { exportAndDownloadPng } from '@/utils/share'
 import type { AnnualReportData } from '@/utils/report'
 
 const props = defineProps<{
@@ -25,25 +27,21 @@ const iconMap: Record<string, string> = {
 }
 
 async function handleDownload() {
+  if (isGenerating.value) return
   isGenerating.value = true
 
   try {
-    const { toPng } = await import('html-to-image')
     const posterEl = document.getElementById('poster-content')
 
     if (posterEl) {
-      const dataUrl = await toPng(posterEl, {
+      await exportAndDownloadPng(posterEl, {
         pixelRatio: 2,
         backgroundColor: '#1a1a2e',
+        fileName: `${props.data.petName}-${props.data.year}-年度报告.png`,
       })
-
-      const link = document.createElement('a')
-      link.download = `${props.data.petName}-${props.data.year}-年度报告.png`
-      link.href = dataUrl
-      link.click()
     }
-  } catch (error) {
-    console.error('Failed to generate poster:', error)
+  } catch {
+    message.error('报告导出失败，请重试')
   } finally {
     isGenerating.value = false
   }

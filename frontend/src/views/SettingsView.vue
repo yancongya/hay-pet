@@ -18,7 +18,7 @@ import PasswordChangeDialog from '@/components/account/PasswordChangeDialog.vue'
 import PetAvatar from '@/components/common/PetAvatar.vue'
 import client from '@/api/client'
 import { isDemoMode } from '@/api/client'
-import { resolveMediaUrl } from '@/api/media'
+import MediaDisplay from '@/components/common/MediaDisplay.vue'
 import { usePetConfig } from '@/composables/usePetConfig'
 import { formatCalendarDuration } from '@/utils/calendarDuration'
 
@@ -903,7 +903,7 @@ function handleClearData() {
               :class="{ selected: createPetForm.avatar_url === preset.asset }"
               @click="createPetForm.avatar_url = preset.asset"
             >
-              <img :src="resolveMediaUrl(preset.asset)" :alt="preset.name || preset.label" />
+              <MediaDisplay :src="preset.asset" :alt="preset.name || preset.label" />
               <span>{{ preset.name || preset.label }}</span>
             </button>
           </div>

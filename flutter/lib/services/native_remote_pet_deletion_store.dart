@@ -140,6 +140,7 @@ class NativeRemotePetDeletionStore {
           ..where((row) => row.petId.equals(petId)))
         .write(RemotePetDeletionRowsCompanion(
             snapshotJson: const Value(null),
+            restorationJson: const Value(null),
             resolvedAt: Value(DateTime.now())));
   }
 

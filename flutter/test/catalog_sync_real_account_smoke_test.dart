@@ -14,6 +14,8 @@ import 'package:haypet_mobile/repositories/api_photo_repository.dart';
 import 'package:haypet_mobile/repositories/api_user_tag_repository.dart';
 import 'package:haypet_mobile/repositories/api_weight_repository.dart';
 import 'package:haypet_mobile/repositories/drift_weight_repository.dart';
+import 'package:haypet_mobile/repositories/drift_photo_repository.dart';
+import 'package:haypet_mobile/repositories/syncing_photo_repository.dart';
 import 'package:haypet_mobile/repositories/syncing_weight_repository.dart';
 import 'package:haypet_mobile/repositories/drift_pet_repository.dart';
 import 'package:haypet_mobile/repositories/drift_user_tag_repository.dart';
@@ -22,6 +24,8 @@ import 'package:haypet_mobile/repositories/syncing_user_tag_repository.dart';
 import 'package:haypet_mobile/services/account_storage_scope.dart';
 import 'package:haypet_mobile/services/drift_sync_change_store.dart';
 import 'package:haypet_mobile/services/native_remote_pet_deletion_recovery.dart';
+import 'package:haypet_mobile/services/media_access_service.dart';
+import 'package:haypet_mobile/services/remote_pet_deletion_recovery.dart';
 import 'package:haypet_mobile/services/sync_change_builder.dart';
 import 'package:haypet_mobile/services/sync_engine.dart';
 import 'package:haypet_mobile/services/sync_pull_applier_io.dart';
@@ -221,6 +225,8 @@ void main() {
         source, target, network, remoteApi));
     results.add(await _verifyRemoteDeletionPreservation(
         source, target, network, remoteApi));
+    results.add(await _verifyRemoteDeletionRestoration(
+        source, target, network, remoteApi));
     final control = await anonymous.post('/auth/register', body: {
       'username': '${username}_control',
       'email': '${username}_control@haypet.invalid',
@@ -260,6 +266,139 @@ void main() {
       }));
     }
   });
+}
+
+Future<Map<String, dynamic>> _verifyRemoteDeletionRestoration(_Client source,
+    _Client target, _ControlledTransport network, ApiClient remoteApi) async {
+  final petId = await source.create('pet', 'Media recovery source');
+  final survivorId = await source.create('pet', 'Media recovery destination');
+  final bytes = await File('assets/images/cat-avatar.jpg').readAsBytes();
+  final uploaded = await ApiPhotoRepository(remoteApi)
+      .uploadMedia(petId, filename: 'recover-real.jpg', bytes: bytes);
+  final media =
+      MediaAccessService(client: source.api, isCurrentSession: () => true);
+  addTearDown(media.dispose);
+  // The upload pipeline may optimize the input; recovery must preserve the
+  // canonical stored object, not reproduce its pre-upload encoding.
+  final storedBytes = await media.readBytes(uploaded['url'] as String);
+  expect(storedBytes, isNotEmpty);
+  final stamp = DateTime.now().toUtc().toIso8601String();
+  final record = await ApiWeightRepository(remoteApi).createWeight(
+      petId,
+      WeightDraft(
+          weight: 109,
+          unit: 'g',
+          date: stamp,
+          images: [uploaded['url'] as String]));
+  final attachment =
+      (await ApiPhotoRepository(remoteApi).listPhotos(petId)).single;
+  await ApiPhotoRepository(remoteApi).updatePhoto(
+      petId,
+      attachment.copyWith(
+          name: '恢复后的附件名称',
+          tags: ['恢复标签'],
+          isFavorite: true,
+          metadata: {...attachment.metadata, 'caption': '保持原始说明'}));
+  await source.pull();
+  network.offline = true;
+  await source.weights.updateWeight(
+      petId,
+      record.id,
+      WeightDraft(
+          weight: 110.25,
+          unit: 'g',
+          date: stamp,
+          images: [uploaded['url'] as String],
+          notes: '未上传的最后编辑'));
+  network.offline = false;
+  await remoteApi.delete('/pets/$petId');
+  expect(await source.recovery.prepare(), 1);
+  final item =
+      (await source.recovery.list()).singleWhere((row) => row.petId == petId);
+  Future<String?> snapshot() async =>
+      (await (source.database.select(source.database.remotePetDeletionRows)
+                ..where((row) => row.petId.equals(petId)))
+              .getSingle())
+          .snapshotJson;
+  final original = await snapshot();
+  NativeRemotePetDeletionRecovery recovery() => NativeRemotePetDeletionRecovery(
+      store: source.queue,
+      apiClient: source.api,
+      isCurrentSession: () => true,
+      media: media,
+      photos: SyncingPhotoRepository(
+          local: DriftPhotoRepository(source.database),
+          database: source.database,
+          remote: ApiPhotoRepository(source.api),
+          changeStore: source.queue,
+          hasRemoteSession: () async => true));
+  const destinationName = 'Media recovery destination';
+  final destination = RemotePetRecoveryDestination.existing(
+      petId: survivorId, name: destinationName);
+  final dropped = network.droppedPushes;
+  network.dropNextPush = true;
+  await expectLater(recovery().restore(item, destination),
+      throwsA(isA<http.ClientException>()));
+  expect(network.droppedPushes, dropped + 1);
+  expect(await snapshot(), original);
+  final pending = (await source.queue.listPending()).single;
+  expect(pending.entityId, isNot(record.id));
+  expect(pending.data!['images'], isNot([uploaded['url']]));
+  await source.reopen();
+  expect((await source.queue.listPending()).single.toPushJson(),
+      pending.toPushJson());
+  final result = await recovery().restore(item, destination);
+  expect(result.targetPetId, survivorId);
+  expect(await snapshot(), isNull);
+  final restored =
+      (await ApiWeightRepository(remoteApi).listWeights(survivorId)).single;
+  expect(restored.id, pending.entityId);
+  expect(restored.weight, 110.25);
+  expect(restored.notes, '未上传的最后编辑');
+  final photo =
+      (await ApiPhotoRepository(remoteApi).listPhotos(survivorId)).single;
+  expect(photo.id, isNot(attachment.id));
+  expect(photo.recordId, restored.id);
+  expect(photo.url, restored.images.single);
+  expect(photo.storageKey, startsWith('${source.scope.userId}/$survivorId/'));
+  expect(photo.tags, ['恢复标签']);
+  expect(photo.isFavorite, isTrue);
+  expect(photo.metadata['caption'], '保持原始说明');
+  expect(await media.readBytes(photo.url), storedBytes);
+  final anonymous = http.Client();
+  addTearDown(anonymous.close);
+  final unsigned =
+      await anonymous.get(Uri.parse(source.api.baseUrl).resolve(photo.url));
+  expect(unsigned.statusCode, 401);
+  await target.pull();
+  await target.reopen();
+  expect(
+      (await DriftWeightRepository(target.database)
+              .getWeight(survivorId, restored.id))
+          ?.weight,
+      110.25);
+  expect(
+      (await DriftPhotoRepository(target.database)
+              .getPhoto(survivorId, photo.id))
+          ?.url,
+      photo.url);
+  return {
+    'scenario': 'remote_delete_media_restore_exact_retry',
+    'pet_id': petId,
+    'target_pet_id': survivorId,
+    'original_record_id': record.id,
+    'restored_record_id': restored.id,
+    'restored_attachment_id': photo.id,
+    'source_bytes_preserved_until_verified': true,
+    'file_reopen_and_exact_retry': true,
+    'canonical_attachment_tags_favorite_metadata': true,
+    'reuploaded_binary_equal': true,
+    'source_binary_bytes': storedBytes.length,
+    'pre_upload_input_bytes': bytes.length,
+    'unsigned_media_denied': true,
+    'second_file_client_verified': true,
+    'not_verified': ['recovery_ui_on_native_device'],
+  };
 }
 
 Future<Map<String, dynamic>> _verifyRemoteDeletionPreservation(_Client source,

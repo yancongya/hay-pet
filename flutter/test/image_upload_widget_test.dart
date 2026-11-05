@@ -12,6 +12,7 @@ import 'package:haypet_mobile/l10n/app_localizations.dart';
 import 'package:haypet_mobile/models/pet.dart';
 import 'package:haypet_mobile/models/weight_record.dart';
 import 'package:haypet_mobile/providers/pet_providers.dart';
+import 'package:haypet_mobile/providers/media_access_provider.dart';
 import 'package:haypet_mobile/providers/photo_providers.dart';
 import 'package:haypet_mobile/providers/session_providers.dart';
 import 'package:haypet_mobile/repositories/api_photo_repository.dart';
@@ -24,6 +25,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
 import 'support/fake_video_platform.dart';
+import 'support/media_access_fixture.dart';
 
 // Flutter's BSD-licensed test/image_data.dart 50x50 blue PNG fixture.
 const _pixel =
@@ -38,7 +40,10 @@ Future<void> _pumpAttachments(
   WidgetTester tester,
   List<String> images,
 ) async {
+  final media = testMediaAccess();
+  addTearDown(media.dispose);
   await tester.pumpWidget(ProviderScope(
+    overrides: [mediaAccessProvider.overrideWithValue(media)],
     child: MaterialApp(
       locale: const Locale('zh'),
       supportedLocales: AppLocalizations.supportedLocales,
@@ -54,6 +59,10 @@ Future<void> _pumpAttachments(
     ),
   ));
   await tester.pumpAndSettle();
+  if (images.any((url) => url.startsWith('/uploads/') && !isVideoMedia(url))) {
+    await pumpUntilMedia(tester, () => find.byType(Image).evaluate().isNotEmpty,
+        reason: 'Private attachment thumbnail must finish loading');
+  }
 }
 
 Image _imageIn(WidgetTester tester, Finder parent) => tester.widget<Image>(
@@ -64,6 +73,16 @@ Future<void> _openPreview(WidgetTester tester) async {
   await tester.tap(find.byKey(_thumbnailKey));
   await tester.pumpAndSettle();
   expect(find.byKey(_previewKey), findsOneWidget);
+  if (find.byType(InteractiveViewer).evaluate().isNotEmpty) {
+    await pumpUntilMedia(
+        tester,
+        () => find
+            .descendant(
+                of: find.byKey(_previewKey), matching: find.byType(Image))
+            .evaluate()
+            .isNotEmpty,
+        reason: 'Image preview must finish loading');
+  }
 }
 
 Future<void> _closePreview(WidgetTester tester) async {
@@ -89,18 +108,23 @@ void main() {
     'blob:https://example.test/opaque-image-id',
     'https://example.test/photo.jpg?download=clip.mp4',
   ]) {
-    testWidgets('uses a network image for $url in thumbnail and preview',
-        (tester) async {
+    testWidgets('resolves $url in thumbnail and preview', (tester) async {
       await _pumpAttachments(tester, [url]);
       final thumbnail = _imageIn(tester, find.byKey(_thumbnailKey));
-      expect(thumbnail.image, isA<NetworkImage>());
-      expect((thumbnail.image as NetworkImage).url, resolveMediaUrl(url));
+      if (url.startsWith('/uploads/')) {
+        expect(thumbnail.image, isA<MemoryImage>());
+      } else {
+        expect((thumbnail.image as NetworkImage).url, url);
+      }
       expect(thumbnail.fit, BoxFit.cover);
 
       await _openPreview(tester);
       final preview = _imageIn(tester, find.byKey(_previewKey));
-      expect(preview.image, isA<NetworkImage>());
-      expect((preview.image as NetworkImage).url, resolveMediaUrl(url));
+      if (url.startsWith('/uploads/')) {
+        expect(preview.image, isA<MemoryImage>());
+      } else {
+        expect((preview.image as NetworkImage).url, url);
+      }
       expect(preview.fit, BoxFit.contain);
       expect(find.byType(InteractiveViewer), findsOneWidget);
       await _closePreview(tester);
@@ -572,7 +596,10 @@ Future<_UploadHarness> _pumpUploadHarness(
     await pets.createPet(const PetDraft(name: 'First'));
     await pets.createPet(const PetDraft(name: 'Second'));
   }
+  final media = testMediaAccess();
+  addTearDown(media.dispose);
   final container = ProviderContainer(overrides: [
+    mediaAccessProvider.overrideWithValue(media),
     petRepositoryProvider.overrideWithValue(pets),
     photoRepositoryProvider.overrideWithValue(ApiPhotoRepository(ApiClient(
       baseUrl: 'https://example.test/api/v1',

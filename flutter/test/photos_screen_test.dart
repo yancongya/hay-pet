@@ -6,6 +6,7 @@ import 'package:haypet_mobile/models/pet.dart';
 import 'package:haypet_mobile/models/photo.dart';
 import 'package:haypet_mobile/models/user_tag.dart';
 import 'package:haypet_mobile/providers/pet_providers.dart';
+import 'package:haypet_mobile/providers/media_access_provider.dart';
 import 'package:haypet_mobile/providers/photo_providers.dart';
 import 'package:haypet_mobile/providers/unified_records_provider.dart';
 import 'package:haypet_mobile/providers/user_tag_providers.dart';
@@ -14,12 +15,12 @@ import 'package:haypet_mobile/repositories/in_memory_photo_repository.dart';
 import 'package:haypet_mobile/repositories/in_memory_user_tag_repository.dart';
 import 'package:haypet_mobile/screens/photos/photos_screen.dart';
 import 'package:haypet_mobile/theme/theme.dart';
-import 'package:haypet_mobile/utils/media_resolver.dart';
 import 'package:haypet_mobile/widgets/common/media_video_player.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
 import 'support/fake_video_platform.dart';
+import 'support/media_access_fixture.dart';
 
 const _imageUrl =
     'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADIAAAAyCAYAAAAeP4ixAAAASElEQVR42u3PMQ0AMAgAsGFjL/4tYQU08JLWQSN/9TsgREREREREREREREREREREREREREREREREREREREREREREREREREQ2BgNuaUcSjuqqAAAAAElFTkSuQmCC';
@@ -50,12 +51,15 @@ Future<void> _pumpPhotosScreen(
   required InMemoryUserTagRepository tags,
   required Brightness brightness,
 }) async {
+  final media = testMediaAccess();
+  addTearDown(media.dispose);
   await tester.pumpWidget(ProviderScope(
     overrides: [
       petRepositoryProvider.overrideWithValue(pets),
       photoRepositoryProvider.overrideWithValue(photos),
       unifiedRecordsProvider.overrideWithValue(const []),
       userTagRepositoryProvider.overrideWithValue(tags),
+      mediaAccessProvider.overrideWithValue(media),
     ],
     child: MaterialApp(
       theme:
@@ -258,7 +262,8 @@ void main() {
       }
 
       expectVideoPreview();
-      expect(platform.sources.single.uri, resolveMediaUrl(video.url));
+      expect(platform.sources.single.uri,
+          '$mediaTestOrigin${video.url}?access=test-file-grant');
       final firstPlayerId = platform.streams.keys.single;
       expect(platform.playing, isEmpty);
       expect(find.byTooltip('收藏照片').hitTestable(), findsOneWidget);
@@ -322,8 +327,10 @@ void main() {
       await tester.pumpAndSettle();
       expectVideoPreview();
       expect(find.byTooltip('取消收藏').hitTestable(), findsOneWidget);
-      expect(platform.sources.map((source) => source.uri),
-          [resolveMediaUrl(video.url), resolveMediaUrl(video.url)]);
+      expect(platform.sources.map((source) => source.uri), [
+        '$mediaTestOrigin${video.url}?access=test-file-grant',
+        '$mediaTestOrigin${video.url}?access=test-file-grant'
+      ]);
       expect(platform.playing, isEmpty,
           reason: 'Reopening the clicked video must start paused.');
       expect(find.byTooltip('播放视频').hitTestable(), findsOneWidget);

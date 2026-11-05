@@ -1,34 +1,44 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haypet_mobile/l10n/app_localizations.dart';
 import 'package:haypet_mobile/providers/photo_providers.dart';
+import 'package:haypet_mobile/providers/media_access_provider.dart';
+import 'package:haypet_mobile/services/media_access_service.dart';
 import 'package:haypet_mobile/utils/record_projection.dart';
 import 'package:haypet_mobile/utils/media_resolver.dart';
 import 'package:haypet_mobile/widgets/common/media_video_player.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
 import 'support/fake_video_platform.dart';
+import 'support/media_access_fixture.dart';
 
 void main() {
   late FakeVideoPlatform platform;
+  late MediaAccessService media;
   setUp(() {
     final original = VideoPlayerPlatform.instance;
     platform = FakeVideoPlatform();
     VideoPlayerPlatform.instance = platform;
     addTearDown(() => VideoPlayerPlatform.instance = original);
+    media = testMediaAccess();
+    addTearDown(media.dispose);
   });
 
   Future<void> pump(WidgetTester tester,
       {String url = '/uploads/pet/video.mp4?download=1',
       bool active = true}) async {
-    await tester.pumpWidget(MaterialApp(
-      locale: const Locale('zh'),
-      supportedLocales: AppLocalizations.supportedLocales,
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      home: Scaffold(body: MediaVideoPlayer(url: url, active: active)),
-    ));
+    await tester.pumpWidget(ProviderScope(
+        overrides: [mediaAccessProvider.overrideWithValue(media)],
+        child: MaterialApp(
+          locale: const Locale('zh'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Scaffold(body: MediaVideoPlayer(url: url, active: active)),
+        )));
     await tester.pump();
     await tester.pump();
     await flushDisposals(tester);
@@ -70,7 +80,7 @@ void main() {
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await pump(tester);
       expect(platform.sources.single.uri,
-          resolveMediaUrl('/uploads/pet/video.mp4?download=1'));
+          '$mediaTestOrigin/uploads/pet/video.mp4?access=test-file-grant');
       expect(platform.playing, isEmpty);
       expect(find.text('0:00 / 0:12'), findsOneWidget);
       await tester.tap(find.byTooltip('播放视频'));
@@ -164,7 +174,7 @@ void main() {
   testWidgets('localizes failure and retry replaces the failed controller',
       (tester) async {
     platform.fail = true;
-    await pump(tester);
+    await pump(tester, url: 'https://public.test/video.mp4');
     expect(find.text('视频无法播放，请检查网络或文件格式后重试'), findsOneWidget);
     expect(find.textContaining('decoder-private-error'), findsNothing);
     platform.fail = false;
@@ -188,6 +198,52 @@ void main() {
     expect(platform.playing, isEmpty);
     expect(platform.disposed, {0, 1});
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('renewal preserves position and volume without a periodic reset',
+      (tester) async {
+    var grants = 0;
+    media.dispose();
+    media = testMediaAccess(onGrant: () => grants++);
+    addTearDown(media.dispose);
+    await pump(tester);
+    await tester.tap(find.byTooltip('播放视频'));
+    await tester.pump();
+    final slider =
+        tester.widget<Slider>(find.byKey(const ValueKey('video-seek')));
+    slider.onChangeEnd!(6000);
+    await tester.pump();
+    await tester.tap(find.byTooltip('静音'));
+    await tester.pump();
+    expect(platform.sources, hasLength(1));
+    platform.streams[0]!
+        .addError(PlatformException(code: 'expired', message: 'expired'));
+    await tester.pump();
+    await tester.pump();
+    await flushDisposals(tester);
+    expect(grants, 2);
+    expect(platform.sources, hasLength(2));
+    expect(platform.positions[1], const Duration(seconds: 6));
+    expect(platform.volumes[1], 0);
+    expect(platform.playing, {1});
+    await tester.pumpWidget(const SizedBox());
+    await flushDisposals(tester);
+  });
+
+  testWidgets('account replacement disposes the old source and remains paused',
+      (tester) async {
+    await pump(tester);
+    await tester.tap(find.byTooltip('播放视频'));
+    await tester.pump();
+    media.dispose();
+    media = testMediaAccess();
+    addTearDown(media.dispose);
+    await pump(tester);
+    expect(platform.disposed, contains(0));
+    expect(platform.playing, isEmpty);
+    expect(platform.sources, hasLength(2));
+    await tester.pumpWidget(const SizedBox());
+    await flushDisposals(tester);
   });
 }
 

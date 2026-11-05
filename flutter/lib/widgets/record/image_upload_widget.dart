@@ -542,12 +542,12 @@ class _PreviewOverlay extends StatelessWidget {
 }
 
 Widget _attachmentImage(String path, {required BoxFit fit}) {
-  final url = resolveMediaUrl(path) ?? path;
+  final url = path;
   final uri = Uri.tryParse(url);
   final isLocalFile = uri?.scheme == 'file' ||
       uri?.hasScheme == false ||
       RegExp(r'^[a-zA-Z]:[\\/]').hasMatch(url);
-  if (!kIsWeb && isLocalFile) {
+  if (!kIsWeb && isLocalFile && !path.startsWith('/uploads/')) {
     return Image.file(
       uri?.scheme == 'file' ? File.fromUri(uri!) : File(url),
       fit: fit,

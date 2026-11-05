@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../models/pet.dart';
 import '../../theme/theme.dart';
-import '../../utils/media_resolver.dart';
-import 'avatar_svg.dart';
+import 'media_image.dart';
 
 class PetAvatar extends StatelessWidget {
   const PetAvatar({
@@ -26,7 +24,6 @@ class PetAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final avatarUrl = (imageUrl ?? pet?.avatarUrl)?.trim();
-    final defaultAsset = resolveDefaultAsset(avatarUrl);
     final fallback = pet != null && (avatarUrl == null || avatarUrl.isEmpty)
         ? Text(
             pet!.name.isNotEmpty ? pet!.name[0] : '?',
@@ -45,29 +42,8 @@ class PetAvatar extends StatelessWidget {
     Widget onError(
             BuildContext context, Object error, StackTrace? stackTrace) =>
         Center(child: fallback);
-    if (defaultAsset != null) {
-      content = defaultAsset.toLowerCase().endsWith('.svg')
-          ? SvgPicture.asset(defaultAsset,
-              fit: BoxFit.cover, errorBuilder: onError)
-          : Image.asset(defaultAsset, fit: BoxFit.cover, errorBuilder: onError);
-    } else {
-      final url = resolveMediaUrl(avatarUrl);
-      if (url != null && url.startsWith('data:')) {
-        try {
-          final data = UriData.parse(url);
-          final bytes = data.contentAsBytes();
-          content = data.mimeType == 'image/svg+xml'
-              ? AvatarSvg(url: url, fallback: Center(child: fallback))
-              : Image.memory(bytes, fit: BoxFit.cover, errorBuilder: onError);
-        } on FormatException {
-          // Invalid persisted data must not break the surrounding profile.
-        }
-      } else if (url != null && shouldLoadAsNetworkImage(url)) {
-        final path = Uri.tryParse(url)?.path.toLowerCase() ?? '';
-        content = path.endsWith('.svg')
-            ? AvatarSvg(url: url, fallback: Center(child: fallback))
-            : Image.network(url, fit: BoxFit.cover, errorBuilder: onError);
-      }
+    if (avatarUrl != null && avatarUrl.isNotEmpty) {
+      content = MediaImage(avatarUrl, fit: BoxFit.cover, errorBuilder: onError);
     }
     return SizedBox(
       width: size,

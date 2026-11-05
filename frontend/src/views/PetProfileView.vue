@@ -26,7 +26,8 @@ import DatabaseStatsPanel from '@/components/common/DatabaseStatsPanel.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import { usePetConfig } from '@/composables/usePetConfig'
 import { formatCalendarDuration } from '@/utils/calendarDuration'
-import { mediaApi, resolveMediaUrl } from '@/api/media'
+import { mediaApi } from '@/api/media'
+import MediaDisplay from '@/components/common/MediaDisplay.vue'
 
 const petStore = usePetStore()
 const authStore = useAuthStore()
@@ -355,7 +356,6 @@ async function handleMediaRemove(target: PetMediaTarget) {
   }
 }
 
-const coverBackgroundUrl = computed(() => resolveMediaUrl(coverUrl.value || avatarUrl.value))
 
 onBeforeUnmount(() => {
   mediaDisposed = true
@@ -394,11 +394,11 @@ async function saveHealthField(field: 'neutered' | 'allergies' | 'medical_histor
     <div
       class="avatar-section"
       :style="{
-        '--cover-bg': `url(${coverBackgroundUrl})`,
         '--cover-blur': coverBlur + 'px',
         '--cover-offset': coverOffset + '%',
       }"
     >
+      <MediaDisplay :src="coverUrl || avatarUrl" class="cover-background" alt="" />
       <div class="cover-settings">
         <div class="cover-settings-top">
           <AvatarUpload
@@ -779,7 +779,6 @@ async function saveHealthField(field: 'neutered' | 'allergies' | 'medical_histor
 
 /* 头像区域 */
 .avatar-section {
-  --cover-bg: none;
   --cover-blur: 12px;
   --cover-offset: 0%;
   position: relative;
@@ -793,13 +792,13 @@ async function saveHealthField(field: 'neutered' | 'allergies' | 'medical_histor
   transition: all 0.3s ease;
 }
 
-.avatar-section::before {
-  content: '';
+.avatar-section > .cover-background {
   position: absolute;
   inset: 0;
-  background-image: var(--cover-bg);
-  background-size: cover;
-  background-position: center calc(50% + var(--cover-offset));
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center calc(50% + var(--cover-offset));
   filter: blur(var(--cover-blur)) brightness(1.05);
   transform: scale(1.15);
   z-index: 0;
@@ -814,7 +813,7 @@ async function saveHealthField(field: 'neutered' | 'allergies' | 'medical_histor
   z-index: 1;
 }
 
-.avatar-section > * {
+.avatar-section > :not(.cover-background) {
   position: relative;
   z-index: 2;
 }

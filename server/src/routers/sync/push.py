@@ -29,6 +29,7 @@ from src.services.record_sync import (
     RECORD_INPUTS, RecordSyncError, project_record_change, record_request_fingerprint,
 )
 from src.services.photo_sync import project_photo_change
+from src.services.catalog_sync import effective_catalog_timestamp, version_precondition_reason
 from src.services.pet_lifecycle import delete_pet_lifecycle
 from ...websocket_manager import ws_manager
 
@@ -268,6 +269,20 @@ async def sync_push(
             existing = history.order_by(SyncChange.updated_at.desc(), SyncChange.change_id.desc()).first()
         else:
             existing = history.order_by(SyncChange.updated_at.desc(), SyncChange.change_id.desc()).first()
+
+        if change.entity_type == "pet" and "expected_updated_at" in (change.data or {}):
+            pet = db.get(Pet, change.entity_id)
+            version = effective_catalog_timestamp(db, pet, "pet", user_id=user_id) if pet is not None else None
+            reason = version_precondition_reason(
+                change.data, action=change.action, current=version, entity_type="pet",
+            )
+            if reason is not None:
+                results.append({
+                    "entity_type": "pet", "entity_id": change.entity_id,
+                    "status": "rejected", "reason": reason,
+                })
+                continue
+            incoming_updated_at = max(incoming_updated_at, version + timedelta(microseconds=1))
 
         # LWW 冲突检查
         if existing:

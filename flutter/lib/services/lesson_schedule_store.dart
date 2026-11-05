@@ -1,6 +1,57 @@
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'account_storage_scope.dart';
+
+class LessonAccountBinding {
+  const LessonAccountBinding(
+      {required this.backendUrl,
+      required this.userId,
+      required this.petId,
+      required this.sessionFingerprint});
+
+  final String backendUrl;
+  final String userId;
+  final String petId;
+  final String sessionFingerprint;
+
+  static String fingerprint(String token) =>
+      sha256.convert(utf8.encode(token)).toString();
+
+  bool matches(
+          {required String backendUrl,
+          required String? userId,
+          required String? petId,
+          required String? token}) =>
+      normalizeAccountBackend(this.backendUrl) ==
+          normalizeAccountBackend(backendUrl) &&
+      this.userId == userId &&
+      this.petId == petId &&
+      token != null &&
+      sessionFingerprint == fingerprint(token);
+
+  Map<String, String> toJson() => {
+        'backend': backendUrl,
+        'user': userId,
+        'pet': petId,
+        'session': sessionFingerprint
+      };
+
+  static LessonAccountBinding? fromJson(dynamic value) {
+    if (value is! Map ||
+        !['backend', 'user', 'pet', 'session'].every((key) =>
+            value[key] is String && (value[key] as String).isNotEmpty)) {
+      return null;
+    }
+    return LessonAccountBinding(
+        backendUrl: value['backend'] as String,
+        userId: value['user'] as String,
+        petId: value['pet'] as String,
+        sessionFingerprint: value['session'] as String);
+  }
+}
 
 class LessonSchedule {
   const LessonSchedule({
@@ -10,6 +61,7 @@ class LessonSchedule {
     required this.audioUrl,
     required this.loopCount,
     required this.timerMinutes,
+    this.account,
   });
 
   final DateTime at;
@@ -18,6 +70,7 @@ class LessonSchedule {
   final String audioUrl;
   final int loopCount;
   final int timerMinutes;
+  final LessonAccountBinding? account;
 
   Duration remaining(DateTime now) {
     final value = at.difference(now);
@@ -33,6 +86,8 @@ class LessonPlaybackResult {
     required this.endedAt,
     required this.playedSeconds,
     required this.completedLoops,
+    this.account,
+    this.completed = true,
   });
 
   final String audioId;
@@ -41,6 +96,8 @@ class LessonPlaybackResult {
   final DateTime endedAt;
   final int playedSeconds;
   final int completedLoops;
+  final LessonAccountBinding? account;
+  final bool completed;
 }
 
 class LessonPlaybackResultStore {
@@ -58,6 +115,8 @@ class LessonPlaybackResultStore {
         'ended_at': result.endedAt.toIso8601String(),
         'played_seconds': result.playedSeconds,
         'completed_loops': result.completedLoops,
+        'account': result.account?.toJson(),
+        'completed': result.completed,
       }),
     );
   }
@@ -78,6 +137,8 @@ class LessonPlaybackResultStore {
         endedAt: endedAt,
         playedSeconds: (data['played_seconds'] as num?)?.toInt() ?? 0,
         completedLoops: (data['completed_loops'] as num?)?.toInt() ?? 0,
+        account: LessonAccountBinding.fromJson(data['account']),
+        completed: data['completed'] == true,
       );
     } catch (_) {
       return null;
@@ -95,11 +156,19 @@ class LessonScheduleStore {
   static const _prefix = 'online_lessons.schedule.';
 
   Future<void> save(LessonSchedule schedule) async {
+    if (Uri.tryParse(schedule.audioUrl)
+            ?.queryParameters
+            .containsKey('access') ==
+        true) {
+      throw const FormatException('Schedules must retain canonical media URLs');
+    }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('${_prefix}at', schedule.at.toIso8601String());
     await prefs.setString('${_prefix}audio_id', schedule.audioId);
     await prefs.setString('${_prefix}audio_name', schedule.audioName);
     await prefs.setString('${_prefix}audio_url', schedule.audioUrl);
+    await prefs.setString(
+        '${_prefix}account', jsonEncode(schedule.account?.toJson()));
     await prefs.setInt('${_prefix}loop_count', schedule.loopCount.clamp(1, 99));
     await prefs.setInt(
       '${_prefix}timer_minutes',
@@ -115,6 +184,13 @@ class LessonScheduleStore {
     final audioId = prefs.getString('${_prefix}audio_id');
     final audioName = prefs.getString('${_prefix}audio_name') ?? '网课音频';
     final audioUrl = prefs.getString('${_prefix}audio_url');
+    LessonAccountBinding? account;
+    try {
+      account = LessonAccountBinding.fromJson(
+          jsonDecode(prefs.getString('${_prefix}account') ?? 'null'));
+    } catch (_) {
+      return null;
+    }
     if (at == null || audioId == null || audioUrl == null) return null;
     if (requireFuture && !at.isAfter(now ?? DateTime.now())) return null;
     return LessonSchedule(
@@ -122,6 +198,7 @@ class LessonScheduleStore {
       audioId: audioId,
       audioName: audioName,
       audioUrl: audioUrl,
+      account: account,
       loopCount: (prefs.getInt('${_prefix}loop_count') ?? 1).clamp(1, 99),
       timerMinutes:
           (prefs.getInt('${_prefix}timer_minutes') ?? 10).clamp(1, 1440),
@@ -135,6 +212,7 @@ class LessonScheduleStore {
       'audio_id',
       'audio_name',
       'audio_url',
+      'account',
       'loop_count',
       'timer_minutes',
     ]) {

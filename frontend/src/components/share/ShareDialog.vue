@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { message } from 'ant-design-vue'
 import { ref } from 'vue'
 import { Check, Download, Link, Share2, X } from 'lucide-vue-next'
-import { copyToClipboard, downloadImage, exportToPng, shareContent } from '@/utils/share'
+import { copyToClipboard, exportAndDownloadPng, shareContent } from '@/utils/share'
 import SharePoster from './SharePoster.vue'
 
 interface Props {
@@ -39,18 +40,17 @@ const downloading = ref(false)
 const copied = ref(false)
 
 async function handleDownload() {
-  if (!posterRef.value?.posterRef) return
+  if (!posterRef.value?.posterRef || downloading.value) return
 
   downloading.value = true
   try {
-    const dataUrl = await exportToPng(posterRef.value.posterRef, {
+    await exportAndDownloadPng(posterRef.value.posterRef, {
       pixelRatio: 2,
       backgroundColor: '#f7f4ef',
       fileName: `haypet-${props.year}-${props.petName}.png`,
     })
-    downloadImage(dataUrl, `haypet-${props.year}-${props.petName}.png`)
-  } catch (error) {
-    console.error('Failed to download poster:', error)
+  } catch {
+    message.error('报告导出失败，请重试')
   } finally {
     downloading.value = false
   }

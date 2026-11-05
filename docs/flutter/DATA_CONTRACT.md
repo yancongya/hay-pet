@@ -453,6 +453,55 @@ recovery/discard interaction and native-device acceptance remain open in PLAN.
 - Recovery/discard UI and media-safe remapping remain required parts of the
   full workflow, not implied by committing the preservation primitive.
 
+### Remote Restoration And Private Media
+
+The following integration has automated, real-account/file-store and scoped
+browser acceptance in the [2026-11-05 report](../verification/2026-11-05-private-media-restoration.md).
+Recovery/discard UI has widget coverage, not native-device acceptance. This does
+not establish full offline binary support or complete page/theme verification.
+
+- Restoration copies pending creates/updates and their required dependencies
+  using new identities; it does not replay deletion intentions on another pet or
+  clone the whole historical cache. A pending profile edit can be restored as
+  a new pet, never silently overwrite an existing destination's profile.
+- Persist the chosen destination, allocated identities, exact prepared sync
+  requests, acknowledged steps and canonical upload results with the recovery
+  marker. Reopen/retry resumes that operation; do not allocate again after a
+  lost response. Clear the original snapshot only after all required records
+  and canonical attachments have been verified, or explicit confirmed discard.
+- Parent check-in tasks, lesson audio references and record-attachment identities
+  are dependencies, not arbitrary string replacements. Missing originals or
+  dependencies retain the snapshot with an actionable failure. Recovery must
+  not turn a stored local URL into proof of persisted bytes.
+- Schema v14 adds nullable `restoration_json` to the existing preservation row.
+  The immutable source snapshot remains separate. Job reload rebuilds the plan
+  from that source and checks destination/IDs, payload, upload ownership and
+  deterministic local IDs before execution. Local row, outbox and prepared
+  request checkpoint share the existing Drift transaction and cache gate.
+- Follow-up pet media and canonical record-photo updates carry an
+  `expected_updated_at` precondition. The exact request envelope advances the
+  verified server version by one microsecond, independent of client clock.
+  Record-photo restoration also requires
+  `require_unmodified_record_attachment: true`: the server must still prove
+  the initial record projection, not infer it from default name/tags. Exact
+  accepted retries are checked before preconditions. Missing server versions,
+  changed destination data or conflicting local queued edits retain the source.
+- Cancellation and total/IO deadlines apply while waiting for the shared push
+  gate as well as during downloads/pushes. Cancelling a waiter does not release
+  an earlier operation's lock. Late continuations cannot save a checkpoint or
+  clear the source. The UI permits return during bounded projection refresh.
+- Explicit target restart preserves previous attempts and warns that copied
+  target records/outbox entries are not removed. Discard removes only source
+  snapshot/job, retaining deletion suppression and previous target copies.
+- Private media replaces the original anonymous `/uploads` route. Authenticated
+  `POST /media/read-urls` accepts canonical upload paths and returns per-file
+  read URLs with expiry; clients store neither grants nor resolved read URLs in
+  business records/outbox. Public presets remain public. Every private read
+  checks active account/session, exact file and current ownership or explicit
+  same-account deletion proof. Native and Web media adapters are shared by
+  display, playback, download and export paths; grant renewal is not a new
+  lesson playback event.
+
 ### Durable Creation Recovery
 
 - Native weight/expense/event creation persists the record and its existing

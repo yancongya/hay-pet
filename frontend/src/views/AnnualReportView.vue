@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import MediaDisplay from '@/components/common/MediaDisplay.vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   Award,
@@ -40,7 +41,6 @@ const isLoading = ref(true)
 const reportData = ref<AnnualReportData | null>(null)
 const showShareDialog = ref(false)
 const showYearPicker = ref(false)
-const reportAvatarFailed = ref(false)
 const shareLink = computed(() => {
   const petId = reportData.value?.petId || ''
   return getAnnualReportLink(petId, year.value)
@@ -58,12 +58,10 @@ async function loadReport() {
       ? fetchMockAnnualReportData(year.value)
       : await fetchAnnualReportData(year.value)
     currentPage.value = 0
-    reportAvatarFailed.value = false
   } catch (error) {
     console.error('Failed to load annual report:', error)
     reportData.value = fetchMockAnnualReportData(year.value)
     currentPage.value = 0
-    reportAvatarFailed.value = false
   } finally {
     isLoading.value = false
   }
@@ -90,11 +88,6 @@ const activeAchievements = computed(() => {
 })
 
 const favoriteCategory = computed(() => reportData.value?.topCategories[0] ?? null)
-const reportAvatarSrc = computed(() => {
-  const src = reportData.value?.petAvatar
-  if (reportAvatarFailed.value || !src) return ''
-  return src
-})
 
 const peakMonth = computed(() => {
   const data = reportData.value
@@ -403,8 +396,7 @@ function annualTitle(data: AnnualReportData): string {
           <div v-if="current.key === 'cover'" class="cover-layout visual-panel">
             <div class="avatar-orbit">
               <div class="avatar-frame">
-                <img v-if="reportAvatarSrc" :src="reportAvatarSrc" :alt="reportData.petName" @error="reportAvatarFailed = true" />
-                <PawPrint v-else :size="52" />
+                <MediaDisplay :src="reportData.petAvatar" :alt="reportData.petName"><PawPrint :size="52" /></MediaDisplay>
               </div>
               <span class="orbit-note note-a">成长中</span>
               <span class="orbit-note note-b">{{ reportData.year }}</span>

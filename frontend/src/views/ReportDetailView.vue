@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { toPng } from 'html-to-image'
+import { exportAndDownloadPng } from '@/utils/share'
+import { message } from 'ant-design-vue'
 import { useRoute, useRouter } from 'vue-router'
 import '@/styles/report-poster.css'
 import {
@@ -41,6 +42,7 @@ const {
   getEventTypeLabel,
 } = usePetConfig()
 const posterRef = ref<HTMLElement | null>(null)
+const downloading = ref(false)
 
 onMounted(async () => {
   await Promise.all([petStore.refreshPets(), loadPetConfig()])
@@ -215,23 +217,26 @@ const eventBaselineNote = computed(() => {
 })
 
 async function downloadPoster() {
-  if (!posterRef.value) return
-  const dataUrl = await toPng(posterRef.value, {
-    pixelRatio: 2,
-    cacheBust: true,
-    backgroundColor: getComputedStyle(posterRef.value).backgroundColor,
-  })
-  const link = document.createElement('a')
-  link.download = `haypet-${reportType.value}-report.png`
-  link.href = dataUrl
-  link.click()
+  if (!posterRef.value || downloading.value) return
+  downloading.value = true
+  try {
+    await exportAndDownloadPng(posterRef.value, {
+      pixelRatio: 2,
+      backgroundColor: getComputedStyle(posterRef.value).backgroundColor,
+      fileName: `haypet-${reportType.value}-report.png`,
+    })
+  } catch {
+    message.error('报告导出失败，请重试')
+  } finally {
+    downloading.value = false
+  }
 }
 </script>
 
 <template>
   <main class="poster-page" :class="reportType">
     <div class="poster-actions">
-      <button class="action-btn" type="button" title="下载图片" @click="downloadPoster">
+      <button class="action-btn" type="button" title="下载图片" :disabled="downloading" @click="downloadPoster">
         <Download :size="17" />
       </button>
       <button class="action-btn" type="button" title="返回" @click="router.back()">
