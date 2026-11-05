@@ -752,6 +752,30 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
               applySummary.applied + applySummary.skipped != changes.length)) {
         throw StateError('部分同步变更未写入本地缓存，请重试');
       }
+      final activePetId = _ref.read(petStateProvider).activePet?.id;
+      final refreshPets = changes.whereType<Map<String, dynamic>>().any(
+            (change) =>
+                change['entity_type'] == 'pet' ||
+                (activePetId != null &&
+                    change['action'] == 'delete' &&
+                    const {'weight', 'expense', 'event', 'photo'}
+                        .contains(change['entity_type']) &&
+                    change['data'] is Map &&
+                    change['data']['pet_id'] == activePetId),
+          );
+      if (refreshPets) {
+        // Child tombstones can occupy a whole page before the parent marker.
+        // Resolve the active pet before requesting records for a deleted owner.
+        final pets = _ref.read(petStateProvider.notifier);
+        await pets.loadPets();
+        if (!_isCurrentPull(run)) return false;
+        final currentPets = _ref.read(petStateProvider);
+        if (!identical(_ref.read(petStateProvider.notifier), pets) ||
+            currentPets.loading ||
+            currentPets.error != null) {
+          throw StateError(currentPets.error ?? '宠物档案尚未刷新，请重试');
+        }
+      }
       if (changes.whereType<Map<String, dynamic>>().any(
             (change) => change['entity_type'] == 'settings',
           )) {
@@ -763,27 +787,27 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
           )) {
         _ref.invalidate(userTagsProvider);
       }
-      if (changes.whereType<Map<String, dynamic>>().any(_affectsPhotos)) {
+      if (changes.whereType<Map<String, dynamic>>().any(_affectsPhotos) ||
+          (refreshPets &&
+              _ref.read(petStateProvider).activePet?.id != activePetId)) {
         final sourcesCurrent = await _refreshPhotoRecordSources(run, changes);
         if (!_isCurrentPull(run)) return false;
         if (!sourcesCurrent) continue;
         final petId = _ref.read(petStateProvider).activePet?.id;
-        if (petId != null) {
-          final photos = _ref.read(photoStateProvider.notifier);
-          final refresh = photos.load(petId, forceRefresh: true);
-          if (_ref.exists(recordAttachmentPhotosProvider)) {
-            photos.mergeRecordAttachments(
-                _ref.read(recordAttachmentPhotosProvider));
-          }
-          await refresh;
-          if (!_isCurrentPull(run)) return false;
-          if (_ref.read(petStateProvider).activePet?.id != petId ||
-              !identical(_ref.read(photoStateProvider.notifier), photos)) {
-            continue;
-          }
-          if (_ref.read(photoStateProvider).error != null) {
-            throw StateError(_ref.read(photoStateProvider).error!);
-          }
+        final photos = _ref.read(photoStateProvider.notifier);
+        final refresh = photos.load(petId, forceRefresh: true);
+        if (_ref.exists(recordAttachmentPhotosProvider)) {
+          photos.mergeRecordAttachments(
+              _ref.read(recordAttachmentPhotosProvider));
+        }
+        await refresh;
+        if (!_isCurrentPull(run)) return false;
+        if (_ref.read(petStateProvider).activePet?.id != petId ||
+            !identical(_ref.read(photoStateProvider.notifier), photos)) {
+          continue;
+        }
+        if (_ref.read(photoStateProvider).error != null) {
+          throw StateError(_ref.read(photoStateProvider).error!);
         }
       }
       if (!_isCurrentPull(run)) return false;

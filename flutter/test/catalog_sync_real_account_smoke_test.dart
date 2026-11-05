@@ -9,6 +9,7 @@ import 'package:haypet_mobile/models/pet.dart';
 import 'package:haypet_mobile/models/sync_change.dart';
 import 'package:haypet_mobile/models/user_tag.dart';
 import 'package:haypet_mobile/repositories/api_pet_repository.dart';
+import 'package:haypet_mobile/repositories/api_photo_repository.dart';
 import 'package:haypet_mobile/repositories/api_user_tag_repository.dart';
 import 'package:haypet_mobile/repositories/drift_pet_repository.dart';
 import 'package:haypet_mobile/repositories/drift_user_tag_repository.dart';
@@ -18,6 +19,7 @@ import 'package:haypet_mobile/services/account_storage_scope.dart';
 import 'package:haypet_mobile/services/drift_sync_change_store.dart';
 import 'package:haypet_mobile/services/sync_engine.dart';
 import 'package:haypet_mobile/services/sync_pull_applier_io.dart';
+import 'package:haypet_mobile/utils/uuid.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -201,6 +203,10 @@ void main() {
         'accepted_responses_dropped': network.droppedPushes - droppedBefore,
       });
     }
+    for (final deletion in ['rest', 'sync']) {
+      results.add(await _verifyDeletedParentRecovery(
+          source, target, network, remoteApi, deletion));
+    }
     final control = await anonymous.post('/auth/register', body: {
       'username': '${username}_control',
       'email': '${username}_control@haypet.invalid',
@@ -232,6 +238,160 @@ void main() {
     }
   });
 }
+
+Future<Map<String, dynamic>> _verifyDeletedParentRecovery(
+    _Client source,
+    _Client target,
+    _ControlledTransport network,
+    ApiClient remoteApi,
+    String deletion) async {
+  final petId = await source.create('pet', 'Parent-delete-$deletion');
+  final upload = await ApiPhotoRepository(remoteApi).uploadMedia(petId,
+      filename: 'parent-deletion.jpg',
+      bytes: await File('assets/images/cat-avatar.jpg').readAsBytes());
+  final now = DateTime.now().toUtc();
+  final stamp = now.toIso8601String();
+  final payloads = <String, Map<String, dynamic>>{
+    'weight': {
+      'weight': 105.5,
+      'unit': 'g',
+      'date': stamp,
+      'images': [upload['url']],
+    },
+    'expense': {'amount': 42.5, 'category': 'food', 'date': stamp},
+    'event': {
+      'record_type': 'feeding',
+      'description': 'Parent deletion receipt verification',
+      'date': stamp,
+    },
+    'photo': {
+      'name': 'Parent deletion photo',
+      'url': upload['url'],
+      'type': 'image',
+      'source': 'manual',
+      'storage_key': upload['storage_key'],
+      'size_bytes': upload['size_bytes'],
+      'mime_type': upload['mime_type'],
+    },
+  };
+  final originals = <PendingSyncChange>[];
+  for (final entry in payloads.entries) {
+    final id = uuidV4();
+    final pending = PendingSyncChange(
+        localId: '${entry.key}:$id:create:${now.microsecondsSinceEpoch}',
+        entityType: entry.key,
+        entityId: id,
+        action: 'create',
+        updatedAt: now,
+        data: {
+          'id': id,
+          'pet_id': petId,
+          ...entry.value,
+          'created_at': stamp,
+          'updated_at': stamp,
+        });
+    originals.add(pending);
+    await source.queue.enqueue(pending);
+  }
+  final droppedBefore = network.droppedPushes;
+  network.dropNextPush = true;
+  await expectLater(source.push(), throwsA(isA<http.ClientException>()));
+  expect(network.droppedPushes, droppedBefore + 1);
+  expect(await source.queue.countPending(), 4);
+  await target.pull();
+  expect(await _childCounts(target.database, petId), [1, 1, 1, 2]);
+  final before = await remoteApi.get('/sync/pull?cursor=0&limit=1000');
+  final cursor = before['cursor'];
+  if (deletion == 'rest') {
+    await remoteApi.delete('/pets/$petId');
+  } else {
+    final deleted = await remoteApi.post('/sync/push', body: {
+      'changes': [
+        {
+          'entity_type': 'pet',
+          'entity_id': petId,
+          'action': 'delete',
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
+        }
+      ]
+    });
+    expect(deleted['results'].single['status'], 'accepted');
+  }
+  final after = await remoteApi.get('/sync/pull?cursor=$cursor&limit=1000');
+  final tombstones = (after['changes'] as List).cast<Map<String, dynamic>>();
+  expect(tombstones, hasLength(6));
+  expect(tombstones.map((row) => row['action']), everyElement('delete'));
+  expect(tombstones.last['entity_type'], 'pet');
+  expect(tombstones.last['entity_id'], petId);
+  expect(tombstones.take(5).map((row) => row['data']['pet_id']),
+      everyElement(petId));
+  for (final route in ['weights', 'expenses', 'events', 'photos']) {
+    await expectLater(
+        remoteApi.get('/pets/$petId/$route'),
+        throwsA(isA<ApiException>()
+            .having((error) => error.statusCode, 'status', 404)));
+  }
+  await source.reopen();
+  expect((await source.queue.listPending()).map((row) => row.toPushJson()),
+      originals.map((row) => row.toPushJson()));
+  final recovered = await source.push();
+  expect(
+      (recovered.accepted, recovered.rejected, recovered.skipped), (0, 0, 4));
+  expect(await source.queue.listPending(), isEmpty);
+  expect(await remoteApi.get('/sync/pull?cursor=$cursor&limit=1000'), after);
+  // Fresh requests cannot reuse a receipt belonging to a deleted parent.
+  final fresh = await remoteApi.post('/sync/push', body: {
+    'changes': originals
+        .map((row) => {
+              ...row.toPushJson(),
+              'updated_at': DateTime.now().toUtc().toIso8601String(),
+            })
+        .toList(),
+  });
+  expect((fresh['results'] as List).map((row) => row['status']),
+      everyElement('rejected'));
+  expect(await remoteApi.get('/sync/pull?cursor=$cursor&limit=1000'), after);
+  await source.pull();
+  await target.pull();
+  await source.reopen();
+  await target.reopen();
+  for (final client in [source, target]) {
+    expect(await client.name('pet', petId), isNull);
+    expect(await _childCounts(client.database, petId), [0, 0, 0, 0]);
+  }
+  return {
+    'scenario': 'parent_delete_child_receipt_recovery',
+    'delete_entrypoint': deletion,
+    'pet_id': petId,
+    'child_ids': originals.map((row) => row.entityId).toList(),
+    'child_tombstones': tombstones.length - 1,
+    'parent_tombstone_last': true,
+    'accepted_response_lost_and_file_reopened': true,
+    'exact_child_retries_acknowledged_without_new_changes': true,
+    'fresh_child_requests_rejected': true,
+    'second_file_client_tombstones_replayed_and_reopened': true,
+    'not_verified': ['unsent_child_conflict_resolution', 'native_delete_ui'],
+  };
+}
+
+Future<List<int>> _childCounts(AppDatabase database, String petId) async => [
+      (await (database.select(database.weightRows)
+                ..where((row) => row.petId.equals(petId)))
+              .get())
+          .length,
+      (await (database.select(database.expenseRows)
+                ..where((row) => row.petId.equals(petId)))
+              .get())
+          .length,
+      (await (database.select(database.eventRows)
+                ..where((row) => row.petId.equals(petId)))
+              .get())
+          .length,
+      (await (database.select(database.photoRows)
+                ..where((row) => row.petId.equals(petId)))
+              .get())
+          .length,
+    ];
 
 class _ControlledTransport extends http.BaseClient {
   _ControlledTransport(this.inner);

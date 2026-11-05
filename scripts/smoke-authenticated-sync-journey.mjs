@@ -741,6 +741,106 @@ async function assertFlutterPetRefresh(page, token, petName) {
   if (persistedToken !== token) throw new Error('Flutter login did not survive reload');
 }
 
+async function assertPetDeletionJourney(vueClient, flutterPage, flutterToken, accountId, survivor, outputDir) {
+  const page = vueClient.page;
+  const token = await page.evaluate(() => localStorage.getItem('access_token'));
+  for (const [client, session] of [[page, token], [flutterPage, flutterToken]]) {
+    if (assertOk(await api(client, '/auth/me', { token: session }), 'pet deletion identity').id !== accountId) {
+      throw new Error('Pet deletion clients authenticated different accounts');
+    }
+  }
+  const pet = assertOk(await api(page, '/pets', {
+    method: 'POST', token, body: { name: '删除验收宠物', type: 'parrot' },
+  }), 'seed disposable deletion pet');
+  const uploadResponse = await page.request.post(`${apiBase}/pets/${pet.id}/media/upload`, {
+    headers: { authorization: `Bearer ${token}` }, multipart: { file: samplePng },
+  });
+  if (!uploadResponse.ok()) throw new Error('Pet deletion media fixture upload failed');
+  const media = await uploadResponse.json();
+  const date = new Date().toISOString();
+  const routes = {
+    weights: { weight: 88.2, unit: 'g', date, images: [media.url] },
+    expenses: { amount: 19.8, category: 'food', date },
+    events: { record_type: 'feeding', description: '删除关联记录验收', date },
+    photos: { name: '删除关联照片', url: media.url, type: 'image', source: 'manual',
+      storage_key: media.storage_key, size_bytes: media.size_bytes, mime_type: media.mime_type },
+  };
+  const childIds = [];
+  for (const [route, body] of Object.entries(routes)) {
+    const row = assertOk(await api(page, `/pets/${pet.id}/${route}`, { method: 'POST', token, body }),
+      `seed deletion ${route}`);
+    childIds.push(row.id);
+  }
+  const beforeSurvivor = assertOk(await api(page, `/pets/${survivor.id}`, { token }), 'deletion survivor baseline');
+  const before = assertOk(await api(page, '/sync/pull?cursor=0&limit=1000', { token }), 'deletion baseline');
+  if (before.has_more) throw new Error('Deletion baseline exceeded its explicit page bound');
+  await assertFlutterPetRefresh(flutterPage, flutterToken, survivor.name);
+  await flutterPage.getByRole('button', { name: '设置', exact: true }).last().click();
+  await flutterPage.locator('flt-semantics[role="button"]', { hasText: /^宠物档案\n/ }).first().click();
+  const petChoice = flutterPage.getByRole('checkbox', { name: new RegExp(`${pet.name}$`) });
+  await petChoice.click();
+  await flutterPage.getByRole('group', { name: new RegExp(`${pet.name}\\s`) })
+    .waitFor({ state: 'visible', timeout: 15000 });
+  const flutterMarker = await flutterPage.evaluate(() => {
+    window.__petDeletionDocumentMarker = `${Date.now()}-${Math.random()}`;
+    return window.__petDeletionDocumentMarker;
+  });
+  await page.goto(`${vueUrl}/settings`, { waitUntil: 'networkidle' });
+  const row = page.locator('.pet-item').filter({ hasText: pet.name });
+  await row.waitFor({ state: 'visible' });
+  await row.locator('.pet-actions button').click();
+  const confirmation = page.getByRole('dialog');
+  await confirmation.getByText(new RegExp(pet.name)).waitFor();
+  await page.screenshot({ path: join(outputDir, 'pet-delete-confirmation.png') });
+  await confirmation.getByRole('button', { name: /^取\s*消$/ }).click();
+  await confirmation.waitFor({ state: 'hidden' });
+  assertOk(await api(page, `/pets/${pet.id}`, { token }), 'cancel preserved pet');
+  const cancelled = assertOk(await api(page, `/sync/pull?cursor=${before.cursor}&limit=1000`, { token }),
+    'cancel preserved stream');
+  if (cancelled.changes.length) throw new Error('Cancelling pet deletion changed the stream');
+  await row.locator('.pet-actions button').click();
+  const deleted = await waitForActionResponse(page, response =>
+    response.request().method() === 'DELETE' && response.url().endsWith(`/pets/${pet.id}`),
+  () => confirmation.getByRole('button', { name: /^删\s*除$/ }).click());
+  if (!deleted.ok()) throw new Error('Web pet deletion form failed');
+  await row.waitFor({ state: 'hidden' });
+  await petChoice.waitFor({ state: 'hidden', timeout: 15000 });
+  await flutterPage.getByRole('group', { name: new RegExp(`${survivor.name}\\s`) })
+    .waitFor({ state: 'visible' });
+  if (await flutterPage.evaluate(() => window.__petDeletionDocumentMarker) !== flutterMarker) {
+    throw new Error('Pet deletion realtime acceptance unexpectedly reloaded Flutter');
+  }
+  await page.screenshot({ path: join(outputDir, 'pet-delete-web-result.png') });
+  await flutterPage.screenshot({ path: join(outputDir, 'pet-delete-flutter-realtime.png') });
+  const changes = assertOk(await api(page, `/sync/pull?cursor=${before.cursor}&limit=1000`, { token }),
+    'pet deletion tombstones').changes;
+  if (changes.length !== 6 || changes.some(change => change.action !== 'delete')
+      || changes.at(-1).entity_id !== pet.id || changes.at(-1).entity_type !== 'pet'
+      || changes.slice(0, -1).some(change => change.data?.pet_id !== pet.id)
+      || childIds.some(id => !changes.some(change => change.entity_id === id))) {
+    throw new Error('Pet deletion did not emit exactly its child-first tombstones');
+  }
+  for (const client of [[page, token], [flutterPage, flutterToken]]) {
+    for (const route of Object.keys(routes)) {
+      if ((await api(client[0], `/pets/${pet.id}/${route}`, { token: client[1] })).status !== 404) {
+        throw new Error(`Deleted pet still exposes ${route}`);
+      }
+    }
+    const afterSurvivor = assertOk(await api(client[0], `/pets/${survivor.id}`, { token: client[1] }),
+      'unrelated survivor readback');
+    if (JSON.stringify(afterSurvivor) !== JSON.stringify(beforeSurvivor)) {
+      throw new Error('Deleting the disposable pet changed another pet');
+    }
+  }
+  await page.reload({ waitUntil: 'networkidle' });
+  await row.waitFor({ state: 'hidden' });
+  await assertFlutterPetRefresh(flutterPage, flutterToken, survivor.name);
+  return { userId: accountId, deletedPetId: pet.id, childIds, tombstones: changes.length,
+    webConfirmationCancelledThenConfirmed: true, flutterActivePetRemovedWithoutReload: true,
+    survivorUnchanged: true, reloadReadbackVerified: true,
+    scope: 'Web delete UI to Flutter Web realtime and authenticated API, not native offline deletion' };
+}
+
 async function openVueClient(browser, username, email, password) {
   if (!vueUrl) return null;
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
@@ -1742,6 +1842,13 @@ try {
     recordedAt: new Date().toISOString(), backendOrigin: new URL(apiBase).origin,
     accountClass: 'ephemeral-real', ...profileMediaJourney,
   }, null, 2));
+  const petDeletionJourney = await assertPetDeletionJourney(
+    vueClient, clientB.page, tokenB, register.user.id, pet, auditDir,
+  );
+  await writeFile(join(auditDir, 'pet-deletion-journey.json'), JSON.stringify({
+    recordedAt: new Date().toISOString(), backendOrigin: new URL(apiBase).origin,
+    accountClass: 'ephemeral-real', ...petDeletionJourney,
+  }, null, 2));
   const flutterTabAudit = await (await import('./audit-web-pages.mjs')).auditFlutterTabs(
     clientB.page, auditDir, enableFlutterSemantics, '46.1 g',
   );
@@ -1767,6 +1874,7 @@ try {
         flutterLoginUiVerified: true,
         formJourney,
         profileMediaJourney,
+        petDeletionJourney,
         memberPasswordJourney,
         username,
         firstCursor: pullB.cursor,

@@ -61,6 +61,11 @@ exact retry after remote edit/delete, offline create/edit coalescing and a
 second authenticated file client's pull. Offline create/delete emits a tombstone
 that an empty second client must consume. It also verifies control-account
 isolation. This does not prove native forms, every profile field or device UI.
+It also exercises REST/sync parent deletion with four pending accepted child
+requests and a record attachment: reopen the source queue, acknowledge exact
+retries without new logs, reject fresh writes, then replay child-before-parent
+tombstones into two file clients and reopen them. This is not unsent-child
+conflict resolution or local native deletion UI acceptance.
 
 The browser journey then uses actual Flutter Web album/audio file pickers,
 checks Vue image decoding and audio catalog updates without reloading, plays
@@ -72,6 +77,9 @@ viewport checks, not full-page visual or Android/iOS media acceptance.
 The profile journey also changes/restores the pet name through an independent
 login's API request and observes the Web heading update without document reload.
 That catalog case proves realtime consumption, not a pet-name form edit.
+`pet-deletion-journey.json` adds Web's actual cancel/confirm deletion dialog,
+Flutter Web's active-pet realtime removal, unaffected sibling readback and
+post-reload checks, using an API-seeded disposable pet and uploaded media.
 
 The canonical runner includes v2-v9 timestamp migration/crash tests,
 account-scoped database/queue/settings tests,

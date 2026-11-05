@@ -285,6 +285,40 @@ in `docs/PLAN.md` and the dated verification report.
   Android/iOS device acceptance and from all profile fields. Parent/child
   pending-deletion workflows and offline media bytes require separate evidence.
 
+### Server Pet Deletion
+
+- REST and sync pet deletion use one lifecycle service within their existing
+  transaction. Weight, expense, event (including check-in children), and photo
+  catalog rows (including inactive record projections and course media) are
+  removed before the pet. Uploaded binary files are retained for the existing
+  orphan-media maintenance workflow, not unlinked by a pet mutation.
+- Emit exactly one account-owned tombstone per removed child, with `pet_id`;
+  each child version advances beyond its row and highest log clock. Append the
+  parent tombstone last. Row removal and all tombstones commit or roll back
+  together; broadcast only after that commit.
+- A previously accepted exact child request can be acknowledged after parent
+  deletion only when its receipt and ownership evidence remain valid. A missing
+  parent requires an explicit same-account parent tombstone and no foreign
+  row/history. Never infer ownership or restore business rows from old receipts.
+  Fresh requests, mismatched identities, foreign history and legacy missing
+  parents without deletion proof remain rejected.
+- New native weight/expense/event tombstones retain only `pet_id`, never old
+  editable fields. New server record-delete snapshots retain their verified
+  parent ID too. Historical deletion logs with no recoverable parent evidence
+  cannot be repaired by supplying a guessed parent in a later retry. This
+  provenance gate also applies to photo tombstones; an unknown offline delete
+  must identify an owned parent, and existing rows cannot bypass foreign
+  parent-history checks merely because their legacy child history is empty.
+- Flutter refreshes its existing pet notifier before child-source refresh and
+  cursor advancement after pet changes or active-pet child tombstones. This
+  includes cascade pages that precede the parent marker; failed refresh keeps
+  the cursor, deleted selection falls back to a survivor, and no pets clears
+  previously loaded media. Account changes still cancel old pull publication.
+- This server contract does not complete native local tree deletion, unsent
+  child conflict recovery/discard UI or parent-before-child queue ordering.
+  Those remain separate P1 work and must not be inferred from a successful
+  server deletion or file-backed tombstone replay.
+
 ### Durable Creation Recovery
 
 - Native weight/expense/event creation persists the record and its existing

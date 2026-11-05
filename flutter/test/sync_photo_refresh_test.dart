@@ -49,6 +49,140 @@ import 'support/fake_websocket_channel.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('pet pull refreshes the existing catalog notifier before cursor commit',
+      () async {
+    final harness = await _Harness.create();
+    addTearDown(harness.dispose);
+    final notifier = harness.container.read(petStateProvider.notifier);
+    await harness.pets
+        .updatePet(harness.pet.id, const PetDraft(name: 'Remote rename'));
+    harness.onPull = (_) async => _page([
+          {
+            'entity_type': 'pet',
+            'entity_id': harness.pet.id,
+            'action': 'update'
+          }
+        ], 1);
+    expect(await harness.sync.pullChanges(), isTrue);
+    expect(harness.container.read(petStateProvider.notifier), same(notifier));
+    expect(harness.container.read(petStateProvider).activePet?.name,
+        'Remote rename');
+    expect(harness.state.lastSyncCursor, 1);
+  });
+
+  for (final splitPage in [false, true]) {
+    test(
+        'parent deletion refreshes selection before child reads, split=$splitPage',
+        () async {
+      final harness = await _Harness.create();
+      addTearDown(harness.dispose);
+      final survivor =
+          await harness.pets.createPet(const PetDraft(name: 'Survivor'));
+      final notifier = harness.container.read(petStateProvider.notifier);
+      await notifier.loadPets();
+      notifier.setActivePet(harness.pet.id);
+      await harness.pets.deletePet(harness.pet.id);
+      harness.photos = [harness.photo(petId: survivor.id)];
+      final child = {
+        'entity_type': 'photo',
+        'entity_id': 'removed-photo',
+        'action': 'delete',
+        'data': {'pet_id': harness.pet.id},
+      };
+      final parent = {
+        'entity_type': 'pet',
+        'entity_id': harness.pet.id,
+        'action': 'delete',
+      };
+      harness.onPull = (request) async {
+        if (splitPage && request.url.queryParameters['cursor'] == '0') {
+          return _page([child], 1, hasMore: true);
+        }
+        return _page([if (!splitPage) child, parent], 2);
+      };
+      expect(await harness.sync.pullChanges(), isTrue);
+      expect(harness.container.read(petStateProvider.notifier), same(notifier));
+      expect(
+          harness.container.read(petStateProvider).activePet?.id, survivor.id);
+      expect(harness.photoReads, [survivor.id]);
+      expect(harness.state.lastSyncCursor, 2);
+      expect(harness.state.error, isNull);
+    });
+  }
+
+  test('failed pet refresh keeps the cursor and retries the catalog', () async {
+    final harness = await _Harness.create();
+    addTearDown(harness.dispose);
+    harness.pets.failReads = true;
+    harness.onPull = (_) async => _page([
+          {
+            'entity_type': 'pet',
+            'entity_id': harness.pet.id,
+            'action': 'update'
+          }
+        ], 1);
+    expect(await harness.sync.pullChanges(), isFalse);
+    expect(harness.state.lastSyncCursor, isNull);
+    expect(harness.state.error, isNotNull);
+    expect(
+        harness.container.read(petStateProvider).activePet?.id, harness.pet.id);
+    harness.pets.failReads = false;
+    expect(await harness.sync.pullChanges(), isTrue);
+    expect(harness.cursors, ['0', '0']);
+    expect(harness.state.lastSyncCursor, 1);
+  });
+
+  test('deleting the final pet clears loaded media without a stale owner read',
+      () async {
+    final harness = await _Harness.create();
+    addTearDown(harness.dispose);
+    await harness.container
+        .read(photoStateProvider.notifier)
+        .load(harness.pet.id);
+    expect(harness.container.read(photoStateProvider).photos, isNotEmpty);
+    harness.photoReads.clear();
+    await harness.pets.deletePet(harness.pet.id);
+    harness.onPull = (_) async => _page([
+          {
+            'entity_type': 'pet',
+            'entity_id': harness.pet.id,
+            'action': 'delete'
+          }
+        ], 1);
+    expect(await harness.sync.pullChanges(), isTrue);
+    expect(harness.container.read(petStateProvider).activePet, isNull);
+    expect(harness.container.read(photoStateProvider).petId, isNull);
+    expect(harness.container.read(photoStateProvider).photos, isEmpty);
+    expect(harness.photoReads, isEmpty);
+    expect(harness.state.lastSyncCursor, 1);
+  });
+
+  test(
+      'session replacement during catalog refresh cannot commit the old cursor',
+      () async {
+    final harness = await _Harness.create();
+    addTearDown(harness.dispose);
+    harness.pets.gate = Completer<void>();
+    harness.pets.started = Completer<void>();
+    harness.onPull = (_) async => _page([
+          {
+            'entity_type': 'pet',
+            'entity_id': harness.pet.id,
+            'action': 'update'
+          }
+        ], 99);
+    final pending = harness.sync.pullChanges();
+    await harness.pets.started!.future;
+    await harness.container
+        .read(sessionProvider.notifier)
+        .setToken('account-b', verifiedUserId: 'test-user');
+    harness.pets.gate!.complete();
+    expect(await pending, isFalse);
+    expect(harness.state.lastSyncCursor, isNull);
+    expect(harness.state.error, isNull);
+    expect(harness.photoReads, isEmpty);
+  });
+
   for (final type in ['pet', 'user_tag', 'photo']) {
     test('pending $type defers the page cursor until the queue resolves',
         () async {
@@ -938,8 +1072,21 @@ class _Weights extends InMemoryWeightRepository {
   }
 }
 
+class _Pets extends InMemoryPetRepository {
+  bool failReads = false;
+  Completer<void>? gate, started;
+
+  @override
+  Future<List<Pet>> listPets() async {
+    if (started?.isCompleted == false) started!.complete();
+    await gate?.future;
+    if (failReads) throw StateError('catalog unavailable');
+    return super.listPets();
+  }
+}
+
 class _Harness {
-  final pets = InMemoryPetRepository();
+  final pets = _Pets();
   final weights = _Weights();
   final nextWeights = _Weights();
   late final Pet pet;

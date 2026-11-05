@@ -37,7 +37,7 @@ PendingSyncChange weightSyncChange({
     entityId: record.id,
     action: action,
     data: action == 'delete'
-        ? null
+        ? {'pet_id': record.petId}
         : {
             'id': record.id,
             'pet_id': record.petId,
@@ -64,7 +64,7 @@ PendingSyncChange expenseSyncChange({
     entityId: record.id,
     action: action,
     data: action == 'delete'
-        ? null
+        ? {'pet_id': record.petId}
         : {
             'id': record.id,
             'pet_id': record.petId,
@@ -91,7 +91,7 @@ PendingSyncChange eventSyncChange({
     entityId: record.id,
     action: action,
     data: action == 'delete'
-        ? null
+        ? {'pet_id': record.petId}
         : {
             'id': record.id,
             'pet_id': record.petId,
@@ -134,12 +134,14 @@ PendingSyncChange userTagSyncChange(
 PendingSyncChange tombstoneSyncChange({
   required String entityType,
   required String entityId,
+  String? petId,
   String? deviceId,
 }) {
   return _change(
     entityType: entityType,
     entityId: entityId,
     action: 'delete',
+    data: petId == null ? null : {'pet_id': petId},
     updatedAt: DateTime.now(),
     deviceId: deviceId,
   );

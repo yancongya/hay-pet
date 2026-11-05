@@ -19,6 +19,7 @@ from ..schemas.expense import ExpenseCreate, ExpenseResponse
 from ..schemas.weight import WeightCreate, WeightResponse
 from ..utils.time import utc_now
 from ..websocket_manager import ws_manager
+from .pet_lifecycle import verified_parent_deletion
 from .sync_changes import append_sync_change
 
 
@@ -66,39 +67,68 @@ def project_record_change(
     if payload.get("user_id") not in (None, user_id):
         raise RecordSyncError("account_mismatch")
     record = db.get(model, entity_id)
+    history = db.query(SyncChange).filter(
+        SyncChange.entity_type == entity_type, SyncChange.entity_id == entity_id,
+    )
+    receipt = history.filter(
+        SyncChange.user_id == user_id,
+        SyncChange.request_fingerprint == request_fingerprint,
+    ).first()
+
+    def owned_parent(pet_id):
+        parent = db.get(Pet, pet_id) if isinstance(pet_id, str) and pet_id else None
+        if parent is None:
+            if (record is None and receipt is not None and isinstance(pet_id, str) and pet_id
+                    and verified_parent_deletion(db, pet_id, user_id)):
+                return None
+            raise RecordSyncError("pet_not_found")
+        if parent.user_id != user_id or db.query(SyncChange.id).filter(
+            SyncChange.entity_type == "pet", SyncChange.entity_id == pet_id,
+            SyncChange.user_id != user_id,
+        ).first() is not None:
+            raise RecordSyncError("pet_not_found")
+        return parent
+
     pet = None
+    known_pet_id = record.pet_id if record is not None else payload.get("pet_id")
     if record is not None:
         pet = db.get(Pet, record.pet_id)
         if pet is None or pet.user_id != user_id:
             raise RecordSyncError("record_not_found")
+        owned_parent(record.pet_id)
         if "pet_id" in payload and payload["pet_id"] != record.pet_id:
             raise RecordSyncError("pet_id_mismatch")
     elif "pet_id" in payload:
-        pet = db.get(Pet, payload.get("pet_id")) if payload.get("pet_id") else None
-        if pet is None or pet.user_id != user_id:
-            raise RecordSyncError("pet_not_found")
+        pet = owned_parent(payload["pet_id"])
 
-    history = db.query(SyncChange).filter(
-        SyncChange.entity_type == entity_type, SyncChange.entity_id == entity_id,
-    )
     # Record IDs are global even after physical deletion. Foreign history is
     # only an ownership guard, never a source of another user's receipts.
-    if record is None and history.filter(SyncChange.user_id != user_id).first() is not None:
+    if history.filter(SyncChange.user_id != user_id).first() is not None:
         raise RecordSyncError("record_not_found")
     history = history.filter(SyncChange.user_id == user_id)
-    receipt = history.filter(SyncChange.request_fingerprint == request_fingerprint).first()
+    logs = history.all()
+    has_parent_history = False
+    for log in logs:
+        if log.data is None:
+            continue
+        try:
+            snapshot = json.loads(log.data)
+        except (TypeError, ValueError) as error:
+            raise RecordSyncError("record_not_found") from error
+        if not isinstance(snapshot, dict) or snapshot.get("user_id") not in (None, user_id):
+            raise RecordSyncError("record_not_found")
+        historical_pet_id = snapshot.get("pet_id")
+        if historical_pet_id:
+            owned_parent(historical_pet_id)
+            if known_pet_id is not None and historical_pet_id != known_pet_id:
+                raise RecordSyncError("pet_id_mismatch")
+            known_pet_id = historical_pet_id
+            has_parent_history = True
+    # A supplied parent cannot repair unproven legacy history, even on an exact
+    # retry. New offline create/delete items need an explicitly owned parent.
+    if record is None and (known_pet_id is None or (logs and not has_parent_history)):
+        raise RecordSyncError("pet_not_found")
     if receipt is not None:
-        if record is None:
-            # A partial update/delete carries no pet ID. Its immutable snapshot
-            # (or the last pre-delete snapshot) still lets us recheck ownership.
-            snapshot = receipt if receipt.data else history.filter(
-                SyncChange.data.is_not(None),
-            ).order_by(SyncChange.change_id.desc()).first()
-            pet_id = json.loads(snapshot.data).get("pet_id") if snapshot is not None else None
-            if pet_id:
-                receipt_pet = db.get(Pet, pet_id)
-                if receipt_pet is None or receipt_pet.user_id != user_id:
-                    raise RecordSyncError("pet_not_found")
         raise RecordSyncError("idempotent", status="skipped")
 
     existing = history.order_by(SyncChange.updated_at.desc(), SyncChange.change_id.desc()).first()
@@ -160,7 +190,7 @@ def project_record_change(
         record.updated_at = updated_at
 
     db.flush()
-    snapshot = None if action == "delete" else {
+    snapshot = {"pet_id": known_pet_id} if action == "delete" else {
         **serialize_record(record).model_dump(mode="json"),
         "updated_at": updated_at.isoformat(),
     }
@@ -222,7 +252,7 @@ async def commit_record_change(db: Session, record, user_id: str, action: str):
             record.created_at = timestamps[0]
         db.flush()
         response = None if action == "delete" else serialize_record(record)
-        payload = None if response is None else {
+        payload = {"pet_id": record.pet_id} if response is None else {
             **response.model_dump(mode="json"),
             "updated_at": record.updated_at.isoformat(),
         }

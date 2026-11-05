@@ -381,8 +381,8 @@ class RecordSyncCoordinator<R, D> {
         }
         Future<void> savePending() => _cache(() async {
               await localDelete(petId, id);
-              await _enqueue(
-                  tombstoneSyncChange(entityType: entityType, entityId: id));
+              await _enqueue(tombstoneSyncChange(
+                  entityType: entityType, entityId: id, petId: petId));
             });
         if (await _cache(() async => (await _pending()).containsKey(id))) {
           return savePending();

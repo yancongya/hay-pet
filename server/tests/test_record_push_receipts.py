@@ -50,6 +50,7 @@ def _assert_receipts(api, model, changes, *, deleted=False):
         }
         assert len(receipts) == len(changes)
         assert all(row.entity_type == changes[0]["entity_type"] for row in receipts)
+        assert all(json.loads(row.data) == {"pet_id": api[3]} for row in receipts if row.action == "delete")
         assert len({row.change_id for row in rows}) == len(rows)
         entity_ids = {change["entity_id"] for change in changes}
         for entity_id in entity_ids:

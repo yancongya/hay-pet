@@ -209,7 +209,7 @@ def test_full_outbox_lifecycle_projects_records_photos_and_canonical_stream(
     tombstones = _pull(api, cursor)["changes"]
     assert len(tombstones) == 3
     assert all(row["action"] == "delete" for row in tombstones)
-    assert next(row for row in tombstones if row["entity_type"] == entity_type)["data"] is None
+    assert next(row for row in tombstones if row["entity_type"] == entity_type)["data"] == {"pet_id": api[3]}
     before = _snapshot()
     # This exact request was accepted before the delete; acknowledge its
     # immutable receipt without restoring the record or its attachments.

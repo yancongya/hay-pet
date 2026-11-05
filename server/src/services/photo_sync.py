@@ -17,6 +17,7 @@ from ..models.sync import SyncChange
 from ..schemas.photo import PhotoCreate, PhotoUpdate
 from ..utils.time import utc_now
 from .photo_index import RECORD_MODELS, attachment_urls, media_type, serialize_photo
+from .pet_lifecycle import verified_parent_deletion
 from .record_sync import RecordSyncError
 from .sync_changes import append_sync_change
 
@@ -114,19 +115,41 @@ def project_photo_change(
     if payload.get("user_id") not in (None, user_id):
         raise RecordSyncError("account_mismatch")
     photo = db.get(Photo, entity_id)
-    pet = _owned_pet(db, photo.pet_id, user_id) if photo is not None else None
+    history = db.query(SyncChange).filter_by(entity_type="photo", entity_id=entity_id)
+    receipt = history.filter(
+        SyncChange.user_id == user_id,
+        SyncChange.request_fingerprint == request_fingerprint,
+    ).first()
+    deleted_parent = False
+
+    def owned_parent(pet_id):
+        nonlocal deleted_parent
+        if (photo is None and receipt is not None and isinstance(pet_id, str) and pet_id
+                and verified_parent_deletion(db, pet_id, user_id)):
+            deleted_parent = True
+            return None
+        parent = _owned_pet(db, pet_id, user_id)
+        if db.query(SyncChange.id).filter(
+            SyncChange.entity_type == "pet", SyncChange.entity_id == pet_id,
+            SyncChange.user_id != user_id,
+        ).first() is not None:
+            raise RecordSyncError("pet_not_found")
+        return parent
+
+    pet = owned_parent(photo.pet_id) if photo is not None else None
+    known_pet_id = photo.pet_id if photo is not None else payload.get("pet_id")
     if "pet_id" in payload:
-        requested_pet = _owned_pet(db, payload["pet_id"], user_id)
-        if pet is not None and requested_pet.id != pet.id:
+        requested_pet = owned_parent(payload["pet_id"])
+        if known_pet_id is not None and payload["pet_id"] != known_pet_id:
             raise RecordSyncError("pet_id_mismatch")
         pet = requested_pet
 
-    history = db.query(SyncChange).filter_by(entity_type="photo", entity_id=entity_id)
     if history.filter(SyncChange.user_id != user_id).first() is not None:
         raise RecordSyncError("photo_not_found")
     history = history.filter(SyncChange.user_id == user_id)
     logs = history.order_by(SyncChange.updated_at.desc(), SyncChange.change_id.desc()).all()
     record_source = photo is not None and photo.source == "record"
+    has_parent_history = False
     # Recheck historical pet ownership before consulting receipts, including
     # partial retries and tombstones whose original photo no longer exists.
     for log in logs:
@@ -136,11 +159,15 @@ def project_photo_change(
             raise RecordSyncError("photo_projection_missing") from error
         if not isinstance(snapshot, dict):
             raise RecordSyncError("photo_projection_missing")
+        if snapshot.get("user_id") not in (None, user_id):
+            raise RecordSyncError("photo_not_found")
         historical_pet = snapshot.get("pet_id")
         if historical_pet:
-            owner = _owned_pet(db, historical_pet, user_id)
-            if pet is not None and owner.id != pet.id:
+            owner = owned_parent(historical_pet)
+            if known_pet_id is not None and historical_pet != known_pet_id:
                 raise RecordSyncError("pet_id_mismatch")
+            known_pet_id = historical_pet
+            has_parent_history = True
             pet = owner
         record_source = record_source or snapshot.get("source") == "record"
     if action == "delete" and (record_source or payload.get("source") == "record"):
@@ -150,9 +177,14 @@ def project_photo_change(
     last_operation = max(logs, key=lambda log: log.change_id) if logs else None
     # A log-only create/update never proved that the catalog was materialized.
     # Leave these old outbox items pending for explicit reconciliation.
-    if photo is None and last_operation is not None and (last_operation.action != "delete" or record_source):
+    if (photo is None and last_operation is not None
+            and (last_operation.action != "delete" or (record_source and not deleted_parent))):
         raise RecordSyncError("photo_projection_missing")
-    if any(log.request_fingerprint == request_fingerprint for log in logs):
+    # Request data cannot claim ownership of a tombstone with no provenance.
+    if (photo is None and (action == "delete" or logs)
+            and (known_pet_id is None or (logs and not has_parent_history))):
+        raise RecordSyncError("pet_not_found")
+    if receipt is not None:
         raise RecordSyncError("idempotent", status="skipped")
 
     versions = [latest.updated_at] if latest is not None else []

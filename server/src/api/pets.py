@@ -6,6 +6,7 @@ from ..models.user import User
 from ..models.pet import Pet
 from ..schemas.pet import PetCreate, PetUpdate, PetResponse
 from ..services.catalog_sync import begin_catalog_write, next_catalog_timestamp
+from ..services.pet_lifecycle import delete_pet_lifecycle
 from ..services.sync_changes import append_sync_change
 from ..utils.auth import get_current_user
 from ..utils.time import utc_now
@@ -99,6 +100,10 @@ async def delete_pet(
     if not pet:
         raise HTTPException(status_code=404, detail="Pet not found")
 
-    db.delete(pet)
-    await _commit_pet_change(db, pet, user.id, "delete")
+    notifications = delete_pet_lifecycle(
+        db, pet, updated_at=next_catalog_timestamp(db, pet, "pet", now=utc_now()),
+    )
+    db.commit()
+    for notification in notifications:
+        await ws_manager.broadcast_sync_change(**notification)
     return {"message": "Pet deleted"}

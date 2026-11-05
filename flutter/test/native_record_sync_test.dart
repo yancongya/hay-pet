@@ -120,7 +120,7 @@ void main() {
         final wire = _wire(_build(type, data, 'delete'));
         expect(wire['entity_id'], id);
         expect(wire['action'], 'delete');
-        expect(wire['data'], isNull);
+        expect(wire['data'], {'pet_id': data['pet_id']});
       });
 
       test('Drift source to wire to Drift target preserves the full record',

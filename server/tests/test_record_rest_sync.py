@@ -210,7 +210,7 @@ def test_rest_lifecycle_emits_full_snapshots_tombstone_and_exact_photo_events(
         timestamp = datetime.fromisoformat(change["updated_at"])
         assert timestamp > previous_timestamp
         previous_timestamp = timestamp
-        assert change["data"] == (None if action == "delete" else {
+        assert change["data"] == ({"pet_id": created["pet_id"]} if action == "delete" else {
             **response.json(), "updated_at": change["updated_at"],
         })
         photos = [change for change in changes if change["entity_type"] == "photo"]
@@ -304,7 +304,7 @@ def test_rest_wins_over_future_push_and_rejects_stale_or_equal_replay(
             latest = _pull(api)
             winner = latest["changes"][-1]
             assert winner["action"] == "delete"
-            assert winner["data"] is None
+            assert winner["data"] == {"pet_id": created["pet_id"]}
         for action in ("create", "update", "delete"):
             for stamp, status, reason in (
                 (future_change["updated_at"], "rejected", "older_than_existing"),

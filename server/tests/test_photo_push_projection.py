@@ -3,6 +3,7 @@
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 import io
+import json
 from pathlib import Path
 from unittest.mock import AsyncMock
 from uuid import uuid4
@@ -590,15 +591,53 @@ def test_legacy_equal_version_is_conflict_and_does_not_guess_receipt(api, keep_l
 
 def test_absent_deletes_have_owned_tombstones_without_media_side_effects(api):
     control = _account(api[0])
-    for payload in (None, {"pet_id": api[3]}):
-        change = {**_change(api, action="delete"), "data": payload}
-        assert _push(api, change)[0]["status"] == "accepted"
-        before = _snapshot()
-        assert _push(api, change)[0]["status"] == "skipped"
-        assert _snapshot() == before
-        _assert_rejected(control, {**change, "data": None}, "photo_not_found")
+    change = {**_change(api, action="delete"), "data": {"pet_id": api[3]}}
+    assert _push(api, change)[0]["status"] == "accepted"
+    before = _snapshot()
+    assert _push(api, change)[0]["status"] == "skipped"
+    assert _snapshot() == before
+    _assert_rejected(control, {**change, "data": None}, "photo_not_found")
+    _assert_rejected(api, _change(api, action="delete"), "pet_not_found")
     _assert_rejected(api, {**_change(api, action="delete"), "data": {"pet_id": control[3]}}, "pet_not_found")
     _assert_rejected(api, {**_change(api, action="delete"), "data": {"pet_id": None}}, "pet_not_found")
+
+
+@pytest.mark.parametrize("legacy_data", [None, {}, {"name": "No parent proof"}])
+@pytest.mark.parametrize("keep_receipt", [False, True])
+def test_unproven_photo_tombstone_cannot_be_claimed_by_request_parent(api, legacy_data, keep_receipt):
+    change = {**_change(api, action="delete"), "data": {"pet_id": api[3]}}
+    assert _push(api, change)[0]["status"] == "accepted"
+    with _database() as db:
+        log = db.query(SyncChange).filter_by(entity_type="photo", entity_id=change["entity_id"]).one()
+        log.data = json.dumps(legacy_data) if legacy_data is not None else None
+        if not keep_receipt:
+            log.request_fingerprint = None
+        db.commit()
+    _assert_rejected(api, change, "pet_not_found")
+    _assert_rejected(api, _edit(change, change["data"], action="delete"), "pet_not_found")
+
+
+@pytest.mark.parametrize("with_receipt", [False, True])
+def test_existing_legacy_photo_checks_foreign_parent_history(api, with_receipt):
+    other = _account(api[0])
+    media = _upload(api)
+    response = api[0].post(f"/api/v1/pets/{api[3]}/photos", headers=api[1], json=media)
+    assert response.status_code == 200
+    with _database() as db:
+        db.query(SyncChange).filter_by(entity_type="photo", entity_id=response.json()["id"]).delete()
+        db.commit()
+    change = _change(api, entity_id=response.json()["id"], action="update", timestamp=utc_now())
+    change["data"] = {"name": "Legacy edit"}
+    if with_receipt:
+        assert _push(api, change)[0]["status"] == "accepted"
+    with _database() as db:
+        db.query(SyncChange).filter_by(entity_type="photo", entity_id=change["entity_id"]).update(
+            {SyncChange.data: None},
+        )
+        append_sync_change(db, user_id=other[2], entity_type="pet", entity_id=api[3],
+                           action="delete", data=None, updated_at=utc_now())
+        db.commit()
+    _assert_rejected(api, change, "pet_not_found")
 
 
 def test_invalid_identity_shapes_and_manual_record_links_are_rejected(api):

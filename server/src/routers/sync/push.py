@@ -29,6 +29,7 @@ from src.services.record_sync import (
     RECORD_INPUTS, RecordSyncError, project_record_change, record_request_fingerprint,
 )
 from src.services.photo_sync import project_photo_change
+from src.services.pet_lifecycle import delete_pet_lifecycle
 from ...websocket_manager import ws_manager
 
 router = APIRouter()
@@ -472,6 +473,7 @@ async def sync_push(
                 })
                 continue
             savepoint = _begin_savepoint(db)
+            pet_notifications = []
             try:
                 if change.action == "create" and pet is None:
                     validated = PetCreate.model_validate(payload)
@@ -493,19 +495,23 @@ async def sync_push(
                         setattr(pet, key, value)
                     pet.updated_at = incoming_updated_at
                 elif pet is not None:
-                    db.delete(pet)
-                db.flush()
-                append_sync_change(
-                    db,
-                    user_id=user_id,
-                    entity_type="pet",
-                    entity_id=change.entity_id,
-                    action=change.action,
-                    data=None if change.action == "delete" else PetResponse.model_validate(pet).model_dump(mode="json"),
-                    updated_at=incoming_updated_at,
-                    device_id=change.device_id,
-                    request_fingerprint=catalog_fingerprint,
-                )
+                    pet_notifications = delete_pet_lifecycle(
+                        db, pet, updated_at=incoming_updated_at,
+                        device_id=change.device_id, request_fingerprint=catalog_fingerprint,
+                    )
+                if not pet_notifications:
+                    db.flush()
+                    append_sync_change(
+                        db,
+                        user_id=user_id,
+                        entity_type="pet",
+                        entity_id=change.entity_id,
+                        action=change.action,
+                        data=None if change.action == "delete" else PetResponse.model_validate(pet).model_dump(mode="json"),
+                        updated_at=incoming_updated_at,
+                        device_id=change.device_id,
+                        request_fingerprint=catalog_fingerprint,
+                    )
                 savepoint.commit()
             except ValidationError:
                 savepoint.rollback()
@@ -524,13 +530,13 @@ async def sync_push(
                 "entity_id": change.entity_id,
                 "status": "accepted",
             })
-            notifications.append(dict(
+            notifications.extend(pet_notifications or [dict(
                 user_id=user_id,
                 entity_type=change.entity_type,
                 entity_id=change.entity_id,
                 action=change.action,
                 device_id=change.device_id,
-            ))
+            )])
             continue
 
         # Legacy entities retain their append-only behavior.

@@ -153,6 +153,7 @@ void main() {
         expect(await reading, isNull);
         expect(await h.localGet(), isNull);
         expect((await h.store.listPending()).single.action, 'delete');
+        expect((await h.store.listPending()).single.data, {'pet_id': _pet});
       });
 
       for (final read in ['list', 'get']) {

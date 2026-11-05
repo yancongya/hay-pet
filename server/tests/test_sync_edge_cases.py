@@ -37,7 +37,7 @@ def _change(
         "entity_type": "event",
         "entity_id": entity_id,
         "action": action,
-        "data": None if action == "delete" else {
+        "data": {} if action == "delete" else {
             "record_type": "care", "description": value, "date": "2026-11-03",
         },
         "device_id": device_id,
@@ -107,7 +107,9 @@ def test_tombstone_rejects_older_update_and_prevents_resurrection():
     headers = _headers(client, "edge_tombstone")
     now = datetime.now(timezone.utc) - timedelta(minutes=1)
 
-    _push(client, headers, _change("event-1", now, action="delete"))
+    # An offline create/delete sends only the explicit parent, not an unowned ID.
+    deleted = _push(client, headers, _change("event-1", now, action="delete"))
+    assert deleted.json()["results"][0]["status"] == "accepted"
     resurrection = _push(
         client,
         headers,
@@ -116,7 +118,8 @@ def test_tombstone_rejects_older_update_and_prevents_resurrection():
 
     assert resurrection.json()["results"][0]["reason"] == "older_than_existing"
     changes = _event_changes(client, headers)
-    assert [(change["action"], change["data"]) for change in changes] == [("delete", None)]
+    pet_id = client.get("/api/v1/pets", headers=headers).json()[0]["id"]
+    assert [(change["action"], change["data"]) for change in changes] == [("delete", {"pet_id": pet_id})]
 
 
 def test_pull_and_lww_state_are_isolated_per_account():
