@@ -72,8 +72,7 @@ and platform-specific acceptance gates apply with or without a planning tool.
   HEAD does not include uncommitted fixes. Before that baseline, shared-checkout
   tasks remain read-only unless the coordinator assigns a disjoint write set.
 - Run only one Flutter SDK test/build job at a time. Browser journeys use
-  independent ports, databases and run-scoped real accounts. Do not edit sources
-  or the orchestrator while their acceptance run is in progress.
+  independent ports, databases and run-scoped real accounts.
 - After explicit commit authorization, review and test each coherent batch,
   stage its exact paths/hunks, inspect the staged diff and commit. Preserve other
   edits and staging. Evidence describes the tested snapshot and scope; a passing
@@ -234,6 +233,28 @@ real-account, cross-client, visual, and physical-device. Mark any level not
 performed as unverified. Do not summarize lower-level checks as full feature
 acceptance.
 
+## Build and Cleanup
+
+- Select test entries by change scope. For changes limited to documentation
+  or acceptance scripts, prefer focused tests; do not trigger an app rebuild
+  solely for those edits.
+- For focused runtime rechecks, reuse an existing build only with verifiable
+  source + flags matching evidence. Identify the artifact and its source
+  (including uncommitted changes), assets, dependencies, plugins, build
+  configuration, SDK, Dart defines and compiled-in backend origin. Rebuild the
+  affected app only if any of these inputs changed or matching evidence is
+  missing; never assume an old build matches.
+- `scripts/smoke-sync-e2e.sh` currently builds once when browser checks are
+  enabled. These rules govern test entry selection, not automatic incremental
+  builds or reuse by that script.
+- Do not edit the source or orchestration scripts of an acceptance run while
+  it is in progress. Evidence applies only to its tested snapshot and scope.
+- After the run finishes, stop only its services and remove its isolated test
+  accounts/databases, temporary sensitive logs and regenerable run caches.
+  Leave other runs untouched. Preserve maintained tests, necessary final
+  evidence, reusable builds and user data; do not clean dependency installs or
+  global SDK caches by default.
+
 ## Mock Data Rules
 
 - Screens must not create private mock timelines or private seeded stores.
@@ -270,9 +291,8 @@ Use `scripts/smoke-sync-e2e.sh` as the canonical full-stack regression entry.
 Use `scripts/run-flutter-test.sh` for Flutter tests so native asset hook errors
 cannot be hidden by a zero exit code. Windows uses `flutter-dev.ps1` for live
 preview; macOS/Linux use the SDK command in `flutter/README.md`.
-Standalone static launchers and `test-full.py` are legacy entries. The smoke
-orchestrator's fresh release build is valid evidence for its tested browser
-scope; serving an old build is not.
+Standalone static launchers and `test-full.py` are legacy entries. Build and
+reuse decisions follow [Build and Cleanup](#build-and-cleanup).
 
 Keep current work in `docs/PLAN.md`; do not generate new GSD phase/state files.
 Existing architecture, requirements and research keep their `.planning/` paths

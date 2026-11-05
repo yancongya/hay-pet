@@ -5038,9 +5038,21 @@ class $AccountSettingsRowsTable extends AccountSettingsRows
   late final GeneratedColumn<int> versionMicros = GeneratedColumn<int>(
       'version_micros', aliasedName, true,
       type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _fieldVersionsJsonMeta =
+      const VerificationMeta('fieldVersionsJson');
   @override
-  List<GeneratedColumn> get $columns =>
-      [id, namespace, snapshotJson, legacyJson, versionMicros];
+  late final GeneratedColumn<String> fieldVersionsJson =
+      GeneratedColumn<String>('field_versions_json', aliasedName, true,
+          type: DriftSqlType.string, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        namespace,
+        snapshotJson,
+        legacyJson,
+        versionMicros,
+        fieldVersionsJson
+      ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -5080,6 +5092,12 @@ class $AccountSettingsRowsTable extends AccountSettingsRows
           versionMicros.isAcceptableOrUnknown(
               data['version_micros']!, _versionMicrosMeta));
     }
+    if (data.containsKey('field_versions_json')) {
+      context.handle(
+          _fieldVersionsJsonMeta,
+          fieldVersionsJson.isAcceptableOrUnknown(
+              data['field_versions_json']!, _fieldVersionsJsonMeta));
+    }
     return context;
   }
 
@@ -5099,6 +5117,8 @@ class $AccountSettingsRowsTable extends AccountSettingsRows
           .read(DriftSqlType.string, data['${effectivePrefix}legacy_json']),
       versionMicros: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}version_micros']),
+      fieldVersionsJson: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}field_versions_json']),
     );
   }
 
@@ -5115,12 +5135,14 @@ class AccountSettingsRow extends DataClass
   final String snapshotJson;
   final String? legacyJson;
   final int? versionMicros;
+  final String? fieldVersionsJson;
   const AccountSettingsRow(
       {required this.id,
       required this.namespace,
       required this.snapshotJson,
       this.legacyJson,
-      this.versionMicros});
+      this.versionMicros,
+      this.fieldVersionsJson});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -5132,6 +5154,9 @@ class AccountSettingsRow extends DataClass
     }
     if (!nullToAbsent || versionMicros != null) {
       map['version_micros'] = Variable<int>(versionMicros);
+    }
+    if (!nullToAbsent || fieldVersionsJson != null) {
+      map['field_versions_json'] = Variable<String>(fieldVersionsJson);
     }
     return map;
   }
@@ -5147,6 +5172,9 @@ class AccountSettingsRow extends DataClass
       versionMicros: versionMicros == null && nullToAbsent
           ? const Value.absent()
           : Value(versionMicros),
+      fieldVersionsJson: fieldVersionsJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(fieldVersionsJson),
     );
   }
 
@@ -5159,6 +5187,8 @@ class AccountSettingsRow extends DataClass
       snapshotJson: serializer.fromJson<String>(json['snapshotJson']),
       legacyJson: serializer.fromJson<String?>(json['legacyJson']),
       versionMicros: serializer.fromJson<int?>(json['versionMicros']),
+      fieldVersionsJson:
+          serializer.fromJson<String?>(json['fieldVersionsJson']),
     );
   }
   @override
@@ -5170,6 +5200,7 @@ class AccountSettingsRow extends DataClass
       'snapshotJson': serializer.toJson<String>(snapshotJson),
       'legacyJson': serializer.toJson<String?>(legacyJson),
       'versionMicros': serializer.toJson<int?>(versionMicros),
+      'fieldVersionsJson': serializer.toJson<String?>(fieldVersionsJson),
     };
   }
 
@@ -5178,7 +5209,8 @@ class AccountSettingsRow extends DataClass
           String? namespace,
           String? snapshotJson,
           Value<String?> legacyJson = const Value.absent(),
-          Value<int?> versionMicros = const Value.absent()}) =>
+          Value<int?> versionMicros = const Value.absent(),
+          Value<String?> fieldVersionsJson = const Value.absent()}) =>
       AccountSettingsRow(
         id: id ?? this.id,
         namespace: namespace ?? this.namespace,
@@ -5186,6 +5218,9 @@ class AccountSettingsRow extends DataClass
         legacyJson: legacyJson.present ? legacyJson.value : this.legacyJson,
         versionMicros:
             versionMicros.present ? versionMicros.value : this.versionMicros,
+        fieldVersionsJson: fieldVersionsJson.present
+            ? fieldVersionsJson.value
+            : this.fieldVersionsJson,
       );
   AccountSettingsRow copyWithCompanion(AccountSettingsRowsCompanion data) {
     return AccountSettingsRow(
@@ -5199,6 +5234,9 @@ class AccountSettingsRow extends DataClass
       versionMicros: data.versionMicros.present
           ? data.versionMicros.value
           : this.versionMicros,
+      fieldVersionsJson: data.fieldVersionsJson.present
+          ? data.fieldVersionsJson.value
+          : this.fieldVersionsJson,
     );
   }
 
@@ -5209,14 +5247,15 @@ class AccountSettingsRow extends DataClass
           ..write('namespace: $namespace, ')
           ..write('snapshotJson: $snapshotJson, ')
           ..write('legacyJson: $legacyJson, ')
-          ..write('versionMicros: $versionMicros')
+          ..write('versionMicros: $versionMicros, ')
+          ..write('fieldVersionsJson: $fieldVersionsJson')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, namespace, snapshotJson, legacyJson, versionMicros);
+  int get hashCode => Object.hash(id, namespace, snapshotJson, legacyJson,
+      versionMicros, fieldVersionsJson);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -5225,7 +5264,8 @@ class AccountSettingsRow extends DataClass
           other.namespace == this.namespace &&
           other.snapshotJson == this.snapshotJson &&
           other.legacyJson == this.legacyJson &&
-          other.versionMicros == this.versionMicros);
+          other.versionMicros == this.versionMicros &&
+          other.fieldVersionsJson == this.fieldVersionsJson);
 }
 
 class AccountSettingsRowsCompanion extends UpdateCompanion<AccountSettingsRow> {
@@ -5234,12 +5274,14 @@ class AccountSettingsRowsCompanion extends UpdateCompanion<AccountSettingsRow> {
   final Value<String> snapshotJson;
   final Value<String?> legacyJson;
   final Value<int?> versionMicros;
+  final Value<String?> fieldVersionsJson;
   const AccountSettingsRowsCompanion({
     this.id = const Value.absent(),
     this.namespace = const Value.absent(),
     this.snapshotJson = const Value.absent(),
     this.legacyJson = const Value.absent(),
     this.versionMicros = const Value.absent(),
+    this.fieldVersionsJson = const Value.absent(),
   });
   AccountSettingsRowsCompanion.insert({
     this.id = const Value.absent(),
@@ -5247,6 +5289,7 @@ class AccountSettingsRowsCompanion extends UpdateCompanion<AccountSettingsRow> {
     required String snapshotJson,
     this.legacyJson = const Value.absent(),
     this.versionMicros = const Value.absent(),
+    this.fieldVersionsJson = const Value.absent(),
   })  : namespace = Value(namespace),
         snapshotJson = Value(snapshotJson);
   static Insertable<AccountSettingsRow> custom({
@@ -5255,6 +5298,7 @@ class AccountSettingsRowsCompanion extends UpdateCompanion<AccountSettingsRow> {
     Expression<String>? snapshotJson,
     Expression<String>? legacyJson,
     Expression<int>? versionMicros,
+    Expression<String>? fieldVersionsJson,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -5262,6 +5306,7 @@ class AccountSettingsRowsCompanion extends UpdateCompanion<AccountSettingsRow> {
       if (snapshotJson != null) 'snapshot_json': snapshotJson,
       if (legacyJson != null) 'legacy_json': legacyJson,
       if (versionMicros != null) 'version_micros': versionMicros,
+      if (fieldVersionsJson != null) 'field_versions_json': fieldVersionsJson,
     });
   }
 
@@ -5270,13 +5315,15 @@ class AccountSettingsRowsCompanion extends UpdateCompanion<AccountSettingsRow> {
       Value<String>? namespace,
       Value<String>? snapshotJson,
       Value<String?>? legacyJson,
-      Value<int?>? versionMicros}) {
+      Value<int?>? versionMicros,
+      Value<String?>? fieldVersionsJson}) {
     return AccountSettingsRowsCompanion(
       id: id ?? this.id,
       namespace: namespace ?? this.namespace,
       snapshotJson: snapshotJson ?? this.snapshotJson,
       legacyJson: legacyJson ?? this.legacyJson,
       versionMicros: versionMicros ?? this.versionMicros,
+      fieldVersionsJson: fieldVersionsJson ?? this.fieldVersionsJson,
     );
   }
 
@@ -5298,6 +5345,9 @@ class AccountSettingsRowsCompanion extends UpdateCompanion<AccountSettingsRow> {
     if (versionMicros.present) {
       map['version_micros'] = Variable<int>(versionMicros.value);
     }
+    if (fieldVersionsJson.present) {
+      map['field_versions_json'] = Variable<String>(fieldVersionsJson.value);
+    }
     return map;
   }
 
@@ -5308,7 +5358,8 @@ class AccountSettingsRowsCompanion extends UpdateCompanion<AccountSettingsRow> {
           ..write('namespace: $namespace, ')
           ..write('snapshotJson: $snapshotJson, ')
           ..write('legacyJson: $legacyJson, ')
-          ..write('versionMicros: $versionMicros')
+          ..write('versionMicros: $versionMicros, ')
+          ..write('fieldVersionsJson: $fieldVersionsJson')
           ..write(')'))
         .toString();
   }
@@ -8476,6 +8527,7 @@ typedef $$AccountSettingsRowsTableCreateCompanionBuilder
   required String snapshotJson,
   Value<String?> legacyJson,
   Value<int?> versionMicros,
+  Value<String?> fieldVersionsJson,
 });
 typedef $$AccountSettingsRowsTableUpdateCompanionBuilder
     = AccountSettingsRowsCompanion Function({
@@ -8484,6 +8536,7 @@ typedef $$AccountSettingsRowsTableUpdateCompanionBuilder
   Value<String> snapshotJson,
   Value<String?> legacyJson,
   Value<int?> versionMicros,
+  Value<String?> fieldVersionsJson,
 });
 
 class $$AccountSettingsRowsTableFilterComposer
@@ -8509,6 +8562,10 @@ class $$AccountSettingsRowsTableFilterComposer
 
   ColumnFilters<int> get versionMicros => $composableBuilder(
       column: $table.versionMicros, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get fieldVersionsJson => $composableBuilder(
+      column: $table.fieldVersionsJson,
+      builder: (column) => ColumnFilters(column));
 }
 
 class $$AccountSettingsRowsTableOrderingComposer
@@ -8536,6 +8593,10 @@ class $$AccountSettingsRowsTableOrderingComposer
   ColumnOrderings<int> get versionMicros => $composableBuilder(
       column: $table.versionMicros,
       builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get fieldVersionsJson => $composableBuilder(
+      column: $table.fieldVersionsJson,
+      builder: (column) => ColumnOrderings(column));
 }
 
 class $$AccountSettingsRowsTableAnnotationComposer
@@ -8561,6 +8622,9 @@ class $$AccountSettingsRowsTableAnnotationComposer
 
   GeneratedColumn<int> get versionMicros => $composableBuilder(
       column: $table.versionMicros, builder: (column) => column);
+
+  GeneratedColumn<String> get fieldVersionsJson => $composableBuilder(
+      column: $table.fieldVersionsJson, builder: (column) => column);
 }
 
 class $$AccountSettingsRowsTableTableManager extends RootTableManager<
@@ -8598,6 +8662,7 @@ class $$AccountSettingsRowsTableTableManager extends RootTableManager<
             Value<String> snapshotJson = const Value.absent(),
             Value<String?> legacyJson = const Value.absent(),
             Value<int?> versionMicros = const Value.absent(),
+            Value<String?> fieldVersionsJson = const Value.absent(),
           }) =>
               AccountSettingsRowsCompanion(
             id: id,
@@ -8605,6 +8670,7 @@ class $$AccountSettingsRowsTableTableManager extends RootTableManager<
             snapshotJson: snapshotJson,
             legacyJson: legacyJson,
             versionMicros: versionMicros,
+            fieldVersionsJson: fieldVersionsJson,
           ),
           createCompanionCallback: ({
             Value<int> id = const Value.absent(),
@@ -8612,6 +8678,7 @@ class $$AccountSettingsRowsTableTableManager extends RootTableManager<
             required String snapshotJson,
             Value<String?> legacyJson = const Value.absent(),
             Value<int?> versionMicros = const Value.absent(),
+            Value<String?> fieldVersionsJson = const Value.absent(),
           }) =>
               AccountSettingsRowsCompanion.insert(
             id: id,
@@ -8619,6 +8686,7 @@ class $$AccountSettingsRowsTableTableManager extends RootTableManager<
             snapshotJson: snapshotJson,
             legacyJson: legacyJson,
             versionMicros: versionMicros,
+            fieldVersionsJson: fieldVersionsJson,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) => (e.readTable(table), BaseReferences(db, table, e)))

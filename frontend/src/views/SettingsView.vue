@@ -1,7 +1,7 @@
 ﻿<script setup lang="ts">
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useSettingsStore } from '@/stores/settings'
+import { useSettingsStore, type WeightUnit, type ThemeMode, type Language, type MediaSettings } from '@/stores/settings'
 import { useAuthStore } from '@/stores/auth'
 import { usePetStore } from '@/stores/pet'
 import { useEventsStore } from '@/stores/events'
@@ -38,7 +38,7 @@ const avatarPresets = computed(() => petConfig.config.value?.avatar_presets || [
 
 // 记录设置变更事件
 async function logSettingChange(field: string, oldValue: any, newValue: any) {
-  if (oldValue === newValue) return
+  if (oldValue === newValue || !petStore.activePetId) return
   try {
     await eventsStore.addRecord({
       date: new Date().toISOString().slice(0, 16),
@@ -52,29 +52,41 @@ async function logSettingChange(field: string, oldValue: any, newValue: any) {
   }
 }
 
-// 监听体重单位变更
-let prevWeightUnit = settingsStore.weightUnit
-watch(() => settingsStore.weightUnit, (newVal) => {
-  logSettingChange(t('settings.field.weightUnit'), prevWeightUnit, newVal)
-  prevWeightUnit = newVal
-})
-
-// 监听日期格式变更
-let prevDateFormat = settingsStore.dateFormat
-watch(() => settingsStore.dateFormat, (newVal) => {
-  logSettingChange(t('settings.field.dateFormat'), prevDateFormat, newVal)
-  prevDateFormat = newVal
-})
-
-// 监听媒体设置变更
-let prevMedia = JSON.stringify(settingsStore.mediaSettings)
-watch(() => settingsStore.mediaSettings, (newVal) => {
-  const newStr = JSON.stringify(newVal)
-  if (prevMedia !== newStr) {
-    logSettingChange(t('settings.field.mediaSettings'), t('settings.value.updated'), `${newVal.maxAvatarSize}MB ${t('settings.field.avatar')} / ${newVal.maxVideoSize}MB ${t('settings.field.video')} / ${newVal.allowVideo ? t('common.action.allow') : t('common.action.disallow')} ${t('settings.field.video')}`)
-    prevMedia = newStr
+async function saveSetting(field: string, oldValue: unknown, newValue: unknown, save: () => Promise<boolean>) {
+  const scope = settingsStore.accountScope
+  const petId = petStore.activePetId
+  if (await save() && scope === settingsStore.accountScope && petId === petStore.activePetId) {
+    void logSettingChange(field, oldValue, newValue)
   }
-}, { deep: true })
+}
+
+const weightUnitModel = computed({
+  get: () => settingsStore.weightUnit,
+  set: (value: WeightUnit) => { void saveSetting(t('settings.field.weightUnit'), settingsStore.weightUnit, value, () => settingsStore.setWeightUnit(value)) },
+})
+const dateFormatModel = computed({
+  get: () => settingsStore.dateFormat,
+  set: (value: string) => { void saveSetting(t('settings.field.dateFormat'), settingsStore.dateFormat, value, () => settingsStore.setDateFormat(value)) },
+})
+const themeModel = computed({
+  get: () => settingsStore.theme,
+  set: (value: ThemeMode) => { void settingsStore.setTheme(value) },
+})
+const languageModel = computed({
+  get: () => settingsStore.language,
+  set: (value: Language) => { void settingsStore.setLanguage(value) },
+})
+const mediaControls = [
+  { key: 'maxAvatarSize', leaf: 'max_avatar_size', max: 10 },
+  { key: 'maxCoverSize', leaf: 'max_cover_size', max: 10 },
+  { key: 'maxRecordPhotoSize', leaf: 'max_record_photo_size', max: 10 },
+  { key: 'maxAlbumSize', leaf: 'max_album_size', max: 10 },
+  { key: 'maxVideoSize', leaf: 'max_video_size', max: 100 },
+] as const
+function saveMedia(key: keyof MediaSettings, value: unknown) {
+  void saveSetting(t(`settings.media.${key}`), settingsStore.mediaSettings[key], value,
+    () => settingsStore.setMediaSettings({ [key]: value }))
+}
 
 function getPetEmoji(type: string) {
   const emojis: Record<string, string> = { cat: '🐱', dog: '🐶', bird: '🐦', fish: '🐟', rabbit: '🐰', hamster: '🐹', other: '🐾' }
@@ -634,13 +646,11 @@ function handleImportData() {
         cancelText: t('common.action.cancel'),
         async onOk() {
           if (data.settings) {
-            settingsStore.setWeightUnit(data.settings.weightUnit || 'kg')
-            settingsStore.setDateFormat(data.settings.dateFormat || 'YYYY-MM-DD')
-            settingsStore.setTheme(data.settings.theme || 'system')
-            settingsStore.setLanguage(data.settings.language || 'zh-CN')
-            if (data.settings.mediaSettings) {
-              settingsStore.setMediaSettings(data.settings.mediaSettings)
-            }
+            const setters = { weightUnit: settingsStore.setWeightUnit, dateFormat: settingsStore.setDateFormat,
+              theme: settingsStore.setTheme, language: settingsStore.setLanguage, mediaSettings: settingsStore.setMediaSettings }
+            const results = await Promise.all(Object.entries(setters)
+              .filter(([key]) => Object.hasOwn(data.settings, key)).map(([key, setter]) => setter(data.settings[key])))
+            if (!results.every(Boolean)) throw new Error(settingsStore.error || t('settings.data.importError'))
           }
           message.success(t('settings.data.importSuccess'))
         },
@@ -678,15 +688,17 @@ function handleClearData() {
     <!-- 通用设置（含外观、语言） -->
     <a-card :title="t('settings.section.general')" class="section-card">
       <a-form layout="vertical">
-        <a-form-item :label="t('settings.field.weightUnit')">
-          <a-select v-model:value="settingsStore.weightUnit">
+        <a-form-item :label="t('settings.field.weightUnit')" html-for="settings-weight-unit">
+          <a-select id="settings-weight-unit" data-testid="settings-weight-unit"
+            :aria-label="t('settings.field.weightUnit')" v-model:value="weightUnitModel">
             <a-select-option value="kg">{{ t('settings.weightUnit.kg') }}</a-select-option>
             <a-select-option value="g">{{ t('settings.weightUnit.g') }}</a-select-option>
             <a-select-option value="lb">{{ t('settings.weightUnit.lb') }}</a-select-option>
           </a-select>
         </a-form-item>
-        <a-form-item :label="t('settings.field.dateFormat')">
-          <a-select v-model:value="settingsStore.dateFormat">
+        <a-form-item :label="t('settings.field.dateFormat')" html-for="settings-date-format">
+          <a-select id="settings-date-format" data-testid="settings-date-format"
+            :aria-label="t('settings.field.dateFormat')" v-model:value="dateFormatModel">
             <a-select-option value="YYYY-MM-DD">YYYY-MM-DD</a-select-option>
             <a-select-option value="DD/MM/YYYY">DD/MM/YYYY</a-select-option>
             <a-select-option value="MM/DD/YYYY">MM/DD/YYYY</a-select-option>
@@ -696,7 +708,7 @@ function handleClearData() {
         <div class="appearance-grid">
           <div class="appearance-item">
             <label class="appearance-label">{{ t('settings.section.theme') }}</label>
-            <a-segmented v-model:value="settingsStore.theme" :options="[
+            <a-segmented data-testid="settings-theme" :aria-label="t('settings.section.theme')" v-model:value="themeModel" :options="[
               { value: 'light', label: t('settings.theme.light') },
               { value: 'dark', label: t('settings.theme.dark') },
               { value: 'system', label: t('settings.theme.system') },
@@ -704,12 +716,33 @@ function handleClearData() {
           </div>
           <div class="appearance-item">
             <label class="appearance-label">{{ t('settings.section.language') }}</label>
-            <a-segmented v-model:value="settingsStore.language" :options="[
+            <a-segmented data-testid="settings-language" :aria-label="t('settings.section.language')" v-model:value="languageModel" :options="[
               { value: 'zh-CN', label: t('settings.language.zhCN') },
               { value: 'en', label: t('settings.language.en') },
             ]" />
           </div>
         </div>
+        <a-form-item :label="t('details.task.showLogs')" html-for="settings-show-system-logs">
+          <a-switch id="settings-show-system-logs" data-testid="settings-show-system-logs"
+            :aria-label="t('details.task.showLogs')" :checked="settingsStore.showSystemLogs"
+            @update:checked="settingsStore.setShowSystemLogs($event)" />
+        </a-form-item>
+      </a-form>
+    </a-card>
+
+    <a-card :title="t('settings.section.media')" class="section-card">
+      <a-form layout="vertical">
+        <a-form-item v-for="control in mediaControls" :key="control.key"
+          :label="t(`settings.media.${control.key}`)" :html-for="`settings-media-${control.leaf}`">
+          <a-input-number :id="`settings-media-${control.leaf}`" :data-testid="`settings-media-${control.leaf}`"
+            :aria-label="t(`settings.media.${control.key}`)" :min="1" :max="control.max" :precision="0"
+            :value="settingsStore.mediaSettings[control.key]" @update:value="saveMedia(control.key, $event)" />
+        </a-form-item>
+        <a-form-item :label="t('settings.media.allowVideo')" html-for="settings-media-allow_video">
+          <a-switch id="settings-media-allow_video" data-testid="settings-media-allow_video"
+            :aria-label="t('settings.media.allowVideo')" :checked="settingsStore.mediaSettings.allowVideo"
+            @update:checked="saveMedia('allowVideo', $event)" />
+        </a-form-item>
       </a-form>
     </a-card>
 

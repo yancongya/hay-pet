@@ -1,19 +1,22 @@
 import { nextTick } from 'vue'
 import { mount } from '@vue/test-utils'
 import { createI18n } from 'vue-i18n'
+import { createPinia, disposePinia, setActivePinia } from 'pinia'
 import { message } from 'ant-design-vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import zh from '@/locales/zh-CN'
 import AvatarUpload from './AvatarUpload.vue'
+import { useSettingsStore } from '@/stores/settings'
 
 const drawImage = vi.fn()
 const clearRect = vi.fn()
 const revokeObjectURL = vi.fn()
 let objectUrlIndex = 0
 let canvasSize: [number, number] | null = null
+let pinia: ReturnType<typeof createPinia>
 
 const global = () => ({
-  plugins: [createI18n({ legacy: false, locale: 'zh-CN', messages: { 'zh-CN': zh } })],
+  plugins: [pinia, createI18n({ legacy: false, locale: 'zh-CN', messages: { 'zh-CN': zh } })],
   stubs: {
     AModal: {
       props: ['open'],
@@ -67,6 +70,9 @@ function confirmButton(wrapper: ReturnType<typeof mount>) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.mocked(localStorage.getItem).mockReturnValue(null)
+  pinia = createPinia()
+  setActivePinia(pinia)
   objectUrlIndex = 0
   canvasSize = null
   Object.defineProperty(URL, 'createObjectURL', {
@@ -78,6 +84,7 @@ beforeEach(() => {
     value: revokeObjectURL,
   })
   vi.spyOn(message, 'error').mockImplementation(vi.fn())
+  vi.spyOn(message, 'warning').mockImplementation(vi.fn())
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ clearRect, drawImage } as any)
   vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(function (this: HTMLCanvasElement, callback) {
     canvasSize = [this.width, this.height]
@@ -86,10 +93,65 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  disposePinia(pinia)
   vi.restoreAllMocks()
 })
 
 describe('AvatarUpload crop contract', () => {
+  it.each(['avatar', 'cover'] as const)('uses the current shared %s limit, including the exact boundary', async mode => {
+    const settings = useSettingsStore()
+    const ownField = mode === 'avatar' ? 'maxAvatarSize' : 'maxCoverSize'
+    const otherField = mode === 'avatar' ? 'maxCoverSize' : 'maxAvatarSize'
+    await settings.setMediaSettings({ [ownField]: 2, [otherField]: 1 })
+    const limit = vi.spyOn(settings, 'getMaxFileSize')
+    const wrapper = mount(AvatarUpload, { props: { mode }, global: global() })
+    await pick(wrapper, new File([new Uint8Array(2 * 1024 * 1024 + 1)], 'too-big.png', { type: 'image/png' }))
+    expect(message.warning).toHaveBeenCalledWith('图片最大 2MB')
+    expect(wrapper.find('.crop-source').exists()).toBe(false)
+    expect(wrapper.emitted('change')).toBeUndefined()
+    await pick(wrapper, new File([new Uint8Array(2 * 1024 * 1024)], 'boundary.png', { type: 'image/png' }))
+    expect(wrapper.find('.crop-source').exists()).toBe(true)
+    expect(limit).toHaveBeenLastCalledWith(mode)
+    wrapper.unmount()
+  })
+
+  it.each(['avatar', 'cover'] as const)('updates the %s limit after mount instead of keeping the old 5MB gate', async mode => {
+    const settings = useSettingsStore()
+    const key = mode === 'avatar' ? 'maxAvatarSize' : 'maxCoverSize'
+    await settings.setMediaSettings({ [key]: 1 })
+    const wrapper = mount(AvatarUpload, { props: { mode }, global: global() })
+    const file = new File([new Uint8Array(6 * 1024 * 1024)], 'large.png', { type: 'image/png' })
+    await pick(wrapper, file)
+    expect(wrapper.find('.crop-source').exists()).toBe(false)
+    expect(message.warning).toHaveBeenCalledWith('图片最大 1MB')
+    await settings.setMediaSettings({ [key]: 7 })
+    await pick(wrapper, file)
+    expect(wrapper.find('.crop-source').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it.each(['avatar', 'cover'] as const)('rechecks cropped %s bytes after an in-flight limit change and keeps retry available', async mode => {
+    const settings = useSettingsStore()
+    const key = mode === 'avatar' ? 'maxAvatarSize' : 'maxCoverSize'
+    await settings.setMediaSettings({ [key]: 3 })
+    const wrapper = mount(AvatarUpload, { props: { mode }, global: global() })
+    await pick(wrapper, new File(['source'], 'source.png', { type: 'image/png' }))
+    await loadCropSource(wrapper, 1200, 800)
+    let finish!: BlobCallback
+    vi.mocked(HTMLCanvasElement.prototype.toBlob).mockImplementationOnce(callback => { finish = callback })
+    await confirmButton(wrapper).trigger('click')
+    await settings.setMediaSettings({ [key]: 1 })
+    finish(new Blob([new Uint8Array(2 * 1024 * 1024)], { type: 'image/jpeg' }))
+    await nextTick()
+    expect(message.warning).toHaveBeenCalledWith('图片最大 1MB')
+    expect(wrapper.emitted('change')).toBeUndefined()
+    expect(wrapper.find('.crop-source').exists()).toBe(true)
+    await settings.setMediaSettings({ [key]: 3 })
+    await confirmButton(wrapper).trigger('click')
+    expect(wrapper.emitted('change')).toHaveLength(1)
+    wrapper.unmount()
+  })
+
   it.each([
     {
       label: 'landscape avatar at the upper-left edge',

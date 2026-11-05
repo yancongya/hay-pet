@@ -237,6 +237,15 @@ export default {
 
   settings: {
     title: 'Settings', subtitle: 'Manage app and pet info',
+    sync: {
+      pending: '{count} settings pending sync', retry: 'Retry settings sync',
+      failed: 'Settings sync failed. Check your connection and retry. Unconfirmed changes are retained.',
+      protocol: 'The settings response is incomplete or has a version conflict. Changes are retained; retry or update the server.',
+      account: 'The account is unverified or has changed. Verify the current account and retry.',
+      cache: 'Settings storage failed. Original data is retained; check browser storage and retry.',
+      invalid: 'Invalid settings value. Check the option or numeric range.',
+      conflict: 'Another device updated this setting. Your change is retained; retry to resubmit this field.',
+    },
       event: { changedSetting: 'Changed: {field}' },
     field: { weightUnit: 'Weight Unit', dateFormat: 'Date Format', mediaSettings: 'Media', avatar: 'Avatar', video: 'Video' },
     value: { updated: 'Updated' },
@@ -412,7 +421,7 @@ export default {
     },
     modal: { deleteConfirm: 'Delete this file?' },
     label: { video: 'Video' },
-    hint: { limits: 'Max {max} files, images {photoSize} MB, videos {videoSize} MB' },
+    hint: { limits: 'Max {max} files, images {photoSize} MB, videos {videoSize} MB', imagesOnly: 'Max {max} files, images {photoSize} MB' },
   },
 
   database: {

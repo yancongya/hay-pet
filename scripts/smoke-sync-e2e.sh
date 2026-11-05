@@ -38,7 +38,7 @@ start_static_server_if_needed() {
   printf '[smoke-sync] Starting Flutter release static server on %s\n' "$port"
   (
     cd "$ROOT_DIR/flutter/build/web"
-    exec python3 -m http.server "$port" --bind 127.0.0.1 >/tmp/haypet-flutter-${port}.log 2>&1
+    exec python3 -m http.server "$port" --bind 127.0.0.1 >"$RUNTIME_TMP/flutter-${port}.log" 2>&1
   ) &
   SERVER_PIDS+=("$!")
 }
@@ -71,6 +71,9 @@ TEMP_DIRS=()
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
+
+RUNTIME_TMP="$(mktemp -d)"
+TEMP_DIRS+=("$RUNTIME_TMP")
 
 if [[ -z "$SERVER_PYTHON" ]]; then
   if [[ -x "$ROOT_DIR/server/.venv/bin/python" ]]; then
@@ -126,7 +129,7 @@ run_step "MCP SDK/SSE real-account session smoke (required)" \
   "$SERVER_PYTHON" scripts/smoke-mcp-session.py --port "$MCP_API_PORT"
 
 run_step "Server sync contract tests" \
-  bash -lc "cd server && '$SERVER_PYTHON' -m pytest tests/test_sync_contract.py tests/test_sync_e2e_contract.py tests/test_settings_sync_receipts.py tests/test_user_tags_contract.py tests/test_event_tag_ids_contract.py tests/test_record_push_projection.py tests/test_record_rest_sync.py tests/test_photo_push_projection.py tests/test_pet_tag_push_lifecycle.py tests/test_pet_tag_sync_receipts.py tests/test_pet_delete_lifecycle.py tests/test_pet_deletion_evidence.py tests/test_private_media.py tests/test_media_namespaces.py tests/test_media_ranges.py tests/test_recovery_update_guards.py"
+  bash -lc "cd server && '$SERVER_PYTHON' -m pytest tests/test_sync_contract.py tests/test_sync_e2e_contract.py tests/test_settings_sync_receipts.py tests/test_account_settings_contract.py tests/test_user_tags_contract.py tests/test_event_tag_ids_contract.py tests/test_record_push_projection.py tests/test_record_rest_sync.py tests/test_photo_push_projection.py tests/test_pet_tag_push_lifecycle.py tests/test_pet_tag_sync_receipts.py tests/test_pet_delete_lifecycle.py tests/test_pet_deletion_evidence.py tests/test_private_media.py tests/test_media_namespaces.py tests/test_media_ranges.py tests/test_recovery_update_guards.py"
 
 run_step "Flutter sync and AI tests" \
   bash "$ROOT_DIR/scripts/run-flutter-test.sh" --concurrency=1 test/sync_engine_test.dart test/sync_change_store_test.dart test/sync_change_store_session_test.dart test/sync_queue_zone_test.dart test/syncing_record_repository_test.dart test/sync_realtime_service_test.dart test/ai_chat_provider_test.dart test/pet_config_repository_test.dart test/media_resolver_test.dart test/user_facing_error_test.dart test/user_tag_sync_test.dart test/native_record_sync_test.dart test/native_record_draft_fidelity_test.dart test/record_api_timestamp_test.dart test/record_form_dialog_contract_test.dart
@@ -138,6 +141,8 @@ run_step "Flutter account scope and pending-change regression" \
     test/database_timestamp_migration_test.dart \
     test/settings_scope_provider_test.dart test/settings_pull_scope_test.dart \
     test/native_settings_atomic_test.dart test/native_settings_provider_test.dart \
+    test/settings_field_sync_test.dart test/native_settings_field_atomic_test.dart \
+    test/settings_field_widgets_test.dart test/settings_media_consumers_test.dart \
     test/web_settings_pull_scope_test.dart test/native_pull_pending_test.dart \
     test/sync_photo_refresh_test.dart \
     test/native_photo_pending_test.dart test/native_photo_session_test.dart \
@@ -211,6 +216,10 @@ if [[ "$RUN_AUTH_JOURNEY" == "1" ]]; then
     exit 1
   fi
 
+  run_step "Browser theme audit helper regression" \
+    node --test "$ROOT_DIR/scripts/tests/audit-web-pages.test.mjs" \
+      "$ROOT_DIR/scripts/tests/settings-journey-values.test.mjs"
+
   if [[ "$RUN_WEB_SMOKE" != "1" ]]; then
     run_step "Flutter release web build" \
       bash -lc "cd flutter && flutter build web --release --no-wasm-dry-run --pwa-strategy=none --dart-define=HAYPET_DEMO_PREVIEW=false --dart-define=HAYPET_API_BASE_URL=http://127.0.0.1:${API_PORT}/api/v1"
@@ -236,7 +245,7 @@ if [[ "$RUN_AUTH_JOURNEY" == "1" ]]; then
       DATABASE_URL="sqlite:///$BACKEND_TMP/haypet.db" \
       CORS_ORIGINS="[\"http://127.0.0.1:${PORT_A}\",\"http://127.0.0.1:${PORT_B}\",\"http://localhost:${PORT_A}\",\"http://localhost:${PORT_B}\",\"http://127.0.0.1:${VUE_PORT}\"]" \
       "$SERVER_PYTHON" -m uvicorn src.main:app --host 127.0.0.1 --port "$API_PORT" \
-      >"/tmp/haypet-api-${API_PORT}.log" 2>&1
+      >"$RUNTIME_TMP/api-${API_PORT}.log" 2>&1
   ) &
   SERVER_PIDS+=("$!")
   wait_for_http "http://127.0.0.1:${API_PORT}/healthz"
@@ -258,7 +267,7 @@ if [[ "$RUN_AUTH_JOURNEY" == "1" ]]; then
     cd "$ROOT_DIR/frontend"
     exec env VITE_API_BASE_URL="http://127.0.0.1:${API_PORT}/api/v1" \
       "$ROOT_DIR/frontend/node_modules/.bin/vite" --host 127.0.0.1 \
-      --port "$VUE_PORT" --strictPort >"/tmp/haypet-vue-${VUE_PORT}.log" 2>&1
+      --port "$VUE_PORT" --strictPort >"$RUNTIME_TMP/vue-${VUE_PORT}.log" 2>&1
   ) &
   SERVER_PIDS+=("$!")
   wait_for_http "http://127.0.0.1:${VUE_PORT}/login"

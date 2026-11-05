@@ -282,25 +282,11 @@ class SyncPullApplier {
 
   Future<bool> _applySettingsChange(Map<String, dynamic> change) async {
     if (_isCurrentSession?.call() == false) return false;
-    if (!const {'create', 'update'}.contains(change['action'])) return false;
-    final id = change['entity_id'];
-    if (id is! String || id.isEmpty) return false;
-    final data = change['data'];
-    if (data is! Map<String, dynamic>) {
-      throw const FormatException('Invalid pulled settings data');
-    }
     final store = _settingsStore;
     if (store == null) {
-      throw StateError(
-          'Settings pull requires an account-scoped settings store');
+      throw StateError('设置同步需要账号范围的设置存储');
     }
-    final rawVersion = change['updated_at'];
-    if (rawVersion != null && rawVersion is! String) {
-      throw const FormatException('Invalid pulled settings version');
-    }
-    return store.applyRemote(data,
-        changeStore: _changeStore,
-        isCurrentSession: _isCurrentSession,
-        updatedAt: rawVersion is String ? parseApiTimestamp(rawVersion) : null);
+    return store.applySettingsChange(change,
+        changeStore: _changeStore, isCurrentSession: _isCurrentSession);
   }
 }

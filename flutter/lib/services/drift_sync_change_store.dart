@@ -6,9 +6,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../database/app_database.dart';
 import '../models/sync_change.dart';
 import 'account_storage_scope.dart';
+import 'account_settings_store.dart';
 import 'native_pet_deletion_store.dart';
 import 'sync_change_store.dart';
 import 'sync_rejection.dart';
+import 'drift_account_settings_store.dart';
+import 'settings_field_protocol.dart';
 
 /// Uses the repository's database so nested writes share its commit/rollback.
 class DriftSyncChangeStore extends SyncChangeStore {
@@ -17,6 +20,38 @@ class DriftSyncChangeStore extends SyncChangeStore {
 
   final AppDatabase database;
   final AccountStorageScope scope;
+
+  @override
+  Future<void> enqueueSettingsFields(List<PendingSyncChange> changes,
+          {bool Function()? isCurrentSession}) =>
+      _transaction(() async {
+        for (final change in changes) {
+          await enqueue(change, isCurrentSession: isCurrentSession);
+        }
+      }, isCurrentSession: isCurrentSession);
+
+  @override
+  Future<void> reconcileSettingsPush({
+    required List<PendingSyncChange> submitted,
+    required Map<String, SettingsFieldReceipt> receipts,
+    required Set<String> acknowledgedLocalIds,
+    required Map<String, DateTime> acknowledgedVersions,
+    required Map<String, String> retryErrors,
+    bool Function()? isCurrentSession,
+  }) =>
+      DriftAccountSettingsStore(database, scope: scope, changeStore: this)
+          .acknowledgeFields(
+              submitted: submitted,
+              receipts: receipts,
+              changeStore: this,
+              isCurrentSession: isCurrentSession,
+              reconcile: () => _reconcilePush(
+                  submitted: submitted,
+                  receipts: receipts,
+                  acknowledgedLocalIds: acknowledgedLocalIds,
+                  acknowledgedVersions: acknowledgedVersions,
+                  retryErrors: retryErrors,
+                  isCurrentSession: isCurrentSession));
 
   Future<T> _transaction<T>(Future<T> Function() operation,
       {bool Function()? isCurrentSession}) async {
@@ -121,6 +156,21 @@ class DriftSyncChangeStore extends SyncChangeStore {
     Map<String, DateTime> acknowledgedVersions = const {},
     Map<String, String> retryErrors = const {},
     bool Function()? isCurrentSession,
+  }) =>
+      _reconcilePush(
+          submitted: submitted,
+          acknowledgedLocalIds: acknowledgedLocalIds,
+          acknowledgedVersions: acknowledgedVersions,
+          retryErrors: retryErrors,
+          isCurrentSession: isCurrentSession);
+
+  Future<void> _reconcilePush({
+    required List<PendingSyncChange> submitted,
+    Set<String> acknowledgedLocalIds = const {},
+    Map<String, DateTime> acknowledgedVersions = const {},
+    Map<String, String> retryErrors = const {},
+    Map<String, SettingsFieldReceipt> receipts = const {},
+    bool Function()? isCurrentSession,
   }) {
     final snapshots = {
       for (final change in submitted)
@@ -135,6 +185,11 @@ class DriftSyncChangeStore extends SyncChangeStore {
           continue;
         }
         if (acknowledged.contains(current.localId)) {
+          if (current.entityType == 'settings' &&
+              current.data?['protocol_version'] == 2 &&
+              !receipts.containsKey(current.localId)) {
+            throw const FormatException('设置同步回执缺少字段版本，已保留待同步更改');
+          }
           await NativePetDeletionStore(database)
               .confirm(current, scope.namespace);
           if (current.entityType == 'settings') {
@@ -143,6 +198,34 @@ class DriftSyncChangeStore extends SyncChangeStore {
                 .getSingleOrNull();
             if (row != null && row.namespace != scope.namespace) {
               throw StateError('本地设置与当前账号不匹配，已停止同步');
+            }
+            if (row != null && !receipts.containsKey(current.localId)) {
+              final document =
+                  AccountSettingsStore.decodeStored(row.snapshotJson);
+              final metadata = SettingsFieldMetadata.fromLegacy(
+                  row.fieldVersionsJson, document, row.versionMicros);
+              final accepted = scopedSettingsLeaves(
+                  current.entityId, current.action, current.data, metadata);
+              final values = settingsLeaves(document);
+              final newer = pendingSettingsLeaves(
+                  (await _read()).where((other) =>
+                      other.localId != current.localId &&
+                      other.updatedAt.isAfter(current.updatedAt)),
+                  metadata);
+              final version = versions[current.localId];
+              for (final leaf in accepted.keys) {
+                if (values[leaf] != accepted[leaf] || newer.contains(leaf)) {
+                  continue;
+                }
+                if (version == null) {
+                  throw const FormatException('设置同步回执缺少有效版本，请升级服务器后重试');
+                }
+                metadata.legacyTimestamps[leaf] = version;
+              }
+              await (database.update(database.accountSettingsRows)
+                    ..where((row) => row.id.equals(1)))
+                  .write(AccountSettingsRowsCompanion(
+                      fieldVersionsJson: Value(metadata.encode())));
             }
             if (row?.versionMicros ==
                 current.updatedAt.microsecondsSinceEpoch) {

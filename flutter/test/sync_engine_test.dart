@@ -261,6 +261,8 @@ void main() {
         'entity_type': 'settings',
         'entity_id': 'appearance',
         'action': 'update',
+        'change_id': 1,
+        'updated_at': '2026-11-05T00:00:00Z',
         'data': {
           'settings': {
             'theme': 'dark',

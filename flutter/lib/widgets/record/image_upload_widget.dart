@@ -8,6 +8,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../providers/pet_providers.dart';
 import '../../providers/photo_providers.dart';
 import '../../providers/session_providers.dart';
+import '../../providers/settings_providers.dart';
 import '../../screens/photos/photos_screen.dart' show AlbumMedia;
 import '../../theme/theme.dart';
 import '../../theme/tokens.dart';
@@ -22,9 +23,9 @@ class ImageUploadWidget extends ConsumerStatefulWidget {
     this.onChanged,
     this.onBusyChanged,
     this.maxCount = 3,
-    this.maxPhotoSize = 10,
-    this.maxVideoSize = 50,
-    this.allowVideo = true,
+    this.maxPhotoSize,
+    this.maxVideoSize,
+    this.allowVideo,
     this.disabled = false,
   });
 
@@ -32,9 +33,9 @@ class ImageUploadWidget extends ConsumerStatefulWidget {
   final ValueChanged<List<String>>? onChanged;
   final ValueChanged<bool>? onBusyChanged;
   final int maxCount;
-  final int maxPhotoSize;
-  final int maxVideoSize;
-  final bool allowVideo;
+  final int? maxPhotoSize;
+  final int? maxVideoSize;
+  final bool? allowVideo;
   final bool disabled;
 
   @override
@@ -48,6 +49,21 @@ class _ImageUploadWidgetState extends ConsumerState<ImageUploadWidget> {
 
   int get _remaining => widget.maxCount - widget.images.length;
   bool get _canAdd => _remaining > 0 && !widget.disabled && !_busy;
+  int get _maxPhotoSize =>
+      widget.maxPhotoSize ??
+      ref.read(settingsProvider).media.maxRecordPhotoSize;
+  int get _maxVideoSize =>
+      widget.maxVideoSize ?? ref.read(settingsProvider).media.maxVideoSize;
+  bool get _allowVideo =>
+      widget.allowVideo ?? ref.read(settingsProvider).media.allowVideo;
+
+  void _checkMediaLimits(bool isVideo, int bytes) {
+    if (isVideo && !_allowVideo) throw Exception('设置已禁止上传视频');
+    final maxSize = isVideo ? _maxVideoSize : _maxPhotoSize;
+    if (bytes > maxSize * 1024 * 1024) {
+      throw Exception('${isVideo ? '视频' : '照片'}不能超过 $maxSize MB');
+    }
+  }
 
   void _emit(List<String> updated) {
     widget.onChanged?.call(updated);
@@ -95,7 +111,11 @@ class _ImageUploadWidgetState extends ConsumerState<ImageUploadWidget> {
     Future<List<XFile>> Function() pick, {
     bool isVideo = false,
   }) async {
-    if (!mounted || !_canAdd || (isVideo && !widget.allowVideo)) return;
+    if (!mounted || !_canAdd) return;
+    if (isVideo && !_allowVideo) {
+      _showError('设置已禁止上传视频');
+      return;
+    }
     final session = ref.read(sessionProvider);
     if (session.loading) {
       _showError('登录状态正在加载，请稍后重试');
@@ -119,16 +139,22 @@ class _ImageUploadWidgetState extends ConsumerState<ImageUploadWidget> {
       _checkUploadContext(session, petId);
       final urls = <String>[];
       final videoUrls = <String>{};
+      final selectedSizes = <({bool video, int bytes})>[];
       for (final file in files.take(_remaining)) {
+        final video = isVideo ||
+            (file.mimeType?.startsWith('video/') ?? false) ||
+            isVideoMedia(file.name);
+        final size = await file.length();
+        if (!mounted) return;
+        _checkUploadContext(session, petId);
+        _checkMediaLimits(video, size);
+        selectedSizes.add((video: video, bytes: size));
         var url = file.path;
         if (session.isReal) {
           final bytes = await file.readAsBytes();
           if (!mounted) return;
           _checkUploadContext(session, petId);
-          final maxSize = isVideo ? widget.maxVideoSize : widget.maxPhotoSize;
-          if (bytes.length > maxSize * 1024 * 1024) {
-            throw Exception('${isVideo ? '视频' : '照片'}不能超过 $maxSize MB');
-          }
+          _checkMediaLimits(video, bytes.length);
           final uploaded = await ref.read(photoRepositoryProvider).uploadMedia(
                 petId!,
                 filename: file.name,
@@ -147,10 +173,13 @@ class _ImageUploadWidgetState extends ConsumerState<ImageUploadWidget> {
           }
         }
         urls.add(url);
-        if (isVideo) videoUrls.add(url);
+        if (video) videoUrls.add(url);
       }
       if (!mounted || widget.disabled || urls.length > _remaining) return;
       _checkUploadContext(session, petId);
+      for (final selected in selectedSizes) {
+        _checkMediaLimits(selected.video, selected.bytes);
+      }
       // Commit the batch only after every upload has returned a durable URL.
       _pickedVideoPaths.addAll(videoUrls);
       _emit([...widget.images, ...urls]);
@@ -213,55 +242,59 @@ class _ImageUploadWidgetState extends ConsumerState<ImageUploadWidget> {
     if (!_canAdd) return;
     showModalBottomSheet(
       context: context,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: const Icon(LucideIcons.camera),
-                title: const Text('拍照'),
-                onTap: () {
-                  Navigator.of(ctx).pop();
-                  _takePhoto();
-                },
-              ),
-              ListTile(
-                leading: const Icon(LucideIcons.image),
-                title: const Text('从相册选择照片'),
-                onTap: () {
-                  Navigator.of(ctx).pop();
-                  _pickImages();
-                },
-              ),
-              if (widget.allowVideo) ...[
+      builder: (ctx) => Consumer(builder: (ctx, ref, _) {
+        ref.watch(settingsProvider);
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
                 ListTile(
-                  leading: const Icon(LucideIcons.film),
-                  title: const Text('选择视频'),
+                  leading: const Icon(LucideIcons.camera),
+                  title: const Text('拍照'),
                   onTap: () {
                     Navigator.of(ctx).pop();
-                    _pickVideo();
+                    _takePhoto();
                   },
                 ),
                 ListTile(
-                  leading: const Icon(LucideIcons.video),
-                  title: const Text('录制视频'),
+                  leading: const Icon(LucideIcons.image),
+                  title: const Text('从相册选择照片'),
                   onTap: () {
                     Navigator.of(ctx).pop();
-                    _recordVideo();
+                    _pickImages();
                   },
                 ),
+                if (_allowVideo) ...[
+                  ListTile(
+                    leading: const Icon(LucideIcons.film),
+                    title: const Text('选择视频'),
+                    onTap: () {
+                      Navigator.of(ctx).pop();
+                      _pickVideo();
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(LucideIcons.video),
+                    title: const Text('录制视频'),
+                    onTap: () {
+                      Navigator.of(ctx).pop();
+                      _recordVideo();
+                    },
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
-        ),
-      ),
+        );
+      }),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(settingsProvider);
     final canAdd = _canAdd && !ref.watch(sessionProvider).loading;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -300,7 +333,7 @@ class _ImageUploadWidgetState extends ConsumerState<ImageUploadWidget> {
           ),
         const SizedBox(height: HayPetSpacing.xs),
         Text(
-          '最多 ${widget.maxCount} 个附件，照片 ${widget.maxPhotoSize} MB 内${widget.allowVideo ? '，视频 ${widget.maxVideoSize} MB 内' : ''}',
+          '最多 ${widget.maxCount} 个附件，照片 $_maxPhotoSize MB 内${_allowVideo ? '，视频 $_maxVideoSize MB 内' : ''}',
           style: const TextStyle(
             fontSize: 12,
             color: HayPetColors.textTertiary,

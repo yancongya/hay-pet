@@ -10,6 +10,7 @@ import 'package:haypet_mobile/services/drift_account_settings_store.dart';
 import 'package:haypet_mobile/services/drift_sync_change_store.dart';
 import 'package:haypet_mobile/services/sync_engine.dart';
 import 'package:haypet_mobile/services/sync_pull_applier_io.dart';
+import 'package:haypet_mobile/services/settings_sync_client.dart';
 import 'package:haypet_mobile/utils/api_timestamp.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -124,9 +125,9 @@ void main() {
         (await source.select(source.accountSettingsRows).getSingle())
             .versionMicros,
         acceptedAt.microsecondsSinceEpoch);
-    final target = await open('target');
-    final targetQueue = DriftSyncChangeStore(target, scope: scope);
-    final targetSettings = DriftAccountSettingsStore(target,
+    var target = await open('target');
+    var targetQueue = DriftSyncChangeStore(target, scope: scope);
+    var targetSettings = DriftAccountSettingsStore(target,
         scope: scope, changeStore: targetQueue);
     final targetApplier = SyncPullApplier(
         database: target,
@@ -139,7 +140,7 @@ void main() {
         afterPersist: (snapshot) async => targetQueue.enqueue(
             await targetSettings.createSyncChange(
                 key: 'settings', data: snapshot)));
-    expect((await targetApplier.applyChanges(changes)).skipped, 1);
+    expect((await targetApplier.applyChanges(changes)).applied, 1);
     expect(await targetSettings.read(), second);
     expect(
         (await SyncEngine(apiClient: apiB, store: targetQueue).pushPending())
@@ -165,6 +166,77 @@ void main() {
         scope: scope, changeStore: sourceQueue);
     expect(await sourceSettings.read(), second);
     expect(await sourceQueue.countPending(), 0);
+
+    Future<void> refreshSource() => SettingsSyncClient(
+        client: apiA,
+        store: sourceSettings,
+        queue: sourceQueue,
+        isCurrentSession: () => true).refresh();
+    Future<void> refreshTarget() => SettingsSyncClient(
+        client: apiB,
+        store: targetSettings,
+        queue: targetQueue,
+        isCurrentSession: () => true).refresh();
+    await refreshSource();
+    await refreshTarget();
+    // Both clients edit their own field while starting from the same snapshot.
+    await sourceSettings
+        .saveFields({'theme': 'dark'}, changeStore: sourceQueue);
+    await targetSettings
+        .saveFields({'language': 'zh-CN'}, changeStore: targetQueue);
+    final sourceLeaf = (await sourceQueue.listPending()).single;
+    final targetLeaf = (await targetQueue.listPending()).single;
+    expect(sourceLeaf.data, {
+      'protocol_version': 2,
+      'settings': {'theme': 'dark'}
+    });
+    expect(targetLeaf.data, {
+      'protocol_version': 2,
+      'settings': {'language': 'zh-CN'}
+    });
+    final sourceReceipt =
+        await SyncEngine(apiClient: apiA, store: sourceQueue).pushPending();
+    final targetReceipt =
+        await SyncEngine(apiClient: apiB, store: targetQueue).pushPending();
+    expect(sourceReceipt.accepted, 1);
+    expect(targetReceipt.accepted, 1);
+    expect(sourceReceipt.results.single.settingsFields, ['theme']);
+    expect(targetReceipt.results.single.settingsFields, ['language']);
+    expect(sourceReceipt.results.single.settingsRevision, greaterThan(0));
+    final effective = await apiA.get('/settings') as Map<String, dynamic>;
+    expect(effective['protocol_version'], 2);
+    expect(effective['settings']['theme'], 'dark');
+    expect(effective['settings']['language'], 'zh-CN');
+    expect(effective['field_versions']['theme']['revision'],
+        sourceReceipt.results.single.settingsRevision);
+    expect(effective['field_versions']['language']['revision'],
+        targetReceipt.results.single.settingsRevision);
+    await refreshSource();
+    await refreshTarget();
+    final v2Expected = {...second, 'theme': 'dark', 'language': 'zh-CN'};
+    expect(await sourceSettings.read(), v2Expected);
+    expect(await targetSettings.read(), v2Expected);
+    await source.close();
+    opened.remove(source);
+    await target.close();
+    opened.remove(target);
+    source = await open('source');
+    target = await open('target');
+    sourceQueue = DriftSyncChangeStore(source, scope: scope);
+    targetQueue = DriftSyncChangeStore(target, scope: scope);
+    sourceSettings = DriftAccountSettingsStore(source,
+        scope: scope, changeStore: sourceQueue);
+    targetSettings = DriftAccountSettingsStore(target,
+        scope: scope, changeStore: targetQueue);
+    expect(await sourceSettings.read(), v2Expected);
+    expect(await targetSettings.read(), v2Expected);
+    expect((await sourceSettings.readFieldVersions())['theme']!.revision,
+        sourceReceipt.results.single.settingsRevision);
+    expect((await targetSettings.readFieldVersions())['language']!.revision,
+        targetReceipt.results.single.settingsRevision);
+    expect(await sourceQueue.countPending(), 0);
+    expect(await targetQueue.countPending(), 0);
+    expect((await control.get('/settings'))['field_versions'], isEmpty);
     final evidenceDir =
         Platform.environment['HAYPET_NATIVE_RECORD_EVIDENCE_DIR'];
     if (evidenceDir != null) {
@@ -182,6 +254,10 @@ void main() {
         'acknowledged_stale_pull_ignored': true,
         'fast_clock_corrected_to_server_version': true,
         'control_account_isolated': true,
+        'v2_after_round_trip': v2Expected,
+        'v2_effective_get_verified': true,
+        'v2_independent_field_edits_and_reopen': true,
+        'v2_field_versions': effective['field_versions'],
         'scope':
             'native file-backed settings/outbox with real push/pull; not Vue settings UI',
         'not_verified': ['native_ui', 'physical_devices', 'web_settings_sync'],

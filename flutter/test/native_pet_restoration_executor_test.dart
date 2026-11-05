@@ -513,6 +513,8 @@ void main() {
     final raw = sqlite.sqlite3.open(file.path);
     raw.execute(
         'ALTER TABLE remote_pet_deletion_rows DROP COLUMN restoration_json');
+    raw.execute(
+        'ALTER TABLE account_settings_rows DROP COLUMN field_versions_json');
     raw.execute('PRAGMA user_version = 13');
     raw.close();
     h.db = AppDatabase.open(scope: _scope, directory: h.directory);
@@ -521,7 +523,7 @@ void main() {
     expect(
         (await h.db.customSelect('PRAGMA user_version').getSingle())
             .read<int>('user_version'),
-        14);
+        15);
   });
 }
 

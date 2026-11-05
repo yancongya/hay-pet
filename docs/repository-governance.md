@@ -71,8 +71,7 @@ standards and its implementation progress belongs in `docs/PLAN.md`.
 `start.ps1`, `flutter-static-web.ps1`, `serve_flutter_web.ps1`,
 `serve_flutter_web.bat`, and `test-full.py` remain only for compatibility or
 historical workflows. Their replacement is listed in `scripts/README.md`.
-An old static build cannot prove current work; a fresh smoke build can prove
-the tested browser scope. Native tests require an actual native target;
+Native tests require an actual native target;
 iOS execution additionally requires macOS with the full Apple toolchain.
 
 Do not add a second script for an existing job. Extend the canonical script or
@@ -86,6 +85,8 @@ add a focused helper and document the relationship.
 - Evidence must record date, command, backend origin, account/user ID class,
   mode, viewport/device, and result. Historical evidence cannot satisfy a new
   verification claim.
+
+Build reuse and run cleanup follow [development standards](development-standards.md#build-and-cleanup).
 
 ## New document and script checklist
 

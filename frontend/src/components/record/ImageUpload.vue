@@ -64,6 +64,24 @@ function isVideoUrl(url: string): boolean {
   return pickedVideos.has(url) || /\.(mp4|webm|ogg|ogv|mov|m4v)(?:[?#].*)?$/i.test(url) || url.startsWith('data:video/')
 }
 
+function validateFile(file: File): boolean {
+  const video = isVideoFile(file)
+  if (video && !settingsStore.mediaSettings.allowVideo) {
+    message.warning(t('imageUpload.warning.videoNotAllowed'))
+    return false
+  }
+  if (!video && !file.type.startsWith('image/')) {
+    message.warning(t('imageUpload.warning.unsupportedFileType'))
+    return false
+  }
+  const max = settingsStore.getMaxFileSize(video ? 'video' : props.context)
+  if (file.size > max * 1024 * 1024) {
+    message.warning(t(video ? 'imageUpload.warning.videoTooLarge' : 'imageUpload.warning.imageTooLarge', { max }))
+    return false
+  }
+  return true
+}
+
 async function handleFileChange(event: Event) {
   const input = event.target as HTMLInputElement
   const files = Array.from(input.files || [])
@@ -77,12 +95,6 @@ async function handleFileChange(event: Event) {
     return
   }
 
-  const allowVideo = settingsStore.mediaSettings.allowVideo
-  const maxSize = props.context === 'record'
-    ? settingsStore.mediaSettings.maxRecordPhotoSize
-    : settingsStore.mediaSettings.maxAlbumSize
-  const maxVideoSize = settingsStore.mediaSettings.maxVideoSize
-
   const selected: File[] = []
   for (const file of files) {
     if (fileList.value.length + selected.length >= props.maxCount) {
@@ -90,30 +102,7 @@ async function handleFileChange(event: Event) {
       break
     }
 
-    const isVideo = isVideoFile(file)
-
-    if (isVideo && !allowVideo) {
-      message.warning(t('imageUpload.warning.videoNotAllowed'))
-      continue
-    }
-
-    if (isVideo) {
-      if (file.size > maxVideoSize * 1024 * 1024) {
-        message.warning(t('imageUpload.warning.videoTooLarge', { max: maxVideoSize }))
-        continue
-      }
-    } else {
-      if (!file.type.startsWith('image/')) {
-        message.warning(t('imageUpload.warning.unsupportedFileType'))
-        continue
-      }
-      if (file.size > maxSize * 1024 * 1024) {
-        message.warning(t('imageUpload.warning.imageTooLarge', { max: maxSize }))
-        continue
-      }
-    }
-
-    selected.push(file)
+    if (validateFile(file)) selected.push(file)
   }
   if (!selected.length) return
   uploading.value = true
@@ -121,6 +110,8 @@ async function handleFileChange(event: Event) {
   try {
     const urls: string[] = []
     for (const file of selected) {
+      // Recheck queued files against settings received during the previous upload.
+      if (!validateFile(file)) continue
       const url = demo ? URL.createObjectURL(file) : (await mediaApi.upload(petId!, file)).url
       if (disposed) return
       if (petStore.activePetId !== petId || localStorage.getItem('access_token') !== token) {
@@ -204,7 +195,9 @@ const canAdd = computed(() => fileList.value.length < props.maxCount && !uploadi
     </div>
 
     <div class="image-hint">
-      {{ t('imageUpload.hint.limits', { max: maxCount, photoSize: settingsStore.mediaSettings.maxRecordPhotoSize, videoSize: settingsStore.mediaSettings.maxVideoSize }) }}
+      {{ t(settingsStore.mediaSettings.allowVideo ? 'imageUpload.hint.limits' : 'imageUpload.hint.imagesOnly', {
+        max: maxCount, photoSize: settingsStore.getMaxFileSize(context), videoSize: settingsStore.getMaxFileSize('video'),
+      }) }}
     </div>
 
     <input

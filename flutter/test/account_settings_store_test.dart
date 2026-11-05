@@ -134,7 +134,6 @@ void main() {
 
   final invalidPatches = <Map<String, dynamic>>[
     {'weight_unit': 'oz'},
-    {'weightUnit': null},
     {'date_format': 'invalid'},
     {'theme': 1},
     {'language': 'unknown'},

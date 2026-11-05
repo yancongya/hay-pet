@@ -10,6 +10,7 @@ import 'account_storage_scope.dart';
 import 'drift_sync_change_store.dart';
 import 'sync_change_store.dart';
 import 'sync_change_builder.dart';
+import 'settings_field_protocol.dart';
 
 class DriftAccountSettingsStore extends AccountSettingsStore {
   const DriftAccountSettingsStore(this.database,
@@ -23,6 +24,75 @@ class DriftAccountSettingsStore extends AccountSettingsStore {
   final AppDatabase database;
   final DriftSyncChangeStore _changeStore;
   final DateTime Function()? _now;
+
+  @override
+  DateTime fieldNow() => _now?.call() ?? super.fieldNow();
+
+  @override
+  Future<T> fieldTransaction<T>(
+          Future<T> Function(Map<String, dynamic>, SettingsFieldMetadata,
+                  SettingsFieldWriter)
+              operation,
+          {bool Function()? isCurrentSession}) =>
+      _transaction(() async {
+        final row = await _row();
+        final current = await _read();
+        final metadata = SettingsFieldMetadata.fromLegacy(
+            row.fieldVersionsJson, current, row.versionMicros);
+        if (row.fieldVersionsJson == null) {
+          await (database.update(database.accountSettingsRows)
+                ..where((row) => row.id.equals(1)))
+              .write(AccountSettingsRowsCompanion(
+                  fieldVersionsJson: Value(metadata.encode())));
+        }
+        return operation(current, metadata, (next, afterPersist) async {
+          await (database.update(database.accountSettingsRows)
+                ..where((row) => row.id.equals(1)))
+              .write(AccountSettingsRowsCompanion(
+            snapshotJson: Value(jsonEncode(next)),
+            fieldVersionsJson: Value(metadata.encode()),
+          ));
+          await afterPersist?.call();
+        });
+      }, isCurrentSession);
+
+  void _requireQueue(SyncChangeStore queue) {
+    if (queue is! DriftSyncChangeStore ||
+        !identical(queue.database, database) ||
+        queue.scope.namespace != scope.namespace) {
+      throw StateError('设置与同步队列必须使用同一账号数据库');
+    }
+  }
+
+  @override
+  Future<Map<String, dynamic>> saveFields(Map<String, dynamic> patch,
+      {required SyncChangeStore changeStore,
+      bool enqueue = true,
+      bool Function()? isCurrentSession}) {
+    _requireQueue(changeStore);
+    return super.saveFields(patch,
+        changeStore: changeStore,
+        enqueue: enqueue,
+        isCurrentSession: isCurrentSession);
+  }
+
+  @override
+  Future<void> applyFieldSnapshot(Map<String, dynamic> response,
+      {required SyncChangeStore changeStore,
+      bool Function()? isCurrentSession}) {
+    _requireQueue(changeStore);
+    return super.applyFieldSnapshot(response,
+        changeStore: changeStore, isCurrentSession: isCurrentSession);
+  }
+
+  @override
+  Future<bool> applySettingsChange(Map<String, dynamic> change,
+      {required SyncChangeStore changeStore,
+      bool Function()? isCurrentSession}) {
+    _requireQueue(changeStore);
+    return super.applySettingsChange(change,
+        changeStore: changeStore, isCurrentSession: isCurrentSession);
+  }
 
   @override
   Future<Map<String, dynamic>> read({bool Function()? isCurrentSession}) {
@@ -40,8 +110,17 @@ class DriftAccountSettingsStore extends AccountSettingsStore {
       if (validated.isEmpty) return current;
       final next = AccountSettingsStore.merge(current, validated);
       var version = (_now?.call() ?? DateTime.now()).microsecondsSinceEpoch;
-      final previous = (await _row()).versionMicros;
+      final row = await _row();
+      final previous = row.versionMicros;
       if (previous != null && previous >= version) version = previous + 1;
+      final metadata = SettingsFieldMetadata.fromLegacy(
+          row.fieldVersionsJson, current, row.versionMicros);
+      version = settingsWriteTime(
+              settingsLeaves(next).keys.toSet(),
+              metadata,
+              const [],
+              DateTime.fromMicrosecondsSinceEpoch(version, isUtc: true))
+          .microsecondsSinceEpoch;
       for (final pending in await _changeStore.listPending()) {
         if (pending.entityType == 'settings' &&
             pending.updatedAt.microsecondsSinceEpoch >= version) {
@@ -104,8 +183,19 @@ class DriftAccountSettingsStore extends AccountSettingsStore {
     bool Function()? isCurrentSession,
   }) =>
       _transaction(() async {
-        final version = (await _row()).versionMicros;
-        if (version == null) throw StateError('请先保存设置再生成同步变更');
+        final row = await _row();
+        final persisted = row.versionMicros;
+        if (persisted == null) throw StateError('请先保存设置再生成同步变更');
+        final metadata = SettingsFieldMetadata.decode(row.fieldVersionsJson);
+        final version = settingsWriteTime(
+                scopedSettingsLeaves(key, 'update', data, metadata)
+                    .keys
+                    .toSet(),
+                metadata,
+                const [],
+                DateTime.fromMicrosecondsSinceEpoch(persisted, isUtc: true))
+            .microsecondsSinceEpoch;
+        if (version != persisted) await _write(await _read(), version);
         return settingsSyncChange(key: key, data: data).copyWith(
           updatedAt: DateTime.fromMicrosecondsSinceEpoch(version, isUtc: true),
           localId: 'settings:$key:update:$version',
@@ -177,10 +267,16 @@ class DriftAccountSettingsStore extends AccountSettingsStore {
       database.select(database.accountSettingsRows).getSingle();
 
   Future<void> _write(Map<String, dynamic> snapshot, int version) async {
+    final previous = await _row();
+    final metadata = SettingsFieldMetadata.fromLegacy(
+        previous.fieldVersionsJson,
+        AccountSettingsStore.decodeStored(previous.snapshotJson),
+        previous.versionMicros);
     await (database.update(database.accountSettingsRows)
           ..where((row) => row.id.equals(1)))
         .write(AccountSettingsRowsCompanion(
             snapshotJson: Value(jsonEncode(snapshot)),
+            fieldVersionsJson: Value(metadata.encode()),
             versionMicros: Value(version)));
   }
 

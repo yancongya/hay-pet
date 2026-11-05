@@ -6,6 +6,7 @@ import '../models/event_record.dart';
 import '../services/account_settings_store.dart';
 import '../services/account_storage_scope.dart';
 import '../services/sync_change_store.dart';
+import '../services/settings_sync_client.dart';
 import '../utils/weight_units.dart';
 import 'account_storage_providers.dart';
 import 'session_providers.dart';
@@ -99,6 +100,7 @@ class SettingsState {
     this.media = const MediaSettings(),
     this.showSystemLogs = true,
     this.loading = true,
+    this.error,
   });
 
   final WeightUnit weightUnit;
@@ -108,6 +110,7 @@ class SettingsState {
   final MediaSettings media;
   final bool showSystemLogs;
   final bool loading;
+  final String? error;
 
   ThemeMode get materialThemeMode {
     return switch (themeMode) {
@@ -132,6 +135,7 @@ class SettingsState {
     MediaSettings? media,
     bool? showSystemLogs,
     bool? loading,
+    String? error,
   }) {
     return SettingsState(
       weightUnit: weightUnit ?? this.weightUnit,
@@ -141,6 +145,7 @@ class SettingsState {
       media: media ?? this.media,
       showSystemLogs: showSystemLogs ?? this.showSystemLogs,
       loading: loading ?? this.loading,
+      error: error,
     );
   }
 }
@@ -153,7 +158,7 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
         _changeStore = _ref.read(syncChangeStoreProvider),
         super(const SettingsState()) {
     _ref.onDispose(() => _active = false);
-    load();
+    load(fetchRemote: true);
   }
 
   final Ref _ref;
@@ -169,7 +174,7 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
       identical(_ref.read(sessionProvider), _session) &&
       _ref.read(accountStorageScopeProvider).namespace == _scope.namespace;
 
-  Future<void> load() async {
+  Future<void> load({bool fetchRemote = false}) async {
     if (!_isCurrent) return;
     final revision = ++_revision;
     try {
@@ -177,12 +182,35 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
       if (!_isCurrent || revision != _revision) return;
       state = _settingsFromMap(settings);
       _publishWeightUnit();
+      if (fetchRemote && _session.isReal && _scope.isAccount) {
+        await refreshRemote();
+      }
     } catch (_) {
       // Invalid/unavailable scoped storage must not crash app initialization.
       // Keep the persisted document intact so a subsequent write can reject it.
       if (_isCurrent && revision == _revision) {
-        state = state.copyWith(loading: false);
+        state = state.copyWith(loading: false, error: '设置读取失败，请重试');
       }
+    }
+  }
+
+  Future<void> refreshRemote({bool Function()? isCurrentRun}) async {
+    bool current() => _isCurrent && (isCurrentRun?.call() ?? true);
+    if (!current() || !_session.isReal || !_scope.isAccount) return;
+    final client = _ref.read(accountApiClientProvider);
+    try {
+      await SettingsSyncClient(
+              client: client,
+              store: _store,
+              queue: _changeStore,
+              isCurrentSession: current)
+          .refresh();
+      if (!current()) return;
+      await load();
+      if (current() && state.error != null) throw StateError(state.error!);
+    } catch (_) {
+      if (current()) state = state.copyWith(error: '云端设置同步失败，请重试');
+      rethrow;
     }
   }
 
@@ -240,12 +268,17 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
     _checkWritable();
     final oldMedia = state.media;
     if (_sameMedia(oldMedia, media)) return;
-    await _save('media', {'media': media.toMap()}, state.copyWith(media: media),
+    final before = oldMedia.toMap();
+    final changed = <String, dynamic>{
+      for (final entry in media.toMap().entries)
+        if (entry.value != before[entry.key]) entry.key: entry.value
+    };
+    await _save('media', {'media': changed}, state.copyWith(media: media),
         '媒体设置', _mediaSummary(oldMedia), _mediaSummary(media));
   }
 
   void _checkWritable() {
-    if (!_isCurrent) throw StateError('Settings session changed');
+    if (!_isCurrent) throw StateError('登录账号已变更，请重试');
     _scope.requireUsable();
   }
 
@@ -264,9 +297,12 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
     state = next.copyWith(loading: false);
     _publishWeightUnit();
     try {
-      final settings = await _store.update(patch,
-          isCurrentSession: () => _isCurrent,
-          afterPersist: (snapshot) => _enqueueSettingsChange(key, snapshot));
+      final settings = await _store.saveFields(
+        patch,
+        changeStore: _changeStore,
+        enqueue: _session.isReal,
+        isCurrentSession: () => _isCurrent,
+      );
       _checkWritable();
       if (revision == _revision) {
         state = _settingsFromMap(settings);
@@ -314,19 +350,6 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
       // 设置保存不依赖审计日志成功。
     }
   }
-
-  Future<void> _enqueueSettingsChange(
-      String key, Map<String, dynamic> snapshot) async {
-    if (!_isCurrent || !_session.isReal) return;
-    await _changeStore.enqueue(
-      await _store.createSyncChange(
-        key: key,
-        data: _settingsSnapshot(_settingsFromMap(snapshot)),
-        isCurrentSession: () => _isCurrent,
-      ),
-      isCurrentSession: () => _isCurrent,
-    );
-  }
 }
 
 SettingsState _settingsFromMap(Map<String, dynamic> values) => SettingsState(
@@ -339,15 +362,6 @@ SettingsState _settingsFromMap(Map<String, dynamic> values) => SettingsState(
       showSystemLogs: values['show_system_logs'] as bool? ?? true,
       loading: false,
     );
-
-Map<String, dynamic> _settingsSnapshot(SettingsState state) => {
-      'weight_unit': state.weightUnit.label,
-      'date_format': state.dateFormat,
-      'theme': state.themeMode.name,
-      'language': _languageValue(state.language),
-      'show_system_logs': state.showSystemLogs,
-      'media': state.media.toMap(),
-    };
 
 WeightUnit _weightUnitFromLabel(String? label) {
   return switch (label) {

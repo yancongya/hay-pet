@@ -5,6 +5,7 @@ import '../api/client.dart';
 import '../models/sync_change.dart';
 import '../utils/api_timestamp.dart';
 import 'sync_change_store.dart';
+import 'settings_field_protocol.dart';
 
 typedef PushPending = Future<SyncPushSummary> Function({
   Set<String>? localIds,
@@ -182,12 +183,29 @@ class SyncEngine {
     final skippedKeys = <(String, String)>{};
     final resultReasons = <(String, String), String>{};
     final resultVersions = <(String, String), DateTime>{};
+    final settingsReceipts = <String, SettingsFieldReceipt>{};
     var accepted = 0;
     var rejected = 0;
     var skipped = 0;
 
     for (final result in resultDetails) {
       final key = _entityKey(result.entityType, result.entityId);
+      if (result.entityType == 'settings' && !result.isRejected) {
+        final change = pending.singleWhere((item) =>
+            item.entityType == result.entityType &&
+            item.entityId == result.entityId);
+        if (change.data?['protocol_version'] == 2 ||
+            result.settingsRevision != null) {
+          settingsReceipts[change.localId] = SettingsFieldReceipt.fromJson({
+            'settings_fields': result.settingsFields,
+            'settings_revision': result.settingsRevision,
+            'effective_updated_at':
+                result.effectiveUpdatedAt?.toUtc().toIso8601String(),
+          }, change);
+        } else if (result.effectiveUpdatedAt == null) {
+          throw const FormatException('设置同步回执缺少有效版本，请升级服务器后重试');
+        }
+      }
       final reason = result.reason;
       final version = result.effectiveUpdatedAt;
       if (version != null) resultVersions[key] = version;
@@ -223,13 +241,24 @@ class SyncEngine {
       }
     }
 
-    await _store.reconcilePush(
-      submitted: pending,
-      acknowledgedLocalIds: acknowledgedLocalIds,
-      acknowledgedVersions: acknowledgedVersions,
-      retryErrors: retryErrors,
-      isCurrentSession: isCurrentSession,
-    );
+    if (settingsReceipts.isNotEmpty) {
+      await _store.reconcileSettingsPush(
+        submitted: pending,
+        receipts: settingsReceipts,
+        acknowledgedLocalIds: acknowledgedLocalIds,
+        acknowledgedVersions: acknowledgedVersions,
+        retryErrors: retryErrors,
+        isCurrentSession: isCurrentSession,
+      );
+    } else {
+      await _store.reconcilePush(
+        submitted: pending,
+        acknowledgedLocalIds: acknowledgedLocalIds,
+        acknowledgedVersions: acknowledgedVersions,
+        retryErrors: retryErrors,
+        isCurrentSession: isCurrentSession,
+      );
+    }
     return SyncPushSummary(
       accepted: accepted,
       rejected: rejected,
@@ -268,6 +297,16 @@ List<SyncPushResultDetail> _parsePushResults(
     final status = raw['status'];
     final reason = raw['reason'];
     final effectiveVersion = raw['effective_updated_at'];
+    final settingsRevision = raw['settings_revision'];
+    final settingsFields = raw['settings_fields'];
+    if (entityType == 'settings' &&
+        ((settingsRevision != null &&
+                (settingsRevision is! int || settingsRevision <= 0)) ||
+            (settingsFields != null &&
+                (settingsFields is! List ||
+                    settingsFields.any((field) => field is! String))))) {
+      throw const FormatException('设置同步回执字段格式无效，已保留待同步更改');
+    }
     if (entityType is! String ||
         entityType.trim().isEmpty ||
         entityId is! String ||
@@ -299,6 +338,10 @@ List<SyncPushResultDetail> _parsePushResults(
         effectiveUpdatedAt: effectiveVersion is String
             ? parseApiTimestamp(effectiveVersion)
             : null,
+        settingsRevision: settingsRevision as int?,
+        settingsFields: settingsFields == null
+            ? null
+            : (settingsFields as List).cast<String>(),
       ),
     );
   }

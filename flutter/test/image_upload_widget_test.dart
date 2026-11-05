@@ -8,10 +8,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haypet_mobile/api/client.dart';
+import 'package:haypet_mobile/database/app_database.dart';
 import 'package:haypet_mobile/l10n/app_localizations.dart';
 import 'package:haypet_mobile/models/pet.dart';
 import 'package:haypet_mobile/models/weight_record.dart';
 import 'package:haypet_mobile/providers/pet_providers.dart';
+import 'package:haypet_mobile/providers/database_providers.dart';
 import 'package:haypet_mobile/providers/media_access_provider.dart';
 import 'package:haypet_mobile/providers/photo_providers.dart';
 import 'package:haypet_mobile/providers/session_providers.dart';
@@ -35,6 +37,7 @@ const _previewKey = ValueKey('record-attachment-preview');
 const _thumbnailKey = ValueKey('record-attachment-0');
 const _existingImage = '/uploads/account/pet/existing.png';
 const _uploadedImage = '/uploads/account/pet/uploaded.png';
+late AppDatabase _database;
 
 Future<void> _pumpAttachments(
   WidgetTester tester,
@@ -43,7 +46,10 @@ Future<void> _pumpAttachments(
   final media = testMediaAccess();
   addTearDown(media.dispose);
   await tester.pumpWidget(ProviderScope(
-    overrides: [mediaAccessProvider.overrideWithValue(media)],
+    overrides: [
+      mediaAccessProvider.overrideWithValue(media),
+      databaseProvider.overrideWithValue(_database),
+    ],
     child: MaterialApp(
       locale: const Locale('zh'),
       supportedLocales: AppLocalizations.supportedLocales,
@@ -94,7 +100,11 @@ Future<void> _closePreview(WidgetTester tester) async {
 }
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    _database = AppDatabase.memory();
+  });
+  tearDown(() => _database.close());
   setUp(() {
     final original = VideoPlayerPlatform.instance;
     VideoPlayerPlatform.instance = FakeVideoPlatform();
@@ -414,7 +424,7 @@ void main() {
 
     testWidgets('visitor selection remains local without calling media upload',
         (tester) async {
-      const path = '/local/visitor-video.mp4';
+      final path = _pickedFile('visitor-video.mp4', [0, 1, 2]).path;
       _stubPicker(tester, [path]);
       final client = _UploadClient();
       final harness = await _pumpUploadHarness(tester, client, real: false);
@@ -473,10 +483,10 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('remembers video picker type for an opaque browser blob URL',
+    testWidgets('remembers video picker type for an opaque local filename',
         (tester) async {
       const channel = MethodChannel('plugins.flutter.io/image_picker');
-      const blob = 'blob:https://example.test/opaque-video-id';
+      final blob = _pickedFile('opaque-video-id', [0, 1, 2]).path;
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         channel,
         (call) async => call.method == 'pickVideo' ? blob : null,
@@ -486,6 +496,7 @@ void main() {
 
       var images = <String>[];
       await tester.pumpWidget(ProviderScope(
+        overrides: [databaseProvider.overrideWithValue(_database)],
         child: MaterialApp(
           locale: const Locale('zh'),
           supportedLocales: AppLocalizations.supportedLocales,
@@ -503,7 +514,13 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('添加照片或视频'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('选择视频'));
+      await tester.runAsync(() async {
+        await tester.tap(find.text('选择视频'));
+        for (var i = 0; i < 100 && images.isEmpty; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+          await tester.pump();
+        }
+      });
       await tester.pumpAndSettle();
 
       expect(images, [blob]);
@@ -599,6 +616,7 @@ Future<_UploadHarness> _pumpUploadHarness(
   final media = testMediaAccess();
   addTearDown(media.dispose);
   final container = ProviderContainer(overrides: [
+    databaseProvider.overrideWithValue(_database),
     mediaAccessProvider.overrideWithValue(media),
     petRepositoryProvider.overrideWithValue(pets),
     photoRepositoryProvider.overrideWithValue(ApiPhotoRepository(ApiClient(

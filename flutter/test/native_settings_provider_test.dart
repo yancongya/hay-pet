@@ -5,6 +5,7 @@ import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haypet_mobile/database/app_database.dart';
+import 'package:haypet_mobile/api/client.dart';
 import 'package:haypet_mobile/models/event_record.dart';
 import 'package:haypet_mobile/providers/account_storage_providers.dart';
 import 'package:haypet_mobile/providers/database_providers.dart';
@@ -44,6 +45,7 @@ void main() {
     });
     ProviderContainer create() {
       final container = ProviderContainer(overrides: [
+        accountApiClientProvider.overrideWithValue(_OfflineSettingsClient()),
         apiBaseUrlProvider
             .overrideWithValue('https://settings-provider.test/api/v1'),
         databaseProvider.overrideWith((ref) {
@@ -85,16 +87,21 @@ void main() {
     final oldNotifier = container.read(settingsProvider.notifier);
     await oldNotifier.setWeightUnit(WeightUnit.kilogram);
     await oldNotifier.setThemeMode(HayPetThemeMode.dark);
-    expect((await aQueue.listPending()).last.data?['weight_unit'], 'kg');
-    expect((await aQueue.listPending()).last.data?['theme'], 'dark');
+    expect((await aQueue.listPending()).first.data, {
+      'protocol_version': 2,
+      'settings': {'weight_unit': 'kg'}
+    });
+    expect((await aQueue.listPending()).last.data, {
+      'protocol_version': 2,
+      'settings': {'theme': 'dark'}
+    });
     expect(container.read(weightStateProvider).unit, WeightUnit.kilogram);
     expect(await aStore.read(), {'weight_unit': 'kg', 'theme': 'dark'});
     final version = (await aQueue.database
             .select(aQueue.database.accountSettingsRows)
             .getSingle())
         .versionMicros;
-    expect((await aQueue.listPending()).last.updatedAt.microsecondsSinceEpoch,
-        version);
+    expect(version, isNull);
 
     final b = await login(container, 'b');
     expect(b.weightUnit, WeightUnit.gram);
@@ -108,8 +115,11 @@ void main() {
     expect(
         (await container.read(syncChangeStoreProvider).listPending())
             .single
-            .data?['theme'],
-        'light');
+            .data,
+        {
+          'protocol_version': 2,
+          'settings': {'theme': 'light'}
+        });
 
     container.dispose();
     containers.remove(container);
@@ -126,6 +136,13 @@ void main() {
     expect((await login(container, 'b')).themeMode, HayPetThemeMode.light);
     expect(await container.read(syncChangeStoreProvider).countPending(), 1);
   });
+}
+
+class _OfflineSettingsClient extends ApiClient {
+  _OfflineSettingsClient()
+      : super(baseUrl: 'https://settings-provider.test/api/v1');
+  @override
+  Future<dynamic> get(String path) async => throw StateError('测试离线');
 }
 
 class _WeightNotifier extends WeightNotifier {

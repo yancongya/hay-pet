@@ -3,6 +3,8 @@
 Run commands from the repository root unless noted. Development and acceptance
 use real backend accounts; demo output is only a visual fallback.
 See [governance](../docs/repository-governance.md) for ownership and evidence rules.
+Select focused checks and rebuild only as required by
+[Build and Cleanup](../docs/development-standards.md#build-and-cleanup).
 
 ## Canonical Entries
 
@@ -28,6 +30,7 @@ npm --prefix frontend run build
 (cd flutter && flutter analyze)
 bash scripts/run-flutter-test.sh
 python3 -m unittest discover -s scripts/tests -v
+node --test scripts/tests/*.test.mjs
 git diff --check
 ```
 
@@ -58,9 +61,20 @@ The settings case additionally records `native-settings-sync.json`: native
 settings/outbox commit, file reopen, same-user two-client push/pull, pending
 and stale-response protection, fast-clock correction and control-account
 isolation. Native settings require the server's `effective_updated_at` receipt;
-older servers leave the queue pending for upgrade. It does not claim Vue's currently
-local-only settings UI participates in account sync. All four native tests use
+v2 additionally requires `settings_revision` and `settings_fields`; older
+servers leave v2 requests pending for upgrade. All four native tests use
 `HAYPET_NATIVE_RECORD_API_BASE` and the runner's evidence directory.
+
+The authenticated browser journey separately records `settings-journey.json`:
+all eleven settings leaves through Web and Flutter Web controls, same-user API
+readback, reconnect merging, refresh/relogin and actual theme pixels. Every
+leaf uses a non-default value for refresh and same-document logout/login;
+fresh-client login is recorded separately. Final API values are compared
+field-by-field, not inferred from revision counts. The small
+`settings-journey-values.mjs` helper and `scripts/tests/settings-journey-values.test.mjs`
+guard these fixtures and value assertions without pretending to execute UI. The page
+audit changes themes through settings UI and verifies the selected option and
+rendered chrome after each reload/viewport. Neither path proves native device UI.
 
 The catalog case records `native-catalog-sync.json`: pet/user-tag stable-ID
 create, update and delete with committed-server response loss, file reopen,
@@ -131,6 +145,7 @@ FastAPI. macOS/Linux Flutter live preview is documented in
 | `setup-reference.ps1` | Same reference setup for PowerShell | PowerShell + Git | Git checkout | Reference setup only |
 | `tests/test_flutter_test_runner.py` | Runner exit/error behavior | Python 3 + Bash | Fake executable | Script regression |
 | `tests/test_repository_governance.py` | Catalog, doc links, archive/requirement traceability, Docker entry and smoke ownership | Python 3 | Repository files | Static governance regression |
+| `tests/test_smoke_cleanup.py` | Configuration failure and canonical static-server cleanup | Python 3 + Bash/curl | Temporary HTTP stub/static server, no Flutter or account | Process/data/log cleanup on success/failure; reusable build preserved |
 | `tests/test_record_history_audit_cli.py` | Standalone audit import/output/immutability boundaries | Python + server dependencies | Disposable legacy SQLite copies | Offline CLI regression only |
 
 ## Compatibility and Legacy

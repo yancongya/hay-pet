@@ -4,8 +4,10 @@ import { useI18n } from 'vue-i18n'
 import { Camera, X, Move, ZoomIn, Image as ImageIcon, User } from 'lucide-vue-next'
 import { message } from 'ant-design-vue'
 import MediaDisplay from './MediaDisplay.vue'
+import { useSettingsStore } from '@/stores/settings'
 
 const { t } = useI18n()
+const settingsStore = useSettingsStore()
 
 interface Props {
   modelValue?: string
@@ -88,8 +90,7 @@ function handleFileChange(event: Event) {
     target.value = ''
     return
   }
-  if (file.size > 5 * 1024 * 1024) {
-    message.warning(t('avatar.error.imageTooLarge'))
+  if (!withinSizeLimit(file)) {
     target.value = ''
     return
   }
@@ -102,6 +103,13 @@ function handleFileChange(event: Event) {
   cropScale.value = 100
   showCropPanel.value = true
   target.value = ''
+}
+
+function withinSizeLimit(file: Blob): boolean {
+  const max = settingsStore.getMaxFileSize(props.mode)
+  if (file.size <= max * 1024 * 1024) return true
+  message.warning(t('imageUpload.warning.imageTooLarge', { max }))
+  return false
 }
 
 function onCropImgLoad(e: Event) {
@@ -254,6 +262,8 @@ function confirmCrop() {
         reportCropFailure(operation)
         return
       }
+      // The effective limit can change while the crop is open or encoding.
+      if (!withinSizeLimit(blob)) return
       const file = new File([blob], `${sourceName}.jpg`, {
         type: 'image/jpeg',
         lastModified: Date.now(),

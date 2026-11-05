@@ -169,9 +169,11 @@ in `docs/PLAN.md` and the dated verification report.
   is still pending; an empty new scope is not evidence that legacy data was lost.
 - Account settings persist as one allowlisted JSON document. Canonical
   snake_case fields accept known Web/legacy aliases, merge partial media
-  settings, reject invalid known values and ignore unknown/credential keys.
-  Pull reloads the shared settings provider. Pending local settings defer a
-  known settings snapshot without advancing its pull cursor.
+  settings and reject invalid known values. New sync requests are strict
+  single-leaf v2 envelopes; historical unknown fields are not exposed.
+  Pull reloads the shared provider and protects pending leaves, not unrelated
+  settings. The effective GET snapshot recovers fields behind an existing
+  cursor. See [settings protocol](features/settings.md#field-level-protocol-v2).
 - Native pet/tag/photo REST refresh protects pending changes, row fingerprints and
   writes completed while reads were in flight. Editing an unpushed creation
   retains its ID; pet/tag retain `create`, while photo edits may coalesce to a
@@ -187,10 +189,11 @@ in `docs/PLAN.md` and the dated verification report.
   create/delete retains a deletion marker even when the row never arrived.
   Mismatched IDs/owners and stale REST timestamps reject; pet pull snapshots
   contain the committed full row, not just a partial submitted patch.
-- Web settings and queue use SharedPreferences; native settings and queue use
+- Flutter Web settings and queue use SharedPreferences; native settings and queue use
   account-scoped Drift (outbox introduced in v9) as described below. External backup
   preferences/credentials and some runtime preferences are still global;
-  this is not complete application-wide account isolation. Legacy recovery
+  Vue uses its backend/account-scoped settings cache and exact request retry.
+  This is not complete application-wide account isolation. Legacy recovery
   and native-device acceptance remain separate work.
 
 ### Native Timestamp Precision (Schema v10)
@@ -581,23 +584,38 @@ not establish full offline binary support or complete page/theme verification.
   document. The raw preference text is retained in the new row and untouched in
   preferences; a committed marker prevents later reimport. Global legacy keys
   are never attributed to a newly logged-in account.
-- Normalized settings and the provider's complete pending snapshot commit or
-  roll back together. Remote merge checks pending settings within the same
-  transaction and compares the retained whole-snapshot version after pending
-  acknowledgement. Provably older pages are consumed without mutation; equal
-  versions cannot alter known values, and missing versions reject. Session
+- Schema v15 adds nullable field-version metadata to the existing v11 row.
+  Normalized settings and individual pending leaf requests commit or roll
+  back together. Old raw documents, queue fingerprints and whole-document
+  versions remain preserved for legacy compatibility. Remote merge and exact
+  acknowledgement check pending leaves within the same transaction, using
+  server change revisions per field. Provably older field revisions are
+  consumed without mutation; equal revisions cannot change known values.
+  Missing field metadata cannot acknowledge a v2 request. Session
   changes and database/namespace mismatches reject before
   publishing state. Invalid stored settings are preserved and reject writes;
   startup may display defaults but must not overwrite the damaged document.
+- Legacy whole-document timestamps are retained per existing snapshot leaf
+  in `legacy_timestamps`, without fabricated change revisions. New leaves do
+  not inherit that old clock. Remote merges and local write timestamps use the
+  fallback until a genuine field version replaces it. Matching legacy
+  timestamp-only acknowledgements update unchanged affected leaves atomically
+  with dequeueing; later pending edits remain protected.
+- `legacy_deletes` persists the original leaf set for each observed opaque
+  legacy deletion revision, including empty scopes. Cursor replay cannot
+  expand that deletion to fields learned afterward. This client-side guard
+  does not reconstruct unknown server history.
 - Native settings acknowledgement requires the receipt's server
-  `effective_updated_at`, persisted with dequeueing only when the submitted
-  snapshot still matches. Server clock clamping cannot strand the local version
+  `effective_updated_at`, `settings_revision` and `settings_fields`, persisted
+  with dequeueing only when the submitted request still matches. An old
+  receipt cannot overwrite a later local edit. Server clock clamping cannot strand the local version
   in the future. Exact backend request fingerprints retain the original receipt
   after later edits; conflicting same-version requests are not acknowledged.
-  Older servers without this receipt field leave settings pending for upgrade.
+  Older servers without v2 receipt metadata leave v2 settings pending for upgrade.
 - Migration preserves existing settings and queues, not proof that every
   historical cross-storage write had completed. It does not guess repairs for
-  older mismatched snapshots, and does not implement Vue/backend settings APIs.
+  older mismatched snapshots. Vue, Flutter Web and native code consume the
+  same authenticated `/settings` projection, while retaining their own storage adapters.
 - Feature contract and current evidence: [settings](features/settings.md),
   [current plan](../PLAN.md). Native file tests do not imply device UI acceptance.
 

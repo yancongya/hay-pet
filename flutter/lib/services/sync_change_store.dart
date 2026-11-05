@@ -5,6 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/sync_change.dart';
 import 'account_storage_scope.dart';
+import 'account_settings_store.dart';
+import 'settings_field_protocol.dart';
 
 class SyncChangeStore {
   // Unscoped construction is retained for isolated protocol/legacy tests only.
@@ -19,6 +21,53 @@ class SyncChangeStore {
       _scope?.preferenceKey('pending_count') ?? 'sync.pending_count';
   // Shared by every store instance in this isolate, including reads and resets.
   static Future<void>? _operations;
+
+  Future<void> enqueueSettingsFields(List<PendingSyncChange> changes,
+          {bool Function()? isCurrentSession}) =>
+      _serialized(() async {
+        if (changes.isEmpty) return;
+        _checkSession(isCurrentSession);
+        final prefs = await SharedPreferences.getInstance();
+        final current = _readPending(prefs);
+        final ids = changes.map((change) => change.entityId).toSet();
+        await _writePending(
+            prefs,
+            [
+              for (final item in current)
+                if (item.entityType != 'settings' ||
+                    !ids.contains(item.entityId))
+                  item,
+              ...changes,
+            ],
+            isCurrentSession: isCurrentSession);
+      });
+
+  Future<void> reconcileSettingsPush({
+    required List<PendingSyncChange> submitted,
+    required Map<String, SettingsFieldReceipt> receipts,
+    required Set<String> acknowledgedLocalIds,
+    required Map<String, DateTime> acknowledgedVersions,
+    required Map<String, String> retryErrors,
+    bool Function()? isCurrentSession,
+  }) async {
+    final scope = _scope;
+    if (scope == null) {
+      throw StateError('设置同步需要账号范围');
+    }
+    await AccountSettingsStore(scope).acknowledgeFields(
+      submitted: submitted,
+      receipts: receipts,
+      changeStore: this,
+      isCurrentSession: isCurrentSession,
+      reconcile: () => _reconcilePush(
+          submitted: submitted,
+          receipts: receipts,
+          acknowledgedLocalIds: acknowledgedLocalIds,
+          acknowledgedVersions: acknowledgedVersions,
+          retryErrors: retryErrors,
+          isCurrentSession: isCurrentSession),
+    );
+  }
 
   Future<List<PendingSyncChange>> listPending() => _serialized(() async {
         _scope?.requireUsable();
@@ -104,6 +153,21 @@ class SyncChangeStore {
     Map<String, DateTime> acknowledgedVersions = const {},
     Map<String, String> retryErrors = const {},
     bool Function()? isCurrentSession,
+  }) =>
+      _reconcilePush(
+          submitted: submitted,
+          acknowledgedLocalIds: acknowledgedLocalIds,
+          acknowledgedVersions: acknowledgedVersions,
+          retryErrors: retryErrors,
+          isCurrentSession: isCurrentSession);
+
+  Future<void> _reconcilePush({
+    required List<PendingSyncChange> submitted,
+    Set<String> acknowledgedLocalIds = const {},
+    Map<String, DateTime> acknowledgedVersions = const {},
+    Map<String, String> retryErrors = const {},
+    Map<String, SettingsFieldReceipt> receipts = const {},
+    bool Function()? isCurrentSession,
   }) {
     final snapshots = {
       for (final change in submitted)
@@ -120,7 +184,14 @@ class SyncChangeStore {
           remaining.add(current);
           continue;
         }
-        if (acknowledged.contains(current.localId)) continue;
+        if (acknowledged.contains(current.localId)) {
+          if (current.entityType == 'settings' &&
+              current.data?['protocol_version'] == 2 &&
+              !receipts.containsKey(current.localId)) {
+            throw const FormatException('设置同步回执缺少字段版本，已保留待同步更改');
+          }
+          continue;
+        }
         final error = errors[current.localId];
         remaining.add(error == null
             ? current

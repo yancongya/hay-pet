@@ -14,6 +14,7 @@ import TagManager from '@/components/tags/TagManager.vue'
 import { useUserTags } from '@/composables/useUserTags'
 import { usePetStore } from '@/stores/pet'
 import { useAuthStore } from '@/stores/auth'
+import { useSettingsStore } from '@/stores/settings'
 import { useAccountSync } from '@/composables/useAccountSync'
 import TimeScopeSelector from '@/components/common/TimeScopeSelector.vue'
 
@@ -21,6 +22,7 @@ const { t } = useI18n()
 const photosStore = usePhotosStore()
 const petStore = usePetStore()
 const auth = useAuthStore()
+const settingsStore = useSettingsStore()
 const accountSync = useAccountSync()
 const userTags = useUserTags('photo')
 const managedTags = computed(() => userTags.allTags.value.filter(tag => tag.user_id === auth.user?.id && !tag.deleted_at))
@@ -98,7 +100,22 @@ function handleViewModeChange(mode: ViewMode) {
 async function handleFileChange(e: Event) {
   const input = e.target as HTMLInputElement
   const file = input.files?.[0]
+  input.value = ''
   if (!file || uploading.value) return
+  const video = file.type.startsWith('video/')
+  if (video && !settingsStore.mediaSettings.allowVideo) {
+    message.warning(t('imageUpload.warning.videoNotAllowed'))
+    return
+  }
+  if (!video && !file.type.startsWith('image/')) {
+    message.warning(t('imageUpload.warning.unsupportedFileType'))
+    return
+  }
+  const max = settingsStore.getMaxFileSize(video ? 'video' : 'album')
+  if (file.size > max * 1024 * 1024) {
+    message.warning(t(video ? 'imageUpload.warning.videoTooLarge' : 'imageUpload.warning.imageTooLarge', { max }))
+    return
+  }
   const generation = viewGeneration
   uploading.value = true
   try {
@@ -212,7 +229,7 @@ function handleDelete(photo: Photo) {
     <input
       ref="fileInputRef"
       type="file"
-      accept="image/*,video/*"
+      :accept="settingsStore.mediaSettings.allowVideo ? 'image/*,video/*' : 'image/*'"
       :disabled="uploading"
       style="display: none"
       @change="handleFileChange"

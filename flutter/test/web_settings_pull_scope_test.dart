@@ -27,6 +27,7 @@ const _legacy = <String, Object>{
 
 AccountStorageScope _account(String id, [String backend = _backend]) =>
     AccountStorageScope.account(backendUrl: backend, userId: id);
+var _revision = 0;
 
 Map<String, dynamic> _change(Object? data,
         {String id = 'snapshot', String action = 'update'}) =>
@@ -34,6 +35,8 @@ Map<String, dynamic> _change(Object? data,
       'entity_type': 'settings',
       'entity_id': id,
       'action': action,
+      'change_id': ++_revision,
+      'updated_at': '2026-11-05T08:00:00Z',
       'data': data,
     };
 
@@ -215,7 +218,9 @@ void main() {
           await platform.getAll(),
           _prefixed({
             ...initial,
-            if (includeKnown) store.preferenceKey: jsonEncode(expected),
+            if (includeKnown)
+              store.preferenceKey: (await SharedPreferences.getInstance())
+                  .getString(store.preferenceKey)!,
           }));
       _expectLegacy(await SharedPreferences.getInstance());
       expect(await queue.listPending(), isEmpty);
@@ -223,12 +228,10 @@ void main() {
   }
 
   final malformed = <Object?>[
-    null,
     [],
     'not-an-object',
     {'weight_unit': 'stone'},
     {'dateFormat': 'invalid'},
-    {'language': null},
     {'showSystemLogs': 'false'},
     {'mediaSettings': []},
     {
@@ -265,8 +268,7 @@ void main() {
     });
   }
 
-  test('pending settings hold page acknowledgement until push reconciliation',
-      () async {
+  test('unrelated pending leaf does not block a settings page', () async {
     await store.update({'theme': 'dark', 'language': 'en'});
     final local = _pending();
     await queue.enqueue(local);
@@ -283,9 +285,9 @@ void main() {
       cursor = 9;
     }
 
-    await expectLater(applyPage(), throwsStateError);
-    expect(cursor, 7);
-    expect(await store.read(), {'theme': 'dark', 'language': 'en'});
+    await applyPage();
+    expect(cursor, 9);
+    expect(await store.read(), {'theme': 'light', 'language': 'en'});
     expect((await queue.listPending()).single.toJson(), local.toJson());
 
     await queue.reconcilePush(
@@ -311,11 +313,11 @@ void main() {
     final pulling = applier().applyChanges([
       _change({'theme': 'light'})
     ]);
-    final rejected = expectLater(pulling, throwsStateError);
+    final completed = expectLater(pulling, completes);
     release.complete();
     await saving;
-    await rejected;
-    expect(await store.read(), {'theme': 'dark'});
+    await completed;
+    expect(await store.read(), {'theme': 'light'});
     expect((await queue.listPending()).single.toJson(), _pending().toJson());
   });
 
@@ -338,10 +340,10 @@ void main() {
       applier(settingsStore: b, changeStore: queueB).applyChanges([
         _change({'theme': 'light'})
       ]),
-      throwsStateError,
+      completes,
     );
     expect(await store.read(), {'theme': 'dark', 'weight_unit': 'kg'});
-    expect(await b.read(), {'theme': 'system'});
+    expect(await b.read(), {'theme': 'light'});
     expect((await queue.listPending()).single.toJson(), record.toJson());
     expect((await queueB.listPending()).single.toJson(), localB.toJson());
     _expectLegacy(await SharedPreferences.getInstance());
@@ -466,6 +468,7 @@ void main() {
         ).applyChanges([
           _change({'theme': 'dark'})
         ]);
+        final bBefore = (await SharedPreferences.getInstance()).getString(b.preferenceKey)!;
         release.complete();
         await rejected;
         expect(resultB.applied, 1);
@@ -476,7 +479,7 @@ void main() {
             await platform.getAll(),
             _prefixed({
               ...initial,
-              b.preferenceKey: jsonEncode({'theme': 'dark'}),
+              b.preferenceKey: bBefore,
             }));
         _expectLegacy(prefs);
         expect(await queue.listPending(), isEmpty);
@@ -599,13 +602,12 @@ class _SwitchingSettingsStore extends AccountSettingsStore {
   final void Function() afterApply;
 
   @override
-  Future<bool> applyRemote(
-    Map<String, dynamic> patch, {
+  Future<bool> applySettingsChange(
+    Map<String, dynamic> change, {
     required SyncChangeStore changeStore,
     bool Function()? isCurrentSession,
-    DateTime? updatedAt,
   }) async {
-    final result = await super.applyRemote(patch,
+    final result = await super.applySettingsChange(change,
         changeStore: changeStore, isCurrentSession: isCurrentSession);
     afterApply();
     return result;

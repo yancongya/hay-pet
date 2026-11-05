@@ -89,7 +89,87 @@ Trailing disabled controls must not disable the whole row's semantics.
 
 ## Data Safety
 
-- Native settings and their pending sync snapshot must use the same account
+### Field-Level Protocol v2
+
+The protocol below is implemented; accepted scope and remaining UI/platform
+gaps are recorded in [the verification report](../../verification/2026-11-05-settings-fields.md).
+
+- The existing `settings` sync entity and outbox remain the only write path.
+  A v2 request uses a canonical leaf as `entity_id` and
+  `data: {"protocol_version": 2, "settings": {<one field>: <value>}}`.
+  Media leaves use IDs such as `media.max_video_size` and a nested
+  `settings.media` object. A multi-control edit queues separate leaf requests
+  within the existing local transaction; unrelated fields are never filled
+  from defaults or a full stale snapshot.
+- Shared leaves: `weight_unit` (`g`, `kg`, `lb`), `date_format`
+  (`YYYY-MM-DD`, `DD/MM/YYYY`, `MM/DD/YYYY`), `theme` (`light`, `dark`, `system`),
+  `language` (`zh-CN`, `en`), `show_system_logs` (boolean), and media
+  `max_avatar_size`, `max_cover_size`, `max_record_photo_size`, `max_album_size`
+  (integers 1-10), `max_video_size` (integer 1-100), `allow_video` (boolean).
+  Defaults are `g`, `YYYY-MM-DD`, `system`, `zh-CN`, true, and media
+  5/5/5/10/50/true. Allowed upload formats remain the existing local constant,
+  not a new editable cross-client setting.
+- Omission means unchanged. Explicit null or delete on one canonical leaf
+  resets that leaf to its documented default with a new revision; `{}` does
+  not clear the account. A v2 request must identify exactly one leaf. Unknown
+  fields, invalid types and conflicting aliases are rejected without mutation.
+- `GET /api/v1/settings` returns `protocol_version: 2`, the complete effective
+  `settings`, and `field_versions`, keyed by canonical leaf. Each known version
+  is `{revision: <positive change_id>, updated_at: <UTC timestamp>}`; fields
+  without accepted history are absent from `field_versions`. Reads are
+  authenticated, account-scoped and no-store; they do not advance sync cursors.
+- The server projects its existing settings log, not a parallel settings DB.
+  New writes validate and resolve conflicts per affected leaf; exact original
+  request receipts are checked before conflict handling. Accepted/skipped
+  receipts include `effective_updated_at`, `settings_revision` (the original
+  log's change_id), and `settings_fields` (the canonical affected leaves).
+  A rejected request has no successful version/receipt. Existing writer locks,
+  transaction/savepoint and WebSocket notification paths are reused.
+- Legacy logs are preserved. Known leaf entity IDs select only that leaf from
+  old full snapshots; `media` selects the media group. Other legacy IDs apply
+  their present known fields. Unknown fields in historical logs are ignored,
+  but malformed known fields fail the projection rather than silently becoming
+  defaults. Legacy deletes reset a known leaf/group, or the fields previously
+  established by that same legacy ID; an unscoped first deletion is only a
+  historical marker. Historical delete payloads are ignored, not replayed as
+  values. A new backdated write cannot retroactively expand an existing
+  deletion's scope. Timestamp then change_id orders legacy conflicts.
+  Legacy rows without request fingerprints only acknowledge complete matching
+  action/data, stored device and an unclamped matching timestamp; an unknown
+  original fast-clock request cannot be inferred from the clamped row.
+- Clients retain per-leaf server revisions and ignore stale pulls/GET results.
+  Pending local changes protect only their affected leaves; old full-snapshot
+  requests use the same legacy scope rules. An acknowledgement updates only
+  the exact unchanged queued field and cannot overwrite a later local edit.
+  A v2 receipt without its field/revision metadata stays pending. Native state,
+  revisions and acknowledgement remain one Drift transaction; Web uses its
+  account-scoped persistence and captured-session HTTP client.
+- Native migration stores the old whole-document timestamp as per-leaf
+  `legacy_timestamps` only for leaves already present in that snapshot, before
+  adding new fields. It does not invent server revisions. Older pulls cannot
+  replace those values, and local writes advance beyond that leaf's fallback
+  clock. A matching legacy timestamp-only receipt updates only unchanged
+  affected leaves in the same transaction as dequeueing; genuine per-leaf
+  versions retire the corresponding fallback.
+- Client metadata records each observed opaque legacy deletion's original
+  leaf set under its revision in `legacy_deletes`, including empty sets.
+  Replaying that deletion cannot reset fields learned later. This is local
+  replay protection, not a replacement for the server's historical projection
+  or permission to infer an unknown old deletion scope.
+- Login/reconnect/manual sync fetch the effective snapshot, including accounts
+  whose current pull cursor is already past old settings logs. Account/backend
+  changes clear visible old-account state and select their own cache. Unowned
+  global legacy keys are not imported into the next real account. Preserve old
+  local raw documents/queues when migrating; do not infer deletion from an
+  absent server field version or discard unacknowledged settings.
+- Theme/locale/unit consumers and every settings control must use the shared
+  setters. API failures remain visible/retryable. Same-account field changes,
+  resets, delayed responses, refresh/relogin and actual rendered themes require
+  scope-matched evidence; browser controls and protocol-only tests stay distinct.
+
+### Persistence and Other Data
+
+- Native settings and their pending sync requests must use the same account
   Drift connection and transaction. The provider and pull applier resolve one
   shared platform store; Web retains its scoped preference adapter.
 - The native v11 store lazily imports only the verified account's namespaced
@@ -100,22 +180,25 @@ Trailing disabled controls must not disable the whole row's semantics.
   preservation rules.
 - Remote settings check pending work and merge inside the same native
   transaction, so a pending local save cannot be overwritten between the check
-  and persistence. Native settings retain a whole-snapshot version after queue
-  acknowledgement, so older delayed pulls are consumed without overwriting
-  newer state. Missing versions and equal-version changes to known values fail;
-  matching pulled versions can fill absent defaults. Local queue versions derive from
-  the committed document. Old-session writes cannot publish to another session.
+  and persistence. Schema v15 retains per-leaf versions in the existing row;
+  v11-v14 raw documents, queues and legacy versions are preserved. Older
+  delayed revisions cannot overwrite newer fields, and pending work protects
+  only the affected fields. Local timestamps exceed that leaf's known UTC
+  timestamp, including microseconds. Old-session writes cannot publish to another session.
 - Settings push receipts include the server's `effective_updated_at`. The native
-  outbox adopts it and acknowledges the unchanged submitted document in the same
+  outbox adopts it and acknowledges the unchanged submitted request in the same
   transaction, including correction of a fast device clock. A newer local edit
   cannot be changed by an old receipt. Missing versions retain pending work and
   request a server upgrade instead of reporting synchronization success.
   The backend reuses its exact request fingerprint for settings retries, so a
   lost response replay does not overwrite an intervening remote edit. Equal
   timestamps with conflicting payloads are rejected, not acknowledged.
-- These requirements do not by themselves connect Vue's currently local-only
-  settings store to the backend. End-to-end settings synchronization and
-  full field-level UI acceptance remain separate open work in PLAN.
+- Vue persists account/backend-scoped pending requests and uses the same
+  effective settings/receipt protocol. Uncertain HTTP outcomes retry exact
+  requests; definitive rejections require an explicit retry or new edit.
+  UI consumers use shared settings setters and show retryable failures.
+  End-to-end evidence and remaining gaps are recorded in PLAN, separately
+  from the protocol requirements.
 - Real-account imports/exports use the account-transfer contract, with
   preflight, explicit conflict handling and actual media bytes. Refresh both
   clients and read the backend after a write; a parsed package alone is not import success.

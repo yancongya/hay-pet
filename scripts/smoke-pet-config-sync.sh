@@ -30,6 +30,8 @@ cleanup() {
   rm -rf "$TMP_DIR" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 wait_for_http() {
   local url="$1"
@@ -51,13 +53,13 @@ fi
 echo "[pet-config-smoke] Starting temporary FastAPI backend on ${API_PORT}"
 (
   cd "$ROOT_DIR/server"
-  HAYPET_DISABLE_MCP=1 \
+  exec env HAYPET_DISABLE_MCP=1 \
   BOOTSTRAP_ADMIN_EMAIL="$ADMIN_EMAIL" \
   BOOTSTRAP_ADMIN_PASSWORD="$ADMIN_PASSWORD" \
   DATA_DIR="$TMP_DIR/data" \
   DATABASE_URL="sqlite:///$TMP_DIR/haypet.db" \
   "$SERVER_PYTHON" -m uvicorn src.main:app --host 127.0.0.1 --port "$API_PORT" \
-    >"/tmp/haypet-pet-config-${API_PORT}.log" 2>&1
+    >"$TMP_DIR/server.log" 2>&1
 ) &
 SERVER_PID="$!"
 

@@ -8,6 +8,7 @@ import 'package:haypet_mobile/models/event_record.dart';
 import 'package:haypet_mobile/models/record_type.dart';
 import 'package:haypet_mobile/models/weight_record.dart';
 import 'package:haypet_mobile/providers/record_form_provider.dart';
+import 'package:haypet_mobile/providers/settings_providers.dart';
 import 'package:haypet_mobile/providers/database_providers.dart';
 import 'package:haypet_mobile/providers/event_providers.dart';
 import 'package:haypet_mobile/repositories/in_memory_event_repository.dart';
@@ -145,6 +146,28 @@ void main() {
     upload.onBusyChanged!(false);
     await tester.pump();
     expect(find.text('完成'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('composer attachments consume current account media settings',
+      (tester) async {
+    await pumpComposer(tester);
+    final container = ProviderScope.containerOf(
+        tester.element(find.byType(ImageUploadWidget)));
+    await container.read(settingsProvider.notifier).updateMedia(
+        const MediaSettings(
+            maxRecordPhotoSize: 2, maxVideoSize: 15, allowVideo: false));
+    await tester.pumpAndSettle();
+    expect(find.text('最多 3 个附件，照片 2 MB 内'), findsOneWidget);
+    await tester.ensureVisible(find.text('添加照片或视频'));
+    await tester.tap(find.text('添加照片或视频'));
+    await tester.pumpAndSettle();
+    expect(find.text('选择视频'), findsNothing);
+    await container.read(settingsProvider.notifier).updateMedia(
+        const MediaSettings(maxRecordPhotoSize: 3, maxVideoSize: 15));
+    await tester.pumpAndSettle();
+    expect(find.text('选择视频'), findsOneWidget);
+    expect(find.text('录制视频'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

@@ -11,6 +11,7 @@ import '../../models/photo.dart';
 import '../../models/user_tag.dart';
 import '../../providers/pet_providers.dart';
 import '../../providers/photo_providers.dart';
+import '../../providers/settings_providers.dart';
 import '../../providers/user_tag_providers.dart';
 import '../../theme/theme.dart';
 import '../../theme/tokens.dart';
@@ -148,7 +149,8 @@ class _PhotosScreenState extends ConsumerState<PhotosScreen> {
       context: context,
       useSafeArea: true,
       showDragHandle: true,
-      builder: (context) {
+      builder: (context) => Consumer(builder: (context, ref, _) {
+        final allowVideo = ref.watch(settingsProvider).media.allowVideo;
         return SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
@@ -163,14 +165,15 @@ class _PhotosScreenState extends ConsumerState<PhotosScreen> {
                     _pickMedia(type: _MediaPickType.imageGallery);
                   },
                 ),
-                ListTile(
-                  leading: const Icon(Icons.video_library_outlined),
-                  title: const Text('从相册选择视频'),
-                  onTap: () {
-                    Navigator.of(context).pop();
-                    _pickMedia(type: _MediaPickType.videoGallery);
-                  },
-                ),
+                if (allowVideo)
+                  ListTile(
+                    leading: const Icon(Icons.video_library_outlined),
+                    title: const Text('从相册选择视频'),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      _pickMedia(type: _MediaPickType.videoGallery);
+                    },
+                  ),
                 ListTile(
                   leading: const Icon(Icons.photo_camera_outlined),
                   title: const Text('拍摄照片'),
@@ -180,20 +183,21 @@ class _PhotosScreenState extends ConsumerState<PhotosScreen> {
                     _pickMedia(type: _MediaPickType.imageCamera);
                   },
                 ),
-                ListTile(
-                  leading: const Icon(Icons.videocam_outlined),
-                  title: const Text('录制视频'),
-                  subtitle: const Text('移动端浏览器支持更稳定，桌面 Web 取决于浏览器'),
-                  onTap: () {
-                    Navigator.of(context).pop();
-                    _pickMedia(type: _MediaPickType.videoCamera);
-                  },
-                ),
+                if (allowVideo)
+                  ListTile(
+                    leading: const Icon(Icons.videocam_outlined),
+                    title: const Text('录制视频'),
+                    subtitle: const Text('移动端浏览器支持更稳定，桌面 Web 取决于浏览器'),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      _pickMedia(type: _MediaPickType.videoCamera);
+                    },
+                  ),
               ],
             ),
           ),
         );
-      },
+      }),
     );
   }
 
@@ -208,6 +212,10 @@ class _PhotosScreenState extends ConsumerState<PhotosScreen> {
         ref.read(petStateProvider).activePet?.id == pet.id;
     XFile? file;
     try {
+      _checkMediaLimits(
+          type == _MediaPickType.videoGallery ||
+              type == _MediaPickType.videoCamera,
+          0);
       file = switch (type) {
         _MediaPickType.imageGallery => await ImagePicker().pickImage(
             source: ImageSource.gallery,
@@ -231,7 +239,9 @@ class _PhotosScreenState extends ConsumerState<PhotosScreen> {
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('当前环境不支持此媒体入口：$error')),
+        SnackBar(
+            content:
+                Text(userFacingError(error, fallback: '当前环境不支持此媒体入口，请重试'))),
       );
       return;
     }
@@ -241,21 +251,16 @@ class _PhotosScreenState extends ConsumerState<PhotosScreen> {
       if (!isCurrent()) return;
       final isVideo = type == _MediaPickType.videoGallery ||
           type == _MediaPickType.videoCamera ||
-          (file.mimeType?.startsWith('video/') ?? false);
-      final maxBytes = isVideo ? 50 * 1024 * 1024 : 10 * 1024 * 1024;
-      if (bytes.length > maxBytes) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(isVideo ? '视频不能超过 50 MB' : '照片不能超过 10 MB')),
-        );
-        return;
-      }
+          (file.mimeType?.startsWith('video/') ?? false) ||
+          isVideoMedia(file.name);
+      _checkMediaLimits(isVideo, bytes.length);
       final uploaded = await repository.uploadMedia(
         pet.id,
         filename: file.name,
         bytes: bytes,
       );
       if (!isCurrent()) return;
+      _checkMediaLimits(isVideo, bytes.length);
       final mime = uploaded['mime_type'] as String? ??
           file.mimeType ??
           (isVideo ? 'video/mp4' : 'image/jpeg');
@@ -297,6 +302,15 @@ class _PhotosScreenState extends ConsumerState<PhotosScreen> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(userFacingError(error, fallback: '上传失败，请检查网络后重试')),
       ));
+    }
+  }
+
+  void _checkMediaLimits(bool isVideo, int bytes) {
+    final media = ref.read(settingsProvider).media;
+    if (isVideo && !media.allowVideo) throw Exception('设置已禁止上传视频');
+    final maxSize = isVideo ? media.maxVideoSize : media.maxAlbumSize;
+    if (bytes > maxSize * 1024 * 1024) {
+      throw Exception('${isVideo ? '视频' : '照片'}不能超过 $maxSize MB');
     }
   }
 

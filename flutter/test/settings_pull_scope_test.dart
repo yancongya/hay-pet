@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,6 +27,7 @@ const _legacy = <String, Object>{
   'media.maxVideoSize': 80,
 };
 final _applierProvider = Provider<SyncPullApplier>(createSyncPullApplier);
+var _revision = 0;
 
 AccountStorageScope _account(String id) =>
     AccountStorageScope.account(backendUrl: _backend, userId: id);
@@ -36,6 +38,7 @@ Map<String, dynamic> _change(Map<String, dynamic> data,
       'entity_type': 'settings',
       'entity_id': key,
       'action': 'update',
+      'change_id': ++_revision,
       'data': data,
       'updated_at': DateTime.now().toUtc().toIso8601String(),
     };
@@ -132,7 +135,8 @@ void main() {
     });
   }
 
-  test('unknown keys and unsupported deletion do not mutate any preference',
+  test(
+      'unknown keys and unscoped deletion retain preferences with only a marker',
       () async {
     final result = await applier().applyChanges([
       _change({'auth_token': 'attack', 'access_token': 'attack'}),
@@ -144,12 +148,18 @@ void main() {
     expect(result.applied, 0);
     expect(result.skipped, 2);
     final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getKeys(), _legacy.keys.toSet());
-    expect(prefs.getString('auth_token'), 'untouched-auth');
+    expect(prefs.getKeys(), {..._legacy.keys, store.preferenceKey});
+    for (final entry in _legacy.entries) {
+      expect(prefs.get(entry.key), entry.value);
+    }
+    expect(await store.read(), isEmpty);
+    expect(await store.readFieldVersions(), isEmpty);
+    final saved = jsonDecode(prefs.getString(store.preferenceKey)!) as Map;
+    final metadata = jsonDecode(saved['__field_sync'] as String) as Map;
+    expect(metadata['legacy_deletes'], {'$_revision': <String>[]});
   });
 
-  test('any pending settings snapshot protects every local settings field',
-      () async {
+  test('pending settings protect only their legacy scope', () async {
     await store.update({'theme': 'dark', 'language': 'en'});
     final local = settingsSyncChange(key: 'language', data: {'language': 'en'});
     await queue.enqueue(local);
@@ -159,9 +169,9 @@ void main() {
         'media': {'allow_video': false}
       }, key: 'theme'),
     ]);
-    expect(result.applied, 0);
-    expect(result.skipped, 1);
-    expect(await store.read(), {'theme': 'dark', 'language': 'en'});
+    expect(result.applied, 1);
+    expect(result.skipped, 0);
+    expect(await store.read(), {'theme': 'light', 'language': 'en'});
     expect((await queue.listPending()).single.toJson(), local.toJson());
   });
 
@@ -204,8 +214,8 @@ void main() {
     release.complete();
     await saving;
     final result = await pulling;
-    expect(result.applied, 0);
-    expect(result.skipped, 1);
+    expect(result.applied, 1);
+    expect(result.skipped, 0);
     expect(await store.read(), {'theme': 'dark'});
     expect((await queue.listPending()).single.data, {'theme': 'dark'});
   });

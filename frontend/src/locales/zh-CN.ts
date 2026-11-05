@@ -264,6 +264,15 @@ export default {
 
   settings: {
     title: '设置', subtitle: '管理应用和宠物信息',
+    sync: {
+      pending: '有 {count} 项设置待同步', retry: '重试设置同步',
+      failed: '设置同步失败，请检查网络后重试。未确认的修改已保留。',
+      protocol: '设置同步响应不完整或版本冲突，未确认的修改已保留，请重试或更新服务端。',
+      account: '账号尚未验证或已切换，请确认当前账号后重试。',
+      cache: '设置缓存读取或保存失败，原始数据已保留，请检查浏览器存储后重试。',
+      invalid: '设置值无效，请检查选项或数值范围。',
+      conflict: '此设置已在其他设备更新。你的修改已保留，重试将重新提交该字段。',
+    },
       event: { changedSetting: '修改了: {field}' },
     field: { weightUnit: '体重单位', dateFormat: '日期格式', mediaSettings: '媒体', avatar: '头像', video: '视频' },
     value: { updated: '已更新' },
@@ -439,7 +448,7 @@ export default {
     },
     modal: { deleteConfirm: '确定要删除这个文件吗？' },
     label: { video: '视频' },
-    hint: { limits: '最多 {max} 个，图片 {photoSize} MB，视频 {videoSize} MB' },
+    hint: { limits: '最多 {max} 个，图片 {photoSize} MB，视频 {videoSize} MB', imagesOnly: '最多 {max} 个，图片 {photoSize} MB' },
   },
 
   database: {

@@ -1,6 +1,7 @@
 import '../models/sync_apply_result.dart';
 import 'account_settings_store.dart';
 import 'sync_change_store.dart';
+import 'settings_field_protocol.dart';
 
 class SyncPullApplier {
   const SyncPullApplier({
@@ -27,34 +28,30 @@ class SyncPullApplier {
     var applied = 0;
     for (final change in changes.whereType<Map<String, dynamic>>()) {
       _checkSession();
-      if (change['entity_type'] != 'settings' ||
-          !const {'create', 'update'}.contains(change['action'])) {
+      if (change['entity_type'] != 'settings') {
         continue;
       }
-      final id = change['entity_id'];
-      if (id is! String || id.trim().isEmpty) {
-        throw const FormatException('Invalid pulled settings identity');
-      }
-      final data = change['data'];
-      if (data is! Map<String, dynamic>) {
-        throw const FormatException('Invalid pulled settings data');
-      }
-      final patch = AccountSettingsStore.normalizePatch(data);
-      // Unknown-only settings are forward-compatible skips, not pending work.
-      if (patch.isEmpty) continue;
       final store = _settingsStore;
       if (store == null) {
-        throw StateError(
-            'Settings pull requires an account-scoped settings store');
+        final id = change['entity_id'];
+        final action = change['action'];
+        final data = change['data'];
+        if (id is String &&
+            id.trim().isNotEmpty &&
+            action is String &&
+            (data == null || data is Map<String, dynamic>) &&
+            scopedSettingsLeaves(id, action, data as Map<String, dynamic>?,
+                    SettingsFieldMetadata())
+                .isEmpty) {
+          continue;
+        }
+        throw StateError('设置同步需要账号范围的设置存储');
       }
-      final didApply = await store.applyRemote(patch,
+      final didApply = await store.applySettingsChange(change,
           changeStore: _changeStore, isCurrentSession: _isCurrentSession);
       _checkSession();
       if (didApply) {
         applied++;
-      } else {
-        // A deferred settings page must not advance the Web cursor either.
-        throw StateError('设置尚有待同步的本地更改，请先推送后重试');
       }
     }
     _checkSession();

@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:haypet_mobile/api/client.dart';
 import 'package:haypet_mobile/models/event_record.dart';
 import 'package:haypet_mobile/providers/account_storage_providers.dart';
 import 'package:haypet_mobile/providers/event_providers.dart';
@@ -89,15 +90,12 @@ void main() {
         .updateMedia(const MediaSettings(maxVideoSize: 100, allowVideo: false));
     expect(h.container.read(weightStateProvider).unit, WeightUnit.kilogram);
     final queued = await SyncChangeStore.scoped(a).listPending();
-    expect(queued, hasLength(6));
+    expect(queued, hasLength(7));
     expect(queued.last.data, {
-      'weight_unit': 'kg',
-      'date_format': 'DD/MM/YYYY',
-      'theme': 'dark',
-      'language': 'en',
-      'show_system_logs': false,
-      'media':
-          const MediaSettings(maxVideoSize: 100, allowVideo: false).toMap(),
+      'protocol_version': 2,
+      'settings': {
+        'media': {'allow_video': false}
+      },
     });
     expect(h.audits, everyElement(a.namespace));
 
@@ -176,11 +174,10 @@ void main() {
         expect(h.audits, isEmpty);
         await h.notifier.setLanguage(HayPetLanguage.en);
         expect(h.audits, [b.namespace]);
-        expect(
-            (await SyncChangeStore.scoped(b).listPending())
-                .single
-                .data!['language'],
-            'en');
+        expect((await SyncChangeStore.scoped(b).listPending()).single.data, {
+          'protocol_version': 2,
+          'settings': {'language': 'en'}
+        });
         expect((await SharedPreferences.getInstance()).getString('language'),
             'en');
       });
@@ -277,11 +274,10 @@ void main() {
     expect(state.themeMode, HayPetThemeMode.dark);
     expect(state.dateFormat, 'DD/MM/YYYY');
     expect(state.media.allowVideo, isFalse);
-    expect(
-        (await SyncChangeStore.scoped(h.scope).listPending())
-            .single
-            .data!['theme'],
-        'dark');
+    expect((await SyncChangeStore.scoped(h.scope).listPending()).single.data, {
+      'protocol_version': 2,
+      'settings': {'date_format': 'DD/MM/YYYY'}
+    });
   });
 
   for (final failure in ['settings', 'pending_changes']) {
@@ -315,7 +311,9 @@ void main() {
     final h = _Harness();
     addTearDown(h.close);
     await h.login('token-a', 'a');
-    final state = await h.ready();
+    await h.ready();
+    await expectLater(h.notifier.refreshRemote(), throwsStateError);
+    final state = h.container.read(settingsProvider);
     await expectLater(
         h.notifier.setDateFormat('invalid'), throwsFormatException);
     await expectLater(
@@ -364,6 +362,7 @@ void main() {
 class _Harness {
   _Harness() {
     container = ProviderContainer(overrides: [
+      accountApiClientProvider.overrideWithValue(_OfflineSettingsClient()),
       // These cases inject preference write failures (the Web storage path).
       // Native outbox durability is tested against actual SQLite separately.
       syncChangeStoreProvider.overrideWith((ref) =>
@@ -410,6 +409,12 @@ class _WeightNotifier extends WeightNotifier {
   _WeightNotifier(Ref ref) : super(InMemoryWeightRepository(), ref);
   @override
   Future<void> loadWeights() async {}
+}
+
+class _OfflineSettingsClient extends ApiClient {
+  _OfflineSettingsClient() : super(baseUrl: _backend);
+  @override
+  Future<dynamic> get(String path) async => throw StateError('测试离线');
 }
 
 class _AuditNotifier extends EventNotifier {

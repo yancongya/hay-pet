@@ -7,13 +7,14 @@ import { useWeightStore } from '@/stores/weight'
 import { useExpensesStore } from '@/stores/expenses'
 import { useEventsStore } from '@/stores/events'
 import { useOnlineLessonsStore } from '@/stores/onlineLessons'
+import { useSettingsStore } from '@/stores/settings'
 import { useSyncSocket } from '@/composables/useSyncSocket'
 
-type EntityTarget = 'pet' | 'photo' | 'user_tag' | 'weight' | 'expense' | 'event'
+type EntityTarget = 'pet' | 'photo' | 'user_tag' | 'weight' | 'expense' | 'event' | 'settings'
 type Target = EntityTarget | 'lesson'
-const entities: EntityTarget[] = ['pet', 'photo', 'user_tag', 'weight', 'expense', 'event']
+const entities: EntityTarget[] = ['pet', 'photo', 'user_tag', 'weight', 'expense', 'event', 'settings']
 const targets: Target[] = [...entities, 'lesson']
-const selectionTargets = targets.filter(target => target !== 'pet')
+const selectionTargets = targets.filter(target => target !== 'pet' && target !== 'settings')
 const accountSyncKey: InjectionKey<ReturnType<typeof provideAccountSync>> = Symbol('account-sync')
 
 /** One connection for the application; pages consume the same stores and status. */
@@ -26,6 +27,7 @@ export function provideAccountSync() {
   const expenses = useExpensesStore()
   const events = useEventsStore()
   const lessons = useOnlineLessonsStore()
+  const settings = useSettingsStore()
   const socket = useSyncSocket()
   const syncing = ref(false)
   const error = ref<string | null>(null)
@@ -42,6 +44,10 @@ export function provideAccountSync() {
   }
 
   async function load(target: Target) {
+    if (target === 'settings') {
+      if (!await settings.synchronize()) throw new Error(settings.error || '设置同步失败，请稍后重试')
+      return
+    }
     if (target === 'pet') {
       const refreshed = await pets.refreshPets()
       if (!refreshed || pets.error) throw new Error(pets.error || '宠物档案同步失败，请稍后重试')

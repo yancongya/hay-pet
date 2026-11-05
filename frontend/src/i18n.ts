@@ -2,11 +2,10 @@ import { createI18n } from 'vue-i18n'
 import zhCN from './locales/zh-CN'
 import en from './locales/en'
 
-const savedLang = localStorage.getItem('language') || 'zh-CN'
-
 const i18n = createI18n({
   legacy: false,
-  locale: savedLang,
+  // App applies the verified account's settings; unowned legacy keys stay local.
+  locale: 'zh-CN',
   fallbackLocale: 'zh-CN',
   messages: { 'zh-CN': zhCN, en },
 })

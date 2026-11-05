@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { watchEffect, watch } from 'vue'
+import { computed, onUnmounted, ref, watchEffect, watch } from 'vue'
+import { theme as antdTheme } from 'ant-design-vue'
+import { RefreshCw } from 'lucide-vue-next'
 import { useRoute } from 'vue-router'
 import zhCN from 'ant-design-vue/es/locale/zh_CN'
 import enUS from 'ant-design-vue/es/locale/en_US'
@@ -12,22 +14,18 @@ const { locale, t } = useI18n()
 const route = useRoute()
 provideAccountSync()
 
+const systemTheme = window.matchMedia('(prefers-color-scheme: dark)')
+const systemDark = ref(systemTheme.matches)
+const updateSystemTheme = (event: MediaQueryListEvent) => { systemDark.value = event.matches }
+systemTheme.addEventListener('change', updateSystemTheme)
+onUnmounted(() => systemTheme.removeEventListener('change', updateSystemTheme))
+const isDark = computed(() => settingsStore.theme === 'dark' || (settingsStore.theme === 'system' && systemDark.value))
+
 // Apply theme class to <html>
 watchEffect(() => {
   const html = document.documentElement
-  const theme = settingsStore.theme
-  if (theme === 'dark') {
-    html.classList.add('dark')
-    html.classList.remove('light')
-  } else if (theme === 'light') {
-    html.classList.add('light')
-    html.classList.remove('dark')
-  } else {
-    // system
-    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches
-    html.classList.toggle('dark', prefersDark)
-    html.classList.toggle('light', !prefersDark)
-  }
+  html.classList.toggle('dark', isDark.value)
+  html.classList.toggle('light', !isDark.value)
 })
 
 // Apply language + html lang attribute
@@ -52,7 +50,19 @@ watch(
 </script>
 
 <template>
-  <a-config-provider :locale="locale === 'en' ? enUS : zhCN">
+  <a-config-provider :locale="locale === 'en' ? enUS : zhCN"
+    :theme="{ algorithm: isDark ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm }">
+    <a-alert v-if="settingsStore.error || settingsStore.pendingCount" :type="settingsStore.error ? 'error' : 'info'" show-icon role="alert"
+      data-testid="settings-sync-error" :message="settingsStore.error || t('settings.sync.pending', { count: settingsStore.pendingCount })"
+      :description="settingsStore.error && settingsStore.pendingCount ? t('settings.sync.pending', { count: settingsStore.pendingCount }) : undefined">
+      <template #action>
+        <a-button data-testid="settings-sync-retry" :aria-label="t('settings.sync.retry')"
+          :loading="settingsStore.loading || settingsStore.saving" @click="settingsStore.retryPending()">
+          <template #icon><RefreshCw :size="16" /></template>
+          {{ t('settings.sync.retry') }}
+        </a-button>
+      </template>
+    </a-alert>
     <router-view />
   </a-config-provider>
 </template>

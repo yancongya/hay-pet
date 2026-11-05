@@ -27,6 +27,7 @@ from .api import (
     storage_stats,
     logs,
     media_access,
+    account_settings,
 )
 from .routers import sync, ws, backup, export, data_transfer
 from .services.backup.scheduler import backup_scheduler
@@ -77,6 +78,7 @@ app.include_router(events.router)
 app.include_router(photos.router)
 app.include_router(photos.media_router)
 app.include_router(media_access.router)
+app.include_router(account_settings.router)
 app.include_router(ai.router)
 app.include_router(ai_chat.router)
 app.include_router(pats.router)

@@ -24,9 +24,11 @@ import 'package:haypet_mobile/repositories/in_memory_pet_repository.dart';
 import 'package:haypet_mobile/repositories/in_memory_photo_repository.dart';
 import 'package:haypet_mobile/repositories/in_memory_weight_repository.dart';
 import 'package:haypet_mobile/services/sync_change_store.dart';
+import 'package:haypet_mobile/services/account_settings_store.dart';
 import 'package:haypet_mobile/services/sync_pull_applier.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:haypet_mobile/services/settings_field_protocol.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _sources = ['pets', 'weight', 'expense', 'event', 'photo'];
@@ -244,6 +246,8 @@ class _Harness {
     harness.container = ProviderContainer(overrides: [
       syncChangeStoreProvider.overrideWith(
           (ref) => _Store(ref.watch(accountStorageScopeProvider), harness)),
+      accountSettingsStoreProvider.overrideWith((ref) =>
+          AccountSettingsStore(ref.watch(accountStorageScopeProvider))),
       petRepositoryProvider.overrideWith((ref) =>
           ref.watch(sessionProvider).token == 'account-a'
               ? harness.pets
@@ -326,6 +330,13 @@ class _Harness {
                 },
               ],
             });
+    }
+    if (request.url.path.endsWith('/settings') && request.method == 'GET') {
+      return _json({
+        'protocol_version': 2,
+        'settings': settingsPatch(settingsDefaults),
+        'field_versions': <String, dynamic>{}
+      });
     }
     if (request.url.path.endsWith('/sync/pull')) {
       calls.add('pull');

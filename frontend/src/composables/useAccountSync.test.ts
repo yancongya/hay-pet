@@ -6,7 +6,7 @@ import type { SyncMessage } from './useSyncSocket'
 
 const mocks = vi.hoisted(() => ({
   auth: vi.fn(), pet: vi.fn(), photo: vi.fn(), tag: vi.fn(),
-  weight: vi.fn(), expense: vi.fn(), event: vi.fn(), lesson: vi.fn(), socket: vi.fn(),
+  weight: vi.fn(), expense: vi.fn(), event: vi.fn(), lesson: vi.fn(), settings: vi.fn(), socket: vi.fn(),
 }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: mocks.auth }))
 vi.mock('@/stores/pet', () => ({ usePetStore: mocks.pet }))
@@ -16,6 +16,7 @@ vi.mock('@/stores/weight', () => ({ useWeightStore: mocks.weight }))
 vi.mock('@/stores/expenses', () => ({ useExpensesStore: mocks.expense }))
 vi.mock('@/stores/events', () => ({ useEventsStore: mocks.event }))
 vi.mock('@/stores/onlineLessons', () => ({ useOnlineLessonsStore: mocks.lesson }))
+vi.mock('@/stores/settings', () => ({ useSettingsStore: mocks.settings }))
 vi.mock('./useSyncSocket', () => ({ useSyncSocket: mocks.socket }))
 
 function deferred<T>() {
@@ -53,9 +54,10 @@ beforeEach(() => {
     isConnected: ref(false), lastMessage: ref(null),
     connect: vi.fn(), disconnect: vi.fn(() => { connection.isConnected.value = false }),
   }
-  loaders = Object.fromEntries(['pet', 'photo', 'user_tag', 'weight', 'expense', 'event', 'lesson']
+  loaders = Object.fromEntries(['pet', 'photo', 'user_tag', 'weight', 'expense', 'event', 'lesson', 'settings']
     .map(target => [target, vi.fn().mockResolvedValue(undefined)]))
   loaders.pet.mockResolvedValue(true)
+  loaders.settings.mockResolvedValue(true)
   pet = reactive({ activePetId: 'pet-A', error: null, refreshPets: loaders.pet })
   mocks.auth.mockReturnValue(auth)
   mocks.pet.mockReturnValue(pet)
@@ -63,6 +65,7 @@ beforeEach(() => {
   mocks.photo.mockReturnValue({ fetchPhotos: loaders.photo })
   mocks.tag.mockReturnValue({ fetchAll: loaders.user_tag })
   mocks.lesson.mockReturnValue({ fetchAll: loaders.lesson })
+  mocks.settings.mockReturnValue({ synchronize: loaders.settings, error: null })
   for (const target of ['weight', 'expense', 'event'] as const) {
     mocks[target].mockReturnValue({ fetchRecords: loaders[target], error: ref(null) })
   }
@@ -86,6 +89,21 @@ async function emit(entityType: string, action?: string) {
 }
 
 describe('application-owned account synchronization', () => {
+  it('refreshes settings from realtime independently of the pet selection', async () => {
+    pet.activePetId = null
+    await flushPromises()
+    Object.values(loaders).forEach(loader => loader.mockClear())
+    await emit('settings')
+    await vi.advanceTimersByTimeAsync(250)
+    expect(loaders.settings).toHaveBeenCalledExactlyOnceWith()
+    expect(loaders.pet).not.toHaveBeenCalled()
+    expect(mocks.socket).toHaveBeenCalledTimes(1)
+    loaders.settings.mockResolvedValueOnce(false)
+    expect(await owner.refresh(['settings'])).toBe(false)
+    expect(owner.error.value).toContain('设置同步失败')
+    expect(await owner.refresh(['settings'])).toBe(true)
+  })
+
   it.each(['create', 'update', 'delete'])('reloads the existing pet catalog for a pet %s notification', async action => {
     await emit('pet', action)
     await vi.advanceTimersByTimeAsync(249)
@@ -145,7 +163,7 @@ describe('application-owned account synchronization', () => {
     await flushPromises()
     expect(loaders.pet).toHaveBeenCalledTimes(1)
     for (const [target, loader] of Object.entries(loaders)) {
-      if (target !== 'pet') expect(loader).toHaveBeenCalledTimes(2)
+      if (target !== 'pet' && target !== 'settings') expect(loader).toHaveBeenCalledTimes(2)
     }
     expect(owner.syncing.value).toBe(false)
     await vi.advanceTimersByTimeAsync(1000)
@@ -159,7 +177,7 @@ describe('application-owned account synchronization', () => {
     await flushPromises()
     expect(loaders.pet).not.toHaveBeenCalled()
     for (const [target, loader] of Object.entries(loaders)) {
-      if (target !== 'pet') expect(loader).toHaveBeenCalledTimes(1)
+      if (target !== 'pet' && target !== 'settings') expect(loader).toHaveBeenCalledTimes(1)
     }
     expect(owner.syncing.value).toBe(false)
   })

@@ -72,6 +72,8 @@ API seed 只用于准备数据。浏览器内调用 API 不能冒充表单操作
 
 ## 自动化与脚本
 
+构建复用与验收收尾见 [开发规范](../../docs/development-standards.md#build-and-cleanup)。
+
 范围匹配测试：backend schema/auth/ownership/sync，Web component/store，
 Flutter JSON/repository/provider/widget，原生 integration_test。
 人工发现的 bug 要增加防复发测试，不能只改 UI。

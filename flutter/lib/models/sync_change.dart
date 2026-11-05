@@ -109,6 +109,8 @@ class SyncPushResultDetail {
     required this.status,
     this.reason,
     this.effectiveUpdatedAt,
+    this.settingsRevision,
+    this.settingsFields,
   });
 
   final String entityType;
@@ -116,6 +118,8 @@ class SyncPushResultDetail {
   final String status;
   final String? reason;
   final DateTime? effectiveUpdatedAt;
+  final int? settingsRevision;
+  final List<String>? settingsFields;
 
   bool get isAccepted => status == 'accepted';
   bool get isRejected => status == 'rejected';

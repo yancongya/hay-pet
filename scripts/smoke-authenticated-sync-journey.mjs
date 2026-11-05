@@ -1,6 +1,9 @@
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { themeSettings, assertRenderedTheme } from './audit-web-pages.mjs';
+import { sharedSettingsDefaults, flattenSettings, assertSettingsEqual,
+  assertNonDefaultSettings, waitForSettingsValues } from './settings-journey-values.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -865,6 +868,8 @@ async function openVueClient(browser, username, email, password) {
 }
 
 async function assertMemberPasswordJourney(browser, account, petName, outputDir, existing) {
+  // Member/account scenarios use desktop navigation, independent of prior audits.
+  await existing.vue.page.setViewportSize({ width: 1280, height: 900 });
   const admin = await openVueClient(browser, 'administrator', adminEmail, adminPassword);
   if (!admin) throw new Error('Password UI acceptance requires Vue');
   const page = admin.page;
@@ -1266,7 +1271,7 @@ async function assertAccountPresetSwitch(existing, initialAccounts, outputDir) {
     await web.locator('#form_item_password').fill(account.password);
     await web.locator('button[type="submit"]').click();
     await web.waitForURL(/\/(home)?$/);
-    await web.getByText(account.petName, { exact: true }).first().waitFor();
+    await web.getByRole('heading', { name: account.petName, exact: true }).waitFor();
     if (await web.getByText(absent.petName, { exact: true }).count()) throw new Error('Web exposes prior-account pet');
     const token = await web.evaluate(() => localStorage.getItem('access_token'));
     if (assertOk(await api(web, '/auth/me', { token }), 'switched Web account').id !== account.id) {
@@ -1356,10 +1361,360 @@ async function assertAccountPresetSwitch(existing, initialAccounts, outputDir) {
 async function assertVuePetRefresh(client, petName) {
   if (!client) return;
   await client.page.goto(`${vueUrl}/home`, { waitUntil: 'networkidle', timeout: 30000 });
-  await client.page.getByText(petName, { exact: true }).first().waitFor({
+  await client.page.getByRole('heading', { name: petName, exact: true }).waitFor({
     state: 'visible',
     timeout: 15000,
   });
+}
+
+async function waitForSettings(page, token, expected) {
+  return waitForSettingsValues(async () =>
+    assertOk(await api(page, '/settings', { token }), 'effective settings readback'), expected);
+}
+
+const flutterSettingsButton = (page, name) => page.locator('flt-semantics[role="button"]', { hasText: name }).last();
+
+async function openFlutterPreferences(page) {
+  await page.getByRole('button', { name: /^(首页|Home)$/, exact: true }).last().waitFor();
+  await flutterSettingsButton(page, /^设置$/).click();
+  const entry = flutterSettingsButton(page, /^个性化设置(?:\s|$)/);
+  await entry.click();
+  await flutterSettingsButton(page, /^外观模式(?:\s|$)/).waitFor();
+}
+
+async function leaveFlutterPreferences(page) {
+  await page.keyboard.press('Escape');
+  await flutterSettingsButton(page, /^个性化设置(?:\s|$)/).waitFor();
+  await flutterSettingsButton(page, /^(返回|Back)$/).click();
+  await page.getByRole('button', { name: /^(首页|Home)$/, exact: true }).last().waitFor();
+}
+
+async function readFlutterSettingsUi(page) {
+  await openFlutterPreferences(page);
+  const textOf = name => flutterSettingsButton(page, name).innerText();
+  const themeText = await textOf(/^外观模式(?:\s|$)/);
+  const languageText = await textOf(/^语言(?:\s|$)/);
+  const recordText = await textOf(/^记录偏好(?:\s|$)/);
+  const theme = themeText.includes('亮色模式') ? 'light' : themeText.includes('暗色模式') ? 'dark'
+    : themeText.includes('跟随系统') ? 'system' : null;
+  const weight_unit = recordText.match(/\b(kg|lb|g)\b/)?.[1];
+  const date_format = recordText.match(/YYYY-MM-DD|DD\/MM\/YYYY|MM\/DD\/YYYY/)?.[0];
+  const language = languageText.includes('English') ? 'en' : languageText.includes('简体中文') ? 'zh-CN' : null;
+  const show_system_logs = await page.getByRole('switch', { name: /显示系统日志/ }).isChecked();
+  await flutterSettingsButton(page, /^媒体与附件(?:\s|$)/).click();
+  const avatars = await textOf(/^头像\/封面大小(?:\s|$)/);
+  const records = await textOf(/^记录\/相册附件(?:\s|$)/);
+  const videos = await textOf(/^视频大小上限(?:\s|$)/);
+  const size = (text, expression) => {
+    const match = text.match(expression);
+    if (!match) throw new Error(`Missing Flutter media size: ${text}`);
+    return Number(match[1]);
+  };
+  const media = { max_avatar_size: size(avatars, /头像\s+(\d+)MB/),
+    max_cover_size: size(avatars, /封面\s+(\d+)MB/),
+    max_record_photo_size: size(records, /记录\s+(\d+)MB/),
+    max_album_size: size(records, /相册\s+(\d+)MB/),
+    max_video_size: size(videos, /(\d+)MB/),
+    allow_video: await page.getByRole('switch', { name: /允许视频附件/ }).isChecked() };
+  await leaveFlutterPreferences(page);
+  return { weight_unit, date_format, theme, language, show_system_logs, media };
+}
+
+async function setFlutterSettingUi(page, field, value) {
+  if (field === 'theme') return themeSettings(page, { flutter: true }).select(value);
+  await openFlutterPreferences(page);
+  let option;
+  if (field === 'weight_unit' || field === 'date_format') {
+    await flutterSettingsButton(page, /^记录偏好(?:\s|$)/).click();
+    await flutterSettingsButton(page, field === 'weight_unit' ? /^体重单位(?:\s|$)/ : /^日期格式(?:\s|$)/).click();
+    option = field === 'weight_unit' ? { g: '克 g', kg: '千克 kg', lb: '磅 lb' }[value] : value;
+  } else if (field === 'language') {
+    await flutterSettingsButton(page, /^语言(?:\s|$)/).click();
+    option = value === 'en' ? 'English' : '简体中文';
+  } else if (field === 'show_system_logs') {
+    const control = page.getByRole('switch', { name: /显示系统日志/ });
+    if (await control.isChecked() !== value) await control.click();
+  } else {
+    await flutterSettingsButton(page, /^媒体与附件(?:\s|$)/).click();
+    if (field === 'media.allow_video') {
+      const control = page.getByRole('switch', { name: /允许视频附件/ });
+      if (await control.isChecked() !== value) await control.click();
+    } else {
+      const label = field === 'media.avatar_cover' ? /^头像\/封面大小(?:\s|$)/
+        : field === 'media.record_album' ? /^记录\/相册附件(?:\s|$)/ : /^视频大小上限(?:\s|$)/;
+      await flutterSettingsButton(page, label).click();
+      option = `${value} MB`;
+    }
+  }
+  if (option) {
+    const control = page.getByRole('button', { name: option, exact: true }).last();
+    await control.click();
+    await control.waitFor({ state: 'hidden' });
+  } else await page.keyboard.press('Escape');
+  await flutterSettingsButton(page, /^个性化设置(?:\s|$)/).waitFor();
+  await flutterSettingsButton(page, /^(返回|Back)$/).click();
+  await page.getByRole('button', { name: /^(首页|Home)$/, exact: true }).last().waitFor();
+}
+
+async function syncFlutterSettingsUi(page) {
+  const panel = await openFlutterCloudUi(page);
+  const result = await waitForActionResponse(page, response => response.request().method() === 'GET'
+    && response.url().endsWith('/settings'),
+  () => panel.getByRole('button', { name: /手动同步/ }).click());
+  if (!result.ok()) throw new Error(`Flutter settings refresh failed: ${result.status()}`);
+  await panel.getByRole('button', { name: /手动同步/ }).waitFor();
+  await flutterSettingsButton(page, /^(返回|Back)$/).click();
+  await panel.waitFor({ state: 'hidden' });
+  const preferences = flutterSettingsButton(page, /^个性化设置(?:\s|$)/);
+  await preferences.waitFor();
+  await flutterSettingsButton(page, /^(返回|Back)$/).click();
+  await preferences.waitFor({ state: 'hidden' });
+  await page.getByRole('button', { name: /^(首页|Home)$/, exact: true }).last().waitFor();
+}
+
+async function setWebSettingUi(page, field, value) {
+  if (field === 'weight_unit' || field === 'date_format') {
+    await page.getByTestId(field === 'weight_unit' ? 'settings-weight-unit' : 'settings-date-format').click();
+    const text = field === 'weight_unit' ? new RegExp(`\\(${value}\\)$`) : value;
+    await page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option', { hasText: text }).click();
+  } else if (field === 'language' || field === 'theme') {
+    const labels = field === 'language' ? { en: 'English', 'zh-CN': '简体中文' }
+      : { light: /^(浅色|Light)$/, dark: /^(深色|Dark)$/, system: /^(跟随系统|System)$/ };
+    await page.getByTestId(`settings-${field}`).locator('.ant-segmented-item', { hasText: labels[value] }).click();
+  } else if (typeof value === 'boolean') {
+    const control = page.getByTestId(field === 'show_system_logs' ? 'settings-show-system-logs' : 'settings-media-allow_video');
+    if ((await control.getAttribute('aria-checked') === 'true') !== value) await control.click();
+  } else {
+    await page.locator(`input#settings-media-${field.slice(6)}`).fill(String(value));
+    await page.locator(`input#settings-media-${field.slice(6)}`).press('Tab');
+  }
+}
+
+async function readWebSettingsUi(page) {
+  const selected = async (name, labels) => {
+    const text = (await page.getByTestId(`settings-${name}`).locator('.ant-segmented-item')
+      .filter({ has: page.locator('input:checked') }).innerText()).trim();
+    const value = Object.entries(labels).find(([, expression]) => expression.test(text))?.[0];
+    if (!value) throw new Error(`Unknown selected Web ${name}: ${text}`);
+    return value;
+  };
+  const unit = await page.getByTestId('settings-weight-unit').locator('.ant-select-selection-item').innerText();
+  const media = {};
+  for (const field of Object.keys(sharedSettingsDefaults.media)) {
+    media[field] = field === 'allow_video'
+      ? await page.getByTestId('settings-media-allow_video').getAttribute('aria-checked') === 'true'
+      : Number(await page.locator(`input#settings-media-${field}`).inputValue());
+  }
+  return { weight_unit: unit.match(/\((kg|g|lb)\)/)?.[1],
+    date_format: await page.getByTestId('settings-date-format').locator('.ant-select-selection-item').innerText(),
+    theme: await selected('theme', { light: /^(浅色|Light)$/, dark: /^(深色|Dark)$/, system: /^(跟随系统|System)$/ }),
+    language: await selected('language', { 'zh-CN': /^简体中文$/, en: /^English$/ }),
+    show_system_logs: await page.getByTestId('settings-show-system-logs').getAttribute('aria-checked') === 'true', media };
+}
+
+async function assertSettingsJourney(browser, webClient, flutterClient, account, outputDir) {
+  const web = webClient.page, flutter = flutterClient.page;
+  let token = await web.evaluate(() => localStorage.getItem('access_token'));
+  const flutterToken = await flutter.evaluate(() => JSON.parse(localStorage.getItem('flutter.access_token')));
+  for (const [page, auth] of [[web, token], [flutter, flutterToken]]) {
+    if (assertOk(await api(page, '/auth/me', { token: auth }), 'settings account').id !== account.id) {
+      throw new Error('Settings clients do not share an authenticated account');
+    }
+  }
+  const initial = assertOk(await api(web, '/settings', { token }), 'initial settings');
+  const writes = [];
+  let mediaUploads = 0;
+  const runtimeErrors = [];
+  const onRuntimeError = error => runtimeErrors.push(error.message);
+  web.on('pageerror', onRuntimeError); flutter.on('pageerror', onRuntimeError);
+  let complete = false;
+  const observe = page => request => {
+    if (request.method() === 'POST' && request.url().endsWith('/media/upload')) mediaUploads++;
+    if (request.method() !== 'POST' || !request.url().endsWith('/sync/push')) return;
+    for (const change of request.postDataJSON()?.changes || []) {
+      if (change.entity_type === 'settings') writes.push({ client: page === web ? 'web' : 'flutter',
+        field: change.entity_id, data: change.data, updated_at: change.updated_at });
+    }
+  };
+  const webObserver = observe(web), flutterObserver = observe(flutter);
+  web.on('request', webObserver); flutter.on('request', flutterObserver);
+  const webValues = { weight_unit: 'kg', date_format: 'DD/MM/YYYY', theme: 'light', language: 'en',
+    show_system_logs: false, media: { max_avatar_size: 3, max_cover_size: 10,
+      max_record_photo_size: 3, max_album_size: 5, max_video_size: 100, allow_video: false } };
+  const flatten = flattenSettings;
+  assertNonDefaultSettings(webValues);
+  try {
+    await web.goto(`${vueUrl}/settings`, { waitUntil: 'networkidle' });
+    for (const [field, value] of flatten(webValues)) {
+      await setWebSettingUi(web, field, value);
+      await waitForSettings(web, token, field.startsWith('media.')
+        ? { media: { [field.slice(6)]: value } } : { [field]: value });
+    }
+    await syncFlutterSettingsUi(flutter);
+    assertSettingsEqual(await readFlutterSettingsUi(flutter), webValues, 'Web to Flutter UI');
+    await assertRenderedTheme(flutter, outputDir, 'settings-web-to-flutter-light', 'light', { flutter: true });
+    await web.goto(`${vueUrl}/photos`, { waitUntil: 'networkidle' });
+    const uploadsBefore = mediaUploads;
+    await web.locator('input[type="file"]').setInputFiles(sampleVideo);
+    await web.getByText('Video not supported with current settings', { exact: true }).last().waitFor();
+    if (mediaUploads !== uploadsBefore) throw new Error('Disabled Web video was uploaded');
+    await flutter.getByRole('button', { name: /^(相册|Photos)$/, exact: true }).last().click();
+    await flutter.getByRole('button', { name: '上传照片', exact: true }).click();
+    await flutter.getByText('从相册选择照片', { exact: true }).waitFor();
+    if (await flutter.getByText('从相册选择视频', { exact: true }).count()
+        || await flutter.getByText('录制视频', { exact: true }).count()) {
+      throw new Error('Flutter album still exposes disabled video actions');
+    }
+    await flutter.screenshot({ path: join(outputDir, 'settings-flutter-disabled-video.png') });
+    await flutter.getByRole('button', { name: /^(Dismiss|关闭)$/, exact: true }).click();
+    await flutter.getByText('从相册选择照片', { exact: true }).waitFor({ state: 'hidden' });
+    await flutter.getByRole('button', { name: /^(首页|Home)$/, exact: true }).last().click();
+    await web.goto(`${vueUrl}/settings`, { waitUntil: 'networkidle' });
+    // Every field differs from its default here: fallback cannot fake recovery.
+    await web.reload({ waitUntil: 'networkidle' });
+    await flutter.reload({ waitUntil: 'domcontentloaded' });
+    await enableFlutterSemantics(flutter);
+    assertSettingsEqual(await readWebSettingsUi(web), webValues, 'non-default reloaded Web UI');
+    assertSettingsEqual(await readFlutterSettingsUi(flutter), webValues, 'non-default reloaded Flutter UI');
+    const documentMarker = crypto.randomUUID();
+    for (const page of [web, flutter]) {
+      await page.evaluate(marker => { window.__haypetSettingsReloginDocument = marker; }, documentMarker);
+    }
+    await web.getByRole('button', { name: /^(退出登录|Log Out)$/, exact: true }).click();
+    await web.waitForURL(/\/login(?:\?|$)/);
+    if (await web.evaluate(() => localStorage.getItem('access_token'))) throw new Error('Web logout retained its session');
+    await web.locator('input[type="email"]').fill(account.email);
+    await web.locator('#form_item_password').fill(account.password);
+    await web.locator('button[type="submit"]').click();
+    await web.waitForURL(/\/(home)?$/);
+    token = await web.evaluate(() => localStorage.getItem('access_token'));
+    if (assertOk(await api(web, '/auth/me', { token }), 'Web settings relogin').id !== account.id) {
+      throw new Error('Web settings relogin changed accounts');
+    }
+    await web.locator('.d-settings-btn').click();
+    await web.waitForURL(/\/settings$/);
+    const panel = await openFlutterCloudUi(flutter);
+    const autoSyncBeforeRelogin = await panel.getByRole('switch').isChecked();
+    await flutterSettingsButton(flutter, /^账号已连接/).click();
+    await flutter.getByRole('button', { name: '退出登录', exact: true }).last().click();
+    await flutter.getByText('退出当前账号？', { exact: true }).waitFor();
+    await flutter.getByRole('button', { name: '退出登录', exact: true }).last().click();
+    const login = flutterSettingsButton(flutter, /^登录或注册/);
+    await login.waitFor();
+    if (await flutter.evaluate(() => JSON.parse(localStorage.getItem('flutter.access_token') || 'null'))) {
+      throw new Error('Flutter logout retained its session');
+    }
+    await login.click();
+    await submitFlutterCredentials(flutter, account.username, account.password, account.id);
+    // Logout deliberately disables this device's auto-sync. Restore the user's
+    // prior toggle via UI so later realtime scenarios keep their precondition.
+    if (await panel.getByRole('switch').isChecked() !== autoSyncBeforeRelogin) {
+      await panel.getByRole('switch').click();
+    }
+    await panel.getByRole('switch', { checked: autoSyncBeforeRelogin }).waitFor();
+    await flutterSettingsButton(flutter, /^(返回|Back)$/).click();
+    await panel.waitFor({ state: 'hidden' });
+    const preferences = flutterSettingsButton(flutter, /^个性化设置(?:\s|$)/);
+    await preferences.waitFor();
+    await flutterSettingsButton(flutter, /^(返回|Back)$/).click();
+    await preferences.waitFor({ state: 'hidden' });
+    for (const page of [web, flutter]) {
+      if (await page.evaluate(() => window.__haypetSettingsReloginDocument) !== documentMarker) {
+        throw new Error('Settings logout/login was masked by a document reload');
+      }
+    }
+    assertSettingsEqual(await readWebSettingsUi(web), webValues, 'same-context relogin Web UI');
+    assertSettingsEqual(await readFlutterSettingsUi(flutter), webValues, 'same-context relogin Flutter UI');
+    await assertRenderedTheme(web, outputDir, 'settings-same-context-relogin-web', webValues.theme);
+    await assertRenderedTheme(flutter, outputDir, 'settings-same-context-relogin-flutter', webValues.theme, { flutter: true });
+    await waitForSettings(web, token, webValues);
+    const flutterValues = { weight_unit: 'lb', date_format: 'MM/DD/YYYY', theme: 'dark', language: 'zh-CN',
+      show_system_logs: true, media: { max_avatar_size: 5, max_cover_size: 5,
+        max_record_photo_size: 10, max_album_size: 10, max_video_size: 20, allow_video: true } };
+    for (const [field, value] of [['weight_unit', 'lb'], ['date_format', 'MM/DD/YYYY'],
+      ['theme', 'dark'], ['language', 'zh-CN'], ['show_system_logs', true], ['media.avatar_cover', 5],
+      ['media.record_album', 10], ['media.max_video_size', 20], ['media.allow_video', true]]) {
+      await setFlutterSettingUi(flutter, field, value);
+    }
+    await syncFlutterSettingsUi(flutter);
+    await waitForSettings(web, token, flutterValues);
+    await web.waitForFunction(() => document.querySelector('input#settings-media-max_video_size')?.value === '20');
+    assertSettingsEqual(await readWebSettingsUi(web), flutterValues, 'Flutter to Web live UI');
+    await assertRenderedTheme(web, outputDir, 'settings-flutter-to-web-dark', 'dark');
+
+    await webClient.context.setOffline(true);
+    await setWebSettingUi(web, 'date_format', 'DD/MM/YYYY');
+    await setFlutterSettingUi(flutter, 'weight_unit', 'kg');
+    await syncFlutterSettingsUi(flutter);
+    await webClient.context.setOffline(false);
+    const merged = { ...flutterValues, date_format: 'DD/MM/YYYY', weight_unit: 'kg' };
+    await waitForSettings(web, token, merged);
+    await syncFlutterSettingsUi(flutter);
+    assertSettingsEqual(await readFlutterSettingsUi(flutter), merged, 'reconnected Flutter UI');
+    assertSettingsEqual(await readWebSettingsUi(web), merged, 'reconnected Web UI');
+    await web.reload({ waitUntil: 'networkidle' });
+    await flutter.reload({ waitUntil: 'domcontentloaded' });
+    await enableFlutterSemantics(flutter);
+    assertSettingsEqual(await readFlutterSettingsUi(flutter), merged, 'reloaded Flutter UI');
+    assertSettingsEqual(await readWebSettingsUi(web), merged, 'reloaded Web UI');
+
+    const reloggedWeb = await openVueClient(browser, account.username, account.email, account.password);
+    const reloggedFlutter = await openClient(browser, urlA);
+    try {
+      await loginFlutterUi(reloggedFlutter.page, account.username, account.password, account.id);
+      await flutterSettingsButton(reloggedFlutter.page, /^(返回|Back)$/).click();
+      await flutterSettingsButton(reloggedFlutter.page, /^(返回|Back)$/).click();
+      await reloggedWeb.page.goto(`${vueUrl}/settings`, { waitUntil: 'networkidle' });
+      assertSettingsEqual(await readWebSettingsUi(reloggedWeb.page), merged, 'relogin Web UI');
+      assertSettingsEqual(await readFlutterSettingsUi(reloggedFlutter.page), merged, 'relogin Flutter UI');
+      await assertRenderedTheme(reloggedWeb.page, outputDir, 'settings-fresh-login-web', merged.theme);
+      await assertRenderedTheme(reloggedFlutter.page, outputDir, 'settings-fresh-login-flutter', merged.theme, { flutter: true });
+    } finally {
+      await reloggedWeb.context.close(); await reloggedFlutter.context.close();
+    }
+    const final = assertOk(await api(web, '/settings', { token }), 'settings final readback');
+    assertSettingsEqual(final.settings, merged, 'settings final API');
+    if (Object.keys(final.field_versions).length !== 11) throw new Error('Missing shared settings field revisions');
+    for (const change of writes) {
+      const leaves = flatten(change.data.settings);
+      if (change.data.protocol_version !== 2 || leaves.length !== 1 || leaves[0][0] !== change.field) {
+        throw new Error(`Non-leaf settings write from ${change.client}: ${change.field}`);
+      }
+    }
+    for (const client of ['web', 'flutter']) {
+      if (new Set(writes.filter(row => row.client === client).map(row => row.field)).size !== 11) {
+        throw new Error(`Not all settings fields were edited through ${client} UI`);
+      }
+    }
+    if (runtimeErrors.length) throw new Error(`Settings UI runtime errors: ${runtimeErrors.join('; ')}`);
+    complete = true;
+    return { userId: account.id, fields: Object.keys(final.field_versions), writes,
+      initial: initial.settings, final, webToFlutter: true, flutterToWebWithoutReload: true,
+      videoDisablingUi: true,
+      offlineDifferentFieldMerge: true, refreshedAndRelogged: true,
+      sameContextLogoutLogin: true, freshClientLogin: true,
+      autoSyncRestoredThroughUi: true,
+      nonDefaultPersistenceFields: flatten(webValues).map(([field]) => field),
+      scope: 'Web and Flutter Web settings controls with authenticated API; not native offline/device UI' };
+  } catch (error) {
+    await web.screenshot({ path: join(outputDir, 'settings-failure-web.png') }).catch(() => {});
+    await flutter.screenshot({ path: join(outputDir, 'settings-failure-flutter.png') }).catch(() => {});
+    await writeFile(join(outputDir, 'settings-failure.json'), JSON.stringify({
+      message: error.message, writes, runtimeErrors,
+    }, null, 2));
+    throw error;
+  } finally {
+    await webClient.context.setOffline(false);
+    web.off('request', webObserver); flutter.off('request', flutterObserver);
+    web.off('pageerror', onRuntimeError); flutter.off('pageerror', onRuntimeError);
+    if (complete) {
+      // The rest of the shared journey expects Chinese labels and grams.
+      await web.goto(`${vueUrl}/settings`, { waitUntil: 'networkidle' });
+      for (const [field, value] of flatten(initial.settings)) await setWebSettingUi(web, field, value);
+      await waitForSettings(web, token, initial.settings);
+      await syncFlutterSettingsUi(flutter);
+    }
+  }
 }
 
 async function assertVueReports(client, petName) {
@@ -1469,7 +1824,7 @@ try {
     password,
   );
 
-  const tokenB = await loginFlutterUi(clientB.page, username, password, register.user.id);
+  let tokenB = await loginFlutterUi(clientB.page, username, password, register.user.id);
   const vueUser = assertOk(await api(vueClient.page, '/auth/me', {
     token: await vueClient.page.evaluate(() => localStorage.getItem('access_token')),
   }), 'Vue authenticated account');
@@ -1838,6 +2193,15 @@ try {
     recordedAt: new Date().toISOString(), backendOrigin: new URL(apiBase).origin,
     accountClass: 'ephemeral-real', userId: register.user.id, ...formJourney,
   }, null, 2));
+  const settingsJourney = await assertSettingsJourney(browser, vueClient, clientB, {
+    id: register.user.id, username, email: register.user.email, password,
+  }, auditDir);
+  // The settings journey now logs out and authenticates this same client again.
+  tokenB = await clientB.page.evaluate(() => JSON.parse(localStorage.getItem('flutter.access_token')));
+  await writeFile(join(auditDir, 'settings-journey.json'), JSON.stringify({
+    recordedAt: new Date().toISOString(), backendOrigin: new URL(apiBase).origin,
+    accountClass: 'ephemeral-real', ...settingsJourney,
+  }, null, 2));
   const profileMediaJourney = await assertProfileMediaJourney(browser, vueClient, {
     id: register.user.id, username, email: register.user.email, password,
   }, pet, auditDir);
@@ -1876,6 +2240,7 @@ try {
         userId: register.user.id,
         flutterLoginUiVerified: true,
         formJourney,
+        settingsJourney,
         profileMediaJourney,
         petDeletionJourney,
         memberPasswordJourney,

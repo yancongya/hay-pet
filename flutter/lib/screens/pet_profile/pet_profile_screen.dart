@@ -11,6 +11,7 @@ import '../../models/pet_config.dart';
 import '../../providers/event_providers.dart';
 import '../../providers/pet_config_provider.dart';
 import '../../providers/pet_providers.dart';
+import '../../providers/settings_providers.dart';
 import '../../theme/theme.dart';
 import '../../theme/tokens.dart';
 import '../../utils/pet_utils.dart';
@@ -564,8 +565,16 @@ Future<void> _pickPetMedia(
       imageQuality: target == _PetMediaTarget.cover ? 88 : 86,
       maxWidth: target == _PetMediaTarget.cover ? 1600 : 800,
     );
-    if (file == null) return;
+    if (file == null || !isCurrent()) return;
     final bytes = await file.readAsBytes();
+    if (!isCurrent()) return;
+    final media = ref.read(settingsProvider).media;
+    final maxSize = target == _PetMediaTarget.cover
+        ? media.maxCoverSize
+        : media.maxAvatarSize;
+    if (bytes.length > maxSize * 1024 * 1024) {
+      throw Exception('${target.label}不能超过 $maxSize MB');
+    }
     final mime = file.mimeType ?? 'image/jpeg';
     final dataUrl = 'data:$mime;base64,${base64Encode(bytes)}';
     if (!context.mounted || !isCurrent()) return;

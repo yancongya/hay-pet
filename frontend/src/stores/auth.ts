@@ -14,6 +14,7 @@ export const useAuthStore = defineStore('auth', () => {
   const error = ref<string | null>(null)
   const authMode = ref<AuthMode>('none')
   let sessionGeneration = 0
+  const accountSession = ref(0)
 
   watch([token, () => user.value?.id], clearMediaAccess, { flush: 'sync' })
   onScopeDispose(bindMediaSession(() => token.value))
@@ -23,6 +24,7 @@ export const useAuthStore = defineStore('auth', () => {
     token.value = nextToken
     if (!nextToken) {
       sessionGeneration++
+      accountSession.value++
       user.value = null
       authMode.value = 'none'
     }
@@ -53,6 +55,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   function enterDemoMode(displayName?: string) {
     sessionGeneration++
+    accountSession.value++
     const name = displayName?.trim() || '游客体验'
     authMode.value = 'demo'
     token.value = 'demo-token'
@@ -95,6 +98,7 @@ export const useAuthStore = defineStore('auth', () => {
     try {
       const data = await authApi.login({ username, password })
       sessionGeneration++
+      accountSession.value++
       token.value = data.access_token
       user.value = data.user
       authMode.value = 'real'
@@ -117,6 +121,7 @@ export const useAuthStore = defineStore('auth', () => {
     try {
       const data = await authApi.register({ username, email, password })
       sessionGeneration++
+      accountSession.value++
       token.value = data.access_token
       user.value = data.user
       authMode.value = 'real'
@@ -134,6 +139,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   function logout() {
     sessionGeneration++
+    accountSession.value++
     token.value = null
     user.value = null
     authMode.value = 'none'
@@ -154,6 +160,7 @@ export const useAuthStore = defineStore('auth', () => {
     loading,
     error,
     authMode,
+    accountSession,
     isLoggedIn,
     isDemo,
     isReal,

@@ -9,7 +9,7 @@ import '../api/client.dart';
 import '../models/sync_change.dart';
 import '../services/cloud_backup_service.dart';
 import '../services/device_registration_service.dart';
-import '../services/account_settings_store.dart';
+import '../services/settings_field_protocol.dart';
 import '../services/sync_engine.dart';
 import '../services/sync_pull_applier.dart';
 import 'user_tag_providers.dart';
@@ -712,6 +712,10 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
     state = state.copyWith(syncing: true, error: null);
     final client = _ref.read(accountApiClientProvider);
     final applier = _ref.read(syncPullApplierProvider);
+    await _ref
+        .read(settingsProvider.notifier)
+        .refreshRemote(isCurrentRun: () => _isCurrentPull(run));
+    if (!_isCurrentPull(run)) return false;
     var pulled = 0;
     var applied = 0;
     var skipped = 0;
@@ -1177,12 +1181,17 @@ bool _requiresNativeApply(Map<String, dynamic> change) {
     'settings'
   };
   if (change['entity_type'] == 'settings') {
-    if (change['action'] == 'delete') return false;
-    final data = change['data'];
-    if (data is Map<String, dynamic> &&
-        AccountSettingsStore.normalizePatch(data).isEmpty) {
-      return false;
+    final id = change['entity_id'];
+    if (id is! String) return true;
+    if (change['action'] == 'delete') {
+      return settingsDefaults.containsKey(id) || id == 'media';
     }
+    final data = change['data'];
+    if (data == null) return false;
+    return data is! Map<String, dynamic> ||
+        scopedSettingsLeaves(id, change['action']?.toString() ?? '', data,
+                SettingsFieldMetadata())
+            .isNotEmpty;
   }
   return entities.contains(change['entity_type']);
 }

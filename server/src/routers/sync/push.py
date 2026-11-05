@@ -6,7 +6,6 @@ POST /sync/push - 同步推送
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from datetime import datetime, timedelta, timezone
-import json
 from typing import List, Optional
 from pydantic import BaseModel, ValidationError
 from src.database import get_db
@@ -31,6 +30,7 @@ from src.services.record_sync import (
 from src.services.photo_sync import project_photo_change
 from src.services.catalog_sync import effective_catalog_timestamp, version_precondition_reason
 from src.services.pet_lifecycle import delete_pet_lifecycle
+from src.services.account_settings import project_settings_change
 from ...websocket_manager import ws_manager
 
 router = APIRouter()
@@ -138,6 +138,27 @@ async def sync_push(
         max_allowed = now + timedelta(seconds=5)
         incoming_updated_at = min(updated_at, max_allowed)
 
+        if change.entity_type == "settings":
+            savepoint = _begin_savepoint(db)
+            try:
+                result, notification = project_settings_change(
+                    db, user_id=user_id, request=change.model_dump(),
+                    updated_at=incoming_updated_at,
+                )
+                savepoint.commit()
+            except RecordSyncError as error:
+                savepoint.rollback()
+                results.append({"entity_type": "settings", "entity_id": change.entity_id,
+                                "status": error.status, "reason": error.detail})
+                continue
+            except Exception:
+                savepoint.rollback()
+                raise
+            results.append(result)
+            if notification is not None:
+                notifications.append(notification)
+            continue
+
         if change.entity_type in RECORD_INPUTS:
             savepoint = _begin_savepoint(db)
             try:
@@ -242,33 +263,7 @@ async def sync_push(
                 })
                 continue
 
-        settings_fingerprint = None
-        if change.entity_type == "settings":
-            try:
-                settings_fingerprint = record_request_fingerprint(user_id, change.model_dump())
-            except RecordSyncError:
-                results.append({
-                    "entity_type": change.entity_type,
-                    "entity_id": change.entity_id,
-                    "status": "rejected",
-                    "reason": "invalid_settings_payload",
-                })
-                continue
-            # Resolve the original receipt before LWW: a future clock can be
-            # clamped differently on retry, even after another device's edit.
-            receipt = history.filter(SyncChange.request_fingerprint == settings_fingerprint).first()
-            if receipt is not None:
-                results.append({
-                    "entity_type": change.entity_type,
-                    "entity_id": change.entity_id,
-                    "status": "skipped",
-                    "reason": "idempotent",
-                    "effective_updated_at": receipt.updated_at.replace(tzinfo=timezone.utc).isoformat(),
-                })
-                continue
-            existing = history.order_by(SyncChange.updated_at.desc(), SyncChange.change_id.desc()).first()
-        else:
-            existing = history.order_by(SyncChange.updated_at.desc(), SyncChange.change_id.desc()).first()
+        existing = history.order_by(SyncChange.updated_at.desc(), SyncChange.change_id.desc()).first()
 
         if change.entity_type == "pet" and "expected_updated_at" in (change.data or {}):
             pet = db.get(Pet, change.entity_id)
@@ -304,21 +299,6 @@ async def sync_push(
                         "status": "rejected", "reason": "version_conflict",
                     })
                     continue
-                if change.entity_type == "settings":
-                    # Legacy rows can prove only a full action/data match.
-                    # Canonical hashing also distinguishes JSON true from 1.
-                    if existing.request_fingerprint is not None or record_request_fingerprint(
-                        user_id,
-                        {**change.model_dump(), "action": existing.action,
-                         "data": json.loads(existing.data) if existing.data is not None else None},
-                    ) != settings_fingerprint:
-                        results.append({
-                            "entity_type": change.entity_type,
-                            "entity_id": change.entity_id,
-                            "status": "rejected",
-                            "reason": "version_conflict",
-                        })
-                        continue
                 # 幂等跳过
                 result = {
                     "entity_type": change.entity_type,
@@ -326,8 +306,6 @@ async def sync_push(
                     "status": "skipped",
                     "reason": "idempotent",
                 }
-                if change.entity_type == "settings":
-                    result["effective_updated_at"] = existing.updated_at.replace(tzinfo=timezone.utc).isoformat()
                 results.append(result)
                 continue
 
@@ -554,36 +532,6 @@ async def sync_push(
             )])
             continue
 
-        # Legacy entities retain their append-only behavior.
-        stored_change = append_sync_change(
-            db,
-            user_id=user_id,
-            entity_type=change.entity_type,
-            entity_id=change.entity_id,
-            action=change.action,
-            data=change.data if change.data else None,
-            device_id=change.device_id,
-            updated_at=incoming_updated_at,
-            request_fingerprint=settings_fingerprint,
-        )
-        db.flush()
-        
-        result = {
-            "entity_type": change.entity_type,
-            "entity_id": change.entity_id,
-            "status": "accepted",
-        }
-        if change.entity_type == "settings":
-            result["effective_updated_at"] = stored_change.updated_at.replace(tzinfo=timezone.utc).isoformat()
-        results.append(result)
-        
-        notifications.append(dict(
-            user_id=user_id,
-            entity_type=change.entity_type,
-            entity_id=change.entity_id,
-            action=change.action,
-            device_id=change.device_id,
-        ))
     
     # 更新游标
     if any(result["status"] == "accepted" for result in results):

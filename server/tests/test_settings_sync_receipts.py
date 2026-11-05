@@ -19,6 +19,7 @@ from src.websocket_manager import ws_manager
 
 
 push_module = importlib.import_module("src.routers.sync.push")
+settings_module = importlib.import_module("src.services.account_settings")
 NOW = datetime(2026, 11, 5, 8, 0, 0, 123456)
 
 
@@ -194,7 +195,9 @@ def test_same_effective_version_different_request_conflicts(api, future, differe
     before = _snapshot()
     assert _push(api, altered)[0] == {
         "entity_type": "settings", "entity_id": change["entity_id"],
-        "status": "rejected", "reason": "version_conflict",
+        "status": "rejected", "reason": (
+            "invalid_settings_payload" if different == "json-type" else "version_conflict"
+        ),
     }
     assert _snapshot() == before
 
@@ -211,14 +214,14 @@ def test_stale_nonreceipt_is_rejected_without_an_effective_version(api):
     assert _snapshot() == before
 
 
-@pytest.mark.parametrize("different", [None, "data", "partial-data", "action", "json-type"])
+@pytest.mark.parametrize("different", [None, "data", "partial-data", "action", "json-type", "device"])
 def test_legacy_log_without_fingerprint_requires_complete_action_and_data_match(api, different):
     change = _change()
     with _database() as db:
         append_sync_change(
             db, user_id=api[2], entity_type="settings", entity_id=change["entity_id"],
             action=change["action"], data=change["data"],
-            updated_at=datetime.fromisoformat(change["updated_at"]), device_id="legacy-device",
+            updated_at=datetime.fromisoformat(change["updated_at"]), device_id=change["device_id"],
         )
         db.commit()
     altered = deepcopy(change)
@@ -231,13 +234,16 @@ def test_legacy_log_without_fingerprint_requires_complete_action_and_data_match(
         altered["action"] = "create"
     elif different == "json-type":
         altered["data"]["settings"]["showSystemLogs"] = 1
+    elif different == "device":
+        altered["device_id"] = "other-device"
     before = _snapshot()
     result = _push(api, altered)[0]
     if different is None:
         assert (result["status"], result["reason"]) == ("skipped", "idempotent")
         _assert_receipt(result, _pull(api)["changes"][0]["updated_at"])
     else:
-        assert (result["status"], result["reason"]) == ("rejected", "version_conflict")
+        expected = "invalid_settings_payload" if different == "json-type" else "version_conflict"
+        assert (result["status"], result["reason"]) == ("rejected", expected)
         assert "effective_updated_at" not in result
     assert _snapshot() == before
 
@@ -249,6 +255,7 @@ def test_legacy_null_data_matches_null_but_not_an_empty_object(api, action):
         append_sync_change(
             db, user_id=api[2], entity_type="settings", entity_id=change["entity_id"],
             action=action, data=None, updated_at=datetime.fromisoformat(change["updated_at"]),
+            device_id=change["device_id"],
         )
         db.commit()
     before = _snapshot()
@@ -256,6 +263,18 @@ def test_legacy_null_data_matches_null_but_not_an_empty_object(api, action):
     assert result["status"] == "skipped"
     _assert_receipt(result, change["updated_at"])
     assert _push(api, {**change, "data": {}})[0]["reason"] == "version_conflict"
+    assert _snapshot() == before
+
+
+def test_legacy_no_fingerprint_cannot_claim_an_unknown_future_clock_request(api):
+    request = _change(timestamp=NOW + timedelta(days=30))
+    with _database() as db:
+        append_sync_change(db, user_id=api[2], entity_type="settings", entity_id=request["entity_id"],
+                           action=request["action"], data=request["data"],
+                           updated_at=NOW + timedelta(seconds=5), device_id=request["device_id"])
+        db.commit()
+    before = _snapshot()
+    assert _push(api, request)[0]["reason"] == "version_conflict"
     assert _snapshot() == before
 
 
@@ -305,7 +324,7 @@ def test_invalid_auth_and_revoked_device_cannot_replay_receipt(api):
 @pytest.mark.parametrize("failure", ["append", "commit"])
 def test_failure_rolls_back_receipts_logs_and_cursor_then_retry_applies_once(api, monkeypatch, failure):
     first = _change(timestamp=NOW + timedelta(days=1))
-    second = _change(entity_id="notifications")
+    second = {**_change(entity_id="weight_unit"), "data": {"settings": {"weight_unit": "kg"}}}
     before = _snapshot()
     broadcast = AsyncMock()
     monkeypatch.setattr(ws_manager, "broadcast_sync_change", broadcast)
@@ -316,7 +335,7 @@ def test_failure_rolls_back_receipts_logs_and_cursor_then_retry_applies_once(api
                 raise RuntimeError("settings receipt commit failure")
             patch.setattr(Session, "commit", fail_commit)
         else:
-            original = push_module.append_sync_change
+            original = settings_module.append_sync_change
 
             def fail_append(*args, **kwargs):
                 row = original(*args, **kwargs)
@@ -325,7 +344,7 @@ def test_failure_rolls_back_receipts_logs_and_cursor_then_retry_applies_once(api
                     raise RuntimeError("settings receipt append failure")
                 return row
 
-            patch.setattr(push_module, "append_sync_change", fail_append)
+            patch.setattr(settings_module, "append_sync_change", fail_append)
         with pytest.raises(RuntimeError, match="settings receipt .* failure"):
             _push(api, first, first, second)
     assert _snapshot() == before
@@ -362,13 +381,17 @@ def test_response_failure_after_commit_preserves_original_future_receipt(api, mo
 def test_newer_partial_payloads_remain_unmerged_append_only_logs(api):
     first = _change()
     partial = {**first, "data": {"settings": {"theme": None}}, "updated_at": (NOW - timedelta(seconds=30)).isoformat()}
-    cleared = {**first, "data": {}, "updated_at": NOW.isoformat()}
-    results = _push(api, first, partial, cleared)
+    empty_patch = {**first, "data": {}, "updated_at": NOW.isoformat()}
+    results = _push(api, first, partial, empty_patch)
     assert [row["status"] for row in results] == ["accepted"] * 3
     page = _pull(api)
-    assert [row["data"] for row in page["changes"]] == [first["data"], partial["data"], None]
+    assert [row["data"] for row in page["changes"]] == [first["data"], partial["data"], {}]
+    effective = api[0].get("/api/v1/settings", headers=api[1]).json()
+    assert effective["settings"]["theme"] == "system"
+    assert effective["settings"]["show_system_logs"] is True
+    assert results[-1]["settings_fields"] == []
     for result, pulled in zip(results, page["changes"]):
         _assert_receipt(result, pulled["updated_at"])
     before = _snapshot()
-    assert _push(api, cleared)[0]["status"] == "skipped"
+    assert _push(api, empty_patch)[0]["status"] == "skipped"
     assert _snapshot() == before

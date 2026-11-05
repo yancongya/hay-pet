@@ -990,17 +990,19 @@ void main() {
         before['pet_rows']!.single['created_at'], _time.microsecondsSinceEpoch);
     expect(before['user_tag_rows']!.single['deleted_at'],
         _time.microsecondsSinceEpoch + 2);
-    // Only v13's additive table is removed, leaving an actual v12 file shape.
+    // Remove the later additive schema to reproduce an actual v12 file.
     await h.db.transaction(() async {
       await h.db.customStatement('DROP TABLE remote_pet_deletion_rows');
+      await h.db.customStatement(
+          'ALTER TABLE account_settings_rows DROP COLUMN field_versions_json');
       await h.db.customStatement('PRAGMA user_version = 12');
     });
     await h.reopen();
     expect(
         (await h.db.customSelect('PRAGMA user_version').getSingle())
             .read<int>('user_version'),
-        14);
-    expect(h.db.schemaVersion, 14);
+        15);
+    expect(h.db.schemaVersion, 15);
     expect(await h.snapshot(), before);
     expect(await h.db.select(h.db.remotePetDeletionRows).get(), isEmpty);
     expect(await h.local.isSuppressed('pet-b'), isTrue);

@@ -6,6 +6,7 @@ import '../../providers/pet_providers.dart';
 import '../../providers/settings_providers.dart';
 import '../../theme/tokens.dart';
 import '../../utils/weight_units.dart';
+import '../../utils/user_facing_error.dart';
 import '../pet_profile/pet_profile_screen.dart';
 import 'account_management_screens.dart';
 import 'about_help_screens.dart';
@@ -37,6 +38,20 @@ class SettingsScreen extends ConsumerWidget {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 110),
                 children: [
+                  if (settings.error != null)
+                    ListTile(
+                      leading: const Icon(Icons.error_outline),
+                      title: Text(settings.error!),
+                      trailing: IconButton(
+                        tooltip: '重试设置同步',
+                        icon: const Icon(Icons.refresh),
+                        onPressed: () => _runSettingsAction(
+                            context,
+                            () => ref
+                                .read(settingsProvider.notifier)
+                                .load(fetchRemote: true)),
+                      ),
+                    ),
                   _SettingsSection(
                     children: [
                       _OptionTile(
@@ -364,7 +379,7 @@ Future<void> _showWeightUnitSheet(BuildContext context, WidgetRef ref) {
   return _showChoiceSheet<WeightUnit>(
     context,
     title: '体重单位',
-    current: ref.read(settingsProvider).weightUnit,
+    current: (settings) => settings.weightUnit,
     options: const [
       (value: WeightUnit.gram, label: '克 g'),
       (value: WeightUnit.kilogram, label: '千克 kg'),
@@ -378,7 +393,7 @@ Future<void> _showDateFormatSheet(BuildContext context, WidgetRef ref) {
   return _showChoiceSheet<String>(
     context,
     title: '日期格式',
-    current: ref.read(settingsProvider).dateFormat,
+    current: (settings) => settings.dateFormat,
     options: const [
       (value: 'YYYY-MM-DD', label: 'YYYY-MM-DD'),
       (value: 'DD/MM/YYYY', label: 'DD/MM/YYYY'),
@@ -392,7 +407,7 @@ Future<void> _showThemeModeSheet(BuildContext context, WidgetRef ref) {
   return _showChoiceSheet<HayPetThemeMode>(
     context,
     title: '外观模式',
-    current: ref.read(settingsProvider).themeMode,
+    current: (settings) => settings.themeMode,
     options: const [
       (value: HayPetThemeMode.system, label: '跟随系统'),
       (value: HayPetThemeMode.light, label: '亮色模式'),
@@ -406,7 +421,7 @@ Future<void> _showLanguageSheet(BuildContext context, WidgetRef ref) {
   return _showChoiceSheet<HayPetLanguage>(
     context,
     title: '语言',
-    current: ref.read(settingsProvider).language,
+    current: (settings) => settings.language,
     options: const [
       (value: HayPetLanguage.zhCN, label: '简体中文'),
       (value: HayPetLanguage.en, label: 'English'),
@@ -422,11 +437,12 @@ String _cloudServiceSubtitle(DataModeInfo dataMode) {
 }
 
 Future<void> _showAppearanceSheet(BuildContext context, WidgetRef ref) {
-  final settings = ref.read(settingsProvider);
   return showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
-    builder: (context) {
+    builder: (sheetContext) =>
+        Consumer(builder: (consumerContext, sheetRef, child) {
+      final settings = sheetRef.watch(settingsProvider);
       return SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -436,7 +452,7 @@ Future<void> _showAppearanceSheet(BuildContext context, WidgetRef ref) {
               title: '外观模式',
               subtitle: _themeModeLabel(settings.themeMode),
               onTap: () {
-                Navigator.of(context).pop();
+                Navigator.of(sheetContext).pop();
                 _showThemeModeSheet(context, ref);
               },
             ),
@@ -445,7 +461,7 @@ Future<void> _showAppearanceSheet(BuildContext context, WidgetRef ref) {
               title: '语言',
               subtitle: _languageLabel(settings.language),
               onTap: () {
-                Navigator.of(context).pop();
+                Navigator.of(sheetContext).pop();
                 _showLanguageSheet(context, ref);
               },
             ),
@@ -454,7 +470,7 @@ Future<void> _showAppearanceSheet(BuildContext context, WidgetRef ref) {
               title: '记录偏好',
               subtitle: '${settings.weightUnit.label} · ${settings.dateFormat}',
               onTap: () {
-                Navigator.of(context).pop();
+                Navigator.of(sheetContext).pop();
                 _showRecordPreferenceSheet(context, ref);
               },
             ),
@@ -463,9 +479,11 @@ Future<void> _showAppearanceSheet(BuildContext context, WidgetRef ref) {
               title: const Text('显示系统日志'),
               subtitle: const Text('控制明细页是否显示档案、设置等审计记录'),
               value: settings.showSystemLogs,
-              onChanged: (value) {
-                ref.read(settingsProvider.notifier).setShowSystemLogs(value);
-              },
+              onChanged: (value) => _runSettingsAction(
+                  sheetContext,
+                  () => ref
+                      .read(settingsProvider.notifier)
+                      .setShowSystemLogs(value)),
             ),
             _SheetAction(
               icon: Icons.perm_media_outlined,
@@ -473,23 +491,24 @@ Future<void> _showAppearanceSheet(BuildContext context, WidgetRef ref) {
               subtitle:
                   '照片 ${settings.media.maxRecordPhotoSize}MB · 视频 ${settings.media.maxVideoSize}MB',
               onTap: () {
-                Navigator.of(context).pop();
-                _showMediaSettingsSheet(context, ref, settings.media);
+                Navigator.of(sheetContext).pop();
+                _showMediaSettingsSheet(context, ref);
               },
             ),
           ],
         ),
       );
-    },
+    }),
   );
 }
 
 Future<void> _showRecordPreferenceSheet(BuildContext context, WidgetRef ref) {
-  final settings = ref.read(settingsProvider);
   return showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
-    builder: (context) {
+    builder: (sheetContext) =>
+        Consumer(builder: (consumerContext, sheetRef, child) {
+      final settings = sheetRef.watch(settingsProvider);
       return SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -499,7 +518,7 @@ Future<void> _showRecordPreferenceSheet(BuildContext context, WidgetRef ref) {
               title: '体重单位',
               subtitle: settings.weightUnit.label,
               onTap: () {
-                Navigator.of(context).pop();
+                Navigator.of(sheetContext).pop();
                 _showWeightUnitSheet(context, ref);
               },
             ),
@@ -508,26 +527,27 @@ Future<void> _showRecordPreferenceSheet(BuildContext context, WidgetRef ref) {
               title: '日期格式',
               subtitle: settings.dateFormat,
               onTap: () {
-                Navigator.of(context).pop();
+                Navigator.of(sheetContext).pop();
                 _showDateFormatSheet(context, ref);
               },
             ),
           ],
         ),
       );
-    },
+    }),
   );
 }
 
 Future<void> _showMediaSettingsSheet(
   BuildContext context,
   WidgetRef ref,
-  MediaSettings media,
 ) {
   return showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
-    builder: (context) {
+    builder: (sheetContext) =>
+        Consumer(builder: (consumerContext, sheetRef, child) {
+      final media = sheetRef.watch(settingsProvider).media;
       return SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -538,7 +558,7 @@ Future<void> _showMediaSettingsSheet(
               subtitle:
                   '头像 ${media.maxAvatarSize}MB · 封面 ${media.maxCoverSize}MB',
               onTap: () {
-                Navigator.of(context).pop();
+                Navigator.of(sheetContext).pop();
                 _showMediaSizeSheet(context, ref, 'avatarCover');
               },
             ),
@@ -548,7 +568,7 @@ Future<void> _showMediaSettingsSheet(
               subtitle:
                   '记录 ${media.maxRecordPhotoSize}MB · 相册 ${media.maxAlbumSize}MB',
               onTap: () {
-                Navigator.of(context).pop();
+                Navigator.of(sheetContext).pop();
                 _showMediaSizeSheet(context, ref, 'recordAlbum');
               },
             ),
@@ -557,25 +577,26 @@ Future<void> _showMediaSettingsSheet(
               title: const Text('允许视频附件'),
               subtitle: Text('视频上限 ${media.maxVideoSize}MB'),
               value: media.allowVideo,
-              onChanged: (value) {
-                ref
-                    .read(settingsProvider.notifier)
-                    .updateMedia(media.copyWith(allowVideo: value));
-              },
+              onChanged: (value) => _runSettingsAction(
+                  sheetContext,
+                  () => ref.read(settingsProvider.notifier).updateMedia(ref
+                      .read(settingsProvider)
+                      .media
+                      .copyWith(allowVideo: value))),
             ),
             _SheetAction(
               icon: Icons.sd_storage_outlined,
               title: '视频大小上限',
               subtitle: '${media.maxVideoSize}MB',
               onTap: () {
-                Navigator.of(context).pop();
+                Navigator.of(sheetContext).pop();
                 _showMediaSizeSheet(context, ref, 'video');
               },
             ),
           ],
         ),
       );
-    },
+    }),
   );
 }
 
@@ -609,7 +630,6 @@ Future<void> _showMediaSizeSheet(
   WidgetRef ref,
   String target,
 ) {
-  final media = ref.read(settingsProvider).media;
   final options = switch (target) {
     'video' => const [20, 50, 100],
     _ => const [3, 5, 10],
@@ -618,7 +638,9 @@ Future<void> _showMediaSizeSheet(
   return showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
-    builder: (context) {
+    builder: (sheetContext) =>
+        Consumer(builder: (consumerContext, sheetRef, child) {
+      final media = sheetRef.watch(settingsProvider).media;
       return SafeArea(
         child: ListView(
           shrinkWrap: true,
@@ -629,7 +651,17 @@ Future<void> _showMediaSizeSheet(
             for (final size in options)
               ListTile(
                 title: Text('$size MB'),
-                onTap: () {
+                trailing: (switch (target) {
+                  'avatarCover' =>
+                    media.maxAvatarSize == size && media.maxCoverSize == size,
+                  'recordAlbum' => media.maxRecordPhotoSize == size &&
+                      media.maxAlbumSize == size,
+                  _ => media.maxVideoSize == size,
+                })
+                    ? const Icon(Icons.check_circle)
+                    : null,
+                onTap: () async {
+                  final media = ref.read(settingsProvider).media;
                   final updated = switch (target) {
                     'avatarCover' => media.copyWith(
                         maxAvatarSize: size,
@@ -642,28 +674,35 @@ Future<void> _showMediaSizeSheet(
                     'video' => media.copyWith(maxVideoSize: size),
                     _ => media,
                   };
-                  ref.read(settingsProvider.notifier).updateMedia(updated);
-                  Navigator.of(context).pop();
+                  final saved = await _runSettingsAction(
+                      sheetContext,
+                      () => ref
+                          .read(settingsProvider.notifier)
+                          .updateMedia(updated));
+                  if (saved && sheetContext.mounted) {
+                    Navigator.of(sheetContext).pop();
+                  }
                 },
               ),
           ],
         ),
       );
-    },
+    }),
   );
 }
 
 Future<void> _showChoiceSheet<T>(
   BuildContext context, {
   required String title,
-  required T current,
+  required T Function(SettingsState) current,
   required List<({T value, String label})> options,
   required Future<void> Function(T value) onSelected,
 }) {
   return showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
-    builder: (context) {
+    builder: (context) => Consumer(builder: (context, ref, _) {
+      final selected = current(ref.watch(settingsProvider));
       return SafeArea(
         child: ListView(
           shrinkWrap: true,
@@ -674,22 +713,38 @@ Future<void> _showChoiceSheet<T>(
             for (final option in options)
               ListTile(
                 title: Text(option.label),
-                trailing: option.value == current
+                trailing: option.value == selected
                     ? Icon(
                         Icons.check_circle,
                         color: Theme.of(context).colorScheme.primary,
                       )
                     : null,
                 onTap: () async {
-                  await onSelected(option.value);
-                  if (context.mounted) Navigator.of(context).pop();
+                  final saved = await _runSettingsAction(
+                      context, () => onSelected(option.value));
+                  if (saved && context.mounted) Navigator.of(context).pop();
                 },
               ),
           ],
         ),
       );
-    },
+    }),
   );
+}
+
+Future<bool> _runSettingsAction(
+    BuildContext context, Future<void> Function() action) async {
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    await action();
+    return true;
+  } catch (error) {
+    if (messenger.mounted) {
+      messenger.showSnackBar(SnackBar(
+          content: Text(userFacingError(error, fallback: '设置保存失败，请重试'))));
+    }
+    return false;
+  }
 }
 
 String _themeModeLabel(HayPetThemeMode mode) {

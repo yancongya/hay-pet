@@ -1,6 +1,194 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+const flutterThemeLabels = { light: '亮色模式', dark: '暗色模式', system: '跟随系统' };
+const webThemeLabels = { light: /^(浅色|Light)$/, dark: /^(深色|Dark)$/, system: /^(跟随系统|System)$/ };
+const flutterButton = (page, name) => page.locator('flt-semantics[role="button"]', { hasText: name }).last();
+
+async function readyFlutter(page, enableSemantics) {
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('flutter-view', { state: 'attached', timeout: 120000 });
+  await enableSemantics(page);
+  await page.getByRole('button', { name: /^(首页|Home)$/, exact: true }).last().waitFor({
+    state: 'visible', timeout: 120000,
+  });
+}
+
+function requireTheme(actual, expected) {
+  if (actual !== expected) throw new Error(`Selected theme is ${actual}; expected ${expected}`);
+}
+
+// Only settings controls mutate theme. No storage/API writes, auth reseeding,
+// media emulation, or replacement of the account's other settings.
+export function themeSettings(page, { flutter = false, baseUrl } = {}) {
+  async function flutterSelection(target) {
+    const preferences = flutterButton(page, /^个性化设置(?:\s|$)/);
+    if (!(await preferences.isVisible())) await flutterButton(page, /^设置$/).click();
+    await preferences.click();
+    const appearance = flutterButton(page, /^外观模式(?:\s|$)/);
+    await appearance.waitFor({ state: 'visible' });
+    if (target !== undefined) {
+      await appearance.click();
+      const option = flutterButton(page, new RegExp(`^${flutterThemeLabels[target]}$`));
+      await option.click();
+      await option.waitFor({ state: 'hidden' });
+      // Reopen: the sheet's initial value cannot prove that the save succeeded.
+      await preferences.click();
+      await appearance.waitFor({ state: 'visible' });
+    }
+    const text = (await appearance.textContent()).trim();
+    const selected = Object.entries(flutterThemeLabels).filter(([, label]) =>
+      new RegExp(`^外观模式\\s+${label}$`).test(text));
+    if (selected.length !== 1) throw new Error(`Unknown Flutter theme selection: ${text}`);
+    const mode = selected[0][0];
+    if (target !== undefined) requireTheme(mode, target);
+    // Dismiss the modal through the keyboard, then use the actual back button.
+    await page.keyboard.press('Escape');
+    await appearance.waitFor({ state: 'hidden' });
+    await flutterButton(page, /^(返回|Back)$/).click();
+    await page.getByRole('button', { name: /^(首页|Home)$/, exact: true }).last().waitFor({ state: 'visible' });
+    return { mode, source: 'reopened-appearance-current-option', text };
+  }
+
+  async function webSelection(target) {
+    await page.goto(`${baseUrl}/settings`, { waitUntil: 'networkidle' });
+    const options = page.locator('.appearance-item').filter({
+      has: page.getByText(/^(主题|Theme)$/, { exact: true }),
+    }).locator('.ant-segmented-item');
+    await options.first().waitFor({ state: 'visible' });
+    if (target !== undefined) {
+      const option = options.filter({ hasText: webThemeLabels[target] });
+      await option.click();
+      await option.locator('input[type="radio"]:checked').waitFor({ state: 'attached' });
+    }
+    const selected = [];
+    for (const [mode, label] of Object.entries(webThemeLabels)) {
+      const option = options.filter({ hasText: label });
+      if (await option.locator('input[type="radio"]').isChecked()) selected.push(mode);
+    }
+    if (selected.length !== 1) throw new Error(`Ambiguous Web theme selection: ${selected.join(',')}`);
+    const mode = selected[0];
+    if (target !== undefined) requireTheme(mode, target);
+    return { mode, source: 'settings-checked-radio' };
+  }
+
+  const selection = flutter ? flutterSelection : webSelection;
+  return {
+    read: () => selection(),
+    select: mode => {
+      if (!Object.hasOwn(flutterThemeLabels, mode)) throw new Error(`Unsupported theme ${mode}`);
+      return selection(mode);
+    },
+    assert: async mode => {
+      const selected = await selection();
+      requireTheme(selected.mode, mode);
+      return selected;
+    },
+  };
+}
+
+// Executed in the browser against PNG bytes, not DOM theme names or storage.
+// Exported for the script's executable pixel-decoder regression tests.
+export async function measureThemeScreenshot({ data, region, viewport }) {
+  const image = new Image();
+  image.src = `data:image/png;base64,${data}`;
+  await image.decode();
+  if (image.width !== viewport.width || image.height !== viewport.height) {
+    throw new Error(`Unexpected screenshot size ${image.width}x${image.height}`);
+  }
+  if (!region || !['x', 'y', 'width', 'height'].every(key => Number.isFinite(region[key]))
+      || region.x < 0 || region.y < 0 || region.width < 1 || region.height < 1
+      || region.x + region.width > image.width + 1 || region.y + region.height > image.height + 1) {
+    throw new Error('Missing or clipped theme render region');
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = image.width; canvas.height = image.height;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(image, 0, 0);
+  const x = Math.ceil(region.x), y = Math.ceil(region.y);
+  const width = Math.floor(region.x + region.width) - x;
+  const height = Math.floor(region.y + region.height) - y;
+  const pixels = ctx.getImageData(x, y, width, height).data;
+  let opaque = 0, light = 0, dark = 0, totalLuma = 0;
+  for (let i = 0; i < pixels.length; i += 4) {
+    if (pixels[i + 3] < 250) continue;
+    opaque++;
+    const luma = 0.2126 * pixels[i] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i + 2];
+    totalLuma += luma;
+    if (luma >= 200) light++;
+    if (luma <= 70) dark++;
+  }
+  const total = pixels.length / 4;
+  return { region, total, opaqueRatio: opaque / total, lightRatio: light / total,
+    darkRatio: dark / total, meanLuma: opaque ? totalLuma / opaque : null };
+}
+
+export function assertThemePixels(pixels, theme) {
+  const expected = pixels[`${theme}Ratio`];
+  const opposite = pixels[`${theme === 'light' ? 'dark' : 'light'}Ratio`];
+  // Stable app chrome must be predominantly the requested brightness, while
+  // retaining visible text/icons. Solid white/black (blank) frames must fail.
+  if (!['light', 'dark'].includes(theme) || !Number.isFinite(expected)
+      || !Number.isFinite(opposite) || !Number.isFinite(pixels.opaqueRatio)
+      || !Number.isFinite(pixels.total) || pixels.total < 1000 || pixels.opaqueRatio < 0.98
+      || expected < 0.65 || opposite > 0.15 || expected > 0.995) {
+    throw new Error(`Rendered theme is not ${theme}: ${JSON.stringify(pixels)}`);
+  }
+}
+
+async function themeRenderRegion(page, flutter) {
+  if (!flutter) return page.locator('.app-header').boundingBox();
+  const first = await page.getByRole('button', { name: /^(首页|Home)$/, exact: true }).last().boundingBox();
+  const last = await page.getByRole('button', { name: /^(相册|Photos)$/, exact: true }).last().boundingBox();
+  if (!first || !last) throw new Error('Flutter navigation chrome is not visible');
+  return { x: first.x, y: Math.min(first.y, last.y),
+    width: last.x + last.width - first.x,
+    height: Math.max(first.y + first.height, last.y + last.height) - Math.min(first.y, last.y) };
+}
+
+async function saveThemeEvidence(page, outputDir, name, theme, flutter, result) {
+  try {
+    // Save first, including when navigation, selection, decoding or paint fails.
+    await page.waitForTimeout(500);
+    const screenshot = `${name}.png`;
+    const bytes = await page.screenshot({ path: join(outputDir, screenshot), scale: 'css', animations: 'disabled' });
+    result.screenshot = screenshot;
+    if (theme) {
+      const renderedTheme = theme === 'system'
+        ? await page.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme;
+      result.render = await page.evaluate(measureThemeScreenshot, {
+        data: bytes.toString('base64'), region: await themeRenderRegion(page, flutter), viewport: page.viewportSize(),
+      });
+      result.render.expectedTheme = renderedTheme;
+      assertThemePixels(result.render, renderedTheme);
+    }
+  } catch (error) { result.errors.push(error.message); }
+}
+
+// Shared with the authenticated journey; persists failure evidence before throw.
+export async function assertRenderedTheme(page, outputDir, name, theme, { flutter = false } = {}) {
+  await mkdir(outputDir, { recursive: true });
+  const result = { theme, width: page.viewportSize()?.width, errors: [] };
+  if (!Object.hasOwn(flutterThemeLabels, theme)) result.errors.push(`Unsupported theme ${theme}`);
+  await saveThemeEvidence(page, outputDir, name, theme, flutter, result);
+  await writeFile(join(outputDir, `${name}.json`), JSON.stringify(result, null, 2));
+  if (result.errors.length) {
+    const error = new Error(`Theme render assertion failed: ${result.errors.join('; ')}`);
+    error.evidence = result;
+    throw error;
+  }
+  return result;
+}
+
+async function checkThemeStep(page, outputDir, name, theme, flutter, checks, action) {
+  const result = { step: name, theme, width: page.viewportSize()?.width, errors: [] };
+  try { result.selection = await action(); }
+  catch (error) { result.errors.push(error.message); }
+  await saveThemeEvidence(page, outputDir, name, theme, flutter, result);
+  checks.push(result);
+  return result;
+}
+
 // Reuse the authenticated journey's account, backend and seeded records.
 export async function auditWebPages(client, baseUrl, outputDir, account) {
   if (!client) throw new Error('UI audit requires an authenticated Vue client');
@@ -14,22 +202,35 @@ export async function auditWebPages(client, baseUrl, outputDir, account) {
     'settings/ai', 'settings/pet-config', 'settings/devices', 'settings/logs',
     'settings/members', 'settings/developer'];
   const results = [];
+  const themeChecks = [];
+  const settings = themeSettings(page, { baseUrl });
+  const originalViewport = page.viewportSize();
+  const originalUrl = page.url();
+  let originalTheme;
   let errors = [];
-  const onError = error => errors.push({ url: page.url(), message: error.message, stack: error.stack });
+  const runtimeErrors = [];
+  const onError = error => {
+    const detail = { url: page.url(), message: error.message, stack: error.stack };
+    errors.push(detail); runtimeErrors.push(detail);
+  };
   const onConsole = message => {
     if (/\[Vue warn\][\s\S]*(Unhandled error|Failed to resolve component|Invalid vnode type)/i.test(message.text())) {
-      errors.push(message.text());
+      errors.push(message.text()); runtimeErrors.push(message.text());
     }
   };
   page.on('pageerror', onError);
   page.on('console', onConsole);
   try {
+    originalTheme = (await settings.read()).mode;
     for (const theme of ['light', 'dark']) {
-      await page.evaluate(value => localStorage.setItem('theme', value), theme);
-      for (const width of [375, 390, 1280]) {
+      await checkThemeStep(page, outputDir, `web-${theme}-select`, theme, false, themeChecks,
+        () => settings.select(theme));
+      for (const width of [375, 390, 626, 1280]) {
         await page.setViewportSize({ width, height: 900 });
+        const reloaded = await checkThemeStep(page, outputDir, `web-${theme}-${width}-reload`,
+          theme, false, themeChecks, () => settings.assert(theme));
         for (const route of routes) {
-          errors = [];
+          errors = [...reloaded.errors];
           const denied = route === 'settings/members' && !account.is_admin;
           const expectedRoute = denied ? '/settings' : `/${route}`;
           const result = { route, theme, width, expectedRoute,
@@ -89,53 +290,79 @@ export async function auditWebPages(client, baseUrl, outputDir, account) {
             result.screenshot = `${theme}-${width}-${route.replaceAll('/', '-')}.png`;
             await page.screenshot({ path: join(outputDir, result.screenshot), fullPage: true });
           } catch (error) { errors.push(error.message); }
+          result.themeEvidence = { errors: [] };
+          await saveThemeEvidence(page, outputDir, `${theme}-${width}-${route.replaceAll('/', '-')}-theme`,
+            theme, false, result.themeEvidence);
+          errors.push(...result.themeEvidence.errors);
           result.errors = [...errors];
           results.push(result);
         }
       }
     }
+  } catch (error) {
+    const failure = { step: 'web-audit-setup', errors: [error.message] };
+    await saveThemeEvidence(page, outputDir, failure.step, null, false, failure);
+    themeChecks.push(failure);
   } finally {
+    if (originalTheme !== undefined) {
+      await checkThemeStep(page, outputDir, 'web-theme-restore', originalTheme, false, themeChecks, async () => {
+        await page.setViewportSize(originalViewport);
+        await settings.select(originalTheme);
+        const selected = await settings.assert(originalTheme);
+        await page.goto(originalUrl, { waitUntil: 'networkidle' });
+        return selected;
+      });
+    }
     page.off('pageerror', onError);
     page.off('console', onConsole);
     await writeFile(join(outputDir, 'results.json'), JSON.stringify(results, null, 2));
+    await writeFile(join(outputDir, 'web-theme-results.json'), JSON.stringify({
+      originalTheme, themeChecks, runtimeErrors,
+    }, null, 2));
   }
-  const failed = results.filter(result => result.errors.length);
-  if (failed.length) throw new Error(`UI audit failed: ${JSON.stringify(failed)}`);
+  const failed = [...results, ...themeChecks].filter(result => result.errors.length);
+  if (failed.length || runtimeErrors.length) throw new Error(`UI audit failed: ${JSON.stringify({ failed, runtimeErrors })}`);
   return { pageStates: results.length,
     renderedStates: results.filter(result => result.scenario === 'route-render').length,
     permissionRedirectStates: results.filter(result => result.scenario === 'permission-redirect').length,
-    outputDir, coverage: 'first-viewport rendering/layout and non-admin redirect; not all scroll content or actions' };
+    outputDir, coverage: 'first-viewport rendering/layout, selected theme and rendered header pixels after navigation, non-admin redirect; not all scroll content or actions' };
 }
 
 export async function auditFlutterTabs(page, outputDir, enableSemantics, expectedLatestWeight) {
   await mkdir(outputDir, { recursive: true });
   const results = [];
+  const themeChecks = [];
+  const settings = themeSettings(page, { flutter: true });
+  const originalViewport = page.viewportSize();
+  let originalTheme;
   let errors = [];
-  const onError = error => errors.push(error.message);
+  const runtimeErrors = [];
+  const onError = error => { errors.push(error.message); runtimeErrors.push(error.message); };
   const onConsole = message => {
     if (/overflowed by|unhandled exception|assertion failed|exception caught by|another exception was thrown|DartError/i.test(message.text())) {
-      errors.push(message.text());
+      errors.push(message.text()); runtimeErrors.push(message.text());
     }
   };
   page.on('pageerror', onError);
   page.on('console', onConsole);
   try {
+    await readyFlutter(page, enableSemantics);
+    originalTheme = (await settings.read()).mode;
     for (const theme of ['light', 'dark']) {
-      await page.evaluate(() => localStorage.setItem('flutter.theme', JSON.stringify('system')));
-      await page.emulateMedia({ colorScheme: theme });
+      await checkThemeStep(page, outputDir, `flutter-${theme}-select`, theme, true, themeChecks,
+        () => settings.select(theme));
       for (const width of [375, 390, 626]) {
         errors = [];
         await page.setViewportSize({ width, height: 882 });
-        await page.reload({ waitUntil: 'domcontentloaded' });
-        await page.waitForSelector('flutter-view', { state: 'attached', timeout: 120000 });
-        await enableSemantics(page);
-        await page.getByRole('button', { name: '首页', exact: true }).last().waitFor({
-          state: 'visible',
-          timeout: 120000,
-        });
+        const reloaded = await checkThemeStep(page, outputDir, `flutter-${theme}-${width}-reload`,
+          theme, true, themeChecks, async () => {
+            await readyFlutter(page, enableSemantics);
+            return settings.assert(theme);
+          });
+        const bootErrors = [...errors, ...reloaded.errors];
         for (const [index, label] of ['首页', '明细', '洞察', '网课', '相册'].entries()) {
-          // Keep boot/resize failures on the first tab instead of discarding them.
-          if (index > 0) errors = [];
+          // A reload/selection failure invalidates every tab at this viewport.
+          errors = [...bootErrors];
           let latestWeightText;
           try {
             await page.getByRole('button', { name: label, exact: true }).last().click();
@@ -147,17 +374,36 @@ export async function auditFlutterTabs(page, outputDir, enableSemantics, expecte
               latestWeightText = await metric.textContent();
             }
           } catch (error) { errors.push(error.message); }
-          await page.screenshot({ path: join(outputDir, `flutter-${theme}-${width}-${index}.png`) });
-          results.push({ label, theme, width, latestWeightText, errors: [...errors] });
+          const result = { label, theme, width, latestWeightText, errors: [] };
+          await saveThemeEvidence(page, outputDir, `flutter-${theme}-${width}-${index}`, theme, true, result);
+          result.errors.push(...errors);
+          results.push(result);
         }
       }
     }
+  } catch (error) {
+    const failure = { step: 'flutter-audit-setup', errors: [error.message] };
+    await saveThemeEvidence(page, outputDir, failure.step, null, true, failure);
+    themeChecks.push(failure);
   } finally {
+    if (originalTheme !== undefined) {
+      await checkThemeStep(page, outputDir, 'flutter-theme-restore', originalTheme, true, themeChecks, async () => {
+        await page.setViewportSize(originalViewport);
+        await readyFlutter(page, enableSemantics);
+        await settings.select(originalTheme);
+        await readyFlutter(page, enableSemantics);
+        return settings.assert(originalTheme);
+      });
+    }
     page.off('pageerror', onError);
     page.off('console', onConsole);
     await writeFile(join(outputDir, 'flutter-results.json'), JSON.stringify(results, null, 2));
+    await writeFile(join(outputDir, 'flutter-theme-results.json'), JSON.stringify({
+      originalTheme, themeChecks, runtimeErrors,
+    }, null, 2));
   }
-  const failed = results.filter(result => result.errors.length);
-  if (failed.length) throw new Error(`Flutter tab audit failed: ${JSON.stringify(failed)}`);
-  return { pageStates: results.length, coverage: 'Flutter Web tabs; not native device acceptance' };
+  const failed = [...results, ...themeChecks].filter(result => result.errors.length);
+  if (failed.length || runtimeErrors.length) throw new Error(`Flutter tab audit failed: ${JSON.stringify({ failed, runtimeErrors })}`);
+  return { pageStates: results.length,
+    coverage: 'Flutter Web tabs, selected theme and rendered navigation pixels after every reload; not native device acceptance' };
 }

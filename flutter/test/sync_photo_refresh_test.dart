@@ -43,6 +43,7 @@ import 'package:haypet_mobile/screens/photos/photos_screen.dart';
 import 'package:haypet_mobile/screens/settings/sync_backup_screen.dart';
 import 'package:haypet_mobile/services/sync_pull_applier.dart';
 import 'package:haypet_mobile/services/account_settings_store.dart';
+import 'package:haypet_mobile/services/settings_field_protocol.dart';
 import 'package:haypet_mobile/services/sync_change_builder.dart';
 import 'package:haypet_mobile/services/sync_realtime_service.dart';
 import 'package:haypet_mobile/utils/weight_units.dart';
@@ -309,32 +310,50 @@ void main() {
     });
   }
 
-  test('settings pull reloads scoped UI, but pending settings defer cursor',
+  test('settings pull refreshes other leaves while preserving pending fields',
       () async {
     final database = AppDatabase.memory();
     final harness = await _Harness.create(database: database);
     addTearDown(database.close);
     addTearDown(harness.dispose);
     final queue = harness.container.read(syncChangeStoreProvider);
-    await queue.enqueue(PendingSyncChange(
-        localId: 'local-settings',
-        entityType: 'settings',
-        entityId: 'theme',
-        action: 'update',
-        data: const {'theme': 'dark'},
-        updatedAt: DateTime.utc(2026, 11, 5)));
+    final store = harness.container.read(accountSettingsStoreProvider);
+    await store.saveFields({'theme': 'dark'}, changeStore: queue);
+    final pending = (await queue.listPending()).single.toJson();
     harness.onPull = (_) async => _page([
           {
             'entity_type': 'settings',
             'entity_id': 'preferences',
             'action': 'update',
+            'change_id': 1,
             'updated_at': '2026-11-05T01:00:00Z',
             'data': {'weight_unit': 'kg', 'theme': 'light', 'language': 'en'},
           }
         ], 1);
-    expect(await harness.sync.pullChanges(), isFalse);
-    expect(harness.state.lastSyncCursor, isNull);
+    expect(await harness.sync.pullChanges(), isTrue);
+    expect(harness.state.lastSyncCursor, 1);
+    expect(harness.container.read(settingsProvider).themeMode,
+        HayPetThemeMode.dark);
+    expect(harness.container.read(settingsProvider).weightUnit,
+        WeightUnit.kilogram);
+    expect(
+        harness.container.read(settingsProvider).language, HayPetLanguage.en);
+    expect((await queue.listPending()).single.toJson(), pending);
     await queue.clear();
+    harness.onSettings = (_) async => _json({
+          'protocol_version': 2,
+          'settings': settingsPatch({
+            ...settingsDefaults,
+            'theme': 'light',
+            'weight_unit': 'kg',
+            'language': 'en',
+          }),
+          'field_versions': {
+            for (final field in ['theme', 'weight_unit', 'language'])
+              field: {'revision': 1, 'updated_at': '2026-11-05T01:00:00Z'},
+          },
+        });
+    harness.onPull = (_) async => _page([], 1);
     expect(await harness.sync.pullChanges(), isTrue);
     final settings = harness.container.read(settingsProvider);
     expect(settings.weightUnit, WeightUnit.kilogram);
@@ -343,7 +362,7 @@ void main() {
     expect(
         harness.container.read(weightStateProvider).unit, WeightUnit.kilogram);
     expect(harness.state.lastSyncCursor, 1);
-    expect(harness.cursors, ['0', '0']);
+    expect(harness.cursors, ['0', '1']);
   });
 
   test('native settings without a version retain data and the pull cursor',
@@ -352,6 +371,10 @@ void main() {
     final harness = await _Harness.create(database: database);
     addTearDown(database.close);
     addTearDown(harness.dispose);
+    await harness.container.read(settingsProvider.notifier).refreshRemote();
+    final before = (await database.select(database.accountSettingsRows).get())
+        .map((row) => row.toJson())
+        .toList();
     harness.onPull = (_) async => _page([
           {
             'entity_type': 'settings',
@@ -362,8 +385,63 @@ void main() {
         ], 1);
     expect(await harness.sync.pullChanges(), isFalse);
     expect(harness.state.lastSyncCursor, isNull);
-    expect(await database.select(database.accountSettingsRows).get(), isEmpty);
+    expect(
+        (await database.select(database.accountSettingsRows).get())
+            .map((row) => row.toJson())
+            .toList(),
+        before);
     expect(harness.state.error, isNotNull);
+  });
+
+  test('settings snapshot failure retains the cursor and retries before pull',
+      () async {
+    final harness = await _Harness.create();
+    addTearDown(harness.dispose);
+    harness.onSettings = (_) async => _json({'detail': 'unavailable'}, 503);
+    expect(await harness.sync.pullChanges(), isFalse);
+    expect(harness.cursors, isEmpty);
+    expect(harness.state.lastSyncCursor, isNull);
+    expect(harness.state.error, isNotNull);
+    harness.onSettings = null;
+    harness.onPull = (_) async => _page([], 7);
+    expect(await harness.sync.pullChanges(), isTrue);
+    expect(harness.cursors, ['0']);
+    expect(harness.state.lastSyncCursor, 7);
+    expect(harness.state.error, isNull);
+  });
+
+  test('session replacement during settings GET never starts an old pull',
+      () async {
+    final harness = await _Harness.create();
+    addTearDown(harness.dispose);
+    await harness.container.read(settingsProvider.notifier).refreshRemote();
+    final started = Completer<void>();
+    final response = Completer<http.Response>();
+    harness.onSettings = (_) {
+      if (!started.isCompleted) started.complete();
+      return response.future;
+    };
+    final pending = harness.sync.pullChanges();
+    await started.future;
+    harness.onSettings = null;
+    await harness.container
+        .read(sessionProvider.notifier)
+        .setToken('account-b', verifiedUserId: 'test-user-b');
+    response.complete(_json({
+      'protocol_version': 2,
+      'settings': settingsPatch({...settingsDefaults, 'theme': 'dark'}),
+      'field_versions': {
+        'theme': {'revision': 99, 'updated_at': '2026-11-05T01:00:00Z'},
+      },
+    }));
+    expect(await pending, isFalse);
+    expect(harness.pullTokens, isEmpty);
+    expect(harness.state.lastSyncCursor, isNull);
+    expect(
+        (await harness.container
+            .read(accountSettingsStoreProvider)
+            .read())['theme'],
+        isNot('dark'));
   });
 
   test('acknowledged settings ignore an older page while advancing its cursor',
@@ -389,6 +467,7 @@ void main() {
             'entity_type': 'settings',
             'entity_id': 'theme',
             'action': 'update',
+            'change_id': 1,
             'updated_at': pending.single.updatedAt
                 .subtract(const Duration(microseconds: 1))
                 .toUtc()
@@ -468,9 +547,7 @@ void main() {
   test('native idempotent deletes and unsupported operations are not failures',
       () async {
     final database = AppDatabase.memory();
-    final harness = await _Harness.create(
-      applier: SyncPullApplier(database: database),
-    );
+    final harness = await _Harness.create(database: database);
     addTearDown(database.close);
     addTearDown(harness.dispose);
     harness.onPull = (_) async => _page([
@@ -1199,6 +1276,7 @@ class _Harness {
   Future<http.Response> Function(http.Request)? onPull;
   Future<http.Response> Function(http.Request)? onAccount;
   Future<http.Response> Function(http.Request)? onEvidence;
+  Future<http.Response> Function(http.Request)? onSettings;
   final missingPhotoOwners = <String>{};
 
   SyncBackupNotifier get sync => container.read(syncBackupProvider.notifier);
@@ -1290,6 +1368,14 @@ class _Harness {
   }
 
   Future<http.Response> handle(http.Request request) async {
+    if (request.url.path.endsWith('/settings') && request.method == 'GET') {
+      return await onSettings?.call(request) ??
+          _json({
+            'protocol_version': 2,
+            'settings': settingsPatch(settingsDefaults),
+            'field_versions': <String, dynamic>{},
+          });
+    }
     if (request.url.path.endsWith('/devices') && request.method == 'POST') {
       return _json({'device_id': 'scoped-test-device'});
     }

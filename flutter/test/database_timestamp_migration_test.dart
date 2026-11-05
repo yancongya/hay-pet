@@ -142,7 +142,7 @@ void main() {
       expect(
           (await database.customSelect('PRAGMA user_version').getSingle())
               .read<int>('user_version'),
-          14);
+          15);
       await close(database);
     }
   });
@@ -200,7 +200,7 @@ void main() {
         try {
           final committed = checkpoint.endsWith('after-commit');
           expect(raw.select('PRAGMA user_version').single['user_version'],
-              committed ? 14 : version);
+              committed ? 15 : version);
           expect(
               raw
                   .select('SELECT created_at FROM pet_rows')
@@ -280,7 +280,7 @@ void main() {
         final raw = sql.sqlite3.open(file.path);
         try {
           expect(raw.select('PRAGMA user_version').single['user_version'],
-              checkpoint == 'after-commit' ? 14 : version);
+              checkpoint == 'after-commit' ? 15 : version);
         } finally {
           raw.close();
         }
@@ -294,7 +294,7 @@ Future<void> _expectUpgraded(AppDatabase database, int oldVersion) async {
   expect(
       (await database.customSelect('PRAGMA user_version').getSingle())
           .read<int>('user_version'),
-      14);
+      15);
   for (final entry in legacyRows(oldVersion).entries) {
     final actual =
         (await database.customSelect('SELECT * FROM ${entry.key}').getSingle())

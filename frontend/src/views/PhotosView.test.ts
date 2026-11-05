@@ -4,13 +4,14 @@ import { reactive } from 'vue'
 import type { UserTag } from '@/api/userTags'
 import PhotosView from './PhotosView.vue'
 
-const dialogs = vi.hoisted(() => ({ confirm: vi.fn(), error: vi.fn() }))
+const dialogs = vi.hoisted(() => ({ confirm: vi.fn(), error: vi.fn(), warning: vi.fn() }))
 const tags = vi.hoisted(() => ({ create: vi.fn() }))
-vi.mock('ant-design-vue', () => ({ Modal: { confirm: dialogs.confirm }, message: { error: dialogs.error } }))
+vi.mock('ant-design-vue', () => ({ Modal: { confirm: dialogs.confirm }, message: { error: dialogs.error, warning: dialogs.warning } }))
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 vi.mock('@/stores/photos', () => ({ usePhotosStore: () => photos }))
 vi.mock('@/stores/pet', () => ({ usePetStore: () => pet }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => auth }))
+vi.mock('@/stores/settings', () => ({ useSettingsStore: () => settings }))
 vi.mock('@/composables/useUserTags', () => ({ useUserTags: () => ({
   load: async () => {}, allTags: { value: tagCatalog }, store: { reorder: vi.fn() },
   create: tags.create,
@@ -27,6 +28,11 @@ const photos = reactive({
 })
 const pet = reactive({ activePetId: 'pet-a' })
 const auth = reactive({ token: 'token-a', user: { id: 'user-a' } })
+const mediaSettings = reactive({ allowVideo: true, maxAlbumSize: 10, maxVideoSize: 50 })
+const settings = {
+  mediaSettings,
+  getMaxFileSize: (context: 'album' | 'video') => context === 'album' ? mediaSettings.maxAlbumSize : mediaSettings.maxVideoSize,
+}
 const tagCatalog = reactive<UserTag[]>([])
 const wrappers: ReturnType<typeof mount>[] = []
 
@@ -49,10 +55,50 @@ beforeEach(() => {
   tagCatalog.splice(0)
   auth.token = 'token-a'
   auth.user = { id: 'user-a' }
+  Object.assign(mediaSettings, { allowVideo: true, maxAlbumSize: 10, maxVideoSize: 50 })
 })
 afterEach(() => wrappers.splice(0).forEach(wrapper => wrapper.unmount()))
 
 describe('album view persistence actions', () => {
+  it.each(['image/png', 'video/mp4'])('checks shared limits before uploading %s and responds to updates', async type => {
+    const wrapper = render()
+    await flushPromises()
+    const input = wrapper.get('input[type=file]')
+    const file = new File([new Uint8Array(2 * 1024 * 1024)], 'media', { type })
+    Object.defineProperty(input.element, 'files', { configurable: true, value: [file] })
+    mediaSettings.maxAlbumSize = 1
+    mediaSettings.maxVideoSize = 1
+    await input.trigger('change')
+    expect(photos.uploadPhoto).not.toHaveBeenCalled()
+    expect(dialogs.warning).toHaveBeenCalledWith(type.startsWith('video/')
+      ? 'imageUpload.warning.videoTooLarge' : 'imageUpload.warning.imageTooLarge')
+    mediaSettings.maxAlbumSize = 2
+    mediaSettings.maxVideoSize = 2
+    await input.trigger('change')
+    await flushPromises()
+    expect(photos.uploadPhoto).toHaveBeenCalledExactlyOnceWith(file)
+  })
+
+  it('rejects disallowed video despite a manually supplied file and updates the picker after settings change', async () => {
+    const wrapper = render()
+    await flushPromises()
+    const input = wrapper.get('input[type=file]')
+    Object.defineProperty(input.element, 'files', { configurable: true,
+      value: [new File(['video'], 'clip.mp4', { type: 'video/mp4' })] })
+    mediaSettings.allowVideo = false
+    await wrapper.vm.$nextTick()
+    expect(input.attributes('accept')).toBe('image/*')
+    await input.trigger('change')
+    expect(dialogs.warning).toHaveBeenCalledWith('imageUpload.warning.videoNotAllowed')
+    expect(photos.uploadPhoto).not.toHaveBeenCalled()
+    mediaSettings.allowVideo = true
+    await wrapper.vm.$nextTick()
+    expect(input.attributes('accept')).toBe('image/*,video/*')
+    await input.trigger('change')
+    await flushPromises()
+    expect(photos.uploadPhoto).toHaveBeenCalledTimes(1)
+  })
+
   it('keeps the selected identity through remote insertions and closes on remote deletion', async () => {
     photos.filteredPhotos = [{ id: 'p1' }, { id: 'p2' }]
     const wrapper = render()
