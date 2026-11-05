@@ -150,6 +150,100 @@ void main() {
         });
       }
 
+      for (final parentAction in ['create', 'update']) {
+        for (final failure in [
+          'http-401',
+          'http-403',
+          'http-422',
+          'http-503',
+          'lost-response',
+          'malformed-receipt',
+        ]) {
+          test(
+              '$type pending pet $parentAction $failure preserves an '
+              'unsubmitted creation across reopen', () async {
+            final parent = PendingSyncChange(
+                localId: 'pet:pet:$parentAction:1',
+                entityType: 'pet',
+                entityId: 'pet',
+                action: parentAction,
+                updatedAt: DateTime.utc(2026, 11, 5),
+                data: const {
+                  'id': 'pet',
+                  'name': 'Pending pet',
+                  'species': ''
+                });
+            await h.store.enqueue(parent);
+            final rowsBeforeSend = <PendingSyncChange>[];
+            final pendingBeforeSend = <PendingSyncChange>[];
+            h.beforeSend = () async {
+              rowsBeforeSend.addAll(await h.localRows());
+              pendingBeforeSend.addAll(await h.store.listPending());
+            };
+            h.status = switch (failure) {
+              'http-401' => 401,
+              'http-403' => 403,
+              'http-422' => 422,
+              'http-503' => 503,
+              _ => 200,
+            };
+            h.loseResponse = failure == 'lost-response';
+            h.malformedReceipt = failure == 'malformed-receipt';
+            PendingSyncChange? created;
+            Object? creationError;
+            try {
+              created = await h.create();
+            } on SavedRecordCreation catch (saved) {
+              created = h.snapshot(saved.record);
+            } catch (error) {
+              creationError = error;
+            }
+
+            expect(h.requests, hasLength(1));
+            final request = h.requests.single;
+            expect(request.method, 'POST');
+            expect(request.url.path, '/api/v1/sync/push');
+            expect(jsonDecode(request.body)['changes'], [parent.toPushJson()]);
+            expect(rowsBeforeSend, hasLength(1));
+            expect(pendingBeforeSend, hasLength(2));
+            final attempted = pendingBeforeSend
+                .where((change) => change.entityType == type)
+                .single;
+            expect(attempted.action, 'create');
+            expect(attempted.entityId, rowsBeforeSend.single.entityId);
+            expect(attempted.data, rowsBeforeSend.single.data);
+            expect(attempted.retryCount, 0);
+            expect(attempted.lastError, isNull);
+
+            final rowsAfter = await h.localRows();
+            final pendingAfter = await h.store.listPending();
+            await h.reopen();
+            final reopenedRows = await h.localRows();
+            final reopenedPending = await h.store.listPending();
+            final expectedRows =
+                rowsBeforeSend.map((row) => row.toJson()).toList();
+            expect(rowsAfter.map((row) => row.toJson()), expectedRows);
+            expect(reopenedRows.map((row) => row.toJson()), expectedRows);
+            expect(reopenedPending.map((change) => change.toJson()),
+                pendingAfter.map((change) => change.toJson()).toList());
+            for (final queue in [pendingAfter, reopenedPending]) {
+              expect(queue, hasLength(2));
+              final child =
+                  queue.where((change) => change.entityType == type).single;
+              expect(child.toJson(), attempted.toJson());
+              expect(child.retryCount, 0);
+              expect(child.lastError, attempted.lastError);
+            }
+            expect(creationError, isNull);
+            expect(created?.entityId, attempted.entityId);
+            expect(h.requests, hasLength(1));
+            expect(h.legacyCreates, 0);
+            expect(h.serverRows.keys,
+                h.status == 200 ? [parent.entityId] : isEmpty);
+          });
+        }
+      }
+
       for (final failure in ['server-error', 'unreadable-receipt']) {
         test('$type $failure keeps one recoverable local creation', () async {
           h.status = failure == 'server-error' ? 500 : 200;
@@ -214,7 +308,8 @@ class _Harness {
   late Future<List<PendingSyncChange>> Function() localRows;
   final serverRows = <String, Map<String, dynamic>>{};
   final receipts = <String>{};
-  bool loseResponse = false, badReceipt = false;
+  final requests = <http.Request>[];
+  bool loseResponse = false, badReceipt = false, malformedReceipt = false;
   int status = 200, legacyCreates = 0;
   String id = '';
   Future<void> Function()? beforeSend;
@@ -323,6 +418,7 @@ class _Harness {
       };
 
   Future<http.Response> _send(http.Request request) async {
+    requests.add(request);
     final callback = beforeSend;
     beforeSend = null;
     await callback?.call();
@@ -370,7 +466,8 @@ class _Harness {
       loseResponse = false;
       throw http.ClientException('response lost after commit');
     }
-    return http.Response(jsonEncode(response), 200);
+    return http.Response(
+        malformedReceipt ? '{"results":[true]}' : jsonEncode(response), 200);
   }
 
   Future<void> reopen() async {

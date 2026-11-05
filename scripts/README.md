@@ -76,6 +76,13 @@ screen or OS-kill acceptance. The canonical regression also runs the recovery,
 child-guard and push-refresh suites; scope and failures are recorded in
 `docs/verification/2026-11-05-native-pet-deletion.md`.
 
+The pet-dependency suite checks separate parent/child push batches, selected
+child prerequisites, rejected/missing receipts and changes made while the
+parent response is in flight. Its real-account case is part of the same native
+catalog smoke: offline pet/record creation, coalesced parent update, file
+reopen, selected-child retry and automatic prerequisite submission during
+foreground creation. It reuses the account, API and Drift harness above.
+
 The browser journey then uses actual Flutter Web album/audio file pickers,
 checks Vue image decoding and audio catalog updates without reloading, plays
 the selected audio in Vue, and verifies the resulting event in Flutter without

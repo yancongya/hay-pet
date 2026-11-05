@@ -391,6 +391,106 @@ void main() {
       });
     }
 
+    for (final parentAction in ['create', 'update']) {
+      for (final failure in [
+        'http-401',
+        'http-403',
+        'http-422',
+        'http-503',
+        'lost-response',
+        'malformed-receipt',
+      ]) {
+        test(
+            'pending pet $parentAction $failure preserves an unsubmitted '
+            'photo creation across reopen', () async {
+          final parent = PendingSyncChange(
+              localId: 'pet:$_petId:$parentAction:1',
+              entityType: 'pet',
+              entityId: _petId,
+              action: parentAction,
+              updatedAt: DateTime.utc(2026, 11, 5),
+              data: const {'id': _petId, 'name': 'Pending pet', 'species': ''});
+          await h.store.enqueue(parent);
+          final draft = _photo(id: '');
+          PendingSyncChange? childBeforeSend;
+          PetPhoto? photoBeforeSend;
+          h.available = true;
+          h.reply = (request) async {
+            if (childBeforeSend == null) {
+              final child = (await h.store.listPending())
+                  .where((change) => change.entityType == 'photo')
+                  .single;
+              childBeforeSend = child;
+              photoBeforeSend = await h.local.getPhoto(_petId, child.entityId);
+            }
+            switch (failure) {
+              case 'http-401':
+                return http.Response('{"detail":"Unauthorized"}', 401);
+              case 'http-403':
+                return http.Response('{"detail":"Forbidden"}', 403);
+              case 'http-422':
+                return http.Response('{"detail":"Invalid parent"}', 422);
+              case 'http-503':
+                return http.Response('{"detail":"Unavailable"}', 503);
+              case 'lost-response':
+                await h.respond(request);
+                throw http.ClientException('Parent response lost');
+              default:
+                return http.Response('{"results":[true]}', 200);
+            }
+          };
+          PetPhoto? created;
+          String? warning;
+          Object? creationError;
+          try {
+            final outcome = await recoverSavedRecord<PetPhoto>(
+                () => h.repository.createPhoto(_petId, draft));
+            created = outcome.record;
+            warning = outcome.warning;
+          } catch (error) {
+            creationError = error;
+          }
+
+          expect(h.requests, hasLength(1));
+          final request = h.requests.single;
+          expect(request.method, 'POST');
+          expect(request.url.path, '/api/v1/sync/push');
+          expect(_submitted(request), [parent.toPushJson()]);
+          expect(childBeforeSend, isNotNull);
+          expect(photoBeforeSend, isNotNull);
+          final attempted = childBeforeSend!;
+          final expectedPhoto = _data(draft.copyWith(id: attempted.entityId));
+          expect(attempted.entityId, isNotEmpty);
+          expect(attempted.action, 'create');
+          expect(attempted.data, expectedPhoto);
+          expect(_data(photoBeforeSend!), expectedPhoto);
+          expect(attempted.retryCount, 0);
+          expect(attempted.lastError, isNull);
+
+          final after = await _snapshot(h.database);
+          final photosAfter = await h.local.listPhotos(_petId);
+          final pendingAfter = await h.store.listPending();
+          await h.reopen();
+          expect(await _snapshot(h.database), after);
+          expect(photosAfter.map(_data), [expectedPhoto]);
+          expect(
+              (await h.local.listPhotos(_petId)).map(_data), [expectedPhoto]);
+          for (final queue in [pendingAfter, await h.store.listPending()]) {
+            expect(queue, hasLength(2));
+            final child =
+                queue.where((change) => change.entityType == 'photo').single;
+            expect(child.toJson(), attempted.toJson());
+            expect(child.retryCount, 0);
+            expect(child.lastError, attempted.lastError);
+          }
+          expect(creationError, isNull);
+          expect(created?.id, attempted.entityId);
+          expect(warning, SavedRecordCreation.warning);
+          expect(h.requests, hasLength(1));
+        });
+      }
+    }
+
     for (final reason in [
       'invalid_photo_payload',
       'photo_not_found',

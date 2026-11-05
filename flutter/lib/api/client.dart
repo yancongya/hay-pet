@@ -61,8 +61,10 @@ class ApiClient {
     throw ApiException(statusCode: response.statusCode, message: response.body);
   }
 
-  Future<dynamic> post(String path, {Map<String, dynamic>? body}) async {
+  Future<dynamic> post(String path,
+      {Map<String, dynamic>? body, Future<void> Function()? beforeSend}) async {
     final headers = await _getHeaders();
+    await beforeSend?.call();
     final response = await _httpClient.post(
       Uri.parse('$baseUrl$path'),
       headers: headers,

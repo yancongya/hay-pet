@@ -1,11 +1,15 @@
 import 'dart:async';
+import 'dart:convert';
 
 import '../api/client.dart';
 import '../models/sync_change.dart';
 import '../utils/api_timestamp.dart';
 import 'sync_change_store.dart';
 
-typedef PushPending = Future<SyncPushSummary> Function({Set<String>? localIds});
+typedef PushPending = Future<SyncPushSummary> Function({
+  Set<String>? localIds,
+  void Function(List<PendingSyncChange>)? onSubmitted,
+});
 
 class SyncEngine {
   const SyncEngine({
@@ -51,23 +55,126 @@ class SyncEngine {
     }
   }
 
-  Future<SyncPushSummary> _pushPending({Set<String>? localIds}) async {
+  Future<SyncPushSummary> _pushPending({
+    Set<String>? localIds,
+    void Function(List<PendingSyncChange>)? onSubmitted,
+  }) async {
     _checkSession();
-    final pending = (await _store.listPending())
+    final queued = await _store.listPending();
+    _checkSession();
+    final selected = queued
         .where(
             (change) => localIds == null || localIds.contains(change.localId))
         .toList();
+    final parents = {
+      for (final change in queued)
+        if (change.entityType == 'pet') change.entityId: change,
+    };
+    final dependencies = <String, PendingSyncChange>{};
+    final included = selected.map((change) => change.localId).toSet();
+    for (final child in selected) {
+      if (!const {'weight', 'expense', 'event', 'photo'}
+          .contains(child.entityType)) {
+        continue;
+      }
+      final parent = parents[child.data?['pet_id']];
+      if (parent == null) continue;
+      dependencies[child.localId] = parent;
+      if (parent.action != 'delete') included.add(parent.localId);
+    }
+    if (dependencies.isEmpty) {
+      return _pushBatch(selected, onSubmitted: onSubmitted);
+    }
+
+    // Queue order is not dependency order: editing a pending pet moves its
+    // snapshot to the tail. Confirm that snapshot before sending children.
+    final first = await _pushBatch([
+      for (final change in queued)
+        if (included.contains(change.localId) &&
+            !dependencies.containsKey(change.localId))
+          change,
+    ], onSubmitted: onSubmitted);
+    _checkSession();
+    final confirmedParents = {
+      for (final result in first.results)
+        if (result.entityType == 'pet' &&
+            (result.isAccepted || result.isSkipped))
+          result.entityId,
+    };
+    if (confirmedParents.isEmpty) return first;
+
+    final current = await _store.listPending();
+    _checkSession();
+    final currentSnapshots = {
+      for (final change in current) change.localId: jsonEncode(change.toJson()),
+    };
+    final pendingParents = {
+      for (final change in current)
+        if (change.entityType == 'pet') change.entityId,
+    };
+    final children = <PendingSyncChange>[];
+    for (final child in selected) {
+      final parent = dependencies[child.localId];
+      if (parent != null &&
+          parent.action != 'delete' &&
+          confirmedParents.contains(parent.entityId) &&
+          !pendingParents.contains(parent.entityId) &&
+          currentSnapshots[child.localId] == jsonEncode(child.toJson())) {
+        children.add(child);
+      }
+    }
+    final second = await _pushBatch(children,
+        onSubmitted: onSubmitted, recheckDependencies: true);
+    return SyncPushSummary(
+      accepted: first.accepted + second.accepted,
+      rejected: first.rejected + second.rejected,
+      skipped: first.skipped + second.skipped,
+      results: [...first.results, ...second.results],
+    );
+  }
+
+  Future<SyncPushSummary> _pushBatch(List<PendingSyncChange> pending,
+      {void Function(List<PendingSyncChange>)? onSubmitted,
+      bool recheckDependencies = false}) async {
     _checkSession();
     if (pending.isEmpty) {
       return const SyncPushSummary(accepted: 0, rejected: 0, skipped: 0);
     }
 
-    final data = await _apiClient.post(
-      '/sync/push',
-      body: {
-        'changes': pending.map((change) => change.toPushJson()).toList(),
-      },
-    );
+    final dynamic data;
+    try {
+      data = await _apiClient.post(
+        '/sync/push',
+        body: {
+          'changes': pending.map((change) => change.toPushJson()).toList(),
+        },
+        beforeSend: () async {
+          _checkSession();
+          if (recheckDependencies) {
+            // Header/token lookup is asynchronous too. Check at dispatch, not
+            // just after the prerequisite response, without holding DB over HTTP.
+            final current = await _store.listPending();
+            _checkSession();
+            final snapshots = {
+              for (final change in current)
+                change.localId: jsonEncode(change.toJson()),
+            };
+            final parents = {
+              for (final change in current)
+                if (change.entityType == 'pet') change.entityId,
+            };
+            if (pending.any((child) =>
+                snapshots[child.localId] != jsonEncode(child.toJson()) ||
+                parents.contains(child.data?['pet_id']))) {
+              throw const _SyncBatchSuperseded();
+            }
+          }
+          onSubmitted?.call(pending);
+        },
+      );
+    } on _SyncBatchSuperseded {
+      return const SyncPushSummary(accepted: 0, rejected: 0, skipped: 0);
+    }
     _checkSession();
     final resultDetails = _parsePushResults(data, pending);
 
@@ -130,6 +237,10 @@ class SyncEngine {
       results: resultDetails,
     );
   }
+}
+
+class _SyncBatchSuperseded implements Exception {
+  const _SyncBatchSuperseded();
 }
 
 List<SyncPushResultDetail> _parsePushResults(

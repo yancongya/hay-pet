@@ -15,7 +15,24 @@ Future<T> runRecordCreation<T>(ApiClient client, SyncChangeStore store,
       store: store,
       isCurrentSession: isCurrentSession,
     ).withPushLock((push) => create((creation) async {
-          final summary = await push(localIds: {creation.localId});
+          var submitted = false;
+          final SyncPushSummary summary;
+          try {
+            summary = await push(
+                localIds: {creation.localId},
+                onSubmitted: (batch) {
+                  submitted |=
+                      batch.any((item) => item.localId == creation.localId);
+                });
+          } catch (error) {
+            if (isCurrentSession?.call() == false) rethrow;
+            // A failed parent request is not evidence that this newly saved
+            // child was rejected, or even attempted. Preserve its exact outbox.
+            if (!submitted && error is! StateError) {
+              throw RecordCreationUnconfirmed(cause: error);
+            }
+            rethrow;
+          }
           final result = summary.results
               .where((result) =>
                   result.entityType == creation.entityType &&
@@ -32,7 +49,9 @@ Future<T> runRecordCreation<T>(ApiClient client, SyncChangeStore store,
         }));
 
 class RecordCreationUnconfirmed extends FormatException {
-  const RecordCreationUnconfirmed() : super('服务器尚未确认该记录，将使用同一记录重试');
+  const RecordCreationUnconfirmed({this.cause}) : super('服务器尚未确认该记录，将使用同一记录重试');
+
+  final Object? cause;
 }
 
 class RecordCreationRejected extends ApiException {

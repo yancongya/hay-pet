@@ -314,10 +314,38 @@ in `docs/PLAN.md` and the dated verification report.
   includes cascade pages that precede the parent marker; failed refresh keeps
   the cursor, deleted selection falls back to a survivor, and no pets clears
   previously loaded media. Account changes still cancel old pull publication.
-- This server contract does not complete native local tree deletion, unsent
-  child conflict recovery/discard UI or parent-before-child queue ordering.
-  Those remain separate P1 work and must not be inferred from a successful
-  server deletion or file-backed tombstone replay.
+- This server contract alone does not prove native tree deletion or queue
+  ordering; their separate client evidence appears below. Unsent-child
+  conflict recovery/discard UI remains unfinished and must not be inferred
+  from a successful server deletion or file-backed tombstone replay.
+
+### Pending Pet Dependencies
+
+- Native record/photo requests identify their pet by `data.pet_id`. A pending
+  pet create or update is a prerequisite, including when a subsequent edit
+  re-enqueued the pet behind its children. A selected child push
+  includes its own prerequisite, not unrelated queued work.
+- Confirm and reconcile the exact parent request before a separate child
+  batch. Parent rejection, missing/malformed receipts or persistence failure
+  must not submit, acknowledge, retry-count or synthesize a rejection for the
+  unsubmitted children. A pending parent delete blocks those children; deletion
+  coordination remains owned by the native deletion store.
+- Between batches, recheck session, exact queued child snapshots and pending
+  parent replacements. Never send a stale child after a concurrent edit or
+  mistake removal of a parent queue row for an accepted server receipt. Unknown
+  legacy child ownership is not inferred from unrelated records.
+- Repeat dependency checks after asynchronous token lookup at dispatch. Track
+  which local IDs were actually submitted, so a parent HTTP/auth/decoding
+  failure cannot authorize child rollback or increment an unsent child's retry
+  metadata. Already-dispatched requests cannot be recalled by later edits.
+- This ordering uses the existing push gate, outbox and receipt validation.
+  Vue's server-first pet/record APIs remain unchanged. BeeCount's queue and
+  idempotent receipt principles apply, not its ledger-specific graph.
+- Implementation, failure/reopen and real-account acceptance passed in the
+  [dependency batch](../verification/2026-11-05-pet-push-dependencies.md).
+  This does not resolve remote deletion after a previously accepted pet
+  request; unsent-child recovery/discard still needs its own user decision
+  and evidence. It is not native UI or OS lifecycle acceptance.
 
 ### Native Pet Deletion Recovery
 

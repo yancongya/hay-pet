@@ -21,6 +21,7 @@ import 'package:haypet_mobile/repositories/syncing_pet_repository.dart';
 import 'package:haypet_mobile/repositories/syncing_user_tag_repository.dart';
 import 'package:haypet_mobile/services/account_storage_scope.dart';
 import 'package:haypet_mobile/services/drift_sync_change_store.dart';
+import 'package:haypet_mobile/services/sync_change_builder.dart';
 import 'package:haypet_mobile/services/sync_engine.dart';
 import 'package:haypet_mobile/services/sync_pull_applier_io.dart';
 import 'package:haypet_mobile/utils/uuid.dart';
@@ -211,6 +212,12 @@ void main() {
       results.add(await _verifyDeletedParentRecovery(
           source, target, network, remoteApi, deletion));
     }
+    for (final parentAction in ['create', 'update']) {
+      results.add(await _verifySelectedChildDependency(
+          source, target, network, remoteApi, parentAction));
+    }
+    results.add(await _verifyForegroundChildDependency(
+        source, target, network, remoteApi));
     final control = await anonymous.post('/auth/register', body: {
       'username': '${username}_control',
       'email': '${username}_control@haypet.invalid',
@@ -241,6 +248,216 @@ void main() {
       }));
     }
   });
+}
+
+Future<Map<String, dynamic>> _verifySelectedChildDependency(
+    _Client source,
+    _Client target,
+    _ControlledTransport network,
+    ApiClient remoteApi,
+    String parentAction) async {
+  expect(await source.queue.listPending(), isEmpty);
+  network.offline = parentAction == 'create';
+  final originalName = 'Dependency-$parentAction';
+  final editedName = '$originalName-edited-offline';
+  final petId = await source.create('pet', originalName);
+  network.offline = true;
+  final unrelatedPetId =
+      await source.create('pet', 'Unrelated-pet-$parentAction');
+  final unrelatedTagId =
+      await source.create('user_tag', 'Unrelated-tag-$parentAction');
+  final child = await source.weights.createWeight(
+      petId,
+      WeightDraft(
+          weight: 107.25,
+          unit: 'g',
+          date: DateTime.now().toUtc().toIso8601String(),
+          notes: 'Selected child of pending pet $parentAction'));
+  final childPending = (await source.queue.listPending())
+      .singleWhere((row) => row.entityId == child.id);
+  await source.update('pet', petId, editedName);
+  final pending = await source.queue.listPending();
+  expect(pending.map((row) => row.entityId),
+      [unrelatedPetId, unrelatedTagId, child.id, petId]);
+  expect(pending[2].toJson(), childPending.toJson());
+  final parent = pending.last;
+  // Editing an unacknowledged creation retains create; an already synced pet
+  // uses update. Both production mutations move the parent behind its child.
+  expect(parent.action, parentAction);
+  expect(parent.data?['id'], petId);
+  expect(parent.data?['name'], editedName);
+  expect(childPending.action, 'create');
+  expect(childPending.data?['pet_id'], petId);
+  final unrelated = pending.take(2).toList();
+  await source.reopen();
+  expect((await source.queue.listPending()).map((row) => row.toJson()),
+      pending.map((row) => row.toJson()));
+  expect(await source.name('pet', petId), editedName);
+  final reopenedChild =
+      await DriftWeightRepository(source.database).getWeight(petId, child.id);
+  expect(reopenedChild?.id, child.id);
+  expect(await _remoteName(remoteApi, 'pet', petId),
+      parentAction == 'create' ? isNull : originalName);
+  expect(
+      await ApiWeightRepository(remoteApi).getWeight(petId, child.id), isNull);
+
+  final pushesBefore = network.pushes.length;
+  network.offline = false;
+  network.pendingBeforePush = source.queue.listPending;
+  final SyncPushSummary summary;
+  try {
+    summary = await source.push(localIds: {childPending.localId});
+  } finally {
+    network.pendingBeforePush = null;
+  }
+  final sent = network.pushes.skip(pushesBefore).toList();
+  expect(
+      sent.map((request) => request.changes),
+      [
+        [parent.toPushJson()],
+        [childPending.toPushJson()],
+      ],
+      reason: 'Selecting a child must send its exact parent in a separate '
+          'HTTP request before sending the unchanged child.');
+  expect(sent.first.pending!.map((row) => row.toJson()),
+      pending.map((row) => row.toJson()));
+  expect(sent.last.pending!.map((row) => row.toJson()),
+      [...unrelated, childPending].map((row) => row.toJson()),
+      reason: 'The parent must be reconciled before child HTTP; child retries '
+          'and unrelated queue snapshots must stay unchanged.');
+  expect(summary.rejected, 0);
+  expect(
+      summary.results.singleWhere((row) => row.entityId == child.id).isAccepted,
+      isTrue);
+  expect((await source.queue.listPending()).map((row) => row.toJson()),
+      unrelated.map((row) => row.toJson()));
+  expect(await _remoteName(remoteApi, 'pet', unrelatedPetId), isNull);
+  expect(await _remoteName(remoteApi, 'user_tag', unrelatedTagId), isNull);
+  await _verifyParentChildReadback(
+      source, target, remoteApi, editedName, child);
+  expect((await source.queue.listPending()).map((row) => row.toJson()),
+      unrelated.map((row) => row.toJson()));
+  final cleanup =
+      await source.push(localIds: unrelated.map((row) => row.localId).toSet());
+  expect(cleanup.rejected, 0);
+  expect(await source.queue.listPending(), isEmpty);
+  return {
+    'scenario': 'selected_child_waits_for_pending_pet',
+    'parent_action': parentAction,
+    'pet_id': petId,
+    'child_id': child.id,
+    'selected_local_id': childPending.localId,
+    'http_push_entity_ids': sent
+        .map((request) =>
+            request.changes.map((row) => row['entity_id']).toList())
+        .toList(),
+    'offline_parent_edit_queued_after_child_and_reopened': true,
+    'parent_reconciled_before_child_http': true,
+    'child_request_and_retry_metadata_unchanged': true,
+    'unrelated_pet_and_tag_not_pushed': true,
+    'stable_ids_and_api_fields_verified': true,
+    'second_file_client_pulled_and_reopened': true,
+  };
+}
+
+Future<Map<String, dynamic>> _verifyForegroundChildDependency(_Client source,
+    _Client target, _ControlledTransport network, ApiClient remoteApi) async {
+  expect(await source.queue.listPending(), isEmpty);
+  network.offline = true;
+  const name = 'Foreground-child-offline-parent';
+  final petId = await source.create('pet', name);
+  final parent = (await source.queue.listPending()).single;
+  expect(parent.action, 'create');
+  await source.reopen();
+  expect((await source.queue.listPending()).single.toJson(), parent.toJson());
+  expect(await _remoteName(remoteApi, 'pet', petId), isNull);
+  expect(
+      await DriftWeightRepository(source.database).listWeights(petId), isEmpty);
+
+  final pushesBefore = network.pushes.length;
+  network.offline = false;
+  network.pendingBeforePush = source.queue.listPending;
+  late WeightRecord child;
+  try {
+    await expectLater(
+        source.weights
+            .createWeight(
+                petId,
+                WeightDraft(
+                    weight: 108.5,
+                    unit: 'g',
+                    date: DateTime.now().toUtc().toIso8601String(),
+                    notes: 'Created online while its parent is still pending'))
+            .then((record) => child = record),
+        completes,
+        reason: 'Foreground creation must resolve its pending parent, not '
+            'reject with pet_not_found and roll back the local child.');
+  } finally {
+    network.pendingBeforePush = null;
+  }
+  final sent = network.pushes.skip(pushesBefore).toList();
+  expect(sent, hasLength(2));
+  final creation =
+      sent.first.pending!.singleWhere((row) => row.entityType == 'weight');
+  expect(creation.entityId, child.id);
+  expect(creation.data?['pet_id'], petId);
+  expect(creation.action, 'create');
+  expect(creation.retryCount, 0);
+  expect(creation.lastError, isNull);
+  expect(sent.map((request) => request.changes), [
+    [parent.toPushJson()],
+    [creation.toPushJson()],
+  ]);
+  expect(sent.first.pending!.map((row) => row.toJson()),
+      [parent.toJson(), creation.toJson()]);
+  expect(sent.last.pending!.map((row) => row.toJson()), [creation.toJson()]);
+  final localWeights =
+      await DriftWeightRepository(source.database).listWeights(petId);
+  expect(localWeights.single.id, child.id);
+  expect(await source.queue.listPending(), isEmpty);
+  await _verifyParentChildReadback(source, target, remoteApi, name, child);
+  return {
+    'scenario': 'foreground_child_with_offline_pending_pet',
+    'pet_id': petId,
+    'child_id': child.id,
+    'child_local_id': creation.localId,
+    'http_push_entity_ids': sent
+        .map((request) =>
+            request.changes.map((row) => row['entity_id']).toList())
+        .toList(),
+    'parent_reconciled_before_child_http': true,
+    'no_pet_not_found_rollback_or_recreated_child': true,
+    'stable_ids_and_api_fields_verified': true,
+    'second_file_client_pulled_and_reopened': true,
+  };
+}
+
+Future<void> _verifyParentChildReadback(_Client source, _Client target,
+    ApiClient remoteApi, String petName, WeightRecord child) async {
+  final remotePet = await ApiPetRepository(remoteApi).getPet(child.petId);
+  expect(remotePet?.id, child.petId);
+  expect(remotePet?.name, petName);
+  expect(remotePet?.type, 'parrot');
+  final remoteWeights =
+      await ApiWeightRepository(remoteApi).listWeights(child.petId);
+  expect(remoteWeights, hasLength(1));
+  final expected = weightSyncChange(record: child, action: 'create').data;
+  expect(weightSyncChange(record: remoteWeights.single, action: 'create').data,
+      expected);
+  await source.pull();
+  await target.pull();
+  await source.reopen();
+  await target.reopen();
+  for (final client in [source, target]) {
+    final localPet =
+        await DriftPetRepository(client.database).getPet(child.petId);
+    expect(localPet?.toJson(), remotePet!.toJson());
+    final localWeights =
+        await DriftWeightRepository(client.database).listWeights(child.petId);
+    expect(localWeights, hasLength(1));
+    expect(weightSyncChange(record: localWeights.single, action: 'create').data,
+        expected);
+  }
 }
 
 Future<Map<String, dynamic>> _verifyDeletedParentRecovery(
@@ -491,9 +708,27 @@ class _ControlledTransport extends http.BaseClient {
   bool dropNextPush = false;
   bool offline = false;
   int droppedPushes = 0;
+  final pushes = <({
+    List<Map<String, dynamic>> changes,
+    List<PendingSyncChange>? pending,
+  })>[];
+  Future<List<PendingSyncChange>> Function()? pendingBeforePush;
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     if (offline) throw http.ClientException('controlled offline');
+    if (request.method == 'POST' &&
+        request.url.path.endsWith('/sync/push') &&
+        request is http.Request &&
+        request.body.isNotEmpty) {
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      final changes = (body['changes'] as List)
+          .map((row) => Map<String, dynamic>.from(row as Map))
+          .toList();
+      pushes.add((
+        changes: changes,
+        pending: await pendingBeforePush?.call(),
+      ));
+    }
     final response = await inner.send(request);
     if (dropNextPush && request.url.path.endsWith('/sync/push')) {
       dropNextPush = false;
@@ -537,6 +772,7 @@ class _Client {
   late DriftSyncChangeStore queue;
   late SyncingPetRepository pets;
   late SyncingUserTagRepository tags;
+  late SyncingWeightRepository weights;
   void _open() {
     database = AppDatabase.open(scope: scope, directory: directory);
     queue = DriftSyncChangeStore(database, scope: scope);
@@ -548,6 +784,11 @@ class _Client {
     tags = SyncingUserTagRepository(
         local: DriftUserTagRepository(database),
         remote: ApiUserTagRepository(api),
+        changeStore: queue,
+        hasRemoteSession: () async => true);
+    weights = SyncingWeightRepository(
+        local: DriftWeightRepository(database),
+        remote: ApiWeightRepository(api),
         changeStore: queue,
         hasRemoteSession: () async => true);
   }
@@ -578,8 +819,8 @@ class _Client {
 
   Future<void> delete(String type, String id) =>
       type == 'pet' ? pets.deletePet(id) : tags.deleteTag(id);
-  Future<SyncPushSummary> push() =>
-      SyncEngine(apiClient: api, store: queue).pushPending();
+  Future<SyncPushSummary> push({Set<String>? localIds}) =>
+      SyncEngine(apiClient: api, store: queue).pushPending(localIds: localIds);
   Future<void> refresh(String type) async {
     if (type == 'pet') {
       await pets.listPets();

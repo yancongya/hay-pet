@@ -146,7 +146,8 @@ run_step "Flutter account scope and pending-change regression" \
     test/native_pet_deletion_recovery_test.dart test/native_pet_deletion_child_guard_test.dart \
     test/pet_deletion_push_refresh_test.dart \
     test/catalog_timestamp_test.dart test/catalog_creation_recovery_ui_test.dart \
-    test/sync_push_receipt_test.dart test/user_tag_state_session_test.dart
+    test/sync_push_receipt_test.dart test/sync_pet_dependency_test.dart \
+    test/user_tag_state_session_test.dart
 
 run_step "Pet config real-account pull smoke" \
   bash scripts/smoke-pet-config-sync.sh
