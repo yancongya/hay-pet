@@ -66,14 +66,21 @@ void main() {
   test('large media uses resumable chunk upload', () async {
     final paths = <String>[];
     final chunkSizes = <int>[];
+    late String inputHash;
     final client = MockClient((request) async {
       paths.add(request.url.path);
       if (request.url.path.endsWith('/upload-sessions')) {
+        final input = jsonDecode(request.body) as Map<String, dynamic>;
+        inputHash = input['sha256'] as String;
         return http.Response(
           jsonEncode({
             'id': 'session1',
+            'state': 'uploading',
             'chunk_size': 5 * 1024 * 1024,
-            'received': []
+            'received': [],
+            'upload_key': input['upload_key'],
+            'sha256': input['sha256'],
+            'size_bytes': input['size_bytes'],
           }),
           200,
         );
@@ -86,11 +93,13 @@ void main() {
         return http.Response(
           jsonEncode({
             'name': 'video.mp4',
-            'url': '/uploads/account/pet/video.mp4',
+            'url': '/uploads/account/pet-1/video.mp4',
             'type': 'video',
             'mime_type': 'video/mp4',
             'size_bytes': 9 * 1024 * 1024,
-            'storage_key': 'account/pet/video.mp4',
+            'storage_key': 'account/pet-1/video.mp4',
+            'input_sha256': inputHash,
+            'stored_sha256': inputHash,
           }),
           200,
         );

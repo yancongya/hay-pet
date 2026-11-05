@@ -1,5 +1,6 @@
 """Standalone auditor must not import app startup or mutate a supplied copy."""
 
+from contextlib import closing
 import hashlib
 import json
 import os
@@ -18,7 +19,7 @@ SECRET = "Private note which must never appear in audit output"
 
 
 def fixture(path, count=1):
-    with sqlite3.connect(path) as database:
+    with closing(sqlite3.connect(path)) as database, database:
         database.executescript("""
             CREATE TABLE pets (id TEXT PRIMARY KEY, user_id TEXT);
             CREATE TABLE weight_records (id TEXT PRIMARY KEY, pet_id TEXT);
@@ -120,9 +121,8 @@ class RecordHistoryAuditCliTest(unittest.TestCase):
                 self.assert_unchanged()
 
     def test_closed_wal_main_file_cannot_create_a_new_sidecar(self):
-        with sqlite3.connect(self.database) as database:
+        with closing(sqlite3.connect(self.database)) as database, database:
             database.execute("PRAGMA journal_mode = WAL")
-        database.close()
         self.before = (self.database.read_bytes(), self.database.stat().st_mtime_ns)
         result = self.run_cli()
         self.assertEqual(result.returncode, 1)

@@ -129,7 +129,7 @@ run_step "MCP SDK/SSE real-account session smoke (required)" \
   "$SERVER_PYTHON" scripts/smoke-mcp-session.py --port "$MCP_API_PORT"
 
 run_step "Server sync contract tests" \
-  bash -lc "cd server && '$SERVER_PYTHON' -m pytest tests/test_sync_contract.py tests/test_sync_e2e_contract.py tests/test_settings_sync_receipts.py tests/test_account_settings_contract.py tests/test_user_tags_contract.py tests/test_event_tag_ids_contract.py tests/test_record_push_projection.py tests/test_record_rest_sync.py tests/test_photo_push_projection.py tests/test_pet_tag_push_lifecycle.py tests/test_pet_tag_sync_receipts.py tests/test_pet_delete_lifecycle.py tests/test_pet_deletion_evidence.py tests/test_private_media.py tests/test_media_namespaces.py tests/test_media_ranges.py tests/test_recovery_update_guards.py"
+  bash -lc "cd server && '$SERVER_PYTHON' -m pytest tests/test_sync_contract.py tests/test_sync_e2e_contract.py tests/test_settings_sync_receipts.py tests/test_account_settings_contract.py tests/test_user_tags_contract.py tests/test_event_tag_ids_contract.py tests/test_record_push_projection.py tests/test_record_rest_sync.py tests/test_photo_push_projection.py tests/test_pet_tag_push_lifecycle.py tests/test_pet_tag_sync_receipts.py tests/test_pet_delete_lifecycle.py tests/test_pet_deletion_evidence.py tests/test_private_media.py tests/test_media_namespaces.py tests/test_media_ranges.py tests/test_recovery_update_guards.py tests/test_media_upload_sessions.py"
 
 run_step "Flutter sync and AI tests" \
   bash "$ROOT_DIR/scripts/run-flutter-test.sh" --concurrency=1 test/sync_engine_test.dart test/sync_change_store_test.dart test/sync_change_store_session_test.dart test/sync_queue_zone_test.dart test/syncing_record_repository_test.dart test/sync_realtime_service_test.dart test/ai_chat_provider_test.dart test/pet_config_repository_test.dart test/media_resolver_test.dart test/user_facing_error_test.dart test/user_tag_sync_test.dart test/native_record_sync_test.dart test/native_record_draft_fidelity_test.dart test/record_api_timestamp_test.dart test/record_form_dialog_contract_test.dart
@@ -160,6 +160,7 @@ run_step "Flutter account scope and pending-change regression" \
 
 run_step "Flutter private media consumers" \
   bash "$ROOT_DIR/scripts/run-flutter-test.sh" --no-pub --concurrency=1 \
+    test/api_photo_repository_test.dart test/media_upload_retry_test.dart \
     test/media_access_service_test.dart test/media_access_widget_test.dart \
     test/ai_chat_media_test.dart test/online_lessons_media_test.dart \
     test/pet_avatar_test.dart test/media_video_player_test.dart \
@@ -259,6 +260,7 @@ if [[ "$RUN_AUTH_JOURNEY" == "1" ]]; then
       HAYPET_NATIVE_RECORD_EVIDENCE_DIR="$NATIVE_RECORD_EVIDENCE" \
       bash "$ROOT_DIR/scripts/run-flutter-test.sh" --concurrency=1 test/record_sync_real_account_smoke_test.dart \
         test/photo_sync_real_account_smoke_test.dart test/settings_sync_real_account_smoke_test.dart \
+        test/media_upload_real_account_smoke_test.dart \
         test/catalog_sync_real_account_smoke_test.dart \
         --concurrency=1 --reporter expanded
 

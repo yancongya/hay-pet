@@ -572,6 +572,8 @@ not establish full offline binary support or complete page/theme verification.
   Full offline binary storage, native picker/permission and physical-device
   acceptance remain separate P1/P5 work.
 - Evidence: [photo synchronization acceptance](../verification/2026-11-05-photo-sync.md).
+- Binary transfer retries use the [photo upload-session contract](features/photos.md#retryable-binary-transfer).
+  A durable server completion receipt is not a local offline attachment queue.
 
 ### Durable Native Settings
 

@@ -1,10 +1,11 @@
 from pathlib import Path
 import uuid
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 from typing import List, Literal
+from starlette.concurrency import run_in_threadpool
 import json
 from ..config import settings
 from ..database import get_db
@@ -31,6 +32,7 @@ from ..services.media_pipeline import (
     generate_video_thumbnail,
     process_image,
 )
+from ..services.media_upload_sessions import MediaUploadSessions, UPLOAD_CHUNK_BYTES
 
 router = APIRouter(prefix="/api/v1/pets/{pet_id}/photos", tags=["photos"])
 media_router = APIRouter(prefix="/api/v1/pets/{pet_id}/media", tags=["media"])
@@ -40,13 +42,22 @@ ALLOWED_AUDIO_SUFFIXES = {".mp3", ".m4a", ".aac", ".wav", ".ogg", ".flac"}
 ALLOWED_IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic", ".svg"}
 ALLOWED_VIDEO_SUFFIXES = {".mp4", ".mov", ".webm", ".avi", ".mkv"}
 MAX_UPLOAD_BYTES = max(MEDIA_LIMITS.values())
-UPLOAD_CHUNK_BYTES = 5 * 1024 * 1024
 
 
 class UploadSessionCreate(BaseModel):
     filename: str = Field(min_length=1, max_length=255)
     content_type: str
     size_bytes: int = Field(gt=0, le=MAX_UPLOAD_BYTES)
+    upload_key: str | None = Field(default=None, min_length=64, max_length=64, pattern=r"^[0-9a-fA-F]{64}$")
+    sha256: str | None = Field(default=None, min_length=64, max_length=64, pattern=r"^[0-9a-f]{64}$")
+
+    @model_validator(mode="after")
+    def validate_upload_identity(self):
+        if (self.upload_key is None) != (self.sha256 is None):
+            raise ValueError("upload_key and sha256 must be supplied together")
+        if self.upload_key is not None:
+            self.upload_key = self.upload_key.lower()
+        return self
 
 
 def _media_identity(filename: str, content_type: str) -> tuple[str, str, str]:
@@ -69,19 +80,20 @@ def _media_identity(filename: str, content_type: str) -> tuple[str, str, str]:
 
 
 def _store_media_content(
-    *, user_id: str, pet_id: str, filename: str, content_type: str, content: bytes
+    *, user_id: str, pet_id: str, filename: str, content_type: str, content: bytes,
+    output_dir: Path | None = None, storage_id: str | None = None,
 ) -> dict:
     media_type, content_type, suffix = _media_identity(filename, content_type)
     enforce_media_limit(media_type, len(content))
     if suffix == ".svg" and (media_type != "image" or not passive_svg(content)):
         raise HTTPException(status_code=400, detail="Invalid or unsafe SVG image")
-    upload_dir = Path(settings.DATA_DIR) / "uploads" / user_id / pet_id
+    upload_dir = output_dir if output_dir is not None else Path(settings.DATA_DIR) / "uploads" / user_id / pet_id
     upload_dir.mkdir(parents=True, exist_ok=True)
     processed = process_image(content, suffix) if media_type == "image" and suffix != ".svg" else None
     original_size = len(content)
     if processed:
         content, suffix, content_type = processed.content, processed.suffix, processed.mime_type
-    storage_name = f"{uuid.uuid4().hex}{suffix}"
+    storage_name = f"{storage_id or uuid.uuid4().hex}{suffix}"
     storage_path = upload_dir / storage_name
     storage_path.write_bytes(content)
     storage_key = f"{user_id}/{pet_id}/{storage_name}"
@@ -310,10 +322,8 @@ def upload_media(
     )
 
 
-def _session_dir(user_id: str, pet_id: str, session_id: str) -> Path:
-    if not session_id.isalnum():
-        raise HTTPException(status_code=400, detail="Invalid upload session")
-    return Path(settings.DATA_DIR) / "upload-sessions" / user_id / pet_id / session_id
+def _upload_sessions(user: User, pet_id: str) -> MediaUploadSessions:
+    return MediaUploadSessions(Path(settings.DATA_DIR), str(user.id), pet_id)
 
 
 @media_router.post("/upload-sessions")
@@ -324,20 +334,12 @@ def create_upload_session(
     db: Session = Depends(get_db),
 ):
     verify_pet_owner(pet_id, user, db)
-    media_type, normalized_type, _ = _media_identity(data.filename, data.content_type)
-    enforce_media_limit(media_type, data.size_bytes)
-    session_id = uuid.uuid4().hex
-    directory = _session_dir(str(user.id), pet_id, session_id)
-    directory.mkdir(parents=True)
-    (directory / "session.json").write_text(
-        json.dumps({
-            "filename": data.filename,
-            "content_type": normalized_type,
-            "size_bytes": data.size_bytes,
-        }),
-        encoding="utf-8",
-    )
-    return {"id": session_id, "chunk_size": UPLOAD_CHUNK_BYTES, "received": []}
+
+    def validate() -> None:
+        media_type, _, _ = _media_identity(data.filename, data.content_type)
+        enforce_media_limit(media_type, data.size_bytes)
+
+    return _upload_sessions(user, pet_id).create(**data.model_dump(), validate=validate)
 
 
 @media_router.get("/upload-sessions/{session_id}")
@@ -348,11 +350,7 @@ def get_upload_session(
     db: Session = Depends(get_db),
 ):
     verify_pet_owner(pet_id, user, db)
-    directory = _session_dir(str(user.id), pet_id, session_id)
-    if not (directory / "session.json").is_file():
-        raise HTTPException(status_code=404, detail="Upload session not found")
-    received = sorted(int(path.stem) for path in directory.glob("*.part"))
-    return {"id": session_id, "chunk_size": UPLOAD_CHUNK_BYTES, "received": received}
+    return _upload_sessions(user, pet_id).get(session_id)
 
 
 @media_router.put("/upload-sessions/{session_id}/chunks/{index}")
@@ -365,16 +363,14 @@ async def upload_session_chunk(
     db: Session = Depends(get_db),
 ):
     verify_pet_owner(pet_id, user, db)
-    if index < 0:
-        raise HTTPException(status_code=400, detail="Invalid chunk index")
-    directory = _session_dir(str(user.id), pet_id, session_id)
-    if not (directory / "session.json").is_file():
-        raise HTTPException(status_code=404, detail="Upload session not found")
-    content = await request.body()
-    if not content or len(content) > UPLOAD_CHUNK_BYTES:
-        raise HTTPException(status_code=413, detail="Invalid upload chunk size")
-    (directory / f"{index}.part").write_bytes(content)
-    return {"index": index, "size_bytes": len(content)}
+    sessions = _upload_sessions(user, pet_id)
+    await run_in_threadpool(sessions.get, session_id)
+    content = bytearray()
+    async for chunk in request.stream():
+        if len(content) + len(chunk) > UPLOAD_CHUNK_BYTES:
+            raise HTTPException(status_code=413, detail="Invalid upload chunk size")
+        content.extend(chunk)
+    return await run_in_threadpool(sessions.put, session_id, index, bytes(content))
 
 
 @media_router.post("/upload-sessions/{session_id}/complete")
@@ -385,24 +381,11 @@ def complete_upload_session(
     db: Session = Depends(get_db),
 ):
     verify_pet_owner(pet_id, user, db)
-    directory = _session_dir(str(user.id), pet_id, session_id)
-    metadata_path = directory / "session.json"
-    if not metadata_path.is_file():
-        raise HTTPException(status_code=404, detail="Upload session not found")
-    metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
-    parts = sorted(directory.glob("*.part"), key=lambda path: int(path.stem))
-    if [int(path.stem) for path in parts] != list(range(len(parts))):
-        raise HTTPException(status_code=409, detail="Upload chunks are incomplete")
-    content = b"".join(path.read_bytes() for path in parts)
-    if len(content) != metadata["size_bytes"]:
-        raise HTTPException(status_code=409, detail="Uploaded size does not match session")
-    result = _store_media_content(
-        user_id=str(user.id),
-        pet_id=pet_id,
-        filename=metadata["filename"],
-        content_type=metadata["content_type"],
-        content=content,
-    )
-    import shutil
-    shutil.rmtree(directory, ignore_errors=True)
-    return result
+    def process(content: bytes, output_dir: Path, storage_id: str, metadata: dict) -> dict:
+        return _store_media_content(
+            user_id=str(user.id), pet_id=pet_id, filename=metadata["filename"],
+            content_type=metadata["content_type"], content=content,
+            output_dir=output_dir, storage_id=storage_id,
+        )
+
+    return _upload_sessions(user, pet_id).complete(session_id, process)

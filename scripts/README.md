@@ -38,7 +38,8 @@ The authenticated mode serially runs
 `flutter/test/record_sync_real_account_smoke_test.dart` and
 `flutter/test/photo_sync_real_account_smoke_test.dart`, followed by
 `flutter/test/settings_sync_real_account_smoke_test.dart` and
-`flutter/test/catalog_sync_real_account_smoke_test.dart`, against its owned backend.
+`flutter/test/catalog_sync_real_account_smoke_test.dart`, plus
+`flutter/test/media_upload_real_account_smoke_test.dart`, against its owned backend.
 The required backend contract group includes `test_pet_deletion_evidence.py`:
 bounded same-account deletion-proof lookup, foreign/ambiguous history rejection,
 and unchanged pull cursors. These API checks do not prove native conflict
@@ -62,8 +63,16 @@ settings/outbox commit, file reopen, same-user two-client push/pull, pending
 and stale-response protection, fast-clock correction and control-account
 isolation. Native settings require the server's `effective_updated_at` receipt;
 v2 additionally requires `settings_revision` and `settings_fields`; older
-servers leave v2 requests pending for upgrade. All four native tests use
+servers leave v2 requests pending for upgrade. These native tests use
 `HAYPET_NATIVE_RECORD_API_BASE` and the runner's evidence directory.
+
+The media transfer case records `media-upload-retry.json`: large-file session
+creation/chunk/completion responses deliberately lost after real server commit,
+fresh-repository retry, exact downloaded bytes, processed-image input/output
+hashes, another authenticated login and foreign/deleted-pet denial. It exercises
+Dart HTTP code, not a picker UI, local offline file queue or physical device.
+The focused adapter tests are `api_photo_repository_test.dart` and
+`media_upload_retry_test.dart`; these do not require an app build.
 
 The authenticated browser journey separately records `settings-journey.json`:
 all eleven settings leaves through Web and Flutter Web controls, same-user API

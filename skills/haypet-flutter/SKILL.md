@@ -60,7 +60,8 @@ description: Hay!Pet Flutter 页面、Riverpod、repository、Drift 和原生适
 
 日常 macOS/Linux Flutter Web 使用 `flutter/README.md` 的
 `flutter run -d web-server`；Windows 使用 `scripts/flutter-dev.ps1 -RealData`。
-旧静态构建不能证明当前实现；smoke 当轮新构建的 release Web 可证明其覆盖的浏览器行为。
+构建及复用遵循 `docs/development-standards.md` 的 Build and Cleanup：只在需要时构建；
+旧构建必须有匹配源码、依赖与参数的证据才能复用，且仅证明本轮实际覆盖的浏览器行为。
 
 运行 `dart format`、`flutter analyze`、共享
 `scripts/run-flutter-test.sh` 和对应真实账号旅程。

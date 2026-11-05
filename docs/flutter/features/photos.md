@@ -103,6 +103,43 @@ Evidence and the field-level matrix are in the
 [photo synchronization acceptance](../../verification/2026-11-05-photo-sync.md).
 Native file-database tests are not native UI or physical-device acceptance.
 
+### Retryable Binary Transfer
+
+P1 transfer prerequisite, separate from offline record persistence:
+
+- `POST /pets/{pet_id}/media/upload-sessions` accepts an optional pair of
+  `upload_key` and `sha256` (lowercase SHA-256 hex). The key is scoped to the
+  authenticated account and pet, and binds filename, content type, input size
+  and input hash. Exact retries return the same session; changed input is a
+  conflict. Legacy unkeyed clients remain supported.
+- Keyed sessions have a fixed chunk layout. Received indices are bounded by
+  the declared input size; same-byte chunk retries succeed, different bytes
+  conflict. A partial write cannot appear as a received chunk. Completion
+  checks the input length and SHA-256 before running the existing media pipeline.
+- Create/GET return `id`, `state` (`uploading` or `completed`), `chunk_size`,
+  `received`, `upload_key`, `size_bytes`, `sha256` and the completed `result`
+  when available. Repeat completion returns the identical durable result,
+  including `input_sha256` and `stored_sha256`. These hashes may differ because
+  the image pipeline can transform bytes. Publishing files and persisting the
+  receipt must recover after restart without allocating another media identity.
+- Session replay still requires current pet ownership. Deleting a pet cannot
+  be bypassed by its old upload key. Completed receipts remain available while
+  their session and published files exist; no implicit expiry is introduced.
+  Missing published files must fail explicitly, not return a stale success.
+- Flutter large-file uploads bind a pending task key to the pet, filename, size
+  and input hash, validate the returned session/receipt, and resume only missing
+  chunks. A caller-supplied key can resume across repository restarts; default
+  keys are retained only in that repository until success or definitive refusal.
+  A new upload after success gets a new key, so deleting/cleaning old media does
+  not block intentionally uploading that file again. App-restart key persistence
+  belongs to the still-pending native task index. Small-file
+  multipart and existing Web uploads remain compatible, but are not claimed as
+  crash-durable binary queues.
+- Still pending: account-scoped local file/index persistence, automatic upload
+  prerequisites in the existing outbox, transactional local-reference mapping,
+  pending UI, cleanup/reference accounting and native-device acceptance. Until
+  then, a failed upload remains an error and must not save a fictional URL.
+
 ### Realtime Refresh
 
 - Web owns one account connection in `App.vue` through
