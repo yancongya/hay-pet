@@ -1,6 +1,7 @@
 import '../models/event_record.dart';
 import '../services/sync_change_builder.dart';
 import '../services/sync_change_store.dart';
+import '../services/media_access_service.dart';
 import 'drift_event_repository.dart';
 import 'api_event_repository.dart';
 import 'event_repository.dart';
@@ -34,6 +35,7 @@ class SyncingEventRepository implements EventRepository {
           hasRemoteSession: hasRemoteSession,
           isCurrentSession: isCurrentSession,
           store: changeStore,
+          requiresMediaUpload: (draft) => draft.images.any(isManagedLocalMedia),
         );
 
   final RecordSyncCoordinator<EventRecord, EventDraft> _sync;

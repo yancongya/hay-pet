@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../api/client.dart';
 import '../database/app_database.dart';
 import '../models/sync_change.dart';
 import 'account_storage_scope.dart';
@@ -12,14 +13,30 @@ import 'sync_change_store.dart';
 import 'sync_rejection.dart';
 import 'drift_account_settings_store.dart';
 import 'settings_field_protocol.dart';
+import 'native_media_store.dart';
+import 'native_media_sync.dart';
+import 'sync_media_references.dart';
 
 /// Uses the repository's database so nested writes share its commit/rollback.
 class DriftSyncChangeStore extends SyncChangeStore {
-  DriftSyncChangeStore(this.database, {required this.scope})
-      : super.scoped(scope);
+  DriftSyncChangeStore(this.database,
+      {required this.scope, NativeMediaStore? media})
+      : _media = media,
+        super.scoped(scope);
 
   final AppDatabase database;
   final AccountStorageScope scope;
+  final NativeMediaStore? _media;
+
+  @override
+  Future<PendingSyncChange?> prepareForPush(
+      PendingSyncChange change, ApiClient client,
+      {bool Function()? isCurrentSession}) async {
+    if (!hasDeviceOnlyMediaReferences(change)) return change;
+    await _transaction(() async {}, isCurrentSession: isCurrentSession);
+    return NativeMediaSync(database, scope: scope, media: _media)
+        .prepare(change, client, isCurrentSession: isCurrentSession);
+  }
 
   @override
   Future<void> enqueueSettingsFields(List<PendingSyncChange> changes,

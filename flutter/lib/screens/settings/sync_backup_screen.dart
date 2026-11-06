@@ -865,7 +865,9 @@ Future<void> _runManualSync(BuildContext context, WidgetRef ref) async {
     SnackBar(
       content: Text(
         ok
-            ? '同步完成：上传 ${state.lastPushAccepted ?? 0} 条，拉取 ${state.lastPulledChanges ?? 0} 条'
+            ? state.hasUnfinishedPush
+                ? '同步尚未全部完成：${state.pendingLocalChanges} 条待同步，${state.lastPushDeferred} 条媒体待上传，${state.lastPushRejected ?? 0} 条被拒绝'
+                : '同步完成：上传 ${state.lastPushAccepted ?? 0} 条，拉取 ${state.lastPulledChanges ?? 0} 条'
             : '同步失败',
       ),
     ),
@@ -901,6 +903,9 @@ Future<void> _uploadBackupSnapshot(BuildContext context, WidgetRef ref) async {
 String _syncSubtitle(SyncBackupState sync, {required bool demo}) {
   if (sync.pushing) return demo ? '正在模拟上传变更' : '正在上传本地变更';
   if (sync.syncing) return demo ? '正在模拟拉取变更' : '正在从后端拉取变更';
+  if (sync.hasUnfinishedPush) {
+    return '${sync.pendingLocalChanges} 条待同步 · 媒体待上传 ${sync.lastPushDeferred} · 拒绝 ${sync.lastPushRejected ?? 0}';
+  }
   if (sync.lastSyncAt == null) {
     return demo ? '演示云同步，可模拟上传和拉取流程' : '手动上传本地变更，再拉取其他设备的数据';
   }
@@ -913,7 +918,7 @@ String _pushSubtitle(SyncBackupState sync) {
   if (sync.lastPushAt == null) {
     return '尚未上传本地变更';
   }
-  return '${_formatTime(sync.lastPushAt)} · 接受 ${sync.lastPushAccepted ?? 0} · 拒绝 ${sync.lastPushRejected ?? 0} · 跳过 ${sync.lastPushSkipped ?? 0}';
+  return '${_formatTime(sync.lastPushAt)} · 接受 ${sync.lastPushAccepted ?? 0} · 拒绝 ${sync.lastPushRejected ?? 0} · 跳过 ${sync.lastPushSkipped ?? 0} · 待上传 ${sync.lastPushDeferred}';
 }
 
 String _applySubtitle(SyncBackupState sync, {required DataModeInfo dataMode}) {

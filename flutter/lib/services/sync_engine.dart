@@ -4,8 +4,10 @@ import 'dart:convert';
 import '../api/client.dart';
 import '../models/sync_change.dart';
 import '../utils/api_timestamp.dart';
+import '../utils/user_facing_error.dart';
 import 'sync_change_store.dart';
 import 'settings_field_protocol.dart';
+import 'sync_media_references.dart';
 
 typedef PushPending = Future<SyncPushSummary> Function({
   Set<String>? localIds,
@@ -67,79 +69,108 @@ class SyncEngine {
         .where(
             (change) => localIds == null || localIds.contains(change.localId))
         .toList();
-    final parents = {
-      for (final change in queued)
-        if (change.entityType == 'pet') change.entityId: change,
+    final byEntity = {
+      for (final change in queued) (change.entityType, change.entityId): change,
     };
-    final dependencies = <String, PendingSyncChange>{};
+    final dependencies = <String, List<PendingSyncChange>>{};
     final included = selected.map((change) => change.localId).toSet();
-    for (final child in selected) {
-      if (!const {'weight', 'expense', 'event', 'photo'}
-          .contains(child.entityType)) {
-        continue;
-      }
-      final parent = parents[child.data?['pet_id']];
-      if (parent == null) continue;
-      dependencies[child.localId] = parent;
-      if (parent.action != 'delete') included.add(parent.localId);
-    }
-    if (dependencies.isEmpty) {
-      return _pushBatch(selected, onSubmitted: onSubmitted);
-    }
-
-    // Queue order is not dependency order: editing a pending pet moves its
-    // snapshot to the tail. Confirm that snapshot before sending children.
-    final first = await _pushBatch([
-      for (final change in queued)
-        if (included.contains(change.localId) &&
-            !dependencies.containsKey(change.localId))
-          change,
-    ], onSubmitted: onSubmitted);
-    _checkSession();
-    final confirmedParents = {
-      for (final result in first.results)
-        if (result.entityType == 'pet' &&
-            (result.isAccepted || result.isSkipped))
-          result.entityId,
-    };
-    if (confirmedParents.isEmpty) return first;
-
-    final current = await _store.listPending();
-    _checkSession();
-    final currentSnapshots = {
-      for (final change in current) change.localId: jsonEncode(change.toJson()),
-    };
-    final pendingParents = {
-      for (final change in current)
-        if (change.entityType == 'pet') change.entityId,
-    };
-    final children = <PendingSyncChange>[];
-    for (final child in selected) {
-      final parent = dependencies[child.localId];
-      if (parent != null &&
-          parent.action != 'delete' &&
-          confirmedParents.contains(parent.entityId) &&
-          !pendingParents.contains(parent.entityId) &&
-          currentSnapshots[child.localId] == jsonEncode(child.toJson())) {
-        children.add(child);
+    var expanded = true;
+    while (expanded) {
+      expanded = false;
+      for (final change in queued) {
+        if (!included.contains(change.localId)) continue;
+        final required = [
+          for (final key in _dependencyKeys(change))
+            if (byEntity[key] != null) byEntity[key]!,
+        ];
+        dependencies[change.localId] = required;
+        for (final dependency in required) {
+          if (dependency.action != 'delete' &&
+              included.add(dependency.localId)) {
+            expanded = true;
+          }
+        }
       }
     }
-    final second = await _pushBatch(children,
-        onSubmitted: onSubmitted, recheckDependencies: true);
-    return SyncPushSummary(
-      accepted: first.accepted + second.accepted,
-      rejected: first.rejected + second.rejected,
-      skipped: first.skipped + second.skipped,
-      results: [...first.results, ...second.results],
-    );
+
+    // Pet -> uploaded photo/audio -> lesson event. Each wave must receive
+    // acknowledgements before dependents can enter their upload/HTTP phase.
+    final remaining =
+        queued.where((change) => included.contains(change.localId)).toList();
+    final confirmed = <String>{};
+    var summary = const SyncPushSummary(accepted: 0, rejected: 0, skipped: 0);
+    while (remaining.isNotEmpty) {
+      final current = await _store.listPending();
+      _checkSession();
+      final snapshots = {
+        for (final change in current)
+          change.localId: jsonEncode(change.toJson()),
+      };
+      final pendingEntities = {
+        for (final change in current) (change.entityType, change.entityId),
+      };
+      final ready = remaining
+          .where((change) =>
+              snapshots[change.localId] == jsonEncode(change.toJson()) &&
+              (dependencies[change.localId] ?? const []).every((dependency) =>
+                  dependency.action != 'delete' &&
+                  confirmed.contains(dependency.localId)) &&
+              !_dependencyKeys(change).any(pendingEntities.contains))
+          .toList();
+      if (ready.isEmpty) break;
+      remaining.removeWhere((change) => ready.contains(change));
+      final batch = await _pushBatch(ready, onSubmitted: onSubmitted);
+      _checkSession();
+      summary = SyncPushSummary(
+        accepted: summary.accepted + batch.accepted,
+        rejected: summary.rejected + batch.rejected,
+        skipped: summary.skipped + batch.skipped,
+        results: [...summary.results, ...batch.results],
+      );
+      for (final change in ready) {
+        if (batch.results.any((result) =>
+            result.entityType == change.entityType &&
+            result.entityId == change.entityId &&
+            (result.isAccepted || result.isSkipped))) {
+          confirmed.add(change.localId);
+        }
+      }
+    }
+    return summary;
   }
 
-  Future<SyncPushSummary> _pushBatch(List<PendingSyncChange> pending,
-      {void Function(List<PendingSyncChange>)? onSubmitted,
-      bool recheckDependencies = false}) async {
+  Future<SyncPushSummary> _pushBatch(List<PendingSyncChange> candidates,
+      {void Function(List<PendingSyncChange>)? onSubmitted}) async {
     _checkSession();
+    final pending = <PendingSyncChange>[];
+    final deferred = <SyncPushResultDetail>[];
+    for (final change in candidates) {
+      try {
+        final prepared = await _store.prepareForPush(change, _apiClient,
+            isCurrentSession: isCurrentSession);
+        _checkSession();
+        if (prepared == null) continue;
+        if (hasDeviceOnlyMediaReferences(prepared)) {
+          throw const FormatException('媒体文件尚未上传，已保留本地记录');
+        }
+        pending.add(prepared);
+      } catch (error) {
+        _checkSession();
+        final reason = userFacingError(error, fallback: '媒体上传未完成，文件和记录已保留在本机');
+        await _store.reconcilePush(
+            submitted: [change],
+            retryErrors: {change.localId: reason},
+            isCurrentSession: isCurrentSession);
+        deferred.add(SyncPushResultDetail(
+            entityType: change.entityType,
+            entityId: change.entityId,
+            status: 'deferred',
+            reason: reason));
+      }
+    }
     if (pending.isEmpty) {
-      return const SyncPushSummary(accepted: 0, rejected: 0, skipped: 0);
+      return SyncPushSummary(
+          accepted: 0, rejected: 0, skipped: 0, results: deferred);
     }
 
     final dynamic data;
@@ -151,7 +182,7 @@ class SyncEngine {
         },
         beforeSend: () async {
           _checkSession();
-          if (recheckDependencies) {
+          {
             // Header/token lookup is asynchronous too. Check at dispatch, not
             // just after the prerequisite response, without holding DB over HTTP.
             final current = await _store.listPending();
@@ -160,13 +191,13 @@ class SyncEngine {
               for (final change in current)
                 change.localId: jsonEncode(change.toJson()),
             };
-            final parents = {
+            final pendingEntities = {
               for (final change in current)
-                if (change.entityType == 'pet') change.entityId,
+                (change.entityType, change.entityId),
             };
             if (pending.any((child) =>
                 snapshots[child.localId] != jsonEncode(child.toJson()) ||
-                parents.contains(child.data?['pet_id']))) {
+                _dependencyKeys(child).any(pendingEntities.contains))) {
               throw const _SyncBatchSuperseded();
             }
           }
@@ -174,7 +205,8 @@ class SyncEngine {
         },
       );
     } on _SyncBatchSuperseded {
-      return const SyncPushSummary(accepted: 0, rejected: 0, skipped: 0);
+      return SyncPushSummary(
+          accepted: 0, rejected: 0, skipped: 0, results: deferred);
     }
     _checkSession();
     final resultDetails = _parsePushResults(data, pending);
@@ -263,8 +295,23 @@ class SyncEngine {
       accepted: accepted,
       rejected: rejected,
       skipped: skipped,
-      results: resultDetails,
+      results: [...deferred, ...resultDetails],
     );
+  }
+}
+
+Iterable<(String, String)> _dependencyKeys(PendingSyncChange change) sync* {
+  if (const {'weight', 'expense', 'event', 'photo'}
+      .contains(change.entityType)) {
+    final petId = change.data?['pet_id'];
+    if (petId is String && petId.isNotEmpty) yield ('pet', petId);
+  }
+  if (change.entityType == 'event' &&
+      change.action != 'delete' &&
+      change.data?['record_type'] == 'online_lesson') {
+    final metadata = change.data?['metadata'];
+    final audioId = metadata is Map ? metadata['audio_id'] : null;
+    if (audioId is String && audioId.isNotEmpty) yield ('photo', audioId);
   }
 }
 

@@ -3,10 +3,12 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../api/client.dart';
 import '../models/sync_change.dart';
 import 'account_storage_scope.dart';
 import 'account_settings_store.dart';
 import 'settings_field_protocol.dart';
+import 'sync_media_references.dart';
 
 class SyncChangeStore {
   // Unscoped construction is retained for isolated protocol/legacy tests only.
@@ -21,6 +23,18 @@ class SyncChangeStore {
       _scope?.preferenceKey('pending_count') ?? 'sync.pending_count';
   // Shared by every store instance in this isolate, including reads and resets.
   static Future<void>? _operations;
+
+  /// Native stores may upload and atomically replace references before dispatch.
+  /// Preference/Web stores must never publish device-only media references.
+  Future<PendingSyncChange?> prepareForPush(
+      PendingSyncChange change, ApiClient client,
+      {bool Function()? isCurrentSession}) async {
+    _checkSession(isCurrentSession);
+    if (hasDeviceOnlyMediaReferences(change)) {
+      throw const FormatException('媒体文件尚未上传，已保留本地记录');
+    }
+    return change;
+  }
 
   Future<void> enqueueSettingsFields(List<PendingSyncChange> changes,
           {bool Function()? isCurrentSession}) =>

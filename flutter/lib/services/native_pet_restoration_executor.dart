@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart';
 
 import '../api/client.dart';
@@ -11,6 +12,7 @@ import '../models/pet.dart';
 import '../models/photo.dart';
 import '../models/sync_change.dart';
 import '../models/weight_record.dart';
+import '../repositories/api_photo_repository.dart';
 import '../repositories/drift_event_repository.dart';
 import '../repositories/drift_expense_repository.dart';
 import '../repositories/drift_pet_repository.dart';
@@ -20,6 +22,7 @@ import '../repositories/photo_repository.dart';
 import '../repositories/record_sync_coordinator.dart';
 import '../utils/api_timestamp.dart';
 import '../utils/uuid.dart';
+import 'account_storage_scope.dart';
 import 'drift_sync_change_store.dart';
 import 'media_access_service.dart';
 import 'native_pet_deletion_store.dart';
@@ -83,7 +86,45 @@ class NativePetRestorationExecutor {
       NativePetRestorationSource.parse(
           sourcePetId: item.petId,
           changeId: item.changeId,
-          snapshot: _object(row.snapshotJson!));
+          snapshot: _object(row.snapshotJson!),
+          mediaScope: store.scope);
+
+  // A local reference identifies an account file, not its pet. The durable
+  // index must prove that second ownership boundary before any target writes.
+  Future<Map<String, NativeMediaRow>> _localSources(
+      NativePetRestorationPlan plan) async {
+    final sources = <String, NativeMediaRow>{};
+    if (plan.localMediaNamespace == null) return sources;
+    checkSession();
+    if (!store.scope.isAccount ||
+        plan.localMediaNamespace != store.scope.namespace ||
+        plan.localMediaOwnerId != store.scope.userId ||
+        normalizeAccountBackend(apiClient.baseUrl) != store.scope.backendUrl) {
+      throw const FormatException('恢复附件不属于当前账号');
+    }
+    final marker =
+        await database.select(database.nativeMediaStates).getSingleOrNull();
+    if (marker?.namespace != store.scope.namespace) {
+      throw const FormatException('本机媒体索引缺少正确的账号归属');
+    }
+    for (final source in plan.mediaUrls.where(isManagedLocalMedia)) {
+      final filename = Uri.parse(source).pathSegments.single;
+      final id = filename.split('.').first;
+      final row = await (database.select(database.nativeMediaRows)
+            ..where((row) => row.id.equals(id)))
+          .getSingleOrNull();
+      checkSession();
+      if (row == null ||
+          row.namespace != store.scope.namespace ||
+          row.petId != plan.sourcePetId ||
+          source !=
+              'local-media://${row.namespace}/${row.id}.${row.extension}') {
+        throw const FormatException('本机附件缺失或不属于原宠物');
+      }
+      sources[source] = row;
+    }
+    return sources;
+  }
 
   NativePetRestorationJob? _job(
       RemotePetDeletionRow row, RemotePetRecoveryItem item) {
@@ -177,6 +218,7 @@ class NativePetRestorationExecutor {
         final row = await _row(item);
         final source = _source(row, item);
         final job = _job(row, item);
+        if (job != null) await _localSources(job.plan);
         return RemotePetRecoveryPreview(
           pendingCount: source.pendingCount,
           restorableCount: source.restorableCount,
@@ -202,6 +244,7 @@ class NativePetRestorationExecutor {
     // Validate the durable form before it becomes a future execution input.
     NativePetRestorationJob.fromJson(job.toJson());
     _validateJob(row, item, job);
+    await _localSources(job.plan);
     await (database.update(database.remotePetDeletionRows)
           ..where((row) => row.petId.equals(item.petId)))
         .write(RemotePetDeletionRowsCompanion(
@@ -241,6 +284,7 @@ class NativePetRestorationExecutor {
               throw StateError('恢复目标已固定，请继续恢复或确认更换目标');
             }
             current = previous;
+            await _localSources(current!.plan);
           } else {
             final name = destination.name.trim();
             if (name.isEmpty || name.length > 100) {
@@ -399,9 +443,10 @@ class NativePetRestorationExecutor {
         });
 
         for (final original in current!.plan.mediaUrls) {
-          if (current!.uploads.containsKey(original)) continue;
+          final local = isManagedLocalMedia(original);
+          if (!local && current!.uploads.containsKey(original)) continue;
           progress('正在读取并复制附件');
-          if (media == null || photos == null) {
+          if (media == null || (!local && photos == null)) {
             throw StateError('媒体恢复服务不可用，原始数据仍保留');
           }
           final uri = Uri.tryParse(original);
@@ -410,10 +455,56 @@ class NativePetRestorationExecutor {
               uri.scheme == 'local') {
             throw StateError('原始附件不可读取，请保留数据并检查文件');
           }
+          final indexed = local
+              ? (await _cache(() => _localSources(current!.plan)))[original]!
+              : null;
           final bytes = await run.io(media!.readBytes(original));
           run.check();
-          final uploaded = await run.io(photos!.uploadMedia(targetId,
-              filename: uri.pathSegments.last, bytes: bytes));
+          if (indexed != null &&
+              (bytes.length != indexed.sizeBytes ||
+                  sha256.convert(bytes).toString() != indexed.inputSha256)) {
+            throw const FormatException('本机附件原始字节与索引不一致');
+          }
+          final Map<String, dynamic> uploaded;
+          if (indexed == null) {
+            uploaded = await run.io(photos!.uploadMedia(targetId,
+                filename: uri.pathSegments.last, bytes: bytes));
+          } else {
+            // Derive the key from the already persisted plan, not a new staging
+            // operation or the deleted pet's original upload task.
+            final key = sha256
+                .convert(utf8.encode(jsonEncode([
+                  'pet-restoration-media-v1',
+                  store.scope.namespace,
+                  current!.plan.sourcePetId,
+                  current!.plan.changeId,
+                  targetId,
+                  current!.plan.plannedAt.toIso8601String(),
+                  original,
+                ])))
+                .toString();
+            uploaded = await run
+                .io(ApiPhotoRepository(apiClient).uploadInChunks(targetId,
+                    filename: indexed.originalName,
+                    bytes: bytes,
+                    uploadKey: key,
+                    beforeSend: () => _cache(() async {
+                          run.check();
+                          await NativePetDeletionStore(database)
+                              .assertWritable(targetId);
+                          final live =
+                              (await _localSources(current!.plan))[original];
+                          if (live == null ||
+                              !_same(live.toJson(), indexed.toJson())) {
+                            throw const FormatException('本机附件索引已改变，已停止恢复');
+                          }
+                          run.check();
+                        })));
+            final previous = current!.uploads[original];
+            if (previous != null && !_same(previous, uploaded)) {
+              throw const FormatException('恢复附件回执已改变，原始数据仍保留');
+            }
+          }
           await _cache(() async {
             current = current!
                 .copyWith(uploads: {...current!.uploads, original: uploaded});

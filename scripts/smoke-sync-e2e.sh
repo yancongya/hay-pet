@@ -156,12 +156,16 @@ run_step "Flutter account scope and pending-change regression" \
     test/pet_deletion_push_refresh_test.dart \
     test/catalog_timestamp_test.dart test/catalog_creation_recovery_ui_test.dart \
     test/sync_push_receipt_test.dart test/sync_pet_dependency_test.dart \
+    test/sync_media_prerequisite_test.dart test/sync_media_status_test.dart \
+    test/native_record_creation_recovery_test.dart \
     test/user_tag_state_session_test.dart
 
 run_step "Flutter private media consumers" \
   bash "$ROOT_DIR/scripts/run-flutter-test.sh" --no-pub --concurrency=1 \
     test/api_photo_repository_test.dart test/media_upload_retry_test.dart \
     test/native_media_store_test.dart test/native_media_migration_test.dart \
+    test/native_media_sync_test.dart test/native_media_producer_test.dart \
+    test/native_media_record_update_test.dart \
     test/media_access_local_test.dart \
     test/media_access_service_test.dart test/media_access_widget_test.dart \
     test/ai_chat_media_test.dart test/online_lessons_media_test.dart \

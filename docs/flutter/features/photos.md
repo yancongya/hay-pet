@@ -90,9 +90,9 @@ Backend photo pushes must project into the existing Photo catalog with owner,
 LWW, tombstone and exact-request receipt checks before acknowledgement. A log-
 only success is not synchronization. Record attachments retain their server
 canonical identity; unregistered projections cannot be fabricated offline or
-deleted through the album. Full binary offline upload remains a separate native
-media requirement: until implemented, an authenticated upload transport failure
-must propagate, never return a fictional `local://` success after discarding bytes.
+deleted through the album. Native binary writes now use the media-outbox
+integration below; Web still requires a durable server URL. No mode may return
+a fictional `local://` success after discarding bytes.
 
 Photo timestamps use the shared UTC parser before local display. REST changes
 advance beyond both the row and highest history version; exact receipts never
@@ -135,17 +135,14 @@ P1 transfer prerequisite, separate from offline record persistence:
   is provided by the native media foundation below, not this adapter. Small-file
   multipart and existing Web uploads remain compatible, but are not claimed as
   crash-durable binary queues.
-- Still pending: automatic upload prerequisites in the existing outbox,
-  transactional local-reference mapping,
-  pending UI, cleanup/reference accounting and native-device acceptance. Until
-  then, a failed upload remains an error and must not save a fictional URL.
+- Native producers and the existing outbox use the integration below.
+  Cleanup/reference accounting and native-device acceptance remain separate.
 
 ### Native Media Foundation
 
 Foundation accepted within the [2026-11-06 verification scope](../../verification/2026-11-06-native-media-index.md).
-Production upload fallback stays disabled until the existing outbox owns
-prerequisite upload and atomic reference replacement. These APIs alone do not
-prove complete offline synchronization or native UI acceptance.
+These storage APIs alone do not prove complete offline synchronization or
+native UI acceptance. Production wiring is described separately below.
 
 - Source anchors: Web `frontend/src/api/media.ts`, backend upload sessions,
   Flutter `NativeMediaStore` / `nativeMediaStoreProvider`, and the shared
@@ -185,6 +182,47 @@ prove complete offline synchronization or native UI acceptance.
   namespace/session changes, failed/uncertain commits, stable-key lost-response
   transfer with an isolated backend account, plus shared resolver tests. This
   is not Web/Flutter UI, background execution or physical-device acceptance.
+
+### Native Media Outbox Integration
+
+- `SyncingPhotoRepository.uploadMedia` and visitor `DriftPhotoRepository` stage
+  actual input files/index entries first. Native account uploads use the same
+  account database and namespace as photo/outbox storage. Retryable transport
+  and 500/502/503/504 failures may return a readable indexed reference; auth,
+  permission, malformed receipt and session failures still fail explicitly.
+  Staging alone creates no business row or second queue.
+- Existing photo/course producers and the shared record attachment picker
+  accept only verified local references. Weight/expense/event updates with
+  local media join the existing queue instead of sending device URLs by REST.
+  Pet avatar/cover producers retain their separate server-first upload path.
+- `SyncEngine` confirms the pending pet before uploads, then confirms a pending
+  lesson photo before its `online_lesson.metadata.audio_id` event. A selected
+  child includes only its dependencies. Failed media does not stop unrelated
+  ready records or fabricate a server rejection for an unsent dependent.
+- `NativeMediaSync` validates every source against the account/pet index,
+  uploads outside database/cache gates, then rechecks the exact row, outbox,
+  ownership and session. A single transaction maps known media slots and
+  processed photo metadata in the business row and exact outbox snapshot.
+  IDs, microsecond versions, user metadata and newer edits remain intact.
+- Upload/commit response loss reuses persisted keys and receipts. A mapped
+  business snapshot retries without another binary transfer. Failed preparation
+  keeps the queue, files and localized `deferred` result. If a create cannot
+  safely roll back after mapping, it returns `SavedRecordCreation` with the
+  durable ID instead of inviting a duplicate create.
+- Sync request success is not all-record success. The settings page reports
+  remaining changes, deferred media and rejected rows after pull; unrelated
+  incoming records may still be pulled. A later successful retry clears the
+  pending result. Narrow-screen widget coverage is not device UI acceptance.
+- Preserved deleted-pet recovery accepts plan v2 with bound namespace/owner,
+  index-proven source pet and verified input hash. Restoration keys derive
+  from the persisted plan/source/target; retries revalidate receipts and retain
+  the original snapshot on failure. Canonical-only v1 jobs remain compatible;
+  older clients cannot execute local-media v2 jobs. Restored target download
+  caching, orphan cleanup and storage accounting still require later work.
+
+Evidence: [media outbox verification](../../verification/2026-11-06-native-media-outbox.md).
+This does not establish background scheduling, native pickers/permissions,
+Web/Flutter UI interoperability, or full native-device offline behavior.
 
 ### Realtime Refresh
 

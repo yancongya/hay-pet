@@ -113,7 +113,7 @@ void main() {
             () async {
           h.loseResponse = failure == 'retry-error';
           h.store.failReconciliation = failure != 'post-ack-read';
-          h.store.failReadAt = failure == 'post-ack-read' ? 2 : null;
+          h.store.failPostAckRead = failure == 'post-ack-read';
           SavedRecordCreation? saved;
           try {
             await h.create();
@@ -486,12 +486,15 @@ class _Harness {
 class _CreationStore extends DriftSyncChangeStore {
   _CreationStore(super.database, {required super.scope});
   bool failReconciliation = false;
-  int? failReadAt;
-  int reads = 0;
+  bool failPostAckRead = false;
+  bool _postAckReadArmed = false;
 
   @override
   Future<List<PendingSyncChange>> listPending() {
-    if (++reads == failReadAt) throw StateError('Post-ack read failed');
+    if (_postAckReadArmed) {
+      _postAckReadArmed = false;
+      throw StateError('Post-ack read failed');
+    }
     return super.listPending();
   }
 
@@ -502,13 +505,16 @@ class _CreationStore extends DriftSyncChangeStore {
     Map<String, DateTime> acknowledgedVersions = const {},
     Map<String, String> retryErrors = const {},
     bool Function()? isCurrentSession,
-  }) {
+  }) async {
     if (failReconciliation) throw StateError('Receipt persistence failed');
-    return super.reconcilePush(
+    await super.reconcilePush(
         submitted: submitted,
         acknowledgedLocalIds: acknowledgedLocalIds,
         acknowledgedVersions: acknowledgedVersions,
         retryErrors: retryErrors,
         isCurrentSession: isCurrentSession);
+    if (failPostAckRead && acknowledgedLocalIds.isNotEmpty) {
+      _postAckReadArmed = true;
+    }
   }
 }

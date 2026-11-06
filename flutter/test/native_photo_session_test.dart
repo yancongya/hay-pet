@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,6 +14,7 @@ import 'package:haypet_mobile/models/saved_record_creation.dart';
 import 'package:haypet_mobile/providers/database_providers.dart';
 import 'package:haypet_mobile/providers/account_storage_providers.dart';
 import 'package:haypet_mobile/providers/photo_providers.dart';
+import 'package:haypet_mobile/providers/native_media_providers.dart';
 import 'package:haypet_mobile/providers/session_providers.dart';
 import 'package:haypet_mobile/repositories/api_photo_repository.dart';
 import 'package:haypet_mobile/repositories/drift_photo_repository.dart';
@@ -23,6 +25,7 @@ import 'package:haypet_mobile/repositories/record_sync_coordinator.dart';
 import 'package:haypet_mobile/repositories/syncing_photo_repository.dart';
 import 'package:haypet_mobile/services/account_storage_scope.dart';
 import 'package:haypet_mobile/services/drift_sync_change_store.dart';
+import 'package:haypet_mobile/services/native_media_store.dart';
 import 'package:haypet_mobile/services/record_creation_sync.dart';
 import 'package:haypet_mobile/services/sync_change_builder.dart';
 import 'package:http/http.dart' as http;
@@ -30,6 +33,7 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   final previousWarning = driftRuntimeOptions.dontWarnAboutMultipleDatabases;
   setUpAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
   tearDownAll(() =>
@@ -37,8 +41,10 @@ void main() {
   late _Harness h;
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    h = _Harness();
+    h = _Harness(
+        await Directory.systemTemp.createTemp('haypet-photo-session-'));
     await h.store.listPending();
+    await h.cachePet();
   });
   tearDown(() => h.close());
 
@@ -47,7 +53,9 @@ void main() {
       test(
           operation == 'create'
               ? 'commits row and outbox before HTTP, then acknowledges the ID'
-              : 'uses remote first and caches only the accepted result',
+              : operation == 'upload'
+                  ? 'commits input bytes and index before HTTP and retains the receipt'
+                  : 'uses remote first and caches only the accepted result',
           () async {
         final before = await h.seedFor(operation);
         final started = Completer<void>();
@@ -66,7 +74,7 @@ void main() {
         }
         final result = await pending;
         await h.expectResult(operation, result, remote: true);
-        expect(h.requests, 1);
+        expect(h.requests, _remoteRequestCount(operation));
         expect(await h.store.listPending(), isEmpty);
       });
 
@@ -78,6 +86,7 @@ void main() {
         expect(h.requests, 0);
         expect(h.hooks.calls, isEmpty);
         expect(await h.rows(), before);
+        expect(await h.db.select(h.db.nativeMediaRows).get(), isEmpty);
         expect(await h.store.listPending(), isEmpty);
       });
 
@@ -94,6 +103,7 @@ void main() {
           expect(h.requests, 0);
           expect(h.hooks.calls, isEmpty);
           expect(await h.rows(), before);
+          expect(await h.db.select(h.db.nativeMediaRows).get(), isEmpty);
           expect(await h.store.listPending(), isEmpty);
         });
       }
@@ -110,6 +120,7 @@ void main() {
           expect(h.requests, 0);
           expect(h.hooks.calls, isEmpty);
           expect(await h.rows(), before);
+          expect(await h.db.select(h.db.nativeMediaRows).get(), isEmpty);
           expect(await h.store.listPending(), isEmpty);
         });
       }
@@ -130,6 +141,7 @@ void main() {
         expect(h.requests, 0);
         expect(h.hooks.calls, isEmpty);
         expect(await h.rows(), before);
+        expect(await h.db.select(h.db.nativeMediaRows).get(), isEmpty);
         expect(await h.store.listPending(), isEmpty);
       });
 
@@ -140,9 +152,14 @@ void main() {
           final cause = isA<ApiException>()
               .having((error) => error.statusCode, 'status', status);
           final unconfirmed = operation == 'create' && status == 500;
-          await expectLater(h.operate(operation),
-              unconfirmed ? _savedCreation(cause) : throwsA(cause));
-          expect(h.requests, 1);
+          if (operation == 'upload' && status == 500) {
+            final result = await h.operate(operation);
+            await h.expectResult(operation, result, remote: false);
+          } else {
+            await expectLater(h.operate(operation),
+                unconfirmed ? _savedCreation(cause) : throwsA(cause));
+          }
+          expect(h.requests, _remoteRequestCount(operation));
           expect(
               h.hooks.calls,
               operation == 'create' && !unconfirmed
@@ -153,6 +170,7 @@ void main() {
           } else {
             expect(await h.rows(), before);
             expect(await h.store.listPending(), isEmpty);
+            if (operation == 'upload') await h.expectStagedMedia();
           }
         });
       }
@@ -180,7 +198,9 @@ void main() {
               h.operate(operation),
               operation == 'create'
                   ? _savedCreation(isA<FormatException>())
-                  : throwsA(isA<TypeError>()));
+                  : operation == 'upload'
+                      ? throwsFormatException
+                      : throwsA(isA<TypeError>()));
           expect(h.hooks.calls, _snapshotCalls(operation));
           await h.expectAfterRemoteFailure(operation, before);
         });
@@ -234,7 +254,7 @@ void main() {
             response.completeError(error);
           }
           await rejected;
-          expect(h.requests, 1);
+          expect(h.requests, _remoteRequestCount(operation));
           expect(h.hooks.calls, _snapshotCalls(operation));
           await h.expectAfterRemoteFailure(operation, before);
         });
@@ -255,11 +275,7 @@ void main() {
           } else {
             h.reply = (_) async => throw error;
           }
-          if (operation == 'upload' && error != null) {
-            await expectLater(h.operate(operation), throwsA(same(error)));
-            expect(h.hooks.calls, isEmpty);
-            expect(await h.rows(), before);
-          } else if (operation == 'create') {
+          if (operation == 'create') {
             await expectLater(
                 h.operate(operation),
                 _savedCreation(error == null
@@ -269,8 +285,10 @@ void main() {
           } else {
             final result = await h.operate(operation);
             await h.expectResult(operation, result, remote: false);
+            if (operation == 'upload') expect(await h.rows(), before);
           }
-          expect(h.requests, error == null ? 0 : 1);
+          expect(
+              h.requests, error == null ? 0 : _remoteRequestCount(operation));
           expect(
               h.hooks.calls, _offlineCalls(operation, remote: error != null));
           await h.expectOutbox(operation,
@@ -306,6 +324,7 @@ void main() {
         await rejected;
         expect(h.hooks.calls, isEmpty);
         expect(await h.rows(), before);
+        expect(await h.db.select(h.db.nativeMediaRows).get(), isEmpty);
         expect(await h.store.listPending(), isEmpty);
       });
 
@@ -338,6 +357,7 @@ void main() {
               _offlineCalls(operation, remote: operation != 'upload'));
           expect(await h.rows(), before);
           expect(await h.store.listPending(), isEmpty);
+          if (operation == 'upload') await h.expectStagedMedia();
         });
       }
 
@@ -363,6 +383,7 @@ void main() {
               _offlineCalls(operation, remote: operation != 'upload'));
           expect(await h.rows(), before);
           expect(await h.store.listPending(), isEmpty);
+          if (operation == 'upload') await h.expectStagedMedia();
         });
       }
     });
@@ -698,8 +719,11 @@ void main() {
           }
           await rejected;
           await expectLater(_operate(repository, operation), _staleSession);
-          expect(h.requests, 1);
-          await h.expectAfterRemoteFailure(operation, before);
+          expect(h.requests, _remoteRequestCount(operation));
+          await h.expectAfterRemoteFailure(operation, before,
+              mediaReceipt: operation == 'upload' &&
+                  action == 'invalidate' &&
+                  failure == 'success');
           if (replacement != null) {
             h.reply = h.defaultReply;
             final listed = await replacement.listPhotos(_petId);
@@ -795,20 +819,27 @@ void main() {
 const _operations = ['list', 'create', 'update', 'delete', 'upload'];
 const _petId = 'pet-1';
 const _photoId = 'existing';
+const _backend = 'http://test.local/api/v1';
+const _uploadBytes = [1, 2, 3];
+final _scope =
+    AccountStorageScope.account(backendUrl: _backend, userId: 'account-a');
 final _staleSession = throwsA(isA<StateError>()
     .having((error) => error.message, 'message', contains('Session changed')));
 
 List<String> _snapshotCalls(String operation) => switch (operation) {
       'list' || 'delete' => ['list'],
       'create' => ['create'],
+      'upload' => ['stage'],
       _ => [],
     };
+
+int _remoteRequestCount(String operation) => operation == 'upload' ? 3 : 1;
 
 List<String> _offlineCalls(String operation, {required bool remote}) =>
     switch (operation) {
       'list' => [if (remote) 'list', 'list'],
       'delete' => ['list', 'list', 'delete'],
-      'upload' => remote ? [] : ['upload'],
+      'upload' => ['stage'],
       _ => [operation],
     };
 
@@ -855,31 +886,64 @@ Future<Object?> _operate(PhotoRepository repository, String operation) async {
       await repository.deletePhoto(_petId, _photoId);
       return null;
     case 'upload':
-      return repository
-          .uploadMedia(_petId, filename: 'photo.jpg', bytes: [1, 2, 3]);
+      return repository.uploadMedia(_petId,
+          filename: 'photo.jpg', bytes: _uploadBytes);
     default:
       throw ArgumentError.value(operation);
   }
 }
 
 class _Harness {
-  _Harness() {
+  _Harness(this.directory) {
     db = AppDatabase(NativeDatabase.memory().interceptWith(interceptor));
-    transport = MockClient((request) {
+    media = _MediaCache(db, hooks,
+        scope: _scope, directory: directory, isCurrentSession: () => active);
+    transport = MockClient((request) async {
       requests++;
       tokens.add(request.headers['Authorization']);
       sent.add(request);
+      final path = request.url.path;
+      if (path.contains('/media/upload-sessions')) {
+        expect(request.headers['Authorization'], 'Bearer account-a');
+        await expectStagedMedia();
+        if (path.endsWith('/upload-sessions')) {
+          final input = jsonDecode(request.body) as Map<String, dynamic>;
+          final row = await db.select(db.nativeMediaRows).getSingle();
+          expect(request.method, 'POST');
+          expect(input['filename'], row.originalName);
+          expect(input['size_bytes'], row.sizeBytes);
+          expect(input['sha256'], row.inputSha256);
+          expect(input['upload_key'], row.uploadKey);
+          return http.Response(
+              jsonEncode({
+                ...input,
+                'id': 'session',
+                'state': 'uploading',
+                'chunk_size': _uploadBytes.length,
+                'received': [],
+              }),
+              200);
+        }
+        if (path.endsWith('/chunks/0')) {
+          expect(request.method, 'PUT');
+          expect(request.bodyBytes, _uploadBytes);
+          uploadedBytes = List<int>.of(request.bodyBytes);
+          return http.Response('{}', 200);
+        }
+        expect(path, endsWith('/session/complete'));
+        expect(request.method, 'POST');
+        expect(uploadedBytes, _uploadBytes);
+      }
       return reply(request);
     });
-    store = DriftSyncChangeStore(db,
-        scope: AccountStorageScope.account(
-            backendUrl: 'http://test.local/api/v1', userId: 'account-a'));
+    store = DriftSyncChangeStore(db, scope: _scope, media: media);
     repository = SyncingPhotoRepository(
       local: _PhotoCache(db, hooks),
       database: db,
       changeStore: store,
+      media: media,
       remote: ApiPhotoRepository(ApiClient(
-        baseUrl: 'http://test.local/api/v1',
+        baseUrl: _backend,
         httpClient: transport,
         tokenProvider: () async => 'account-a',
       )),
@@ -892,12 +956,14 @@ class _Harness {
     reply = defaultReply;
   }
 
+  final Directory directory;
   final hooks = _CacheHooks();
   final interceptor = _CommitInterceptor();
   final tokens = <String?>[];
   final sent = <http.Request>[];
   late final AppDatabase db;
   late final DriftSyncChangeStore store;
+  late final NativeMediaStore media;
   late final MockClient transport;
   late final SyncingPhotoRepository repository;
   late Future<http.Response> Function(http.Request) reply;
@@ -905,9 +971,10 @@ class _Harness {
   bool active = true;
   int requests = 0;
   int sessionChecks = 0;
+  List<int>? uploadedBytes;
 
   Future<http.Response> defaultReply(http.Request request) async {
-    final operation = request.url.path.endsWith('/media/upload')
+    final operation = request.url.path.contains('/media/upload-sessions')
         ? 'upload'
         : switch (request.method) {
             'GET' => 'list',
@@ -930,6 +997,8 @@ class _Harness {
             'mime_type': 'image/jpeg',
             'size_bytes': 3,
             'storage_key': 'account-a/$_petId/photo.jpg',
+            'input_sha256': sha256.convert(_uploadBytes).toString(),
+            'stored_sha256': sha256.convert(_uploadBytes).toString(),
           }),
           200);
     }
@@ -968,6 +1037,35 @@ class _Harness {
     return rows();
   }
 
+  Future<void> cachePet() async {
+    await db.into(db.petRows).insert(PetRowsCompanion.insert(
+        id: _petId,
+        name: 'Cached pet',
+        createdAt: DateTime.utc(2026, 11, 5),
+        updatedAt: DateTime.utc(2026, 11, 5)));
+  }
+
+  Future<NativeMediaRow> expectStagedMedia({bool receipt = false}) async {
+    final row = await db.select(db.nativeMediaRows).getSingle();
+    expect(row.namespace, _scope.namespace);
+    expect(row.petId, _petId);
+    expect(row.originalName, 'photo.jpg');
+    expect(row.mimeType, 'image/jpeg');
+    expect(row.sizeBytes, _uploadBytes.length);
+    expect(row.inputSha256, sha256.convert(_uploadBytes).toString());
+    expect(row.uploadKey, matches(RegExp(r'^[a-f0-9]{64}$')));
+    expect(row.receiptJson, receipt ? isNotNull : isNull);
+    expect(row.remoteUrl,
+        receipt ? '/uploads/account-a/$_petId/photo.jpg' : isNull);
+    // Inspect the old account's retained data even after its UI session expires.
+    final reader = NativeMediaStore(db, scope: _scope, directory: directory);
+    final source = 'local-media://${row.namespace}/${row.id}.${row.extension}';
+    expect(await reader.readLocalBytes(source), _uploadBytes);
+    final fileUrl = await reader.readLocalUrl(source);
+    expect(await File.fromUri(Uri.parse(fileUrl!)).readAsBytes(), _uploadBytes);
+    return row;
+  }
+
   Future<List<Map<String, dynamic>>> rows() async =>
       (await db.select(db.photoRows).get()).map((row) => row.toJson()).toList();
 
@@ -1002,12 +1100,16 @@ class _Harness {
   }
 
   Future<void> expectAfterRemoteFailure(
-      String operation, List<Map<String, dynamic>> before) async {
+      String operation, List<Map<String, dynamic>> before,
+      {bool mediaReceipt = false}) async {
     if (operation == 'create') {
       await expectDurableCreation();
     } else {
       expect(await rows(), before);
       expect(await store.listPending(), isEmpty);
+      if (operation == 'upload') {
+        await expectStagedMedia(receipt: mediaReceipt);
+      }
     }
   }
 
@@ -1020,14 +1122,18 @@ class _Harness {
         expect(cached, isEmpty);
       case 'upload':
         final upload = result! as Map<String, dynamic>;
+        final row = await expectStagedMedia(receipt: remote);
         expect(
             upload['url'],
             remote
                 ? '/uploads/account-a/$_petId/photo.jpg'
-                : 'local://$_petId/photo.jpg');
+                : 'local-media://${row.namespace}/${row.id}.${row.extension}');
         expect(upload['size_bytes'], 3);
+        expect(upload['mime_type'], row.mimeType);
+        expect(upload['storage_key'],
+            remote ? 'account-a/$_petId/photo.jpg' : isNull);
         expect(cached.single.name, 'Local');
-        expect(hooks.calls, remote ? isEmpty : ['upload']);
+        expect(hooks.calls, ['stage']);
       case 'list':
         final listed = result! as List<PetPhoto>;
         expect(listed.single.name, remote ? 'Remote' : 'Local');
@@ -1050,7 +1156,7 @@ class _Harness {
     final other = otherDatabase ?? AppDatabase.memory();
     if (otherDatabase == null) addTearDown(other.close);
     return ProviderContainer(overrides: [
-      apiBaseUrlProvider.overrideWithValue('http://test.local/api/v1'),
+      apiBaseUrlProvider.overrideWithValue(_backend),
       databaseProvider.overrideWith((ref) {
         final owner = ref.watch(sessionProvider.select((s) => s.accountUserId));
         return owner == 'account-b' ? other : db;
@@ -1058,10 +1164,20 @@ class _Harness {
       accountApiClientProvider.overrideWith((ref) {
         final token = ref.watch(sessionProvider.select((s) => s.token));
         return ApiClient(
-          baseUrl: 'http://test.local/api/v1',
+          baseUrl: _backend,
           httpClient: transport,
           tokenProvider: () async => token,
         );
+      }),
+      nativeMediaStoreProvider.overrideWith((ref) {
+        final session = ref.watch(sessionProvider);
+        var current = true;
+        ref.onDispose(() => current = false);
+        return _MediaCache(ref.watch(databaseProvider), hooks,
+            scope: ref.watch(accountStorageScopeProvider),
+            directory: directory,
+            isCurrentSession: () =>
+                current && identical(ref.read(sessionProvider), session));
       }),
     ]);
   }
@@ -1069,6 +1185,7 @@ class _Harness {
   Future<void> close() async {
     transport.close();
     await db.close();
+    await directory.delete(recursive: true);
   }
 }
 
@@ -1118,12 +1235,20 @@ class _PhotoCache extends DriftPhotoRepository {
   @override
   Future<void> deletePhoto(String petId, String id) =>
       hooks.run('delete', () => super.deletePhoto(petId, id), write: true);
+}
+
+class _MediaCache extends NativeMediaStore {
+  _MediaCache(super.database, this.hooks,
+      {required super.scope, required super.directory, super.isCurrentSession});
+
+  final _CacheHooks hooks;
 
   @override
-  Future<Map<String, dynamic>> uploadMedia(String petId,
+  Future<Map<String, dynamic>> stage(String petId,
           {required String filename, required List<int> bytes}) =>
-      hooks.run('upload',
-          () => super.uploadMedia(petId, filename: filename, bytes: bytes));
+      hooks.run(
+          'stage', () => super.stage(petId, filename: filename, bytes: bytes),
+          write: true);
 }
 
 class _CommitInterceptor extends QueryInterceptor {

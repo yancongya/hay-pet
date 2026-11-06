@@ -2,17 +2,21 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haypet_mobile/api/client.dart';
 import 'package:haypet_mobile/database/app_database.dart';
+import 'package:haypet_mobile/models/pet.dart';
 import 'package:haypet_mobile/models/photo.dart';
 import 'package:haypet_mobile/models/saved_record_creation.dart';
 import 'package:haypet_mobile/repositories/api_photo_repository.dart';
 import 'package:haypet_mobile/repositories/drift_photo_repository.dart';
+import 'package:haypet_mobile/repositories/drift_pet_repository.dart';
 import 'package:haypet_mobile/repositories/syncing_photo_repository.dart';
 import 'package:haypet_mobile/services/account_storage_scope.dart';
 import 'package:haypet_mobile/services/drift_sync_change_store.dart';
+import 'package:haypet_mobile/services/native_media_store.dart';
 import 'package:haypet_mobile/services/sync_engine.dart';
 import 'package:haypet_mobile/services/sync_pull_applier_io.dart';
 import 'package:haypet_mobile/utils/api_timestamp.dart';
@@ -82,7 +86,9 @@ void main() {
     final target = AppDatabase.open(scope: scope, directory: targetDir);
     addTearDown(() => source.close());
     addTearDown(target.close);
-    var store = DriftSyncChangeStore(source, scope: scope);
+    await DriftPetRepository(source).upsertPet(Pet.fromJson(pet));
+    var media = NativeMediaStore(source, scope: scope, directory: sourceDir);
+    var store = DriftSyncChangeStore(source, scope: scope, media: media);
     final nativeTransport = _PhotoTransport(client);
     final nativeApi = ApiClient(
         baseUrl: baseUrl,
@@ -92,8 +98,9 @@ void main() {
     late SyncEngine engine;
     void bind() {
       repository = SyncingPhotoRepository(
-          local: DriftPhotoRepository(source),
+          local: DriftPhotoRepository(source, media: media),
           database: source,
+          media: media,
           remote: ApiPhotoRepository(nativeApi),
           hasRemoteSession: () async => true,
           changeStore: store);
@@ -104,7 +111,8 @@ void main() {
       await source.close();
       SharedPreferences.setMockInitialValues({});
       source = AppDatabase.open(scope: scope, directory: sourceDir);
-      store = DriftSyncChangeStore(source, scope: scope);
+      media = NativeMediaStore(source, scope: scope, directory: sourceDir);
+      store = DriftSyncChangeStore(source, scope: scope, media: media);
       bind();
     }
 
@@ -125,8 +133,30 @@ void main() {
       (name: 'lesson.wav', type: 'audio', bytes: _silentWave()),
     ]) {
       nativeTransport.offline = false;
+      final previousIds = (await source.select(source.nativeMediaRows).get())
+          .map((row) => row.id)
+          .toSet();
+      var checkedStaging = false;
+      nativeTransport.beforeMediaSend = () async {
+        final row = (await source.select(source.nativeMediaRows).get())
+            .singleWhere((row) => !previousIds.contains(row.id));
+        expect(row.petId, petId);
+        expect(row.originalName, sample.name);
+        expect(row.mediaType, sample.type);
+        expect(row.receiptJson, isNull);
+        await _expectIndexedInput(media, row, sample.bytes);
+        checkedStaging = true;
+      };
       final upload = await repository.uploadMedia(petId,
           filename: sample.name, bytes: sample.bytes);
+      nativeTransport.beforeMediaSend = null;
+      expect(checkedStaging, isTrue);
+      final mediaRow = (await source.select(source.nativeMediaRows).get())
+          .singleWhere((row) => !previousIds.contains(row.id));
+      expect(mediaRow.remoteUrl, upload['url']);
+      expect(jsonDecode(mediaRow.receiptJson!), upload);
+      await _expectIndexedInput(media, mediaRow, sample.bytes);
+      expect(await media.readLocalBytes(upload['url'] as String), sample.bytes);
       nativeTransport.offline = true;
       final draft = PetPhoto(
           id: '',
@@ -303,13 +333,33 @@ void main() {
         'exact_retry_no_replay': true
       });
     }
-    // Upload failure must not manufacture a metadata URL while discarding bytes.
+    // A transport failure returns only a reference backed by this account's
+    // indexed original bytes. Staging itself never creates a private outbox.
     nativeTransport.offline = true;
     final before = await store.countPending();
-    await expectLater(
-        repository.uploadMedia(petId,
-            filename: 'unsaved.wav', bytes: _silentWave()),
-        throwsA(isA<http.ClientException>()));
+    final beforeMedia = (await source.select(source.nativeMediaRows).get())
+        .map((row) => row.id)
+        .toSet();
+    final offlineBytes = _silentWave();
+    final offline = await repository.uploadMedia(petId,
+        filename: 'offline.wav', bytes: offlineBytes);
+    final retained = (await source.select(source.nativeMediaRows).get())
+        .singleWhere((row) => !beforeMedia.contains(row.id));
+    expect(offline['url'],
+        await _expectIndexedInput(media, retained, offlineBytes));
+    expect(offline['url'], startsWith('local-media://${scope.namespace}/'));
+    expect(offline['mime_type'], 'audio/wav');
+    expect(offline['size_bytes'], offlineBytes.length);
+    expect(offline['storage_key'], isNull);
+    expect(retained.receiptJson, isNull);
+    expect(retained.remoteUrl, isNull);
+    expect(await store.countPending(), before);
+    await reopen();
+    final reopened = (await source.select(source.nativeMediaRows).get())
+        .singleWhere((row) => row.id == retained.id);
+    expect(reopened.toJson(), retained.toJson());
+    expect(await _expectIndexedInput(media, reopened, offlineBytes),
+        offline['url']);
     expect(await store.countPending(), before);
     final evidence = {
       'backend_origin': baseUrl,
@@ -319,10 +369,11 @@ void main() {
       'second_drift_client_verified': true,
       'control_account_denied': true,
       'binary_upload_failure_not_faked': true,
+      'indexed_input_before_upload_verified': true,
+      'offline_binary_storage_and_reopen_verified': true,
       'not_verified': [
         'native_ui',
         'physical_devices',
-        'offline_binary_storage'
       ]
     };
     final output = Platform.environment['HAYPET_NATIVE_RECORD_EVIDENCE_DIR'];
@@ -341,9 +392,13 @@ class _PhotoTransport extends http.BaseClient {
   bool offline = false;
   bool dropNextPushResponse = false;
   int droppedResponses = 0;
+  Future<void> Function()? beforeMediaSend;
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    if (request.url.path.contains('/media/upload-sessions')) {
+      await beforeMediaSend?.call();
+    }
     if (offline) {
       throw http.ClientException('Controlled native offline transport');
     }
@@ -358,6 +413,19 @@ class _PhotoTransport extends http.BaseClient {
     }
     return response;
   }
+}
+
+Future<String> _expectIndexedInput(
+    NativeMediaStore media, NativeMediaRow row, List<int> bytes) async {
+  expect(row.namespace, media.scope.namespace);
+  expect(row.sizeBytes, bytes.length);
+  expect(row.inputSha256, sha256.convert(bytes).toString());
+  expect(row.uploadKey, matches(RegExp(r'^[a-f0-9]{64}$')));
+  final reference = 'local-media://${row.namespace}/${row.id}.${row.extension}';
+  expect(await media.readLocalBytes(reference), bytes);
+  final fileUrl = await media.readLocalUrl(reference);
+  expect(await File.fromUri(Uri.parse(fileUrl!)).readAsBytes(), bytes);
+  return reference;
 }
 
 Uint8List _silentWave() {

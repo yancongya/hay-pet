@@ -1,6 +1,7 @@
 import '../models/expense_record.dart';
 import '../services/sync_change_builder.dart';
 import '../services/sync_change_store.dart';
+import '../services/media_access_service.dart';
 import 'drift_expense_repository.dart';
 import 'api_expense_repository.dart';
 import 'expense_repository.dart';
@@ -34,6 +35,7 @@ class SyncingExpenseRepository implements ExpenseRepository {
           hasRemoteSession: hasRemoteSession,
           isCurrentSession: isCurrentSession,
           store: changeStore,
+          requiresMediaUpload: (draft) => draft.images.any(isManagedLocalMedia),
         );
 
   final RecordSyncCoordinator<ExpenseRecord, ExpenseDraft> _sync;

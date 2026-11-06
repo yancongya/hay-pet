@@ -32,6 +32,7 @@ class RecordSyncCoordinator<R, D> {
     required this.change,
     required this.hasRemoteSession,
     required this.store,
+    this.requiresMediaUpload,
     this.isCurrentSession,
   })  : _gates = _cacheGates[database] ??= _RecordGates(),
         _deletions = NativePetDeletionStore(database);
@@ -50,6 +51,7 @@ class RecordSyncCoordinator<R, D> {
   final Future<bool> Function() hasRemoteSession;
   final bool Function()? isCurrentSession;
   final SyncChangeStore store;
+  final bool Function(D)? requiresMediaUpload;
   final _RecordGates _gates;
   final NativePetDeletionStore _deletions;
 
@@ -277,22 +279,31 @@ class RecordSyncCoordinator<R, D> {
           } catch (error) {
             _checkSession();
             if (_isDefinitiveCreateFailure(error)) {
-              await _afterDurableCreate(
+              final outcome = await _afterDurableCreate(
                   petId,
                   prepared.record,
                   () => _writableCache(petId, () async {
                         final pending = (await _pending())[id];
+                        final current = await localGet(petId, id);
                         if (pending != null &&
                             _sameMutation(pending, prepared.pending) &&
-                            _fingerprint(await localGet(petId, id)) ==
-                                prepared.fingerprint) {
+                            _fingerprint(current) == prepared.fingerprint) {
                           await localDelete(petId, id);
                           await store.reconcilePush(
                               submitted: [pending],
                               acknowledgedLocalIds: {pending.localId},
                               isCurrentSession: isCurrentSession);
+                          return (removed: true, current: current);
                         }
+                        return (removed: false, current: current);
                       }));
+              if (!outcome.removed) {
+                final current = outcome.current;
+                if (current == null) throw StateError('记录已被删除，请刷新后重试');
+                // Media preparation or a concurrent edit can replace the
+                // snapshot without replacing this already-saved record ID.
+                return _reportSavedCreation(petId, current, error);
+              }
               rethrow;
             }
             if (!_isUncertainCreateFailure(error)) {
@@ -396,7 +407,9 @@ class RecordSyncCoordinator<R, D> {
             });
         // A pending create may not exist on the server yet. Keep the same ID
         // and coalesce its next edit instead of sending a premature REST PUT.
-        if (before.queued) return savePending();
+        if (before.queued || requiresMediaUpload?.call(draft) == true) {
+          return savePending();
+        }
         _checkSession();
         final order = ++_gates.sequence;
         final R remote;

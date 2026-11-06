@@ -1,6 +1,7 @@
 import '../models/weight_record.dart';
 import '../services/sync_change_builder.dart';
 import '../services/sync_change_store.dart';
+import '../services/media_access_service.dart';
 import 'drift_weight_repository.dart';
 import 'api_weight_repository.dart';
 import 'weight_repository.dart';
@@ -34,6 +35,7 @@ class SyncingWeightRepository implements WeightRepository {
           hasRemoteSession: hasRemoteSession,
           isCurrentSession: isCurrentSession,
           store: changeStore,
+          requiresMediaUpload: (draft) => draft.images.any(isManagedLocalMedia),
         );
 
   final RecordSyncCoordinator<WeightRecord, WeightDraft> _sync;

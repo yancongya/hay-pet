@@ -41,6 +41,9 @@ Future<T> runRecordCreation<T>(ApiClient client, SyncChangeStore store,
           if (result?.isRejected == true) {
             throw RecordCreationRejected(result!.reason ?? '服务器未接受该记录');
           }
+          if (result?.isDeferred == true) {
+            throw const RecordCreationUnconfirmed();
+          }
           if (result == null &&
               (await store.listPending())
                   .any((change) => change.localId == creation.localId)) {

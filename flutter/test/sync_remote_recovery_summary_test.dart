@@ -28,6 +28,30 @@ const _sessionB = SessionState(
 );
 
 void main() {
+  testWidgets('deferred media shows localized pending state without rejection',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(375, 812));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    const reason = '媒体上传未完成，文件和记录已保留在本机';
+    final harness = await _pumpScreen(tester,
+        queue:
+            _Queue(() async => [_change('audio').copyWith(lastError: reason)]));
+    harness.sync.emit(const SyncBackupState(loading: false, lastPushResults: [
+      SyncPushResultDetail(
+          entityType: 'photo',
+          entityId: 'audio',
+          status: 'deferred',
+          reason: reason)
+    ]));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('相册 · 待上传'), 180);
+    expect(find.text('待上传'), findsOneWidget);
+    expect(find.textContaining(reason), findsWidgets);
+    expect(find.text('后端返回了未识别的原因'), findsNothing);
+    expect(find.textContaining('已拒绝'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('summary separates queue count from retained pending totals',
       (tester) async {
     await _pumpScreen(

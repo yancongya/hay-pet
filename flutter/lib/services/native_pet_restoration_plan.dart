@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../models/sync_change.dart';
 import '../utils/uuid.dart';
+import 'account_storage_scope.dart';
 
 /// A read-only interpretation of NativePetTreeSnapshot.toJson().
 /// Only original non-delete outbox items and their cached closure are selected.
@@ -17,10 +18,12 @@ class NativePetRestorationSource {
     required Set<String> sourceIds,
     required Map<String, dynamic>? profile,
     required String? profileError,
+    required AccountStorageScope? mediaScope,
   })  : _nodes = nodes,
         _sourceIds = sourceIds,
         _profile = profile,
-        _profileError = profileError;
+        _profileError = profileError,
+        _mediaScope = mediaScope;
 
   final String sourcePetId;
   final int changeId;
@@ -32,6 +35,7 @@ class NativePetRestorationSource {
   final Set<String> _sourceIds;
   final Map<String, dynamic>? _profile;
   final String? _profileError;
+  final AccountStorageScope? _mediaScope;
 
   int get dependencyCount => _nodes.where((node) => !node.isRoot).length;
   bool get canCreatePet => _profile != null;
@@ -40,6 +44,7 @@ class NativePetRestorationSource {
     required String sourcePetId,
     required int changeId,
     required Map<String, dynamic> snapshot,
+    AccountStorageScope? mediaScope,
   }) {
     _id(sourcePetId, 'sourcePetId');
     _positive(changeId, 'changeId');
@@ -73,6 +78,7 @@ class NativePetRestorationSource {
       sourceIds: Set.unmodifiable(decoder.sourceIds),
       profile: profile == null ? null : _freezeMap(profile),
       profileError: profileError,
+      mediaScope: mediaScope,
     );
   }
 
@@ -160,6 +166,12 @@ class NativePetRestorationSource {
         dependencyKeys: [if (createTarget) petKey, ...node.dependencies],
       ));
     }
+    final namespace =
+        _mediaScope?.isAccount == true ? _mediaScope!.namespace : null;
+    final mediaUrls =
+        _mediaUrls(entries, sourcePetId, localNamespace: namespace);
+    final hasLocalMedia =
+        mediaUrls.any((url) => url.startsWith('local-media:'));
     return NativePetRestorationPlan._(
       sourcePetId: sourcePetId,
       changeId: changeId,
@@ -168,7 +180,9 @@ class NativePetRestorationSource {
       plannedAt: now.toUtc(),
       entries: entries,
       sourceIds: _sourceIds,
-      mediaUrls: _mediaUrls(entries, sourcePetId),
+      mediaUrls: mediaUrls,
+      localMediaNamespace: hasLocalMedia ? namespace : null,
+      localMediaOwnerId: hasLocalMedia ? _mediaScope!.userId : null,
       uploadsApplied: false,
     ).._validate();
   }
@@ -188,6 +202,7 @@ class PetRestorationEntry {
   String get key => '$type:$sourceId';
   final String type;
   final String sourceId;
+
   /// Null only for metadata updates to backend-created record attachments.
   final String? targetId;
   final Map<String, dynamic> data;
@@ -207,10 +222,20 @@ class PetRestorationEntry {
       };
 
   factory PetRestorationEntry.fromJson(Map<String, dynamic> json) {
-    _keys(json, const {
-      'key', 'type', 'source_id', 'target_id', 'data', 'is_dependency',
-      'is_record_attachment', 'dependency_keys',
-    }, 'entry', exact: true);
+    _keys(
+        json,
+        const {
+          'key',
+          'type',
+          'source_id',
+          'target_id',
+          'data',
+          'is_dependency',
+          'is_record_attachment',
+          'dependency_keys',
+        },
+        'entry',
+        exact: true);
     final type = _entityType(json['type'], 'entry.type');
     final sourceId = _id(json['source_id'], 'entry.source_id');
     final targetId = json['target_id'] == null
@@ -222,7 +247,8 @@ class PetRestorationEntry {
       targetId: targetId,
       data: _map(json['data'], 'entry.data'),
       isDependency: _boolean(json['is_dependency'], 'entry.is_dependency'),
-      dependencyKeys: _strings(json['dependency_keys'], 'entry.dependency_keys'),
+      dependencyKeys:
+          _strings(json['dependency_keys'], 'entry.dependency_keys'),
     );
     if (json['key'] != entry.key ||
         _boolean(json['is_record_attachment'], 'entry.is_record_attachment') !=
@@ -256,6 +282,8 @@ class NativePetRestorationPlan {
     required Set<String> sourceIds,
     required Set<String> mediaUrls,
     required this.uploadsApplied,
+    this.localMediaNamespace,
+    this.localMediaOwnerId,
   })  : entries = List.unmodifiable(entries),
         _sourceIds = Set.unmodifiable(sourceIds),
         mediaUrls = Set.unmodifiable(mediaUrls);
@@ -267,12 +295,22 @@ class NativePetRestorationPlan {
   final DateTime plannedAt;
   final List<PetRestorationEntry> entries;
   final Set<String> _sourceIds;
+
   /// Original URLs still requiring upload; empty after [withUploads].
   final Set<String> mediaUrls;
   final bool uploadsApplied;
+  // v2 binds device-only inputs to an account; the executor additionally proves
+  // source-pet ownership against that account's durable media index.
+  final String? localMediaNamespace;
+  final String? localMediaOwnerId;
 
   Map<String, dynamic> toJson() => {
-        'version': 1,
+        'version': localMediaNamespace == null ? 1 : 2,
+        if (localMediaNamespace != null)
+          'local_media_owner': {
+            'namespace': localMediaNamespace,
+            'user_id': localMediaOwnerId,
+          },
         'source_pet_id': sourcePetId,
         'change_id': changeId,
         'target_pet_id': targetPetId,
@@ -285,12 +323,33 @@ class NativePetRestorationPlan {
       };
 
   factory NativePetRestorationPlan.fromJson(Map<String, dynamic> json) {
-    _keys(json, const {
-      'version', 'source_pet_id', 'change_id', 'target_pet_id', 'create_target',
-      'planned_at', 'entries', 'source_ids', 'media_urls', 'uploads_applied',
-    }, 'plan', exact: true);
-    if (json['version'] is! int || json['version'] != 1) {
+    final localVersion = json['version'] == 2;
+    _keys(
+        json,
+        {
+          'version',
+          'source_pet_id',
+          'change_id',
+          'target_pet_id',
+          'create_target',
+          'planned_at',
+          'entries',
+          'source_ids',
+          'media_urls',
+          'uploads_applied',
+          if (localVersion) 'local_media_owner',
+        },
+        'plan',
+        exact: true);
+    if (json['version'] is! int || !const {1, 2}.contains(json['version'])) {
       _fail('plan.version', 'unsupported restoration plan version');
+    }
+    final owner = localVersion
+        ? _map(json['local_media_owner'], 'plan.local_media_owner')
+        : null;
+    if (owner != null) {
+      _keys(owner, const {'namespace', 'user_id'}, 'plan.local_media_owner',
+          exact: true);
     }
     final sourceIds = _uniqueStrings(json['source_ids'], 'plan.source_ids');
     final media = _uniqueStrings(json['media_urls'], 'plan.media_urls');
@@ -307,6 +366,12 @@ class NativePetRestorationPlan {
       sourceIds: sourceIds,
       mediaUrls: media,
       uploadsApplied: _boolean(json['uploads_applied'], 'plan.uploads_applied'),
+      localMediaNamespace: owner == null
+          ? null
+          : _text(owner['namespace'], 'plan.local_media_owner.namespace'),
+      localMediaOwnerId: owner == null
+          ? null
+          : _id(owner['user_id'], 'plan.local_media_owner.user_id'),
     );
     if (json['planned_at'] != plan.plannedAt.toIso8601String()) {
       _fail('plan.planned_at', 'expected the original canonical UTC timestamp');
@@ -326,7 +391,8 @@ class NativePetRestorationPlan {
       return this;
     }
     if (!_sameSet(canonicalUploads.keys.toSet(), mediaUrls)) {
-      _fail('uploads', 'expected exactly one result for every source media URL');
+      _fail(
+          'uploads', 'expected exactly one result for every source media URL');
     }
     for (final upload in canonicalUploads.entries) {
       final result = upload.value;
@@ -334,8 +400,9 @@ class NativePetRestorationPlan {
       _canonicalUpload(result, targetPetId, 'uploads.${upload.key}');
       final originalParts = _uploadParts(upload.key);
       final originalOwner = originalParts == null
-          ? null
-          : _sourceUploadOwner(originalParts, sourcePetId, 'uploads.${upload.key}');
+          ? (upload.key.startsWith('local-media:') ? localMediaOwnerId : null)
+          : _sourceUploadOwner(
+              originalParts, sourcePetId, 'uploads.${upload.key}');
       if (originalOwner != null &&
           _uploadParts(result['url'] as String)!.first != originalOwner) {
         _fail('uploads.${upload.key}', 'upload changed account ownership');
@@ -392,10 +459,18 @@ class NativePetRestorationPlan {
       sourceIds: _sourceIds,
       mediaUrls: const {},
       uploadsApplied: true,
+      localMediaNamespace: localMediaNamespace,
+      localMediaOwnerId: localMediaOwnerId,
     ).._validate();
   }
 
   void _validate() {
+    if ((localMediaNamespace == null) != (localMediaOwnerId == null) ||
+        (localMediaNamespace != null &&
+            (!RegExp(r'^[a-f0-9]{64}$').hasMatch(localMediaNamespace!) ||
+                !RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(localMediaOwnerId!)))) {
+      _fail('plan.local_media_owner', 'invalid local media account binding');
+    }
     if (!_sourceIds.contains(sourcePetId) || _sourceIds.contains(targetPetId)) {
       _fail('plan', 'source and destination identities overlap');
     }
@@ -414,13 +489,16 @@ class NativePetRestorationPlan {
       if (!_sourceIds.contains(entry.sourceId) || seen.containsKey(entry.key)) {
         _fail(entry.key, 'missing source identity or duplicate entry');
       }
-      if (entry.data['created_at'] != stamp || entry.data['updated_at'] != stamp) {
+      if (entry.data['created_at'] != stamp ||
+          entry.data['updated_at'] != stamp) {
         _fail(entry.key, 'timestamps differ from the allocated plan timestamp');
       }
       final expected = <String>[];
       if (entry.type == 'pet') {
         petCount++;
-        if (!createTarget || seen.isNotEmpty || entry.key != petKey ||
+        if (!createTarget ||
+            seen.isNotEmpty ||
+            entry.key != petKey ||
             entry.targetId != targetPetId) {
           _fail(entry.key, 'unexpected destination profile');
         }
@@ -438,12 +516,14 @@ class NativePetRestorationPlan {
           final matches = seen.values.where(
               (item) => item.type == type && item.targetId == id && id != null);
           if (matches.length != 1) {
-            _fail(entry.key, 'missing, unordered or ambiguous $type dependency');
+            _fail(
+                entry.key, 'missing, unordered or ambiguous $type dependency');
           }
           final dependency = matches.single;
           expected.add(dependency.key);
           return dependency;
         }
+
         if (entry.type == 'event') {
           if (entry.data['parent_task_id'] != null) {
             requireTarget('event', entry.data['parent_task_id']);
@@ -458,10 +538,13 @@ class NativePetRestorationPlan {
         }
         if (entry.isRecordAttachment) {
           final origin = jsonEncode([
-            entry.data['record_type'], entry.data['record_id'], entry.data['url'],
+            entry.data['record_type'],
+            entry.data['record_id'],
+            entry.data['url'],
           ]);
           if (!attachmentOrigins.add(origin)) {
-            _fail(entry.key, 'ambiguous duplicate canonical attachment metadata');
+            _fail(
+                entry.key, 'ambiguous duplicate canonical attachment metadata');
           }
           final record = requireTarget(
               entry.data['record_type'] as String, entry.data['record_id']);
@@ -480,11 +563,19 @@ class NativePetRestorationPlan {
     if (petCount != (createTarget ? 1 : 0)) {
       _fail('plan', 'destination profile step is missing');
     }
-    final media = _mediaUrls(entries, uploadsApplied ? targetPetId : sourcePetId);
+    final media = _mediaUrls(
+        entries, uploadsApplied ? targetPetId : sourcePetId,
+        localNamespace: uploadsApplied ? null : localMediaNamespace);
     if (uploadsApplied) {
-      if (mediaUrls.isNotEmpty) _fail('plan.media_urls', 'uploads already applied');
+      if (mediaUrls.isNotEmpty) {
+        _fail('plan.media_urls', 'uploads already applied');
+      }
       for (final url in media) {
         _canonicalPath(url, targetPetId, 'plan media');
+        if (localMediaOwnerId != null &&
+            _uploadParts(url)!.first != localMediaOwnerId) {
+          _fail('plan media', 'upload changed account ownership');
+        }
       }
       for (final entry in entries.where((item) => item.type == 'photo')) {
         _canonicalUpload({
@@ -496,7 +587,12 @@ class NativePetRestorationPlan {
         }, targetPetId, entry.key);
       }
     } else if (!_sameSet(media, mediaUrls)) {
-      _fail('plan.media_urls', 'media manifest differs from the planned payloads');
+      _fail('plan.media_urls',
+          'media manifest differs from the planned payloads');
+    } else if (localMediaNamespace != null &&
+        !media.any((url) => url.startsWith('local-media:'))) {
+      _fail(
+          'plan.local_media_owner', 'account binding has no local media input');
     }
   }
 }
@@ -514,8 +610,11 @@ class _Node {
 
 class _SourceDecoder {
   _SourceDecoder(this.petId, Map<String, dynamic> snapshot) {
-    _keys(snapshot, const {'pet', 'weight', 'expense', 'event', 'photo', 'outbox'},
-        'snapshot', exact: true);
+    _keys(
+        snapshot,
+        const {'pet', 'weight', 'expense', 'event', 'photo', 'outbox'},
+        'snapshot',
+        exact: true);
     for (final type in _fields.keys) {
       final rows = type == 'pet'
           ? [if (snapshot['pet'] != null) snapshot['pet']]
@@ -537,9 +636,17 @@ class _SourceDecoder {
     final localIds = <String>{};
     for (final raw in _list(snapshot['outbox'], 'snapshot.outbox')) {
       final row = _map(raw, 'snapshot.outbox');
-      _keys(row, const {
-        'sequence', 'localId', 'entityType', 'entityId', 'snapshotJson',
-      }, 'outbox row', exact: true);
+      _keys(
+          row,
+          const {
+            'sequence',
+            'localId',
+            'entityType',
+            'entityId',
+            'snapshotJson',
+          },
+          'outbox row',
+          exact: true);
       if (!sequences.add(_positive(row['sequence'], 'outbox.sequence')) ||
           !localIds.add(_id(row['localId'], 'outbox.localId'))) {
         _fail('outbox', 'duplicate sequence or local ID');
@@ -547,10 +654,20 @@ class _SourceDecoder {
       final rawChange = _map(
           jsonDecode(_text(row['snapshotJson'], 'outbox.snapshotJson')),
           'outbox.snapshotJson');
-      _keys(rawChange, const {
-        'local_id', 'entity_type', 'entity_id', 'action', 'data', 'device_id',
-        'updated_at', 'retry_count', 'last_error',
-      }, 'pending');
+      _keys(
+          rawChange,
+          const {
+            'local_id',
+            'entity_type',
+            'entity_id',
+            'action',
+            'data',
+            'device_id',
+            'updated_at',
+            'retry_count',
+            'last_error',
+          },
+          'pending');
       final type = _entityType(rawChange['entity_type'], 'pending.entity_type');
       final id = _id(rawChange['entity_id'], 'pending.entity_id');
       _id(rawChange['local_id'], 'pending.local_id');
@@ -564,7 +681,8 @@ class _SourceDecoder {
       if (rawChange['retry_count'] != null) {
         _nonNegative(rawChange['retry_count'], 'pending.retry_count');
       }
-      if (row['entityType'] != type || row['entityId'] != id ||
+      if (row['entityType'] != type ||
+          row['entityId'] != id ||
           row['localId'] != rawChange['local_id']) {
         _fail('outbox', 'index does not match the original request');
       }
@@ -585,8 +703,9 @@ class _SourceDecoder {
           _fail(key, 'payload ownership mismatch');
         }
       }
-      if (type == 'pet' ? id != petId :
-          (!cached.containsKey(key) && data?['pet_id'] != petId)) {
+      if (type == 'pet'
+          ? id != petId
+          : (!cached.containsKey(key) && data?['pet_id'] != petId)) {
         _fail(key, 'source pet ownership cannot be proven');
       }
       pending[key] = PendingSyncChange.fromJson({
@@ -604,20 +723,29 @@ class _SourceDecoder {
   final Set<String> sourceIds = {};
   final Map<String, Map<String, dynamic>> _resolved = {};
 
-  Map<String, dynamic> resolve(String type, String id, {bool requireCache = false}) {
+  Map<String, dynamic> resolve(String type, String id,
+      {bool requireCache = false}) {
     final key = '$type:$id';
     if (requireCache && !cached.containsKey(key)) {
       _fail(key, 'required dependency is not cached');
     }
     final change = pending[key];
-    if (change?.action == 'delete') _fail(key, 'required node is pending deletion');
+    if (change?.action == 'delete') {
+      _fail(key, 'required node is pending deletion');
+    }
     if (_resolved.containsKey(key)) return _resolved[key]!;
     final row = cached[key];
     if (row == null && change == null) _fail(key, 'source data is missing');
     final base = row == null ? <String, dynamic>{} : _cachedPayload(type, row);
     final patch = change?.data ?? const <String, dynamic>{};
     if (type == 'photo' && row != null) {
-      for (final field in ['source', 'type', 'url', 'record_id', 'record_type']) {
+      for (final field in [
+        'source',
+        'type',
+        'url',
+        'record_id',
+        'record_type'
+      ]) {
         if (patch.containsKey(field) && patch[field] != base[field]) {
           _fail(key, 'pending photo changes immutable $field');
         }
@@ -630,8 +758,10 @@ class _SourceDecoder {
     }
     // A newer cached full row wins over an older queued request, including
     // explicit null and []. Otherwise a sparse patch overlays the cached row.
-    final newerCache = change != null && base['updated_at'] != null &&
-        _timestamp(base['updated_at'], '$key.updated_at').isAfter(change.updatedAt);
+    final newerCache = change != null &&
+        base['updated_at'] != null &&
+        _timestamp(base['updated_at'], '$key.updated_at')
+            .isAfter(change.updatedAt);
     final data = <String, dynamic>{
       if (newerCache) ...patch,
       ...base,
@@ -647,7 +777,8 @@ class _SourceDecoder {
 
   List<_Node> closure() {
     final roots = pending.entries
-        .where((item) => item.value.action != 'delete' && item.value.entityType != 'pet')
+        .where((item) =>
+            item.value.action != 'delete' && item.value.entityType != 'pet')
         .map((item) => item.key)
         .toSet();
     final selected = <String, _Node>{};
@@ -661,6 +792,7 @@ class _SourceDecoder {
       work.add(node);
       return node;
     }
+
     for (final key in roots.toList()..sort()) {
       final change = pending[key]!;
       include(change.entityType, change.entityId);
@@ -671,22 +803,26 @@ class _SourceDecoder {
       if (node.type == 'event') {
         final parent = data['parent_task_id'];
         if (parent != null) {
-          node.dependencies.add(include('event', parent as String, dependency: true).key);
+          node.dependencies
+              .add(include('event', parent as String, dependency: true).key);
         }
         if (data['record_type'] == 'online_lesson') {
           final audioId = _id(_map(data['metadata'], node.key)['audio_id'],
               '${node.key}.metadata.audio_id');
           final audio = include('photo', audioId, dependency: true);
           if (audio.data['type'] != 'audio' || audio.isAttachment) {
-            _fail(node.key, 'lesson dependency is not an independent audio photo');
+            _fail(node.key,
+                'lesson dependency is not an independent audio photo');
           }
           node.dependencies.add(audio.key);
         }
       }
       if (node.isAttachment) {
-        final record = include(data['record_type'] as String,
-            data['record_id'] as String, dependency: true);
-        if (!(record.data['images'] as List? ?? const []).contains(data['url'])) {
+        final record = include(
+            data['record_type'] as String, data['record_id'] as String,
+            dependency: true);
+        if (!(record.data['images'] as List? ?? const [])
+            .contains(data['url'])) {
           _fail(node.key, 'attachment URL is no longer in its owning record');
         }
         node.dependencies.add(record.key);
@@ -694,8 +830,10 @@ class _SourceDecoder {
         final images = data['images'] as List? ?? const [];
         for (final item in cached.entries) {
           final row = item.value;
-          if (!item.key.startsWith('photo:') || row['source'] != 'record' ||
-              row['recordType'] != node.type || row['recordId'] != node.id ||
+          if (!item.key.startsWith('photo:') ||
+              row['source'] != 'record' ||
+              row['recordType'] != node.type ||
+              row['recordId'] != node.id ||
               pending[item.key]?.action == 'delete') {
             continue;
           }
@@ -709,7 +847,9 @@ class _SourceDecoder {
     final origins = <String>{};
     for (final node in selected.values.where((node) => node.isAttachment)) {
       if (!origins.add(jsonEncode([
-        node.data['record_type'], node.data['record_id'], node.data['url'],
+        node.data['record_type'],
+        node.data['record_id'],
+        node.data['url'],
       ]))) {
         _fail(node.key, 'ambiguous duplicate canonical attachment metadata');
       }
@@ -717,10 +857,16 @@ class _SourceDecoder {
     final result = <_Node>[];
     final remaining = Map<String, _Node>.of(selected);
     final emitted = <String>{};
-    int priority(_Node node) => node.type == 'photo' && !node.isAttachment ? 0 :
-        node.isAttachment ? 3 :
-        node.type == 'event' && (node.data['event_category'] == 'checkin_task' ||
-            selected.values.any((other) => other.dependencies.contains(node.key))) ? 1 : 2;
+    int priority(_Node node) => node.type == 'photo' && !node.isAttachment
+        ? 0
+        : node.isAttachment
+            ? 3
+            : node.type == 'event' &&
+                    (node.data['event_category'] == 'checkin_task' ||
+                        selected.values.any(
+                            (other) => other.dependencies.contains(node.key)))
+                ? 1
+                : 2;
     while (remaining.isNotEmpty) {
       final ready = remaining.values
           .where((node) => node.dependencies.every(emitted.contains))
@@ -729,7 +875,9 @@ class _SourceDecoder {
           final order = priority(a).compareTo(priority(b));
           return order == 0 ? a.key.compareTo(b.key) : order;
         });
-      if (ready.isEmpty) _fail('dependencies', 'cycle in ${remaining.keys.join(', ')}');
+      if (ready.isEmpty) {
+        _fail('dependencies', 'cycle in ${remaining.keys.join(', ')}');
+      }
       final node = ready.first;
       result.add(node);
       emitted.add(node.key);
@@ -744,28 +892,73 @@ const _common = {'id', 'created_at', 'updated_at'};
 const _record = {'pet_id', 'date', 'notes', 'images'};
 const _fields = <String, Set<String>>{
   'pet': {
-    ..._common, 'name', 'type', 'species', 'color', 'gender', 'birth_date',
-    'contract_date', 'band_number', 'birthplace', 'breeder', 'avatar_url',
-    'cover_url', 'notes', 'personality_tags', 'habit_tags', 'neutered',
-    'allergies', 'medical_history',
+    ..._common,
+    'name',
+    'type',
+    'species',
+    'color',
+    'gender',
+    'birth_date',
+    'contract_date',
+    'band_number',
+    'birthplace',
+    'breeder',
+    'avatar_url',
+    'cover_url',
+    'notes',
+    'personality_tags',
+    'habit_tags',
+    'neutered',
+    'allergies',
+    'medical_history',
   },
   'weight': {..._common, ..._record, 'weight', 'unit'},
   'expense': {..._common, ..._record, 'amount', 'category'},
   'event': {
-    ..._common, ..._record, 'record_type', 'description', 'metadata', 'tag_ids',
-    'event_category', 'recurrence_type', 'recurrence_interval', 'reminder_time',
-    'total_checkins', 'missed_count', 'streak', 'last_checkin_date',
-    'parent_task_id', 'checkin_date', 'next_due_date',
+    ..._common,
+    ..._record,
+    'record_type',
+    'description',
+    'metadata',
+    'tag_ids',
+    'event_category',
+    'recurrence_type',
+    'recurrence_interval',
+    'reminder_time',
+    'total_checkins',
+    'missed_count',
+    'streak',
+    'last_checkin_date',
+    'parent_task_id',
+    'checkin_date',
+    'next_due_date',
   },
   'photo': {
-    ..._common, 'pet_id', 'name', 'url', 'type', 'source', 'record_id',
-    'record_type', 'category', 'tags', 'mime_type', 'size_bytes',
-    'duration_seconds', 'storage_key', 'metadata', 'is_favorite', 'taken_at',
+    ..._common,
+    'pet_id',
+    'name',
+    'url',
+    'type',
+    'source',
+    'record_id',
+    'record_type',
+    'category',
+    'tags',
+    'mime_type',
+    'size_bytes',
+    'duration_seconds',
+    'storage_key',
+    'metadata',
+    'is_favorite',
+    'taken_at',
   },
 };
 const _jsonColumns = {
-  'images': 'imagesJson', 'metadata': 'metadataJson', 'tag_ids': 'tagIdsJson',
-  'tags': 'tagsJson', 'personality_tags': 'personalityTagsJson',
+  'images': 'imagesJson',
+  'metadata': 'metadataJson',
+  'tag_ids': 'tagIdsJson',
+  'tags': 'tagsJson',
+  'personality_tags': 'personalityTagsJson',
   'habit_tags': 'habitTagsJson',
 };
 
@@ -774,13 +967,18 @@ Map<String, dynamic> _cachedPayload(String type, Map<String, dynamic> row) {
   final allowed = <String>{};
   for (final column in ['createdAt', if (type != 'photo') 'updatedAt']) {
     if (!row.containsKey(column)) {
-      _fail('$type:${row['id']}.$column', 'required cached timestamp is missing');
+      _fail(
+          '$type:${row['id']}.$column', 'required cached timestamp is missing');
     }
   }
   for (final field in _fields[type]!) {
     final segments = field.split('_');
-    final column = _jsonColumns[field] ?? segments.first + segments.skip(1)
-        .map((part) => '${part[0].toUpperCase()}${part.substring(1)}').join();
+    final column = _jsonColumns[field] ??
+        segments.first +
+            segments
+                .skip(1)
+                .map((part) => '${part[0].toUpperCase()}${part.substring(1)}')
+                .join();
     allowed.add(column);
     if (!row.containsKey(column)) continue;
     final value = row[column];
@@ -791,7 +989,8 @@ Map<String, dynamic> _cachedPayload(String type, Map<String, dynamic> row) {
       result[field] = DateTime.parse(text).toUtc().toIso8601String();
     } else {
       result[field] = _jsonColumns.containsKey(field) && value != null
-          ? jsonDecode(_text(value, '$type.${row['id']}.$column')) : value;
+          ? jsonDecode(_text(value, '$type.${row['id']}.$column'))
+          : value;
     }
   }
   _keys(row, allowed, '$type:${row['id']} cached row');
@@ -814,18 +1013,46 @@ void _validatePayload(String type, Map<String, dynamic> data, String path,
       _text(data[field], '$path.$field');
     }
   }
-  for (final field in ['notes', 'color', 'species', 'birth_date', 'contract_date',
-    'band_number', 'birthplace', 'breeder', 'avatar_url', 'cover_url', 'allergies',
-    'medical_history', 'reminder_time', 'last_checkin_date', 'parent_task_id',
-    'checkin_date', 'next_due_date', 'record_id', 'mime_type', 'storage_key', 'taken_at']) {
+
+  for (final field in [
+    'notes',
+    'color',
+    'species',
+    'birth_date',
+    'contract_date',
+    'band_number',
+    'birthplace',
+    'breeder',
+    'avatar_url',
+    'cover_url',
+    'allergies',
+    'medical_history',
+    'reminder_time',
+    'last_checkin_date',
+    'parent_task_id',
+    'checkin_date',
+    'next_due_date',
+    'record_id',
+    'mime_type',
+    'storage_key',
+    'taken_at'
+  ]) {
     if (data.containsKey(field)) _nullableText(data[field], '$path.$field');
   }
-  for (final field in ['images', 'tags', 'tag_ids', 'personality_tags', 'habit_tags']) {
+  for (final field in [
+    'images',
+    'tags',
+    'tag_ids',
+    'personality_tags',
+    'habit_tags'
+  ]) {
     if (data[field] != null) _strings(data[field], '$path.$field');
   }
   if (data['metadata'] != null) _map(data['metadata'], '$path.metadata');
   if (type == 'pet') {
-    for (final field in ['name', 'type', 'gender']) { requiredText(field); }
+    for (final field in ['name', 'type', 'gender']) {
+      requiredText(field);
+    }
     for (final field in ['personality_tags', 'habit_tags']) {
       _strings(data[field], '$path.$field');
     }
@@ -836,19 +1063,26 @@ void _validatePayload(String type, Map<String, dynamic> data, String path,
     if (type == 'weight' || type == 'expense') {
       final field = type == 'weight' ? 'weight' : 'amount';
       final value = data[field];
-      if (value is! num || !value.isFinite) _fail('$path.$field', 'expected finite number');
+      if (value is! num || !value.isFinite) {
+        _fail('$path.$field', 'expected finite number');
+      }
       requiredText(type == 'weight' ? 'unit' : 'category');
     } else {
       requiredText('record_type');
       requiredText('description', empty: true);
-      for (final field in ['event_category', 'recurrence_type']) { requiredText(field); }
+      for (final field in ['event_category', 'recurrence_type']) {
+        requiredText(field);
+      }
       _positive(data['recurrence_interval'], '$path.recurrence_interval');
       for (final field in ['total_checkins', 'missed_count', 'streak']) {
         _nonNegative(data[field], '$path.$field');
       }
-      if (data['parent_task_id'] != null) _id(data['parent_task_id'], '$path.parent_task_id');
+      if (data['parent_task_id'] != null) {
+        _id(data['parent_task_id'], '$path.parent_task_id');
+      }
       if (data['record_type'] == 'online_lesson') {
-        _id(_map(data['metadata'], '$path.metadata')['audio_id'], '$path.metadata.audio_id');
+        _id(_map(data['metadata'], '$path.metadata')['audio_id'],
+            '$path.metadata.audio_id');
       }
     }
   } else if (type == 'photo') {
@@ -862,15 +1096,19 @@ void _validatePayload(String type, Map<String, dynamic> data, String path,
     for (final field in ['size_bytes', 'duration_seconds']) {
       if (data[field] != null) _nonNegative(data[field], '$path.$field');
     }
-    if (data['category'] != null) _nullableText(data['category'], '$path.category');
+    if (data['category'] != null) {
+      _nullableText(data['category'], '$path.category');
+    }
     if (data['metadata'] is Map) {
       for (final field in ['thumbnail_url', 'thumbnail_storage_key']) {
-        _nullableText((data['metadata'] as Map)[field], '$path.metadata.$field');
+        _nullableText(
+            (data['metadata'] as Map)[field], '$path.metadata.$field');
       }
     }
     if (data['source'] == 'record') {
       _id(data['record_id'], '$path.record_id');
-      if (!_recordTypes.contains(data['record_type']) || data['type'] == 'audio') {
+      if (!_recordTypes.contains(data['record_type']) ||
+          data['type'] == 'audio') {
         _fail(path, 'invalid record attachment origin');
       }
     } else if (data['record_id'] != null || data['record_type'] != null) {
@@ -879,14 +1117,30 @@ void _validatePayload(String type, Map<String, dynamic> data, String path,
   }
 }
 
-Set<String> _mediaUrls(List<PetRestorationEntry> entries, String petId) {
+Set<String> _mediaUrls(List<PetRestorationEntry> entries, String petId,
+    {String? localNamespace}) {
   final result = <String>{};
   void include(Object? value, String path, {bool profile = false}) {
     if (profile && (value == null || value == '')) return;
     final url = _text(value, path);
+    if (url.trimLeft().toLowerCase().startsWith('local-media:')) {
+      final match =
+          RegExp(r'^local-media://([a-f0-9]{64})/([a-f0-9]{32})\.([a-z0-9]+)$')
+              .firstMatch(url);
+      if (match == null ||
+          localNamespace == null ||
+          match[1] != localNamespace) {
+        _fail(path, 'local media requires an exact account-bound reference');
+      }
+      result.add(url);
+      return;
+    }
     final uri = Uri.tryParse(url);
-    if (uri == null || url.trim() != url || url.contains('\\') ||
-        (!url.startsWith('/') && !const {'http', 'https'}.contains(uri.scheme)) ||
+    if (uri == null ||
+        url.trim() != url ||
+        url.contains('\\') ||
+        (!url.startsWith('/') &&
+            !const {'http', 'https'}.contains(uri.scheme)) ||
         (url.startsWith('/') && url.startsWith('//')) ||
         (uri.hasScheme && (uri.host.isEmpty || uri.userInfo.isNotEmpty))) {
       _fail(path, 'media URL is not a persisted readable reference');
@@ -902,9 +1156,11 @@ Set<String> _mediaUrls(List<PetRestorationEntry> entries, String petId) {
       result.add(url);
     }
   }
+
   for (final entry in entries) {
     if (entry.type == 'pet') {
-      include(entry.data['avatar_url'], '${entry.key}.avatar_url', profile: true);
+      include(entry.data['avatar_url'], '${entry.key}.avatar_url',
+          profile: true);
       include(entry.data['cover_url'], '${entry.key}.cover_url', profile: true);
     } else if (entry.type == 'photo') {
       include(entry.data['url'], '${entry.key}.url');
@@ -928,10 +1184,15 @@ List<String>? _uploadParts(String url) {
   }
   final parts = uri.pathSegments.skip(1).toList();
   final component = RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,254}$');
-  if (uri.path.length > 1024 || url.contains('%') || url.contains('\\') ||
+  if (uri.path.length > 1024 ||
+      url.contains('%') ||
+      url.contains('\\') ||
       RegExp(r'(?:^|/)\.{1,2}(?:/|[?#]|$)').hasMatch(url) ||
-      parts.length < 3 || parts.any((part) => !component.hasMatch(part) ||
-          part.contains('..') || part.endsWith('.'))) {
+      parts.length < 3 ||
+      parts.any((part) =>
+          !component.hasMatch(part) ||
+          part.contains('..') ||
+          part.endsWith('.'))) {
     _fail('media', 'malformed private upload path');
   }
   return parts;
@@ -952,7 +1213,8 @@ String? _sourceUploadOwner(List<String> parts, String petId, String path) {
     final accountPreset = parts.length == 4 && parts[1] == 'accounts';
     final globalPreset = parts.length == 3 && parts[1] == 'global';
     final filename = parts.last.split('.');
-    if ((!accountPreset && !globalPreset) || filename.length != 2 ||
+    if ((!accountPreset && !globalPreset) ||
+        filename.length != 2 ||
         !RegExp(r'^[0-9a-f]{32}$').hasMatch(filename.first) ||
         !const {'png', 'jpg', 'jpeg', 'webp', 'gif', 'svg'}
             .contains(filename.last.toLowerCase())) {
@@ -970,9 +1232,14 @@ String _canonicalPath(Object? value, String petId, String path) {
   final url = _text(value, path);
   final uri = Uri.tryParse(url);
   final parts = _uploadParts(url);
-  if (!url.startsWith('/uploads/') || uri == null || uri.hasQuery ||
-      uri.hasFragment || parts == null || parts.length != 3 ||
-      const {'accounts', 'defaults'}.contains(parts.first) || parts[1] != petId) {
+  if (!url.startsWith('/uploads/') ||
+      uri == null ||
+      uri.hasQuery ||
+      uri.hasFragment ||
+      parts == null ||
+      parts.length != 3 ||
+      const {'accounts', 'defaults'}.contains(parts.first) ||
+      parts[1] != petId) {
     _fail(path, 'expected a canonical upload for the destination pet');
   }
   return url.substring('/uploads/'.length);
@@ -988,18 +1255,24 @@ void _canonicalUpload(Map<String, dynamic> data, String petId, String path) {
   if (thumbnail == null) {
     if (thumbnailKey != null) _fail(path, 'thumbnail key has no URL');
   } else {
-    if (_canonicalPath(thumbnail, petId, '$path.thumbnail_url') != thumbnailKey ||
-        _uploadParts(thumbnail as String)!.first != _uploadParts(data['url'] as String)!.first) {
+    if (_canonicalPath(thumbnail, petId, '$path.thumbnail_url') !=
+            thumbnailKey ||
+        _uploadParts(thumbnail as String)!.first !=
+            _uploadParts(data['url'] as String)!.first) {
       _fail(path, 'thumbnail identity or ownership mismatch');
     }
   }
 }
 
-Never _fail(String path, String message) => throw FormatException('$path: $message');
+Never _fail(String path, String message) =>
+    throw FormatException('$path: $message');
 String _text(Object? value, String path) {
-  if (value is! String || value.trim().isEmpty) _fail(path, 'expected nonempty string');
+  if (value is! String || value.trim().isEmpty) {
+    _fail(path, 'expected nonempty string');
+  }
   return value;
 }
+
 String _id(Object? value, String path) {
   final id = _text(value, path);
   if (id.trim() != id || id.contains(RegExp(r'[\x00-\x1f\x7f]'))) {
@@ -1007,42 +1280,52 @@ String _id(Object? value, String path) {
   }
   return id;
 }
+
 String _entityType(Object? value, String path) {
   final type = _text(value, path);
   if (!_fields.containsKey(type)) _fail(path, 'unsupported entity type');
   return type;
 }
+
 void _nullableText(Object? value, String path) {
   if (value != null && value is! String) _fail(path, 'expected string or null');
 }
+
 bool _boolean(Object? value, String path) {
   if (value is! bool) _fail(path, 'expected boolean');
   return value;
 }
+
 int _nonNegative(Object? value, String path) {
   if (value is! int || value < 0) _fail(path, 'expected nonnegative integer');
   return value;
 }
+
 int _positive(Object? value, String path) {
   final number = _nonNegative(value, path);
   if (number == 0) _fail(path, 'expected positive integer');
   return number;
 }
+
 DateTime _timestamp(Object? value, String path) {
   final text = _text(value, path);
   _date(text, path);
-  if (!RegExp(r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:?\d{2})?$')
+  if (!RegExp(
+          r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:?\d{2})?$')
       .hasMatch(text)) {
     _fail(path, 'expected an ISO timestamp with seconds');
   }
   // Offset-less API timestamps are UTC, never the retry device's local zone.
-  return DateTime.parse(RegExp(r'(Z|[+-]\d{2}:?\d{2})$').hasMatch(text)
-      ? text : '${text}Z').toUtc();
+  return DateTime.parse(
+          RegExp(r'(Z|[+-]\d{2}:?\d{2})$').hasMatch(text) ? text : '${text}Z')
+      .toUtc();
 }
+
 void _date(Object? value, String path) {
   final text = _text(value, path);
-  final match = RegExp(r'^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?')
-      .firstMatch(text);
+  final match =
+      RegExp(r'^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?')
+          .firstMatch(text);
   if (match == null || DateTime.tryParse(text) == null) {
     _fail(path, 'invalid ISO date');
   }
@@ -1050,30 +1333,37 @@ void _date(Object? value, String path) {
   final month = int.parse(match[2]!);
   final day = int.parse(match[3]!);
   final normalized = DateTime.utc(year, month, day);
-  if (normalized.year != year || normalized.month != month ||
-      normalized.day != day || int.parse(match[4] ?? '0') > 23 ||
-      int.parse(match[5] ?? '0') > 59 || int.parse(match[6] ?? '0') > 59) {
+  if (normalized.year != year ||
+      normalized.month != month ||
+      normalized.day != day ||
+      int.parse(match[4] ?? '0') > 23 ||
+      int.parse(match[5] ?? '0') > 59 ||
+      int.parse(match[6] ?? '0') > 59) {
     _fail(path, 'date contains overflowing components');
   }
 }
+
 List<dynamic> _list(Object? value, String path) {
   if (value is! List) _fail(path, 'expected array');
   return value;
 }
+
 List<String> _strings(Object? value, String path) => [
-  for (final item in _list(value, path)) _id(item, path),
-];
+      for (final item in _list(value, path)) _id(item, path),
+    ];
 Set<String> _uniqueStrings(Object? value, String path) {
   final values = _strings(value, path);
   if (values.toSet().length != values.length) _fail(path, 'duplicate values');
   return values.toSet();
 }
+
 Map<String, dynamic> _map(Object? value, String path) {
   if (value is! Map || value.keys.any((key) => key is! String)) {
     _fail(path, 'expected object with string keys');
   }
   return Map<String, dynamic>.from(value);
 }
+
 void _keys(Map<String, dynamic> value, Set<String> allowed, String path,
     {bool exact = false}) {
   if (value.keys.any((key) => !allowed.contains(key)) ||
@@ -1081,28 +1371,39 @@ void _keys(Map<String, dynamic> value, Set<String> allowed, String path,
     _fail(path, 'unexpected or missing fields');
   }
 }
-bool _sameSet(Set<String> a, Set<String> b) => a.length == b.length && a.containsAll(b);
+
+bool _sameSet(Set<String> a, Set<String> b) =>
+    a.length == b.length && a.containsAll(b);
 bool _sameList(List<String> a, List<String> b) {
   if (a.length != b.length) return false;
-  for (var i = 0; i < a.length; i++) { if (a[i] != b[i]) return false; }
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
   return true;
 }
-dynamic _json(Object? value, String path, {required bool immutable, int depth = 0}) {
+
+dynamic _json(Object? value, String path,
+    {required bool immutable, int depth = 0}) {
   if (depth > 100) _fail(path, 'cyclic or excessively nested JSON');
-  if (value == null || value is String || value is bool || value is int) return value;
+  if (value == null || value is String || value is bool || value is int) {
+    return value;
+  }
   if (value is double && value.isFinite) return value;
   if (value is List) {
-    final list = [for (final item in value)
-      _json(item, path, immutable: immutable, depth: depth + 1)];
+    final list = [
+      for (final item in value)
+        _json(item, path, immutable: immutable, depth: depth + 1)
+    ];
     return immutable ? List<dynamic>.unmodifiable(list) : list;
   }
   if (value is Map) {
-    final map = _map(value, path).map((key, item) =>
-        MapEntry(key, _json(item, '$path.$key', immutable: immutable, depth: depth + 1)));
+    final map = _map(value, path).map((key, item) => MapEntry(key,
+        _json(item, '$path.$key', immutable: immutable, depth: depth + 1)));
     return immutable ? Map<String, dynamic>.unmodifiable(map) : map;
   }
   _fail(path, 'value is not losslessly JSON serializable');
 }
+
 Map<String, dynamic> _freezeMap(Map<String, dynamic> value) =>
     _json(value, 'data', immutable: true) as Map<String, dynamic>;
 Map<String, dynamic> _copyMap(Map<String, dynamic> value) =>

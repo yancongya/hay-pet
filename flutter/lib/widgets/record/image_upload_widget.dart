@@ -7,9 +7,11 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../providers/pet_providers.dart';
 import '../../providers/photo_providers.dart';
+import '../../providers/media_access_provider.dart';
 import '../../providers/session_providers.dart';
 import '../../providers/settings_providers.dart';
 import '../../screens/photos/photos_screen.dart' show AlbumMedia;
+import '../../services/media_access_service.dart';
 import '../../theme/theme.dart';
 import '../../theme/tokens.dart';
 import '../../utils/media_resolver.dart';
@@ -164,10 +166,16 @@ class _ImageUploadWidgetState extends ConsumerState<ImageUploadWidget> {
           _checkUploadContext(session, petId);
           url = (uploaded['url'] as String?)?.trim() ?? '';
           final uri = Uri.tryParse(url);
-          final isDurable = url.startsWith('/uploads/') ||
+          var isDurable = url.startsWith('/uploads/') ||
               (uri != null &&
                   (uri.scheme == 'https' || uri.scheme == 'http') &&
                   uri.host.isNotEmpty);
+          if (!kIsWeb && isManagedLocalMedia(url)) {
+            await ref.read(mediaAccessProvider).readBytes(url);
+            if (!mounted) return;
+            _checkUploadContext(session, petId);
+            isDurable = true;
+          }
           if (!isDurable) {
             throw Exception('附件上传未返回有效地址，请重试');
           }

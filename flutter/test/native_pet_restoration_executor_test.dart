@@ -2,20 +2,24 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haypet_mobile/api/client.dart';
 import 'package:haypet_mobile/database/app_database.dart';
+import 'package:haypet_mobile/models/event_record.dart';
 import 'package:haypet_mobile/models/pet.dart';
 import 'package:haypet_mobile/models/photo.dart';
 import 'package:haypet_mobile/models/weight_record.dart';
 import 'package:haypet_mobile/repositories/drift_pet_repository.dart';
+import 'package:haypet_mobile/repositories/drift_event_repository.dart';
 import 'package:haypet_mobile/repositories/drift_photo_repository.dart';
 import 'package:haypet_mobile/repositories/drift_weight_repository.dart';
 import 'package:haypet_mobile/repositories/photo_repository.dart';
 import 'package:haypet_mobile/services/account_storage_scope.dart';
 import 'package:haypet_mobile/services/drift_sync_change_store.dart';
 import 'package:haypet_mobile/services/media_access_service.dart';
+import 'package:haypet_mobile/services/native_media_store.dart';
 import 'package:haypet_mobile/services/native_pet_restoration_job.dart';
 import 'package:haypet_mobile/services/native_remote_pet_deletion_recovery.dart';
 import 'package:haypet_mobile/services/remote_pet_deletion_recovery.dart';
@@ -325,6 +329,334 @@ void main() {
     expect(h.serverPhotos, hasLength(1));
   });
 
+  test('local files reopen and restore manual, attachment and lesson media',
+      () async {
+    await h.seed(local: true, lesson: true);
+    final item = (await h.recovery.list()).single;
+    final original = (await h.marker()).snapshotJson;
+    final index = (await h.db.select(h.db.nativeMediaRows).get())
+        .map((row) => row.toJson())
+        .toList();
+    await h.reopen();
+    h.onReadPhotos = () async {
+      expect((await h.marker()).snapshotJson, original);
+    };
+    final result = await h.recovery.restore(item,
+        const RemotePetRecoveryDestination.newPet(name: 'Restored local pet'));
+    expect(result.targetPetId, isNot('source'));
+    expect(h.uploads, 2);
+    expect(h.remoteReads, 0);
+    expect(h.localReads, 2);
+    expect(h.uploadedBytes, {
+      'original.png': [1, 2, 3],
+      'original.wav': [4, 5, 6, 7]
+    });
+    final weight = h.serverWeights.values.single;
+    final attachment =
+        h.serverPhotos.values.singleWhere((p) => p['source'] == 'record');
+    final audio =
+        h.serverPhotos.values.singleWhere((p) => p['type'] == 'audio');
+    final manual = h.serverPhotos.values
+        .singleWhere((p) => p['source'] == 'manual' && p['type'] == 'image');
+    expect(attachment['record_id'], weight['id']);
+    expect(attachment['id'], startsWith('canonical-'));
+    expect(weight['images'], [attachment['url']]);
+    expect(manual['url'], attachment['url']);
+    expect(h.serverEvents.values.single['metadata'], {'audio_id': audio['id']});
+    expect(audio['id'], isNot('old-audio'));
+    expect(audio['duration_seconds'], 37);
+    for (final photo in h.serverPhotos.values) {
+      expect(photo['pet_id'], result.targetPetId);
+      expect(photo['url'],
+          startsWith('/uploads/account-a/${result.targetPetId}/'));
+    }
+    expect(jsonEncode(h.pushes), isNot(contains('local-media:')));
+    expect(await h.nativeMedia.readLocalBytes(h.localImage!), [1, 2, 3]);
+    expect(
+        (await h.db.select(h.db.nativeMediaRows).get())
+            .map((row) => row.toJson()),
+        index);
+    await h.reopen();
+    expect(await h.recovery.list(), isEmpty);
+    expect(await h.recovery.isSuppressed('source'), isTrue);
+  });
+
+  test('lost local upload reply reopens with the exact key and original bytes',
+      () async {
+    await h.seed(local: true);
+    final item = (await h.recovery.list()).single;
+    final original = (await h.marker()).snapshotJson;
+    final originalTask =
+        (await h.db.select(h.db.nativeMediaRows).getSingle()).uploadKey;
+    h.fail = 'upload-after-commit';
+    await expectLater(h.recovery.restore(item, _target), throwsA(anything));
+    expect((await h.marker()).snapshotJson, original);
+    expect(h.job.uploads, isEmpty);
+    expect(h.job.requests, isEmpty);
+    final plan = h.job.plan.toJson();
+    final request = h.uploadStarts.single;
+    final writes = h.chunkWrites;
+    expect(request['upload_key'], isNot(originalTask));
+    expect(h.serverWeights, isEmpty);
+    await h.reopen();
+    expect(h.job.plan.toJson(), plan);
+    h.fail = null;
+    await h.recovery.restore(item, _target);
+    expect(h.uploadStarts.last, request);
+    expect(h.chunkWrites, writes);
+    expect(h.uploads, 1);
+    expect(h.remoteReads, 0);
+    expect(h.serverWeights, hasLength(1));
+    expect(h.serverPhotos, hasLength(1));
+  });
+
+  test('local partial chunks reopen without resending acknowledged bytes',
+      () async {
+    await h.seed(local: true);
+    final item = (await h.recovery.list()).single;
+    h.fail = 'upload-chunk';
+    await expectLater(h.recovery.restore(item, _target), throwsA(anything));
+    final original = (await h.marker()).snapshotJson;
+    final request = h.uploadStarts.single;
+    expect(h.chunkWrites, 1);
+    expect(h.uploads, 0);
+    await h.reopen();
+    h.fail = null;
+    await h.recovery.restore(item, _target);
+    expect(h.uploadStarts.last, request);
+    expect(h.chunkWrites, 2);
+    expect(h.uploads, 1);
+    expect(h.uploadedBytes['original.png'], [1, 2, 3]);
+    expect(original, contains(h.localImage!));
+  });
+
+  test('a resolver bound to another account cannot supply local source bytes',
+      () async {
+    await h.seed(local: true);
+    final item = (await h.recovery.list()).single;
+    final original = (await h.marker()).snapshotJson;
+    final foreign = NativeMediaStore(h.db,
+        scope: AccountStorageScope.account(
+            backendUrl: _scope.backendUrl, userId: 'other-account'),
+        directory: h.directory);
+    h.media.dispose();
+    h.media = MediaAccessService(
+        client: h.api,
+        isCurrentSession: () => h.active,
+        localBytesReader: foreign.readLocalBytes,
+        downloadClient:
+            MockClient((_) async => throw StateError('No HTTP fallback')));
+    await expectLater(h.recovery.restore(item, _target),
+        throwsA(isA<MediaAccessException>()));
+    expect(h.uploadStarts, isEmpty);
+    expect(h.pushes, isEmpty);
+    expect((await h.marker()).snapshotJson, original);
+  });
+
+  test(
+      'local checkpoint revalidates receipt and replays an exact guarded request',
+      () async {
+    await h.seed(local: true);
+    final item = (await h.recovery.list()).single;
+    final original = (await h.marker()).snapshotJson;
+    h.afterPush = () {
+      if (h.pushes.last['entity_type'] == 'photo') h.fail = 'after-commit';
+    };
+    await expectLater(h.recovery.restore(item, _target), throwsA(anything));
+    expect((await h.marker()).snapshotJson, original);
+    final prepared = h.job.requests['photo:old-photo']!.toPushJson();
+    final request = h.uploadStarts.single;
+    final writes = h.chunkWrites;
+    await h.reopen();
+    h.afterPush = null;
+    h.fail = null;
+    await h.recovery.restore(item, _target);
+    expect(h.pushes.last, prepared);
+    expect(h.uploadStarts.last, request);
+    expect(h.uploads, 1);
+    expect(h.chunkWrites, writes);
+  });
+
+  for (final corruption in [
+    'owner',
+    'pet',
+    'namespace',
+    'extension',
+    'missing'
+  ]) {
+    test('local $corruption mismatch is refused before target writes or reads',
+        () async {
+      await h.seed(local: true);
+      final item = (await h.recovery.list()).single;
+      final original = (await h.marker()).snapshotJson;
+      if (corruption == 'missing') {
+        await h.db.delete(h.db.nativeMediaRows).go();
+      } else if (corruption == 'namespace') {
+        await h.db
+            .update(h.db.nativeMediaStates)
+            .write(NativeMediaStatesCompanion(namespace: Value('0' * 64)));
+      } else {
+        await h.db.update(h.db.nativeMediaRows).write(NativeMediaRowsCompanion(
+              namespace: corruption == 'owner'
+                  ? Value('0' * 64)
+                  : const Value.absent(),
+              petId: corruption == 'pet'
+                  ? const Value('target')
+                  : const Value.absent(),
+              extension: corruption == 'extension'
+                  ? const Value('jpg')
+                  : const Value.absent(),
+            ));
+      }
+      await expectLater(
+          h.recovery.restore(
+              item,
+              const RemotePetRecoveryDestination.newPet(
+                  name: 'Must not create')),
+          throwsFormatException);
+      expect(h.pushes, isEmpty);
+      expect(h.uploadStarts, isEmpty);
+      expect(h.localReads, 0);
+      expect(h.remoteReads, 0);
+      expect((await h.marker()).snapshotJson, original);
+      expect((await h.marker()).restorationJson, isNull);
+    });
+  }
+
+  for (final corruption in ['missing', 'bytes', 'symlink']) {
+    test('local $corruption file never falls back to remote reads', () async {
+      await h.seed(local: true);
+      final item = (await h.recovery.list()).single;
+      final original = (await h.marker()).snapshotJson;
+      final file = File.fromUri(
+          Uri.parse((await h.nativeMedia.readLocalUrl(h.localImage!))!));
+      if (corruption == 'bytes') {
+        await file.writeAsBytes([3, 2, 1], flush: true);
+      } else {
+        await file.delete();
+        if (corruption == 'symlink') {
+          final external = File('${h.directory.path}/external.png');
+          await external.writeAsBytes([1, 2, 3], flush: true);
+          await Link(file.path).create(external.path);
+        }
+      }
+      await h.reopen();
+      await expectLater(h.recovery.restore(item, _target),
+          throwsA(isA<MediaAccessException>()));
+      expect(h.uploadStarts, isEmpty);
+      expect(h.pushes, isEmpty);
+      expect(h.remoteReads, 0);
+      expect((await h.marker()).snapshotJson, original);
+    });
+  }
+
+  for (final corruption in ['owner', 'pet']) {
+    test('local upload refuses canonical receipt with wrong $corruption',
+        () async {
+      await h.seed(local: true);
+      final item = (await h.recovery.list()).single;
+      final original = (await h.marker()).snapshotJson;
+      if (corruption == 'owner') h.receiptOwner = 'foreign';
+      if (corruption == 'pet') h.receiptPet = 'source';
+      await expectLater(
+          h.recovery.restore(item, _target), throwsFormatException);
+      expect(h.pushes, isEmpty);
+      expect((await h.marker()).snapshotJson, original);
+      expect(h.job.uploads, isEmpty);
+    });
+  }
+
+  test('reopened local receipt changes cannot replace a completed upload',
+      () async {
+    await h.seed(local: true);
+    final item = (await h.recovery.list()).single;
+    h.fail = 'before-submit';
+    await expectLater(h.recovery.restore(item, _target), throwsA(anything));
+    final original = (await h.marker()).snapshotJson;
+    final receipts = h.job.uploads;
+    final result = h.uploadSessions.values.single['result'] as Map;
+    result['url'] = '/uploads/account-a/target/changed.png';
+    result['storage_key'] = 'account-a/target/changed.png';
+    await h.reopen();
+    h.fail = null;
+    await expectLater(h.recovery.restore(item, _target), throwsFormatException);
+    expect(h.pushes, isEmpty);
+    expect((await h.marker()).snapshotJson, original);
+    expect(h.job.uploads, receipts);
+  });
+
+  test('local plan owner tampering is refused against the original snapshot',
+      () async {
+    await h.seed(local: true);
+    final item = (await h.recovery.list()).single;
+    h.fail = 'before-submit';
+    await expectLater(h.recovery.restore(item, _target), throwsA(anything));
+    final marker = await h.marker();
+    final job = _map(jsonDecode(marker.restorationJson!));
+    (job['plan']['local_media_owner'] as Map)['user_id'] = 'foreign';
+    await h.db.update(h.db.remotePetDeletionRows).write(
+        RemotePetDeletionRowsCompanion(
+            restorationJson: Value(jsonEncode(job))));
+    await h.reopen();
+    final starts = h.uploadStarts.length;
+    h.fail = null;
+    await expectLater(h.recovery.restore(item, _target), throwsFormatException);
+    expect(h.uploadStarts, hasLength(starts));
+    expect(h.pushes, isEmpty);
+    expect((await h.marker()).snapshotJson, marker.snapshotJson);
+  });
+
+  for (final change in ['session', 'pet']) {
+    test('a $change change while reading local bytes stops before upload',
+        () async {
+      await h.seed(local: true);
+      final item = (await h.recovery.list()).single;
+      final original = (await h.marker()).snapshotJson;
+      h.afterLocalRead = () async {
+        if (change == 'session') {
+          h.active = false;
+        } else {
+          await h.db
+              .update(h.db.nativeMediaRows)
+              .write(const NativeMediaRowsCompanion(petId: Value('target')));
+        }
+      };
+      await expectLater(h.recovery.restore(item, _target), throwsA(anything));
+      h.active = true;
+      h.afterLocalRead = null;
+      expect(h.uploadStarts, isEmpty);
+      expect(h.pushes, isEmpty);
+      expect((await h.marker()).snapshotJson, original);
+    });
+  }
+
+  test('local media retry keeps concurrent target edits and their outbox',
+      () async {
+    await h.seed(local: true);
+    final item = (await h.recovery.list()).single;
+    h.fail = 'after-commit';
+    await expectLater(h.recovery.restore(item, _target), throwsA(anything));
+    final original = (await h.marker()).snapshotJson;
+    final restored =
+        (await DriftWeightRepository(h.db).listWeights('target')).single;
+    final edited = restored.copyWith(
+        notes: 'New local edit',
+        updatedAt: restored.updatedAt.add(const Duration(seconds: 1)));
+    await DriftWeightRepository(h.db).upsertWeight(edited);
+    await h.store.enqueue(weightSyncChange(record: edited, action: 'update'));
+    final pending =
+        (await h.store.listPending()).map((p) => p.toJson()).toList();
+    await h.reopen();
+    h.fail = null;
+    await expectLater(h.recovery.restore(item, _target), throwsStateError);
+    expect(
+        (await DriftWeightRepository(h.db).listWeights('target')).single.notes,
+        'New local edit');
+    expect((await h.store.listPending()).map((p) => p.toJson()), pending);
+    expect((await h.marker()).snapshotJson, original);
+    expect(h.uploads, 1);
+  });
+
   test('waiting for push gate is cancellable without releasing earlier work',
       () async {
     await h.seed();
@@ -537,25 +869,51 @@ class _Harness {
         baseUrl: _scope.backendUrl,
         httpClient: client,
         tokenProvider: () async => 'test-session');
+    bindMedia();
+  }
+
+  void bindMedia() {
+    final files = nativeMedia;
     media = MediaAccessService(
         client: api,
         isCurrentSession: () => active,
-        downloadClient: MockClient(
-            (_) async => http.Response.bytes([1, 2, 3], binaryStatus)));
+        localUrlReader: files.readLocalUrl,
+        localBytesReader: (source) async {
+          if (isManagedLocalMedia(source)) localReads++;
+          final bytes = await files.readLocalBytes(source);
+          await afterLocalRead?.call();
+          return bytes;
+        },
+        downloadClient: MockClient((_) async {
+          remoteReads++;
+          return http.Response.bytes([1, 2, 3], binaryStatus);
+        }));
   }
+
   static Future<_Harness> create() async =>
       _Harness(await Directory.systemTemp.createTemp('haypet-restoration-'));
   final Directory directory;
   late AppDatabase db;
   late final ApiClient api;
   late final MockClient client;
-  late final MediaAccessService media;
+  late MediaAccessService media;
+  NativeMediaStore get nativeMedia => NativeMediaStore(db,
+      scope: _scope, directory: directory, isCurrentSession: () => active);
   bool active = true;
   bool omitPhotoVersion = false;
   DateTime photoVersion = _time;
   String? fail;
   int binaryStatus = 200;
   int uploads = 0;
+  int localReads = 0, remoteReads = 0, chunkWrites = 0;
+  String? localImage, localAudio;
+  String receiptOwner = 'account-a';
+  String? receiptPet;
+  Future<void> Function()? afterLocalRead;
+  final uploadStarts = <Map<String, dynamic>>[];
+  final uploadSessions = <String, Map<String, dynamic>>{};
+  final uploadChunks = <String, Map<int, List<int>>>{};
+  final uploadedBytes = <String, List<int>>{};
   Future<void> Function()? beforePush;
   Future<void> Function()? afterAsyncPush;
   void Function()? afterPush, onReadWeight;
@@ -565,6 +923,7 @@ class _Harness {
   };
   final serverWeights = <String, Map<String, dynamic>>{};
   final serverPhotos = <String, Map<String, dynamic>>{};
+  final serverEvents = <String, Map<String, dynamic>>{};
   final pushes = <Map<String, dynamic>>[];
   final receipts = <String>{};
   NativePetRestorationJob? _latestJob;
@@ -590,11 +949,19 @@ class _Harness {
     return row;
   }
 
-  Future<void> seed({bool profile = false, bool media = false}) async {
+  Future<void> seed(
+      {bool profile = false,
+      bool media = false,
+      bool local = false,
+      bool lesson = false}) async {
     await store.listPending();
     final pet = Pet.fromJson(_petJson('source'));
     await DriftPetRepository(db).upsertPet(pet);
     await DriftPetRepository(db).upsertPet(Pet.fromJson(_petJson('target')));
+    if (local) {
+      localImage = (await nativeMedia.stage('source',
+          filename: 'original.png', bytes: [1, 2, 3]))['url'] as String;
+    }
     final weight = WeightRecord(
         id: 'old-weight',
         petId: 'source',
@@ -602,13 +969,17 @@ class _Harness {
         unit: 'g',
         date: '2026-11-05',
         notes: '原始记录',
-        images: media ? ['/uploads/account-a/source/picture.png'] : [],
+        images: local
+            ? [localImage!]
+            : media
+                ? ['/uploads/account-a/source/picture.png']
+                : [],
         createdAt: _time,
         updatedAt: _time);
     await DriftWeightRepository(db).upsertWeight(weight);
     await store.enqueue(weightSyncChange(record: weight, action: 'update'));
     if (profile) await store.enqueue(petSyncChange(pet: pet, action: 'update'));
-    if (media) {
+    if (media || local) {
       await db.into(db.photoRows).insert(PhotoRowsCompanion.insert(
           id: 'old-photo',
           petId: 'source',
@@ -621,9 +992,53 @@ class _Harness {
           isFavorite: const Value(true),
           sizeBytes: const Value(3),
           mimeType: const Value('image/png'),
-          storageKey: const Value('account-a/source/picture.png'),
+          storageKey: Value(local ? null : 'account-a/source/picture.png'),
           metadataJson: const Value('{"caption":"保留文字"}'),
           createdAt: _time));
+    }
+    if (lesson) {
+      localAudio = (await nativeMedia.stage('source',
+          filename: 'original.wav', bytes: [4, 5, 6, 7]))['url'] as String;
+      final audio = PetPhoto.fromJson({
+        'id': 'old-audio',
+        'pet_id': 'source',
+        'name': 'Original audio',
+        'url': localAudio,
+        'type': 'audio',
+        'source': 'manual',
+        'mime_type': 'audio/wav',
+        'size_bytes': 4,
+        'duration_seconds': 37,
+        'tags': ['lesson'],
+        'metadata': {'caption': 'audio metadata'},
+        'created_at': _time.toIso8601String(),
+      });
+      await DriftPhotoRepository(db).upsertPhoto(audio);
+      final event = EventRecord.fromJson({
+        'id': 'old-lesson',
+        'pet_id': 'source',
+        'record_type': 'online_lesson',
+        'description': 'Original lesson',
+        'date': '2026-11-05',
+        'metadata': {'audio_id': audio.id},
+        'created_at': _time.toIso8601String(),
+        'updated_at': _time.toIso8601String(),
+      });
+      await DriftEventRepository(db).upsertEvent(event);
+      await store.enqueue(eventSyncChange(record: event, action: 'update'));
+      final photo = PetPhoto.fromJson({
+        ...audio.toApiJson(),
+        'id': 'old-manual',
+        'pet_id': 'source',
+        'created_at': _time.toIso8601String(),
+        'url': localImage,
+        'type': 'image',
+        'mime_type': 'image/png',
+        'size_bytes': 3,
+        'duration_seconds': null,
+      });
+      await DriftPhotoRepository(db).upsertPhoto(photo);
+      await store.enqueue(photoSyncChange(photo: photo, action: 'create'));
     }
     expect(await recovery.prepare(), 1);
   }
@@ -673,6 +1088,7 @@ class _Harness {
         final id = change['entity_id'] as String;
         if (!receipts.contains(receipt)) {
           if (change['entity_type'] == 'photo' &&
+              change['action'] == 'update' &&
               (data['expected_updated_at'] != serverPhotos[id]?['updated_at'] ||
                   (data['require_unmodified_record_attachment'] == true &&
                       serverPhotos[id]?['updated_at'] !=
@@ -721,6 +1137,8 @@ class _Harness {
               }
                 ..remove('expected_updated_at')
                 ..remove('require_unmodified_record_attachment');
+            case 'event':
+              serverEvents[id] = data;
             default:
               throw StateError('unsupported fixture type');
           }
@@ -741,6 +1159,73 @@ class _Harness {
       final petId = parts[3];
       if (!serverPets.containsKey(petId)) return http.Response('{}', 404);
       if (parts.length == 4) return _ok(serverPets[petId]);
+      if (parts[4] == 'media' && parts[5] == 'upload-sessions') {
+        if (parts.length == 6) {
+          final body = _map(jsonDecode(request.body));
+          uploadStarts.add(body);
+          final key = body['upload_key'] as String;
+          final session = uploadSessions.putIfAbsent(
+              key,
+              () => {
+                    ...body,
+                    'id': 'session-${uploadSessions.length}',
+                    'state': 'uploading',
+                    'chunk_size': 2,
+                    'received': <int>[],
+                  });
+          for (final field in [
+            'filename',
+            'sha256',
+            'size_bytes',
+            'content_type'
+          ]) {
+            if (session[field] != body[field]) return http.Response('{}', 409);
+          }
+          return _ok(session);
+        }
+        final id = parts[6];
+        final session = uploadSessions.values.singleWhere((s) => s['id'] == id);
+        final chunks = uploadChunks.putIfAbsent(id, () => {});
+        if (parts[7] == 'chunks') {
+          final index = int.parse(parts[8]);
+          chunks[index] = request.bodyBytes.toList();
+          session['received'] = chunks.keys.toList()..sort();
+          chunkWrites++;
+          if (fail == 'upload-chunk') {
+            throw const SocketException('chunk response lost');
+          }
+          return _ok({});
+        }
+        if (parts[7] == 'complete') {
+          if (session['state'] != 'completed') {
+            final bytes = [
+              for (final index in (chunks.keys.toList()..sort()))
+                ...chunks[index]!
+            ];
+            expect(bytes.length, session['size_bytes']);
+            expect(sha256.convert(bytes).toString(), session['sha256']);
+            uploadedBytes[session['filename'] as String] = bytes;
+            uploads++;
+            final audio = (session['filename'] as String).endsWith('.wav');
+            final key =
+                '$receiptOwner/${receiptPet ?? petId}/local-copy-$uploads.${audio ? 'wav' : 'png'}';
+            session['result'] = {
+              'url': '/uploads/$key',
+              'storage_key': key,
+              'mime_type': audio ? 'audio/wav' : 'image/png',
+              'type': audio ? 'audio' : 'image',
+              'size_bytes': bytes.length,
+              'input_sha256': session['sha256'],
+              'stored_sha256': session['sha256'],
+            };
+            session['state'] = 'completed';
+          }
+          if (fail == 'upload-after-commit') {
+            throw const SocketException('upload response lost');
+          }
+          return _ok(session['result']);
+        }
+      }
       if (parts[4] == 'weights') {
         if (fail == 'readback') throw const SocketException('read failed');
         onReadWeight?.call();
@@ -753,13 +1238,16 @@ class _Harness {
             .where((row) => row['pet_id'] == petId)
             .toList());
       }
+      if (parts[4] == 'events') return _ok(serverEvents[parts.last]);
     }
     throw StateError('Unexpected test route ${request.method} $path');
   }
 
   Future<void> reopen() async {
+    media.dispose();
     await db.close();
     db = AppDatabase.open(scope: _scope, directory: directory);
+    bindMedia();
     await marker();
   }
 

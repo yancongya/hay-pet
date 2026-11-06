@@ -21,6 +21,7 @@ import 'package:haypet_mobile/repositories/api_photo_repository.dart';
 import 'package:haypet_mobile/repositories/in_memory_pet_repository.dart';
 import 'package:haypet_mobile/utils/media_resolver.dart';
 import 'package:haypet_mobile/widgets/record/image_upload_widget.dart';
+import 'package:haypet_mobile/services/media_access_service.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -272,6 +273,39 @@ void main() {
   });
 
   if (!kIsWeb) {
+    for (final readable in [true, false]) {
+      testWidgets('native indexed upload requires readable bytes: $readable',
+          (tester) async {
+        const local = 'local-media://owned/indexed.png';
+        final bytes = base64Decode(_pixel);
+        final file = _pickedFile('photo.png', bytes);
+        _stubPicker(tester, [file.path]);
+        final client = _UploadClient()
+          ..respond =
+              (_) async => http.Response(jsonEncode({'url': local}), 200);
+        var reads = 0;
+        final media = testMediaAccess(localBytesReader: (source) async {
+          if (source != local) return null;
+          reads++;
+          if (!readable) {
+            throw MediaAccessException(MediaAccessFailure.notFound);
+          }
+          return bytes;
+        });
+        final harness =
+            await _pumpUploadHarness(tester, client, mediaOverride: media);
+        await _runPicker(tester, '拍照');
+        expect(reads, greaterThanOrEqualTo(1));
+        expect(harness.selection.value,
+            readable ? [_existingImage, local] : [_existingImage]);
+        if (!readable) {
+          expect(harness.changes, isEmpty);
+          expect(find.text('媒体不存在或已被删除'), findsOneWidget);
+        }
+        expect(tester.takeException(), isNull);
+      });
+    }
+
     for (final source in ['从相册选择照片', '拍照', '选择视频', '录制视频']) {
       testWidgets('$source uploads bytes before emitting a durable record URL',
           (tester) async {
@@ -604,6 +638,7 @@ Future<_UploadHarness> _pumpUploadHarness(
   _UploadClient client, {
   bool real = true,
   bool withPet = true,
+  MediaAccessService? mediaOverride,
 }) async {
   SharedPreferences.setMockInitialValues({
     if (real) 'access_token': 'test-upload-session',
@@ -613,7 +648,7 @@ Future<_UploadHarness> _pumpUploadHarness(
     await pets.createPet(const PetDraft(name: 'First'));
     await pets.createPet(const PetDraft(name: 'Second'));
   }
-  final media = testMediaAccess();
+  final media = mediaOverride ?? testMediaAccess();
   addTearDown(media.dispose);
   final container = ProviderContainer(overrides: [
     databaseProvider.overrideWithValue(_database),

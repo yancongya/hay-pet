@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -10,6 +11,8 @@ import '../models/photo.dart';
 import '../models/saved_record_creation.dart';
 import '../models/sync_change.dart';
 import '../services/drift_sync_change_store.dart';
+import '../services/media_access_service.dart';
+import '../services/native_media_store.dart';
 import '../services/native_pet_deletion_store.dart';
 import '../services/record_creation_sync.dart';
 import '../services/sync_change_builder.dart';
@@ -25,12 +28,14 @@ class SyncingPhotoRepository implements PhotoRepository {
     required ApiPhotoRepository remote,
     required Future<bool> Function() hasRemoteSession,
     AppDatabase? database,
+    NativeMediaStore? media,
     bool Function()? isCurrentSession,
     SyncChangeStore changeStore = const SyncChangeStore(),
   })  : _local = local,
         _remote = remote,
         _hasRemoteSession = hasRemoteSession,
         _database = database,
+        _media = media,
         _isCurrentSession = isCurrentSession,
         _changeStore = changeStore;
 
@@ -38,6 +43,7 @@ class SyncingPhotoRepository implements PhotoRepository {
   final ApiPhotoRepository _remote;
   final Future<bool> Function() _hasRemoteSession;
   final AppDatabase? _database;
+  final NativeMediaStore? _media;
   final bool Function()? _isCurrentSession;
   final SyncChangeStore _changeStore;
 
@@ -61,20 +67,77 @@ class SyncingPhotoRepository implements PhotoRepository {
     required String filename,
     required List<int> bytes,
   }) async {
+    final media = _requireMediaStore();
+    final content = Uint8List.fromList(bytes);
     final useRemote = await _checked(_hasRemoteSession);
     await _cache(() => _assertWritable(petId));
-    if (useRemote) {
-      // The local metadata adapter does not persist bytes. Do not turn a
-      // failed authenticated upload into a fictional local:// success.
-      final uploaded = await _checked(
-        () => _remote.uploadMedia(petId, filename: filename, bytes: bytes),
-      );
-      return _writableCache(petId, () async => uploaded);
+    // File IO and HTTP must stay outside the business/cache transaction.
+    final staged = await _checked(
+        () => media.stage(petId, filename: filename, bytes: content));
+    final source = staged['url'] as String;
+    final parentPending = await _writableCache(
+        petId,
+        () async => (await _checked(_changeStore.listPending)).any((change) =>
+            change.entityType == 'pet' &&
+            change.entityId == petId &&
+            change.action != 'delete'));
+    if (useRemote && !parentPending) {
+      try {
+        final uploaded = await _checked(() => media.upload(source, _remote));
+        if (uploaded['type'] != staged['type']) {
+          throw const FormatException('上传回执的媒体类型与原始文件不一致');
+        }
+        return _writableCache(petId, () async => uploaded);
+      } catch (error) {
+        _checkSession();
+        if (!_isRetryableMediaFailure(error)) rethrow;
+      }
     }
-    return _writableCache(
-      petId,
-      () => _local.uploadMedia(petId, filename: filename, bytes: bytes),
-    );
+    await _checked(() => media.readLocalBytes(source));
+    return _writableCache(petId, () async => staged);
+  }
+
+  NativeMediaStore _requireMediaStore() {
+    _checkSession();
+    _requireAtomicStore();
+    final media = _media;
+    final store = _changeStore as DriftSyncChangeStore;
+    if (media == null ||
+        !identical(media.database, _database) ||
+        media.scope.namespace != store.scope.namespace) {
+      throw StateError('媒体文件、照片与同步队列必须使用同一账号数据库');
+    }
+    return media;
+  }
+
+  Future<void> _validateMediaReference(String petId, PetPhoto photo) async {
+    if (isManagedLocalMedia(photo.url)) {
+      final media = _requireMediaStore();
+      // The store checks the exact reference, namespace, file length and hash.
+      await _checked(() => media.readLocalBytes(photo.url));
+      final id = Uri.parse(photo.url).pathSegments.single.split('.').first;
+      await _writableCache(petId, () async {
+        final row = await (media.database.select(media.database.nativeMediaRows)
+              ..where((row) => row.id.equals(id)))
+            .getSingleOrNull();
+        if (row == null ||
+            row.namespace != media.scope.namespace ||
+            row.petId != petId ||
+            photo.type != row.mediaType ||
+            (photo.mimeType != null && photo.mimeType != row.mimeType) ||
+            (photo.sizeBytes != null && photo.sizeBytes != row.sizeBytes) ||
+            photo.storageKey != null) {
+          throw const FormatException('本地媒体索引与照片归属或元数据不一致');
+        }
+      });
+      return;
+    }
+    final uri = Uri.tryParse(photo.url);
+    if (photo.url.trim().isEmpty ||
+        uri == null ||
+        (uri.hasScheme && !const {'http', 'https'}.contains(uri.scheme))) {
+      throw StateError('媒体文件尚未上传，请联网重新上传');
+    }
   }
 
   Future<List<PetPhoto>> _visibleLocal(String petId) async {
@@ -186,12 +249,7 @@ class SyncingPhotoRepository implements PhotoRepository {
             return _local.updatePhoto(petId, canonical);
           }, onCommitted: (saved) => _markMutation(saved.id));
         }
-        final uri = Uri.tryParse(photo.url);
-        if (photo.url.trim().isEmpty ||
-            uri == null ||
-            (uri.hasScheme && !const {'http', 'https'}.contains(uri.scheme))) {
-          throw StateError('媒体文件尚未上传，请联网重新上传');
-        }
+        await _validateMediaReference(petId, photo);
         final draft = photo.id.isEmpty ? photo.copyWith(id: uuidV4()) : photo;
         return _remote.runCreation(_changeStore, (pushCreate) async {
           final prepared = await _prepareCreation(petId, draft);
@@ -211,8 +269,9 @@ class SyncingPhotoRepository implements PhotoRepository {
                     const {400, 401, 403, 404, 409, 422}
                         .contains(error.statusCode);
             if (definitive) {
+              ({bool removed, PetPhoto? current}) outcome;
               try {
-                await _writableCache(petId, () async {
+                outcome = await _writableCache(petId, () async {
                   final current = await _findLocal(petId, draft.id);
                   final pending = (await _pending())[draft.id];
                   if (pending != null &&
@@ -224,12 +283,25 @@ class SyncingPhotoRepository implements PhotoRepository {
                         submitted: [pending],
                         acknowledgedLocalIds: {pending.localId},
                         isCurrentSession: _isCurrentSession);
+                    return (removed: true, current: current);
                   }
-                }, onCommitted: (_) => _markMutation(draft.id));
+                  return (removed: false, current: current);
+                }, onCommitted: (result) {
+                  if (result.removed) _markMutation(draft.id);
+                });
               } catch (cleanupError) {
                 _checkSession();
                 return _reportSavedCreation(
                     petId, prepared.photo, cleanupError);
+              }
+              if (!outcome.removed) {
+                final current = outcome.current;
+                if (current == null) {
+                  throw StateError('照片已被删除，请刷新后重试');
+                }
+                // Preparation can replace URLs without changing localId. A
+                // rejection of that mapped request cannot undo this snapshot.
+                return _reportSavedCreation(petId, current, error);
               }
               rethrow;
             }
@@ -468,3 +540,8 @@ bool _isTransportFailure(Object error) =>
     error is http.ClientException ||
     error is SocketException ||
     error is TimeoutException;
+
+bool _isRetryableMediaFailure(Object error) =>
+    _isTransportFailure(error) ||
+    (error is ApiException &&
+        const {500, 502, 503, 504}.contains(error.statusCode));

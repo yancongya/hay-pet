@@ -9,12 +9,14 @@ import 'package:haypet_mobile/models/pet.dart';
 import 'package:haypet_mobile/models/sync_change.dart';
 import 'package:haypet_mobile/providers/account_storage_providers.dart';
 import 'package:haypet_mobile/providers/database_providers.dart';
+import 'package:haypet_mobile/providers/native_media_providers.dart';
 import 'package:haypet_mobile/providers/session_providers.dart';
 import 'package:haypet_mobile/repositories/drift_pet_repository.dart';
 import 'package:haypet_mobile/services/account_identity_store.dart';
 import 'package:haypet_mobile/services/account_storage_scope.dart';
 import 'package:haypet_mobile/services/sync_change_store.dart';
 import 'package:haypet_mobile/services/drift_sync_change_store.dart';
+import 'package:haypet_mobile/services/media_access_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const backend = 'https://example.test/api/v1';
@@ -155,10 +157,29 @@ void main() {
     final pet =
         await DriftPetRepository(aDb).createPet(const PetDraft(name: 'A'));
     await aStore.enqueue(_change('a'));
+    final aMedia = container.read(nativeMediaStoreProvider);
+    const bytes = [1, 2, 3];
+    final staged =
+        await aMedia.stage(pet.id, filename: 'local.png', bytes: bytes);
+    final source = staged['url'] as String;
+    final beforeRenewal = (await aStore.listPending()).single.toJson();
 
     await session.setToken('a-renewed', verifiedUserId: 'a');
     expect(container.read(databaseProvider), same(aDb));
-    expect(container.read(syncChangeStoreProvider), same(aStore));
+    final renewedStore = container.read(syncChangeStoreProvider);
+    expect(renewedStore, isNot(same(aStore)));
+    expect(
+        renewedStore,
+        isA<DriftSyncChangeStore>()
+            .having((store) => store.database, 'database', same(aDb)));
+    expect((await renewedStore.listPending()).single.toJson(), beforeRenewal);
+    await expectLater(
+        aMedia.readLocalBytes(source),
+        throwsA(isA<MediaAccessException>().having((error) => error.kind,
+            'failure', MediaAccessFailure.staleSession)));
+    expect(
+        await container.read(nativeMediaStoreProvider).readLocalBytes(source),
+        bytes);
     expect((await DriftPetRepository(aDb).getPet(pet.id))?.name, 'A');
 
     await session.setToken('b-token', verifiedUserId: 'b');
@@ -167,6 +188,9 @@ void main() {
     expect(await DriftPetRepository(bDb).listPets(), isEmpty);
     expect(
         await container.read(syncChangeStoreProvider).listPending(), isEmpty);
+    await expectLater(
+        container.read(nativeMediaStoreProvider).readLocalBytes(source),
+        throwsA(isA<MediaAccessException>()));
     await DriftPetRepository(bDb).createPet(const PetDraft(name: 'B'));
     await container.read(syncChangeStoreProvider).enqueue(_change('b'));
 
@@ -182,6 +206,9 @@ void main() {
     final reopenedA = container.read(databaseProvider);
     expect((await DriftPetRepository(reopenedA).listPets()).single.id, pet.id);
     expect(
+        await container.read(nativeMediaStoreProvider).readLocalBytes(source),
+        bytes);
+    expect(
         (await container.read(syncChangeStoreProvider).listPending())
             .single
             .entityId,
@@ -194,6 +221,8 @@ void main() {
     await restart.read(sessionProvider.notifier).load();
     expect(restart.read(accountStorageScopeProvider).userId, 'a');
     final restored = restart.read(databaseProvider);
+    expect(await restart.read(nativeMediaStoreProvider).readLocalBytes(source),
+        bytes);
     expect((await DriftPetRepository(restored).listPets()).single.id, pet.id);
     expect(
         (await restart.read(syncChangeStoreProvider).listPending())

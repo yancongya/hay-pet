@@ -125,11 +125,14 @@ class SyncPushResultDetail {
   bool get isRejected => status == 'rejected';
   bool get isSkipped => status == 'skipped';
 
+  bool get isDeferred => status == 'deferred';
+
   String get displayStatus {
     return switch (status) {
       'accepted' => '已接受',
       'rejected' => '已拒绝',
       'skipped' => '已跳过',
+      'deferred' => '待上传',
       _ => status,
     };
   }

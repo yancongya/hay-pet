@@ -200,10 +200,13 @@ in `docs/PLAN.md` and the dated verification report.
 
 The [native media foundation](features/photos.md#native-media-foundation)
 defines account-owned files, stable upload-task receipts and shared reads.
-It uses the existing account database, not a second queue. Automatic upload
-prerequisites, atomic business/outbox URL replacement, pending UI and protected
-cleanup remain a separate integration gate; production upload failure must not
-be converted into local success until that gate is met.
+It uses the existing account database, not a second queue. The
+[media outbox integration](features/photos.md#native-media-outbox-integration)
+now stages native producer files, confirms pet/audio dependencies, maps exact
+business/outbox media fields atomically and exposes deferred upload state.
+Only indexed readable input may survive a retryable upload failure as a local
+reference. Protected cleanup/accounting and native-device acceptance remain
+separate gates; pet avatar/cover uploads remain server-first.
 
 ### Native Timestamp Precision (Schema v10)
 
@@ -348,23 +351,22 @@ be converted into local success until that gate is met.
   may return a parent tombstone beyond the caller's current pull page so that
   a native client can preserve a pending child before consuming cascade pages.
   A proof's `change_id` must never be assigned to the normal pull cursor.
-- Client integration is a separate batch: discover relevant parent IDs from
-  owned local rows/outbox, persist the proof and preserved work atomically,
-  then consume normal pages. Recovery to a surviving pet, discard confirmation,
-  media protection and dependency remapping remain unimplemented until their
-  own acceptance evidence is recorded. This endpoint alone does not unblock
+- Client preservation discovers relevant parent IDs from
+  owned local rows/outbox, persists the proof and preserved work atomically,
+  then consumes normal pages. Preservation and recovery/discard have separate
+  acceptance records below; this endpoint alone does not unblock
   the Flutter UI or authorize deletion of local pending work.
 - Recovery implementation must create new record/photo IDs and reupload owned
-  media through `SyncingPhotoRepository.uploadMedia`; do not rewrite the old
+  media through the existing media upload/session adapters; local-media plans
+  supply their persisted restoration key. Do not rewrite the old
   key or transfer an existing entity to a new `pet_id`. Use returned file
   metadata, then find canonical record attachments by target pet, record type,
   new record ID and new URL. Remap `parent_task_id`, attachment `record_id` and
   known lesson `metadata.audio_id` references, not arbitrary metadata strings.
-- Source-media access is not yet private: `server/src/main.py` still mounts
-  `/uploads` as static files. A recovery byte-read API must verify current
+- Source-media reads use the private access contract below, not an anonymous
+  static `/uploads` mount. Recovery byte reads verify current
   ownership or explicit deletion evidence, constrain source keys/real paths,
-  reject foreign origins, and close static bypasses as part of the media
-  security work. Existing display URL resolution is not authorization.
+  and reject foreign origins. Display URL resolution alone is not authorization.
   Missing originals retain the recovery item with an actionable error;
   permission/transport failures are not missing-file evidence. Never silently
   drop attachments, unlink sources or treat `local://` metadata as saved bytes.
@@ -485,6 +487,13 @@ not establish full offline binary support or complete page/theme verification.
   are dependencies, not arbitrary string replacements. Missing originals or
   dependencies retain the snapshot with an actionable failure. Recovery must
   not turn a stored local URL into proof of persisted bytes.
+- Local-media jobs use version 2 with explicit account/backend namespace and
+  owner ID. The source pet is proven by the media index, input size/hash is
+  rechecked through the shared reader, and upload keys derive from the persisted
+  recovery plan. Lost responses resume without allocating new uploads; receipt
+  changes or target edits preserve the source. Canonical-only v1 jobs stay valid.
+  See [local media integration](features/photos.md#native-media-outbox-integration)
+  for current evidence and device/cache/cleanup limits.
 - Schema v14 adds nullable `restoration_json` to the existing preservation row.
   The immutable source snapshot remains separate. Job reload rebuilds the plan
   from that source and checks destination/IDs, payload, upload ownership and
@@ -578,8 +587,8 @@ not establish full offline binary support or complete page/theme verification.
 - Authenticated upload failure cannot return `local://` without saving bytes.
   Album and lesson UI display an error or the saved-but-unconfirmed warning and
   guard the captured pet/session after asynchronous picking, upload and save.
-  Full offline binary storage, native picker/permission and physical-device
-  acceptance remain separate P1/P5 work.
+  Native indexed storage and outbox mapping are described above; cleanup,
+  native picker/permission and physical-device acceptance remain P1/P5 work.
 - Evidence: [photo synchronization acceptance](../verification/2026-11-05-photo-sync.md).
 - Binary transfer retries use the [photo upload-session contract](features/photos.md#retryable-binary-transfer).
   A durable server completion receipt is not a local offline attachment queue.

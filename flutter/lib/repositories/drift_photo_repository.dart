@@ -4,12 +4,15 @@ import 'package:drift/drift.dart';
 
 import '../database/app_database.dart';
 import '../models/photo.dart';
+import '../services/native_media_store.dart';
 import 'photo_repository.dart';
 
 class DriftPhotoRepository implements PhotoRepository {
-  DriftPhotoRepository(this._database);
+  DriftPhotoRepository(this._database, {NativeMediaStore? media})
+      : _media = media;
 
   final AppDatabase _database;
+  final NativeMediaStore? _media;
 
   @override
   Future<Map<String, dynamic>> uploadMedia(
@@ -17,37 +20,11 @@ class DriftPhotoRepository implements PhotoRepository {
     required String filename,
     required List<int> bytes,
   }) async {
-    final type = _mediaType(filename);
-    return {
-      'name': filename,
-      'url': 'local://$petId/$filename',
-      'type': type,
-      'mime_type': _mimeType(filename, type),
-      'size_bytes': bytes.length,
-      'storage_key': 'local/$petId/$filename',
-    };
-  }
-
-  String _mediaType(String filename) {
-    final extension = filename.split('.').last.toLowerCase();
-    if (const {'mp4', 'mov', 'webm', 'avi'}.contains(extension)) {
-      return 'video';
+    final media = _media;
+    if (media == null || !identical(media.database, _database)) {
+      throw StateError('媒体文件与照片必须使用同一账号数据库');
     }
-    if (const {'mp3', 'm4a', 'aac', 'wav', 'ogg', 'flac'}.contains(extension)) {
-      return 'audio';
-    }
-    return 'image';
-  }
-
-  String _mimeType(String filename, String type) {
-    final extension = filename.split('.').last.toLowerCase();
-    if (type == 'video') {
-      return extension == 'webm' ? 'video/webm' : 'video/mp4';
-    }
-    if (type == 'audio') {
-      return extension == 'wav' ? 'audio/wav' : 'audio/mpeg';
-    }
-    return extension == 'png' ? 'image/png' : 'image/jpeg';
+    return media.stage(petId, filename: filename, bytes: bytes);
   }
 
   @override

@@ -76,10 +76,21 @@ The focused adapter tests are `api_photo_repository_test.dart` and
 The same real-account file now also records `native-media-index.json`: actual
 account-scoped files/index and task keys survive reopening before/after lost
 responses; canonical uploads remain readable locally and another account is
-denied. This is a durable media-store prerequisite, not automatic business
-outbox upload or native UI. Focused entries are `native_media_store_test.dart`,
+denied. That case proves the durable media-store prerequisite, not native UI.
+Focused entries are `native_media_store_test.dart`,
 `native_media_migration_test.dart` and `media_access_local_test.dart`; app builds
 are not needed for these native file/SQLite/adapter tests.
+
+`native-media-outbox.json` covers actual offline photo/record/lesson producers,
+pending-pet and audio dependencies, file reopen, committed media/business reply
+loss, exact retry without repeating binary transfer, and same-user second-login
+field/byte readback. The photo test also checks staged input before HTTP.
+Focused entries are `native_media_sync_test.dart`, `native_media_producer_test.dart`,
+`native_media_record_update_test.dart`, `sync_media_prerequisite_test.dart` and
+`sync_media_status_test.dart`; restoration entries also cover local-media plans.
+These use the existing runner and do not require an app build. A completed push
+cycle can still contain deferred/rejected rows; settings UI must show the pending
+state. Native picker/background/physical-device and full UI acceptance stay separate.
 
 The authenticated browser journey separately records `settings-journey.json`:
 all eleven settings leaves through Web and Flutter Web controls, same-user API

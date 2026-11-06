@@ -188,6 +188,13 @@ class SyncBackupState {
   final SyncRealtimeState realtime;
   final List<BackupRunSummary> backups;
 
+  int get lastPushDeferred =>
+      lastPushResults.where((result) => result.isDeferred).length;
+  bool get hasUnfinishedPush =>
+      pendingLocalChanges > 0 ||
+      lastPushDeferred > 0 ||
+      (lastPushRejected ?? 0) > 0;
+
   SyncBackupState copyWith({
     SyncServiceMode? serviceMode,
     BackupServiceMode? backupServiceMode,
@@ -963,6 +970,8 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
     return isCurrent();
   }
 
+  /// True means the request cycle completed, not that every row was uploaded.
+  /// Callers must also inspect pending counts and per-item results.
   Future<bool> pushChanges() async {
     if (state.pushing) return false;
     final session = _ref.read(sessionProvider);

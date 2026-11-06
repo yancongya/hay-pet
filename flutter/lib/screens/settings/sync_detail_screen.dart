@@ -355,12 +355,14 @@ String _realtimeText(SyncBackupState sync) {
 
 IconData _pushResultIcon(SyncPushResultDetail result) {
   if (result.isAccepted) return Icons.check_circle_outline;
+  if (result.isDeferred) return Icons.cloud_upload_outlined;
   if (result.isSkipped) return Icons.low_priority_outlined;
   return Icons.report_gmailerrorred_outlined;
 }
 
 Color _pushResultColor(BuildContext context, SyncPushResultDetail result) {
   if (result.isAccepted) return HayPetSemantic.success(context);
+  if (result.isDeferred) return HayPetSemantic.warning(context);
   if (result.isSkipped) return HayPetSemantic.warning(context);
   return HayPetSemantic.error(context);
 }
@@ -392,7 +394,7 @@ String _reasonLabel(String value) {
     'duplicate' => '重复变更，后端已跳过',
     'missing_entity' => '目标记录不存在',
     'invalid_payload' => '数据格式不符合后端契约',
-    _ => '后端返回了未识别的原因',
+    _ => userFacingError(StateError(value), fallback: '后端返回了未识别的原因'),
   };
 }
 
