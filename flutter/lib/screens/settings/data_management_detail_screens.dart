@@ -652,9 +652,10 @@ class DataCleanupScreen extends ConsumerWidget {
                 return SettingsInfoTile(
                   icon: Icons.delete_forever_outlined,
                   title: '删除孤儿媒体文件',
-                  subtitle: result.available
-                      ? '仅删除应用目录内未被记录引用的图片/视频'
-                      : result.reason ?? '当前平台不能扫描本地媒体目录',
+                  subtitle: result.reason ??
+                      (result.available
+                          ? '仅回收已结束使用且没有记录引用的本机媒体，云端文件保持不变'
+                          : '当前平台不能扫描本地媒体目录'),
                   trailing: _StatusPill(
                     label: result.available ? '${result.count} 个' : '不可用',
                   ),
@@ -1135,47 +1136,66 @@ Future<void> _confirmDeleteOrphanMedia(
   List<OrphanMediaFile> files,
 ) {
   final store = ref.read(syncChangeStoreProvider);
+  final session = ref.read(sessionProvider);
+  final pageContext = context;
+  var deleting = false;
   return showDialog<void>(
     context: context,
-    builder: (context) {
-      return AlertDialog(
-        title: const Text('删除孤儿媒体文件'),
-        content: Text(
-          '将删除应用目录内 ${files.length} 个未被任何记录引用的图片/视频，预计释放 ${_formatBytes(files.fold<int>(0, (total, file) => total + file.sizeBytes))}。此操作不会删除记录。',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              final navigator = Navigator.of(context);
-              final messenger = ScaffoldMessenger.of(context);
-              try {
-                if (!identical(ref.read(syncChangeStoreProvider), store)) {
-                  throw StateError('登录账号已变更，请重新扫描后重试');
-                }
-                final count =
-                    await deleteOrphanMediaFiles(files, changeStore: store);
-                if (!context.mounted) return;
-                navigator.pop();
-                messenger.showSnackBar(
-                    SnackBar(content: Text('已删除 $count 个孤儿媒体文件')));
-              } catch (error) {
-                if (!context.mounted) return;
-                navigator.pop();
-                messenger.showSnackBar(SnackBar(
-                    content: Text(error is StateError
-                        ? error.message.toString()
-                        : '媒体清理失败，请重新扫描后重试')));
-              }
-            },
-            child: const Text('删除'),
-          ),
-        ],
-      );
-    },
+    barrierDismissible: false,
+    builder: (context) => StatefulBuilder(builder: (context, setState) {
+      return PopScope(
+          canPop: !deleting,
+          child: AlertDialog(
+            title: const Text('删除孤儿媒体文件'),
+            content: Text(
+              '将回收当前账号 ${files.length} 个已结束使用且没有记录引用的本机媒体文件，预计释放 ${_formatBytes(files.fold<int>(0, (total, file) => total + file.sizeBytes))}。云端文件、业务记录和受保护的媒体保持不变。',
+            ),
+            actions: [
+              TextButton(
+                onPressed: deleting ? null : () => Navigator.of(context).pop(),
+                child: const Text('取消'),
+              ),
+              FilledButton(
+                onPressed: deleting
+                    ? null
+                    : () async {
+                        setState(() => deleting = true);
+                        final navigator = Navigator.of(context);
+                        final messenger = ScaffoldMessenger.of(context);
+                        String message;
+                        try {
+                          if (!identical(ref.read(sessionProvider), session) ||
+                              !identical(
+                                  ref.read(syncChangeStoreProvider), store)) {
+                            throw StateError('登录账号已变更，请重新扫描后重试');
+                          }
+                          final count = await deleteOrphanMediaFiles(files,
+                              changeStore: store);
+                          message = '已回收 $count 个本机媒体文件';
+                        } catch (error) {
+                          message = error is StateError
+                              ? error.message.toString()
+                              : '媒体清理失败，请重新扫描后重试';
+                        }
+                        if (!context.mounted) return;
+                        if (pageContext.mounted &&
+                            identical(ref.read(sessionProvider), session) &&
+                            identical(
+                                ref.read(syncChangeStoreProvider), store)) {
+                          ref.invalidate(orphanMediaScanProvider);
+                          ref.invalidate(localStorageStatsProvider);
+                        } else {
+                          message = '账号或页面已变更，请重新查看清理结果';
+                        }
+                        navigator.pop();
+                        messenger
+                            .showSnackBar(SnackBar(content: Text(message)));
+                      },
+                child: const Text('删除'),
+              ),
+            ],
+          ));
+    }),
   );
 }
 

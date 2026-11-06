@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 import '../api/client.dart';
+import 'media_use.dart';
 
 typedef MediaLocalReaders = ({
   Future<String?> Function(String source) readUrl,
@@ -61,6 +62,7 @@ class MediaAccessService {
     bool authenticated = true,
     Future<String?> Function(String source)? localUrlReader,
     Future<Uint8List?> Function(String source)? localBytesReader,
+    MediaUseFactory? localUseFactory,
     http.Client? downloadClient,
     DateTime Function()? now,
     this.maxDownloadBytes = 100 * 1024 * 1024,
@@ -70,6 +72,7 @@ class MediaAccessService {
         _authenticated = authenticated,
         _localUrlReader = localUrlReader,
         _localBytesReader = localBytesReader,
+        _localUseFactory = localUseFactory,
         _downloads = downloadClient ?? http.Client(),
         _now = now ?? DateTime.now,
         _origin = Uri.parse(client.baseUrl) {
@@ -87,6 +90,7 @@ class MediaAccessService {
   final bool _authenticated;
   final Future<String?> Function(String source)? _localUrlReader;
   final Future<Uint8List?> Function(String source)? _localBytesReader;
+  final MediaUseFactory? _localUseFactory;
   final http.Client _downloads;
   final DateTime Function() _now;
   final Uri _origin;
@@ -97,6 +101,18 @@ class MediaAccessService {
   bool _disposed = false;
 
   bool get isCurrentSession => !_disposed && _isCurrentSession();
+
+  Future<MediaUse> beginUse(MediaUseKind kind,
+      {Iterable<String> sources = const []}) async {
+    _checkSession();
+    final use = await _localUseFactory?.call(kind, sources: sources) ??
+        MediaUse(beforeRun: () async => _checkSession());
+    if (!isCurrentSession) {
+      await use.close();
+      _checkSession();
+    }
+    return use;
+  }
 
   void _checkSession() {
     if (!isCurrentSession) {

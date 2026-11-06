@@ -6449,6 +6449,12 @@ class $NativeMediaRowsTable extends NativeMediaRows
       type: DriftSqlType.string,
       requiredDuringInsert: false,
       defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'));
+  static const VerificationMeta _producerUseIdMeta =
+      const VerificationMeta('producerUseId');
+  @override
+  late final GeneratedColumn<String> producerUseId = GeneratedColumn<String>(
+      'producer_use_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   @override
   late final GeneratedColumnWithTypeConverter<DateTime, int> createdAt =
       GeneratedColumn<int>('created_at', aliasedName, false,
@@ -6468,6 +6474,7 @@ class $NativeMediaRowsTable extends NativeMediaRows
         uploadKey,
         receiptJson,
         remoteUrl,
+        producerUseId,
         createdAt
       ];
   @override
@@ -6553,6 +6560,12 @@ class $NativeMediaRowsTable extends NativeMediaRows
       context.handle(_remoteUrlMeta,
           remoteUrl.isAcceptableOrUnknown(data['remote_url']!, _remoteUrlMeta));
     }
+    if (data.containsKey('producer_use_id')) {
+      context.handle(
+          _producerUseIdMeta,
+          producerUseId.isAcceptableOrUnknown(
+              data['producer_use_id']!, _producerUseIdMeta));
+    }
     return context;
   }
 
@@ -6586,6 +6599,8 @@ class $NativeMediaRowsTable extends NativeMediaRows
           .read(DriftSqlType.string, data['${effectivePrefix}receipt_json']),
       remoteUrl: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}remote_url']),
+      producerUseId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}producer_use_id']),
       createdAt: $NativeMediaRowsTable.$convertercreatedAt.fromSql(
           attachedDatabase.typeMapping
               .read(DriftSqlType.int, data['${effectivePrefix}created_at'])!),
@@ -6614,6 +6629,7 @@ class NativeMediaRow extends DataClass implements Insertable<NativeMediaRow> {
   final String uploadKey;
   final String? receiptJson;
   final String? remoteUrl;
+  final String? producerUseId;
   final DateTime createdAt;
   const NativeMediaRow(
       {required this.id,
@@ -6628,6 +6644,7 @@ class NativeMediaRow extends DataClass implements Insertable<NativeMediaRow> {
       required this.uploadKey,
       this.receiptJson,
       this.remoteUrl,
+      this.producerUseId,
       required this.createdAt});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -6647,6 +6664,9 @@ class NativeMediaRow extends DataClass implements Insertable<NativeMediaRow> {
     }
     if (!nullToAbsent || remoteUrl != null) {
       map['remote_url'] = Variable<String>(remoteUrl);
+    }
+    if (!nullToAbsent || producerUseId != null) {
+      map['producer_use_id'] = Variable<String>(producerUseId);
     }
     {
       map['created_at'] = Variable<int>(
@@ -6673,6 +6693,9 @@ class NativeMediaRow extends DataClass implements Insertable<NativeMediaRow> {
       remoteUrl: remoteUrl == null && nullToAbsent
           ? const Value.absent()
           : Value(remoteUrl),
+      producerUseId: producerUseId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(producerUseId),
       createdAt: Value(createdAt),
     );
   }
@@ -6693,6 +6716,7 @@ class NativeMediaRow extends DataClass implements Insertable<NativeMediaRow> {
       uploadKey: serializer.fromJson<String>(json['uploadKey']),
       receiptJson: serializer.fromJson<String?>(json['receiptJson']),
       remoteUrl: serializer.fromJson<String?>(json['remoteUrl']),
+      producerUseId: serializer.fromJson<String?>(json['producerUseId']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
     );
   }
@@ -6712,6 +6736,7 @@ class NativeMediaRow extends DataClass implements Insertable<NativeMediaRow> {
       'uploadKey': serializer.toJson<String>(uploadKey),
       'receiptJson': serializer.toJson<String?>(receiptJson),
       'remoteUrl': serializer.toJson<String?>(remoteUrl),
+      'producerUseId': serializer.toJson<String?>(producerUseId),
       'createdAt': serializer.toJson<DateTime>(createdAt),
     };
   }
@@ -6729,6 +6754,7 @@ class NativeMediaRow extends DataClass implements Insertable<NativeMediaRow> {
           String? uploadKey,
           Value<String?> receiptJson = const Value.absent(),
           Value<String?> remoteUrl = const Value.absent(),
+          Value<String?> producerUseId = const Value.absent(),
           DateTime? createdAt}) =>
       NativeMediaRow(
         id: id ?? this.id,
@@ -6743,6 +6769,8 @@ class NativeMediaRow extends DataClass implements Insertable<NativeMediaRow> {
         uploadKey: uploadKey ?? this.uploadKey,
         receiptJson: receiptJson.present ? receiptJson.value : this.receiptJson,
         remoteUrl: remoteUrl.present ? remoteUrl.value : this.remoteUrl,
+        producerUseId:
+            producerUseId.present ? producerUseId.value : this.producerUseId,
         createdAt: createdAt ?? this.createdAt,
       );
   NativeMediaRow copyWithCompanion(NativeMediaRowsCompanion data) {
@@ -6763,6 +6791,9 @@ class NativeMediaRow extends DataClass implements Insertable<NativeMediaRow> {
       receiptJson:
           data.receiptJson.present ? data.receiptJson.value : this.receiptJson,
       remoteUrl: data.remoteUrl.present ? data.remoteUrl.value : this.remoteUrl,
+      producerUseId: data.producerUseId.present
+          ? data.producerUseId.value
+          : this.producerUseId,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
     );
   }
@@ -6782,6 +6813,7 @@ class NativeMediaRow extends DataClass implements Insertable<NativeMediaRow> {
           ..write('uploadKey: $uploadKey, ')
           ..write('receiptJson: $receiptJson, ')
           ..write('remoteUrl: $remoteUrl, ')
+          ..write('producerUseId: $producerUseId, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
         .toString();
@@ -6801,6 +6833,7 @@ class NativeMediaRow extends DataClass implements Insertable<NativeMediaRow> {
       uploadKey,
       receiptJson,
       remoteUrl,
+      producerUseId,
       createdAt);
   @override
   bool operator ==(Object other) =>
@@ -6818,6 +6851,7 @@ class NativeMediaRow extends DataClass implements Insertable<NativeMediaRow> {
           other.uploadKey == this.uploadKey &&
           other.receiptJson == this.receiptJson &&
           other.remoteUrl == this.remoteUrl &&
+          other.producerUseId == this.producerUseId &&
           other.createdAt == this.createdAt);
 }
 
@@ -6834,6 +6868,7 @@ class NativeMediaRowsCompanion extends UpdateCompanion<NativeMediaRow> {
   final Value<String> uploadKey;
   final Value<String?> receiptJson;
   final Value<String?> remoteUrl;
+  final Value<String?> producerUseId;
   final Value<DateTime> createdAt;
   final Value<int> rowid;
   const NativeMediaRowsCompanion({
@@ -6849,6 +6884,7 @@ class NativeMediaRowsCompanion extends UpdateCompanion<NativeMediaRow> {
     this.uploadKey = const Value.absent(),
     this.receiptJson = const Value.absent(),
     this.remoteUrl = const Value.absent(),
+    this.producerUseId = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -6865,6 +6901,7 @@ class NativeMediaRowsCompanion extends UpdateCompanion<NativeMediaRow> {
     required String uploadKey,
     this.receiptJson = const Value.absent(),
     this.remoteUrl = const Value.absent(),
+    this.producerUseId = const Value.absent(),
     required DateTime createdAt,
     this.rowid = const Value.absent(),
   })  : id = Value(id),
@@ -6891,6 +6928,7 @@ class NativeMediaRowsCompanion extends UpdateCompanion<NativeMediaRow> {
     Expression<String>? uploadKey,
     Expression<String>? receiptJson,
     Expression<String>? remoteUrl,
+    Expression<String>? producerUseId,
     Expression<int>? createdAt,
     Expression<int>? rowid,
   }) {
@@ -6907,6 +6945,7 @@ class NativeMediaRowsCompanion extends UpdateCompanion<NativeMediaRow> {
       if (uploadKey != null) 'upload_key': uploadKey,
       if (receiptJson != null) 'receipt_json': receiptJson,
       if (remoteUrl != null) 'remote_url': remoteUrl,
+      if (producerUseId != null) 'producer_use_id': producerUseId,
       if (createdAt != null) 'created_at': createdAt,
       if (rowid != null) 'rowid': rowid,
     });
@@ -6925,6 +6964,7 @@ class NativeMediaRowsCompanion extends UpdateCompanion<NativeMediaRow> {
       Value<String>? uploadKey,
       Value<String?>? receiptJson,
       Value<String?>? remoteUrl,
+      Value<String?>? producerUseId,
       Value<DateTime>? createdAt,
       Value<int>? rowid}) {
     return NativeMediaRowsCompanion(
@@ -6940,6 +6980,7 @@ class NativeMediaRowsCompanion extends UpdateCompanion<NativeMediaRow> {
       uploadKey: uploadKey ?? this.uploadKey,
       receiptJson: receiptJson ?? this.receiptJson,
       remoteUrl: remoteUrl ?? this.remoteUrl,
+      producerUseId: producerUseId ?? this.producerUseId,
       createdAt: createdAt ?? this.createdAt,
       rowid: rowid ?? this.rowid,
     );
@@ -6984,6 +7025,9 @@ class NativeMediaRowsCompanion extends UpdateCompanion<NativeMediaRow> {
     if (remoteUrl.present) {
       map['remote_url'] = Variable<String>(remoteUrl.value);
     }
+    if (producerUseId.present) {
+      map['producer_use_id'] = Variable<String>(producerUseId.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<int>(
           $NativeMediaRowsTable.$convertercreatedAt.toSql(createdAt.value));
@@ -7009,7 +7053,798 @@ class NativeMediaRowsCompanion extends UpdateCompanion<NativeMediaRow> {
           ..write('uploadKey: $uploadKey, ')
           ..write('receiptJson: $receiptJson, ')
           ..write('remoteUrl: $remoteUrl, ')
+          ..write('producerUseId: $producerUseId, ')
           ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $NativeMediaUseRowsTable extends NativeMediaUseRows
+    with TableInfo<$NativeMediaUseRowsTable, NativeMediaUseRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $NativeMediaUseRowsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _namespaceMeta =
+      const VerificationMeta('namespace');
+  @override
+  late final GeneratedColumn<String> namespace = GeneratedColumn<String>(
+      'namespace', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+      'kind', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _closedMeta = const VerificationMeta('closed');
+  @override
+  late final GeneratedColumn<bool> closed = GeneratedColumn<bool>(
+      'closed', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("closed" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime, int> createdAt =
+      GeneratedColumn<int>('created_at', aliasedName, false,
+              type: DriftSqlType.int, requiredDuringInsert: true)
+          .withConverter<DateTime>(
+              $NativeMediaUseRowsTable.$convertercreatedAt);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [id, namespace, kind, closed, createdAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'native_media_use_rows';
+  @override
+  VerificationContext validateIntegrity(Insertable<NativeMediaUseRow> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('namespace')) {
+      context.handle(_namespaceMeta,
+          namespace.isAcceptableOrUnknown(data['namespace']!, _namespaceMeta));
+    } else if (isInserting) {
+      context.missing(_namespaceMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+          _kindMeta, kind.isAcceptableOrUnknown(data['kind']!, _kindMeta));
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('closed')) {
+      context.handle(_closedMeta,
+          closed.isAcceptableOrUnknown(data['closed']!, _closedMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  NativeMediaUseRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return NativeMediaUseRow(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      namespace: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}namespace'])!,
+      kind: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}kind'])!,
+      closed: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}closed'])!,
+      createdAt: $NativeMediaUseRowsTable.$convertercreatedAt.fromSql(
+          attachedDatabase.typeMapping
+              .read(DriftSqlType.int, data['${effectivePrefix}created_at'])!),
+    );
+  }
+
+  @override
+  $NativeMediaUseRowsTable createAlias(String alias) {
+    return $NativeMediaUseRowsTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<DateTime, int> $convertercreatedAt =
+      const MicrosecondDateTimeConverter();
+}
+
+class NativeMediaUseRow extends DataClass
+    implements Insertable<NativeMediaUseRow> {
+  final String id;
+  final String namespace;
+  final String kind;
+  final bool closed;
+  final DateTime createdAt;
+  const NativeMediaUseRow(
+      {required this.id,
+      required this.namespace,
+      required this.kind,
+      required this.closed,
+      required this.createdAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['namespace'] = Variable<String>(namespace);
+    map['kind'] = Variable<String>(kind);
+    map['closed'] = Variable<bool>(closed);
+    {
+      map['created_at'] = Variable<int>(
+          $NativeMediaUseRowsTable.$convertercreatedAt.toSql(createdAt));
+    }
+    return map;
+  }
+
+  NativeMediaUseRowsCompanion toCompanion(bool nullToAbsent) {
+    return NativeMediaUseRowsCompanion(
+      id: Value(id),
+      namespace: Value(namespace),
+      kind: Value(kind),
+      closed: Value(closed),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory NativeMediaUseRow.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return NativeMediaUseRow(
+      id: serializer.fromJson<String>(json['id']),
+      namespace: serializer.fromJson<String>(json['namespace']),
+      kind: serializer.fromJson<String>(json['kind']),
+      closed: serializer.fromJson<bool>(json['closed']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'namespace': serializer.toJson<String>(namespace),
+      'kind': serializer.toJson<String>(kind),
+      'closed': serializer.toJson<bool>(closed),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  NativeMediaUseRow copyWith(
+          {String? id,
+          String? namespace,
+          String? kind,
+          bool? closed,
+          DateTime? createdAt}) =>
+      NativeMediaUseRow(
+        id: id ?? this.id,
+        namespace: namespace ?? this.namespace,
+        kind: kind ?? this.kind,
+        closed: closed ?? this.closed,
+        createdAt: createdAt ?? this.createdAt,
+      );
+  NativeMediaUseRow copyWithCompanion(NativeMediaUseRowsCompanion data) {
+    return NativeMediaUseRow(
+      id: data.id.present ? data.id.value : this.id,
+      namespace: data.namespace.present ? data.namespace.value : this.namespace,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      closed: data.closed.present ? data.closed.value : this.closed,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NativeMediaUseRow(')
+          ..write('id: $id, ')
+          ..write('namespace: $namespace, ')
+          ..write('kind: $kind, ')
+          ..write('closed: $closed, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, namespace, kind, closed, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is NativeMediaUseRow &&
+          other.id == this.id &&
+          other.namespace == this.namespace &&
+          other.kind == this.kind &&
+          other.closed == this.closed &&
+          other.createdAt == this.createdAt);
+}
+
+class NativeMediaUseRowsCompanion extends UpdateCompanion<NativeMediaUseRow> {
+  final Value<String> id;
+  final Value<String> namespace;
+  final Value<String> kind;
+  final Value<bool> closed;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const NativeMediaUseRowsCompanion({
+    this.id = const Value.absent(),
+    this.namespace = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.closed = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  NativeMediaUseRowsCompanion.insert({
+    required String id,
+    required String namespace,
+    required String kind,
+    this.closed = const Value.absent(),
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        namespace = Value(namespace),
+        kind = Value(kind),
+        createdAt = Value(createdAt);
+  static Insertable<NativeMediaUseRow> custom({
+    Expression<String>? id,
+    Expression<String>? namespace,
+    Expression<String>? kind,
+    Expression<bool>? closed,
+    Expression<int>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (namespace != null) 'namespace': namespace,
+      if (kind != null) 'kind': kind,
+      if (closed != null) 'closed': closed,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  NativeMediaUseRowsCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? namespace,
+      Value<String>? kind,
+      Value<bool>? closed,
+      Value<DateTime>? createdAt,
+      Value<int>? rowid}) {
+    return NativeMediaUseRowsCompanion(
+      id: id ?? this.id,
+      namespace: namespace ?? this.namespace,
+      kind: kind ?? this.kind,
+      closed: closed ?? this.closed,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (namespace.present) {
+      map['namespace'] = Variable<String>(namespace.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (closed.present) {
+      map['closed'] = Variable<bool>(closed.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(
+          $NativeMediaUseRowsTable.$convertercreatedAt.toSql(createdAt.value));
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NativeMediaUseRowsCompanion(')
+          ..write('id: $id, ')
+          ..write('namespace: $namespace, ')
+          ..write('kind: $kind, ')
+          ..write('closed: $closed, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $NativeMediaUseReferencesTable extends NativeMediaUseReferences
+    with TableInfo<$NativeMediaUseReferencesTable, NativeMediaUseReference> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $NativeMediaUseReferencesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _useIdMeta = const VerificationMeta('useId');
+  @override
+  late final GeneratedColumn<String> useId = GeneratedColumn<String>(
+      'use_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _mediaIdMeta =
+      const VerificationMeta('mediaId');
+  @override
+  late final GeneratedColumn<String> mediaId = GeneratedColumn<String>(
+      'media_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns => [useId, mediaId];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'native_media_use_references';
+  @override
+  VerificationContext validateIntegrity(
+      Insertable<NativeMediaUseReference> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('use_id')) {
+      context.handle(
+          _useIdMeta, useId.isAcceptableOrUnknown(data['use_id']!, _useIdMeta));
+    } else if (isInserting) {
+      context.missing(_useIdMeta);
+    }
+    if (data.containsKey('media_id')) {
+      context.handle(_mediaIdMeta,
+          mediaId.isAcceptableOrUnknown(data['media_id']!, _mediaIdMeta));
+    } else if (isInserting) {
+      context.missing(_mediaIdMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {useId, mediaId};
+  @override
+  NativeMediaUseReference map(Map<String, dynamic> data,
+      {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return NativeMediaUseReference(
+      useId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}use_id'])!,
+      mediaId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}media_id'])!,
+    );
+  }
+
+  @override
+  $NativeMediaUseReferencesTable createAlias(String alias) {
+    return $NativeMediaUseReferencesTable(attachedDatabase, alias);
+  }
+}
+
+class NativeMediaUseReference extends DataClass
+    implements Insertable<NativeMediaUseReference> {
+  final String useId;
+  final String mediaId;
+  const NativeMediaUseReference({required this.useId, required this.mediaId});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['use_id'] = Variable<String>(useId);
+    map['media_id'] = Variable<String>(mediaId);
+    return map;
+  }
+
+  NativeMediaUseReferencesCompanion toCompanion(bool nullToAbsent) {
+    return NativeMediaUseReferencesCompanion(
+      useId: Value(useId),
+      mediaId: Value(mediaId),
+    );
+  }
+
+  factory NativeMediaUseReference.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return NativeMediaUseReference(
+      useId: serializer.fromJson<String>(json['useId']),
+      mediaId: serializer.fromJson<String>(json['mediaId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'useId': serializer.toJson<String>(useId),
+      'mediaId': serializer.toJson<String>(mediaId),
+    };
+  }
+
+  NativeMediaUseReference copyWith({String? useId, String? mediaId}) =>
+      NativeMediaUseReference(
+        useId: useId ?? this.useId,
+        mediaId: mediaId ?? this.mediaId,
+      );
+  NativeMediaUseReference copyWithCompanion(
+      NativeMediaUseReferencesCompanion data) {
+    return NativeMediaUseReference(
+      useId: data.useId.present ? data.useId.value : this.useId,
+      mediaId: data.mediaId.present ? data.mediaId.value : this.mediaId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NativeMediaUseReference(')
+          ..write('useId: $useId, ')
+          ..write('mediaId: $mediaId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(useId, mediaId);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is NativeMediaUseReference &&
+          other.useId == this.useId &&
+          other.mediaId == this.mediaId);
+}
+
+class NativeMediaUseReferencesCompanion
+    extends UpdateCompanion<NativeMediaUseReference> {
+  final Value<String> useId;
+  final Value<String> mediaId;
+  final Value<int> rowid;
+  const NativeMediaUseReferencesCompanion({
+    this.useId = const Value.absent(),
+    this.mediaId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  NativeMediaUseReferencesCompanion.insert({
+    required String useId,
+    required String mediaId,
+    this.rowid = const Value.absent(),
+  })  : useId = Value(useId),
+        mediaId = Value(mediaId);
+  static Insertable<NativeMediaUseReference> custom({
+    Expression<String>? useId,
+    Expression<String>? mediaId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (useId != null) 'use_id': useId,
+      if (mediaId != null) 'media_id': mediaId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  NativeMediaUseReferencesCompanion copyWith(
+      {Value<String>? useId, Value<String>? mediaId, Value<int>? rowid}) {
+    return NativeMediaUseReferencesCompanion(
+      useId: useId ?? this.useId,
+      mediaId: mediaId ?? this.mediaId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (useId.present) {
+      map['use_id'] = Variable<String>(useId.value);
+    }
+    if (mediaId.present) {
+      map['media_id'] = Variable<String>(mediaId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NativeMediaUseReferencesCompanion(')
+          ..write('useId: $useId, ')
+          ..write('mediaId: $mediaId, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $NativeMediaRetirementRowsTable extends NativeMediaRetirementRows
+    with TableInfo<$NativeMediaRetirementRowsTable, NativeMediaRetirementRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $NativeMediaRetirementRowsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _mediaIdMeta =
+      const VerificationMeta('mediaId');
+  @override
+  late final GeneratedColumn<String> mediaId = GeneratedColumn<String>(
+      'media_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _namespaceMeta =
+      const VerificationMeta('namespace');
+  @override
+  late final GeneratedColumn<String> namespace = GeneratedColumn<String>(
+      'namespace', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _snapshotJsonMeta =
+      const VerificationMeta('snapshotJson');
+  @override
+  late final GeneratedColumn<String> snapshotJson = GeneratedColumn<String>(
+      'snapshot_json', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _phaseMeta = const VerificationMeta('phase');
+  @override
+  late final GeneratedColumn<String> phase = GeneratedColumn<String>(
+      'phase', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [mediaId, namespace, snapshotJson, phase];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'native_media_retirement_rows';
+  @override
+  VerificationContext validateIntegrity(
+      Insertable<NativeMediaRetirementRow> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('media_id')) {
+      context.handle(_mediaIdMeta,
+          mediaId.isAcceptableOrUnknown(data['media_id']!, _mediaIdMeta));
+    } else if (isInserting) {
+      context.missing(_mediaIdMeta);
+    }
+    if (data.containsKey('namespace')) {
+      context.handle(_namespaceMeta,
+          namespace.isAcceptableOrUnknown(data['namespace']!, _namespaceMeta));
+    } else if (isInserting) {
+      context.missing(_namespaceMeta);
+    }
+    if (data.containsKey('snapshot_json')) {
+      context.handle(
+          _snapshotJsonMeta,
+          snapshotJson.isAcceptableOrUnknown(
+              data['snapshot_json']!, _snapshotJsonMeta));
+    } else if (isInserting) {
+      context.missing(_snapshotJsonMeta);
+    }
+    if (data.containsKey('phase')) {
+      context.handle(
+          _phaseMeta, phase.isAcceptableOrUnknown(data['phase']!, _phaseMeta));
+    } else if (isInserting) {
+      context.missing(_phaseMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {mediaId};
+  @override
+  NativeMediaRetirementRow map(Map<String, dynamic> data,
+      {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return NativeMediaRetirementRow(
+      mediaId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}media_id'])!,
+      namespace: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}namespace'])!,
+      snapshotJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}snapshot_json'])!,
+      phase: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}phase'])!,
+    );
+  }
+
+  @override
+  $NativeMediaRetirementRowsTable createAlias(String alias) {
+    return $NativeMediaRetirementRowsTable(attachedDatabase, alias);
+  }
+}
+
+class NativeMediaRetirementRow extends DataClass
+    implements Insertable<NativeMediaRetirementRow> {
+  final String mediaId;
+  final String namespace;
+  final String snapshotJson;
+  final String phase;
+  const NativeMediaRetirementRow(
+      {required this.mediaId,
+      required this.namespace,
+      required this.snapshotJson,
+      required this.phase});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['media_id'] = Variable<String>(mediaId);
+    map['namespace'] = Variable<String>(namespace);
+    map['snapshot_json'] = Variable<String>(snapshotJson);
+    map['phase'] = Variable<String>(phase);
+    return map;
+  }
+
+  NativeMediaRetirementRowsCompanion toCompanion(bool nullToAbsent) {
+    return NativeMediaRetirementRowsCompanion(
+      mediaId: Value(mediaId),
+      namespace: Value(namespace),
+      snapshotJson: Value(snapshotJson),
+      phase: Value(phase),
+    );
+  }
+
+  factory NativeMediaRetirementRow.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return NativeMediaRetirementRow(
+      mediaId: serializer.fromJson<String>(json['mediaId']),
+      namespace: serializer.fromJson<String>(json['namespace']),
+      snapshotJson: serializer.fromJson<String>(json['snapshotJson']),
+      phase: serializer.fromJson<String>(json['phase']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'mediaId': serializer.toJson<String>(mediaId),
+      'namespace': serializer.toJson<String>(namespace),
+      'snapshotJson': serializer.toJson<String>(snapshotJson),
+      'phase': serializer.toJson<String>(phase),
+    };
+  }
+
+  NativeMediaRetirementRow copyWith(
+          {String? mediaId,
+          String? namespace,
+          String? snapshotJson,
+          String? phase}) =>
+      NativeMediaRetirementRow(
+        mediaId: mediaId ?? this.mediaId,
+        namespace: namespace ?? this.namespace,
+        snapshotJson: snapshotJson ?? this.snapshotJson,
+        phase: phase ?? this.phase,
+      );
+  NativeMediaRetirementRow copyWithCompanion(
+      NativeMediaRetirementRowsCompanion data) {
+    return NativeMediaRetirementRow(
+      mediaId: data.mediaId.present ? data.mediaId.value : this.mediaId,
+      namespace: data.namespace.present ? data.namespace.value : this.namespace,
+      snapshotJson: data.snapshotJson.present
+          ? data.snapshotJson.value
+          : this.snapshotJson,
+      phase: data.phase.present ? data.phase.value : this.phase,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NativeMediaRetirementRow(')
+          ..write('mediaId: $mediaId, ')
+          ..write('namespace: $namespace, ')
+          ..write('snapshotJson: $snapshotJson, ')
+          ..write('phase: $phase')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(mediaId, namespace, snapshotJson, phase);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is NativeMediaRetirementRow &&
+          other.mediaId == this.mediaId &&
+          other.namespace == this.namespace &&
+          other.snapshotJson == this.snapshotJson &&
+          other.phase == this.phase);
+}
+
+class NativeMediaRetirementRowsCompanion
+    extends UpdateCompanion<NativeMediaRetirementRow> {
+  final Value<String> mediaId;
+  final Value<String> namespace;
+  final Value<String> snapshotJson;
+  final Value<String> phase;
+  final Value<int> rowid;
+  const NativeMediaRetirementRowsCompanion({
+    this.mediaId = const Value.absent(),
+    this.namespace = const Value.absent(),
+    this.snapshotJson = const Value.absent(),
+    this.phase = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  NativeMediaRetirementRowsCompanion.insert({
+    required String mediaId,
+    required String namespace,
+    required String snapshotJson,
+    required String phase,
+    this.rowid = const Value.absent(),
+  })  : mediaId = Value(mediaId),
+        namespace = Value(namespace),
+        snapshotJson = Value(snapshotJson),
+        phase = Value(phase);
+  static Insertable<NativeMediaRetirementRow> custom({
+    Expression<String>? mediaId,
+    Expression<String>? namespace,
+    Expression<String>? snapshotJson,
+    Expression<String>? phase,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (mediaId != null) 'media_id': mediaId,
+      if (namespace != null) 'namespace': namespace,
+      if (snapshotJson != null) 'snapshot_json': snapshotJson,
+      if (phase != null) 'phase': phase,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  NativeMediaRetirementRowsCompanion copyWith(
+      {Value<String>? mediaId,
+      Value<String>? namespace,
+      Value<String>? snapshotJson,
+      Value<String>? phase,
+      Value<int>? rowid}) {
+    return NativeMediaRetirementRowsCompanion(
+      mediaId: mediaId ?? this.mediaId,
+      namespace: namespace ?? this.namespace,
+      snapshotJson: snapshotJson ?? this.snapshotJson,
+      phase: phase ?? this.phase,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (mediaId.present) {
+      map['media_id'] = Variable<String>(mediaId.value);
+    }
+    if (namespace.present) {
+      map['namespace'] = Variable<String>(namespace.value);
+    }
+    if (snapshotJson.present) {
+      map['snapshot_json'] = Variable<String>(snapshotJson.value);
+    }
+    if (phase.present) {
+      map['phase'] = Variable<String>(phase.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NativeMediaRetirementRowsCompanion(')
+          ..write('mediaId: $mediaId, ')
+          ..write('namespace: $namespace, ')
+          ..write('snapshotJson: $snapshotJson, ')
+          ..write('phase: $phase, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -7038,6 +7873,12 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $NativeMediaStatesTable(this);
   late final $NativeMediaRowsTable nativeMediaRows =
       $NativeMediaRowsTable(this);
+  late final $NativeMediaUseRowsTable nativeMediaUseRows =
+      $NativeMediaUseRowsTable(this);
+  late final $NativeMediaUseReferencesTable nativeMediaUseReferences =
+      $NativeMediaUseReferencesTable(this);
+  late final $NativeMediaRetirementRowsTable nativeMediaRetirementRows =
+      $NativeMediaRetirementRowsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -7055,7 +7896,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         petDeletionRows,
         remotePetDeletionRows,
         nativeMediaStates,
-        nativeMediaRows
+        nativeMediaRows,
+        nativeMediaUseRows,
+        nativeMediaUseReferences,
+        nativeMediaRetirementRows
       ];
 }
 
@@ -10109,6 +10953,7 @@ typedef $$NativeMediaRowsTableCreateCompanionBuilder = NativeMediaRowsCompanion
   required String uploadKey,
   Value<String?> receiptJson,
   Value<String?> remoteUrl,
+  Value<String?> producerUseId,
   required DateTime createdAt,
   Value<int> rowid,
 });
@@ -10126,6 +10971,7 @@ typedef $$NativeMediaRowsTableUpdateCompanionBuilder = NativeMediaRowsCompanion
   Value<String> uploadKey,
   Value<String?> receiptJson,
   Value<String?> remoteUrl,
+  Value<String?> producerUseId,
   Value<DateTime> createdAt,
   Value<int> rowid,
 });
@@ -10174,6 +11020,9 @@ class $$NativeMediaRowsTableFilterComposer
 
   ColumnFilters<String> get remoteUrl => $composableBuilder(
       column: $table.remoteUrl, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get producerUseId => $composableBuilder(
+      column: $table.producerUseId, builder: (column) => ColumnFilters(column));
 
   ColumnWithTypeConverterFilters<DateTime, DateTime, int> get createdAt =>
       $composableBuilder(
@@ -10227,6 +11076,10 @@ class $$NativeMediaRowsTableOrderingComposer
   ColumnOrderings<String> get remoteUrl => $composableBuilder(
       column: $table.remoteUrl, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get producerUseId => $composableBuilder(
+      column: $table.producerUseId,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<int> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnOrderings(column));
 }
@@ -10276,6 +11129,9 @@ class $$NativeMediaRowsTableAnnotationComposer
   GeneratedColumn<String> get remoteUrl =>
       $composableBuilder(column: $table.remoteUrl, builder: (column) => column);
 
+  GeneratedColumn<String> get producerUseId => $composableBuilder(
+      column: $table.producerUseId, builder: (column) => column);
+
   GeneratedColumnWithTypeConverter<DateTime, int> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
 }
@@ -10319,6 +11175,7 @@ class $$NativeMediaRowsTableTableManager extends RootTableManager<
             Value<String> uploadKey = const Value.absent(),
             Value<String?> receiptJson = const Value.absent(),
             Value<String?> remoteUrl = const Value.absent(),
+            Value<String?> producerUseId = const Value.absent(),
             Value<DateTime> createdAt = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
@@ -10335,6 +11192,7 @@ class $$NativeMediaRowsTableTableManager extends RootTableManager<
             uploadKey: uploadKey,
             receiptJson: receiptJson,
             remoteUrl: remoteUrl,
+            producerUseId: producerUseId,
             createdAt: createdAt,
             rowid: rowid,
           ),
@@ -10351,6 +11209,7 @@ class $$NativeMediaRowsTableTableManager extends RootTableManager<
             required String uploadKey,
             Value<String?> receiptJson = const Value.absent(),
             Value<String?> remoteUrl = const Value.absent(),
+            Value<String?> producerUseId = const Value.absent(),
             required DateTime createdAt,
             Value<int> rowid = const Value.absent(),
           }) =>
@@ -10367,6 +11226,7 @@ class $$NativeMediaRowsTableTableManager extends RootTableManager<
             uploadKey: uploadKey,
             receiptJson: receiptJson,
             remoteUrl: remoteUrl,
+            producerUseId: producerUseId,
             createdAt: createdAt,
             rowid: rowid,
           ),
@@ -10392,6 +11252,484 @@ typedef $$NativeMediaRowsTableProcessedTableManager = ProcessedTableManager<
     ),
     NativeMediaRow,
     PrefetchHooks Function()>;
+typedef $$NativeMediaUseRowsTableCreateCompanionBuilder
+    = NativeMediaUseRowsCompanion Function({
+  required String id,
+  required String namespace,
+  required String kind,
+  Value<bool> closed,
+  required DateTime createdAt,
+  Value<int> rowid,
+});
+typedef $$NativeMediaUseRowsTableUpdateCompanionBuilder
+    = NativeMediaUseRowsCompanion Function({
+  Value<String> id,
+  Value<String> namespace,
+  Value<String> kind,
+  Value<bool> closed,
+  Value<DateTime> createdAt,
+  Value<int> rowid,
+});
+
+class $$NativeMediaUseRowsTableFilterComposer
+    extends Composer<_$AppDatabase, $NativeMediaUseRowsTable> {
+  $$NativeMediaUseRowsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get namespace => $composableBuilder(
+      column: $table.namespace, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get kind => $composableBuilder(
+      column: $table.kind, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get closed => $composableBuilder(
+      column: $table.closed, builder: (column) => ColumnFilters(column));
+
+  ColumnWithTypeConverterFilters<DateTime, DateTime, int> get createdAt =>
+      $composableBuilder(
+          column: $table.createdAt,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
+}
+
+class $$NativeMediaUseRowsTableOrderingComposer
+    extends Composer<_$AppDatabase, $NativeMediaUseRowsTable> {
+  $$NativeMediaUseRowsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get namespace => $composableBuilder(
+      column: $table.namespace, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+      column: $table.kind, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get closed => $composableBuilder(
+      column: $table.closed, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$NativeMediaUseRowsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $NativeMediaUseRowsTable> {
+  $$NativeMediaUseRowsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get namespace =>
+      $composableBuilder(column: $table.namespace, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<bool> get closed =>
+      $composableBuilder(column: $table.closed, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DateTime, int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$NativeMediaUseRowsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $NativeMediaUseRowsTable,
+    NativeMediaUseRow,
+    $$NativeMediaUseRowsTableFilterComposer,
+    $$NativeMediaUseRowsTableOrderingComposer,
+    $$NativeMediaUseRowsTableAnnotationComposer,
+    $$NativeMediaUseRowsTableCreateCompanionBuilder,
+    $$NativeMediaUseRowsTableUpdateCompanionBuilder,
+    (
+      NativeMediaUseRow,
+      BaseReferences<_$AppDatabase, $NativeMediaUseRowsTable, NativeMediaUseRow>
+    ),
+    NativeMediaUseRow,
+    PrefetchHooks Function()> {
+  $$NativeMediaUseRowsTableTableManager(
+      _$AppDatabase db, $NativeMediaUseRowsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$NativeMediaUseRowsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$NativeMediaUseRowsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$NativeMediaUseRowsTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> namespace = const Value.absent(),
+            Value<String> kind = const Value.absent(),
+            Value<bool> closed = const Value.absent(),
+            Value<DateTime> createdAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              NativeMediaUseRowsCompanion(
+            id: id,
+            namespace: namespace,
+            kind: kind,
+            closed: closed,
+            createdAt: createdAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String namespace,
+            required String kind,
+            Value<bool> closed = const Value.absent(),
+            required DateTime createdAt,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              NativeMediaUseRowsCompanion.insert(
+            id: id,
+            namespace: namespace,
+            kind: kind,
+            closed: closed,
+            createdAt: createdAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$NativeMediaUseRowsTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $NativeMediaUseRowsTable,
+    NativeMediaUseRow,
+    $$NativeMediaUseRowsTableFilterComposer,
+    $$NativeMediaUseRowsTableOrderingComposer,
+    $$NativeMediaUseRowsTableAnnotationComposer,
+    $$NativeMediaUseRowsTableCreateCompanionBuilder,
+    $$NativeMediaUseRowsTableUpdateCompanionBuilder,
+    (
+      NativeMediaUseRow,
+      BaseReferences<_$AppDatabase, $NativeMediaUseRowsTable, NativeMediaUseRow>
+    ),
+    NativeMediaUseRow,
+    PrefetchHooks Function()>;
+typedef $$NativeMediaUseReferencesTableCreateCompanionBuilder
+    = NativeMediaUseReferencesCompanion Function({
+  required String useId,
+  required String mediaId,
+  Value<int> rowid,
+});
+typedef $$NativeMediaUseReferencesTableUpdateCompanionBuilder
+    = NativeMediaUseReferencesCompanion Function({
+  Value<String> useId,
+  Value<String> mediaId,
+  Value<int> rowid,
+});
+
+class $$NativeMediaUseReferencesTableFilterComposer
+    extends Composer<_$AppDatabase, $NativeMediaUseReferencesTable> {
+  $$NativeMediaUseReferencesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get useId => $composableBuilder(
+      column: $table.useId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get mediaId => $composableBuilder(
+      column: $table.mediaId, builder: (column) => ColumnFilters(column));
+}
+
+class $$NativeMediaUseReferencesTableOrderingComposer
+    extends Composer<_$AppDatabase, $NativeMediaUseReferencesTable> {
+  $$NativeMediaUseReferencesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get useId => $composableBuilder(
+      column: $table.useId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get mediaId => $composableBuilder(
+      column: $table.mediaId, builder: (column) => ColumnOrderings(column));
+}
+
+class $$NativeMediaUseReferencesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $NativeMediaUseReferencesTable> {
+  $$NativeMediaUseReferencesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get useId =>
+      $composableBuilder(column: $table.useId, builder: (column) => column);
+
+  GeneratedColumn<String> get mediaId =>
+      $composableBuilder(column: $table.mediaId, builder: (column) => column);
+}
+
+class $$NativeMediaUseReferencesTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $NativeMediaUseReferencesTable,
+    NativeMediaUseReference,
+    $$NativeMediaUseReferencesTableFilterComposer,
+    $$NativeMediaUseReferencesTableOrderingComposer,
+    $$NativeMediaUseReferencesTableAnnotationComposer,
+    $$NativeMediaUseReferencesTableCreateCompanionBuilder,
+    $$NativeMediaUseReferencesTableUpdateCompanionBuilder,
+    (
+      NativeMediaUseReference,
+      BaseReferences<_$AppDatabase, $NativeMediaUseReferencesTable,
+          NativeMediaUseReference>
+    ),
+    NativeMediaUseReference,
+    PrefetchHooks Function()> {
+  $$NativeMediaUseReferencesTableTableManager(
+      _$AppDatabase db, $NativeMediaUseReferencesTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$NativeMediaUseReferencesTableFilterComposer(
+                  $db: db, $table: table),
+          createOrderingComposer: () =>
+              $$NativeMediaUseReferencesTableOrderingComposer(
+                  $db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$NativeMediaUseReferencesTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> useId = const Value.absent(),
+            Value<String> mediaId = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              NativeMediaUseReferencesCompanion(
+            useId: useId,
+            mediaId: mediaId,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String useId,
+            required String mediaId,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              NativeMediaUseReferencesCompanion.insert(
+            useId: useId,
+            mediaId: mediaId,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$NativeMediaUseReferencesTableProcessedTableManager
+    = ProcessedTableManager<
+        _$AppDatabase,
+        $NativeMediaUseReferencesTable,
+        NativeMediaUseReference,
+        $$NativeMediaUseReferencesTableFilterComposer,
+        $$NativeMediaUseReferencesTableOrderingComposer,
+        $$NativeMediaUseReferencesTableAnnotationComposer,
+        $$NativeMediaUseReferencesTableCreateCompanionBuilder,
+        $$NativeMediaUseReferencesTableUpdateCompanionBuilder,
+        (
+          NativeMediaUseReference,
+          BaseReferences<_$AppDatabase, $NativeMediaUseReferencesTable,
+              NativeMediaUseReference>
+        ),
+        NativeMediaUseReference,
+        PrefetchHooks Function()>;
+typedef $$NativeMediaRetirementRowsTableCreateCompanionBuilder
+    = NativeMediaRetirementRowsCompanion Function({
+  required String mediaId,
+  required String namespace,
+  required String snapshotJson,
+  required String phase,
+  Value<int> rowid,
+});
+typedef $$NativeMediaRetirementRowsTableUpdateCompanionBuilder
+    = NativeMediaRetirementRowsCompanion Function({
+  Value<String> mediaId,
+  Value<String> namespace,
+  Value<String> snapshotJson,
+  Value<String> phase,
+  Value<int> rowid,
+});
+
+class $$NativeMediaRetirementRowsTableFilterComposer
+    extends Composer<_$AppDatabase, $NativeMediaRetirementRowsTable> {
+  $$NativeMediaRetirementRowsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get mediaId => $composableBuilder(
+      column: $table.mediaId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get namespace => $composableBuilder(
+      column: $table.namespace, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get snapshotJson => $composableBuilder(
+      column: $table.snapshotJson, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get phase => $composableBuilder(
+      column: $table.phase, builder: (column) => ColumnFilters(column));
+}
+
+class $$NativeMediaRetirementRowsTableOrderingComposer
+    extends Composer<_$AppDatabase, $NativeMediaRetirementRowsTable> {
+  $$NativeMediaRetirementRowsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get mediaId => $composableBuilder(
+      column: $table.mediaId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get namespace => $composableBuilder(
+      column: $table.namespace, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get snapshotJson => $composableBuilder(
+      column: $table.snapshotJson,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get phase => $composableBuilder(
+      column: $table.phase, builder: (column) => ColumnOrderings(column));
+}
+
+class $$NativeMediaRetirementRowsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $NativeMediaRetirementRowsTable> {
+  $$NativeMediaRetirementRowsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get mediaId =>
+      $composableBuilder(column: $table.mediaId, builder: (column) => column);
+
+  GeneratedColumn<String> get namespace =>
+      $composableBuilder(column: $table.namespace, builder: (column) => column);
+
+  GeneratedColumn<String> get snapshotJson => $composableBuilder(
+      column: $table.snapshotJson, builder: (column) => column);
+
+  GeneratedColumn<String> get phase =>
+      $composableBuilder(column: $table.phase, builder: (column) => column);
+}
+
+class $$NativeMediaRetirementRowsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $NativeMediaRetirementRowsTable,
+    NativeMediaRetirementRow,
+    $$NativeMediaRetirementRowsTableFilterComposer,
+    $$NativeMediaRetirementRowsTableOrderingComposer,
+    $$NativeMediaRetirementRowsTableAnnotationComposer,
+    $$NativeMediaRetirementRowsTableCreateCompanionBuilder,
+    $$NativeMediaRetirementRowsTableUpdateCompanionBuilder,
+    (
+      NativeMediaRetirementRow,
+      BaseReferences<_$AppDatabase, $NativeMediaRetirementRowsTable,
+          NativeMediaRetirementRow>
+    ),
+    NativeMediaRetirementRow,
+    PrefetchHooks Function()> {
+  $$NativeMediaRetirementRowsTableTableManager(
+      _$AppDatabase db, $NativeMediaRetirementRowsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$NativeMediaRetirementRowsTableFilterComposer(
+                  $db: db, $table: table),
+          createOrderingComposer: () =>
+              $$NativeMediaRetirementRowsTableOrderingComposer(
+                  $db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$NativeMediaRetirementRowsTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> mediaId = const Value.absent(),
+            Value<String> namespace = const Value.absent(),
+            Value<String> snapshotJson = const Value.absent(),
+            Value<String> phase = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              NativeMediaRetirementRowsCompanion(
+            mediaId: mediaId,
+            namespace: namespace,
+            snapshotJson: snapshotJson,
+            phase: phase,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String mediaId,
+            required String namespace,
+            required String snapshotJson,
+            required String phase,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              NativeMediaRetirementRowsCompanion.insert(
+            mediaId: mediaId,
+            namespace: namespace,
+            snapshotJson: snapshotJson,
+            phase: phase,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$NativeMediaRetirementRowsTableProcessedTableManager
+    = ProcessedTableManager<
+        _$AppDatabase,
+        $NativeMediaRetirementRowsTable,
+        NativeMediaRetirementRow,
+        $$NativeMediaRetirementRowsTableFilterComposer,
+        $$NativeMediaRetirementRowsTableOrderingComposer,
+        $$NativeMediaRetirementRowsTableAnnotationComposer,
+        $$NativeMediaRetirementRowsTableCreateCompanionBuilder,
+        $$NativeMediaRetirementRowsTableUpdateCompanionBuilder,
+        (
+          NativeMediaRetirementRow,
+          BaseReferences<_$AppDatabase, $NativeMediaRetirementRowsTable,
+              NativeMediaRetirementRow>
+        ),
+        NativeMediaRetirementRow,
+        PrefetchHooks Function()>;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -10422,4 +11760,12 @@ class $AppDatabaseManager {
       $$NativeMediaStatesTableTableManager(_db, _db.nativeMediaStates);
   $$NativeMediaRowsTableTableManager get nativeMediaRows =>
       $$NativeMediaRowsTableTableManager(_db, _db.nativeMediaRows);
+  $$NativeMediaUseRowsTableTableManager get nativeMediaUseRows =>
+      $$NativeMediaUseRowsTableTableManager(_db, _db.nativeMediaUseRows);
+  $$NativeMediaUseReferencesTableTableManager get nativeMediaUseReferences =>
+      $$NativeMediaUseReferencesTableTableManager(
+          _db, _db.nativeMediaUseReferences);
+  $$NativeMediaRetirementRowsTableTableManager get nativeMediaRetirementRows =>
+      $$NativeMediaRetirementRowsTableTableManager(
+          _db, _db.nativeMediaRetirementRows);
 }

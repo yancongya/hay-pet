@@ -248,11 +248,42 @@ class NativeMediaRows extends Table {
   TextColumn get uploadKey => text().unique()();
   TextColumn get receiptJson => text().nullable()();
   TextColumn get remoteUrl => text().nullable().unique()();
+  TextColumn get producerUseId => text().nullable()();
   IntColumn get createdAt =>
       integer().map(const MicrosecondDateTimeConverter())();
 
   @override
   Set<Column> get primaryKey => {id};
+}
+
+class NativeMediaUseRows extends Table {
+  TextColumn get id => text()();
+  TextColumn get namespace => text()();
+  TextColumn get kind => text()();
+  BoolColumn get closed => boolean().withDefault(const Constant(false))();
+  IntColumn get createdAt =>
+      integer().map(const MicrosecondDateTimeConverter())();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+class NativeMediaUseReferences extends Table {
+  TextColumn get useId => text()();
+  TextColumn get mediaId => text()();
+
+  @override
+  Set<Column> get primaryKey => {useId, mediaId};
+}
+
+class NativeMediaRetirementRows extends Table {
+  TextColumn get mediaId => text()();
+  TextColumn get namespace => text()();
+  TextColumn get snapshotJson => text()();
+  TextColumn get phase => text()();
+
+  @override
+  Set<Column> get primaryKey => {mediaId};
 }
 
 @DriftDatabase(
@@ -270,6 +301,9 @@ class NativeMediaRows extends Table {
     RemotePetDeletionRows,
     NativeMediaStates,
     NativeMediaRows,
+    NativeMediaUseRows,
+    NativeMediaUseReferences,
+    NativeMediaRetirementRows,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -291,7 +325,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 16;
+  int get schemaVersion => 17;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -370,6 +404,14 @@ class AppDatabase extends _$AppDatabase {
           if (from < 16) {
             await m.createTable(nativeMediaStates);
             await m.createTable(nativeMediaRows);
+          }
+          if (from == 16) {
+            await m.addColumn(nativeMediaRows, nativeMediaRows.producerUseId);
+          }
+          if (from < 17) {
+            await m.createTable(nativeMediaUseRows);
+            await m.createTable(nativeMediaUseReferences);
+            await m.createTable(nativeMediaRetirementRows);
           }
           // Drift sets this again after onUpgrade. Commit it with the data so a
           // crash between those steps cannot multiply timestamps a second time.

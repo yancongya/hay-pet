@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -9,10 +11,14 @@ import '../../models/record_type.dart';
 import '../../models/user_tag.dart';
 import '../../providers/expense_providers.dart';
 import '../../providers/event_providers.dart';
+import '../../providers/media_access_provider.dart';
+import '../../providers/pet_providers.dart';
+import '../../providers/session_providers.dart';
 import '../../providers/weight_providers.dart';
 import '../../providers/pet_config_provider.dart';
 import '../../providers/record_form_provider.dart';
 import '../../providers/user_tag_providers.dart';
+import '../../services/media_use.dart';
 import '../../theme/theme.dart';
 import '../../theme/tokens.dart';
 import '../../utils/taxonomy_resolver.dart';
@@ -58,6 +64,9 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
   bool _attachmentUploading = false;
   bool _autoOpenedEditor = false;
   bool _detailOpen = false;
+  final _mediaUse = Completer<MediaUse>();
+  SessionState? _draftSession;
+  String? _draftPetId;
 
   bool get _editing => ref.read(recordFormProvider).isEditing;
 
@@ -90,15 +99,59 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
     _activeType = state.defaultType;
     _weightUnit = ref.read(weightStateProvider).unit;
     _initForm(state);
+    // Actions await the original future and surface acquisition failures.
+    _mediaUse.future.ignore();
+    ref.listenManual(sessionProvider, (_, session) {
+      if (_draftSession != null || session.loading) return;
+      _draftSession = session;
+      _draftPetId = ref.read(petStateProvider).activePet?.id;
+      _mediaUse.complete(Future<MediaUse>.sync(
+        () => ref
+            .read(mediaAccessProvider)
+            .beginUse(MediaUseKind.draft, sources: _images),
+      ));
+    }, fireImmediately: true);
   }
 
   @override
   void dispose() {
+    if (_draftSession != null) unawaited(_closeMediaUse());
     _notesCtrl.dispose();
     _weightCtrl.dispose();
     _amountCtrl.dispose();
     _intervalCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _closeMediaUse() async {
+    final MediaUse use;
+    try {
+      use = await _mediaUse.future;
+    } catch (_) {
+      return; // Acquisition errors remain available to save/upload callers.
+    }
+    try {
+      await use.close();
+    } catch (error, stack) {
+      FlutterError.reportError(FlutterErrorDetails(
+        exception: error,
+        stack: stack,
+        context: ErrorDescription('closing record editor media use'),
+      ));
+    }
+  }
+
+  bool get _isDraftCurrent =>
+      _draftSession != null &&
+      identical(ref.read(sessionProvider), _draftSession) &&
+      (!_draftSession!.isReal ||
+          (_draftPetId != null &&
+              ref.read(petStateProvider).activePet?.id == _draftPetId));
+
+  void _checkDraftContext() {
+    if (!_isDraftCurrent) {
+      throw Exception('账号或宠物已切换，请重新打开记录编辑器');
+    }
   }
 
   void _initForm(RecordFormState state) {
@@ -187,89 +240,18 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
     if (!_validate()) return false;
     setState(() => _saving = true);
     var saved = false;
-    String? warning;
     try {
-      if (_activeType == RecordType.weight) {
-        final w = double.parse(_weightCtrl.text);
-        final grams = weightToGrams(w, _weightUnit.label);
-        final draft = WeightDraft(
-          weight: grams,
-          unit: 'g',
-          date: _date,
-          notes: _notesCtrl.text,
-          images: _images,
-        );
-        if (_editing) {
-          final r = ref.read(recordFormProvider).editRecord as WeightRecord;
-          await ref
-              .read(weightStateProvider.notifier)
-              .updateWeight(r.id, draft);
-        } else {
-          await ref.read(weightStateProvider.notifier).addWeight(draft);
-          warning = ref.read(weightStateProvider).error;
-        }
-      } else if (_editing && _activeType == RecordType.expense) {
-        final r = ref.read(recordFormProvider).editRecord as ExpenseRecord;
-        await ref.read(expenseStateProvider.notifier).updateRecord(
-            r.id,
-            ExpenseDraft(
-              amount: double.parse(_amountCtrl.text),
-              category: _category,
-              date: _date,
-              notes: _notesCtrl.text,
-              images: _images,
-            ));
-      } else if (_editing && _activeType == RecordType.event) {
-        final r = ref.read(recordFormProvider).editRecord as EventRecord;
-        await ref.read(eventStateProvider.notifier).updateRecord(
-            r.id,
-            EventDraft(
-              recordType: _eventType,
-              description: _notesCtrl.text,
-              date: _date,
-              notes: r.notes,
-              metadata: r.metadata,
-              eventCategory: _isCheckinTask
-                  ? 'checkin_task'
-                  : (r.isCheckinTask ? 'normal' : r.eventCategory),
-              recurrenceType: _isCheckinTask ? _recurrence : 'none',
-              recurrenceInterval: _recurrenceInterval,
-              reminderTime: _isCheckinTask ? _reminderTime : null,
-              images: _images,
-              tagIds: _eventTagIds,
-            ));
-      } else if (_activeType == RecordType.expense) {
-        await ref.read(expenseStateProvider.notifier).addRecord(ExpenseDraft(
-              amount: double.parse(_amountCtrl.text),
-              category: _category,
-              date: _date,
-              notes: _notesCtrl.text,
-              images: _images,
-            ));
-        warning = ref.read(expenseStateProvider).error;
-      } else if (_activeType == RecordType.event) {
-        final draft = EventDraft(
-          recordType: _eventType,
-          description: _notesCtrl.text,
-          date: _date,
-          eventCategory: _isCheckinTask ? 'checkin_task' : 'normal',
-          recurrenceType: _isCheckinTask ? _recurrence : 'none',
-          recurrenceInterval: _recurrenceInterval,
-          reminderTime: _isCheckinTask ? _reminderTime : null,
-          images: _images,
-          tagIds: _eventTagIds,
-        );
-        if (_isCheckinTask) {
-          await ref.read(eventStateProvider.notifier).createCheckinTask(draft);
-        } else {
-          await ref.read(eventStateProvider.notifier).addRecord(draft);
-        }
-        warning = ref.read(eventStateProvider).error;
-      }
+      _checkDraftContext();
+      final use = await _mediaUse.future;
+      if (!mounted) return false;
+      _checkDraftContext();
+      final warning = await use.run(_writeRecord);
+      if (!mounted) return false;
+      _checkDraftContext();
       saved = true;
-      if (mounted && warning != null) _showSnack(warning);
+      if (warning != null) _showSnack(warning);
       ref.read(recordFormProvider.notifier).closeForm();
-      if (mounted && closeDialog) Navigator.of(context).pop();
+      if (closeDialog) Navigator.of(context).pop();
       return true;
     } catch (e) {
       if (mounted) {
@@ -281,6 +263,94 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
     }
   }
 
+  Future<String?> _writeRecord() async {
+    if (!mounted) throw StateError('Record editor is closed');
+    _checkDraftContext();
+    String? warning;
+    if (_activeType == RecordType.weight) {
+      final w = double.parse(_weightCtrl.text);
+      final grams = weightToGrams(w, _weightUnit.label);
+      final draft = WeightDraft(
+        weight: grams,
+        unit: 'g',
+        date: _date,
+        notes: _notesCtrl.text,
+        images: _images,
+      );
+      if (_editing) {
+        final r = ref.read(recordFormProvider).editRecord as WeightRecord;
+        await ref.read(weightStateProvider.notifier).updateWeight(r.id, draft);
+      } else {
+        await ref.read(weightStateProvider.notifier).addWeight(draft);
+        if (!mounted) return null;
+        _checkDraftContext();
+        warning = ref.read(weightStateProvider).error;
+      }
+    } else if (_editing && _activeType == RecordType.expense) {
+      final r = ref.read(recordFormProvider).editRecord as ExpenseRecord;
+      await ref.read(expenseStateProvider.notifier).updateRecord(
+          r.id,
+          ExpenseDraft(
+            amount: double.parse(_amountCtrl.text),
+            category: _category,
+            date: _date,
+            notes: _notesCtrl.text,
+            images: _images,
+          ));
+    } else if (_editing && _activeType == RecordType.event) {
+      final r = ref.read(recordFormProvider).editRecord as EventRecord;
+      await ref.read(eventStateProvider.notifier).updateRecord(
+          r.id,
+          EventDraft(
+            recordType: _eventType,
+            description: _notesCtrl.text,
+            date: _date,
+            notes: r.notes,
+            metadata: r.metadata,
+            eventCategory: _isCheckinTask
+                ? 'checkin_task'
+                : (r.isCheckinTask ? 'normal' : r.eventCategory),
+            recurrenceType: _isCheckinTask ? _recurrence : 'none',
+            recurrenceInterval: _recurrenceInterval,
+            reminderTime: _isCheckinTask ? _reminderTime : null,
+            images: _images,
+            tagIds: _eventTagIds,
+          ));
+    } else if (_activeType == RecordType.expense) {
+      await ref.read(expenseStateProvider.notifier).addRecord(ExpenseDraft(
+            amount: double.parse(_amountCtrl.text),
+            category: _category,
+            date: _date,
+            notes: _notesCtrl.text,
+            images: _images,
+          ));
+      if (!mounted) return null;
+      _checkDraftContext();
+      warning = ref.read(expenseStateProvider).error;
+    } else if (_activeType == RecordType.event) {
+      final draft = EventDraft(
+        recordType: _eventType,
+        description: _notesCtrl.text,
+        date: _date,
+        eventCategory: _isCheckinTask ? 'checkin_task' : 'normal',
+        recurrenceType: _isCheckinTask ? _recurrence : 'none',
+        recurrenceInterval: _recurrenceInterval,
+        reminderTime: _isCheckinTask ? _reminderTime : null,
+        images: _images,
+        tagIds: _eventTagIds,
+      );
+      if (_isCheckinTask) {
+        await ref.read(eventStateProvider.notifier).createCheckinTask(draft);
+      } else {
+        await ref.read(eventStateProvider.notifier).addRecord(draft);
+      }
+      if (!mounted) return null;
+      _checkDraftContext();
+      warning = ref.read(eventStateProvider).error;
+    }
+    return warning;
+  }
+
   void _cancel() {
     ref.read(recordFormProvider.notifier).closeForm();
     Navigator.of(context).pop();
@@ -288,6 +358,8 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(sessionProvider);
+    ref.watch(petStateProvider.select((state) => state.activePet?.id));
     final formState = ref.watch(recordFormProvider);
     final taxonomy = TaxonomyResolver(ref.watch(petConfigProvider).config);
     if (_editing && !_autoOpenedEditor) {
@@ -397,6 +469,7 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
   }
 
   void _switchType(RecordType type) {
+    if (_saving || _attachmentUploading) return;
     setState(() {
       _activeType = type;
       _detailOpen = type == RecordType.weight;
@@ -423,6 +496,7 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
   }
 
   void _closeDetailSheet() {
+    if (_saving || _attachmentUploading) return;
     if (!_editing && _activeType == RecordType.weight) {
       return;
     }
@@ -441,6 +515,8 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
       notesCtrl: _notesCtrl,
       date: _date,
       images: _images,
+      mediaUse: _mediaUse.future,
+      mediaDisabled: !_isDraftCurrent,
       eventTagIds: _eventTagIds,
       isCheckinTask: _isCheckinTask,
       recurrence: _recurrence,
@@ -503,7 +579,7 @@ class _RecordComposerHeader extends StatelessWidget {
               Expanded(
                 child: _HeaderTabs(
                   activeType: activeType,
-                  enabled: !editing,
+                  enabled: !editing && !saving,
                   onChanged: onTypeChanged,
                 ),
               ),
@@ -729,6 +805,8 @@ class _RecordDetailSheet extends ConsumerWidget {
     required this.notesCtrl,
     required this.date,
     required this.images,
+    required this.mediaUse,
+    required this.mediaDisabled,
     required this.eventTagIds,
     required this.isCheckinTask,
     required this.recurrence,
@@ -756,6 +834,8 @@ class _RecordDetailSheet extends ConsumerWidget {
   final TextEditingController notesCtrl;
   final String date;
   final List<String> images;
+  final Future<MediaUse> mediaUse;
+  final bool mediaDisabled;
   final List<String> eventTagIds;
   final bool isCheckinTask;
   final String recurrence;
@@ -852,7 +932,8 @@ class _RecordDetailSheet extends ConsumerWidget {
                     _SheetMetaRow(
                       date: date,
                       images: images,
-                      disabled: saving,
+                      mediaUse: mediaUse,
+                      disabled: saving || mediaDisabled,
                       onDateChanged: onDateChanged,
                       onImagesChanged: onImagesChanged,
                       onAttachmentBusyChanged: onAttachmentBusyChanged,
@@ -948,6 +1029,7 @@ class _SheetMetaRow extends StatelessWidget {
   const _SheetMetaRow({
     required this.date,
     required this.images,
+    required this.mediaUse,
     required this.disabled,
     required this.onDateChanged,
     required this.onImagesChanged,
@@ -956,6 +1038,7 @@ class _SheetMetaRow extends StatelessWidget {
 
   final String date;
   final List<String> images;
+  final Future<MediaUse> mediaUse;
   final bool disabled;
   final ValueChanged<String> onDateChanged;
   final ValueChanged<List<String>> onImagesChanged;
@@ -970,6 +1053,7 @@ class _SheetMetaRow extends StatelessWidget {
     );
     final attachmentButton = ImageUploadWidget(
       images: images,
+      mediaUse: mediaUse,
       disabled: disabled,
       onChanged: onImagesChanged,
       onBusyChanged: onAttachmentBusyChanged,

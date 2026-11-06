@@ -28,6 +28,7 @@ import 'package:haypet_mobile/services/drift_sync_change_store.dart';
 import 'package:haypet_mobile/services/drift_account_settings_store.dart';
 import 'package:haypet_mobile/services/native_media_store.dart';
 import 'package:haypet_mobile/services/native_media_references.dart';
+import 'package:haypet_mobile/services/media_use.dart';
 import 'package:haypet_mobile/services/sync_change_builder.dart';
 import 'package:haypet_mobile/services/sync_engine.dart';
 import 'package:http/http.dart' as http;
@@ -88,8 +89,11 @@ void main() {
         updatedAt: DateTime.now()));
     final media = NativeMediaStore(db, scope: scope, directory: root);
     final bytes = _wave(16044);
-    final input =
-        await media.stage(petId, filename: 'storage.wav', bytes: bytes);
+    final draft = await media.beginUse(MediaUseKind.draft);
+    addTearDown(draft.close);
+    final input = await draft
+        .run(() => media.stage(petId, filename: 'storage.wav', bytes: bytes));
+    expect((await media.scanForCleanup()).count, 0);
     expect((await media.measureStorage()).pendingMediaBytes, bytes.length);
     final receipt =
         await media.upload(input['url'] as String, ApiPhotoRepository(writer));
@@ -119,6 +123,8 @@ void main() {
     for (final photo in remotePhotos) {
       await DriftPhotoRepository(db).upsertPhoto(photo);
     }
+    await draft.close();
+    expect((await media.scanForCleanup()).count, 0);
     final mediaId = (await db.select(db.nativeMediaRows).getSingle()).id;
     final references = await readNativeMediaReferences(db, scope: scope);
     expect(references.issues, isEmpty);
@@ -148,6 +154,27 @@ void main() {
         Uri.parse(base).resolve(receipt['url'] as String),
         headers: {'Authorization': 'Bearer ${login['access_token']}'});
     expect(download.bodyBytes, bytes);
+
+    // Local eviction does not delete cloud media or its remote business rows.
+    final playback = await reopenedMedia
+        .beginUse(MediaUseKind.playback, sources: [input['url'] as String]);
+    addTearDown(playback.close);
+    final localUrl = await playback
+        .run(() => reopenedMedia.readLocalUrl(input['url'] as String));
+    final localFile = File.fromUri(Uri.parse(localUrl!));
+    await db.delete(db.photoRows).go();
+    expect((await reopenedMedia.scanForCleanup()).count, 0);
+    await playback.close();
+    final scan = await reopenedMedia.scanForCleanup();
+    expect(scan.count, 1);
+    expect(await reopenedMedia.collectMedia(scan.files), 1);
+    expect(await localFile.exists(), isFalse);
+    expect((await reopenedMedia.measureStorage()).mediaBytes, 0);
+    expect(await ApiPhotoRepository(reader).listPhotos(petId), hasLength(2));
+    final cloudAfter = await transport.get(
+        Uri.parse(base).resolve(receipt['url'] as String),
+        headers: {'Authorization': 'Bearer ${login['access_token']}'});
+    expect(cloudAfter.bodyBytes, bytes);
 
     await writer.delete('/pets/$petId');
     final retained = await reader.get('/storage/me');
@@ -180,15 +207,13 @@ void main() {
       'upload_receipt_is_not_business_reference': true,
       'duplicate_business_references_protect_one_input': true,
       'file_reopen_preserves_reference_snapshot': true,
+      'draft_and_playback_claims_protect_input': true,
+      'local_collection_releases_bytes': true,
+      'local_collection_preserves_cloud_rows_and_bytes': true,
       'same_account_storage_matches': true,
       'retained_deleted_pet_bytes': bytes.length,
       'control_account_isolated': true,
-      'not_verified': [
-        'web_ui',
-        'native_ui',
-        'physical_devices',
-        'orphan_deletion'
-      ],
+      'not_verified': ['web_ui', 'native_ui', 'physical_devices'],
     };
     final output = Platform.environment['HAYPET_NATIVE_RECORD_EVIDENCE_DIR'];
     if (output != null && output.isNotEmpty) {

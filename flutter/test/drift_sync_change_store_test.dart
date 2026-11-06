@@ -47,7 +47,7 @@ void main() {
       final SyncChangeStore store =
           DriftSyncChangeStore(database, scope: scope);
 
-      expect(database.schemaVersion, 16);
+      expect(database.schemaVersion, 17);
       expect(await store.listPending(), isEmpty);
       expect(await store.countPending(), 0);
       await _expectMarker(database, scope);
@@ -113,7 +113,7 @@ void main() {
       expect(
           (await upgraded.customSelect('PRAGMA user_version').getSingle())
               .read<int>('user_version'),
-          16);
+          17);
       await _expectUnmigrated(upgraded);
       await _expectPending(
           DriftSyncChangeStore(upgraded, scope: scope), [legacy]);

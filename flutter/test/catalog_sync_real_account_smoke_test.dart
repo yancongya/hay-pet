@@ -25,6 +25,7 @@ import 'package:haypet_mobile/services/account_storage_scope.dart';
 import 'package:haypet_mobile/services/drift_sync_change_store.dart';
 import 'package:haypet_mobile/services/native_remote_pet_deletion_recovery.dart';
 import 'package:haypet_mobile/services/media_access_service.dart';
+import 'package:haypet_mobile/services/native_media_store.dart';
 import 'package:haypet_mobile/services/remote_pet_deletion_recovery.dart';
 import 'package:haypet_mobile/services/sync_change_builder.dart';
 import 'package:haypet_mobile/services/sync_engine.dart';
@@ -329,6 +330,7 @@ Future<Map<String, dynamic>> _verifyRemoteDeletionRestoration(_Client source,
       photos: SyncingPhotoRepository(
           local: DriftPhotoRepository(source.database),
           database: source.database,
+          media: source.media,
           remote: ApiPhotoRepository(source.api),
           changeStore: source.queue,
           hasRemoteSession: () async => true));
@@ -1096,6 +1098,7 @@ class _Client {
   final AccountStorageScope scope;
   final ApiClient api;
   late AppDatabase database;
+  late NativeMediaStore media;
   late DriftSyncChangeStore queue;
   late SyncingPetRepository pets;
   late SyncingUserTagRepository tags;
@@ -1105,7 +1108,8 @@ class _Client {
           store: queue, apiClient: api, isCurrentSession: () => true);
   void _open() {
     database = AppDatabase.open(scope: scope, directory: directory);
-    queue = DriftSyncChangeStore(database, scope: scope);
+    media = NativeMediaStore(database, scope: scope, directory: directory);
+    queue = DriftSyncChangeStore(database, scope: scope, media: media);
     pets = SyncingPetRepository(
         local: DriftPetRepository(database),
         remote: ApiPetRepository(api),

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -9,11 +10,18 @@ import 'package:path_provider/path_provider.dart';
 
 import '../database/app_database.dart';
 import '../models/local_storage_stats.dart';
+import '../models/sync_change.dart';
 import '../repositories/api_photo_repository.dart';
 import '../utils/uuid.dart';
+import '../utils/media_cleanup_types.dart';
 import 'account_storage_scope.dart';
 import 'media_access_service.dart';
+import 'media_use.dart';
+import 'native_media_references.dart';
 import 'native_pet_deletion_store.dart';
+import 'sync_media_references.dart';
+
+part 'native_media_lifecycle.dart';
 
 /// Owns immutable input files and receipts, not business records or an outbox.
 class NativeMediaStore {
@@ -105,6 +113,7 @@ class NativeMediaStore {
     final format = _formats[extension];
     if (format == null) throw const FormatException('不支持此媒体格式');
     final content = Uint8List.fromList(bytes);
+    final producer = _draftUse;
     final id = uuidV4().replaceAll('-', '');
     final row = NativeMediaRowsCompanion.insert(
       id: id,
@@ -118,48 +127,55 @@ class NativeMediaStore {
       inputSha256: sha256.convert(content).toString(),
       uploadKey: sha256.convert(utf8.encode(uuidV4())).toString(),
       createdAt: DateTime.now().toUtc(),
+      producerUseId: Value(producer?.id),
     );
-    await _transaction(() => _assertWritable(petId));
-    final directory = await _files(create: true);
-    final target = File(p.join(directory.path, '$id.$extension'));
-    final temporary = File('${target.path}.part');
-    var attemptedCommit = false;
-    var wroteTemporary = false;
-    var renamed = false;
-    try {
-      if (await target.exists() || await temporary.exists()) {
-        throw StateError('媒体文件标识冲突，请重新选择');
-      }
-      wroteTemporary = true;
-      await temporary.writeAsBytes(content, flush: true);
-      _checkSession();
-      await temporary.rename(target.path);
-      renamed = true;
-      _checkSession();
-      attemptedCommit = true;
-      final saved = await _transaction(() async {
+    return _withMediaUse(MediaUseKind.transfer, () async {
+      await _transaction(() async {
         await _assertWritable(petId);
-        await database.into(database.nativeMediaRows).insert(row);
-        return (await _byId(id))!;
+        if (producer != null) await _assertUse(producer);
       });
-      return _localResult(saved);
-    } catch (_) {
-      // A driver may report failure after COMMIT. Delete only on proven absence;
-      // unreadable DBs retain bytes for later, reference-aware reconciliation.
-      var remove = !attemptedCommit;
-      if (attemptedCommit) {
-        try {
-          remove = await _byId(id) == null;
-        } catch (_) {
-          remove = false;
+      final directory = await _files(create: true);
+      final target = File(p.join(directory.path, '$id.$extension'));
+      final temporary = File('${target.path}.part');
+      var attemptedCommit = false;
+      var wroteTemporary = false;
+      var renamed = false;
+      try {
+        if (await target.exists() || await temporary.exists()) {
+          throw StateError('媒体文件标识冲突，请重新选择');
         }
+        wroteTemporary = true;
+        await temporary.writeAsBytes(content, flush: true);
+        _checkSession();
+        await temporary.rename(target.path);
+        renamed = true;
+        _checkSession();
+        attemptedCommit = true;
+        final saved = await _transaction(() async {
+          await _assertWritable(petId);
+          if (producer != null) await _assertUse(producer);
+          await database.into(database.nativeMediaRows).insert(row);
+          return (await _byId(id))!;
+        });
+        return _localResult(saved);
+      } catch (_) {
+        // A driver may report failure after COMMIT. Delete only on proven absence;
+        // unreadable DBs retain bytes for later, reference-aware reconciliation.
+        var remove = !attemptedCommit;
+        if (attemptedCommit) {
+          try {
+            remove = await _byId(id) == null;
+          } catch (_) {
+            remove = false;
+          }
+        }
+        if (remove) {
+          if (wroteTemporary) await _removeOwnedFile(temporary);
+          if (renamed) await _removeOwnedFile(target);
+        }
+        rethrow;
       }
-      if (remove) {
-        if (wroteTemporary) await _removeOwnedFile(temporary);
-        if (renamed) await _removeOwnedFile(target);
-      }
-      rethrow;
-    }
+    });
   }
 
   Future<NativeMediaRow?> _byId(String id) =>
@@ -194,6 +210,7 @@ class NativeMediaStore {
           if (row == null) return null;
         }
         _validateRow(row);
+        await _protectCurrentUse(row);
         return row;
       });
 
@@ -238,6 +255,10 @@ class NativeMediaStore {
   /// Reuses the persisted task key across process/repository recreation.
   /// Callers must separately commit the canonical URL into business/outbox rows.
   Future<Map<String, dynamic>> upload(
+          String source, ApiPhotoRepository remote) =>
+      _withMediaUse(MediaUseKind.transfer, () => _upload(source, remote));
+
+  Future<Map<String, dynamic>> _upload(
       String source, ApiPhotoRepository remote) async {
     _checkSession();
     if (!scope.isAccount) {
@@ -278,6 +299,7 @@ class NativeMediaStore {
           current.mimeType != row.mimeType ||
           current.sizeBytes != row.sizeBytes ||
           current.uploadKey != row.uploadKey ||
+          current.producerUseId != row.producerUseId ||
           current.inputSha256 != row.inputSha256) {
         throw MediaAccessException(MediaAccessFailure.invalidSource);
       }
@@ -302,16 +324,21 @@ class NativeMediaStore {
   Future<String?> readLocalUrl(String source) async {
     final row = await _lookup(source);
     if (row == null) return null;
+    if (row.producerUseId != null &&
+        _currentUse?.kind != MediaUseKind.playback) {
+      throw StateError('请在播放器使用保护中读取本机媒体地址');
+    }
     await _verifiedBytes(row);
     final file = await _file(row);
     _checkSession();
     return file.uri.toString();
   }
 
-  Future<Uint8List?> readLocalBytes(String source) async {
-    final row = await _lookup(source);
-    return row == null ? null : _verifiedBytes(row);
-  }
+  Future<Uint8List?> readLocalBytes(String source) =>
+      _withMediaUse(MediaUseKind.read, () async {
+        final row = await _lookup(source);
+        return row == null ? null : _verifiedBytes(row);
+      });
 
   /// Counts actual input file lengths. Unindexed files are protected, not orphans:
   /// staging may have written bytes before committing its index or business row.
@@ -399,11 +426,15 @@ class NativeMediaStore {
     );
   }
 
-  Future<Uint8List> _verifiedBytes(NativeMediaRow row) async {
-    final file = await _file(row);
+  Future<Uint8List> _verifiedBytes(NativeMediaRow row, {File? at}) async {
+    final file = at ?? await _file(row);
     if (await FileSystemEntity.type(file.path, followLinks: false) !=
         FileSystemEntityType.file) {
       throw MediaAccessException(MediaAccessFailure.notFound, statusCode: 404);
+    }
+    if (p.normalize(await file.resolveSymbolicLinks()) !=
+        p.normalize(file.path)) {
+      throw MediaAccessException(MediaAccessFailure.invalidSource);
     }
     _checkSession();
     final handle = await file.open(mode: FileMode.read);

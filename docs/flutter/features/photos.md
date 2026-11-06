@@ -143,6 +143,9 @@ P1 transfer prerequisite, separate from offline record persistence:
 Foundation accepted within the [2026-11-06 verification scope](../../verification/2026-11-06-native-media-index.md).
 These storage APIs alone do not prove complete offline synchronization or
 native UI acceptance. Production wiring is described separately below.
+The later schema-v17 [media lifetime contract](../DATA_CONTRACT.md#native-media-lifetime-and-collection-schema-v17)
+adds draft/playback protection and recoverable local collection. Album selection,
+upload and metadata save share one use; video holds its own until decoder disposal.
 
 - Source anchors: Web `frontend/src/api/media.ts`, backend upload sessions,
   Flutter `NativeMediaStore` / `nativeMediaStoreProvider`, and the shared

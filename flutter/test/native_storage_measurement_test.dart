@@ -242,9 +242,10 @@ void main() {
         type: const Value('audio'),
         createdAt: DateTime.utc(2026)));
     final scan = await scanOrphanMediaFiles({}, changeStore: queue);
-    expect(scan.available, isFalse);
+    expect(scan.available, isTrue);
     expect(scan.files, isEmpty);
-    expect(scan.reason, contains('已核对本机已保存'));
+    expect(scan.protectedCount, 1);
+    expect(scan.reason, contains('已保留'));
     expect(
         await media.readLocalBytes(saved['url'] as String), List.filled(11, 1));
     expect(await db.select(db.photoRows).get(), hasLength(1));

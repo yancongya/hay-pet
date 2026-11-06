@@ -22,6 +22,7 @@ import 'package:haypet_mobile/repositories/in_memory_pet_repository.dart';
 import 'package:haypet_mobile/utils/media_resolver.dart';
 import 'package:haypet_mobile/widgets/record/image_upload_widget.dart';
 import 'package:haypet_mobile/services/media_access_service.dart';
+import 'package:haypet_mobile/services/media_use.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -42,9 +43,11 @@ late AppDatabase _database;
 
 Future<void> _pumpAttachments(
   WidgetTester tester,
-  List<String> images,
-) async {
-  final media = testMediaAccess();
+  List<String> images, {
+  FutureOr<MediaUse>? mediaUse,
+  MediaAccessService? mediaOverride,
+}) async {
+  final media = mediaOverride ?? testMediaAccess();
   addTearDown(media.dispose);
   await tester.pumpWidget(ProviderScope(
     overrides: [
@@ -59,7 +62,7 @@ Future<void> _pumpAttachments(
         body: Center(
           child: SizedBox(
             width: 280,
-            child: ImageUploadWidget(images: images),
+            child: ImageUploadWidget(images: images, mediaUse: mediaUse),
           ),
         ),
       ),
@@ -111,6 +114,90 @@ void main() {
     VideoPlayerPlatform.instance = FakeVideoPlatform();
     addTearDown(() => VideoPlayerPlatform.instance = original);
   });
+
+  testWidgets('standalone draft pins initial sources until disposal',
+      (tester) async {
+    var releases = 0;
+    final kinds = <MediaUseKind>[];
+    final initialSources = <List<String>>[];
+    final media = MediaAccessService(
+      client: ApiClient(baseUrl: 'https://example.test/api/v1'),
+      isCurrentSession: () => true,
+      localUseFactory: (kind, {sources = const []}) async {
+        kinds.add(kind);
+        initialSources.add(List.of(sources));
+        return MediaUse(release: () async => releases++);
+      },
+    );
+    await _pumpAttachments(tester, ['/uploads/existing.mp4'],
+        mediaOverride: media);
+    expect(kinds, [MediaUseKind.draft]);
+    expect(initialSources, [
+      ['/uploads/existing.mp4']
+    ]);
+    expect(releases, 0);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    expect(releases, 1);
+  });
+
+  testWidgets('late standalone acquisition is closed after disposal',
+      (tester) async {
+    final pending = Completer<MediaUse>();
+    var releases = 0;
+    final media = MediaAccessService(
+      client: ApiClient(baseUrl: 'https://example.test/api/v1'),
+      isCurrentSession: () => true,
+      localUseFactory: (kind, {sources = const []}) => pending.future,
+    );
+    await _pumpAttachments(tester, [], mediaOverride: media);
+    await tester.pumpWidget(const SizedBox.shrink());
+    pending.complete(MediaUse(release: () async => releases++));
+    await tester.pump();
+    expect(releases, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('standalone disposal waits for work already running in its draft',
+      (tester) async {
+    var releases = 0;
+    final pending = Completer<void>();
+    final use = MediaUse(release: () async => releases++);
+    final media = MediaAccessService(
+      client: ApiClient(baseUrl: 'https://example.test/api/v1'),
+      isCurrentSession: () => true,
+      localUseFactory: (kind, {sources = const []}) async => use,
+    );
+    await _pumpAttachments(tester, [], mediaOverride: media);
+    final running = use.run(() => pending.future);
+    await tester.pump();
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    expect(releases, 0);
+    pending.complete();
+    await running;
+    await tester.pump();
+    expect(releases, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final delayed in [false, true]) {
+    testWidgets('borrowed draft is never closed by child (late: $delayed)',
+        (tester) async {
+      var releases = 0;
+      final use = MediaUse(release: () async => releases++);
+      final pending = Completer<MediaUse>();
+      await _pumpAttachments(tester, [],
+          mediaUse: delayed ? pending.future : Future<MediaUse>.value(use));
+      await tester.pumpWidget(const SizedBox.shrink());
+      if (delayed) pending.complete(use);
+      await tester.pump();
+      expect(releases, 0);
+      await use.close();
+      expect(releases, 1);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   for (final url in [
     'https://example.test/photo.jpg',
@@ -315,8 +402,15 @@ void main() {
         final file = _pickedFile(name, bytes);
         _stubPicker(tester, [file.path]);
         final client = _UploadClient();
-        final harness = await _pumpUploadHarness(tester, client);
+        var released = false;
+        final use = MediaUse(
+          zoneValues: const {#attachmentDraft: true},
+          release: () async => released = true,
+        );
+        final harness = await _pumpUploadHarness(tester, client, mediaUse: use);
         client.respond = (_) async {
+          expect(Zone.current[#attachmentDraft], isTrue);
+          expect(released, isFalse);
           expect(harness.selection.value, [_existingImage]);
           expect(harness.changes, isEmpty);
           expect(harness.busyStates, [true]);
@@ -346,6 +440,12 @@ void main() {
         );
         expect(draft.toApiJson()['images'], [_existingImage, _uploadedImage]);
         if (isVideo) expect(find.text('视频'), findsOneWidget);
+        expect(released, isFalse);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+        expect(released, isFalse);
+        await use.close();
+        expect(released, isTrue);
         expect(tester.takeException(), isNull);
       });
     }
@@ -529,8 +629,13 @@ void main() {
           .setMockMethodCallHandler(channel, null));
 
       var images = <String>[];
+      final media = testMediaAccess();
+      addTearDown(media.dispose);
       await tester.pumpWidget(ProviderScope(
-        overrides: [databaseProvider.overrideWithValue(_database)],
+        overrides: [
+          databaseProvider.overrideWithValue(_database),
+          mediaAccessProvider.overrideWithValue(media),
+        ],
         child: MaterialApp(
           locale: const Locale('zh'),
           supportedLocales: AppLocalizations.supportedLocales,
@@ -639,6 +744,7 @@ Future<_UploadHarness> _pumpUploadHarness(
   bool real = true,
   bool withPet = true,
   MediaAccessService? mediaOverride,
+  FutureOr<MediaUse>? mediaUse,
 }) async {
   SharedPreferences.setMockInitialValues({
     if (real) 'access_token': 'test-upload-session',
@@ -676,6 +782,7 @@ Future<_UploadHarness> _pumpUploadHarness(
           valueListenable: harness.selection,
           builder: (context, images, child) => ImageUploadWidget(
             images: images,
+            mediaUse: mediaUse,
             onChanged: (value) {
               harness.events.add('changed');
               harness.changes.add(value);

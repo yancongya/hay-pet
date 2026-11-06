@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haypet_mobile/api/client.dart';
+import 'package:haypet_mobile/database/app_database.dart';
 import 'package:haypet_mobile/l10n/app_localizations.dart';
 import 'package:haypet_mobile/models/event_record.dart';
 import 'package:haypet_mobile/models/expense_record.dart';
@@ -13,7 +14,9 @@ import 'package:haypet_mobile/models/record_type.dart';
 import 'package:haypet_mobile/models/saved_record_creation.dart';
 import 'package:haypet_mobile/models/weight_record.dart';
 import 'package:haypet_mobile/providers/event_providers.dart';
+import 'package:haypet_mobile/providers/database_providers.dart';
 import 'package:haypet_mobile/providers/expense_providers.dart';
+import 'package:haypet_mobile/providers/media_access_provider.dart';
 import 'package:haypet_mobile/providers/pet_providers.dart';
 import 'package:haypet_mobile/providers/record_form_provider.dart';
 import 'package:haypet_mobile/providers/user_tag_providers.dart';
@@ -24,6 +27,7 @@ import 'package:haypet_mobile/repositories/in_memory_expense_repository.dart';
 import 'package:haypet_mobile/repositories/in_memory_pet_repository.dart';
 import 'package:haypet_mobile/repositories/in_memory_user_tag_repository.dart';
 import 'package:haypet_mobile/repositories/in_memory_weight_repository.dart';
+import 'package:haypet_mobile/services/media_access_service.dart';
 import 'package:haypet_mobile/utils/taxonomy_resolver.dart';
 import 'package:haypet_mobile/widgets/record/record_form_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -225,14 +229,24 @@ class _Harness {
     if (entry == _Entry.checkin) {
       h.task = await h.events.seedTask(pet.id);
     }
+    final database = AppDatabase.memory();
+    final media = MediaAccessService(
+        client: ApiClient(baseUrl: 'https://saved-record.test/api/v1'),
+        isCurrentSession: () => true);
     h.container = ProviderContainer(overrides: [
+      databaseProvider.overrideWithValue(database),
+      mediaAccessProvider.overrideWithValue(media),
       petRepositoryProvider.overrideWithValue(pets),
       weightRepositoryProvider.overrideWithValue(h.weights),
       expenseRepositoryProvider.overrideWithValue(h.expenses),
       eventRepositoryProvider.overrideWithValue(h.events),
       userTagRepositoryProvider.overrideWithValue(InMemoryUserTagRepository()),
     ]);
-    addTearDown(h.container.dispose);
+    addTearDown(() async {
+      h.container.dispose();
+      media.dispose();
+      await database.close();
+    });
     await h.container.read(petStateProvider.notifier).loadPets();
     await h.container.read(weightStateProvider.notifier).loadWeights();
     await h.container.read(expenseStateProvider.notifier).loadExpenses();

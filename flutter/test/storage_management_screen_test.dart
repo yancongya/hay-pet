@@ -1,11 +1,16 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
+
+import 'package:drift/drift.dart' hide isNull, isNotNull;
+import 'package:drift/native.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haypet_mobile/api/client.dart';
+import 'package:haypet_mobile/database/app_database.dart';
 import 'package:haypet_mobile/models/local_storage_stats.dart';
 import 'package:haypet_mobile/models/pet_config.dart';
 import 'package:haypet_mobile/providers/account_storage_providers.dart';
@@ -24,10 +29,18 @@ import 'package:haypet_mobile/repositories/in_memory_weight_repository.dart';
 import 'package:haypet_mobile/repositories/pet_config_repository.dart';
 import 'package:haypet_mobile/screens/settings/data_management_detail_screens.dart';
 import 'package:haypet_mobile/screens/settings/settings_subpage_widgets.dart';
+import 'package:haypet_mobile/services/account_storage_scope.dart';
+import 'package:haypet_mobile/services/drift_account_settings_store.dart';
+import 'package:haypet_mobile/services/drift_sync_change_store.dart';
+import 'package:haypet_mobile/services/media_use.dart';
+import 'package:haypet_mobile/services/native_media_store.dart';
+import 'package:haypet_mobile/services/sync_change_store.dart';
 import 'package:haypet_mobile/utils/media_cleanup.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/media_access_fixture.dart';
 
 const _backend = 'https://storage-widget.example/api/v1';
 
@@ -35,6 +48,107 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({'access_token': 'global-poison'});
   });
+
+  for (final outcome in ['success', 'failure', 'account switch']) {
+    testWidgets('cleanup confirmation preserves ownership on $outcome',
+        (tester) async {
+      final scope =
+          AccountStorageScope.account(backendUrl: _backend, userId: 'user-a');
+      final gate = _CleanupGate();
+      late Directory root;
+      late AppDatabase db;
+      late NativeMediaStore media;
+      late DriftSyncChangeStore queue;
+      late File file;
+      var active = true;
+      await tester.runAsync(() async {
+        root = await Directory.systemTemp.createTemp('haypet-cleanup-ui-');
+        db = AppDatabase(
+            NativeDatabase(File('${root.path}/db.sqlite')).interceptWith(gate));
+        media = NativeMediaStore(db,
+            scope: scope, directory: root, isCurrentSession: () => active);
+        queue = DriftSyncChangeStore(db, scope: scope, media: media);
+        await queue.listPending();
+        await DriftAccountSettingsStore(db, scope: scope, changeStore: queue)
+            .read();
+        await db.into(db.petRows).insert(PetRowsCompanion.insert(
+            id: 'pet',
+            name: 'Pet',
+            createdAt: DateTime.utc(2026),
+            updatedAt: DateTime.utc(2026)));
+        final draft = await media.beginUse(MediaUseKind.draft);
+        final input = await draft.run(
+            () => media.stage('pet', filename: 'audio.wav', bytes: [1, 2, 3]));
+        await draft.close();
+        file = File(
+            '${root.path}/haypet_media/${scope.namespace}/${Uri.parse(input['url'] as String).pathSegments.single}');
+      });
+      addTearDown(() async {
+        if (!gate.proceed.isCompleted) gate.proceed.complete();
+        await db.close();
+        await root.delete(recursive: true);
+      });
+      final h = _Harness(changeStore: queue);
+      h.scan = media.scanForCleanup;
+      final stats = h.container.listen(localStorageStatsProvider, (_, __) {});
+      addTearDown(stats.close);
+      await h.pump(tester, screen: const DataCleanupScreen());
+      await pumpUntilMedia(
+          tester, () => h.container.read(orphanMediaScanProvider).hasValue,
+          reason: 'The real local index must finish scanning');
+      await tester.scrollUntilVisible(find.text('删除孤儿媒体文件'), 200);
+      await tester.tap(find.text('删除孤儿媒体文件'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('云端文件、业务记录'), findsOneWidget);
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+      expect(await tester.runAsync(file.exists), isTrue);
+      expect(gate.entered, isFalse);
+
+      await tester.tap(find.text('删除孤儿媒体文件'));
+      await tester.pumpAndSettle();
+      gate.enabled = true;
+      gate.fail = outcome == 'failure';
+      await tester.tap(find.widgetWithText(FilledButton, '删除'));
+      await pumpUntilMedia(tester, () => gate.entered,
+          reason: 'The confirmed cleanup must reach its durable intent');
+      expect(
+          tester
+              .widget<FilledButton>(find.widgetWithText(FilledButton, '删除'))
+              .onPressed,
+          isNull);
+      expect(
+          tester
+              .widget<TextButton>(find.widgetWithText(TextButton, '取消'))
+              .onPressed,
+          isNull);
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      if (outcome == 'account switch') {
+        active = false;
+        h.session.replace(_session('user-b', 'token-b', 2));
+      }
+      gate.proceed.complete();
+      await pumpUntilMedia(
+          tester, () => find.byType(AlertDialog).evaluate().isEmpty,
+          reason: 'Completion must dismiss the busy dialog');
+      expect(await tester.runAsync(file.exists), outcome != 'success');
+      if (outcome == 'success') {
+        expect(find.text('已回收 1 个本机媒体文件'), findsOneWidget);
+      } else if (outcome == 'failure') {
+        expect(find.textContaining('清理中断'), findsOneWidget);
+      } else {
+        expect(find.text('账号或页面已变更，请重新查看清理结果'), findsOneWidget);
+      }
+      if (outcome != 'account switch') {
+        expect(h.scans, 2);
+        expect(h.measurements, 2);
+      }
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
 
   testWidgets(
       'refresh refetches both providers; rebuilds do not start requests',
@@ -289,6 +403,24 @@ SessionState _session(String user, String token, int revision) => SessionState(
       authRevision: revision,
     );
 
+class _CleanupGate extends QueryInterceptor {
+  bool enabled = false;
+  bool entered = false;
+  bool fail = false;
+  final proceed = Completer<void>();
+
+  @override
+  Future<int> runInsert(
+      QueryExecutor executor, String statement, List<Object?> args) async {
+    if (enabled && statement.contains('"native_media_retirement_rows"')) {
+      entered = true;
+      await proceed.future;
+      if (fail) throw StateError('Injected journal failure');
+    }
+    return super.runInsert(executor, statement, args);
+  }
+}
+
 class _TestSession extends SessionNotifier {
   _TestSession() : super(backendUrl: _backend) {
     state = _session('user-a', 'token-a', 1);
@@ -301,13 +433,15 @@ class _TestSession extends SessionNotifier {
 }
 
 class _Harness {
-  _Harness() {
+  _Harness({SyncChangeStore? changeStore}) {
     transport = MockClient((request) async {
       requests.add(request);
       return http.Response(jsonEncode(await reply(request)), 200,
           headers: {'content-type': 'application/json; charset=utf-8'});
     });
     container = ProviderContainer(overrides: [
+      if (changeStore != null)
+        syncChangeStoreProvider.overrideWithValue(changeStore),
       sessionProvider.overrideWith((ref) => session),
       apiBaseUrlProvider.overrideWithValue(_backend),
       accountApiClientProvider.overrideWith((ref) {

@@ -13,6 +13,7 @@ import 'account_identity_store.dart';
 import 'account_storage_scope.dart';
 import 'lesson_schedule_store.dart';
 import 'media_access_service.dart';
+import 'media_use.dart';
 import 'native_media_store.dart';
 
 const _lessonAlarmId = 24071;
@@ -52,8 +53,8 @@ Future<void> playScheduledLessonAlarm() async {
   var mediaActive = true;
   AppDatabase? mediaDatabase;
   NativeMediaStore? localMedia;
-  Future<T?> withLocalMedia<T>(
-      Future<T?> Function(NativeMediaStore store) read) async {
+  Future<T> withLocalMedia<T>(
+      Future<T> Function(NativeMediaStore store) read) async {
     if (!mediaActive || !await checkSession() || !mediaActive) {
       throw MediaAccessException(MediaAccessFailure.staleSession);
     }
@@ -64,6 +65,7 @@ Future<void> playScheduledLessonAlarm() async {
     );
     final value = await read(store);
     if (!mediaActive || !await checkSession() || !mediaActive) {
+      if (value is MediaUse) await value.close();
       throw MediaAccessException(MediaAccessFailure.staleSession);
     }
     return value;
@@ -83,6 +85,8 @@ Future<void> playScheduledLessonAlarm() async {
         withLocalMedia((store) => store.readLocalUrl(source)),
     localBytesReader: (source) =>
         withLocalMedia((store) => store.readLocalBytes(source)),
+    localUseFactory: (kind, {sources = const <String>[]}) =>
+        withLocalMedia((store) => store.beginUse(kind, sources: sources)),
   );
   final loopCount = schedule.loopCount;
   final timerMinutes = schedule.timerMinutes;
@@ -90,6 +94,7 @@ Future<void> playScheduledLessonAlarm() async {
   final deadline = startedAt.add(Duration(minutes: timerMinutes));
   var completedLoops = 0;
   final player = AudioPlayer();
+  MediaUse? use;
   DateTime? playbackStarted;
   DateTime? lastRenewal;
   var checkingSession = false;
@@ -97,7 +102,7 @@ Future<void> playScheduledLessonAlarm() async {
     if (checkingSession) return;
     checkingSession = true;
     try {
-      if (!await checkSession()) await player.stop();
+      if (!await checkSession() && mediaActive) await player.stop();
     } catch (_) {
       current = false;
     } finally {
@@ -106,7 +111,11 @@ Future<void> playScheduledLessonAlarm() async {
   });
 
   try {
-    final url = await media.readUrl(schedule.audioUrl);
+    use = await media.beginUse(
+      MediaUseKind.playback,
+      sources: [schedule.audioUrl],
+    );
+    final url = await use.run(() => media.readUrl(schedule.audioUrl));
     if (!await checkSession()) return;
     await player.setUrl(url);
     if (!await checkSession()) return;
@@ -134,7 +143,9 @@ Future<void> playScheduledLessonAlarm() async {
           }
           lastRenewal = DateTime.now();
           final position = player.position;
-          final renewed = await media.readUrl(schedule.audioUrl, refresh: true);
+          final renewed = await use.run(
+            () => media.readUrl(schedule.audioUrl, refresh: true),
+          );
           if (!await checkSession()) break;
           await player.setUrl(renewed, initialPosition: position);
           if (!await checkSession()) break;
@@ -152,13 +163,15 @@ Future<void> playScheduledLessonAlarm() async {
   } finally {
     sessionTimer.cancel();
     mediaActive = false;
-    media.dispose();
     try {
       await player.stop();
     } finally {
       try {
         await player.dispose();
+        // A failed native disposal must retain its persistent file protection.
+        await use?.close();
       } finally {
+        media.dispose();
         apiHttp.close();
         await mediaDatabase?.close();
       }

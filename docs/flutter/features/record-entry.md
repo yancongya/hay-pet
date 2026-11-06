@@ -89,6 +89,10 @@ panel:
      uses the shared media resolver; video preview reuses the album's
      `MediaVideoPlayer`, with paused entry, seek, mute, localized retry and
      close/background/route-change cleanup. See `photos.md` for playback scope.
+   - The editor owns one draft media use until save/cancel and admitted work end;
+     attachment panels borrow it rather than ending protection when hidden.
+     Account/pet changes reject old drafts. Native persistence/collection rules:
+     [media lifetime](../DATA_CONTRACT.md#native-media-lifetime-and-collection-schema-v17).
 
 8. Localization and layout
    - Date/time controls must use Chinese labels and compact mobile-friendly

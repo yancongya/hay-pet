@@ -46,8 +46,13 @@ Add a first-class `网课` tab for audio training. The tab lists pet-scoped audi
   realtime refresh is deduplicated by stable ID.
 - Native audio metadata shares the album's `SyncingPhotoRepository` transaction:
   a stable ID, Photo row and complete pending snapshot commit before HTTP.
-  A failed authenticated binary upload is an error, not a fictional local URL.
-  Full offline binary persistence remains separate work.
+  Native binary persistence uses the [existing media outbox](photos.md#native-media-foundation),
+  not a fictional local URL after an upload error.
+- Upload keeps a draft use through picker, bytes and metadata persistence.
+  Foreground playback and Android alarm consumers keep per-input protection until
+  native stop/dispose succeeds. Player operations are serialized so an old stop
+  cannot unload a new source. A failed disposal does not release its protection.
+  See the shared [media lifetime contract](../DATA_CONTRACT.md#native-media-lifetime-and-collection-schema-v17).
 - Current batch evidence and limitations:
   [Photo sync acceptance](../../verification/2026-11-05-photo-sync.md).
   Browser catalog/foreground playback is not device alarm/background acceptance.

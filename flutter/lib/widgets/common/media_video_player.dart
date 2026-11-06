@@ -9,6 +9,7 @@ import 'package:video_player/video_player.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers/media_access_provider.dart';
 import '../../services/media_access_service.dart';
+import '../../services/media_use.dart';
 
 class MediaVideoPlayer extends ConsumerStatefulWidget {
   const MediaVideoPlayer({
@@ -27,6 +28,7 @@ class MediaVideoPlayer extends ConsumerStatefulWidget {
 class _MediaVideoPlayerState extends ConsumerState<MediaVideoPlayer>
     with WidgetsBindingObserver {
   VideoPlayerController? _controller;
+  _VideoPlayback? _playback;
   Timer? _initializationTimeout;
   bool _failed = false;
   bool _busy = false;
@@ -94,14 +96,29 @@ class _MediaVideoPlayerState extends ConsumerState<MediaVideoPlayer>
     _playRequest++;
     _initializationTimeout?.cancel();
     _initializationTimeout = null;
+    final playback = _playback;
     final controller = _controller;
+    _playback = null;
     _controller = null;
     _failed = false;
     _busy = false;
     _seekPosition = null;
     if (controller != null) {
       controller.removeListener(_changed);
-      unawaited(controller.dispose());
+    }
+    if (playback != null) unawaited(_closePlayback(playback));
+  }
+
+  Future<void> _closePlayback(_VideoPlayback playback) async {
+    try {
+      await playback.close();
+    } catch (error, stack) {
+      FlutterError.reportError(FlutterErrorDetails(
+        exception: error,
+        stack: stack,
+        library: 'media_video_player',
+        context: ErrorDescription('while disposing a video playback'),
+      ));
     }
   }
 
@@ -114,14 +131,25 @@ class _MediaVideoPlayerState extends ConsumerState<MediaVideoPlayer>
     final request = _loadRequest;
     final playRequest = _playRequest;
     final media = _media;
+    final original = widget.url;
     bool current() =>
         mounted &&
         request == _loadRequest &&
         identical(media, _media) &&
         media.isCurrentSession;
     VideoPlayerController? controller;
+    _VideoPlayback? playback;
+    var retained = false;
     try {
-      final source = await media.readUrl(widget.url, refresh: refresh);
+      final use = await media.beginUse(
+        MediaUseKind.playback,
+        sources: [original],
+      );
+      playback = _VideoPlayback(use);
+      if (!current()) return;
+      final source = await use.run(
+        () => media.readUrl(original, refresh: refresh),
+      );
       if (!current()) return;
       final uri = Uri.parse(source);
       if (source.startsWith('assets/')) {
@@ -136,6 +164,8 @@ class _MediaVideoPlayerState extends ConsumerState<MediaVideoPlayer>
       } else {
         controller = VideoPlayerController.networkUrl(uri);
       }
+      playback.controller = controller;
+      _playback = playback;
       _controller = controller;
       controller.addListener(_changed);
       _initializationTimeout = Timer(const Duration(seconds: 30), () {
@@ -157,12 +187,24 @@ class _MediaVideoPlayerState extends ConsumerState<MediaVideoPlayer>
           _routeCurrent) {
         await controller.play();
       }
+      retained = current() && identical(_playback, playback);
     } catch (_) {
       if (current() && identical(_controller, controller)) {
         setState(() => _failed = true);
       }
+    } finally {
+      if (!retained && playback != null) {
+        if (identical(_playback, playback)) {
+          controller?.removeListener(_changed);
+          _controller = null;
+          _playback = null;
+          _initializationTimeout?.cancel();
+          _initializationTimeout = null;
+        }
+        await _closePlayback(playback);
+      }
     }
-    if (current() && identical(_controller, controller)) {
+    if (current()) {
       _initializationTimeout?.cancel();
       _initializationTimeout = null;
       setState(() {});
@@ -378,5 +420,21 @@ class _MediaVideoPlayerState extends ConsumerState<MediaVideoPlayer>
     return duration.inHours > 0
         ? '${duration.inHours}:$minutes:$seconds'
         : '${duration.inMinutes}:$seconds';
+  }
+}
+
+class _VideoPlayback {
+  _VideoPlayback(this.use);
+
+  final MediaUse use;
+  VideoPlayerController? controller;
+  Future<void>? _closing;
+
+  Future<void> close() => _closing ??= _close();
+
+  Future<void> _close() async {
+    // The native decoder may still hold the file after URL resolution.
+    await controller?.dispose();
+    await use.close();
   }
 }

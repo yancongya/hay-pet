@@ -857,7 +857,7 @@ void main() {
     expect(
         (await h.db.customSelect('PRAGMA user_version').getSingle())
             .read<int>('user_version'),
-        16);
+        17);
   });
 }
 

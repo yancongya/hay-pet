@@ -219,9 +219,9 @@ separate server measurement; do not sum cloud and local copies as one quota.
 The legacy global-document orphan cleaner is disabled at scan and execution.
 Current-page references and the absence of a business row do not prove that a
 file is disposable: it may be a draft, in-flight upload or retained recovery
-input. There is no automatic age-based deletion. Durable retirement/reference
-proof, draft leases and recoverable file/index cleanup remain P1 work, separately
-from read-only accounting and device acceptance.
+input. There is no automatic age-based deletion. The schema-v17 lifecycle below
+supplies the additional proof for new managed inputs; legacy or unknown inputs
+remain protected. Read-only accounting and device acceptance are separate.
 
 `readNativeMediaReferences` inspects the persisted account-wide reference graph
 in one read transaction, including unselected pets, record attachments, photo
@@ -234,11 +234,47 @@ only the explicit restoration-job receipt map is restricted to original sources.
 Missing account settings/outbox migration markers, duplicate JSON keys, corrupt
 or ambiguous inputs and traversal limits make the snapshot incomplete. The
 reader does not migrate preferences to manufacture a successful check.
-The cleanup entry reports that protection state without
-modifying files or repairing source rows. A complete persisted reference snapshot
-is not proof that drafts, uploads or playback have finished and does not authorize
-deletion. This read-only step needs no schema change or application build.
-Current evidence is in the [reference-check acceptance](../verification/2026-11-06-media-references.md).
+The reader itself never modifies files or repairs source rows. A complete
+persisted reference snapshot alone does not authorize deletion. Its original
+read-only acceptance is in the [reference-check report](../verification/2026-11-06-media-references.md).
+
+### Native Media Lifetime and Collection (Schema v17)
+
+- `MediaUse` scopes work through the shared media service. Draft protection spans
+  file selection, upload and business save/cancel; record attachment controls borrow
+  the parent editor's handle. Video, lessons and Android alarm playback hold a use
+  until their native consumer has actually stopped/disposed. Byte reads and upload
+  transfers have short-lived uses. Closing waits for admitted asynchronous work.
+- Uses and their input references persist in the same account database. Each new
+  draft-produced input records its producer ID. Only a closed, valid draft producer
+  with no active readers and no persisted references is a collection candidate.
+  A failed release or crashed use remains protected for its own inputs, not for
+  every file in the account. No TTL guesses that a native consumer has ended.
+- Existing v16 inputs retain `producerUseId = null`; unindexed/partial files,
+  changed bytes, ambiguous paths and symlinks are never promoted to candidates.
+  Unreadable account/reference state fails closed. A UI path/size alone is not
+  deletion authority: execution rechecks namespace, index fingerprint, file hash,
+  business references and consumers. Each selection is bounded to 500 inputs.
+- A committed `prepared` journal precedes rename into a private quarantine name.
+  A second writer transaction rechecks protection, renames and marks `committed`.
+  Recovery restores `prepared` files; `committed` inputs are rechecked before unlink.
+  The index remains until unlink; a minimal permanent `done` tombstone then rejects
+  stale local references entering the outbox. File steps hold the existing SQLite
+  writer lock, including other connections, without network I/O under that lock.
+  Enqueue/replacement captures nested JSON before awaiting, so mutable caller data
+  cannot change a validated reference before persistence. This guard covers the
+  managed outbox paths, not arbitrary SQL writes or external filesystem tools.
+  The media directory is private and store-owned; the database lock does not
+  coordinate external processes replacing paths during verification/rename/unlink.
+  Do not use it as a concurrently writable shared or externally cleaned folder.
+- Opening a media use or scanning may replay previously authorized retirement
+  journals. These entrypoints are not strictly read-only. Recovery never starts a
+  new cleanup decision; conflicts or mismatched snapshots retain files/journals.
+  An interrupted collection reports only confirmed completions and requests a
+  rescan, not an unverified promise that all remaining files still exist.
+- Local collection does not delete cloud files or business rows. Canonical cloud
+  URLs can still be downloaded. This is not arbitrary system-cache cleaning,
+  automatic abandoned-draft recovery, or proof of Android/iOS device behavior.
 
 ### Native Timestamp Precision (Schema v10)
 

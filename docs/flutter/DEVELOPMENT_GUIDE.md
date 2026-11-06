@@ -29,7 +29,8 @@ This guide exists to stop ad-hoc Flutter rewrites. Every non-trivial Flutter fea
    - Run `dart format` on touched Flutter files.
    - Run `git diff --check`.
    - Run a focused `flutter analyze` command for the changed area.
-   - Restart the 5190 preview for visual changes.
+   - For visual acceptance, rebuild/restart the relevant preview only when needed
+     under the Build and Cleanup rules in `docs/development-standards.md`.
    - Verify feature behavior with a real backend account unless the change is purely visual.
 
 ## Migration Contract Minimum

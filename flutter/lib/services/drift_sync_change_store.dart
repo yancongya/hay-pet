@@ -28,6 +28,9 @@ class DriftSyncChangeStore extends SyncChangeStore {
   final AccountStorageScope scope;
   final NativeMediaStore? _media;
 
+  NativeMediaStore get nativeMedia =>
+      _media ?? NativeMediaStore(database, scope: scope);
+
   @override
   Future<PendingSyncChange?> prepareForPush(
       PendingSyncChange change, ApiClient client,
@@ -127,16 +130,25 @@ class DriftSyncChangeStore extends SyncChangeStore {
 
   @override
   Future<void> enqueue(PendingSyncChange change,
-          {bool Function()? isCurrentSession}) =>
-      _transaction(() async {
-        await NativePetDeletionStore(database).assertEnqueue(change);
-        await (database.delete(database.syncOutboxRows)
-              ..where((row) =>
-                  row.entityType.equals(change.entityType) &
-                  row.entityId.equals(change.entityId)))
-            .go();
-        await _insert(change);
-      }, isCurrentSession: isCurrentSession);
+      {bool Function()? isCurrentSession}) async {
+    final snapshot = _snapshot(change);
+    await _transaction(() async {
+      await NativePetDeletionStore(database).assertEnqueue(snapshot);
+      await nativeMedia.assertReferencesCanBeSaved(snapshot);
+      await (database.delete(database.syncOutboxRows)
+            ..where((row) =>
+                row.entityType.equals(snapshot.entityType) &
+                row.entityId.equals(snapshot.entityId)))
+          .go();
+      await _insert(snapshot);
+    }, isCurrentSession: isCurrentSession);
+  }
+
+  // Capture nested JSON before the first await: validation and persistence must
+  // see identical bytes even if a caller later edits its draft's map or lists.
+  static PendingSyncChange _snapshot(PendingSyncChange change) =>
+      PendingSyncChange.fromJson(
+          jsonDecode(jsonEncode(change.toJson())) as Map<String, dynamic>);
 
   Future<void> _insert(PendingSyncChange change) async {
     await database.into(database.syncOutboxRows).insert(
@@ -150,14 +162,15 @@ class DriftSyncChangeStore extends SyncChangeStore {
   }
 
   @override
-  Future<void> replaceAll(List<PendingSyncChange> changes) {
-    final replacement = List<PendingSyncChange>.of(changes);
-    return _transaction(() async {
+  Future<void> replaceAll(List<PendingSyncChange> changes) async {
+    final replacement = changes.map(_snapshot).toList();
+    await _transaction(() async {
       _validateUnique(replacement);
       await NativePetDeletionStore(database)
           .assertQueueReplacement(replacement);
       for (final change in replacement) {
         await NativePetDeletionStore(database).assertEnqueue(change);
+        await nativeMedia.assertReferencesCanBeSaved(change);
       }
       await database.delete(database.syncOutboxRows).go();
       for (final change in replacement) {

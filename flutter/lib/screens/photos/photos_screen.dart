@@ -9,10 +9,13 @@ import '../../widgets/common/media_image.dart';
 
 import '../../models/photo.dart';
 import '../../models/user_tag.dart';
+import '../../providers/media_access_provider.dart';
 import '../../providers/pet_providers.dart';
 import '../../providers/photo_providers.dart';
+import '../../providers/session_providers.dart';
 import '../../providers/settings_providers.dart';
 import '../../providers/user_tag_providers.dart';
+import '../../services/media_use.dart';
 import '../../theme/theme.dart';
 import '../../theme/tokens.dart';
 import '../../utils/media_resolver.dart';
@@ -202,106 +205,122 @@ class _PhotosScreenState extends ConsumerState<PhotosScreen> {
   }
 
   Future<void> _pickMedia({required _MediaPickType type}) async {
+    if (!mounted) return;
+    final session = ref.read(sessionProvider);
+    if (session.loading) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('登录状态正在加载，请稍后重试')),
+      );
+      return;
+    }
     final pet = ref.read(petStateProvider).activePet;
     if (pet == null) return;
     final repository = ref.read(photoRepositoryProvider);
     final notifier = ref.read(photoStateProvider.notifier);
     bool isCurrent() =>
         mounted &&
+        identical(ref.read(sessionProvider), session) &&
         identical(ref.read(photoStateProvider.notifier), notifier) &&
         ref.read(petStateProvider).activePet?.id == pet.id;
-    XFile? file;
+    MediaUse? use;
+    var failureMessage = '当前环境不支持此媒体入口，请重试';
     try {
-      _checkMediaLimits(
-          type == _MediaPickType.videoGallery ||
-              type == _MediaPickType.videoCamera,
-          0);
-      file = switch (type) {
-        _MediaPickType.imageGallery => await ImagePicker().pickImage(
-            source: ImageSource.gallery,
-            imageQuality: 88,
-            maxWidth: 1600,
-          ),
-        _MediaPickType.imageCamera => await ImagePicker().pickImage(
-            source: ImageSource.camera,
-            imageQuality: 88,
-            maxWidth: 1600,
-          ),
-        _MediaPickType.videoGallery => await ImagePicker().pickVideo(
-            source: ImageSource.gallery,
-            maxDuration: const Duration(minutes: 3),
-          ),
-        _MediaPickType.videoCamera => await ImagePicker().pickVideo(
-            source: ImageSource.camera,
-            maxDuration: const Duration(minutes: 3),
-          ),
-      };
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-            content:
-                Text(userFacingError(error, fallback: '当前环境不支持此媒体入口，请重试'))),
-      );
-      return;
-    }
-    if (file == null || !isCurrent()) return;
-    try {
-      final bytes = await file.readAsBytes();
+      use = await ref.read(mediaAccessProvider).beginUse(MediaUseKind.draft);
       if (!isCurrent()) return;
-      final isVideo = type == _MediaPickType.videoGallery ||
-          type == _MediaPickType.videoCamera ||
-          (file.mimeType?.startsWith('video/') ?? false) ||
-          isVideoMedia(file.name);
-      _checkMediaLimits(isVideo, bytes.length);
-      final uploaded = await repository.uploadMedia(
-        pet.id,
-        filename: file.name,
-        bytes: bytes,
-      );
-      if (!isCurrent()) return;
-      _checkMediaLimits(isVideo, bytes.length);
-      final mime = uploaded['mime_type'] as String? ??
-          file.mimeType ??
-          (isVideo ? 'video/mp4' : 'image/jpeg');
-      final photo = PetPhoto(
-        id: 'p-${DateTime.now().microsecondsSinceEpoch}',
-        petId: pet.id,
-        name: uploaded['name'] as String? ?? file.name,
-        url: uploaded['url'] as String? ?? '',
-        type: isVideo ? 'video' : 'image',
-        source: 'manual',
-        tags: const [],
-        mimeType: mime,
-        sizeBytes: uploaded['size_bytes'] as int? ?? bytes.length,
-        storageKey: uploaded['storage_key'] as String?,
-        metadata: {
-          if (uploaded['thumbnail_url'] != null)
-            'thumbnail_url': uploaded['thumbnail_url'],
-          if (uploaded['thumbnail_storage_key'] != null)
-            'thumbnail_storage_key': uploaded['thumbnail_storage_key'],
-          if (uploaded['original_size_bytes'] != null)
-            'original_size_bytes': uploaded['original_size_bytes'],
-          if (uploaded['compressed'] != null)
-            'compressed': uploaded['compressed'],
-          if (uploaded['width'] != null) 'width': uploaded['width'],
-          if (uploaded['height'] != null) 'height': uploaded['height'],
-        },
-        isFavorite: false,
-        createdAt: DateTime.now(),
-      );
-      final created = await notifier.addPhoto(photo);
-      if (!mounted || !isCurrent() || created == null) return;
-      final warning = ref.read(photoStateProvider).error;
-      if (warning != null) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(warning)));
-      }
+      await use.run(() async {
+        if (!isCurrent()) return;
+        _checkMediaLimits(
+            type == _MediaPickType.videoGallery ||
+                type == _MediaPickType.videoCamera,
+            0);
+        final file = switch (type) {
+          _MediaPickType.imageGallery => await ImagePicker().pickImage(
+              source: ImageSource.gallery,
+              imageQuality: 88,
+              maxWidth: 1600,
+            ),
+          _MediaPickType.imageCamera => await ImagePicker().pickImage(
+              source: ImageSource.camera,
+              imageQuality: 88,
+              maxWidth: 1600,
+            ),
+          _MediaPickType.videoGallery => await ImagePicker().pickVideo(
+              source: ImageSource.gallery,
+              maxDuration: const Duration(minutes: 3),
+            ),
+          _MediaPickType.videoCamera => await ImagePicker().pickVideo(
+              source: ImageSource.camera,
+              maxDuration: const Duration(minutes: 3),
+            ),
+        };
+        if (file == null || !isCurrent()) return;
+        failureMessage = '上传失败，请检查网络后重试';
+        final bytes = await file.readAsBytes();
+        if (!isCurrent()) return;
+        final isVideo = type == _MediaPickType.videoGallery ||
+            type == _MediaPickType.videoCamera ||
+            (file.mimeType?.startsWith('video/') ?? false) ||
+            isVideoMedia(file.name);
+        _checkMediaLimits(isVideo, bytes.length);
+        final uploaded = await repository.uploadMedia(
+          pet.id,
+          filename: file.name,
+          bytes: bytes,
+        );
+        if (!isCurrent()) return;
+        _checkMediaLimits(isVideo, bytes.length);
+        final mime = uploaded['mime_type'] as String? ??
+            file.mimeType ??
+            (isVideo ? 'video/mp4' : 'image/jpeg');
+        final photo = PetPhoto(
+          id: 'p-${DateTime.now().microsecondsSinceEpoch}',
+          petId: pet.id,
+          name: uploaded['name'] as String? ?? file.name,
+          url: uploaded['url'] as String? ?? '',
+          type: isVideo ? 'video' : 'image',
+          source: 'manual',
+          tags: const [],
+          mimeType: mime,
+          sizeBytes: uploaded['size_bytes'] as int? ?? bytes.length,
+          storageKey: uploaded['storage_key'] as String?,
+          metadata: {
+            if (uploaded['thumbnail_url'] != null)
+              'thumbnail_url': uploaded['thumbnail_url'],
+            if (uploaded['thumbnail_storage_key'] != null)
+              'thumbnail_storage_key': uploaded['thumbnail_storage_key'],
+            if (uploaded['original_size_bytes'] != null)
+              'original_size_bytes': uploaded['original_size_bytes'],
+            if (uploaded['compressed'] != null)
+              'compressed': uploaded['compressed'],
+            if (uploaded['width'] != null) 'width': uploaded['width'],
+            if (uploaded['height'] != null) 'height': uploaded['height'],
+          },
+          isFavorite: false,
+          createdAt: DateTime.now(),
+        );
+        final created = await notifier.addPhoto(photo);
+        if (!mounted || !isCurrent() || created == null) return;
+        final warning = ref.read(photoStateProvider).error;
+        if (warning != null) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(warning)));
+        }
+      });
     } catch (error) {
       if (!mounted || !isCurrent()) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(userFacingError(error, fallback: '上传失败，请检查网络后重试')),
+        content: Text(userFacingError(error, fallback: failureMessage)),
       ));
+    } finally {
+      try {
+        await use?.close();
+      } catch (error, stack) {
+        FlutterError.reportError(FlutterErrorDetails(
+          exception: error,
+          stack: stack,
+          context: ErrorDescription('closing album upload media use'),
+        ));
+      }
     }
   }
 

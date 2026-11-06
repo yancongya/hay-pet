@@ -216,14 +216,20 @@ gaps are recorded in [the verification report](../../verification/2026-11-05-set
 - Cleanup separates record deletion, orphan media and cache. State the target
   account/pet, confirm destructive actions, and retain data on cancellation or failure.
   The legacy path-only orphan scan/delete API is disabled: visible-page references
-  cannot prove draft, outbox, preservation and other-account safety. Both native
-  and unsupported-platform execution reject deletion instead of reporting zero
-  as success. Re-enabling cleanup requires durable retirement/reference proof,
-  active-draft protection and recoverable file/index deletion, not a time cutoff.
+  cannot prove draft, outbox, preservation and other-account safety. Unsupported
+  platforms reject deletion instead of reporting zero as success. Native v17
+  cleanup uses the shared media lifetime and retirement journal, not a time cutoff.
   Native cleanup first uses the shared account-wide persisted reference reader;
   incomplete/corrupt snapshots retain every file and display an explicit reason.
-  A successful read still leaves deletion disabled until lifecycle and recovery
-  protection is implemented. Current-page paths never become deletion authority.
+  A successful read alone is insufficient: each candidate also needs a closed
+  producer, no active readers and unchanged indexed bytes. Legacy/uncertain inputs
+  remain protected. The confirmation includes audio, states the account and cloud
+  boundary, blocks repeat actions/back while running, and refreshes local statistics
+  and the scan after completion. Old-account results cannot claim success in the
+  new session. A scan can replay a previously authorized interrupted retirement;
+  failure messages must not promise all files remain when unlink may have completed.
+  Current-page paths never become deletion authority. See the
+  [lifecycle contract](../DATA_CONTRACT.md#native-media-lifetime-and-collection-schema-v17).
 - Visitor/demo behavior must remain visibly separate from backend acceptance.
   Persistent secrets use managed `bwvault`; keep credentials out of docs and evidence.
 

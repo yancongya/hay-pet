@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -12,6 +13,7 @@ import '../../providers/session_providers.dart';
 import '../../providers/settings_providers.dart';
 import '../../screens/photos/photos_screen.dart' show AlbumMedia;
 import '../../services/media_access_service.dart';
+import '../../services/media_use.dart';
 import '../../theme/theme.dart';
 import '../../theme/tokens.dart';
 import '../../utils/media_resolver.dart';
@@ -24,6 +26,7 @@ class ImageUploadWidget extends ConsumerStatefulWidget {
     required this.images,
     this.onChanged,
     this.onBusyChanged,
+    this.mediaUse,
     this.maxCount = 3,
     this.maxPhotoSize,
     this.maxVideoSize,
@@ -34,6 +37,9 @@ class ImageUploadWidget extends ConsumerStatefulWidget {
   final List<String> images;
   final ValueChanged<List<String>>? onChanged;
   final ValueChanged<bool>? onBusyChanged;
+
+  /// A borrowed editor draft. Only independently created drafts are closed here.
+  final FutureOr<MediaUse>? mediaUse;
   final int maxCount;
   final int? maxPhotoSize;
   final int? maxVideoSize;
@@ -48,6 +54,84 @@ class _ImageUploadWidgetState extends ConsumerState<ImageUploadWidget> {
   final _picker = ImagePicker();
   final _pickedVideoPaths = <String>{};
   bool _busy = false;
+  late Future<MediaUse> _mediaUse;
+  Completer<MediaUse>? _ownedMediaUse;
+  SessionState? _mediaSession;
+  String? _mediaPetId;
+
+  @override
+  void initState() {
+    super.initState();
+    _bindMediaUse();
+    ref.listenManual(sessionProvider, (_, session) => _startMediaUse(session),
+        fireImmediately: true);
+  }
+
+  void _bindMediaUse() {
+    _mediaSession = null;
+    _mediaPetId = null;
+    final borrowed = widget.mediaUse;
+    _ownedMediaUse = borrowed == null ? Completer<MediaUse>() : null;
+    _mediaUse = borrowed == null
+        ? _ownedMediaUse!.future
+        : Future<MediaUse>.value(borrowed);
+    // Uploads still await this future and report acquisition errors to the user.
+    _mediaUse.ignore();
+  }
+
+  void _startMediaUse(SessionState session) {
+    if (_mediaSession != null || session.loading) return;
+    _mediaSession = session;
+    _mediaPetId = ref.read(petStateProvider).activePet?.id;
+    final owned = _ownedMediaUse;
+    if (owned != null) {
+      owned.complete(Future<MediaUse>.sync(
+        () => ref
+            .read(mediaAccessProvider)
+            .beginUse(MediaUseKind.draft, sources: widget.images),
+      ));
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant ImageUploadWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.mediaUse, widget.mediaUse)) {
+      _releaseOwnedMediaUse();
+      _bindMediaUse();
+      _startMediaUse(ref.read(sessionProvider));
+    }
+  }
+
+  void _releaseOwnedMediaUse() {
+    if (_ownedMediaUse != null && _mediaSession != null) {
+      unawaited(_closeMediaUse(_mediaUse));
+    }
+  }
+
+  Future<void> _closeMediaUse(Future<MediaUse> pending) async {
+    final MediaUse use;
+    try {
+      use = await pending;
+    } catch (_) {
+      return; // The original future retains acquisition errors for uploads.
+    }
+    try {
+      await use.close();
+    } catch (error, stack) {
+      FlutterError.reportError(FlutterErrorDetails(
+        exception: error,
+        stack: stack,
+        context: ErrorDescription('closing attachment media use'),
+      ));
+    }
+  }
+
+  @override
+  void dispose() {
+    _releaseOwnedMediaUse();
+    super.dispose();
+  }
 
   int get _remaining => widget.maxCount - widget.images.length;
   bool get _canAdd => _remaining > 0 && !widget.disabled && !_busy;
@@ -99,11 +183,14 @@ class _ImageUploadWidgetState extends ConsumerState<ImageUploadWidget> {
     );
   }
 
-  void _checkUploadContext(SessionState session, String? petId) {
+  void _checkUploadContext(
+      SessionState session, String? petId, Future<MediaUse> pending) {
     final current = ref.read(sessionProvider);
     if (current.loading ||
-        current.mode != session.mode ||
-        current.token != session.token ||
+        !identical(current, session) ||
+        !identical(session, _mediaSession) ||
+        !identical(pending, _mediaUse) ||
+        (session.isReal && petId != _mediaPetId) ||
         (session.isReal && ref.read(petStateProvider).activePet?.id != petId)) {
       throw Exception('账号或宠物已切换，请重新选择附件');
     }
@@ -129,68 +216,79 @@ class _ImageUploadWidgetState extends ConsumerState<ImageUploadWidget> {
       _showError('请先选择宠物，再添加附件');
       return;
     }
+    final pending = _mediaUse;
 
     setState(() => _busy = true);
     try {
       widget.onBusyChanged?.call(true);
       if (!mounted) return;
-      final files = await pick();
-      if (!mounted || files.isEmpty || widget.disabled || _remaining <= 0) {
-        return;
-      }
-      _checkUploadContext(session, petId);
-      final urls = <String>[];
-      final videoUrls = <String>{};
-      final selectedSizes = <({bool video, int bytes})>[];
-      for (final file in files.take(_remaining)) {
-        final video = isVideo ||
-            (file.mimeType?.startsWith('video/') ?? false) ||
-            isVideoMedia(file.name);
-        final size = await file.length();
-        if (!mounted) return;
-        _checkUploadContext(session, petId);
-        _checkMediaLimits(video, size);
-        selectedSizes.add((video: video, bytes: size));
-        var url = file.path;
-        if (session.isReal) {
-          final bytes = await file.readAsBytes();
-          if (!mounted) return;
-          _checkUploadContext(session, petId);
-          _checkMediaLimits(video, bytes.length);
-          final uploaded = await ref.read(photoRepositoryProvider).uploadMedia(
-                petId!,
-                filename: file.name,
-                bytes: bytes,
-              );
-          if (!mounted) return;
-          _checkUploadContext(session, petId);
-          url = (uploaded['url'] as String?)?.trim() ?? '';
-          final uri = Uri.tryParse(url);
-          var isDurable = url.startsWith('/uploads/') ||
-              (uri != null &&
-                  (uri.scheme == 'https' || uri.scheme == 'http') &&
-                  uri.host.isNotEmpty);
-          if (!kIsWeb && isManagedLocalMedia(url)) {
-            await ref.read(mediaAccessProvider).readBytes(url);
-            if (!mounted) return;
-            _checkUploadContext(session, petId);
-            isDurable = true;
-          }
-          if (!isDurable) {
-            throw Exception('附件上传未返回有效地址，请重试');
-          }
+      _checkUploadContext(session, petId, pending);
+      final repository = ref.read(photoRepositoryProvider);
+      final media = ref.read(mediaAccessProvider);
+      final use = await pending;
+      if (!mounted || widget.disabled) return;
+      _checkUploadContext(session, petId, pending);
+      await use.run(() async {
+        if (!mounted || widget.disabled) return;
+        _checkUploadContext(session, petId, pending);
+        final files = await pick();
+        if (!mounted || files.isEmpty || widget.disabled || _remaining <= 0) {
+          return;
         }
-        urls.add(url);
-        if (video) videoUrls.add(url);
-      }
-      if (!mounted || widget.disabled || urls.length > _remaining) return;
-      _checkUploadContext(session, petId);
-      for (final selected in selectedSizes) {
-        _checkMediaLimits(selected.video, selected.bytes);
-      }
-      // Commit the batch only after every upload has returned a durable URL.
-      _pickedVideoPaths.addAll(videoUrls);
-      _emit([...widget.images, ...urls]);
+        _checkUploadContext(session, petId, pending);
+        final urls = <String>[];
+        final videoUrls = <String>{};
+        final selectedSizes = <({bool video, int bytes})>[];
+        for (final file in files.take(_remaining)) {
+          final video = isVideo ||
+              (file.mimeType?.startsWith('video/') ?? false) ||
+              isVideoMedia(file.name);
+          final size = await file.length();
+          if (!mounted) return;
+          _checkUploadContext(session, petId, pending);
+          _checkMediaLimits(video, size);
+          selectedSizes.add((video: video, bytes: size));
+          var url = file.path;
+          if (session.isReal) {
+            final bytes = await file.readAsBytes();
+            if (!mounted) return;
+            _checkUploadContext(session, petId, pending);
+            _checkMediaLimits(video, bytes.length);
+            final uploaded = await repository.uploadMedia(
+              petId!,
+              filename: file.name,
+              bytes: bytes,
+            );
+            if (!mounted) return;
+            _checkUploadContext(session, petId, pending);
+            url = (uploaded['url'] as String?)?.trim() ?? '';
+            final uri = Uri.tryParse(url);
+            var isDurable = url.startsWith('/uploads/') ||
+                (uri != null &&
+                    (uri.scheme == 'https' || uri.scheme == 'http') &&
+                    uri.host.isNotEmpty);
+            if (!kIsWeb && isManagedLocalMedia(url)) {
+              await media.readBytes(url);
+              if (!mounted) return;
+              _checkUploadContext(session, petId, pending);
+              isDurable = true;
+            }
+            if (!isDurable) {
+              throw Exception('附件上传未返回有效地址，请重试');
+            }
+          }
+          urls.add(url);
+          if (video) videoUrls.add(url);
+        }
+        if (!mounted || widget.disabled || urls.length > _remaining) return;
+        _checkUploadContext(session, petId, pending);
+        for (final selected in selectedSizes) {
+          _checkMediaLimits(selected.video, selected.bytes);
+        }
+        // Commit the batch only after every upload has returned a durable URL.
+        _pickedVideoPaths.addAll(videoUrls);
+        _emit([...widget.images, ...urls]);
+      });
     } catch (error) {
       if (mounted) {
         _showError(userFacingError(error, fallback: '附件上传失败，请重试'));

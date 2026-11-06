@@ -4,6 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 RUN_WEB_SMOKE="${HAYPET_RUN_WEB_SMOKE:-0}"
 RUN_AUTH_JOURNEY="${HAYPET_RUN_AUTH_JOURNEY:-0}"
+RUN_NATIVE_RECORD_SMOKE="${HAYPET_RUN_NATIVE_RECORD_SMOKE:-0}"
 PORT_A="${HAYPET_WEB_PORT_A:-5190}"
 PORT_B="${HAYPET_WEB_PORT_B:-5191}"
 API_PORT="${HAYPET_API_PORT:-18080}"
@@ -105,8 +106,11 @@ CHECK_PORTS=("${HAYPET_PET_CONFIG_API_PORT:-18082}" "${HAYPET_USER_TAG_API_PORT:
 if [[ "$RUN_WEB_SMOKE" == "1" || "$RUN_AUTH_JOURNEY" == "1" ]]; then
   CHECK_PORTS+=("$PORT_A" "$PORT_B")
 fi
+if [[ "$RUN_AUTH_JOURNEY" == "1" || "$RUN_NATIVE_RECORD_SMOKE" == "1" ]]; then
+  CHECK_PORTS+=("$API_PORT")
+fi
 if [[ "$RUN_AUTH_JOURNEY" == "1" ]]; then
-  CHECK_PORTS+=("$API_PORT" "$VUE_PORT")
+  CHECK_PORTS+=("$VUE_PORT")
 fi
 "$SERVER_PYTHON" - "${CHECK_PORTS[@]}" <<'PY'
 import socket
@@ -166,6 +170,7 @@ run_step "Flutter private media consumers" \
   bash "$ROOT_DIR/scripts/run-flutter-test.sh" --no-pub --concurrency=1 \
     test/api_photo_repository_test.dart test/media_upload_retry_test.dart \
     test/native_media_store_test.dart test/native_media_migration_test.dart \
+    test/media_use_test.dart test/native_media_lifecycle_test.dart \
     test/native_storage_measurement_test.dart test/native_media_references_test.dart \
     test/native_media_sync_test.dart test/native_media_producer_test.dart \
     test/native_media_record_update_test.dart \
@@ -244,7 +249,9 @@ if [[ "$RUN_AUTH_JOURNEY" == "1" ]]; then
     run_step "Install temporary Playwright package" \
       npm --prefix "$PLAYWRIGHT_TMP" install --silent playwright
   fi
+fi
 
+if [[ "$RUN_NATIVE_RECORD_SMOKE" == "1" || "$RUN_AUTH_JOURNEY" == "1" ]]; then
   BACKEND_TMP="$(mktemp -d)"
   TEMP_DIRS+=("$BACKEND_TMP")
   printf '\n[smoke-sync] Start temporary FastAPI backend\n'
@@ -272,7 +279,11 @@ if [[ "$RUN_AUTH_JOURNEY" == "1" ]]; then
         test/media_upload_real_account_smoke_test.dart \
         test/catalog_sync_real_account_smoke_test.dart \
         --concurrency=1 --reporter expanded
+else
+  printf '\n[smoke-sync] Skipped Native Drift / real-account HTTP smoke. Set HAYPET_RUN_NATIVE_RECORD_SMOKE=1 to include it without a browser build.\n'
+fi
 
+if [[ "$RUN_AUTH_JOURNEY" == "1" ]]; then
   printf '\n[smoke-sync] Start Vue Web client\n'
   (
     cd "$ROOT_DIR/frontend"

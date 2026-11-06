@@ -10,7 +10,7 @@ Select focused checks and rebuild only as required by
 
 | Entry | Owner / purpose | Platform | Data mode | Evidence |
 | --- | --- | --- | --- | --- |
-| `smoke-sync-e2e.sh` | Cross-client regression orchestration | macOS/Linux | Disposable SQLite + real API accounts | Contract, required MCP SDK/SSE, optional browser/sync |
+| `smoke-sync-e2e.sh` | Cross-client regression orchestration | macOS/Linux | Disposable SQLite + real API accounts | Contract, required MCP SDK/SSE, optional Native HTTP and browser/sync |
 | `run-flutter-test.sh` | Flutter test runner; rejects test/native-asset/disk-full false success | macOS/Linux | Fixtures or explicit test-account env | Test coverage only |
 | `test-sync-edge-cases.sh` | Sync service focused regression | macOS/Linux | Isolated tests | Sync contracts |
 | `check-native-config.py` | Native plugin/permission declarations | Python 3 platforms | None | Static only |
@@ -19,6 +19,9 @@ Select focused checks and rebuild only as required by
 | `flutter-dev.ps1 -RealData` | Windows live preview and optional checks | Windows / Flutter SDK | Real; `-Demo` explicit | Manual preview, not automated acceptance |
 
 ```bash
+# Canonical checks plus Native Drift / real-account HTTP, no app/browser build
+HAYPET_RUN_NATIVE_RECORD_SMOKE=1 bash scripts/smoke-sync-e2e.sh
+
 # All existing contracts plus authenticated Vue / dual Flutter Web journey
 HAYPET_RUN_WEB_SMOKE=1 HAYPET_RUN_AUTH_JOURNEY=1 bash scripts/smoke-sync-e2e.sh
 
@@ -34,12 +37,27 @@ node --test scripts/tests/*.test.mjs
 git diff --check
 ```
 
-The authenticated mode serially runs
+`HAYPET_RUN_NATIVE_RECORD_SMOKE=1` adds the Native Drift / real-account HTTP
+group to the existing canonical checks. With `HAYPET_RUN_WEB_SMOKE` and
+`HAYPET_RUN_AUTH_JOURNEY` unset or `0`, it does not build an app, invalidate Web
+entrypoints, request npm/Playwright, or start Flutter Web/Vue/browser clients.
+It still runs the canonical contract, MCP, Flutter test and analysis groups;
+it is not a test filter or a separate runner.
+
+`HAYPET_RUN_AUTH_JOURNEY=1` continues to include the same Native HTTP group
+before the Vue/browser journey. Enabling both Native and authenticated modes
+starts the shared isolated backend once and runs that HTTP group once. Browser
+builds remain controlled only by the Web/authenticated flags.
+
+Both modes serially run
 `flutter/test/record_sync_real_account_smoke_test.dart` and
 `flutter/test/photo_sync_real_account_smoke_test.dart`, followed by
 `flutter/test/settings_sync_real_account_smoke_test.dart` and
 `flutter/test/catalog_sync_real_account_smoke_test.dart`, plus
-`flutter/test/media_upload_real_account_smoke_test.dart`, against its owned backend.
+`flutter/test/media_upload_real_account_smoke_test.dart`, against the same owned
+temporary backend. Both use the existing API-port preflight and EXIT/INT/TERM
+cleanup for owned processes, disposable SQLite, uploads and temporary logs;
+they never reuse or stop a developer backend.
 The required backend contract group includes `test_pet_deletion_evidence.py`:
 bounded same-account deletion-proof lookup, foreign/ambiguous history rejection,
 and unchanged pull cursors. These API checks do not prove native conflict
@@ -87,6 +105,8 @@ denied. That case proves the durable media-store prerequisite, not native UI.
 Focused entries are `native_media_store_test.dart`,
 `native_media_migration_test.dart` and `media_access_local_test.dart`; app builds
 are not needed for these native file/SQLite/adapter tests.
+The canonical private media group also includes `media_use_test.dart` and
+`native_media_lifecycle_test.dart`.
 
 `native-media-outbox.json` covers actual offline photo/record/lesson producers,
 pending-pet and audio dependencies, file reopen, committed media/business reply
@@ -179,7 +199,7 @@ FastAPI. macOS/Linux Flutter live preview is documented in
 | `setup-reference.ps1` | Same reference setup for PowerShell | PowerShell + Git | Git checkout | Reference setup only |
 | `tests/test_flutter_test_runner.py` | Runner exit/error behavior | Python 3 + Bash | Fake executable | Script regression |
 | `tests/test_repository_governance.py` | Catalog, doc links, archive/requirement traceability, Docker entry and smoke ownership | Python 3 | Repository files | Static governance regression |
-| `tests/test_smoke_cleanup.py` | Configuration failure and canonical static-server cleanup | Python 3 + Bash/curl | Temporary HTTP stub/static server, no Flutter or account | Process/data/log cleanup on success/failure; reusable build preserved |
+| `tests/test_smoke_cleanup.py` | Native/browser mode routing and smoke cleanup | Python 3 + Bash; curl for legacy HTTP cases | `CanonicalSmokeModeTest`: command/socket doubles, no SDK or services; other cases use temporary HTTP stubs | Mode selection, one shared backend/HTTP group, port rejection and exit cleanup; reusable build preserved |
 | `tests/test_record_history_audit_cli.py` | Standalone audit import/output/immutability boundaries | Python + server dependencies | Disposable legacy SQLite copies | Offline CLI regression only |
 
 ## Compatibility and Legacy
@@ -192,8 +212,9 @@ FastAPI. macOS/Linux Flutter live preview is documented in
 | `test-full.py` | Historical Windows test helper; use `smoke-sync-e2e.sh` | Windows | Existing local backend | Not full acceptance |
 
 Do not add business logic to legacy entries. Keep their purpose distinct from
-the full regression orchestrator, which creates a **fresh** release build and
-may use a static server for that build's browser checks.
+the full regression orchestrator, which creates a **fresh** release build only
+when a Web/authenticated browser mode is enabled and may use a static server
+for that build's browser checks. Native HTTP mode alone does not build an app.
 The browser suite targets Flutter's JavaScript build and disables the optional
 Wasm dry run with `--no-wasm-dry-run`; it does not verify Wasm compilation or
 runtime behavior.
@@ -211,7 +232,8 @@ The canonical run always checks MCP dependencies and runs `smoke-mcp-session.py`
 before Flutter/browser work. Missing dependencies, an occupied port, startup
 failure, timeout, or an unexpected response fails the run; there is no optional
 MCP skip. The helper forces `HAYPET_DISABLE_MCP=0` in its own backend, even if the
-parent environment sets it to `1`. The optional browser backend also enables MCP.
+parent environment sets it to `1`. The shared Native HTTP/browser backend also
+enables MCP.
 Install the pinned server requirements first (`mcp==1.6.0`).
 
 ```bash
@@ -267,6 +289,18 @@ The full regression uses ports 18080 (API), 18082/18083 (focused API smokes),
 declared at each script's top when occupied. Port preflight rejects existing
 listeners; it does not reuse a stale preview. Do not stop another task's process.
 The orchestrator should own its disposable services and clean only those up.
+Native HTTP mode adds only the API port to the always-checked focused API/MCP
+ports. Flutter Web ports are checked only for Web/authenticated modes, and the
+Vue port only for authenticated mode. Enabling both Native and authenticated
+modes checks their shared API port once; occupied or duplicate selected ports
+fail before the smoke services start.
+
+The canonical mode/cleanup regression can run without SDKs, network listeners
+or services (other cleanup tests in that file use temporary HTTP servers):
+
+```bash
+python3 -m unittest scripts.tests.test_smoke_cleanup.CanonicalSmokeModeTest -v
+```
 
 Browser screenshots and JSON: `output/playwright/<run-id>/`.
 Use `HAYPET_UI_AUDIT_DIR` to select that ignored output folder.

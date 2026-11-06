@@ -5,10 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:haypet_mobile/api/client.dart';
 import 'package:haypet_mobile/l10n/app_localizations.dart';
 import 'package:haypet_mobile/providers/photo_providers.dart';
 import 'package:haypet_mobile/providers/media_access_provider.dart';
 import 'package:haypet_mobile/services/media_access_service.dart';
+import 'package:haypet_mobile/services/media_use.dart';
 import 'package:haypet_mobile/utils/record_projection.dart';
 import 'package:haypet_mobile/utils/media_resolver.dart';
 import 'package:haypet_mobile/widgets/common/media_video_player.dart';
@@ -18,14 +20,18 @@ import 'support/fake_video_platform.dart';
 import 'support/media_access_fixture.dart';
 
 void main() {
-  late FakeVideoPlatform platform;
+  late _DelayedVideoPlatform platform;
   late MediaAccessService media;
+  final uses = <_TrackedUse>[];
+  MediaAccessService track(MediaAccessService delegate) =>
+      _TrackedMedia(delegate, uses);
   setUp(() {
     final original = VideoPlayerPlatform.instance;
-    platform = FakeVideoPlatform();
+    platform = _DelayedVideoPlatform();
     VideoPlayerPlatform.instance = platform;
     addTearDown(() => VideoPlayerPlatform.instance = original);
-    media = testMediaAccess();
+    uses.clear();
+    media = track(testMediaAccess());
     addTearDown(media.dispose);
   });
 
@@ -82,12 +88,12 @@ void main() {
     final reads = <String>[];
     var grants = 0;
     media.dispose();
-    media = testMediaAccess(
+    media = track(testMediaAccess(
         onGrant: () => grants++,
         localUrlReader: (source) async {
           reads.add(source);
           return fileUrl;
-        });
+        }));
     addTearDown(media.dispose);
     await pump(tester, url: original);
     expect(reads, [original]);
@@ -241,7 +247,7 @@ void main() {
       (tester) async {
     var grants = 0;
     media.dispose();
-    media = testMediaAccess(onGrant: () => grants++);
+    media = track(testMediaAccess(onGrant: () => grants++));
     addTearDown(media.dispose);
     await pump(tester);
     await tester.tap(find.byTooltip('播放视频'));
@@ -263,6 +269,12 @@ void main() {
     expect(platform.positions[1], const Duration(seconds: 6));
     expect(platform.volumes[1], 0);
     expect(platform.playing, {1});
+    expect(uses, hasLength(2));
+    await pumpUntilMedia(tester, () => uses.first.closed,
+        reason:
+            'Renewal releases the old claim after native disposal finishes');
+    expect(uses.last.closed, isFalse);
+    expect(uses.last.refreshes, [true]);
     await tester.pumpWidget(const SizedBox());
     await flushDisposals(tester);
   });
@@ -273,7 +285,7 @@ void main() {
     await tester.tap(find.byTooltip('播放视频'));
     await tester.pump();
     media.dispose();
-    media = testMediaAccess();
+    media = track(testMediaAccess());
     addTearDown(media.dispose);
     await pump(tester);
     expect(platform.disposed, contains(0));
@@ -282,6 +294,149 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await flushDisposals(tester);
   });
+
+  testWidgets('each video use closes only after its own controller disposal',
+      (tester) async {
+    await pump(tester);
+    expect(uses.single.kind, MediaUseKind.playback);
+    expect(uses.single.sources, ['/uploads/pet/video.mp4?download=1']);
+    expect(uses.single.refreshes, [false]);
+    expect(uses.single.closed, isFalse);
+    await tester.tap(find.byTooltip('播放视频'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('暂停视频'));
+    await tester.pump();
+    expect(uses.single.closed, isFalse);
+
+    final oldDisposal = Completer<void>();
+    platform.disposalGates[0] = oldDisposal;
+    await pump(tester, url: '/uploads/second.mp4');
+    expect(uses, hasLength(2));
+    expect(uses.every((use) => !use.closed), isTrue);
+    oldDisposal.complete();
+    await flushDisposals(tester);
+    expect(platform.finishedDisposals, contains(0));
+    expect(uses.first.closed, isTrue);
+    expect(uses.last.closed, isFalse);
+
+    final newDisposal = Completer<void>();
+    platform.disposalGates[1] = newDisposal;
+    await tester.pumpWidget(const SizedBox());
+    await flushDisposals(tester);
+    expect(uses.last.closed, isFalse);
+    newDisposal.complete();
+    await flushDisposals(tester);
+    expect(platform.finishedDisposals, {0, 1});
+    expect(uses.every((use) => use.closed), isTrue);
+  });
+
+  testWidgets('a cancelled URL read closes its use without creating a decoder',
+      (tester) async {
+    final read = Completer<String?>();
+    media.dispose();
+    media = track(testMediaAccess(localUrlReader: (_) => read.future));
+    addTearDown(media.dispose);
+    await pump(tester);
+    expect(uses.single.closed, isFalse);
+    await tester.pumpWidget(const SizedBox());
+    read.complete('file:///owned/video.mp4');
+    await flushDisposals(tester);
+    expect(platform.sources, isEmpty);
+    expect(uses.single.closed, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('failed URL resolution releases its uninitialized use',
+      (tester) async {
+    await pump(tester, url: 'local-media://${'a' * 64}/${'b' * 32}.mp4');
+    expect(platform.sources, isEmpty);
+    expect(uses.single.closed, isTrue);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('initialization timeout retains protection until native disposal',
+      (tester) async {
+    platform.delayInitialization = true;
+    final disposal = Completer<void>();
+    platform.disposalGates[0] = disposal;
+    await pump(tester);
+    await tester.pump(const Duration(seconds: 31));
+    await flushDisposals(tester);
+    expect(find.text('视频无法播放，请检查网络或文件格式后重试'), findsOneWidget);
+    expect(uses.single.closed, isFalse);
+    disposal.complete();
+    await pumpUntilMedia(tester, () => uses.single.closed,
+        reason: 'The timed out decoder must finish disposal before releasing');
+    expect(uses.single.closed, isTrue);
+    platform.delayInitialization = false;
+    await tester.tap(find.text('重试'));
+    await tester.pumpAndSettle();
+    expect(uses, hasLength(2));
+    expect(uses.last.closed, isFalse);
+    await tester.pumpWidget(const SizedBox());
+    await pumpUntilMedia(tester, () => uses.last.closed,
+        reason: 'The retry decoder must release its own claim after disposal');
+    expect(uses.last.closed, isTrue);
+  });
+}
+
+class _DelayedVideoPlatform extends FakeVideoPlatform {
+  final disposalGates = <int, Completer<void>>{};
+  final finishedDisposals = <int>{};
+
+  @override
+  Future<void> dispose(int playerId) async {
+    await disposalGates[playerId]?.future;
+    await super.dispose(playerId);
+    finishedDisposals.add(playerId);
+  }
+}
+
+final _useZoneKey = Object();
+
+class _TrackedUse {
+  _TrackedUse(this.kind, Iterable<String> sources) : sources = sources.toList();
+
+  final MediaUseKind kind;
+  final List<String> sources;
+  final refreshes = <bool>[];
+  bool closed = false;
+  late final handle = MediaUse(
+    zoneValues: {_useZoneKey: this},
+    release: () async {
+      closed = true;
+    },
+  );
+}
+
+class _TrackedMedia extends MediaAccessService {
+  _TrackedMedia(this.delegate, List<_TrackedUse> uses)
+      : super(
+          client: ApiClient(baseUrl: '$mediaTestOrigin/api/v1'),
+          isCurrentSession: () => delegate.isCurrentSession,
+          localUseFactory: (kind, {sources = const <String>[]}) async {
+            final use = _TrackedUse(kind, sources);
+            uses.add(use);
+            return use.handle;
+          },
+        );
+
+  final MediaAccessService delegate;
+
+  @override
+  Future<String> readUrl(String original, {bool refresh = false}) {
+    final use = Zone.current[_useZoneKey] as _TrackedUse?;
+    expect(use, isNotNull, reason: 'Every URL resolution must run in its use');
+    expect(use!.closed, isFalse);
+    use.refreshes.add(refresh);
+    return delegate.readUrl(original, refresh: refresh);
+  }
+
+  @override
+  void dispose() {
+    delegate.dispose();
+    super.dispose();
+  }
 }
 
 Future<void> flushDisposals(WidgetTester tester) async {

@@ -1,6 +1,15 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:haypet_mobile/database/app_database.dart';
+import 'package:haypet_mobile/providers/database_providers.dart';
+import 'package:haypet_mobile/api/client.dart';
 import 'package:haypet_mobile/l10n/app_localizations.dart';
 import 'package:haypet_mobile/models/pet.dart';
 import 'package:haypet_mobile/models/photo.dart';
@@ -8,12 +17,15 @@ import 'package:haypet_mobile/models/user_tag.dart';
 import 'package:haypet_mobile/providers/pet_providers.dart';
 import 'package:haypet_mobile/providers/media_access_provider.dart';
 import 'package:haypet_mobile/providers/photo_providers.dart';
+import 'package:haypet_mobile/providers/session_providers.dart';
 import 'package:haypet_mobile/providers/unified_records_provider.dart';
 import 'package:haypet_mobile/providers/user_tag_providers.dart';
 import 'package:haypet_mobile/repositories/in_memory_pet_repository.dart';
 import 'package:haypet_mobile/repositories/in_memory_photo_repository.dart';
 import 'package:haypet_mobile/repositories/in_memory_user_tag_repository.dart';
 import 'package:haypet_mobile/screens/photos/photos_screen.dart';
+import 'package:haypet_mobile/services/media_access_service.dart';
+import 'package:haypet_mobile/services/media_use.dart';
 import 'package:haypet_mobile/theme/theme.dart';
 import 'package:haypet_mobile/widgets/common/media_video_player.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -29,6 +41,24 @@ class _Photos extends InMemoryPhotoRepository {
   bool failDelete = false;
   bool failUpdate = false;
   int deletes = 0;
+  Future<void> Function()? beforeUpload;
+  Future<void> Function()? beforeCreate;
+
+  @override
+  Future<Map<String, dynamic>> uploadMedia(String petId,
+      {required String filename, required List<int> bytes}) async {
+    await beforeUpload?.call();
+    return {
+      ...await super.uploadMedia(petId, filename: filename, bytes: bytes),
+      'url': _imageUrl,
+    };
+  }
+
+  @override
+  Future<PetPhoto> createPhoto(String petId, PetPhoto photo) async {
+    await beforeCreate?.call();
+    return super.createPhoto(petId, photo);
+  }
 
   @override
   Future<void> deletePhoto(String petId, String photoId) async {
@@ -50,11 +80,15 @@ Future<void> _pumpPhotosScreen(
   required _Photos photos,
   required InMemoryUserTagRepository tags,
   required Brightness brightness,
+  MediaAccessService? mediaOverride,
 }) async {
-  final media = testMediaAccess();
+  final media = mediaOverride ?? testMediaAccess();
+  final database = AppDatabase.memory();
+  addTearDown(database.close);
   addTearDown(media.dispose);
   await tester.pumpWidget(ProviderScope(
     overrides: [
+      databaseProvider.overrideWithValue(database),
       petRepositoryProvider.overrideWithValue(pets),
       photoRepositoryProvider.overrideWithValue(photos),
       unifiedRecordsProvider.overrideWithValue(const []),
@@ -83,6 +117,191 @@ Finder _tileFor(PetPhoto photo) => find.ancestor(
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+  if (!kIsWeb) {
+    for (final dispose in [false, true]) {
+      testWidgets(
+          'album closes late draft after context ends (dispose: $dispose)',
+          (tester) async {
+        final pending = Completer<MediaUse>();
+        var acquisitions = 0;
+        var releases = 0;
+        var pickerCalls = 0;
+        var uploads = 0;
+        const channel = MethodChannel('plugins.flutter.io/image_picker');
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          channel,
+          (call) async {
+            pickerCalls++;
+            return null;
+          },
+        );
+        addTearDown(() => tester.binding.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null));
+        final pets = InMemoryPetRepository();
+        await pets.createPet(const PetDraft(name: 'Late draft pet'));
+        final photos = _Photos()..beforeUpload = () async => uploads++;
+        await _pumpPhotosScreen(tester,
+            pets: pets,
+            photos: photos,
+            tags: InMemoryUserTagRepository(),
+            brightness: Brightness.light,
+            mediaOverride: MediaAccessService(
+              client: ApiClient(baseUrl: 'https://example.test/api/v1'),
+              isCurrentSession: () => true,
+              localUseFactory: (kind, {sources = const []}) {
+                acquisitions++;
+                return pending.future;
+              },
+            ));
+        final container = ProviderScope.containerOf(
+            tester.element(find.byType(PhotosScreen)));
+        await tester.tap(find.byTooltip('上传照片'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('从相册选择照片'));
+        await tester.pump();
+        expect(acquisitions, 1);
+        if (dispose) {
+          await tester.pumpWidget(const SizedBox.shrink());
+        } else {
+          await container.read(sessionProvider.notifier).setToken(null);
+        }
+        pending.complete(MediaUse(release: () async => releases++));
+        await tester.pumpAndSettle();
+        expect(releases, 1);
+        expect(pickerCalls, 0);
+        expect(uploads, 0);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    for (final failSave in [false, true]) {
+      testWidgets(
+          'album draft covers picker through metadata (fail: $failSave)',
+          (tester) async {
+        final directory = Directory.systemTemp.createTempSync('album-draft-');
+        addTearDown(() => directory.deleteSync(recursive: true));
+        final file = File('${directory.path}/photo.png')
+          ..writeAsBytesSync(base64Decode(mediaTestPixel));
+        final events = <String>[];
+        var releases = 0;
+        final save = Completer<void>();
+        const channel = MethodChannel('plugins.flutter.io/image_picker');
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          channel,
+          (call) async {
+            expect(events, ['begin']);
+            expect(releases, 0);
+            events.add('pick');
+            return file.path;
+          },
+        );
+        addTearDown(() => tester.binding.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null));
+        final pets = InMemoryPetRepository();
+        final pet = await pets.createPet(const PetDraft(name: 'Draft pet'));
+        final photos = _Photos()
+          ..beforeUpload = () async {
+            expect(Zone.current[#albumDraft], isTrue);
+            expect(releases, 0);
+            events.add('upload');
+          }
+          ..beforeCreate = () async {
+            expect(Zone.current[#albumDraft], isTrue);
+            expect(releases, 0);
+            events.add('create');
+            await save.future;
+            if (failSave) throw Exception('相册保存失败测试');
+            events.add('saved');
+          };
+        final media = MediaAccessService(
+          client: ApiClient(baseUrl: 'https://example.test/api/v1'),
+          isCurrentSession: () => true,
+          localUseFactory: (kind, {sources = const []}) async {
+            expect(kind, MediaUseKind.draft);
+            events.add('begin');
+            return MediaUse(
+              zoneValues: const {#albumDraft: true},
+              release: () async {
+                events.add('close');
+                releases++;
+              },
+            );
+          },
+        );
+        await _pumpPhotosScreen(tester,
+            pets: pets,
+            photos: photos,
+            tags: InMemoryUserTagRepository(),
+            brightness: Brightness.light,
+            mediaOverride: media);
+        await tester.tap(find.byTooltip('上传照片'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('从相册选择照片'));
+        await pumpUntilMedia(tester, () => events.contains('create'),
+            reason: 'The metadata write should start inside the upload draft');
+        expect(events, ['begin', 'pick', 'upload', 'create']);
+        expect(releases, 0);
+        save.complete();
+        await pumpUntilMedia(tester, () => releases == 1,
+            reason: 'The upload draft should close after metadata settles');
+        expect(events, [
+          'begin',
+          'pick',
+          'upload',
+          'create',
+          if (!failSave) 'saved',
+          'close',
+        ]);
+        expect(await photos.listPhotos(pet.id), hasLength(failSave ? 0 : 1));
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    for (final failPicker in [false, true]) {
+      testWidgets('album closes draft on picker exit (error: $failPicker)',
+          (tester) async {
+        var acquisitions = 0;
+        var releases = 0;
+        var uploads = 0;
+        const channel = MethodChannel('plugins.flutter.io/image_picker');
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          channel,
+          (call) async {
+            expect(acquisitions, 1);
+            expect(releases, 0);
+            if (failPicker) throw PlatformException(code: 'picker-failed');
+            return null;
+          },
+        );
+        addTearDown(() => tester.binding.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null));
+        final pets = InMemoryPetRepository();
+        await pets.createPet(const PetDraft(name: 'Picker pet'));
+        final photos = _Photos()..beforeUpload = () async => uploads++;
+        await _pumpPhotosScreen(tester,
+            pets: pets,
+            photos: photos,
+            tags: InMemoryUserTagRepository(),
+            brightness: Brightness.light,
+            mediaOverride: MediaAccessService(
+              client: ApiClient(baseUrl: 'https://example.test/api/v1'),
+              isCurrentSession: () => true,
+              localUseFactory: (kind, {sources = const []}) async {
+                acquisitions++;
+                return MediaUse(release: () async => releases++);
+              },
+            ));
+        await tester.tap(find.byTooltip('上传照片'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('从相册选择照片'));
+        await tester.pumpAndSettle();
+        expect(releases, 1);
+        expect(uploads, 0);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
   for (final brightness in Brightness.values) {
     testWidgets(
         'album preview keeps dark controls and persists actions from $brightness',

@@ -153,7 +153,7 @@ void main() {
     expect(
         (await db.customSelect('PRAGMA user_version').getSingle())
             .read<int>('user_version'),
-        16);
+        17);
     await reopen();
     expect((await queue.listPending()).single.toJson(), item.toJson());
   });
