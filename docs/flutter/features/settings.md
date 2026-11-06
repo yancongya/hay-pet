@@ -220,6 +220,10 @@ gaps are recorded in [the verification report](../../verification/2026-11-05-set
   and unsupported-platform execution reject deletion instead of reporting zero
   as success. Re-enabling cleanup requires durable retirement/reference proof,
   active-draft protection and recoverable file/index deletion, not a time cutoff.
+  Native cleanup first uses the shared account-wide persisted reference reader;
+  incomplete/corrupt snapshots retain every file and display an explicit reason.
+  A successful read still leaves deletion disabled until lifecycle and recovery
+  protection is implemented. Current-page paths never become deletion authority.
 - Visitor/demo behavior must remain visibly separate from backend acceptance.
   Persistent secrets use managed `bwvault`; keep credentials out of docs and evidence.
 

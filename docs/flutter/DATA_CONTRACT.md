@@ -223,6 +223,23 @@ input. There is no automatic age-based deletion. Durable retirement/reference
 proof, draft leases and recoverable file/index cleanup remain P1 work, separately
 from read-only accounting and device acceptance.
 
+`readNativeMediaReferences` inspects the persisted account-wide reference graph
+in one read transaction, including unselected pets, record attachments, photo
+metadata, settings, the current outbox and active deletion/recovery snapshots.
+It resolves exact managed references and owned canonical media aliases to index
+IDs, never searches arbitrary note text for URLs or treats index/upload receipts
+as business references. Thumbnail storage keys and raw-row nested JSON use the
+same resolver. Ordinary metadata named `receipt` or `uploads` is still scanned;
+only the explicit restoration-job receipt map is restricted to original sources.
+Missing account settings/outbox migration markers, duplicate JSON keys, corrupt
+or ambiguous inputs and traversal limits make the snapshot incomplete. The
+reader does not migrate preferences to manufacture a successful check.
+The cleanup entry reports that protection state without
+modifying files or repairing source rows. A complete persisted reference snapshot
+is not proof that drafts, uploads or playback have finished and does not authorize
+deletion. This read-only step needs no schema change or application build.
+Current evidence is in the [reference-check acceptance](../verification/2026-11-06-media-references.md).
+
 ### Native Timestamp Precision (Schema v10)
 
 - All twelve business `created_at`, `updated_at` and nullable tag `deleted_at`

@@ -166,7 +166,7 @@ run_step "Flutter private media consumers" \
   bash "$ROOT_DIR/scripts/run-flutter-test.sh" --no-pub --concurrency=1 \
     test/api_photo_repository_test.dart test/media_upload_retry_test.dart \
     test/native_media_store_test.dart test/native_media_migration_test.dart \
-    test/native_storage_measurement_test.dart \
+    test/native_storage_measurement_test.dart test/native_media_references_test.dart \
     test/native_media_sync_test.dart test/native_media_producer_test.dart \
     test/native_media_record_update_test.dart \
     test/media_access_local_test.dart \

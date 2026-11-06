@@ -25,7 +25,9 @@ import 'package:haypet_mobile/repositories/syncing_event_repository.dart';
 import 'package:haypet_mobile/repositories/syncing_weight_repository.dart';
 import 'package:haypet_mobile/services/account_storage_scope.dart';
 import 'package:haypet_mobile/services/drift_sync_change_store.dart';
+import 'package:haypet_mobile/services/drift_account_settings_store.dart';
 import 'package:haypet_mobile/services/native_media_store.dart';
+import 'package:haypet_mobile/services/native_media_references.dart';
 import 'package:haypet_mobile/services/sync_change_builder.dart';
 import 'package:haypet_mobile/services/sync_engine.dart';
 import 'package:http/http.dart' as http;
@@ -74,6 +76,11 @@ void main() {
     final petId = pet['id'] as String;
     final scope = AccountStorageScope.account(backendUrl: base, userId: userId);
     db = AppDatabase.open(scope: scope, directory: root);
+    SharedPreferences.setMockInitialValues({});
+    final queue = DriftSyncChangeStore(db, scope: scope);
+    await queue.listPending();
+    await DriftAccountSettingsStore(db, scope: scope, changeStore: queue)
+        .read();
     await db.into(db.petRows).insert(PetRowsCompanion.insert(
         id: petId,
         name: 'Storage proof',
@@ -86,6 +93,10 @@ void main() {
     expect((await media.measureStorage()).pendingMediaBytes, bytes.length);
     final receipt =
         await media.upload(input['url'] as String, ApiPhotoRepository(writer));
+    final unbound = await readNativeMediaReferences(db, scope: scope);
+    expect(unbound.complete, isTrue);
+    expect(unbound.mediaIds, isEmpty,
+        reason: 'An upload receipt is not a live business reference.');
     for (var index = 0; index < 2; index++) {
       await ApiPhotoRepository(writer).createPhoto(
           petId,
@@ -103,6 +114,22 @@ void main() {
             createdAt: DateTime.now(),
           ));
     }
+    final remotePhotos = await ApiPhotoRepository(reader).listPhotos(petId);
+    expect(remotePhotos, hasLength(2));
+    for (final photo in remotePhotos) {
+      await DriftPhotoRepository(db).upsertPhoto(photo);
+    }
+    final mediaId = (await db.select(db.nativeMediaRows).getSingle()).id;
+    final references = await readNativeMediaReferences(db, scope: scope);
+    expect(references.issues, isEmpty);
+    expect(references.mediaIds, {mediaId});
+    await db.close();
+    db = AppDatabase.open(scope: scope, directory: root);
+    final reopened = await readNativeMediaReferences(db, scope: scope);
+    expect(reopened.issues, isEmpty);
+    expect(reopened.mediaIds, references.mediaIds);
+    final reopenedMedia = NativeMediaStore(db, scope: scope, directory: root);
+    expect(await reopenedMedia.readLocalBytes(input['url'] as String), bytes);
     final accountJson = await reader.get('/storage/me') as Map<String, dynamic>;
     final account = AccountStorageStats.fromJson(accountJson);
     expect(account.userId, userId);
@@ -114,7 +141,7 @@ void main() {
     expect(account.totalBytes, accountJson['structured_bytes'] + bytes.length);
     final petJson = await reader.get('/storage/pets/$petId');
     expect(petJson['media_bytes'], bytes.length);
-    final local = await media.measureStorage();
+    final local = await reopenedMedia.measureStorage();
     expect(local.mediaBytes, bytes.length);
     expect(local.pendingMediaBytes, 0);
     final download = await transport.get(
@@ -150,6 +177,9 @@ void main() {
       'unique_media_file_count': 1,
       'native_pending_before_upload': bytes.length,
       'native_pending_after_upload': 0,
+      'upload_receipt_is_not_business_reference': true,
+      'duplicate_business_references_protect_one_input': true,
+      'file_reopen_preserves_reference_snapshot': true,
       'same_account_storage_matches': true,
       'retained_deleted_pet_bytes': bytes.length,
       'control_account_isolated': true,
@@ -634,6 +664,17 @@ void main() {
                     metadata: {'audio_id': audio.id, 'played_seconds': 60}))))
         .record;
     expect(await queue().countPending(), 4);
+    await DriftAccountSettingsStore(database!,
+            scope: scope, changeStore: queue())
+        .read();
+    final inputIds = (await database!.select(database!.nativeMediaRows).get())
+        .map((row) => row.id)
+        .toSet();
+    expect(inputIds, hasLength(2));
+    final pendingReferences =
+        await readNativeMediaReferences(database!, scope: scope);
+    expect(pendingReferences.issues, isEmpty);
+    expect(pendingReferences.mediaIds, inputIds);
     await reopen();
     expect(await media().readLocalBytes(audio.url), wave);
     expect(await media().readLocalBytes(imageInput['url'] as String), jpeg);
@@ -685,6 +726,10 @@ void main() {
     final localWeight =
         await DriftWeightRepository(database!).getWeight(pet.id, weight.id);
     expect(localWeight!.images, [imageUrl]);
+    final canonicalReferences =
+        await readNativeMediaReferences(database!, scope: scope);
+    expect(canonicalReferences.issues, isEmpty);
+    expect(canonicalReferences.mediaIds, inputIds);
     final evidence = {
       'backend_origin': base,
       'user_id': userId,
@@ -702,6 +747,7 @@ void main() {
       'no_repeat_binary_upload_after_business_loss': true,
       'business_and_outbox_canonical': true,
       'second_login_fields_and_bytes_match': true,
+      'pending_and_canonical_references_protect_same_inputs': true,
       'audio_input_sha256': sha256.convert(wave).toString(),
       'pending_count': 0,
       'not_verified': ['web_ui', 'native_ui', 'physical_devices'],

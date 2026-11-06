@@ -5,11 +5,14 @@ import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haypet_mobile/database/app_database.dart';
 import 'package:haypet_mobile/services/account_storage_scope.dart';
+import 'package:haypet_mobile/services/drift_sync_change_store.dart';
+import 'package:haypet_mobile/services/drift_account_settings_store.dart';
 import 'package:haypet_mobile/services/media_access_service.dart';
 import 'package:haypet_mobile/services/native_media_store.dart';
 import 'package:haypet_mobile/utils/media_cleanup.dart';
 import 'package:haypet_mobile/utils/media_cleanup_stub.dart' as web_cleanup;
 import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -24,6 +27,14 @@ void main() {
       media.stage(pet, filename: 'audio.wav', bytes: List.filled(size, 1));
   Future<File> localFile(String source) async =>
       File.fromUri(Uri.parse((await media.readLocalUrl(source))!));
+  Future<DriftSyncChangeStore> prepareReferenceScan() async {
+    SharedPreferences.setMockInitialValues({});
+    final queue = DriftSyncChangeStore(db, scope: scope);
+    await queue.listPending();
+    await DriftAccountSettingsStore(db, scope: scope, changeStore: queue)
+        .read();
+    return queue;
+  }
 
   setUp(() async {
     root = await Directory.systemTemp.createTemp('haypet-storage-measure-');
@@ -217,5 +228,46 @@ void main() {
       () async {
     await expectLater(
         web_cleanup.deleteOrphanMediaFiles([]), throwsUnsupportedError);
+  });
+
+  test('cleanup reads account references without enabling path-only deletion',
+      () async {
+    final queue = await prepareReferenceScan();
+    final saved = await stage('pet-b', 11);
+    await db.into(db.photoRows).insert(PhotoRowsCompanion.insert(
+        id: 'unseen-photo',
+        petId: 'pet-b',
+        name: 'Audio',
+        url: saved['url'] as String,
+        type: const Value('audio'),
+        createdAt: DateTime.utc(2026)));
+    final scan = await scanOrphanMediaFiles({}, changeStore: queue);
+    expect(scan.available, isFalse);
+    expect(scan.files, isEmpty);
+    expect(scan.reason, contains('已核对本机已保存'));
+    expect(
+        await media.readLocalBytes(saved['url'] as String), List.filled(11, 1));
+    expect(await db.select(db.photoRows).get(), hasLength(1));
+  });
+
+  test('cleanup reports incomplete references and preserves damaged rows',
+      () async {
+    final queue = await prepareReferenceScan();
+    final saved = await stage('pet-b', 11);
+    await db.into(db.photoRows).insert(PhotoRowsCompanion.insert(
+        id: 'damaged-photo',
+        petId: 'pet-b',
+        name: 'Audio',
+        url: saved['url'] as String,
+        metadataJson: const Value('{unfinished'),
+        createdAt: DateTime.utc(2026)));
+    final scan = await scanOrphanMediaFiles({}, changeStore: queue);
+    expect(scan.available, isFalse);
+    expect(scan.files, isEmpty);
+    expect(scan.reason, contains('引用核对未完成'));
+    expect((await db.select(db.photoRows).getSingle()).metadataJson,
+        '{unfinished');
+    expect(
+        await media.readLocalBytes(saved['url'] as String), List.filled(11, 1));
   });
 }
