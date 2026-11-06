@@ -205,8 +205,23 @@ It uses the existing account database, not a second queue. The
 now stages native producer files, confirms pet/audio dependencies, maps exact
 business/outbox media fields atomically and exposes deferred upload state.
 Only indexed readable input may survive a retryable upload failure as a local
-reference. Protected cleanup/accounting and native-device acceptance remain
-separate gates; pet avatar/cover uploads remain server-first.
+reference. Pet avatar/cover uploads remain server-first.
+
+`NativeMediaStore.measureStorage` measures serialized rows from the same account
+database and actual input-file lengths from `haypet_media/<namespace>` only.
+It includes all pets and unindexed/partial files, rejects a mismatched index or
+stale session, never follows links or recursively reads unknown subdirectories,
+and reports missing/size-mismatched/skipped entries as incomplete measurement.
+It does not verify media contents by hashing, measure SQLite/WAL allocation or
+include SharedPreferences and device-wide caches. Account cloud bytes remain a
+separate server measurement; do not sum cloud and local copies as one quota.
+
+The legacy global-document orphan cleaner is disabled at scan and execution.
+Current-page references and the absence of a business row do not prove that a
+file is disposable: it may be a draft, in-flight upload or retained recovery
+input. There is no automatic age-based deletion. Durable retirement/reference
+proof, draft leases and recoverable file/index cleanup remain P1 work, separately
+from read-only accounting and device acceptance.
 
 ### Native Timestamp Precision (Schema v10)
 

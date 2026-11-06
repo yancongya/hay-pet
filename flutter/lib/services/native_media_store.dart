@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../database/app_database.dart';
+import '../models/local_storage_stats.dart';
 import '../repositories/api_photo_repository.dart';
 import '../utils/uuid.dart';
 import 'account_storage_scope.dart';
@@ -310,6 +311,92 @@ class NativeMediaStore {
   Future<Uint8List?> readLocalBytes(String source) async {
     final row = await _lookup(source);
     return row == null ? null : _verifiedBytes(row);
+  }
+
+  /// Counts actual input file lengths. Unindexed files are protected, not orphans:
+  /// staging may have written bytes before committing its index or business row.
+  Future<LocalStorageStats> measureStorage() async {
+    final (rows, structuredBytes) = await _transaction(() async {
+      final rows = await database.select(database.nativeMediaRows).get();
+      for (final row in rows) {
+        _validateRow(row);
+      }
+      var bytes = 0;
+      for (final table in database.allTables) {
+        final values = await database
+            .customSelect('SELECT * FROM "${table.actualTableName}"')
+            .get();
+        for (final value in values) {
+          bytes += utf8.encode(jsonEncode(value.data)).length;
+        }
+      }
+      return (rows, bytes);
+    });
+    final directory = await _files(create: false);
+    final indexed = {
+      for (final row in rows) '${row.id}.${row.extension}': row,
+    };
+    final found = <String>{};
+    final petBytes = <String, int>{};
+    var indexedBytes = 0;
+    var unindexedBytes = 0;
+    var pendingBytes = 0;
+    var fileCount = 0;
+    var unindexedCount = 0;
+    var unsafeCount = 0;
+    var changedCount = 0;
+    if (await directory.exists()) {
+      await for (final entity in directory.list(followLinks: false)) {
+        _checkSession();
+        if (entity is! File ||
+            await FileSystemEntity.type(entity.path, followLinks: false) !=
+                FileSystemEntityType.file ||
+            p.normalize(await entity.resolveSymbolicLinks()) !=
+                p.normalize(entity.path)) {
+          unsafeCount++;
+          continue;
+        }
+        final stat = await entity.stat();
+        if (stat.type != FileSystemEntityType.file ||
+            await FileSystemEntity.type(entity.path, followLinks: false) !=
+                FileSystemEntityType.file ||
+            p.normalize(await entity.resolveSymbolicLinks()) !=
+                p.normalize(entity.path)) {
+          unsafeCount++;
+          continue;
+        }
+        _checkSession();
+        fileCount++;
+        final name = p.basename(entity.path);
+        final row = indexed[name];
+        if (row == null) {
+          unindexedCount++;
+          unindexedBytes += stat.size;
+        } else {
+          found.add(name);
+          indexedBytes += stat.size;
+          if (stat.size != row.sizeBytes) changedCount++;
+          if (row.receiptJson == null) pendingBytes += stat.size;
+          petBytes.update(row.petId, (value) => value + stat.size,
+              ifAbsent: () => stat.size);
+        }
+      }
+    }
+    _checkSession();
+    return LocalStorageStats(
+      namespace: scope.namespace,
+      structuredBytes: structuredBytes,
+      indexedMediaBytes: indexedBytes,
+      unindexedMediaBytes: unindexedBytes,
+      pendingMediaBytes: pendingBytes,
+      fileCount: fileCount,
+      unindexedFileCount: unindexedCount,
+      missingFileCount: rows.length - found.length,
+      unsafeEntryCount: unsafeCount,
+      changedFileCount: changedCount,
+      petMediaBytes: Map.unmodifiable(petBytes),
+      measuredAt: DateTime.now().toUtc(),
+    );
   }
 
   Future<Uint8List> _verifiedBytes(NativeMediaRow row) async {

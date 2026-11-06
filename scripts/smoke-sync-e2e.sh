@@ -137,6 +137,8 @@ run_step "Flutter sync and AI tests" \
 run_step "Flutter account scope and pending-change regression" \
   bash "$ROOT_DIR/scripts/run-flutter-test.sh" --no-pub --concurrency=1 \
     test/account_storage_isolation_test.dart test/account_settings_store_test.dart \
+    test/storage_stats_test.dart test/storage_stats_provider_test.dart \
+    test/storage_management_screen_test.dart \
     test/drift_sync_change_store_test.dart test/native_outbox_crash_test.dart \
     test/database_timestamp_migration_test.dart \
     test/settings_scope_provider_test.dart test/settings_pull_scope_test.dart \
@@ -164,6 +166,7 @@ run_step "Flutter private media consumers" \
   bash "$ROOT_DIR/scripts/run-flutter-test.sh" --no-pub --concurrency=1 \
     test/api_photo_repository_test.dart test/media_upload_retry_test.dart \
     test/native_media_store_test.dart test/native_media_migration_test.dart \
+    test/native_storage_measurement_test.dart \
     test/native_media_sync_test.dart test/native_media_producer_test.dart \
     test/native_media_record_update_test.dart \
     test/media_access_local_test.dart \

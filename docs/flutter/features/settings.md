@@ -204,8 +204,22 @@ gaps are recorded in [the verification report](../../verification/2026-11-05-set
   clients and read the backend after a write; a parsed package alone is not import success.
 - Pet/account/admin storage totals must distinguish real server record/media
   bytes from client cache. Use shared storage APIs; never label estimates as exact.
+  Server totals combine UTF-8 serialized database rows with deduplicated actual
+  owned file lengths, not allocated SQLite pages or filesystem blocks. Missing
+  files must not fall back to stale `size_bytes`. Account-only and retained media
+  must remain visible separately from current-pet totals; partial measurement
+  must be explicit. Client refresh must refetch and reject a late old-session
+  response, including a response whose authenticated owner does not match.
+  Native local totals cover the current account database rows and its dedicated
+  media input directory, not device-wide cache, preferences or other accounts.
+  Unindexed/partial files are protected storage, never assumed reclaimable.
 - Cleanup separates record deletion, orphan media and cache. State the target
   account/pet, confirm destructive actions, and retain data on cancellation or failure.
+  The legacy path-only orphan scan/delete API is disabled: visible-page references
+  cannot prove draft, outbox, preservation and other-account safety. Both native
+  and unsupported-platform execution reject deletion instead of reporting zero
+  as success. Re-enabling cleanup requires durable retirement/reference proof,
+  active-draft protection and recoverable file/index deletion, not a time cutoff.
 - Visitor/demo behavior must remain visibly separate from backend acceptance.
   Persistent secrets use managed `bwvault`; keep credentials out of docs and evidence.
 

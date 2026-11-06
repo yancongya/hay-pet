@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:archive/archive.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
@@ -9,6 +10,7 @@ import 'package:flutter/services.dart';
 import '../../api/client.dart';
 import '../../models/event_record.dart';
 import '../../models/expense_record.dart';
+import '../../models/local_storage_stats.dart';
 import '../../models/storage_stats.dart';
 import '../../models/weight_record.dart';
 import '../../providers/event_providers.dart';
@@ -18,13 +20,14 @@ import '../../providers/expense_providers.dart';
 import '../../providers/pet_config_provider.dart';
 import '../../providers/pet_providers.dart';
 import '../../providers/settings_providers.dart';
+import '../../providers/session_providers.dart';
+import '../../providers/storage_stats_provider.dart';
 import '../../providers/sync_backup_provider.dart';
 import '../../providers/weight_providers.dart';
 import '../../theme/tokens.dart';
 import '../../utils/data_import_package.dart';
 import '../../utils/export_downloader.dart';
 import '../../utils/media_cleanup.dart';
-import '../../utils/media_size.dart';
 import '../../utils/taxonomy_resolver.dart';
 import '../../utils/weight_units.dart';
 import 'settings_subpage_widgets.dart';
@@ -258,120 +261,87 @@ class StorageManagementScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final snapshot = _buildSnapshot(ref);
-    final structuredBytes = snapshot.estimatedStructuredBytes;
+    final cloud = ref.watch(accountStorageStatsProvider);
+    final local = ref.watch(localStorageStatsProvider);
+    final session = ref.watch(sessionProvider);
+    final refreshing = cloud.isLoading || local.isLoading;
 
     return SettingsSubpageScaffold(
       title: '存储空间管理',
-      subtitle: '查看本地数据、附件引用和缓存规模',
+      subtitle: '数据库序列化字节与媒体文件，按账号分别统计',
       children: [
-        FutureBuilder<AccountStorageStats>(
-          future: _loadAccountStorageStats(),
-          builder: (context, serverSnapshot) {
-            if (serverSnapshot.hasError) {
-              return const SummaryCard(
-                icon: Icons.cloud_off_outlined,
-                title: '账号云端存储',
-                value: '暂无法读取',
-                subtitle: '请确认已使用真实账号登录并连接后端',
-              );
-            }
-            final server = serverSnapshot.data;
-            return Column(
-              children: [
-                SummaryCard(
-                  icon: Icons.cloud_outlined,
-                  title: '账号云端存储',
-                  value: server == null
-                      ? '读取中'
-                      : formatStorageBytes(server.totalBytes),
-                  subtitle: server == null
-                      ? '正在按真实媒体与数据库记录统计'
-                      : '${server.petCount} 个宠物 · ${server.recordCount} 条记录 · 媒体 ${formatStorageBytes(server.mediaBytes)}',
-                ),
-                if (server != null && server.pets.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  SettingsSection(
-                    children: [
-                      for (var index = 0;
-                          index < server.pets.length;
-                          index++) ...[
-                        _MetricTile(
-                          icon: Icons.pets_outlined,
-                          title: server.pets[index].name,
-                          value:
-                              formatStorageBytes(server.pets[index].totalBytes),
-                          subtitle:
-                              '${server.pets[index].recordCount} 条记录 · 媒体 ${formatStorageBytes(server.pets[index].mediaBytes)}',
-                        ),
-                        if (index != server.pets.length - 1)
-                          const SettingsDivider(),
-                      ],
-                    ],
-                  ),
-                ],
-              ],
-            );
-          },
-        ),
-        const SizedBox(height: 12),
-        FutureBuilder<_MediaStorageSummary>(
-          future: _buildMediaStorageSummary(ref),
-          builder: (context, mediaSnapshot) {
-            final media = mediaSnapshot.data;
-            return SummaryCard(
-              icon: Icons.sd_storage_outlined,
-              title: '本地存储估算',
-              value: _formatBytes(structuredBytes + (media?.knownBytes ?? 0)),
-              subtitle: media == null
-                  ? '正在扫描媒体引用'
-                  : '结构化 ${_formatBytes(structuredBytes)} · 媒体 ${_formatBytes(media.knownBytes)} · 未知 ${media.unknownCount}',
-            );
-          },
-        ),
-        const SizedBox(height: 12),
         SettingsSection(
           children: [
-            _MetricTile(
-              icon: Icons.pets_outlined,
-              title: '宠物档案',
-              value: '${snapshot.petCount} 个',
-              subtitle: _formatBytes(snapshot.petCount * 900),
-            ),
-            const SettingsDivider(),
-            _MetricTile(
-              icon: Icons.list_alt_outlined,
-              title: '记录数据',
-              value: '${snapshot.recordCount} 条',
-              subtitle: _formatBytes(snapshot.recordCount * 1200),
-            ),
-            const SettingsDivider(),
-            _MetricTile(
-              icon: Icons.attach_file_outlined,
-              title: '附件引用',
-              value: '${snapshot.attachmentCount} 个',
-              subtitle: '内嵌数据和本地文件可统计真实体积',
-            ),
-            const SettingsDivider(),
-            _MetricTile(
-              icon: Icons.event_repeat_outlined,
-              title: '系统日志',
-              value: '${snapshot.systemLogCount} 条',
-              subtitle: _formatBytes(snapshot.systemLogCount * 900),
+            SettingsInfoTile(
+              key: const ValueKey('refresh-storage-stats'),
+              icon: Icons.refresh,
+              title: refreshing ? '正在刷新占用统计' : '刷新占用统计',
+              subtitle: '重新请求云端统计并测量本机当前账号数据',
+              onTap: refreshing
+                  ? null
+                  : () {
+                      ref.invalidate(accountStorageStatsProvider);
+                      ref.invalidate(localStorageStatsProvider);
+                    },
             ),
           ],
         ),
         const SizedBox(height: 12),
+        cloud.when(
+          skipLoadingOnRefresh: false,
+          skipLoadingOnReload: false,
+          loading: () => const SummaryCard(
+            icon: Icons.cloud_outlined,
+            title: '账号云端存储',
+            value: '读取中',
+            subtitle: '正在读取当前账号的云端统计',
+          ),
+          error: (_, __) => const SummaryCard(
+            icon: Icons.cloud_off_outlined,
+            title: '账号云端存储',
+            value: '暂无法读取',
+            subtitle: '请检查账号验证和网络连接，然后刷新重试',
+          ),
+          data: (stats) => stats == null
+              ? SummaryCard(
+                  icon: Icons.cloud_off_outlined,
+                  title: '账号云端存储',
+                  value: session.loading ? '验证中' : '不可用',
+                  subtitle:
+                      session.isDemo ? '演示模式不提供账号存储统计' : '登录并完成当前账号验证后可读取云端统计',
+                )
+              : _CloudStorageSummary(stats: stats),
+        ),
+        const SizedBox(height: 12),
+        local.when(
+          skipLoadingOnRefresh: false,
+          skipLoadingOnReload: false,
+          loading: () => const SummaryCard(
+            icon: Icons.sd_storage_outlined,
+            title: '本机存储快照',
+            value: '测量中',
+            subtitle: '正在读取当前本地分区的数据库和媒体文件',
+          ),
+          error: (_, __) => const SummaryCard(
+            icon: Icons.sd_storage_outlined,
+            title: '本机存储快照',
+            value: '测量失败',
+            subtitle: '未使用云端或估算值替代，请刷新重试',
+          ),
+          data: (stats) => stats == null
+              ? const SummaryCard(
+                  icon: Icons.sd_storage_outlined,
+                  title: '本机存储快照',
+                  value: '不可用',
+                  subtitle: kIsWeb
+                      ? '浏览器不支持原生数据库与媒体目录测量'
+                      : '仅原生本地分区支持测量；账号模式需先完成身份验证',
+                )
+              : _LocalStorageSummary(stats: stats),
+        ),
+        const SizedBox(height: 12),
         SettingsSection(
           children: [
-            SettingsInfoTile(
-              icon: Icons.cached_outlined,
-              title: '刷新占用统计',
-              subtitle: '重新读取当前 provider 状态并刷新页面',
-              trailing: const _StatusPill(label: '实时'),
-              onTap: () => _showInfo(context, '当前页面已读取最新本地状态'),
-            ),
-            const SettingsDivider(),
             SettingsInfoTile(
               icon: Icons.folder_copy_outlined,
               title: '媒体文件索引',
@@ -386,10 +356,198 @@ class StorageManagementScreen extends ConsumerWidget {
   }
 }
 
-Future<AccountStorageStats> _loadAccountStorageStats() async {
-  final data = await apiClient.get('/storage/me') as Map<String, dynamic>;
-  return AccountStorageStats.fromJson(data);
+class _CloudStorageSummary extends StatelessWidget {
+  const _CloudStorageSummary({required this.stats});
+
+  final AccountStorageStats stats;
+
+  @override
+  Widget build(BuildContext context) {
+    final complete = stats.hasDetailedMeasurement &&
+        stats.measurementComplete &&
+        stats.warnings.isEmpty;
+    final empty = complete && stats.totalBytes == 0 && stats.petCount == 0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SummaryCard(
+          icon: Icons.cloud_outlined,
+          title: '账号云端存储',
+          value:
+              '${complete ? '' : '参考 '}${formatStorageBytes(stats.totalBytes)}',
+          subtitle: !stats.hasDetailedMeasurement
+              ? '旧版统计缺少完整测量字段，汇总仅供参考'
+              : '${empty ? '暂无云端数据' : '${stats.petCount} 个宠物 · ${stats.recordCount} 条记录'}\n'
+                  '数据库行序列化字节 + 媒体文件 + 待上传临时文件。'
+                  '不含凭据内容、上传回执或锁文件，不代表 SQLite 文件大小。',
+        ),
+        const SizedBox(height: 12),
+        SettingsSection(children: [
+          _StorageMetric(
+            icon: Icons.data_object_outlined,
+            title: '云端数据库序列化',
+            value: _measuredBytes(stats.structuredBytes),
+          ),
+          if (stats.accountStructuredBytes != null) ...[
+            const SettingsDivider(),
+            _StorageMetric(
+              icon: Icons.manage_accounts_outlined,
+              title: '其中账号公共数据',
+              value: _measuredBytes(stats.accountStructuredBytes),
+            ),
+          ],
+          const SettingsDivider(),
+          _StorageMetric(
+            icon: Icons.perm_media_outlined,
+            title: '云端媒体文件',
+            value: '${formatStorageBytes(stats.mediaBytes)} · '
+                '${stats.mediaFileCount == null ? '文件数未提供' : '${stats.mediaFileCount} 个文件'}',
+          ),
+          const SettingsDivider(),
+          _StorageMetric(
+            icon: Icons.folder_outlined,
+            title: '未归属宠物的媒体（已计入媒体）',
+            value: _measuredBytes(stats.unassignedMediaBytes),
+          ),
+          const SettingsDivider(),
+          _StorageMetric(
+            icon: Icons.cloud_upload_outlined,
+            title: '云端待上传临时文件（已计入总计）',
+            value: _measuredBytes(stats.pendingUploadBytes),
+          ),
+          if (!complete) ...[
+            const SettingsDivider(),
+            const SettingsInfoTile(
+              icon: Icons.info_outline,
+              title: '云端统计不完整',
+              subtitle: '部分项目未能确认，当前数值不能代表完整占用；可刷新重试',
+            ),
+          ],
+        ]),
+        for (final pet in stats.pets) ...[
+          const SizedBox(height: 12),
+          SettingsSection(children: [
+            _StorageMetric(
+              icon: Icons.pets_outlined,
+              title: pet.name,
+              value: '宠物小计 ${formatStorageBytes(pet.totalBytes)}（不含账号公共数据）',
+            ),
+            const SettingsDivider(),
+            _StorageMetric(
+              icon: Icons.list_alt_outlined,
+              title: '宠物记录与文件',
+              value:
+                  '${pet.recordCount} 条记录 · 媒体 ${formatStorageBytes(pet.mediaBytes)}',
+            ),
+            for (final entry in pet.categories.entries) ...[
+              const SettingsDivider(),
+              _StorageMetric(
+                icon: Icons.list_alt_outlined,
+                title: _storageCategoryLabel(entry.key),
+                value:
+                    '${entry.value.count} 项 · ${formatStorageBytes(entry.value.bytes)}',
+              ),
+            ],
+          ]),
+        ],
+      ],
+    );
+  }
 }
+
+class _LocalStorageSummary extends StatelessWidget {
+  const _LocalStorageSummary({required this.stats});
+
+  final LocalStorageStats stats;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SummaryCard(
+          icon: Icons.sd_storage_outlined,
+          title: '本机存储快照',
+          value: '${stats.measurementComplete ? '' : '已测得 '}'
+              '${formatStorageBytes(stats.totalBytes)}',
+          subtitle:
+              '${stats.totalBytes == 0 && stats.measurementComplete ? '暂无本机数据\n' : ''}'
+              '当前本地分区的数据库行序列化字节 + 媒体文件长度。'
+              '不含全部偏好或缓存，不代表 SQLite 文件或磁盘分配大小。',
+        ),
+        const SizedBox(height: 12),
+        SettingsSection(children: [
+          _StorageMetric(
+            icon: Icons.data_object_outlined,
+            title: '本机数据库序列化',
+            value: formatStorageBytes(stats.structuredBytes),
+          ),
+          const SettingsDivider(),
+          _StorageMetric(
+            icon: Icons.perm_media_outlined,
+            title: '本机媒体文件',
+            value:
+                '${formatStorageBytes(stats.mediaBytes)} · ${stats.fileCount} 个文件',
+          ),
+          const SettingsDivider(),
+          _StorageMetric(
+            icon: Icons.folder_outlined,
+            title: '未索引文件（已计入媒体）',
+            value: '${formatStorageBytes(stats.unindexedMediaBytes)} · '
+                '${stats.unindexedFileCount} 个文件',
+          ),
+          const SettingsDivider(),
+          _StorageMetric(
+            icon: Icons.cloud_upload_outlined,
+            title: '待确认上传文件（已计入媒体）',
+            value: formatStorageBytes(stats.pendingMediaBytes),
+          ),
+          if (!stats.measurementComplete) ...[
+            const SettingsDivider(),
+            SettingsInfoTile(
+              icon: Icons.info_outline,
+              title: '本机测量不完整',
+              subtitle: '缺失 ${stats.missingFileCount} 项 · '
+                  '安全跳过 ${stats.unsafeEntryCount} 项 · '
+                  '测量时变化 ${stats.changedFileCount} 项',
+            ),
+          ],
+        ]),
+      ],
+    );
+  }
+}
+
+class _StorageMetric extends StatelessWidget {
+  const _StorageMetric({
+    required this.icon,
+    required this.title,
+    required this.value,
+  });
+
+  final IconData icon;
+  final String title;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) =>
+      SettingsInfoTile(icon: icon, title: title, subtitle: value);
+}
+
+String _measuredBytes(int? bytes) =>
+    bytes == null ? '未提供' : formatStorageBytes(bytes);
+
+String _storageCategoryLabel(String category) => switch (category) {
+      'weights' => '体重记录',
+      'expenses' => '花费记录',
+      'events' => '事件记录',
+      'media' => '媒体文件与元数据',
+      'profile' => '宠物档案',
+      'settings' => '账号设置',
+      'tags' => '标签数据',
+      'sync' => '同步数据',
+      _ => '其他数据',
+    };
 
 class DataCleanupScreen extends ConsumerWidget {
   const DataCleanupScreen({super.key});
@@ -401,7 +559,7 @@ class DataCleanupScreen extends ConsumerWidget {
     final emptyCount =
         attachments.where((item) => item.path.trim().isEmpty).length;
     final duplicateCount = _duplicateAttachmentCount(attachments);
-    final referencedPaths = _referencedAttachmentPaths(ref);
+    final orphanScan = ref.watch(orphanMediaScanProvider);
 
     return SettingsSubpageScaffold(
       title: '数据清理',
@@ -430,28 +588,29 @@ class DataCleanupScreen extends ConsumerWidget {
               subtitle: duplicateCount == 0 ? '无需处理' : '保留记录，仅提示复用路径',
             ),
             const SettingsDivider(),
-            FutureBuilder<OrphanMediaScanResult>(
-              future: scanOrphanMediaFiles(referencedPaths,
-                  changeStore: ref.watch(syncChangeStoreProvider)),
-              builder: (context, scan) {
-                final result = scan.data;
-                final value = result == null
-                    ? '扫描中'
-                    : result.available
-                        ? '${result.count} 个'
-                        : '不可用';
-                final subtitle = result == null
-                    ? '正在扫描应用媒体目录'
-                    : result.available
-                        ? '可释放 ${_formatBytes(result.totalBytes)}'
-                        : result.reason ?? '当前平台不能扫描本地媒体目录';
-                return _MetricTile(
-                  icon: Icons.perm_media_outlined,
-                  title: '孤儿媒体文件',
-                  value: value,
-                  subtitle: subtitle,
-                );
-              },
+            orphanScan.when(
+              skipLoadingOnRefresh: false,
+              skipLoadingOnReload: false,
+              loading: () => const _MetricTile(
+                icon: Icons.perm_media_outlined,
+                title: '孤儿媒体文件',
+                value: '检查中',
+                subtitle: '正在检查当前账号的媒体保护状态',
+              ),
+              error: (_, __) => const _MetricTile(
+                icon: Icons.perm_media_outlined,
+                title: '孤儿媒体文件',
+                value: '检查失败',
+                subtitle: '无法确认媒体状态，文件保持不变；请刷新重试',
+              ),
+              data: (result) => _MetricTile(
+                icon: Icons.perm_media_outlined,
+                title: '孤儿媒体文件',
+                value: result.available ? '${result.count} 个' : '不可用',
+                subtitle: result.available
+                    ? '可释放 ${_formatBytes(result.totalBytes)}'
+                    : result.reason ?? '当前平台不能扫描本地媒体目录',
+              ),
             ),
             const SettingsDivider(),
             _MetricTile(
@@ -475,28 +634,29 @@ class DataCleanupScreen extends ConsumerWidget {
                   : () => _confirmClearEmptyAttachments(context, ref),
             ),
             const SettingsDivider(),
-            FutureBuilder<OrphanMediaScanResult>(
-              future: scanOrphanMediaFiles(referencedPaths,
-                  changeStore: ref.watch(syncChangeStoreProvider)),
-              builder: (context, scan) {
-                final result = scan.data;
-                final enabled = result != null &&
-                    result.available &&
-                    result.files.isNotEmpty;
+            orphanScan.when(
+              skipLoadingOnRefresh: false,
+              skipLoadingOnReload: false,
+              loading: () => const SettingsInfoTile(
+                icon: Icons.delete_forever_outlined,
+                title: '删除孤儿媒体文件',
+                subtitle: '媒体保护状态检查中，文件保持不变',
+              ),
+              error: (_, __) => const SettingsInfoTile(
+                icon: Icons.delete_forever_outlined,
+                title: '删除孤儿媒体文件',
+                subtitle: '检查失败，不能删除文件；请刷新重试',
+              ),
+              data: (result) {
+                final enabled = result.available && result.files.isNotEmpty;
                 return SettingsInfoTile(
                   icon: Icons.delete_forever_outlined,
                   title: '删除孤儿媒体文件',
-                  subtitle: result == null
-                      ? '正在扫描应用媒体目录'
-                      : result.available
-                          ? '仅删除应用目录内未被记录引用的图片/视频'
-                          : result.reason ?? '当前平台不能扫描本地媒体目录',
+                  subtitle: result.available
+                      ? '仅删除应用目录内未被记录引用的图片/视频'
+                      : result.reason ?? '当前平台不能扫描本地媒体目录',
                   trailing: _StatusPill(
-                    label: result == null
-                        ? '扫描中'
-                        : result.available
-                            ? '${result.count} 个'
-                            : '不可用',
+                    label: result.available ? '${result.count} 个' : '不可用',
                   ),
                   onTap: enabled
                       ? () => _confirmDeleteOrphanMedia(
@@ -507,6 +667,15 @@ class DataCleanupScreen extends ConsumerWidget {
                       : null,
                 );
               },
+            ),
+            const SettingsDivider(),
+            SettingsInfoTile(
+              icon: Icons.refresh,
+              title: '刷新媒体保护状态',
+              subtitle: '重新检查当前账号的媒体文件保护状态',
+              onTap: orphanScan.isLoading
+                  ? null
+                  : () => ref.invalidate(orphanMediaScanProvider),
             ),
             const SettingsDivider(),
             SettingsInfoTile(
@@ -596,10 +765,6 @@ class _DataSnapshot {
   final int systemLogCount;
 
   int get recordCount => weightCount + expenseCount + eventCount;
-
-  int get estimatedStructuredBytes {
-    return petCount * 900 + recordCount * 1200 + systemLogCount * 900 + 2048;
-  }
 }
 
 class _AttachmentInfo {
@@ -690,39 +855,6 @@ int _duplicateAttachmentCount(List<_AttachmentInfo> attachments) {
     if (!seen.add(path)) duplicates += 1;
   }
   return duplicates;
-}
-
-class _MediaStorageSummary {
-  const _MediaStorageSummary({
-    required this.knownBytes,
-    required this.knownCount,
-    required this.unknownCount,
-  });
-
-  final int knownBytes;
-  final int knownCount;
-  final int unknownCount;
-}
-
-Future<_MediaStorageSummary> _buildMediaStorageSummary(WidgetRef ref) async {
-  final attachments = _referencedAttachmentPaths(ref);
-  var knownBytes = 0;
-  var knownCount = 0;
-  var unknownCount = 0;
-  for (final path in attachments) {
-    final size = await mediaSizeBytes(path);
-    if (size == null) {
-      unknownCount += 1;
-    } else {
-      knownBytes += size;
-      knownCount += 1;
-    }
-  }
-  return _MediaStorageSummary(
-    knownBytes: knownBytes,
-    knownCount: knownCount,
-    unknownCount: unknownCount,
-  );
 }
 
 Set<String> _referencedAttachmentPaths(WidgetRef ref) {

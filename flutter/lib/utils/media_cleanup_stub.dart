@@ -12,5 +12,5 @@ Future<OrphanMediaScanResult> scanOrphanMediaFiles(Set<String> referencedPaths,
 
 Future<int> deleteOrphanMediaFiles(List<OrphanMediaFile> files,
     {SyncChangeStore? changeStore}) async {
-  return 0;
+  throw UnsupportedError('当前平台不支持本地媒体文件清理');
 }

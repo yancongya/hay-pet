@@ -113,7 +113,10 @@ def test_account_zip_round_trip_restores_multiple_pets_records_and_media(
     stats = client.get("/api/v1/storage/me", headers=target).json()
     assert stats["pet_count"] == 2
     assert stats["record_count"] == 3
-    assert stats["media_bytes"] == len(b"real-media-bytes")
+    assert stats["media_bytes"] == len(b"real-media-bytes") + len(b"account-avatar")
+    assert stats["media_file_count"] == 2
+    assert stats["unassigned_media_bytes"] == len(b"account-avatar")
+    assert sum(pet["media_bytes"] for pet in stats["pets"]) == len(b"real-media-bytes")
     assert client.get("/api/v1/tags", headers=target).json()[0]["name"] == "网课"
     effective = client.get("/api/v1/pet-config/effective", headers=target).json()
     account_avatar = next(

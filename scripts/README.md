@@ -73,6 +73,13 @@ hashes, another authenticated login and foreign/deleted-pet denial. It exercises
 Dart HTTP code, not a picker UI, local offline file queue or physical device.
 The focused adapter tests are `api_photo_repository_test.dart` and
 `media_upload_retry_test.dart`; these do not require an app build.
+The same file's storage case records `storage-accounting.json`: actual WAV
+file lengths, duplicate-reference deduplication, retained deleted-pet files,
+two login sessions and control-account isolation. It is a real HTTP/account
+check, not a Web/Flutter visual check or permission to delete orphan media.
+Focused storage regressions use `storage_stats_test.dart`,
+`storage_stats_provider_test.dart`, `storage_management_screen_test.dart` and
+`native_storage_measurement_test.dart`; the canonical runner includes them.
 The same real-account file now also records `native-media-index.json`: actual
 account-scoped files/index and task keys survive reopening before/after lost
 responses; canonical uploads remain readable locally and another account is

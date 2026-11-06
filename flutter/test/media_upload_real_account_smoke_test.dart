@@ -12,6 +12,7 @@ import 'package:haypet_mobile/models/sync_change.dart';
 import 'package:haypet_mobile/models/event_record.dart';
 import 'package:haypet_mobile/models/weight_record.dart';
 import 'package:haypet_mobile/models/saved_record_creation.dart';
+import 'package:haypet_mobile/models/storage_stats.dart';
 import 'package:haypet_mobile/repositories/api_photo_repository.dart';
 import 'package:haypet_mobile/repositories/api_event_repository.dart';
 import 'package:haypet_mobile/repositories/api_weight_repository.dart';
@@ -32,6 +33,142 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  test('storage accounting matches real uploaded bytes across two logins',
+      () async {
+    final base = Platform.environment['HAYPET_NATIVE_RECORD_API_BASE'];
+    if (base == null || base.isEmpty) {
+      markTestSkipped(
+          'Requires an owned isolated backend, not developer data.');
+      return;
+    }
+    final root = await Directory.systemTemp.createTemp('haypet-storage-real-');
+    final transport = http.Client();
+    AppDatabase? db;
+    addTearDown(() async {
+      await db?.close();
+      transport.close();
+      await root.delete(recursive: true);
+    });
+    final anonymous = ApiClient(
+        baseUrl: base, httpClient: transport, tokenProvider: () async => null);
+    final name = 'storage_${DateTime.now().microsecondsSinceEpoch}';
+    const password = 'disposable-storage-only';
+    final registration = await anonymous.post('/auth/register', body: {
+      'username': name,
+      'email': '$name@haypet.invalid',
+      'password': password,
+    });
+    final login = await anonymous.post('/auth/login', body: {
+      'username': name,
+      'password': password,
+    });
+    final userId = registration['user']['id'] as String;
+    ApiClient client(String token) => ApiClient(
+        baseUrl: base, httpClient: transport, tokenProvider: () async => token);
+    final writer = client(registration['access_token'] as String);
+    final reader = client(login['access_token'] as String);
+    expect((await writer.get('/auth/me'))['id'], userId);
+    expect((await reader.get('/auth/me'))['id'], userId);
+    final pet = await writer
+        .post('/pets', body: {'name': 'Storage proof', 'type': 'parrot'});
+    final petId = pet['id'] as String;
+    final scope = AccountStorageScope.account(backendUrl: base, userId: userId);
+    db = AppDatabase.open(scope: scope, directory: root);
+    await db.into(db.petRows).insert(PetRowsCompanion.insert(
+        id: petId,
+        name: 'Storage proof',
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now()));
+    final media = NativeMediaStore(db, scope: scope, directory: root);
+    final bytes = _wave(16044);
+    final input =
+        await media.stage(petId, filename: 'storage.wav', bytes: bytes);
+    expect((await media.measureStorage()).pendingMediaBytes, bytes.length);
+    final receipt =
+        await media.upload(input['url'] as String, ApiPhotoRepository(writer));
+    for (var index = 0; index < 2; index++) {
+      await ApiPhotoRepository(writer).createPhoto(
+          petId,
+          PetPhoto(
+            id: '',
+            petId: petId,
+            name: 'Shared audio $index',
+            url: receipt['url'] as String,
+            type: 'audio',
+            source: 'course',
+            category: 'course_audio',
+            mimeType: receipt['mime_type'] as String,
+            sizeBytes: receipt['size_bytes'] as int,
+            storageKey: receipt['storage_key'] as String,
+            createdAt: DateTime.now(),
+          ));
+    }
+    final accountJson = await reader.get('/storage/me') as Map<String, dynamic>;
+    final account = AccountStorageStats.fromJson(accountJson);
+    expect(account.userId, userId);
+    expect(account.mediaBytes, bytes.length);
+    expect(accountJson['schema_version'], 2);
+    expect(accountJson['media_count'], 2);
+    expect(accountJson['media_file_count'], 1);
+    expect(accountJson['measurement_complete'], isTrue);
+    expect(account.totalBytes, accountJson['structured_bytes'] + bytes.length);
+    final petJson = await reader.get('/storage/pets/$petId');
+    expect(petJson['media_bytes'], bytes.length);
+    final local = await media.measureStorage();
+    expect(local.mediaBytes, bytes.length);
+    expect(local.pendingMediaBytes, 0);
+    final download = await transport.get(
+        Uri.parse(base).resolve(receipt['url'] as String),
+        headers: {'Authorization': 'Bearer ${login['access_token']}'});
+    expect(download.bodyBytes, bytes);
+
+    await writer.delete('/pets/$petId');
+    final retained = await reader.get('/storage/me');
+    expect(retained['pet_count'], 0);
+    expect(retained['media_bytes'], bytes.length);
+    expect(retained['unassigned_media_bytes'], bytes.length);
+    final control = await anonymous.post('/auth/register', body: {
+      'username': '${name}_other',
+      'email': '${name}_other@haypet.invalid',
+      'password': password,
+    });
+    final other = client(control['access_token'] as String);
+    expect((await other.get('/storage/me'))['media_bytes'], 0);
+    await expectLater(
+        other.get('/storage/pets/$petId'),
+        throwsA(
+            isA<ApiException>().having((e) => e.statusCode, 'status', 404)));
+    final evidence = {
+      'backend_origin': base,
+      'user_id': userId,
+      'pet_id': petId,
+      'account_class':
+          'isolated real API account, two logins and native file index',
+      'media_bytes': bytes.length,
+      'media_sha256': sha256.convert(bytes).toString(),
+      'duplicate_metadata_count': 2,
+      'unique_media_file_count': 1,
+      'native_pending_before_upload': bytes.length,
+      'native_pending_after_upload': 0,
+      'same_account_storage_matches': true,
+      'retained_deleted_pet_bytes': bytes.length,
+      'control_account_isolated': true,
+      'not_verified': [
+        'web_ui',
+        'native_ui',
+        'physical_devices',
+        'orphan_deletion'
+      ],
+    };
+    final output = Platform.environment['HAYPET_NATIVE_RECORD_EVIDENCE_DIR'];
+    if (output != null && output.isNotEmpty) {
+      await Directory(output).create(recursive: true);
+      await File('$output/storage-accounting.json')
+          .writeAsString(jsonEncode(evidence));
+    }
+    stdout.writeln(jsonEncode(evidence));
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
   test('inactive media response-loss injection leaves business HTTP intact',
       () async {
     final raw = MockClient((_) async => http.Response('{}', 200));

@@ -370,9 +370,13 @@ class MemberManagementNotifier extends StateNotifier<MemberManagementState> {
   final SessionState _session;
   final ApiClient _apiClient;
   late final bool Function() _isCurrentSession;
+  int _storageRefreshRevision = 0;
 
   Future<void> refresh() async {
     if (!_isCurrentSession()) return;
+    final revision = ++_storageRefreshRevision;
+    bool isCurrentRequest() =>
+        _isCurrentSession() && revision == _storageRefreshRevision;
     if (!_session.isReal) {
       state = const MemberManagementState(loading: false);
       return;
@@ -381,9 +385,9 @@ class MemberManagementNotifier extends StateNotifier<MemberManagementState> {
     try {
       final responses = await Future.wait([
         _apiClient.get('/auth/members'),
-        _apiClient.get('/admin/storage/accounts?page_size=100'),
+        _loadStoragePages(isCurrentRequest),
       ]);
-      if (!_isCurrentSession()) return;
+      if (!isCurrentRequest()) return;
       final data = responses[0];
       final members = data is List
           ? data
@@ -391,15 +395,7 @@ class MemberManagementNotifier extends StateNotifier<MemberManagementState> {
               .map(ManagedMember.fromJson)
               .toList()
           : <ManagedMember>[];
-      final storagePage = responses[1] as Map<String, dynamic>;
-      final storage = <String, AccountStorageStats>{};
-      for (final item in storagePage['items'] as List<dynamic>? ?? const []) {
-        if (item is! Map<String, dynamic>) continue;
-        final userId = item['user_id']?.toString();
-        if (userId != null) {
-          storage[userId] = AccountStorageStats.fromJson(item);
-        }
-      }
+      final storage = responses[1] as Map<String, AccountStorageStats>;
       state = state.copyWith(
         loading: false,
         permissionDenied: false,
@@ -408,13 +404,62 @@ class MemberManagementNotifier extends StateNotifier<MemberManagementState> {
         error: null,
       );
     } catch (error) {
-      if (!_isCurrentSession()) return;
+      if (!isCurrentRequest()) return;
       state = state.copyWith(
         loading: false,
         permissionDenied: error is ApiException && error.statusCode == 403,
         error: userFacingError(error, fallback: '成员列表加载失败，请稍后重试'),
       );
     }
+  }
+
+  Future<Map<String, AccountStorageStats>> _loadStoragePages(
+      bool Function() isCurrentRequest) async {
+    const pageSize = 100;
+    const maxPages = 100;
+    final storage = <String, AccountStorageStats>{};
+    int? expectedTotal;
+    for (var page = 1; page <= maxPages; page++) {
+      if (!isCurrentRequest()) return {};
+      final data = await _apiClient
+          .get('/admin/storage/accounts?page=$page&page_size=$pageSize');
+      if (!isCurrentRequest()) return {};
+      if (data is! Map<String, dynamic> || data['items'] is! List) {
+        throw const FormatException('Invalid storage page');
+      }
+      final items = data['items'] as List;
+      final total = data['total'];
+      if ((data['page'] != null && data['page'] != page) ||
+          (data['page_size'] != null && data['page_size'] != pageSize) ||
+          items.length > pageSize ||
+          (total != null &&
+              (total is! int || total < 0 || total > pageSize * maxPages)) ||
+          (expectedTotal != null && total != expectedTotal)) {
+        throw const FormatException('Inconsistent storage pagination');
+      }
+      expectedTotal ??= total as int?;
+      for (final item in items) {
+        if (item is! Map<String, dynamic>) {
+          throw const FormatException('Invalid storage account');
+        }
+        final stats = AccountStorageStats.fromJson(item);
+        final id = stats.userId;
+        if (id == null || id.isEmpty || storage.containsKey(id)) {
+          throw const FormatException('Duplicate or missing storage account');
+        }
+        storage[id] = stats;
+      }
+      if (expectedTotal != null) {
+        if (storage.length > expectedTotal ||
+            (items.length < pageSize && storage.length != expectedTotal)) {
+          throw const FormatException('Incomplete storage pagination');
+        }
+        if (storage.length == expectedTotal) return storage;
+      } else if (items.length < pageSize) {
+        return storage;
+      }
+    }
+    throw const FormatException('Storage pagination limit exceeded');
   }
 
   Future<bool> create(MemberDraft draft) async {
