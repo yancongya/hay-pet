@@ -14,6 +14,8 @@
 - [Flutter testing platforms](flutter/TESTING_PLATFORMS.md): browser, simulator and device evidence boundaries
 - [Script catalog](../scripts/README.md): commands, platforms, data mode and evidence
 - [Current plan](PLAN.md): sole backlog, order, progress and evidence links
+- [Restoration cache acceptance](verification/2026-11-06-restoration-cache.md):
+  v18 offline target media, journal compatibility, real-account SVG and Web subtitle checks
 - [Storage protection acceptance](verification/2026-11-06-storage-protection.md):
   protected native inventory, scoped logical accounting, real-account bytes and remaining cleanup gates
 - [Plan / Goal workflow](development-standards.md#planning-and-execution): lightweight execution without GSD

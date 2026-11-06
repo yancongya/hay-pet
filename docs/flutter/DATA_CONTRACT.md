@@ -582,6 +582,23 @@ not establish full offline binary support or complete page/theme verification.
 - Explicit target restart preserves previous attempts and warns that copied
   target records/outbox entries are not removed. Discard removes only source
   snapshot/job, retaining deletion suppression and previous target copies.
+- Restoration must retain an account- and destination-bound local copy of the
+  verified target media before resolving the source snapshot. Download the
+  actual stored target bytes, not the pre-processing source image, and check
+  size/hash when supplied by the server. A failed download or local commit
+  retains the recovery job; retry reuses existing target identities and uploads.
+  Use the native media index, reader, usage protection and reference collector;
+  downloaded cache provenance is not an upload receipt or pending upload.
+  Schema v18 adds a nullable canonical cache source without changing existing
+  input, receipt, retirement or use records. Business models keep canonical
+  URLs. Scope, changed bytes, stale sessions, and target edits remain guarded.
+  Cache server thumbnail URLs as separate files as well as the primary media;
+  a missing thumbnail download keeps the job retryable. Native staging and
+  reference inspection accept SVG, matching the existing server media contract;
+  server-side passive-SVG validation remains authoritative for uploads.
+  Recovery compares journal fields rather than raw JSON formatting, accepting
+  only the missing nullable `cachedSource` field in v17 snapshots. Changed or
+  unexpected fields still stop collection and preserve the files.
 - Private media replaces the original anonymous `/uploads` route. Authenticated
   `POST /media/read-urls` accepts canonical upload paths and returns per-file
   read URLs with expiry; clients store neither grants nor resolved read URLs in

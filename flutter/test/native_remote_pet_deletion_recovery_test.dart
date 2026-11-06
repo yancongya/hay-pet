@@ -1003,8 +1003,8 @@ void main() {
     expect(
         (await h.db.customSelect('PRAGMA user_version').getSingle())
             .read<int>('user_version'),
-        17);
-    expect(h.db.schemaVersion, 17);
+        18);
+    expect(h.db.schemaVersion, 18);
     expect(await h.snapshot(), before);
     expect(await h.db.select(h.db.remotePetDeletionRows).get(), isEmpty);
     expect(await h.local.isSuppressed('pet-b'), isTrue);

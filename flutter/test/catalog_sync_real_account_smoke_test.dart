@@ -25,6 +25,7 @@ import 'package:haypet_mobile/services/account_storage_scope.dart';
 import 'package:haypet_mobile/services/drift_sync_change_store.dart';
 import 'package:haypet_mobile/services/native_remote_pet_deletion_recovery.dart';
 import 'package:haypet_mobile/services/media_access_service.dart';
+import 'package:haypet_mobile/services/media_use.dart';
 import 'package:haypet_mobile/services/native_media_store.dart';
 import 'package:haypet_mobile/services/remote_pet_deletion_recovery.dart';
 import 'package:haypet_mobile/services/sync_change_builder.dart';
@@ -228,6 +229,9 @@ void main() {
         source, target, network, remoteApi));
     results.add(await _verifyRemoteDeletionRestoration(
         source, target, network, remoteApi));
+    results.add(await _verifyRemoteDeletionRestoration(
+        source, target, network, remoteApi,
+        svg: true));
     final control = await anonymous.post('/auth/register', body: {
       'username': '${username}_control',
       'email': '${username}_control@haypet.invalid',
@@ -270,12 +274,17 @@ void main() {
 }
 
 Future<Map<String, dynamic>> _verifyRemoteDeletionRestoration(_Client source,
-    _Client target, _ControlledTransport network, ApiClient remoteApi) async {
+    _Client target, _ControlledTransport network, ApiClient remoteApi,
+    {bool svg = false}) async {
   final petId = await source.create('pet', 'Media recovery source');
   final survivorId = await source.create('pet', 'Media recovery destination');
-  final bytes = await File('assets/images/cat-avatar.jpg').readAsBytes();
-  final uploaded = await ApiPhotoRepository(remoteApi)
-      .uploadMedia(petId, filename: 'recover-real.jpg', bytes: bytes);
+  final bytes = svg
+      ? utf8.encode(
+          '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64">'
+          '<circle cx="32" cy="32" r="20" fill="#ff6600"/></svg>')
+      : await File('assets/images/cat-avatar.jpg').readAsBytes();
+  final uploaded = await ApiPhotoRepository(remoteApi).uploadMedia(petId,
+      filename: svg ? 'recover-real.svg' : 'recover-real.jpg', bytes: bytes);
   final media =
       MediaAccessService(client: source.api, isCurrentSession: () => true);
   addTearDown(media.dispose);
@@ -367,6 +376,36 @@ Future<Map<String, dynamic>> _verifyRemoteDeletionRestoration(_Client source,
   expect(photo.isFavorite, isTrue);
   expect(photo.metadata['caption'], '保持原始说明');
   expect(await media.readBytes(photo.url), storedBytes);
+  final thumbnail = photo.metadata['thumbnail_url'] as String?;
+  final thumbnailBytes =
+      thumbnail == null ? null : await media.readBytes(thumbnail);
+  await source.reopen();
+  final offlineMedia = MediaAccessService(
+      client: source.api,
+      isCurrentSession: () => true,
+      localBytesReader: source.media.readLocalBytes,
+      localUrlReader: source.media.readLocalUrl,
+      localUseFactory: source.media.beginUse,
+      downloadClient: MockClient(
+          (_) async => throw StateError('Offline cache must not download')));
+  network.offline = true;
+  try {
+    expect(await offlineMedia.readBytes(photo.url), storedBytes);
+    if (thumbnail != null) {
+      expect(await offlineMedia.readBytes(thumbnail), thumbnailBytes);
+    }
+    final playback = await offlineMedia
+        .beginUse(MediaUseKind.playback, sources: [photo.url]);
+    try {
+      final fileUrl = await playback.run(() => offlineMedia.readUrl(photo.url));
+      expect(await File.fromUri(Uri.parse(fileUrl)).readAsBytes(), storedBytes);
+    } finally {
+      await playback.close();
+    }
+  } finally {
+    network.offline = false;
+    offlineMedia.dispose();
+  }
   final anonymous = http.Client();
   addTearDown(anonymous.close);
   final unsigned =
@@ -386,6 +425,7 @@ Future<Map<String, dynamic>> _verifyRemoteDeletionRestoration(_Client source,
       photo.url);
   return {
     'scenario': 'remote_delete_media_restore_exact_retry',
+    'format': svg ? 'svg' : 'jpg',
     'pet_id': petId,
     'target_pet_id': survivorId,
     'original_record_id': record.id,
@@ -395,6 +435,9 @@ Future<Map<String, dynamic>> _verifyRemoteDeletionRestoration(_Client source,
     'file_reopen_and_exact_retry': true,
     'canonical_attachment_tags_favorite_metadata': true,
     'reuploaded_binary_equal': true,
+    'restored_target_cache_readable_offline_after_reopen': true,
+    'offline_playback_file_bytes_equal': true,
+    'restored_thumbnail_cached_offline': thumbnail != null,
     'source_binary_bytes': storedBytes.length,
     'pre_upload_input_bytes': bytes.length,
     'unsigned_media_denied': true,

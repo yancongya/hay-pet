@@ -29,6 +29,8 @@ import { useRecordForm } from '@/composables/useRecordForm'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { usePetConfig } from '@/composables/usePetConfig'
 import { useUserTags } from '@/composables/useUserTags'
+import { GENERAL_EVENT_TYPES, PARROT_EVENT_TYPES } from '@/config/parrot-categories'
+import { findTaxonomyItem } from '@/utils/taxonomyLookup'
 import { Modal, message } from 'ant-design-vue'
 
 const { t, locale } = useI18n()
@@ -39,7 +41,7 @@ const petStore = usePetStore()
 const weightStore = useWeightStore()
 const expensesStore = useExpensesStore()
 const eventsStore = useEventsStore()
-const { loadPetConfig, getExpenseCategoryLabel, getEventTypeLabel } = usePetConfig()
+const { config: petConfig, loadPetConfig, getExpenseCategoryLabel, getEventTypeLabel } = usePetConfig()
 const eventUserTags = useUserTags('event')
 void eventUserTags.load()
 
@@ -245,7 +247,16 @@ function getCategoryLabel(category: string): string {
 }
 
 function getEventLabel(type: string): string {
-  return getEventTypeLabel(type)
+  // Keep configured labels (including aliases and disabled items) authoritative.
+  if (petConfig.value?.record_categories?.event?.length) {
+    const configured = findTaxonomyItem(petConfig.value, 'event', type)
+    if (configured) return configured.label
+  }
+
+  const key = type.trim()
+  if (key === 'checkin') return t('details.record.checkin')
+  const fallback = [...PARROT_EVENT_TYPES, ...GENERAL_EVENT_TYPES].find(item => item.value === key)
+  return fallback ? t(fallback.labelKey) : getEventTypeLabel(type)
 }
 
 const allRecords = computed<UnifiedRecord[]>(() => {

@@ -96,7 +96,46 @@ class NativeMediaStore {
 
   /// Call outside a business transaction. Bytes must precede their index commit.
   Future<Map<String, dynamic>> stage(String petId,
-      {required String filename, required List<int> bytes}) async {
+          {required String filename, required List<int> bytes}) =>
+      _stage(petId, filename: filename, bytes: bytes);
+
+  /// Stores downloaded target bytes, never an upload acknowledgement. The
+  /// caller owns a draft through its metadata/recovery commit.
+  Future<void> cacheRemoteMedia(String petId, String source,
+      {required List<int> bytes}) async {
+    _checkSession();
+    final content = Uint8List.fromList(bytes);
+    final path = _canonicalPath(source);
+    if (_draftUse == null ||
+        !scope.isAccount ||
+        path == null ||
+        source != path ||
+        path.split('/')[2] != scope.userId ||
+        path.split('/')[3] != petId) {
+      throw MediaAccessException(MediaAccessFailure.invalidSource);
+    }
+    await _transaction(() => _assertWritable(petId));
+    final existing = await _lookup(path);
+    if (existing != null) {
+      if (existing.petId != petId ||
+          existing.sizeBytes != content.length ||
+          existing.inputSha256 != sha256.convert(content).toString()) {
+        throw MediaAccessException(MediaAccessFailure.invalidSource);
+      }
+      await _verifiedBytes(existing);
+      return;
+    }
+    await _stage(petId,
+        filename: Uri.parse(path).pathSegments.last,
+        bytes: content,
+        cachedSource: path);
+    await _lookup(path);
+  }
+
+  Future<Map<String, dynamic>> _stage(String petId,
+      {required String filename,
+      required List<int> bytes,
+      String? cachedSource}) async {
     _checkSession();
     if (!RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(petId) ||
         filename.trim().isEmpty ||
@@ -128,6 +167,7 @@ class NativeMediaStore {
       uploadKey: sha256.convert(utf8.encode(uuidV4())).toString(),
       createdAt: DateTime.now().toUtc(),
       producerUseId: Value(producer?.id),
+      cachedSource: Value(cachedSource),
     );
     return _withMediaUse(MediaUseKind.transfer, () async {
       await _transaction(() async {
@@ -154,9 +194,22 @@ class NativeMediaStore {
         final saved = await _transaction(() async {
           await _assertWritable(petId);
           if (producer != null) await _assertUse(producer);
+          if (cachedSource != null) {
+            final existing = await _lookup(cachedSource);
+            if (existing != null) {
+              if (existing.petId != petId ||
+                  existing.sizeBytes != content.length ||
+                  existing.inputSha256 != row.inputSha256.value) {
+                throw MediaAccessException(MediaAccessFailure.invalidSource);
+              }
+              await _verifiedBytes(existing);
+              return existing;
+            }
+          }
           await database.into(database.nativeMediaRows).insert(row);
           return (await _byId(id))!;
         });
+        if (saved.id != id) await _removeOwnedFile(target);
         return _localResult(saved);
       } catch (_) {
         // A driver may report failure after COMMIT. Delete only on proven absence;
@@ -205,7 +258,8 @@ class NativeMediaStore {
           final path = _canonicalPath(source);
           if (path == null) return null;
           row = await (database.select(database.nativeMediaRows)
-                ..where((row) => row.remoteUrl.equals(path)))
+                ..where((row) =>
+                    row.remoteUrl.equals(path) | row.cachedSource.equals(path)))
               .getSingleOrNull();
           if (row == null) return null;
         }
@@ -229,6 +283,18 @@ class NativeMediaStore {
         !_hex.hasMatch(row.uploadKey) ||
         ((row.remoteUrl == null) != (row.receiptJson == null))) {
       throw MediaAccessException(MediaAccessFailure.invalidSource);
+    }
+    if (row.cachedSource != null) {
+      final path = _canonicalPath(row.cachedSource!);
+      if (!scope.isAccount ||
+          path == null ||
+          path != row.cachedSource ||
+          path.split('/')[2] != scope.userId ||
+          path.split('/')[3] != row.petId ||
+          row.remoteUrl != null ||
+          row.receiptJson != null) {
+        throw MediaAccessException(MediaAccessFailure.invalidSource);
+      }
     }
     if (row.receiptJson != null) _receipt(row);
   }
@@ -271,6 +337,9 @@ class NativeMediaStore {
       throw MediaAccessException(MediaAccessFailure.invalidSource);
     }
     final row = (await _lookup(source))!;
+    if (row.cachedSource != null) {
+      throw const FormatException('下载缓存不是待上传附件，请重新选择文件');
+    }
     await _transaction(() => _assertWritable(row.petId));
     final content = await _verifiedBytes(row);
     // Revalidate the keyed session even with a local receipt: server cleanup or
@@ -403,7 +472,9 @@ class NativeMediaStore {
           found.add(name);
           indexedBytes += stat.size;
           if (stat.size != row.sizeBytes) changedCount++;
-          if (row.receiptJson == null) pendingBytes += stat.size;
+          if (row.receiptJson == null && row.cachedSource == null) {
+            pendingBytes += stat.size;
+          }
           petBytes.update(row.petId, (value) => value + stat.size,
               ifAbsent: () => stat.size);
         }
@@ -522,6 +593,7 @@ const _formats = <String, (String, String)>{
   'png': ('image', 'image/png'),
   'webp': ('image', 'image/webp'),
   'gif': ('image', 'image/gif'),
+  'svg': ('image', 'image/svg+xml'),
   'heic': ('image', 'image/heic'),
   'mp4': ('video', 'video/mp4'),
   'm4v': ('video', 'video/x-m4v'),

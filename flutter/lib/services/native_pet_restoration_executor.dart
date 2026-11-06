@@ -25,6 +25,8 @@ import '../utils/uuid.dart';
 import 'account_storage_scope.dart';
 import 'drift_sync_change_store.dart';
 import 'media_access_service.dart';
+import 'media_use.dart';
+import 'native_media_store.dart';
 import 'native_pet_deletion_store.dart';
 import 'native_pet_restoration_job.dart';
 import 'native_pet_restoration_plan.dart';
@@ -543,6 +545,8 @@ class NativePetRestorationExecutor {
                   : Future.value(entry.data),
               action: entry.isRecordAttachment ? 'update' : 'create');
         }
+        progress('正在保存附件的离线副本');
+        await _cacheTargetMedia(current!, run);
         progress('正在核对恢复结果');
         await _remotePet(targetId, run);
         for (final entry in current!.requests.entries) {
@@ -588,6 +592,47 @@ class NativePetRestorationExecutor {
     } finally {
       run.cancel();
       if (identical(_run, run)) _run = null;
+    }
+  }
+
+  Future<void> _cacheTargetMedia(
+      NativePetRestorationJob job, _RestorationRun run) async {
+    if (job.uploads.isEmpty) return;
+    final reader = media;
+    if (reader == null) throw StateError('媒体恢复服务不可用，原始数据仍保留');
+    final files = store.nativeMedia;
+    run.check();
+    final sources = [
+      for (final upload in job.uploads.values)
+        for (final key in ['url', 'thumbnail_url'])
+          if (upload[key] != null) upload[key] as String,
+    ];
+    final use = await files.beginUse(MediaUseKind.draft, sources: sources);
+    try {
+      await use.run(() async {
+        for (final upload in job.uploads.values) {
+          run.check();
+          final url = upload['url'] as String;
+          final bytes = await run.io(reader.readBytes(url));
+          if (bytes.length != upload['size_bytes'] ||
+              (upload['stored_sha256'] != null &&
+                  sha256.convert(bytes).toString() !=
+                      upload['stored_sha256'])) {
+            throw const FormatException('恢复附件的下载字节与服务器回执不一致，原始数据仍保留');
+          }
+          await files.cacheRemoteMedia(job.plan.targetPetId, url, bytes: bytes);
+          run.check();
+          final thumbnail = upload['thumbnail_url'] as String?;
+          if (thumbnail != null && thumbnail != url) {
+            final thumbnailBytes = await run.io(reader.readBytes(thumbnail));
+            await files.cacheRemoteMedia(job.plan.targetPetId, thumbnail,
+                bytes: thumbnailBytes);
+            run.check();
+          }
+        }
+      });
+    } finally {
+      await use.close();
     }
   }
 
@@ -802,13 +847,14 @@ class _RestorationRun {
   final Duration runTimeout, ioTimeout;
   final DateTime started;
   final _cancelled = Completer<void>();
+  (Object, StackTrace)? _failure;
   void cancel() {
     if (!_cancelled.isCompleted) _cancelled.complete();
   }
 
   void check() {
     checkSession();
-    if (_cancelled.isCompleted) throw StateError('恢复已取消，原始数据和进度仍保留');
+    if (_cancelled.isCompleted) _throwStopped();
     if (DateTime.now().difference(started) >= runTimeout) {
       cancel();
       throw TimeoutException('恢复耗时过长，进度已保留，请稍后继续');
@@ -829,18 +875,25 @@ class _RestorationRun {
   Future<T> waitForCompletion<T>(Future<T> request) =>
       _wait(request, runTimeout);
 
+  Never _throwStopped() {
+    final failure = _failure;
+    if (failure != null) Error.throwWithStackTrace(failure.$1, failure.$2);
+    throw StateError('恢复已取消，原始数据和进度仍保留');
+  }
+
   Future<T> _wait<T>(Future<T> request, Duration limit) async {
     check();
     final remaining = runTimeout - DateTime.now().difference(started);
     try {
       final value = await Future.any<T>([
         request,
-        _cancelled.future.then<T>((_) => throw StateError('恢复已取消，进度仍保留')),
+        _cancelled.future.then<T>((_) => _throwStopped()),
       ]).timeout(remaining < limit ? remaining : limit,
           onTimeout: () => throw TimeoutException('恢复请求超时，进度已保留，请重试'));
       check();
       return value;
-    } catch (_) {
+    } catch (error, stack) {
+      _failure ??= (error, stack);
       cancel();
       rethrow;
     }

@@ -477,12 +477,12 @@ void main() {
     await db.customStatement('DROP TABLE native_media_states');
     await db.customStatement('PRAGMA user_version = 11');
     await reopen();
-    expect(db.schemaVersion, 17);
+    expect(db.schemaVersion, 18);
     expect(await _snapshot(db), before);
     expect(
         (await db.customSelect('PRAGMA user_version').getSingle())
             .read<int>('user_version'),
-        17);
+        18);
     await reopen();
     expect(await _snapshot(db), before);
   });

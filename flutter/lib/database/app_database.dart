@@ -248,6 +248,7 @@ class NativeMediaRows extends Table {
   TextColumn get uploadKey => text().unique()();
   TextColumn get receiptJson => text().nullable()();
   TextColumn get remoteUrl => text().nullable().unique()();
+  TextColumn get cachedSource => text().nullable()();
   TextColumn get producerUseId => text().nullable()();
   IntColumn get createdAt =>
       integer().map(const MicrosecondDateTimeConverter())();
@@ -325,11 +326,14 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 17;
+  int get schemaVersion => 18;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-        onCreate: (m) => m.createAll(),
+        onCreate: (m) async {
+          await m.createAll();
+          await _createMediaCacheIndex();
+        },
         onUpgrade: (m, from, to) => transaction(() async {
           if (from < 2 || from > to) {
             throw UnsupportedError(
@@ -413,11 +417,19 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(nativeMediaUseReferences);
             await m.createTable(nativeMediaRetirementRows);
           }
+          if (from >= 16 && from < 18) {
+            await m.addColumn(nativeMediaRows, nativeMediaRows.cachedSource);
+          }
+          if (from < 18) await _createMediaCacheIndex();
           // Drift sets this again after onUpgrade. Commit it with the data so a
           // crash between those steps cannot multiply timestamps a second time.
           await customStatement('PRAGMA user_version = $to');
         }),
       );
+
+  Future<void> _createMediaCacheIndex() =>
+      customStatement('CREATE UNIQUE INDEX native_media_cache_source '
+          'ON native_media_rows (cached_source)');
 
   Future<void> _migrateTimestampPrecision() async {
     const columns = {

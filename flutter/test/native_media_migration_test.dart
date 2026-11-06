@@ -44,7 +44,7 @@ void main() {
       expect(
           (await db.customSelect('PRAGMA user_version').getSingle())
               .read<int>('user_version'),
-          17);
+          18);
       await db.close();
       expect(_snapshot(file), original);
       final reopened = AppDatabase(NativeDatabase(file));
@@ -59,7 +59,63 @@ void main() {
     });
   }
 
-  group('frozen v16 to v17', () {
+  for (final checkpoint in [
+    null,
+    'cached_source',
+    'native_media_cache_source',
+    'commit',
+    'after-commit'
+  ]) {
+    test(
+        'frozen v17 cache migration preserves lifetimes and journal at $checkpoint',
+        () async {
+      final directory =
+          await Directory.systemTemp.createTemp('haypet-media-v17-');
+      addTearDown(() => directory.delete(recursive: true));
+      final file = File('${directory.path}/account.sqlite');
+      _createV17(file);
+      final original = _mediaSnapshot(file);
+      final rows = _snapshot(file);
+      final uses = _useSnapshot(file);
+      final interceptor = _MigrationFailure(checkpoint ?? 'unused')
+        ..fail = checkpoint != null;
+      var db = AppDatabase(NativeDatabase(file).interceptWith(interceptor));
+      if (checkpoint != null) {
+        await expectLater(db.customSelect('SELECT 1').get(), throwsA(anything));
+        expect(interceptor.failed, isTrue);
+        await db.close();
+        expect(_snapshot(file), rows);
+        expect(_useSnapshot(file), uses);
+        if (checkpoint != 'after-commit') {
+          expect(_mediaSnapshot(file), original);
+        }
+        db = AppDatabase(NativeDatabase(file));
+      }
+      try {
+        expect(
+            (await db.customSelect('PRAGMA user_version').getSingle())
+                .read<int>('user_version'),
+            18);
+        for (final row in await db.select(db.nativeMediaRows).get()) {
+          expect(row.cachedSource, isNull);
+          expect(row.producerUseId, 'retained-use');
+        }
+      } finally {
+        await db.close();
+      }
+      expect(_useSnapshot(file), uses);
+      expect(_snapshot(file), rows);
+      expect(_mediaSnapshot(file), {
+        ...original,
+        'native_media_rows': [
+          for (final row in original['native_media_rows']!)
+            {...row, 'cached_source': null}
+        ],
+      });
+    });
+  }
+
+  group('frozen v16 to v18', () {
     late Directory directory;
     late File file;
     late Map<String, Object?> original;
@@ -92,7 +148,7 @@ void main() {
         ...originalMedia,
         'native_media_rows': [
           for (final row in originalMedia['native_media_rows']!)
-            {...row, 'producer_use_id': null},
+            {...row, 'producer_use_id': null, 'cached_source': null},
         ],
       };
     });
@@ -110,7 +166,7 @@ void main() {
       final raw = sql.sqlite3.open(file.path);
       try {
         expect(raw.select('PRAGMA user_version').single['user_version'],
-            committed ? 17 : 16);
+            committed ? 18 : 16);
         final producerColumns = raw
             .select('PRAGMA table_info(native_media_rows)')
             .where((column) => column['name'] == 'producer_use_id');
@@ -137,7 +193,7 @@ void main() {
       expect(
           (await database.customSelect('PRAGMA user_version').getSingle())
               .read<int>('user_version'),
-          17);
+          18);
       for (final entry in upgradedMedia.entries) {
         final rows = await database
             .customSelect('SELECT * FROM ${entry.key} ORDER BY id')
@@ -161,6 +217,7 @@ void main() {
             .singleWhere((original) => original['id'] == row.id);
         // A legacy receipt is not evidence that the producer safely closed.
         expect(row.producerUseId, isNull);
+        expect(row.cachedSource, isNull);
         expect(row.receiptJson, before['receipt_json']);
         expect(row.createdAt.microsecondsSinceEpoch, before['created_at']);
       }
@@ -185,6 +242,8 @@ void main() {
     for (final checkpoint in [
       'producer_use_id',
       ..._mediaUseTables,
+      'cached_source',
+      'native_media_cache_source',
       'version',
       'commit',
       'after-commit',
@@ -352,6 +411,50 @@ void _createV16(File file) {
   }
 }
 
+// Frozen v17 additions from a1b709d; retain active/closed claims and journals.
+void _createV17(File file) {
+  _createV16(file);
+  final db = sql.sqlite3.open(file.path);
+  try {
+    db.execute('ALTER TABLE native_media_rows ADD COLUMN producer_use_id TEXT');
+    db.execute(
+        'CREATE TABLE native_media_use_rows (id TEXT NOT NULL PRIMARY KEY, '
+        'namespace TEXT NOT NULL, kind TEXT NOT NULL, closed INTEGER NOT NULL DEFAULT 0 '
+        'CHECK (closed IN (0,1)), created_at INTEGER NOT NULL)');
+    db.execute(
+        'CREATE TABLE native_media_use_references (use_id TEXT NOT NULL, media_id TEXT NOT NULL, '
+        'PRIMARY KEY (use_id, media_id))');
+    db.execute(
+        'CREATE TABLE native_media_retirement_rows (media_id TEXT NOT NULL PRIMARY KEY, '
+        'namespace TEXT NOT NULL, snapshot_json TEXT NOT NULL, phase TEXT NOT NULL)');
+    db.execute(
+        "INSERT INTO native_media_use_rows VALUES ('retained-use', 'original-account', 'draft', 0, 1234567)");
+    db.execute("UPDATE native_media_rows SET producer_use_id = 'retained-use'");
+    db.execute(
+        "INSERT INTO native_media_use_references VALUES ('retained-use', 'pending-media')");
+    db.execute(
+        "INSERT INTO native_media_retirement_rows VALUES ('retained-retirement', 'original-account', ' { } ', 'prepared')");
+    db.execute('PRAGMA user_version = 17');
+  } finally {
+    db.close();
+  }
+}
+
+Map<String, List<Map<String, Object?>>> _useSnapshot(File file) {
+  final db = sql.sqlite3.open(file.path);
+  try {
+    return {
+      for (final table in _mediaUseTables)
+        table: db
+            .select('SELECT * FROM $table')
+            .map((row) => Map<String, Object?>.of(row))
+            .toList()
+    };
+  } finally {
+    db.close();
+  }
+}
+
 Map<String, List<Map<String, Object?>>> _mediaSnapshot(File file) {
   final db = sql.sqlite3.open(file.path);
   try {
@@ -422,10 +525,13 @@ class _MigrationFailure extends QueryInterceptor {
     if (fail &&
         ((statement.startsWith('CREATE TABLE') &&
                 statement.contains('"$checkpoint"')) ||
-            (checkpoint == 'producer_use_id' &&
+            (const {'producer_use_id', 'cached_source'}.contains(checkpoint) &&
                 statement.startsWith('ALTER TABLE') &&
                 statement.contains('"native_media_rows"') &&
-                statement.contains('"producer_use_id"')) ||
+                statement.contains('"$checkpoint"')) ||
+            (checkpoint == 'native_media_cache_source' &&
+                statement.startsWith(
+                    'CREATE UNIQUE INDEX native_media_cache_source')) ||
             (checkpoint == 'version' &&
                 statement.startsWith('PRAGMA user_version')))) {
       await interrupt();

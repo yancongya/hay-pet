@@ -23,7 +23,7 @@ class NativeMediaReferenceSnapshot {
 /// all cleanup on [NativeMediaReferenceSnapshot.complete], then apply their own
 /// usage/retirement and session checks in the same owning transaction.
 ///
-/// Uses only v16 public tables. Does not migrate preferences, inspect files,
+/// Uses the persisted media index. Does not migrate preferences, inspect files,
 /// or treat index rows/upload receipts as business usage.
 /// Missing migration markers block cleanup: this pure reader cannot prove that
 /// pre-Drift preferences contain no still-live account data.
@@ -153,7 +153,11 @@ class _ReferenceReader {
       }
       _local['local-media://${scope.namespace}/${row.id}.${row.extension}'] =
           row.id;
-      final remote = row.remoteUrl;
+      if (row.cachedSource != null &&
+          (row.remoteUrl != null || row.receiptJson != null)) {
+        issues.add('nativeMediaRows:ambiguousAlias');
+      }
+      final remote = row.cachedSource ?? row.remoteUrl;
       if (remote == null) return;
       final path = _canonical(remote);
       if (path == null ||
@@ -169,7 +173,7 @@ class _ReferenceReader {
       } else {
         _remote[path] = row.id;
       }
-      // receiptJson is not traversed. The remoteUrl column supplies aliases;
+      // receiptJson is not traversed. Canonical source columns supply aliases;
       // neither the index nor an upload acknowledgement constitutes usage.
     });
 
@@ -532,6 +536,7 @@ const _extensions = {
   'png',
   'webp',
   'gif',
+  'svg',
   'heic',
   'mp4',
   'm4v',

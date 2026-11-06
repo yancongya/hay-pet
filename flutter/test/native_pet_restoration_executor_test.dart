@@ -191,6 +191,97 @@ void main() {
     expect(jsonEncode(h.pushes), isNot(contains('/source/picture.png')));
   });
 
+  for (final local in [false, true]) {
+    test(
+        'restored ${local ? 'local' : 'remote'} attachment stays readable offline after reopen',
+        () async {
+      await h.seed(media: !local, local: local);
+      final item = (await h.recovery.list()).single;
+      await h.recovery.restore(item, _target);
+      final url = h.serverPhotos.values.single['url'] as String;
+      await h.reopen();
+      h.binaryStatus = 503;
+      expect(await h.nativeMedia.readLocalBytes(url), [1, 2, 3]);
+      final reads = h.remoteReads;
+      expect(await h.media.readBytes(url), [1, 2, 3]);
+      expect(h.remoteReads, reads);
+      expect(await h.recovery.list(), isEmpty);
+    });
+  }
+
+  test('failed target download retains recovery and resumes without new copies',
+      () async {
+    await h.seed(media: true);
+    final item = (await h.recovery.list()).single;
+    final original = (await h.marker()).snapshotJson;
+    h.targetDownloadStatus = 503;
+    await expectLater(h.recovery.restore(item, _target),
+        throwsA(isA<MediaAccessException>()));
+    expect((await h.marker()).snapshotJson, original);
+    final requests =
+        h.job.requests.map((key, value) => MapEntry(key, value.toJson()));
+    final uploads = h.uploads;
+    await h.reopen();
+    h.targetDownloadStatus = 200;
+    await h.recovery.restore(item, _target);
+    expect(h.uploads, uploads);
+    expect(h.serverWeights, hasLength(1));
+    expect(h.serverPhotos, hasLength(1));
+    expect(
+        requests.values
+            .singleWhere((row) => row['entity_type'] == 'weight')['entity_id'],
+        h.serverWeights.keys.single);
+    expect(
+        await h.nativeMedia
+            .readLocalBytes(h.serverPhotos.values.single['url'] as String),
+        [1, 2, 3]);
+  });
+
+  test('restored SVG target remains readable offline after reopening',
+      () async {
+    h.remoteExtension = 'svg';
+    await h.seed(media: true);
+    await h.recovery.restore((await h.recovery.list()).single, _target);
+    final url = h.serverPhotos.values.single['url'] as String;
+    expect(url, endsWith('.svg'));
+    await h.reopen();
+    h.binaryStatus = 503;
+    expect(await h.media.readBytes(url), h.remoteImageBytes);
+  });
+
+  test('restored thumbnail is cached with its own bytes after reopening',
+      () async {
+    h.withThumbnail = true;
+    await h.seed(media: true);
+    await h.recovery.restore((await h.recovery.list()).single, _target);
+    final photo = h.serverPhotos.values.single;
+    final thumbnail = (photo['metadata'] as Map)['thumbnail_url'] as String;
+    await h.reopen();
+    h.binaryStatus = 503;
+    final reads = h.remoteReads;
+    expect(await h.media.readBytes(thumbnail), [8, 9]);
+    expect(await h.media.readBytes(photo['url'] as String), [1, 2, 3]);
+    expect(h.remoteReads, reads);
+  });
+
+  test('thumbnail download failure keeps recovery retryable without new copies',
+      () async {
+    h.withThumbnail = true;
+    h.thumbnailStatus = 503;
+    await h.seed(media: true);
+    final item = (await h.recovery.list()).single;
+    await expectLater(h.recovery.restore(item, _target),
+        throwsA(isA<MediaAccessException>()));
+    expect((await h.marker()).snapshotJson, isNotNull);
+    final uploads = h.uploads;
+    await h.reopen();
+    h.thumbnailStatus = 200;
+    await h.recovery.restore(item, _target);
+    expect(h.uploads, uploads);
+    expect(h.serverPhotos, hasLength(1));
+    expect(await h.recovery.list(), isEmpty);
+  });
+
   test('attachment update uses exact server version even ahead of local clock',
       () async {
     await h.seed(media: true);
@@ -345,7 +436,7 @@ void main() {
         const RemotePetRecoveryDestination.newPet(name: 'Restored local pet'));
     expect(result.targetPetId, isNot('source'));
     expect(h.uploads, 2);
-    expect(h.remoteReads, 0);
+    expect(h.remoteReads, 2);
     expect(h.localReads, 2);
     expect(h.uploadedBytes, {
       'original.png': [1, 2, 3],
@@ -374,6 +465,7 @@ void main() {
     expect(await h.nativeMedia.readLocalBytes(h.localImage!), [1, 2, 3]);
     expect(
         (await h.db.select(h.db.nativeMediaRows).get())
+            .where((row) => row.petId == 'source')
             .map((row) => row.toJson()),
         index);
     await h.reopen();
@@ -405,7 +497,7 @@ void main() {
     expect(h.uploadStarts.last, request);
     expect(h.chunkWrites, writes);
     expect(h.uploads, 1);
-    expect(h.remoteReads, 0);
+    expect(h.remoteReads, 1);
     expect(h.serverWeights, hasLength(1));
     expect(h.serverPhotos, hasLength(1));
   });
@@ -857,7 +949,7 @@ void main() {
     expect(
         (await h.db.customSelect('PRAGMA user_version').getSingle())
             .read<int>('user_version'),
-        17);
+        18);
   });
 }
 
@@ -884,9 +976,23 @@ class _Harness {
           await afterLocalRead?.call();
           return bytes;
         },
-        downloadClient: MockClient((_) async {
+        downloadClient: MockClient((request) async {
           remoteReads++;
-          return http.Response.bytes([1, 2, 3], binaryStatus);
+          final target = !request.url.path.contains('/source/');
+          if (request.url.path.endsWith('-thumb.png')) {
+            return http.Response.bytes([8, 9],
+                thumbnailStatus == 200 ? binaryStatus : thumbnailStatus);
+          }
+          final bytes = uploadedBytes.values
+                  .where((bytes) =>
+                      request.url.path.endsWith('.wav') && bytes.length == 4)
+                  .firstOrNull ??
+              remoteImageBytes;
+          return http.Response.bytes(
+              bytes,
+              target && targetDownloadStatus != 200
+                  ? targetDownloadStatus
+                  : binaryStatus);
         }));
   }
 
@@ -904,6 +1010,13 @@ class _Harness {
   DateTime photoVersion = _time;
   String? fail;
   int binaryStatus = 200;
+  int targetDownloadStatus = 200;
+  int thumbnailStatus = 200;
+  bool withThumbnail = false;
+  String remoteExtension = 'png';
+  List<int> get remoteImageBytes => remoteExtension == 'svg'
+      ? utf8.encode('<svg xmlns="http://www.w3.org/2000/svg"/>')
+      : [1, 2, 3];
   int uploads = 0;
   int localReads = 0, remoteReads = 0, chunkWrites = 0;
   String? localImage, localAudio;
@@ -928,7 +1041,8 @@ class _Harness {
   final receipts = <String>{};
   NativePetRestorationJob? _latestJob;
   NativePetRestorationJob get job => _latestJob!;
-  DriftSyncChangeStore get store => DriftSyncChangeStore(db, scope: _scope);
+  DriftSyncChangeStore get store =>
+      DriftSyncChangeStore(db, scope: _scope, media: nativeMedia);
   NativeRemotePetDeletionRecovery get recovery => makeRecovery();
   NativeRemotePetDeletionRecovery makeRecovery(
           {Duration timeout = const Duration(seconds: 5)}) =>
@@ -972,7 +1086,7 @@ class _Harness {
         images: local
             ? [localImage!]
             : media
-                ? ['/uploads/account-a/source/picture.png']
+                ? ['/uploads/account-a/source/picture.$remoteExtension']
                 : [],
         createdAt: _time,
         updatedAt: _time);
@@ -1266,12 +1380,15 @@ class _Uploads implements PhotoRepository {
   Future<Map<String, dynamic>> uploadMedia(String petId,
       {required String filename, required List<int> bytes}) async {
     h.uploads++;
-    final key = 'account-a/$petId/copy-${h.uploads}.png';
+    final key = 'account-a/$petId/copy-${h.uploads}.${h.remoteExtension}';
+    final thumbnailKey = 'account-a/$petId/copy-${h.uploads}-thumb.png';
     return {
       'url': '/uploads/$key',
       'storage_key': key,
-      'mime_type': 'image/png',
-      'size_bytes': bytes.length
+      'mime_type': h.remoteExtension == 'svg' ? 'image/svg+xml' : 'image/png',
+      'size_bytes': bytes.length,
+      if (h.withThumbnail) 'thumbnail_url': '/uploads/$thumbnailKey',
+      if (h.withThumbnail) 'thumbnail_storage_key': thumbnailKey,
     };
   }
 

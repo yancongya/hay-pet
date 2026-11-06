@@ -6449,6 +6449,12 @@ class $NativeMediaRowsTable extends NativeMediaRows
       type: DriftSqlType.string,
       requiredDuringInsert: false,
       defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'));
+  static const VerificationMeta _cachedSourceMeta =
+      const VerificationMeta('cachedSource');
+  @override
+  late final GeneratedColumn<String> cachedSource = GeneratedColumn<String>(
+      'cached_source', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _producerUseIdMeta =
       const VerificationMeta('producerUseId');
   @override
@@ -6474,6 +6480,7 @@ class $NativeMediaRowsTable extends NativeMediaRows
         uploadKey,
         receiptJson,
         remoteUrl,
+        cachedSource,
         producerUseId,
         createdAt
       ];
@@ -6560,6 +6567,12 @@ class $NativeMediaRowsTable extends NativeMediaRows
       context.handle(_remoteUrlMeta,
           remoteUrl.isAcceptableOrUnknown(data['remote_url']!, _remoteUrlMeta));
     }
+    if (data.containsKey('cached_source')) {
+      context.handle(
+          _cachedSourceMeta,
+          cachedSource.isAcceptableOrUnknown(
+              data['cached_source']!, _cachedSourceMeta));
+    }
     if (data.containsKey('producer_use_id')) {
       context.handle(
           _producerUseIdMeta,
@@ -6599,6 +6612,8 @@ class $NativeMediaRowsTable extends NativeMediaRows
           .read(DriftSqlType.string, data['${effectivePrefix}receipt_json']),
       remoteUrl: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}remote_url']),
+      cachedSource: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}cached_source']),
       producerUseId: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}producer_use_id']),
       createdAt: $NativeMediaRowsTable.$convertercreatedAt.fromSql(
@@ -6629,6 +6644,7 @@ class NativeMediaRow extends DataClass implements Insertable<NativeMediaRow> {
   final String uploadKey;
   final String? receiptJson;
   final String? remoteUrl;
+  final String? cachedSource;
   final String? producerUseId;
   final DateTime createdAt;
   const NativeMediaRow(
@@ -6644,6 +6660,7 @@ class NativeMediaRow extends DataClass implements Insertable<NativeMediaRow> {
       required this.uploadKey,
       this.receiptJson,
       this.remoteUrl,
+      this.cachedSource,
       this.producerUseId,
       required this.createdAt});
   @override
@@ -6664,6 +6681,9 @@ class NativeMediaRow extends DataClass implements Insertable<NativeMediaRow> {
     }
     if (!nullToAbsent || remoteUrl != null) {
       map['remote_url'] = Variable<String>(remoteUrl);
+    }
+    if (!nullToAbsent || cachedSource != null) {
+      map['cached_source'] = Variable<String>(cachedSource);
     }
     if (!nullToAbsent || producerUseId != null) {
       map['producer_use_id'] = Variable<String>(producerUseId);
@@ -6693,6 +6713,9 @@ class NativeMediaRow extends DataClass implements Insertable<NativeMediaRow> {
       remoteUrl: remoteUrl == null && nullToAbsent
           ? const Value.absent()
           : Value(remoteUrl),
+      cachedSource: cachedSource == null && nullToAbsent
+          ? const Value.absent()
+          : Value(cachedSource),
       producerUseId: producerUseId == null && nullToAbsent
           ? const Value.absent()
           : Value(producerUseId),
@@ -6716,6 +6739,7 @@ class NativeMediaRow extends DataClass implements Insertable<NativeMediaRow> {
       uploadKey: serializer.fromJson<String>(json['uploadKey']),
       receiptJson: serializer.fromJson<String?>(json['receiptJson']),
       remoteUrl: serializer.fromJson<String?>(json['remoteUrl']),
+      cachedSource: serializer.fromJson<String?>(json['cachedSource']),
       producerUseId: serializer.fromJson<String?>(json['producerUseId']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
     );
@@ -6736,6 +6760,7 @@ class NativeMediaRow extends DataClass implements Insertable<NativeMediaRow> {
       'uploadKey': serializer.toJson<String>(uploadKey),
       'receiptJson': serializer.toJson<String?>(receiptJson),
       'remoteUrl': serializer.toJson<String?>(remoteUrl),
+      'cachedSource': serializer.toJson<String?>(cachedSource),
       'producerUseId': serializer.toJson<String?>(producerUseId),
       'createdAt': serializer.toJson<DateTime>(createdAt),
     };
@@ -6754,6 +6779,7 @@ class NativeMediaRow extends DataClass implements Insertable<NativeMediaRow> {
           String? uploadKey,
           Value<String?> receiptJson = const Value.absent(),
           Value<String?> remoteUrl = const Value.absent(),
+          Value<String?> cachedSource = const Value.absent(),
           Value<String?> producerUseId = const Value.absent(),
           DateTime? createdAt}) =>
       NativeMediaRow(
@@ -6769,6 +6795,8 @@ class NativeMediaRow extends DataClass implements Insertable<NativeMediaRow> {
         uploadKey: uploadKey ?? this.uploadKey,
         receiptJson: receiptJson.present ? receiptJson.value : this.receiptJson,
         remoteUrl: remoteUrl.present ? remoteUrl.value : this.remoteUrl,
+        cachedSource:
+            cachedSource.present ? cachedSource.value : this.cachedSource,
         producerUseId:
             producerUseId.present ? producerUseId.value : this.producerUseId,
         createdAt: createdAt ?? this.createdAt,
@@ -6791,6 +6819,9 @@ class NativeMediaRow extends DataClass implements Insertable<NativeMediaRow> {
       receiptJson:
           data.receiptJson.present ? data.receiptJson.value : this.receiptJson,
       remoteUrl: data.remoteUrl.present ? data.remoteUrl.value : this.remoteUrl,
+      cachedSource: data.cachedSource.present
+          ? data.cachedSource.value
+          : this.cachedSource,
       producerUseId: data.producerUseId.present
           ? data.producerUseId.value
           : this.producerUseId,
@@ -6813,6 +6844,7 @@ class NativeMediaRow extends DataClass implements Insertable<NativeMediaRow> {
           ..write('uploadKey: $uploadKey, ')
           ..write('receiptJson: $receiptJson, ')
           ..write('remoteUrl: $remoteUrl, ')
+          ..write('cachedSource: $cachedSource, ')
           ..write('producerUseId: $producerUseId, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
@@ -6833,6 +6865,7 @@ class NativeMediaRow extends DataClass implements Insertable<NativeMediaRow> {
       uploadKey,
       receiptJson,
       remoteUrl,
+      cachedSource,
       producerUseId,
       createdAt);
   @override
@@ -6851,6 +6884,7 @@ class NativeMediaRow extends DataClass implements Insertable<NativeMediaRow> {
           other.uploadKey == this.uploadKey &&
           other.receiptJson == this.receiptJson &&
           other.remoteUrl == this.remoteUrl &&
+          other.cachedSource == this.cachedSource &&
           other.producerUseId == this.producerUseId &&
           other.createdAt == this.createdAt);
 }
@@ -6868,6 +6902,7 @@ class NativeMediaRowsCompanion extends UpdateCompanion<NativeMediaRow> {
   final Value<String> uploadKey;
   final Value<String?> receiptJson;
   final Value<String?> remoteUrl;
+  final Value<String?> cachedSource;
   final Value<String?> producerUseId;
   final Value<DateTime> createdAt;
   final Value<int> rowid;
@@ -6884,6 +6919,7 @@ class NativeMediaRowsCompanion extends UpdateCompanion<NativeMediaRow> {
     this.uploadKey = const Value.absent(),
     this.receiptJson = const Value.absent(),
     this.remoteUrl = const Value.absent(),
+    this.cachedSource = const Value.absent(),
     this.producerUseId = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -6901,6 +6937,7 @@ class NativeMediaRowsCompanion extends UpdateCompanion<NativeMediaRow> {
     required String uploadKey,
     this.receiptJson = const Value.absent(),
     this.remoteUrl = const Value.absent(),
+    this.cachedSource = const Value.absent(),
     this.producerUseId = const Value.absent(),
     required DateTime createdAt,
     this.rowid = const Value.absent(),
@@ -6928,6 +6965,7 @@ class NativeMediaRowsCompanion extends UpdateCompanion<NativeMediaRow> {
     Expression<String>? uploadKey,
     Expression<String>? receiptJson,
     Expression<String>? remoteUrl,
+    Expression<String>? cachedSource,
     Expression<String>? producerUseId,
     Expression<int>? createdAt,
     Expression<int>? rowid,
@@ -6945,6 +6983,7 @@ class NativeMediaRowsCompanion extends UpdateCompanion<NativeMediaRow> {
       if (uploadKey != null) 'upload_key': uploadKey,
       if (receiptJson != null) 'receipt_json': receiptJson,
       if (remoteUrl != null) 'remote_url': remoteUrl,
+      if (cachedSource != null) 'cached_source': cachedSource,
       if (producerUseId != null) 'producer_use_id': producerUseId,
       if (createdAt != null) 'created_at': createdAt,
       if (rowid != null) 'rowid': rowid,
@@ -6964,6 +7003,7 @@ class NativeMediaRowsCompanion extends UpdateCompanion<NativeMediaRow> {
       Value<String>? uploadKey,
       Value<String?>? receiptJson,
       Value<String?>? remoteUrl,
+      Value<String?>? cachedSource,
       Value<String?>? producerUseId,
       Value<DateTime>? createdAt,
       Value<int>? rowid}) {
@@ -6980,6 +7020,7 @@ class NativeMediaRowsCompanion extends UpdateCompanion<NativeMediaRow> {
       uploadKey: uploadKey ?? this.uploadKey,
       receiptJson: receiptJson ?? this.receiptJson,
       remoteUrl: remoteUrl ?? this.remoteUrl,
+      cachedSource: cachedSource ?? this.cachedSource,
       producerUseId: producerUseId ?? this.producerUseId,
       createdAt: createdAt ?? this.createdAt,
       rowid: rowid ?? this.rowid,
@@ -7025,6 +7066,9 @@ class NativeMediaRowsCompanion extends UpdateCompanion<NativeMediaRow> {
     if (remoteUrl.present) {
       map['remote_url'] = Variable<String>(remoteUrl.value);
     }
+    if (cachedSource.present) {
+      map['cached_source'] = Variable<String>(cachedSource.value);
+    }
     if (producerUseId.present) {
       map['producer_use_id'] = Variable<String>(producerUseId.value);
     }
@@ -7053,6 +7097,7 @@ class NativeMediaRowsCompanion extends UpdateCompanion<NativeMediaRow> {
           ..write('uploadKey: $uploadKey, ')
           ..write('receiptJson: $receiptJson, ')
           ..write('remoteUrl: $remoteUrl, ')
+          ..write('cachedSource: $cachedSource, ')
           ..write('producerUseId: $producerUseId, ')
           ..write('createdAt: $createdAt, ')
           ..write('rowid: $rowid')
@@ -10953,6 +10998,7 @@ typedef $$NativeMediaRowsTableCreateCompanionBuilder = NativeMediaRowsCompanion
   required String uploadKey,
   Value<String?> receiptJson,
   Value<String?> remoteUrl,
+  Value<String?> cachedSource,
   Value<String?> producerUseId,
   required DateTime createdAt,
   Value<int> rowid,
@@ -10971,6 +11017,7 @@ typedef $$NativeMediaRowsTableUpdateCompanionBuilder = NativeMediaRowsCompanion
   Value<String> uploadKey,
   Value<String?> receiptJson,
   Value<String?> remoteUrl,
+  Value<String?> cachedSource,
   Value<String?> producerUseId,
   Value<DateTime> createdAt,
   Value<int> rowid,
@@ -11020,6 +11067,9 @@ class $$NativeMediaRowsTableFilterComposer
 
   ColumnFilters<String> get remoteUrl => $composableBuilder(
       column: $table.remoteUrl, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get cachedSource => $composableBuilder(
+      column: $table.cachedSource, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<String> get producerUseId => $composableBuilder(
       column: $table.producerUseId, builder: (column) => ColumnFilters(column));
@@ -11076,6 +11126,10 @@ class $$NativeMediaRowsTableOrderingComposer
   ColumnOrderings<String> get remoteUrl => $composableBuilder(
       column: $table.remoteUrl, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get cachedSource => $composableBuilder(
+      column: $table.cachedSource,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<String> get producerUseId => $composableBuilder(
       column: $table.producerUseId,
       builder: (column) => ColumnOrderings(column));
@@ -11129,6 +11183,9 @@ class $$NativeMediaRowsTableAnnotationComposer
   GeneratedColumn<String> get remoteUrl =>
       $composableBuilder(column: $table.remoteUrl, builder: (column) => column);
 
+  GeneratedColumn<String> get cachedSource => $composableBuilder(
+      column: $table.cachedSource, builder: (column) => column);
+
   GeneratedColumn<String> get producerUseId => $composableBuilder(
       column: $table.producerUseId, builder: (column) => column);
 
@@ -11175,6 +11232,7 @@ class $$NativeMediaRowsTableTableManager extends RootTableManager<
             Value<String> uploadKey = const Value.absent(),
             Value<String?> receiptJson = const Value.absent(),
             Value<String?> remoteUrl = const Value.absent(),
+            Value<String?> cachedSource = const Value.absent(),
             Value<String?> producerUseId = const Value.absent(),
             Value<DateTime> createdAt = const Value.absent(),
             Value<int> rowid = const Value.absent(),
@@ -11192,6 +11250,7 @@ class $$NativeMediaRowsTableTableManager extends RootTableManager<
             uploadKey: uploadKey,
             receiptJson: receiptJson,
             remoteUrl: remoteUrl,
+            cachedSource: cachedSource,
             producerUseId: producerUseId,
             createdAt: createdAt,
             rowid: rowid,
@@ -11209,6 +11268,7 @@ class $$NativeMediaRowsTableTableManager extends RootTableManager<
             required String uploadKey,
             Value<String?> receiptJson = const Value.absent(),
             Value<String?> remoteUrl = const Value.absent(),
+            Value<String?> cachedSource = const Value.absent(),
             Value<String?> producerUseId = const Value.absent(),
             required DateTime createdAt,
             Value<int> rowid = const Value.absent(),
@@ -11226,6 +11286,7 @@ class $$NativeMediaRowsTableTableManager extends RootTableManager<
             uploadKey: uploadKey,
             receiptJson: receiptJson,
             remoteUrl: remoteUrl,
+            cachedSource: cachedSource,
             producerUseId: producerUseId,
             createdAt: createdAt,
             rowid: rowid,

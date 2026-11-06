@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart' hide isNull, isNotNull;
@@ -9,11 +10,13 @@ import 'package:haypet_mobile/models/sync_change.dart';
 import 'package:haypet_mobile/services/account_storage_scope.dart';
 import 'package:haypet_mobile/services/drift_account_settings_store.dart';
 import 'package:haypet_mobile/services/drift_sync_change_store.dart';
+import 'package:haypet_mobile/services/media_access_service.dart';
 import 'package:haypet_mobile/services/media_use.dart';
 import 'package:haypet_mobile/services/native_media_store.dart';
 import 'package:haypet_mobile/utils/media_cleanup.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqlite3/sqlite3.dart' as sql;
 
 final _scope = AccountStorageScope.account(
     backendUrl: 'https://lifecycle.test/api/v1', userId: 'account-a');
@@ -285,6 +288,68 @@ void main() {
       await h.media.recoverRetirements();
       expect(await h.quarantine(source).exists(), isFalse);
     });
+  }
+
+  for (final phase in ['prepared', 'committed']) {
+    for (final changed in [false, true]) {
+      test('v17 $phase journal recovers after v18 upgrade, changed=$changed',
+          () async {
+        final source = await h.closedInput();
+        h.fault.mode = '$phase-after-commit';
+        await expectLater(
+            h.media.collectMedia((await h.media.scanForCleanup()).files),
+            throwsStateError);
+        final journal =
+            await h.db.select(h.db.nativeMediaRetirementRows).getSingle();
+        final snapshot = (jsonDecode(journal.snapshotJson) as Map)
+            .cast<String, dynamic>()
+          ..remove('cachedSource');
+        if (changed) snapshot['originalName'] = 'changed.wav';
+        await h.db.close();
+        // Reconstruct the pre-cache schema and v17 journal on disk, preserving
+        // actual interrupted collection files and all original lifetime rows.
+        final raw = sql.sqlite3.open(h.databaseFile.path);
+        try {
+          raw.execute('DROP INDEX native_media_cache_source');
+          raw.execute(
+              'ALTER TABLE native_media_rows DROP COLUMN cached_source');
+          raw.execute(
+              'UPDATE native_media_retirement_rows SET snapshot_json = ?',
+              [jsonEncode(snapshot)]);
+          raw.execute('PRAGMA user_version = 17');
+        } finally {
+          raw.close();
+        }
+        await h.open();
+        if (changed) {
+          await expectLater(h.media.readLocalBytes(source), throwsStateError);
+          expect(await h.db.select(h.db.nativeMediaRetirementRows).get(),
+              hasLength(1));
+          expect(
+              await (phase == 'prepared'
+                      ? h.file(source)
+                      : h.quarantine(source))
+                  .readAsBytes(),
+              _bytes);
+        } else if (phase == 'prepared') {
+          expect(await h.media.readLocalBytes(source), _bytes);
+          expect(
+              await h.db.select(h.db.nativeMediaRetirementRows).get(), isEmpty);
+        } else {
+          await expectLater(
+              h.media.readLocalBytes(source),
+              throwsA(isA<MediaAccessException>().having(
+                  (error) => error.kind, 'kind', MediaAccessFailure.notFound)));
+          final next = await h.use(MediaUseKind.draft);
+          await next.close();
+          expect(
+              (await h.db.select(h.db.nativeMediaRetirementRows).getSingle())
+                  .phase,
+              'done');
+          expect(await h.quarantine(source).exists(), isFalse);
+        }
+      });
+    }
   }
 
   test(

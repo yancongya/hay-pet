@@ -159,6 +159,14 @@ extension NativeMediaLifecycle on NativeMediaStore {
   String _rowSnapshot(NativeMediaRow row) =>
       jsonEncode(row.toJson(serializer: _mediaSerializer));
 
+  bool _matchesSnapshot(NativeMediaRow row, String encoded) {
+    final snapshot = (jsonDecode(encoded) as Map).cast<String, dynamic>();
+    // v17 journals predate this nullable column. All other fields, including
+    // unexpected keys, must still match before a file can be recovered/deleted.
+    snapshot.putIfAbsent('cachedSource', () => null);
+    return mapEquals(row.toJson(serializer: _mediaSerializer), snapshot);
+  }
+
   String _fingerprint(NativeMediaRow row) =>
       sha256.convert(utf8.encode(_rowSnapshot(row))).toString();
 
@@ -223,7 +231,7 @@ extension NativeMediaLifecycle on NativeMediaStore {
           final current = await _byId(job.mediaId);
           if (row.id != job.mediaId ||
               current == null ||
-              _rowSnapshot(current) != job.snapshotJson) {
+              !_matchesSnapshot(current, job.snapshotJson)) {
             throw StateError('媒体索引与恢复记录不一致，已停止回收');
           }
           final original = await _file(row);
@@ -380,7 +388,7 @@ extension NativeMediaLifecycle on NativeMediaStore {
           if (job == null ||
               job.phase != 'prepared' ||
               row == null ||
-              _rowSnapshot(row) != job.snapshotJson ||
+              !_matchesSnapshot(row, job.snapshotJson) ||
               !await _hasClosedProducerAndNoReaders(row)) {
             throw StateError('媒体回收状态已变化');
           }
