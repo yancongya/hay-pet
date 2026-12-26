@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { usePetStore } from '@/stores/pet'
 import { useEventsStore } from '@/stores/events'
+import { weightLabel } from '@/utils/weightUnits'
 import { useWeightStore } from '@/stores/weight'
 import { useExpensesStore } from '@/stores/expenses'
 import { useSettingsStore } from '@/stores/settings'
@@ -217,10 +218,9 @@ const recentEvents = computed(() => {
 
   // 体重记录
   for (const r of weightStore.sortedRecords.value) {
-    const unit = r.unit || settingsStore.weightUnit || 'g'
     items.push({
       id: r.id,
-      title: `${r.weight}${unit}`,
+      title: weightLabel(r.weight, settingsStore.weightUnit),
       date: new Date(r.date).toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit' }),
       sortDate: r.date,
       icon: Scale,
@@ -281,7 +281,7 @@ const stats = computed(() => {
   const eventCount = eventsStore.currentRecords.value.length
 
   return [
-    { icon: Scale, label: t('home.stats.weight'), value: latestWeight ? formatWeight(latestWeight) : '-', color: '#10b981', change: weightChange ? `${weightChange.value > 0 ? '+' : ''}${weightChange.value.toFixed(1)}` : null, changeUp: weightChange?.isUp, path: '/details', query: { type: 'weight' } },
+    { icon: Scale, label: t('home.stats.weight'), value: latestWeight ? formatWeight(latestWeight) : '-', color: '#10b981', change: weightChange ? `${weightChange.value > 0 ? '+' : ''}${weightLabel(weightChange.value, settingsStore.weightUnit)}` : null, changeUp: weightChange?.isUp, path: '/details', query: { type: 'weight' } },
     { icon: ClipboardList, label: t('home.stats.events'), value: `${eventCount} ${t('home.stats.pieces')}`, color: '#3b82f6', change: t('home.stats.thisMonth'), changeUp: true, path: '/details', query: { type: 'event' } },
     { icon: DollarSign, label: t('home.stats.expenses'), value: `¥${totalExpenses}`, color: '#8b5cf6', change: t('home.stats.thisMonth'), changeUp: true, path: '/details', query: { type: 'expense' } },
     { icon: CalendarCheck, label: t('home.stats.checkin'), value: `${completedThisMonth} ${t('common.unit.times')}`, color: '#f59e0b', change: t('home.stats.thisMonth'), changeUp: true, path: '/details', query: { type: 'event' } },

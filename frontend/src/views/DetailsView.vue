@@ -2,6 +2,7 @@
 import { ref, computed, watch, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
+import { weightLabel } from '@/utils/weightUnits'
 import { useWeightStore } from '@/stores/weight'
 import { useExpensesStore } from '@/stores/expenses'
 import { useEventsStore } from '@/stores/events'
@@ -31,7 +32,7 @@ import { usePetConfig } from '@/composables/usePetConfig'
 import { useUserTags } from '@/composables/useUserTags'
 import { GENERAL_EVENT_TYPES, PARROT_EVENT_TYPES } from '@/config/parrot-categories'
 import { findTaxonomyItem } from '@/utils/taxonomyLookup'
-import { Modal, message } from 'ant-design-vue'
+import { Modal, message, Tooltip } from 'ant-design-vue'
 
 const { t, locale } = useI18n()
 const settingsStore = useSettingsStore()
@@ -49,7 +50,10 @@ void eventUserTags.load()
 const { openEdit } = useRecordForm()
 
 // 类型筛选 - 从路由 query 初始化
-const selectedType = ref<string | null>((route.query.type as string) || null)
+const initialType = route.query.type
+const selectedType = ref<string | null>(
+  initialType === 'weight' || initialType === 'expense' || initialType === 'event' ? initialType : null,
+)
 
 // 日期格式化
 function formatDate(dateStr: string): string {
@@ -136,11 +140,16 @@ function toggleType(type: string) {
 
 const reportButtonTitle = computed(() => {
   const titleMap: Record<string, string> = {
-    weight: '打开体重质检报告',
-    expense: '打开口粮财务报告',
-    event: '打开笔记事件画报',
+    weight: 'details.report.weight',
+    expense: 'details.report.expense',
+    event: 'details.report.event',
   }
-  return selectedType.value ? titleMap[selectedType.value] : '先选择体重、口粮或笔记'
+  const titleKey = selectedType.value && titleMap[selectedType.value]
+  return titleKey ? t(titleKey) : t('details.report.selectType', {
+    weight: t('details.stats.weight'),
+    expense: t('details.stats.expenses'),
+    event: t('details.stats.events'),
+  })
 })
 
 function openSelectedReport() {
@@ -264,13 +273,14 @@ const allRecords = computed<UnifiedRecord[]>(() => {
 
   // 体重记录
   weightStore.sortedRecords.value.forEach(w => {
+    const displayWeight = weightLabel(w.weight, settingsStore.weightUnit)
     records.push({
       id: w.id,
       type: 'weight',
       date: w.date,
-      title: `${t('details.record.weightPrefix')} ${w.weight} ${settingsStore.weightUnit}`,
+      title: `${t('details.record.weightPrefix')} ${displayWeight}`,
       subtitle: w.notes || '',
-      value: `${w.weight} ${settingsStore.weightUnit}`,
+      value: displayWeight,
       icon: Scale,
       iconColor: '#10b981',
       titleColor: '#10b981',
@@ -451,16 +461,25 @@ const stats = computed(() => {
           <span>{{ stat.label }}</span>
         </button>
       </div>
-      <button
-        type="button"
-        class="report-entry-btn"
-        :class="{ active: selectedType, disabled: !selectedType }"
+      <Tooltip
         :title="reportButtonTitle"
-        :disabled="!selectedType"
-        @click="openSelectedReport"
+        :trigger="selectedType ? ['hover', 'focus'] : ['hover', 'focus', 'click']"
       >
-        <ClipboardList :size="16" />
-      </button>
+        <button
+          v-if="selectedType"
+          type="button"
+          class="report-entry-btn active"
+          :aria-label="reportButtonTitle"
+          @click="openSelectedReport"
+        >
+          <ClipboardList :size="16" />
+        </button>
+        <span v-else class="report-entry-trigger" tabindex="0" role="group" :aria-label="reportButtonTitle">
+          <button type="button" class="report-entry-btn disabled" :aria-label="reportButtonTitle" disabled>
+            <ClipboardList :size="16" />
+          </button>
+        </span>
+      </Tooltip>
       <div class="scope-nav">
         <TimeScopeSelector
           :scope="timeScope"
@@ -549,7 +568,7 @@ const stats = computed(() => {
             :value="record.value"
             :title-color="record.titleColor"
             :images="record.images"
-            @edit="openEdit(record.raw, record.type)"
+            @edit="openEdit(record.type === 'weight' ? weightStore.getById(record.id) ?? record.raw : record.raw, record.type)"
             @delete="handleDelete(record.raw, record.type)"
           />
         </RecordList>
@@ -631,6 +650,22 @@ const stats = computed(() => {
   color: var(--color-primary);
 }
 
+.report-entry-trigger {
+  display: inline-flex;
+  flex-shrink: 0;
+  border-radius: 10px;
+}
+
+.report-entry-trigger[tabindex="0"] {
+  cursor: not-allowed;
+}
+
+.report-entry-trigger:focus-visible,
+.report-entry-btn:focus-visible {
+  outline: 2px solid var(--color-text-secondary);
+  outline-offset: 3px;
+}
+
 .report-entry-btn {
   width: 36px;
   height: 36px;
@@ -663,6 +698,7 @@ const stats = computed(() => {
   box-shadow: none;
   cursor: not-allowed;
   opacity: 0.65;
+  pointer-events: none;
 }
 
 .report-entry-btn.disabled:hover {
@@ -754,7 +790,7 @@ const stats = computed(() => {
 }
 
 .search-input::placeholder {
-  color: var(--color-text-tertiary);
+  color: var(--color-text-secondary);
 }
 
 .search-clear {
@@ -810,6 +846,11 @@ const stats = computed(() => {
   margin-bottom: 20px;
 }
 
+.record-group :deep(.record-subtitle),
+.record-group :deep(.image-more) {
+  color: var(--color-text-secondary);
+}
+
 .group-date {
   display: flex;
   align-items: center;
@@ -852,7 +893,7 @@ const stats = computed(() => {
 
 .empty-hint {
   font-size: 14px;
-  color: var(--color-text-tertiary);
+  color: var(--color-text-secondary);
   margin: 0;
 }
 
@@ -868,7 +909,7 @@ const stats = computed(() => {
   align-items: center;
   gap: 8px;
   font-size: 13px;
-  color: var(--color-text-tertiary);
+  color: var(--color-text-secondary);
   font-family: var(--font-handwrite);
 }
 
@@ -889,7 +930,7 @@ const stats = computed(() => {
   text-align: center;
   padding: 16px 0;
   font-size: 12px;
-  color: var(--color-text-tertiary);
+  color: var(--color-text-secondary);
   font-family: var(--font-handwrite);
 }
 
@@ -906,7 +947,7 @@ const stats = computed(() => {
   border-radius: var(--sketch-radius-sm);
   border: 1px solid var(--color-border);
   background: var(--color-bg-elevated);
-  color: var(--color-text-tertiary);
+  color: var(--color-text-secondary);
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
@@ -982,7 +1023,7 @@ const stats = computed(() => {
   align-items: center;
   gap: 4px;
   font-size: 12px;
-  color: var(--color-text-tertiary);
+  color: var(--color-text-secondary);
 }
 .task-meta .overdue { color: var(--color-error); font-weight: 600; }
 .task-meta .today { color: var(--color-primary); font-weight: 600; }

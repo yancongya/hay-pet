@@ -31,6 +31,9 @@ void main() {
         expect(body['color'], isNull);
         expect(body['personality_tags'], ['calm']);
         expect(body['habit_tags'], ['morning']);
+        expect(body['birth_date'], isNull);
+        expect(body['allergies'], isNull);
+        expect(body['neutered'], isFalse);
         return http.Response(
           jsonEncode({
             ...body,
@@ -51,6 +54,7 @@ void main() {
         name: 'Minimal',
         personalityTags: ['calm'],
         habitTags: ['morning'],
+        neutered: false,
       );
       final pet = method == 'POST'
           ? await repository.createPet(draft)
@@ -58,6 +62,7 @@ void main() {
       expect(pet.species, '');
       expect(pet.personalityTags, ['calm']);
       expect(pet.habitTags, ['morning']);
+      expect(pet.neutered, isFalse);
     });
   }
 

@@ -96,6 +96,7 @@ export default {
       neutered: '绝育状态', allergies: '过敏信息', medicalHistory: '病史',
     },
     section: { basicInfo: '基本信息', tags: '标签', healthInfo: '健康小档案' },
+    tags: { personality: '性格', habits: '习惯', addPersonality: '添加性格', addHabit: '添加习惯' },
     placeholder: {
       petName: '宠物名称', species: '选择品种', color: '输入颜色',
       selectBirthDate: '选择出生日期', selectContractDate: '选择饲养日期',
@@ -117,6 +118,12 @@ export default {
   details: {
     stats: { weight: '体重秤', expenses: '口粮钱', events: '小日记' },
     action: { thisMonth: '本月' },
+    report: {
+      selectType: '请先选择{weight}、{expense}或{event}',
+      weight: '打开体重质检报告',
+      expense: '打开口粮财务报告',
+      event: '打开笔记事件画报',
+    },
     placeholder: { search: '搜索记录...' },
     status: { noMore: '已经到底啦' },
     empty: {
@@ -219,7 +226,7 @@ export default {
     title: '相册', subtitle: '的照片',
     hero: { badge: '照片', photosUnit: '张', total: '总数', thisMonth: '本月', videos: '视频', favorites: '收藏' },
     action: { upload: '上传照片', manageTags: '管理标签', favorite: '收藏', unfavorite: '取消收藏', batchDelete: '批量删除', batchTag: '批量标签' },
-    filter: { all: '全部', manual: '手动上传', record: '记录附件', search: '搜索名称/标签...', searchPlaceholder: '搜索照片...', allTags: '全部标签', month: '月份', allMonths: '全部月份', dateRange: '日期范围', startDate: '开始日期', endDate: '结束日期', goToLatest: '定位到最新照片' },
+    filter: { all: '全部', manual: '手动上传', record: '记录附件', search: '搜索名称/标签...', searchPlaceholder: '搜索照片...', allTags: '全部标签', month: '月份', allMonths: '全部月份', dateRange: '日期范围', startDate: '开始日期', endDate: '结束日期', goToLatest: '定位到最新' },
     loading: { loadMore: '加载更多...', noMore: '没有更多照片啦' },
     pagination: { showing: '显示 {count} / {total} 张照片' },
     view: { grid: '网格', timeline: '时间线', waterfall: '瀑布流' },
@@ -336,6 +343,10 @@ export default {
 
     // 开发者设置
     developer: {
+      petConfigCenter: '宠物配置中心',
+      petConfigDesc: '管理类型、品种、体重范围和头像预设',
+      logCenter: '日志中心',
+      logDesc: '系统审计、同步和 AI/MCP 调用日志',
       patManagement: '个人访问令牌',
       patDesc: '管理 MCP 客户端连接令牌',
       deviceManagement: '设备管理',

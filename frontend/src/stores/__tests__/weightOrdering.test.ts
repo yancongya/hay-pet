@@ -33,6 +33,21 @@ describe('latest weight ordering', () => {
     useWeightStore().records.value = []
   })
 
+  it('compares mixed units in grams without rewriting original records on refresh', async () => {
+    const original = record('old', { weight: 2, unit: 'kg', date: '2026-11-01' })
+    const latest = record('new', { weight: 1, unit: 'lb' })
+    vi.mocked(weightApi.list).mockResolvedValue([original, latest])
+    const store = useWeightStore()
+    for (let i = 0; i < 2; i++) {
+      await store.fetchRecords()
+      expect(store.latestWeight.value).toBeCloseTo(453.59237, 5)
+      expect(store.weightChange.value?.value).toBeCloseTo(-1546.40763, 5)
+      expect(store.averageWeight.value).toBe(1226.8)
+      expect(store.sortedRecords.value[1]).toMatchObject({ weight: 2000, unit: 'g' })
+      expect(store.getById('old')).toMatchObject({ weight: 2, unit: 'kg' })
+    }
+  })
+
   it('keeps the newer creation latest after adding, updating and reloading tied dates', async () => {
     const older = record('z-older')
     const newer = record('a-newer', { weight: 44, created_at: '2026-11-03T01:30:10' })

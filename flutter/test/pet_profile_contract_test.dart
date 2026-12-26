@@ -20,9 +20,11 @@ void main() {
         species: 'budgerigar',
         color: 'green',
         gender: 'male',
+        birthDate: '2020-01-01',
+        neutered: false,
         avatarUrl: '/defaults/bird-avatar-green.svg',
         personalityTags: ['活泼', '亲人'],
-        habitTags: ['爱唱歌'],
+        habitTags: ['活泼', '爱唱歌'],
       ),
     );
 
@@ -64,19 +66,29 @@ void main() {
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
 
+    await tester
+        .tap(find.byKey(const ValueKey('profile-clear-date-birthDate')));
+    await tester.tap(find.byIcon(Icons.check).first);
+    await tester.pumpAndSettle();
+    expect((await repository.listPets()).single.birthDate, isNull);
+
     await tester.drag(find.byType(ListView).last, const Offset(0, -650));
     await tester.pumpAndSettle();
-    expect(find.text('活泼'), findsOneWidget);
+    expect(find.text('活泼'), findsNWidgets(2));
     expect(find.text('亲人'), findsOneWidget);
     expect(find.text('爱唱歌'), findsOneWidget);
     final tagDeleteIcons = find.descendant(
       of: find.byKey(const ValueKey('profile-tags-section')),
       matching: find.byIcon(Icons.close),
     );
-    expect(tagDeleteIcons, findsNWidgets(3));
+    expect(tagDeleteIcons, findsNWidgets(4));
     await tester.tap(tagDeleteIcons.first);
     await tester.pumpAndSettle();
     expect((await repository.listPets()).single.personalityTags,
         isNot(contains('活泼')));
+    final saved = (await repository.listPets()).single;
+    expect(saved.personalityTags, ['亲人']);
+    expect(saved.habitTags, ['活泼', '爱唱歌']);
+    expect(saved.neutered, isFalse);
   });
 }

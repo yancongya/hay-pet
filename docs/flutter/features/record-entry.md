@@ -105,7 +105,12 @@ panel:
 - Visitor mode uses local storage path.
 - Demo mode uses mock repositories only when explicitly enabled.
 - Real mode uses backend API contracts.
-- Weight stores canonical grams, even when the display unit is kg/lb.
+- New and explicitly changed weights are written as grams with `unit: g`.
+  Convert historical `weight` and `unit` pairs once for calculations, using
+  1000 g/kg and 453.59237 g/lb. Keep the original pair for metadata-only
+  edits, even if the display precision is lower. Never infer a unit from
+  magnitude or rewrite old records during reads. The input unit is fixed
+  for the lifetime of the open form.
 - Form unit selection is forbidden; use provider/settings.
 - Event recurrence uses `recurrenceType`, `recurrenceInterval`, `reminderTime`, and `nextDueDate` semantics.
 - The event content editor edits `description`; it must not substitute a

@@ -458,13 +458,13 @@ class AIChatNotifier extends StateNotifier<AIChatState> {
     if (lower.contains('体重') || prompt.contains('趋势')) {
       final latest = weight.records.firstOrNull;
       final previous = weight.records.length > 1 ? weight.records[1] : null;
-      final change = previous == null ? 0.0 : latest!.weight - previous.weight;
+      final change = previous == null ? 0.0 : latest!.grams - previous.grams;
       return [
         '$reason。',
         latest == null
             ? '$name 还没有体重记录，建议先补一条基准体重。'
             : '$name 最新体重是 ${latest.weight.toStringAsFixed(1)}${latest.unit}，记录日期 ${latest.date}。',
-        '体重记录共 ${weight.records.length} 条，最近两次变化 ${change.toStringAsFixed(1)}${latest?.unit ?? 'g'}。',
+        '体重记录共 ${weight.records.length} 条，最近两次变化 ${change.toStringAsFixed(1)}g。',
       ].join('\n');
     }
     if (lower.contains('花费') || prompt.contains('支出')) {

@@ -13,4 +13,38 @@ void main() {
     expect(formatWeight(1200, WeightUnit.kilogram), '1.20 kg');
     expect(formatWeight(453.59237, WeightUnit.pound), '1.00 lb');
   });
+
+  test(
+      'preserves raw legacy values and units when the displayed value is unchanged',
+      () {
+    final saved = weightValueForSave(
+      enteredValue: 1.2,
+      initialDisplayedValue: 1.2,
+      displayUnit: WeightUnit.kilogram,
+      originalWeight: 1.2,
+      originalUnit: 'kg',
+    );
+
+    expect(saved.weight, 1.2);
+    expect(saved.unit, 'kg');
+  });
+
+  test('converts changed edits and new values to grams', () {
+    final edited = weightValueForSave(
+      enteredValue: 1.3,
+      initialDisplayedValue: 1.2,
+      displayUnit: WeightUnit.kilogram,
+      originalWeight: 1.2,
+      originalUnit: 'kg',
+    );
+    final added = weightValueForSave(
+      enteredValue: 0.5,
+      displayUnit: WeightUnit.kilogram,
+    );
+
+    expect(edited.weight, 1300);
+    expect(edited.unit, 'g');
+    expect(added.weight, 500);
+    expect(added.unit, 'g');
+  });
 }

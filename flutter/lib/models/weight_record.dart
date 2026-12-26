@@ -1,4 +1,5 @@
 import '../utils/api_timestamp.dart';
+import '../utils/weight_units.dart';
 
 const _unset = Object();
 
@@ -12,6 +13,9 @@ class WeightRecord {
   final List<String> images;
   final DateTime createdAt;
   final DateTime updatedAt;
+
+  // Keep the wire value and unit intact for sync and metadata-only edits.
+  double get grams => weightToGrams(weight, unit);
 
   const WeightRecord({
     required this.id,

@@ -13,6 +13,7 @@ import ImageUpload from './ImageUpload.vue'
 import DateTimePickerInput from '@/components/common/DateTimePickerInput.vue'
 import TagSelector from '@/components/tags/TagSelector.vue'
 import { useUserTags } from '@/composables/useUserTags'
+import { gramsToWeight, weightToGrams } from '@/utils/weightUnits'
 import {
   Scale, DollarSign, ClipboardList, X, Plus,
   UtensilsCrossed, Stethoscope, Scissors, Package, Box, PawPrint,
@@ -53,6 +54,9 @@ const {
 const activeType = ref<RecordType>(props.defaultType)
 const attachmentUploading = ref(false)
 const saving = ref(false)
+const formWeightUnit = ref(settingsStore.weightUnit)
+const originalWeightValue = ref<number | null>(null)
+const weightPrecision = computed(() => formWeightUnit.value === 'g' ? 1 : 5)
 
 const formData = ref({
   weight: null as number | null,
@@ -257,11 +261,15 @@ function nowLocal() {
 
 function initForm() {
   attachmentUploading.value = false
+  formWeightUnit.value = settingsStore.weightUnit
+  originalWeightValue.value = null
   if (props.editRecord && props.editType) {
     activeType.value = props.editType
     const r = props.editRecord
     formData.value = {
-      weight: r.weight ?? null,
+      weight: props.editType === 'weight' && r.weight != null
+        ? gramsToWeight(weightToGrams(r.weight, r.unit ?? 'g'), formWeightUnit.value)
+        : (r.weight ?? null),
       amount: r.amount ?? null, category: r.category || '',
       eventType: r.record_type || '',
       date: r.date ? r.date.slice(0, 16) : nowLocal(),
@@ -271,6 +279,11 @@ function initForm() {
       recurrenceInterval: r.recurrence_interval || 1,
       reminderTime: r.reminder_time || '',
       tagIds: Array.isArray(r.tag_ids) ? r.tag_ids : [],
+    }
+    if (props.editType === 'weight' && formData.value.weight != null) {
+      // Match the input's blur precision so a focus/blur alone never rewrites the stored pair.
+      formData.value.weight = Number(formData.value.weight.toFixed(weightPrecision.value))
+      originalWeightValue.value = formData.value.weight
     }
   } else {
     formData.value = { weight: null, amount: null, category: '', eventType: '', date: nowLocal(), notes: '', images: [], isCheckinTask: false, recurrenceType: 'none', recurrenceInterval: 1, reminderTime: '', tagIds: [] }
@@ -321,9 +334,14 @@ async function persistRecord() {
   const baseData = { date: formData.value.date, notes: formData.value.notes, images: formData.value.images }
   let savedRecord: { id: string } | null = null
   if (activeType.value === 'weight') {
+    const unchanged = isEditing.value && formData.value.weight === originalWeightValue.value
+    const weight = unchanged
+      ? props.editRecord.weight
+      : weightToGrams(formData.value.weight!, formWeightUnit.value)
+    const unit = unchanged ? (props.editRecord.unit ?? 'g') : 'g'
     savedRecord = isEditing.value
-      ? await weightStore.updateRecord(props.editRecord.id, { ...baseData, weight: formData.value.weight!, unit: settingsStore.weightUnit })
-      : await weightStore.addRecord({ ...baseData, weight: formData.value.weight!, unit: settingsStore.weightUnit } as any)
+      ? await weightStore.updateRecord(props.editRecord.id, { ...baseData, weight, unit })
+      : await weightStore.addRecord({ ...baseData, weight, unit } as any)
   } else if (activeType.value === 'expense') {
     savedRecord = isEditing.value
       ? await expensesStore.updateRecord(props.editRecord.id, { ...baseData, amount: formData.value.amount!, category: formData.value.category, description: formData.value.notes })
@@ -400,8 +418,8 @@ function handleCancel() { if (!saving.value) emit('update:open', false) }
               <div v-if="activeType !== 'event'" class="tx-value-section">
                 <template v-if="activeType === 'weight'">
                   <div class="tx-big-row">
-                    <a-input-number v-model:value="formData.weight" :precision="1" :step="0.1" :min="0" placeholder="0.0" class="tx-big-num" />
-                    <span class="tx-unit-label">{{ settingsStore.weightUnit }}</span>
+                    <a-input-number v-model:value="formData.weight" :precision="weightPrecision" :step="formWeightUnit === 'g' ? 0.1 : 0.001" :min="0" placeholder="0.0" class="tx-big-num" />
+                    <span class="tx-unit-label">{{ formWeightUnit }}</span>
                   </div>
                 </template>
                 <template v-if="activeType === 'expense'">

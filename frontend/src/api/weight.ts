@@ -4,6 +4,7 @@ export interface WeightRecord {
   id: string
   pet_id: string
   weight: number
+  unit?: 'kg' | 'g' | 'lb'
   date: string
   notes?: string
   images?: string[]

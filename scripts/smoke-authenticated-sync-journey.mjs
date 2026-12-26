@@ -2014,6 +2014,10 @@ try {
             name: '浏览器照片',
             url: protocolMedia.url,
             storage_key: protocolMedia.storage_key,
+            metadata: {
+              thumbnail_storage_key: protocolMedia.thumbnail_storage_key,
+              thumbnail_url: protocolMedia.thumbnail_url,
+            },
             size_bytes: protocolMedia.size_bytes,
             mime_type: protocolMedia.mime_type,
             type: 'image',
@@ -2159,14 +2163,18 @@ try {
     await api(clientB.page, `/storage/pets/${pet.id}`, { token: tokenB }),
     'pet storage stats',
   );
-  if (petStorage.media_bytes !== uploaded.size_bytes || petStorage.record_count < 1) {
+  // The protocol photo and its thumbnail were deleted. Only the audio remains.
+  const expectedMediaBytes = uploaded.size_bytes;
+  if (petStorage.media_bytes !== expectedMediaBytes || petStorage.media_file_count !== 1
+      || petStorage.media_count !== 1 || !petStorage.measurement_complete || petStorage.record_count < 1) {
     throw new Error(`Pet storage mismatch: ${JSON.stringify(petStorage)}`);
   }
   const accountStorage = assertOk(
     await api(clientB.page, '/storage/me', { token: tokenB }),
     'account storage stats',
   );
-  if (accountStorage.pet_count !== 1 || accountStorage.total_bytes < uploaded.size_bytes) {
+  if (accountStorage.pet_count !== 1 || accountStorage.media_bytes !== expectedMediaBytes || accountStorage.media_file_count !== 1
+      || !accountStorage.measurement_complete || accountStorage.total_bytes < expectedMediaBytes) {
     throw new Error(`Account storage mismatch: ${JSON.stringify(accountStorage)}`);
   }
   const adminLogin = assertOk(
@@ -2183,7 +2191,7 @@ try {
     'admin storage stats',
   );
   const adminRow = adminStorage.items.find((item) => item.user_id === register.user.id);
-  if (!adminRow || adminRow.media_bytes !== uploaded.size_bytes) {
+  if (!adminRow || adminRow.media_bytes !== expectedMediaBytes) {
     throw new Error(`Admin storage missing account: ${JSON.stringify(adminStorage)}`);
   }
   const reportUiVerified = await assertVueReports(vueClient, pet.name);

@@ -839,8 +839,8 @@ function handleClearData() {
             <Database :size="16" />
           </div>
           <div class="developer-info">
-            <span class="developer-title">宠物配置中心</span>
-            <span class="developer-desc">管理类型、品种、体重范围和头像预设</span>
+            <span class="developer-title">{{ t('settings.developer.petConfigCenter') }}</span>
+            <span class="developer-desc">{{ t('settings.developer.petConfigDesc') }}</span>
           </div>
           <ChevronRight :size="16" class="arrow-icon" />
         </div>
@@ -869,8 +869,8 @@ function handleClearData() {
             <History :size="16" />
           </div>
           <div class="developer-info">
-            <span class="developer-title">日志中心</span>
-            <span class="developer-desc">系统审计、同步和 AI/MCP 调用日志</span>
+            <span class="developer-title">{{ t('settings.developer.logCenter') }}</span>
+            <span class="developer-desc">{{ t('settings.developer.logDesc') }}</span>
           </div>
           <ChevronRight :size="16" class="arrow-icon" />
         </div>

@@ -90,6 +90,12 @@ export default {
   details: {
     stats: { weight: 'Weight', expenses: 'Expenses', events: 'Diary' },
     action: { thisMonth: 'This Month' },
+    report: {
+      selectType: 'Select {weight}, {expense}, or {event} first',
+      weight: 'Open weight quality report',
+      expense: 'Open expense report',
+      event: 'Open diary report',
+    },
     placeholder: { search: 'Search records...' },
     status: { noMore: "That's all!" },
     empty: {
@@ -309,6 +315,10 @@ export default {
 
     // Developer Settings
     developer: {
+      petConfigCenter: 'Pet Configuration Center',
+      petConfigDesc: 'Manage pet types, breeds, weight ranges, and avatar presets',
+      logCenter: 'Log Center',
+      logDesc: 'System audit, sync, and AI/MCP call logs',
       patManagement: 'Personal Access Tokens',
       patDesc: 'Manage MCP client connection tokens',
       deviceManagement: 'Device Management',
@@ -574,6 +584,7 @@ export default {
       neutered: 'Spayed/Neutered', allergies: 'Allergies', medicalHistory: 'Medical History',
     },
     section: { basicInfo: 'Basic Info', tags: 'Tags', healthInfo: 'Health' },
+    tags: { personality: 'Personality', habits: 'Habit', addPersonality: 'Add personality', addHabit: 'Add habit' },
     placeholder: {
       petName: 'Pet name', species: 'Select breed', color: 'Enter color',
       selectBirthDate: 'Select birthday', selectContractDate: 'Select adoption date',

@@ -65,6 +65,7 @@ function cancelEdit() {
 
 async function saveField(field: string) {
   if (!currentPet.value) return
+  const petId = currentPet.value.id
   const val = editValue.value
   const oldVal = (currentPet.value as any)[field]
 
@@ -74,17 +75,26 @@ async function saveField(field: string) {
     return
   }
 
-  const payload: Record<string, any> = { [field]: val }
-  if (field === 'type') {
-    payload.species = undefined
-    payload.color = undefined
+  const nullableFields = new Set(['color', 'birth_date', 'contract_date', 'band_number', 'birthplace', 'breeder', 'notes', 'allergies', 'medical_history'])
+  const normalizedValue = field === 'species' && val == null ? '' : val
+  const payload: Record<string, any> = { [field]: nullableFields.has(field) && (val === '' || val == null) ? null : normalizedValue }
+  if (field === 'type' && val !== oldVal) {
+    payload.species = ''
+    payload.color = null
   }
-  if (field === 'species') {
-    payload.color = undefined
+  if (field === 'species' && normalizedValue !== oldVal) {
+    payload.color = null
   }
 
   // 更新宠物信息
-  await petStore.updatePet(currentPet.value.id, payload)
+  try {
+    const result = await petStore.updatePet(petId, payload)
+    if (!result) throw new Error('Pet update was not applied')
+  } catch {
+    message.error(t('common.error.operationFailed'))
+    return
+  }
+  if (currentPet.value?.id !== petId) return
 
   // 记录事件审计
   const fieldLabels = (): Record<string, string> => ({
@@ -115,8 +125,10 @@ async function saveField(field: string) {
 }
 
 // ========= 标签数据 =========
-const tags = ref<string[]>([])
+type PetTagGroup = 'personality_tags' | 'habit_tags'
+const tags = ref<Array<{ value: string; group: PetTagGroup }>>([])
 const showTagInput = ref(false)
+const newTagGroup = ref<PetTagGroup>('personality_tags')
 const newTagValue = ref('')
 
 const tagColors = [
@@ -186,10 +198,24 @@ const profile = computed<PetProfile>(() => {
   }
 })
 
-// 初始化标签（合并性格和习惯）
+// 展示时保留各标签的原分组
 watch(profile, (p) => {
-  tags.value = [...new Set([...p.personality_tags, ...p.habit_tags])]
+  tags.value = [
+    ...p.personality_tags.map(value => ({ value, group: 'personality_tags' as const })),
+    ...p.habit_tags.map(value => ({ value, group: 'habit_tags' as const })),
+  ]
 }, { immediate: true })
+
+let tagRevision = 0
+watch(() => currentPet.value?.id, () => {
+  tagRevision++
+  editingField.value = null
+  editValue.value = null
+  healthEditingField.value = null
+  healthEditValue.value = null
+  showTagInput.value = false
+  newTagValue.value = ''
+})
 
 // 计算年龄
 const age = computed(() => formatCalendarDuration(currentPet.value?.birth_date, {
@@ -226,31 +252,48 @@ const stats = computed(() => [
 ])
 
 // ========= 标签操作 =========
-async function addTag() {
+async function addTag(group: PetTagGroup) {
   const tag = newTagValue.value.trim()
   if (!tag) return
-  if (tags.value.includes(tag)) {
+  if (tags.value.some(item => item.group === group && item.value === tag)) {
     message.warning(t('profile.warning.tagExists'))
     return
   }
-  tags.value.push(tag)
-  if (currentPet.value) {
-    await petStore.updatePet(currentPet.value.id, {
-      personality_tags: [...tags.value],
-      habit_tags: [],
-    })
+  const previousTags = [...tags.value]
+  const petId = currentPet.value?.id
+  if (!petId) return
+  const revision = ++tagRevision
+  tags.value.push({ value: tag, group })
+  const payload = { [group]: tags.value.filter(item => item.group === group).map(item => item.value) }
+  try {
+    const result = await petStore.updatePet(petId, payload)
+    if (!result) throw new Error('Pet tag update was not applied')
+  } catch {
+    if (revision !== tagRevision || currentPet.value?.id !== petId) return
+    tags.value = previousTags
+    message.error(t('common.error.operationFailed'))
+    return
   }
+  if (revision !== tagRevision || currentPet.value?.id !== petId || newTagValue.value.trim() !== tag) return
   newTagValue.value = ''
   showTagInput.value = false
 }
 
-async function removeTag(tag: string) {
-  tags.value = tags.value.filter(t => t !== tag)
-  if (currentPet.value) {
-    await petStore.updatePet(currentPet.value.id, {
-      personality_tags: [...tags.value],
-      habit_tags: [],
-    })
+async function removeTag(tag: string, group: PetTagGroup) {
+  const previousTags = [...tags.value]
+  const petId = currentPet.value?.id
+  if (!petId) return
+  const revision = ++tagRevision
+  tags.value = tags.value.filter(item => !(item.value === tag && item.group === group))
+  const payload = { [group]: tags.value.filter(item => item.group === group).map(item => item.value) }
+  try {
+    const result = await petStore.updatePet(petId, payload)
+    if (!result) throw new Error('Pet tag update was not applied')
+  } catch {
+    if (revision !== tagRevision || currentPet.value?.id !== petId) return
+    tags.value = previousTags
+    message.error(t('common.error.operationFailed'))
+    return
   }
 }
 
@@ -381,7 +424,18 @@ function cancelHealthEdit() {
 
 async function saveHealthField(field: 'neutered' | 'allergies' | 'medical_history') {
   if (!currentPet.value) return
-  await petStore.updatePet(currentPet.value.id, { [field]: healthEditValue.value })
+  const petId = currentPet.value.id
+  const value = field !== 'neutered' && (healthEditValue.value === '' || healthEditValue.value == null)
+    ? null
+    : healthEditValue.value
+  try {
+    const result = await petStore.updatePet(petId, { [field]: value })
+    if (!result) throw new Error('Pet health update was not applied')
+  } catch {
+    message.error(t('common.error.operationFailed'))
+    return
+  }
+  if (currentPet.value?.id !== petId) return
   healthEditingField.value = null
   healthEditValue.value = null
   message.success(t('profile.success.healthUpdated'))
@@ -667,12 +721,13 @@ async function saveHealthField(field: 'neutered' | 'allergies' | 'medical_histor
         <div class="tags-list">
           <span
             v-for="(tag, i) in tags"
-            :key="tag"
+            :key="`${tag.group}:${tag.value}:${i}`"
             class="tag-item"
             :style="{ '--tag-color': tagColors[i % tagColors.length] }"
-            @click="removeTag(tag)"
+            @click="removeTag(tag.value, tag.group)"
           >
-            {{ tag }}
+            <small>{{ tag.group === 'personality_tags' ? t('profile.tags.personality') : t('profile.tags.habits') }}</small>
+            {{ tag.value }}
             <span class="tag-close">&times;</span>
           </span>
           <div v-if="showTagInput" class="tag-input-wrapper">
@@ -680,14 +735,19 @@ async function saveHealthField(field: 'neutered' | 'allergies' | 'medical_histor
               v-model:value="newTagValue"
               size="small"
               :placeholder="t('profile.placeholder.newTag')"
-              @press-enter="addTag"
-              @blur="addTag"
+              @press-enter="addTag(newTagGroup)"
+              @blur="addTag(newTagGroup)"
               style="width: 100px"
             />
           </div>
-          <span v-else class="tag-item tag-add" @click="showTagInput = true">
-            <Plus :size="12" /> {{ t('profile.action.addTag') }}
-          </span>
+          <template v-else>
+            <span class="tag-item tag-add" @click="newTagGroup = 'personality_tags'; showTagInput = true">
+              <Plus :size="12" /> {{ t('profile.tags.addPersonality') }}
+            </span>
+            <span class="tag-item tag-add" @click="newTagGroup = 'habit_tags'; showTagInput = true">
+              <Plus :size="12" /> {{ t('profile.tags.addHabit') }}
+            </span>
+          </template>
         </div>
       </div>
     </a-card>

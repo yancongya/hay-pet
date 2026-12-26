@@ -166,50 +166,34 @@ String petSubtitle(Pet pet) {
   return '$sentence，已签订契约$contract';
 }
 
-String? ageText(String? dateText) {
-  if (dateText == null || dateText.isEmpty) return null;
-
-  final date = DateTime.tryParse(dateText);
-  if (date == null) return dateText;
-
-  final now = DateTime.now();
-  var years = now.year - date.year;
-  var months = now.month - date.month;
-  if (now.day < date.day) {
-    months -= 1;
-  }
-  if (months < 0) {
-    years -= 1;
-    months += 12;
-  }
-
-  if (years <= 0 && months <= 0) return '不足1个月';
-  if (years <= 0) return '$months个月';
-  if (months <= 0) return '$years岁';
-  return '$years岁$months个月';
+String? ageText(String? dateText, {DateTime? now}) {
+  return _calendarDurationText(dateText, '岁', now: now);
 }
 
-String? contractDurationText(String? dateText) {
+String? contractDurationText(String? dateText, {DateTime? now}) {
+  return _calendarDurationText(dateText, '年', now: now);
+}
+
+String? _calendarDurationText(String? dateText, String yearUnit,
+    {DateTime? now}) {
   if (dateText == null || dateText.isEmpty) return null;
 
   final date = DateTime.tryParse(dateText);
   if (date == null) return dateText;
 
-  final now = DateTime.now();
-  var years = now.year - date.year;
-  var months = now.month - date.month;
-  if (now.day < date.day) {
-    months -= 1;
-  }
-  if (months < 0) {
-    years -= 1;
-    months += 12;
-  }
+  final today = now ?? DateTime.now();
+  final elapsedMonths = today.year * 12 +
+      today.month -
+      (date.year * 12 + date.month) -
+      (today.day < date.day ? 1 : 0);
+  final totalMonths = elapsedMonths < 0 ? 0 : elapsedMonths;
+  final years = totalMonths ~/ 12;
+  final months = totalMonths % 12;
 
-  if (years <= 0 && months <= 0) return '不足1个月';
+  if (years == 0 && months == 0) return '不足1个月';
   if (years <= 0) return '$months个月';
-  if (months <= 0) return '$years年';
-  return '$years年$months个月';
+  if (months <= 0) return '$years$yearUnit';
+  return '$years$yearUnit$months个月';
 }
 
 List<String> petPersonalityTags(Pet pet) {

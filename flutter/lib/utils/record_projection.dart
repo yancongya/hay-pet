@@ -51,7 +51,6 @@ List<UnifiedRecord> buildUnifiedRecords({
   for (final record in weightState.records) {
     final parsed = DateTime.tryParse(record.date);
     if (parsed == null) continue;
-    final unit = _weightUnitLabel(record.unit);
     records.add(
       UnifiedRecord(
         id: record.id,
@@ -59,8 +58,8 @@ List<UnifiedRecord> buildUnifiedRecords({
         date: parsed,
         title: '体重',
         subtitle: _recordRemark(record.notes, fallback: '记录体重变化'),
-        trailing: _formatCompactWeight(record.weight, weightState.unit),
-        trailingSuffix: unit,
+        trailing: _formatCompactWeight(record.grams, weightState.unit),
+        trailingSuffix: weightState.unit.label,
         icon: Icons.monitor_weight_outlined,
         iconColor: const Color(0xFF21A67A),
         titleColor: const Color(0xFF21A67A),
@@ -172,14 +171,6 @@ String _formatCompactWeight(double grams, WeightUnit unit) {
   final value = gramsToWeight(grams, unit);
   final decimals = unit == WeightUnit.gram ? 1 : 2;
   return value.toStringAsFixed(decimals);
-}
-
-String _weightUnitLabel(String unit) {
-  return switch (unit) {
-    'kg' => 'kg',
-    'lb' => 'lb',
-    _ => 'g',
-  };
 }
 
 String _recordRemark(String? notes, {required String fallback}) {

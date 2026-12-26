@@ -358,23 +358,22 @@ WeightInsightMetrics _buildWeightMetrics(
       baseline: null,
     );
   }
-  final weights = records.map((record) => record.weight).toList();
+  final weights = records.map((record) => record.grams).toList();
   final ascending = List<WeightRecord>.of(records)
     ..sort((a, b) => a.date.compareTo(b.date));
   return WeightInsightMetrics(
     records: records,
-    latest: records.first.weight,
+    latest: records.first.grams,
     max: weights.reduce((a, b) => a > b ? a : b),
     min: weights.reduce((a, b) => a < b ? a : b),
     average: weights.fold<double>(0, (total, value) => total + value) /
         weights.length,
-    change: ascending.length < 2
-        ? 0
-        : ascending.last.weight - ascending.first.weight,
+    change:
+        ascending.length < 2 ? 0 : ascending.last.grams - ascending.first.grams,
     trend: _weightTrend(ascending, unit, scope),
     unit: unit,
     baseline: _buildWeightBaseline(
-      currentWeight: records.first.weight,
+      currentWeight: records.first.grams,
       pet: pet,
       breed: breed,
     ),
@@ -579,7 +578,7 @@ List<InsightTrendPoint> _weightTrend(
     final key = _bucketKey(date, scope);
     final existing = map[key] ?? (sum: 0.0, count: 0);
     map[key] = (
-      sum: existing.sum + gramsToWeight(record.weight, unit),
+      sum: existing.sum + gramsToWeight(record.grams, unit),
       count: existing.count + 1,
     );
   }

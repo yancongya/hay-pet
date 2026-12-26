@@ -104,7 +104,8 @@ class _WeightHero extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('$petName weight', style: Theme.of(context).textTheme.labelLarge),
+          Text('$petName weight',
+              style: Theme.of(context).textTheme.labelLarge),
           const SizedBox(height: 8),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
@@ -247,7 +248,9 @@ class _WeightTrendCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          _TrendRow(label: 'Latest', value: latest == null ? '--' : formatWeight(latest, state.unit)),
+          _TrendRow(
+              label: 'Latest',
+              value: latest == null ? '--' : formatWeight(latest, state.unit)),
           _TrendRow(
             label: 'Direction',
             value: _trendLabel(change),
@@ -264,7 +267,8 @@ class _WeightTrendCard extends StatelessWidget {
           ),
           _TrendRow(
             label: 'Change',
-            value: '${change >= 0 ? '+' : ''}${formatWeight(change.abs(), state.unit)} / range',
+            value:
+                '${change >= 0 ? '+' : ''}${formatWeight(change.abs(), state.unit)} / range',
             valueColor: tone,
           ),
           _TrendRow(label: 'Average', value: formatWeight(average, state.unit)),
@@ -400,7 +404,7 @@ class _WeightChart extends StatelessWidget {
                       for (var i = 0; i < points.length; i++)
                         FlSpot(
                           i.toDouble(),
-                          gramsToWeight(points[i].weight, unit),
+                          gramsToWeight(points[i].grams, unit),
                         ),
                     ],
                     isCurved: true,
@@ -438,7 +442,7 @@ class _WeightTile extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 10),
       child: ListTile(
         leading: const CircleAvatar(child: Icon(Icons.monitor_weight)),
-        title: Text(formatWeight(record.weight, unit)),
+        title: Text(formatWeight(record.grams, unit)),
         subtitle: Text([
           record.date,
           if (record.notes != null && record.notes!.isNotEmpty) record.notes!,
@@ -468,6 +472,7 @@ class _WeightFormState extends ConsumerState<_WeightForm> {
   late final TextEditingController _weightController;
   late final TextEditingController _dateController;
   late final TextEditingController _notesController;
+  late final double? _initialWeightValue;
 
   @override
   void initState() {
@@ -476,10 +481,11 @@ class _WeightFormState extends ConsumerState<_WeightForm> {
     _weightController = TextEditingController(
       text: record == null
           ? ''
-          : gramsToWeight(record.weight, widget.unit).toStringAsFixed(
+          : gramsToWeight(record.grams, widget.unit).toStringAsFixed(
               widget.unit == WeightUnit.gram ? 1 : 2,
             ),
     );
+    _initialWeightValue = double.tryParse(_weightController.text);
     _dateController = TextEditingController(
       text: record?.date ?? DateTime.now().toIso8601String().substring(0, 10),
     );
@@ -545,16 +551,24 @@ class _WeightFormState extends ConsumerState<_WeightForm> {
   Future<void> _submit() async {
     final weight = double.tryParse(_weightController.text.trim());
     if (weight == null) return;
+    final record = widget.record;
+    final savedWeight = weightValueForSave(
+      enteredValue: weight,
+      initialDisplayedValue: _initialWeightValue,
+      displayUnit: widget.unit,
+      originalWeight: record?.weight,
+      originalUnit: record?.unit,
+    );
     final draft = WeightDraft(
-      weight: weightToGrams(weight, widget.unit.label),
-      unit: widget.unit.label,
+      weight: savedWeight.weight,
+      unit: savedWeight.unit,
       date: _dateController.text.trim(),
       notes: _notesController.text.trim().isEmpty
           ? null
           : _notesController.text.trim(),
+      images: record?.images ?? const [],
     );
     final notifier = ref.read(weightStateProvider.notifier);
-    final record = widget.record;
     if (record == null) {
       await notifier.addWeight(draft);
     } else {

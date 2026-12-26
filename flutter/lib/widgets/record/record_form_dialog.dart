@@ -58,6 +58,7 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
   int _recurrenceInterval = 1;
   String _reminderTime = '';
   WeightUnit _weightUnit = WeightUnit.gram;
+  double? _initialWeightValue;
   List<String> _images = [];
   List<String> _eventTagIds = [];
   bool _saving = false;
@@ -162,7 +163,8 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
     _activeType = state.editType ?? _activeType;
     if (state.editType == RecordType.weight) {
       final r = state.editRecord as WeightRecord;
-      _weightCtrl.text = gramsToWeight(r.weight, _weightUnit).toString();
+      _weightCtrl.text = gramsToWeight(r.grams, _weightUnit).toString();
+      _initialWeightValue = double.tryParse(_weightCtrl.text);
       _date = _normalizeDateTimeLocal(r.date);
       _notesCtrl.text = r.notes ?? '';
       _images = List.of(r.images);
@@ -269,10 +271,19 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
     String? warning;
     if (_activeType == RecordType.weight) {
       final w = double.parse(_weightCtrl.text);
-      final grams = weightToGrams(w, _weightUnit.label);
+      final original = _editing
+          ? ref.read(recordFormProvider).editRecord as WeightRecord
+          : null;
+      final savedWeight = weightValueForSave(
+        enteredValue: w,
+        initialDisplayedValue: _initialWeightValue,
+        displayUnit: _weightUnit,
+        originalWeight: original?.weight,
+        originalUnit: original?.unit,
+      );
       final draft = WeightDraft(
-        weight: grams,
-        unit: 'g',
+        weight: savedWeight.weight,
+        unit: savedWeight.unit,
         date: _date,
         notes: _notesCtrl.text,
         images: _images,

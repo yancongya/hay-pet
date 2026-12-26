@@ -39,19 +39,19 @@ class WeightState {
 
   WeightRecord? get latest => filteredRecords.firstOrNull;
 
-  double? get latestWeight => latest?.weight;
+  double? get latestWeight => latest?.grams;
 
   double get change {
     final visible = filteredRecords;
     if (visible.length < 2) return 0;
-    return visible[0].weight - visible[1].weight;
+    return visible[0].grams - visible[1].grams;
   }
 
   double get average {
     final visible = filteredRecords;
     if (visible.isEmpty) return 0;
     final sum =
-        visible.fold<double>(0, (total, record) => total + record.weight);
+        visible.fold<double>(0, (total, record) => total + record.grams);
     return sum / visible.length;
   }
 

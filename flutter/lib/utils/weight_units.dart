@@ -29,3 +29,28 @@ String formatWeight(double grams, WeightUnit unit) {
   final decimals = unit == WeightUnit.gram ? 1 : 2;
   return '${value.toStringAsFixed(decimals)} ${unit.label}';
 }
+
+class WeightValueForSave {
+  const WeightValueForSave({required this.weight, required this.unit});
+
+  final double weight;
+  final String unit;
+}
+
+WeightValueForSave weightValueForSave({
+  required double enteredValue,
+  double? initialDisplayedValue,
+  required WeightUnit displayUnit,
+  double? originalWeight,
+  String? originalUnit,
+}) {
+  if (originalWeight != null &&
+      originalUnit != null &&
+      enteredValue == initialDisplayedValue) {
+    return WeightValueForSave(weight: originalWeight, unit: originalUnit);
+  }
+  return WeightValueForSave(
+    weight: weightToGrams(enteredValue, displayUnit.label),
+    unit: 'g',
+  );
+}

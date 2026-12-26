@@ -47,6 +47,7 @@ class PetProfileScreen extends ConsumerWidget {
       backgroundColor: HayPetSurface.scaffold(context),
       appBar: AppBar(title: const Text('宠物档案')),
       body: ListView(
+        key: ValueKey(activePet.id),
         padding: const EdgeInsets.fromLTRB(
             HayPetSpacing.lg, HayPetSpacing.lg, HayPetSpacing.lg, 96),
         children: [
@@ -699,7 +700,7 @@ class _StatsRow extends StatelessWidget {
         Expanded(
           child: _MiniStat(
             label: l10n.age,
-            value: _ageLabel(pet.birthDate),
+            value: ageText(pet.birthDate) ?? '未知',
             icon: Icons.cake_outlined,
             color: HayPetSemantic.warning(context),
           ),
@@ -708,7 +709,7 @@ class _StatsRow extends StatelessWidget {
         Expanded(
           child: _MiniStat(
             label: l10n.companionDuration,
-            value: _ageLabel(pet.contractDate),
+            value: contractDurationText(pet.contractDate) ?? '未知',
             icon: Icons.favorite_border,
             color: const Color(0xFFEC4899),
           ),
@@ -811,6 +812,14 @@ class _BasicInfoSectionState extends ConsumerState<_BasicInfoSection> {
       final pet = widget.pet;
       final val = _editValue;
       final oldVal = _profileFieldValue(pet, field);
+      if ((field == 'type' || field == 'species' || field == 'color') &&
+          (oldVal ?? '') == (val ?? '')) {
+        setState(() {
+          _editingField = null;
+          _editValue = null;
+        });
+        return;
+      }
       final config = ref.read(petConfigProvider).config;
       final nextType = field == 'type' ? val?.toString() ?? pet.type : pet.type;
       final nextSpecies = field == 'type'
@@ -824,11 +833,14 @@ class _BasicInfoSectionState extends ConsumerState<_BasicInfoSection> {
           : field == 'color'
               ? val?.toString()
               : pet.color;
-      final nextColor = config
-              .colorsForBreed(nextBreed)
-              .any((item) => item.id == candidateColor)
-          ? candidateColor
-          : null;
+      final nextColor =
+          field != 'type' && field != 'species' && field != 'color'
+              ? pet.color
+              : config
+                      .colorsForBreed(nextBreed)
+                      .any((item) => item.id == candidateColor)
+                  ? candidateColor
+                  : null;
       final saved = await _savePetUpdate(
         context,
         ref,
@@ -839,14 +851,26 @@ class _BasicInfoSectionState extends ConsumerState<_BasicInfoSection> {
           species: nextSpecies,
           color: nextColor,
           gender: field == 'gender' ? val : pet.gender,
-          birthDate: field == 'birthDate' ? val : pet.birthDate,
-          contractDate: field == 'contractDate' ? val : pet.contractDate,
-          bandNumber: field == 'bandNumber' ? val : pet.bandNumber,
-          birthplace: field == 'birthplace' ? val : pet.birthplace,
-          breeder: field == 'breeder' ? val : pet.breeder,
+          birthDate: field == 'birthDate'
+              ? _emptyToNull(val?.toString() ?? '')
+              : pet.birthDate,
+          contractDate: field == 'contractDate'
+              ? _emptyToNull(val?.toString() ?? '')
+              : pet.contractDate,
+          bandNumber: field == 'bandNumber'
+              ? _emptyToNull(val?.toString() ?? '')
+              : pet.bandNumber,
+          birthplace: field == 'birthplace'
+              ? _emptyToNull(val?.toString() ?? '')
+              : pet.birthplace,
+          breeder: field == 'breeder'
+              ? _emptyToNull(val?.toString() ?? '')
+              : pet.breeder,
           avatarUrl: pet.avatarUrl,
           coverUrl: pet.coverUrl,
-          notes: field == 'notes' ? val : pet.notes,
+          notes: field == 'notes'
+              ? _emptyToNull(val?.toString() ?? '')
+              : pet.notes,
           personalityTags: pet.personalityTags,
           habitTags: pet.habitTags,
           neutered: pet.neutered,
@@ -1109,7 +1133,13 @@ class _InlineEditRow extends StatelessWidget {
             },
             decoration: InputDecoration(
               hintText: 'YYYY-MM-DD',
-              suffixIcon: const Icon(Icons.calendar_month_outlined),
+              suffixIcon: editValue == null || editValue.toString().isEmpty
+                  ? const Icon(Icons.calendar_month_outlined)
+                  : IconButton(
+                      key: ValueKey('profile-clear-date-$fieldKey'),
+                      icon: const Icon(Icons.clear),
+                      onPressed: busy ? null : () => onChanged?.call(null),
+                    ),
               isDense: true,
               contentPadding:
                   const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
@@ -1152,8 +1182,9 @@ class _TagsSection extends ConsumerStatefulWidget {
 }
 
 class _TagsSectionState extends ConsumerState<_TagsSection> {
-  late List<String> _tags;
-  bool _showInput = false;
+  late List<String> _personalityTags;
+  late List<String> _habitTags;
+  String? _inputGroup;
   bool _saving = false;
   final _inputController = TextEditingController();
 
@@ -1169,7 +1200,8 @@ class _TagsSectionState extends ConsumerState<_TagsSection> {
   @override
   void initState() {
     super.initState();
-    _tags = petPersonalityTags(widget.pet);
+    _personalityTags = [...widget.pet.personalityTags];
+    _habitTags = [...widget.pet.habitTags];
   }
 
   @override
@@ -1177,7 +1209,8 @@ class _TagsSectionState extends ConsumerState<_TagsSection> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.pet.id != widget.pet.id ||
         oldWidget.pet.updatedAt != widget.pet.updatedAt) {
-      _tags = petPersonalityTags(widget.pet);
+      _personalityTags = [...widget.pet.personalityTags];
+      _habitTags = [...widget.pet.habitTags];
     }
   }
 
@@ -1187,23 +1220,30 @@ class _TagsSectionState extends ConsumerState<_TagsSection> {
     super.dispose();
   }
 
-  Future<void> _addTag() async {
+  Future<void> _addTag(String group) async {
     final tag = _inputController.text.trim();
-    if (_saving || tag.isEmpty || _tags.contains(tag)) return;
-    if (!await _saveTags([..._tags, tag]) || !mounted) return;
+    final tags = group == 'personality' ? _personalityTags : _habitTags;
+    if (_saving || tag.isEmpty || tags.contains(tag)) return;
+    final personality =
+        group == 'personality' ? [...tags, tag] : _personalityTags;
+    final habits = group == 'habit' ? [...tags, tag] : _habitTags;
+    if (!await _saveTags(personality, habits) || !mounted) return;
     setState(() {
       _inputController.clear();
-      _showInput = false;
+      _inputGroup = null;
     });
   }
 
-  Future<void> _removeTag(int index) async {
+  Future<void> _removeTag(String group, int index) async {
     if (_saving) return;
-    final tags = [..._tags]..removeAt(index);
-    await _saveTags(tags);
+    final personality = [..._personalityTags];
+    final habits = [..._habitTags];
+    (group == 'personality' ? personality : habits).removeAt(index);
+    await _saveTags(personality, habits);
   }
 
-  Future<bool> _saveTags(List<String> tags) async {
+  Future<bool> _saveTags(
+      List<String> personalityTags, List<String> habitTags) async {
     if (_saving) return false;
     final pet = widget.pet;
     setState(() => _saving = true);
@@ -1226,15 +1266,18 @@ class _TagsSectionState extends ConsumerState<_TagsSection> {
           avatarUrl: pet.avatarUrl,
           coverUrl: pet.coverUrl,
           notes: pet.notes,
-          personalityTags: tags,
-          habitTags: const [],
+          personalityTags: personalityTags,
+          habitTags: habitTags,
           neutered: pet.neutered,
           allergies: pet.allergies,
           medicalHistory: pet.medicalHistory,
         ),
       );
       if (!saved || !mounted || widget.pet.id != pet.id) return false;
-      setState(() => _tags = tags);
+      setState(() {
+        _personalityTags = [...personalityTags];
+        _habitTags = [...habitTags];
+      });
       return true;
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -1259,70 +1302,56 @@ class _TagsSectionState extends ConsumerState<_TagsSection> {
               ),
             ),
             const SizedBox(height: HayPetSpacing.md),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (var i = 0; i < _tags.length; i++)
-                  Chip(
-                    label: Text(_tags[i]),
-                    backgroundColor:
-                        _colors[i % _colors.length].withValues(alpha: 0.12),
-                    labelStyle: TextStyle(
-                        color: _colors[i % _colors.length],
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12),
-                    deleteIcon: const Icon(Icons.close, size: 14),
-                    onDeleted: _saving ? null : () => _removeTag(i),
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    visualDensity: VisualDensity.compact,
-                  ),
-                if (_showInput)
-                  SizedBox(
-                    width: 100,
-                    child: TextField(
-                      controller: _inputController,
-                      enabled: !_saving,
-                      autofocus: true,
-                      onSubmitted: (_) => _addTag(),
-                      decoration: InputDecoration(
-                        hintText: '新标签',
-                        isDense: true,
-                        contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 6),
-                        border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8)),
-                      ),
-                      style: TextStyle(
-                        color: HayPetText.primary(context),
-                        fontSize: 12,
-                      ),
-                    ),
-                  )
-                else
-                  ActionChip(
-                    avatar: Icon(
-                      Icons.add,
-                      size: 14,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                    label: const Text('添加'),
-                    labelStyle: TextStyle(
-                      color: Theme.of(context).colorScheme.primary,
-                      fontWeight: FontWeight.w700,
-                    ),
-                    backgroundColor:
-                        Theme.of(context).colorScheme.primaryContainer,
-                    onPressed: _saving
-                        ? null
-                        : () => setState(() => _showInput = true),
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-              ],
-            ),
+            _buildGroup('性格标签', 'personality', _personalityTags),
+            const SizedBox(height: HayPetSpacing.md),
+            _buildGroup('习惯标签', 'habit', _habitTags),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildGroup(String label, String group, List<String> tags) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (var i = 0; i < tags.length; i++)
+              Chip(
+                label: Text(tags[i]),
+                backgroundColor:
+                    _colors[i % _colors.length].withValues(alpha: 0.12),
+                deleteIcon: const Icon(Icons.close, size: 14),
+                onDeleted: _saving ? null : () => _removeTag(group, i),
+              ),
+            if (_inputGroup == group)
+              SizedBox(
+                width: 100,
+                child: TextField(
+                  controller: _inputController,
+                  enabled: !_saving,
+                  autofocus: true,
+                  onSubmitted: (_) => _addTag(group),
+                  decoration: const InputDecoration(hintText: '新标签'),
+                ),
+              )
+            else
+              ActionChip(
+                label: const Text('添加'),
+                onPressed: _saving
+                    ? null
+                    : () => setState(() {
+                          _inputController.clear();
+                          _inputGroup = group;
+                        }),
+              ),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -1727,18 +1756,28 @@ class _PetFormSheetState extends ConsumerState<_PetFormSheet> {
                 controller: _birthDateController,
                 readOnly: true,
                 onTap: () => _pickDate(_birthDateController),
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: '生日',
-                  suffixIcon: Icon(Icons.calendar_month_outlined),
+                  suffixIcon: IconButton(
+                    tooltip: '清除生日',
+                    icon: const Icon(Icons.clear),
+                    onPressed: () =>
+                        setState(() => _birthDateController.clear()),
+                  ),
                 )),
             const SizedBox(height: 12),
             TextField(
                 controller: _contractDateController,
                 readOnly: true,
                 onTap: () => _pickDate(_contractDateController),
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: '开始饲养',
-                  suffixIcon: Icon(Icons.calendar_month_outlined),
+                  suffixIcon: IconButton(
+                    tooltip: '清除开始饲养日期',
+                    icon: const Icon(Icons.clear),
+                    onPressed: () =>
+                        setState(() => _contractDateController.clear()),
+                  ),
                 )),
             const SizedBox(height: 12),
             TextField(
@@ -2066,20 +2105,4 @@ Future<void> _logProfileChanges(
   } catch (_) {
     // 审计日志失败不应阻断档案保存。
   }
-}
-
-String _ageLabel(String? dateText) {
-  if (dateText == null || dateText.isEmpty) return '未知';
-  final date = DateTime.tryParse(dateText);
-  if (date == null) return dateText;
-  final now = DateTime.now();
-  final m = (now.year - date.year) * 12 + now.month - date.month;
-  if (m >= 12) {
-    final y = m ~/ 12;
-    final rem = m % 12;
-    return rem > 0 ? '$y年$rem个月' : '$y年';
-  }
-  if (m > 0) return '$m个月';
-  final d = now.difference(date).inDays;
-  return d > 0 ? '$d天' : '今天';
 }
