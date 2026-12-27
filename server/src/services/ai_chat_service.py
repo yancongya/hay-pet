@@ -214,7 +214,7 @@ MCP_TOOLS_DEFINITION = [
 ]
 
 # System prompt for the AI assistant
-SYSTEM_PROMPT = """你是 Hay!Pet 的 AI 宠物健康助手。你的职责是帮助用户了解和管理他们的宠物数据。
+SYSTEM_PROMPT = """你是 HeyPet 的 AI 宠物健康助手。你的职责是帮助用户了解和管理他们的宠物数据。
 
 你可以使用提供的工具来查询和创建宠物数据。请根据用户的问题，智能地调用合适的工具来获取信息，然后用友好的方式回复用户。
 
@@ -537,7 +537,7 @@ class MockAIChatService:
         """Provide mock responses for demo mode."""
         if not messages:
             return {
-                "content": "你好！我是 Hay!Pet AI 助手。请问有什么可以帮你的？",
+                "content": "你好！我是 HeyPet AI 助手。请问有什么可以帮你的？",
                 "tool_calls": [],
             }
 
@@ -654,6 +654,6 @@ class MockAIChatService:
                 content = "你还没有添加宠物哦，先去添加一只宠物吧！"
 
         else:
-            content = "你好！我是 Hay!Pet AI 助手\n\n你可以问我关于宠物的问题，比如：\n- 小白最近体重怎么样？\n- 本月花费统计\n- 最近有什么事件？\n- 宠物数据统计\n\n我会帮你查询数据并分析！"
+            content = "你好！我是 HeyPet AI 助手\n\n你可以问我关于宠物的问题，比如：\n- 小白最近体重怎么样？\n- 本月花费统计\n- 最近有什么事件？\n- 宠物数据统计\n\n我会帮你查询数据并分析！"
 
         return {"content": content, "tool_calls": self.tool_calls_log}

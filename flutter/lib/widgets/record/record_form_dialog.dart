@@ -19,7 +19,6 @@ import '../../providers/pet_config_provider.dart';
 import '../../providers/record_form_provider.dart';
 import '../../providers/user_tag_providers.dart';
 import '../../services/media_use.dart';
-import '../../theme/theme.dart';
 import '../../theme/tokens.dart';
 import '../../utils/taxonomy_resolver.dart';
 import '../../utils/user_facing_error.dart';
@@ -400,64 +399,81 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
                     )
                   : Stack(
                       children: [
-                        Column(
-                          children: [
-                            Expanded(
-                              child: _editing
-                                  ? _EditingPlaceholder(
-                                      type: formState.editType ?? _activeType,
-                                      onOpen: _openDetailSheet,
-                                    )
-                                  : _ComposerSelector(
-                                      activeType: _activeType,
-                                      categories: _categories(taxonomy),
-                                      selectedCategory: _selectedCategory,
-                                      isCheckinTask: _isCheckinTask,
-                                      recurrence: _recurrence,
-                                      recurrenceInterval: _recurrenceInterval,
-                                      reminderTime: _reminderTime,
-                                      intervalCtrl: _intervalCtrl,
-                                      onCategorySelected: (value) {
-                                        setState(() {
-                                          if (_activeType ==
-                                              RecordType.expense) {
-                                            _category = value;
-                                          } else {
-                                            _eventType = value;
-                                          }
-                                        });
-                                        _openDetailSheet();
-                                      },
-                                      onTaskModeChanged: _setEventTaskMode,
-                                      onRecurrenceChanged: (value) =>
-                                          setState(() => _recurrence = value),
-                                      onIntervalChanged: (value) => setState(
-                                          () => _recurrenceInterval = value),
-                                      onReminderChanged: (value) =>
-                                          setState(() => _reminderTime = value),
-                                      onCustom: () async {
-                                        final result =
-                                            await CustomCategoryDialog.show(
-                                                context);
-                                        if (result != null && mounted) {
-                                          setState(() {
-                                            if (_activeType ==
-                                                RecordType.expense) {
-                                              _category = result.name;
-                                            } else {
-                                              _eventType = result.name;
-                                            }
-                                          });
-                                          _openDetailSheet();
-                                        }
-                                      },
-                                    ),
+                        ExcludeSemantics(
+                          excluding: _detailOpen,
+                          child: ExcludeFocus(
+                            excluding: _detailOpen,
+                            child: IgnorePointer(
+                              ignoring: _detailOpen,
+                              child: Column(
+                                children: [
+                                  Expanded(
+                                    child: _editing
+                                        ? _EditingPlaceholder(
+                                            type: formState.editType ??
+                                                _activeType,
+                                            onOpen: _openDetailSheet,
+                                          )
+                                        : _ComposerSelector(
+                                            activeType: _activeType,
+                                            categories: _categories(taxonomy),
+                                            selectedCategory: _selectedCategory,
+                                            isCheckinTask: _isCheckinTask,
+                                            recurrence: _recurrence,
+                                            recurrenceInterval:
+                                                _recurrenceInterval,
+                                            reminderTime: _reminderTime,
+                                            intervalCtrl: _intervalCtrl,
+                                            onCategorySelected: (value) {
+                                              setState(() {
+                                                if (_activeType ==
+                                                    RecordType.expense) {
+                                                  _category = value;
+                                                } else {
+                                                  _eventType = value;
+                                                }
+                                              });
+                                              _openDetailSheet();
+                                            },
+                                            onTaskModeChanged:
+                                                _setEventTaskMode,
+                                            onRecurrenceChanged: (value) =>
+                                                setState(
+                                                    () => _recurrence = value),
+                                            onIntervalChanged: (value) =>
+                                                setState(() =>
+                                                    _recurrenceInterval =
+                                                        value),
+                                            onReminderChanged: (value) =>
+                                                setState(() =>
+                                                    _reminderTime = value),
+                                            onCustom: () async {
+                                              final result =
+                                                  await CustomCategoryDialog
+                                                      .show(context);
+                                              if (result != null && mounted) {
+                                                setState(() {
+                                                  if (_activeType ==
+                                                      RecordType.expense) {
+                                                    _category = result.name;
+                                                  } else {
+                                                    _eventType = result.name;
+                                                  }
+                                                });
+                                                _openDetailSheet();
+                                              }
+                                            },
+                                          ),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ],
+                          ),
                         ),
                         if (_detailOpen) ...[
                           Positioned.fill(
                             child: GestureDetector(
+                              excludeFromSemantics: true,
                               onTap: _saving ? null : _closeDetailSheet,
                               child:
                                   Container(color: Colors.black.withAlpha(92)),
@@ -516,6 +532,8 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
 
   Widget _buildDetailSheet() {
     return _RecordDetailSheet(
+      onCloseDetail:
+          _activeType == RecordType.weight ? null : _closeDetailSheet,
       activeType: _activeType,
       editing: _editing,
       saving: _saving,
@@ -806,6 +824,7 @@ class _EditingPlaceholder extends StatelessWidget {
 
 class _RecordDetailSheet extends ConsumerWidget {
   const _RecordDetailSheet({
+    this.onCloseDetail,
     required this.activeType,
     required this.editing,
     required this.saving,
@@ -862,6 +881,7 @@ class _RecordDetailSheet extends ConsumerWidget {
   final ValueChanged<int> onIntervalChanged;
   final ValueChanged<String> onReminderChanged;
   final Future<void> Function() onSubmit;
+  final VoidCallback? onCloseDetail;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -877,7 +897,9 @@ class _RecordDetailSheet extends ConsumerWidget {
           child: Material(
             color: HayPetSurface.card(context),
             child: AnimatedPadding(
-              duration: HayPetDuration.fast,
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : HayPetDuration.fast,
               padding: EdgeInsets.fromLTRB(16, 12, 16, 16 + bottomInset),
               child: SingleChildScrollView(
                 child: Column(
@@ -885,14 +907,22 @@ class _RecordDetailSheet extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Center(
-                      child: Container(
-                        width: 36,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: HayPetBorder.divider(context),
-                          borderRadius: BorderRadius.circular(99),
-                        ),
-                      ),
+                      child: onCloseDetail == null
+                          ? Container(
+                              width: 36,
+                              height: 4,
+                              decoration: BoxDecoration(
+                                color: HayPetBorder.divider(context),
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                            )
+                          : IconButton(
+                              tooltip: '返回分类',
+                              onPressed:
+                                  saving || uploading ? null : onCloseDetail,
+                              icon:
+                                  const Icon(Icons.keyboard_arrow_down_rounded),
+                            ),
                     ),
                     const SizedBox(height: 14),
                     _SheetValueDisplay(
@@ -1304,7 +1334,7 @@ class _RecordNumberPadState extends State<_RecordNumberPad> {
         child: Material(
           color: saving
               ? HayPetSurface.cardSecondary(context)
-              : HayPetColors.primary,
+              : Theme.of(context).colorScheme.primary,
           borderRadius: BorderRadius.circular(12),
           child: InkWell(
             onTap: saving ? null : _submit,
@@ -1324,8 +1354,8 @@ class _RecordNumberPadState extends State<_RecordNumberPad> {
                             : widget.editing
                                 ? '\u66f4\u65b0'
                                 : '\u5b8c\u6210',
-                        style: const TextStyle(
-                          color: Colors.white,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onPrimary,
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
                         ),
@@ -1609,7 +1639,7 @@ class _CategoryGrid extends StatelessWidget {
               _CategoryCircle(
                 iconName: 'Plus',
                 label: '\u81ea\u5b9a\u4e49',
-                color: HayPetColors.textTertiary,
+                color: HayPetText.tertiary(context),
                 selected: false,
                 onTap: onCustom,
               ),
@@ -1637,40 +1667,43 @@ class _CategoryCircle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: selected
-                  ? color.withAlpha(40)
-                  : HayPetSurface.cardSecondary(context),
-              border: selected ? Border.all(color: color, width: 2) : null,
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: HayPetRadius.lgAll,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: selected
+                    ? color.withAlpha(40)
+                    : HayPetSurface.cardSecondary(context),
+                border: selected ? Border.all(color: color, width: 2) : null,
+              ),
+              child: CategoryIconWidget(
+                  iconName: iconName,
+                  color: selected ? color : HayPetText.secondary(context)),
             ),
-            child: CategoryIconWidget(
-                iconName: iconName,
-                color: selected ? color : HayPetText.secondary(context)),
-          ),
-          const SizedBox(height: 6),
-          SizedBox(
-            width: 64,
-            child: Text(
-              label,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w500,
-                  color: HayPetText.secondary(context)),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            const SizedBox(height: 6),
+            SizedBox(
+              width: 64,
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    color: HayPetText.secondary(context)),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1692,7 +1725,9 @@ class _TaskToggle extends StatelessWidget {
         children: [
           const _SectionLabel(label: '\u4efb\u52a1\u6a21\u5f0f'),
           const SizedBox(height: 8),
-          Row(
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
             children: [
               _ToggleChip(
                 icon: LucideIcons.clipboardList,
@@ -1700,7 +1735,6 @@ class _TaskToggle extends StatelessWidget {
                 selected: !isCheckin,
                 onTap: () => onChanged(false),
               ),
-              const SizedBox(width: 12),
               _ToggleChip(
                 icon: LucideIcons.repeat,
                 label: '\u6253\u5361\u4efb\u52a1',
@@ -1731,16 +1765,18 @@ class _ToggleChip extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
-        duration: HayPetDuration.fast,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : HayPetDuration.fast,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(HayPetRadius.sm),
           color: selected
-              ? HayPetColors.primaryBg
+              ? Theme.of(context).colorScheme.primaryContainer
               : HayPetSurface.cardSecondary(context),
           border: Border.all(
               color: selected
-                  ? HayPetColors.primary
+                  ? Theme.of(context).colorScheme.primary
                   : HayPetBorder.divider(context)),
         ),
         child: Row(
@@ -1749,7 +1785,7 @@ class _ToggleChip extends StatelessWidget {
             Icon(icon,
                 size: 16,
                 color: selected
-                    ? HayPetColors.primary
+                    ? Theme.of(context).colorScheme.primary
                     : HayPetText.secondary(context)),
             const SizedBox(width: 6),
             Text(label,
@@ -1757,7 +1793,7 @@ class _ToggleChip extends StatelessWidget {
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                   color: selected
-                      ? HayPetColors.primary
+                      ? Theme.of(context).colorScheme.primary
                       : HayPetText.secondary(context),
                 )),
           ],
@@ -1940,12 +1976,14 @@ class _RecurrenceChip extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
-        duration: HayPetDuration.fast,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : HayPetDuration.fast,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(HayPetRadius.full),
           color: selected
-              ? HayPetColors.primary
+              ? Theme.of(context).colorScheme.primary
               : HayPetSurface.cardSecondary(context),
         ),
         child: Row(
@@ -1953,14 +1991,17 @@ class _RecurrenceChip extends StatelessWidget {
           children: [
             Icon(icon,
                 size: 14,
-                color: selected ? Colors.white : HayPetText.secondary(context)),
+                color: selected
+                    ? Theme.of(context).colorScheme.onPrimary
+                    : HayPetText.secondary(context)),
             const SizedBox(width: 6),
             Text(label,
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color:
-                      selected ? Colors.white : HayPetText.secondary(context),
+                  color: selected
+                      ? Theme.of(context).colorScheme.onPrimary
+                      : HayPetText.secondary(context),
                 )),
           ],
         ),

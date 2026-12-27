@@ -1,9 +1,9 @@
 ---
 name: haypet-dev
-description: Hay!Pet 后端和 Vue 实现入口。用于 API、模型、服务、页面与状态管理改动；Flutter 和验收分别使用专项 Skill。
+description: HeyPet 后端和 Vue 实现入口。用于 API、模型、服务、页面与状态管理改动；Flutter 和验收分别使用专项 Skill。
 ---
 
-# Hay!Pet Backend and Web
+# HeyPet Backend and Web
 
 先读 `docs/development-standards.md`；目录与脚本归属见
 `docs/repository-governance.md` 和 `scripts/README.md`。

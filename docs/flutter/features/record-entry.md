@@ -2,7 +2,7 @@
 
 ## Scope
 
-Create and edit Hay!Pet records in Flutter:
+Create and edit HeyPet records in Flutter:
 
 - Weight
 - Expense

@@ -84,7 +84,7 @@ class DataExportScreen extends ConsumerWidget {
             SettingsInfoTile(
               icon: Icons.data_object_outlined,
               title: '导出 JSON 文件',
-              subtitle: '无媒体时导出完整 Hay!Pet JSON 文件',
+              subtitle: '无媒体时导出完整 HeyPet JSON 文件',
               trailing: const _StatusPill(label: 'JSON'),
               onTap: () => _exportJsonFile(context, ref),
             ),

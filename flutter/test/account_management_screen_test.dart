@@ -29,7 +29,50 @@ class _PermissionDeniedMembers extends MemberManagementNotifier {
   Future<void> refresh() async {}
 }
 
+class _VersionedDevices extends DeviceManagementNotifier {
+  _VersionedDevices(super.ref) {
+    state = const DeviceManagementState(
+        loading: false,
+        total: 2,
+        onlineCount: 1,
+        currentDeviceId: 'web',
+        devices: [
+          ManagedDevice(
+              id: 'web',
+              name: 'Flutter Web',
+              platform: 'web',
+              appVersion: '2.0.0+42',
+              deviceModel: 'Web preview',
+              osVersion: 'Web',
+              isOnline: true),
+          ManagedDevice(
+              id: 'android',
+              name: 'Legacy Android',
+              platform: 'android',
+              appVersion: 'flutter-preview'),
+        ]);
+  }
+  @override
+  Future<void> refresh() async {}
+}
+
 void main() {
+  testWidgets(
+      'device rows expose genuine reported version and legacy unknown on narrow screen',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 882));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(ProviderScope(overrides: [
+      dataModeProvider.overrideWithValue(_realMode),
+      deviceManagementProvider.overrideWith(_VersionedDevices.new),
+    ], child: const MaterialApp(home: DeviceManagementScreen())));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('版本 2.0.0+42'), findsOneWidget);
+    expect(find.textContaining('版本未知'), findsOneWidget);
+    expect(find.textContaining('flutter-preview'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('non-admin member page hides administrator actions',
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(428, 882));

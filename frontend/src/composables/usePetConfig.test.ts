@@ -274,6 +274,19 @@ describe('effective config session isolation', () => {
     expect(petConfigApi.getEffective).toHaveBeenCalledTimes(1)
   })
 
+  it('uses the complete generated public catalog offline and resolves historical names', async () => {
+    useAuthStore().logout()
+    const state = usePetConfig()
+    await state.loadPetConfig()
+    expect(state.typeOptions.value).toHaveLength(7)
+    expect(state.typeOptions.value.flatMap(type => state.breedOptionsForType(type.value))).toHaveLength(45)
+    expect(state.avatarPresets.value).toHaveLength(7)
+    expect(state.getBreedLabel('cat', '布偶猫')).toBe('布偶猫')
+    expect(state.breedOptionsForType('cat')).toContainEqual({ value: 'ragdoll', label: '布偶猫' })
+    expect(state.colorOptionsForBreed('parrot', 'cockatiel').map(item => item.value)).toContain('pearl')
+    expect(petConfigApi.getEffective).not.toHaveBeenCalled()
+  })
+
   it.each(['none', 'demo', 'mock', 'mismatched-token'] as const)('does not send an effective request in %s state', async mode => {
     const auth = useAuthStore()
     if (mode === 'none') auth.logout()

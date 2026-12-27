@@ -103,7 +103,7 @@ Map<String, dynamic> _buildDataExport(Ref ref) {
     'expenses': expenseState.records.map(_expenseToJson).toList(),
     'events': eventState.records.map(_eventToJson).toList(),
     'attachments': attachments,
-    'notes': 'Hay!Pet Flutter cloud backup snapshot.',
+    'notes': 'HeyPet Flutter cloud backup snapshot.',
   };
 }
 

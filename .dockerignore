@@ -20,6 +20,7 @@ server/venv
 
 # Data
 data/
+server/data/
 *.db
 *.db-wal
 *.db-shm
@@ -42,6 +43,14 @@ output/
 # Local credentials and runtime output never belong in the build context.
 **/.env
 **/.env.*
+**/.jwt_secret
+**/.initial_admin_password
+**/*.jks
+**/*.p12
+**/*.pfx
+**/*.keystore
+**/*.dpapi
+**/key.properties
 **/*.log
 **/__pycache__/
 

@@ -151,7 +151,7 @@ router.beforeEach(async (to, _from, next) => {
 router.afterEach((to) => {
   const titleKey = to.meta.titleKey as string
   if (!titleKey) {
-    document.title = 'Hay!Pet'
+    document.title = 'HeyPet'
   }
 })
 

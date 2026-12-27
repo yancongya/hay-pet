@@ -1,9 +1,9 @@
 ---
 name: haypet-config-taxonomy
-description: Hay!Pet 系统配置与账号私有标签治理。修改宠物类型、品种、记录分类、固定来源标签、用户标签、图标、颜色、排序及其跨端读取或同步时使用；明确管理员系统配置与双端可编辑用户标签的边界。
+description: HeyPet 系统配置与账号私有标签治理。修改宠物类型、品种、记录分类、固定来源标签、用户标签、图标、颜色、排序及其跨端读取或同步时使用；明确管理员系统配置与双端可编辑用户标签的边界。
 ---
 
-# Hay!Pet 配置与标签治理
+# HeyPet 配置与标签治理
 
 开发和数据模式以 `docs/development-standards.md`、
 `docs/flutter/DATA_CONTRACT.md` 为准；用户标签字段、兼容和同步契约见
@@ -105,4 +105,4 @@ Demo/mock 只作视觉 fallback，未执行的证据级别明确标为未验证�
 - `reference/BeeCount-Cloud/frontend/packages/web-features/src/lib/categoryIconMap.ts`
 - `reference/BeeCount-Cloud/frontend/packages/web-features/src/lib/tagColorPalette.ts`
 
-借鉴交互和治理思路，不复制账本语义，也不改变 Hay!Pet 的系统/账号数据边界。
+借鉴交互和治理思路，不复制账本语义，也不改变 HeyPet 的系统/账号数据边界。

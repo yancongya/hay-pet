@@ -1,6 +1,6 @@
 # Repository Governance
 
-This document is the source of truth for Hay!Pet repository structure. It
+This document is the source of truth for HeyPet repository structure. It
 prevents old plans, duplicate scripts, generated output, and reference code
 from being mistaken for active implementation guidance.
 
@@ -27,7 +27,7 @@ development rules.
 | `flutter/` | Flutter runtime, Drift, providers, native projects and tests | Keep feature contracts under `docs/flutter/features/`; use real mode by default. |
 | `docs/` | Current engineering, deployment, feature documentation and `PLAN.md` | Add new docs to an index and link the source files they describe. |
 | `.planning/` | Historical planning, compatibility links and retained architecture/requirements/research | No new GSD phases; use `docs/PLAN.md` for current work. |
-| `skills/` | Hay!Pet focused Skills | Route to docs and enforce task-specific rules. Do not copy the full standards document into each Skill. |
+| `skills/` | HeyPet focused Skills | Route to docs and enforce task-specific rules. Do not copy the full standards document into each Skill. |
 | `scripts/` | Reproducible local checks, seed/smoke and launch helpers | Every script needs an owner, platform, data mode and evidence level in `scripts/README.md`. |
 | `reference/` | Read-only BeeCount and historical references | Never import runtime behavior from reference paths. |
 

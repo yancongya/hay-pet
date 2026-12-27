@@ -380,7 +380,7 @@ class _AnnualReportStoryScreenState extends State<AnnualReportStoryScreen> {
         ),
         const SizedBox(height: 20),
         _PaperTicket(
-          title: 'Hay!Pet 年度手账',
+          title: 'HeyPet 年度手账',
           value: _annualTitle,
           icon: Icons.auto_awesome,
         ),

@@ -1,9 +1,9 @@
 ---
 name: haypet-check
-description: Hay!Pet 功能验收与回归。用户要求全线检查、确认完成、跨端互通或提交前验证时使用；覆盖逐字段来源、真实账号、最终 UI 与原生平台证据。
+description: HeyPet 功能验收与回归。用户要求全线检查、确认完成、跨端互通或提交前验证时使用；覆盖逐字段来源、真实账号、最终 UI 与原生平台证据。
 ---
 
-# Hay!Pet 验收门禁
+# HeyPet 验收门禁
 
 开发数据规则以 `docs/development-standards.md` 为准。命令和平台入口见
 `scripts/README.md`、`docs/flutter/TESTING_PLATFORMS.md`。

@@ -1,9 +1,9 @@
 ---
 name: haypet-flutter
-description: Hay!Pet Flutter 页面、Riverpod、repository、Drift 和原生适配实现规范；用于客户端开发，不替代跨端验收。
+description: HeyPet Flutter 页面、Riverpod、repository、Drift 和原生适配实现规范；用于客户端开发，不替代跨端验收。
 ---
 
-# Hay!Pet Flutter Implementation
+# HeyPet Flutter Implementation
 
 ## 按任务读取
 

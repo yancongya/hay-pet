@@ -20,13 +20,11 @@ files.forEach(file => {
     // 跳过 node_modules 和别名导入
     if (!importPath.startsWith('.') && !importPath.startsWith('@/')) continue;
     
-    // 解析实际路径
-    let resolvedPath = importPath;
-    if (importPath.startsWith('@/')) {
-      resolvedPath = path.resolve(SRC_DIR, importPath.slice(2));
-    } else {
-      resolvedPath = path.resolve(path.dirname(file), importPath);
-    }
+    // Vite 的 ?raw 是加载指令，不属于磁盘文件名。仍检查原始文件存在。
+    const filesystemPath = importPath.replace(/\?raw$/, '');
+    const resolvedPath = filesystemPath.startsWith('@/')
+      ? path.resolve(SRC_DIR, filesystemPath.slice(2))
+      : path.resolve(path.dirname(file), filesystemPath);
     
     // 添加可能的扩展名
     const extensions = ['', '.ts', '.vue', '.js'];

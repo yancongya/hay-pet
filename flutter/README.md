@@ -1,4 +1,4 @@
-# Hay!Pet Flutter 客户端
+# HeyPet Flutter 客户端
 
 本目录包含 Flutter 应用、Drift 本地数据库、providers、repositories、页面、原生工程及 Flutter 测试。数据模式和同步契约以 [`../docs/flutter/DATA_CONTRACT.md`](../docs/flutter/DATA_CONTRACT.md) 为准，验收平台边界见 [`../docs/flutter/TESTING_PLATFORMS.md`](../docs/flutter/TESTING_PLATFORMS.md)。
 

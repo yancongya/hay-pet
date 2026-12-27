@@ -1,4 +1,4 @@
-# Hay!Pet 2.0 - Claude Code 指引
+# HeyPet 2.0 - Claude Code 指引
 
 当前规则入口：
 

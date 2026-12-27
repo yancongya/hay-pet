@@ -233,34 +233,39 @@ class _QuickCommands extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 58,
-      child: ListView.separated(
-        padding: const EdgeInsets.fromLTRB(
-          HayPetSpacing.lg,
-          HayPetSpacing.md,
-          HayPetSpacing.lg,
-          HayPetSpacing.sm,
-        ),
-        scrollDirection: Axis.horizontal,
-        itemCount: aiQuickCommands.length,
-        separatorBuilder: (_, __) => const SizedBox(width: HayPetSpacing.sm),
-        itemBuilder: (context, index) {
-          final command = aiQuickCommands[index];
-          return ActionChip(
-            avatar:
-                Icon(_commandIcon(command.iconName), size: HayPetIconSize.xs),
-            label: Text(command.label),
-            onPressed: enabled ? () => onTap(command) : null,
-            backgroundColor: HayPetSurface.card(context),
-            labelStyle: TextStyle(
-              color: HayPetText.primary(context),
-              fontWeight: FontWeight.w700,
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(
+        HayPetSpacing.lg,
+        HayPetSpacing.md,
+        HayPetSpacing.lg,
+        HayPetSpacing.sm,
+      ),
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (final command in aiQuickCommands) ...[
+            OutlinedButton.icon(
+              onPressed: enabled ? () => onTap(command) : null,
+              icon: Icon(
+                _commandIcon(command.iconName),
+                size: HayPetIconSize.xs,
+                color: enabled ? Theme.of(context).colorScheme.primary : null,
+              ),
+              label: Text(command.label),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                tapTargetSize: MaterialTapTargetSize.padded,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                backgroundColor: HayPetSurface.card(context),
+                foregroundColor: HayPetText.primary(context),
+                textStyle: const TextStyle(fontWeight: FontWeight.w700),
+                side: BorderSide(color: HayPetBorder.card(context)),
+                shape: const StadiumBorder(),
+              ),
             ),
-            side: BorderSide(color: HayPetBorder.card(context)),
-            shape: RoundedRectangleBorder(borderRadius: HayPetRadius.fullAll),
-          );
-        },
+            const SizedBox(width: HayPetSpacing.sm),
+          ],
+        ],
       ),
     );
   }
@@ -624,14 +629,17 @@ class _Composer extends StatelessWidget {
             ),
           ),
           const SizedBox(width: HayPetSpacing.sm),
-          FilledButton(
-            onPressed: sending ? null : onSend,
-            style: FilledButton.styleFrom(
-              shape: const CircleBorder(),
-              fixedSize: const Size(48, 48),
-              padding: EdgeInsets.zero,
+          Tooltip(
+            message: '发送消息',
+            child: FilledButton(
+              onPressed: sending ? null : onSend,
+              style: FilledButton.styleFrom(
+                shape: const CircleBorder(),
+                fixedSize: const Size(48, 48),
+                padding: EdgeInsets.zero,
+              ),
+              child: const Icon(Icons.arrow_upward),
             ),
-            child: const Icon(Icons.arrow_upward),
           ),
         ],
       ),

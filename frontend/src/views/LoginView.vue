@@ -104,7 +104,7 @@ async function handleSubmit() {
           <div class="badge-glow"></div>
           <PawPrint :size="34" :stroke-width="1.5" />
         </div>
-        <h1>Hay!Pet</h1>
+        <h1>HeyPet</h1>
         <p>{{ t('auth.subtitle') }}</p>
       </div>
 

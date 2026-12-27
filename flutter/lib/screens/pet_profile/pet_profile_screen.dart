@@ -12,7 +12,6 @@ import '../../providers/event_providers.dart';
 import '../../providers/pet_config_provider.dart';
 import '../../providers/pet_providers.dart';
 import '../../providers/settings_providers.dart';
-import '../../theme/theme.dart';
 import '../../theme/tokens.dart';
 import '../../utils/pet_utils.dart';
 import '../../utils/user_facing_error.dart';
@@ -49,7 +48,7 @@ class PetProfileScreen extends ConsumerWidget {
       body: ListView(
         key: ValueKey(activePet.id),
         padding: const EdgeInsets.fromLTRB(
-            HayPetSpacing.lg, HayPetSpacing.lg, HayPetSpacing.lg, 96),
+            HayPetSpacing.lg, HayPetSpacing.lg, HayPetSpacing.lg, 24),
         children: [
           _PetSwitcher(
             pets: state.pets,
@@ -101,7 +100,8 @@ class _PetSwitcher extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 48,
+      height:
+          (MediaQuery.textScalerOf(context).scale(14) + 34).clamp(48.0, 100.0),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: pets.length + 1,
@@ -163,45 +163,32 @@ class _ProfileHero extends StatelessWidget {
             children: [
               Positioned.fill(
                 child: coverUrl == null
-                    ? DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [
-                              Theme.of(context)
-                                  .colorScheme
-                                  .primary
-                                  .withValues(alpha: 0.28),
-                              HayPetSurface.elevated(context),
-                            ],
-                          ),
-                        ),
-                      )
+                    ? ColoredBox(color: HayPetSurface.card(context))
                     : MediaImage(
                         coverUrl,
                         fit: BoxFit.cover,
                         errorBuilder: (_, __, ___) => DecoratedBox(
                           decoration: BoxDecoration(
-                            color: HayPetSurface.elevated(context),
+                            color: Theme.of(context).colorScheme.inverseSurface,
                           ),
                         ),
                       ),
               ),
-              Positioned.fill(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.black.withValues(alpha: 0.10),
-                        Colors.black.withValues(alpha: 0.54),
-                      ],
+              if (coverUrl != null)
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.black.withValues(alpha: 0.10),
+                          Colors.black.withValues(alpha: 0.54),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
               Positioned(
                 top: HayPetSpacing.sm,
                 right: HayPetSpacing.sm,
@@ -228,7 +215,9 @@ class _ProfileHero extends StatelessWidget {
                           padding: const EdgeInsets.all(3),
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: Colors.white.withValues(alpha: 0.92),
+                            color: coverUrl != null
+                                ? Colors.white.withValues(alpha: 0.92)
+                                : HayPetSurface.cardSecondary(context),
                           ),
                           child: PetAvatar(pet: pet, size: 94),
                         ),
@@ -251,17 +240,21 @@ class _ProfileHero extends StatelessWidget {
                     Text(
                       pet.name,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: coverUrl != null
+                            ? Colors.white
+                            : HayPetText.primary(context),
                         fontSize: 22,
                         fontWeight: FontWeight.w800,
-                        shadows: [
-                          Shadow(
-                            color: Colors.black45,
-                            offset: Offset(0, 1),
-                            blurRadius: 8,
-                          ),
-                        ],
+                        shadows: coverUrl != null
+                            ? const [
+                                Shadow(
+                                  color: Colors.black45,
+                                  offset: Offset(0, 1),
+                                  blurRadius: 8,
+                                ),
+                              ]
+                            : null,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -272,16 +265,20 @@ class _ProfileHero extends StatelessWidget {
                       ),
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.86),
+                        color: coverUrl != null
+                            ? Colors.white.withValues(alpha: 0.86)
+                            : HayPetText.secondary(context),
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
-                        shadows: const [
-                          Shadow(
-                            color: Colors.black38,
-                            offset: Offset(0, 1),
-                            blurRadius: 6,
-                          ),
-                        ],
+                        shadows: coverUrl != null
+                            ? const [
+                                Shadow(
+                                  color: Colors.black38,
+                                  offset: Offset(0, 1),
+                                  blurRadius: 6,
+                                ),
+                              ]
+                            : null,
                       ),
                     ),
                   ],
@@ -742,14 +739,11 @@ class _MiniStat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       padding: const EdgeInsets.all(HayPetSpacing.md),
       decoration: BoxDecoration(
-        color:
-            isDark ? HayPetSurface.elevated(context) : const Color(0xFFFFFDF9),
-        borderRadius: BorderRadius.circular(HayPetRadius.md),
-        boxShadow: isDark ? null : HayPetShadows.card,
+        color: HayPetSurface.card(context),
+        borderRadius: HayPetRadius.xlAll,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -761,8 +755,6 @@ class _MiniStat extends StatelessWidget {
                   fontSize: 11, color: HayPetText.secondary(context))),
           const SizedBox(height: 2),
           Text(value,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: HayPetText.primary(context),
                 fontWeight: FontWeight.w700,
@@ -906,11 +898,17 @@ class _BasicInfoSectionState extends ConsumerState<_BasicInfoSection> {
     final l10n = AppLocalizations.of(context);
     final config = ref.watch(petConfigProvider).config;
     final breed = config.breedById(pet.species);
-    final typeOptions = config.enabledTypes.map((item) => item.id).toList();
-    final breedOptions =
-        config.breedsForType(pet.type).map((item) => item.id).toList();
-    final colorOptions =
-        config.colorsForBreed(breed).map((item) => item.id).toList();
+    List<String> withStoredValue(Iterable<String> values, String? stored) => [
+          ...values,
+          if (stored != null && stored.isNotEmpty && !values.contains(stored))
+            stored,
+        ];
+    final typeOptions =
+        withStoredValue(config.enabledTypes.map((item) => item.id), pet.type);
+    final breedOptions = withStoredValue(
+        config.breedsForType(pet.type).map((item) => item.id), pet.species);
+    final colorOptions = withStoredValue(
+        config.colorsForBreed(breed).map((item) => item.id), pet.color);
 
     final fields = [
       _FieldDef(
@@ -1070,20 +1068,12 @@ class _InlineEditRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (kind == _FieldKind.text || kind == _FieldKind.textarea)
-          TextField(
-            enabled: !busy,
-            controller:
-                TextEditingController(text: editValue?.toString() ?? ''),
+          _ProfileTextEditor(
+            key: ValueKey('profile-text-$fieldKey'),
+            value: editValue?.toString() ?? '',
+            busy: busy,
+            multiline: kind == _FieldKind.textarea,
             onChanged: onChanged,
-            maxLines: kind == _FieldKind.textarea ? 3 : 1,
-            autofocus: true,
-            decoration: InputDecoration(
-              isDense: true,
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-              border:
-                  OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-            ),
           )
         else if (kind == _FieldKind.dropdown && options != null)
           DropdownButton<String>(
@@ -1151,6 +1141,7 @@ class _InlineEditRow extends StatelessWidget {
         Row(
           children: [
             IconButton(
+              tooltip: '保存',
               onPressed: busy ? null : onSave,
               icon: const Icon(Icons.check, size: 18),
               style: IconButton.styleFrom(
@@ -1160,6 +1151,7 @@ class _InlineEditRow extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             IconButton(
+              tooltip: '取消',
               onPressed: busy ? null : onCancel,
               icon: const Icon(Icons.close, size: 18),
               visualDensity: VisualDensity.compact,
@@ -1169,6 +1161,60 @@ class _InlineEditRow extends StatelessWidget {
       ],
     );
   }
+}
+
+/// A persistent editor controller keeps selection/composition alive while the
+/// surrounding provider draft is updated on each keystroke.
+class _ProfileTextEditor extends StatefulWidget {
+  const _ProfileTextEditor({
+    super.key,
+    required this.value,
+    required this.busy,
+    required this.multiline,
+    required this.onChanged,
+  });
+  final String value;
+  final bool busy;
+  final bool multiline;
+  final ValueChanged<dynamic>? onChanged;
+
+  @override
+  State<_ProfileTextEditor> createState() => _ProfileTextEditorState();
+}
+
+class _ProfileTextEditorState extends State<_ProfileTextEditor> {
+  late final TextEditingController _controller =
+      TextEditingController(text: widget.value);
+
+  @override
+  void didUpdateWidget(covariant _ProfileTextEditor oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_controller.text != widget.value) {
+      _controller.value = TextEditingValue(
+        text: widget.value,
+        selection: TextSelection.collapsed(offset: widget.value.length),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => TextField(
+        enabled: !widget.busy,
+        controller: _controller,
+        onChanged: widget.onChanged,
+        maxLines: widget.multiline ? 3 : 1,
+        autofocus: true,
+        decoration: const InputDecoration(
+          isDense: true,
+          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        ),
+      );
 }
 
 // ============ Tags Section ============
@@ -1546,7 +1592,8 @@ class _EmptyPets extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.pets, size: 64, color: HayPetColors.primary),
+            Icon(Icons.pets,
+                size: 64, color: Theme.of(context).colorScheme.primary),
             const SizedBox(height: HayPetSpacing.md),
             Text(
               '还没有宠物档案',
@@ -1644,16 +1691,36 @@ class _PetFormSheetState extends ConsumerState<_PetFormSheet> {
   Widget build(BuildContext context) {
     final bottom = MediaQuery.of(context).viewInsets.bottom;
     final config = ref.watch(petConfigProvider).config;
-    final typeOptions = config.enabledTypes;
+    final typeOptions = [...config.enabledTypes];
     if (!typeOptions.any((item) => item.id == _type)) {
-      _type = typeOptions.firstOrNull?.id ?? 'parrot';
+      if (widget.pet != null && _type == widget.pet!.type) {
+        typeOptions.add(config.typeById(_type) ??
+            PetTypeConfig(id: _type, label: _type, enabled: false));
+      } else {
+        _type = typeOptions.firstOrNull?.id ?? 'parrot';
+      }
     }
-    final breedOptions = config.breedsForType(_type);
-    final selectedBreedId = _emptyToNull(_speciesController.text);
-    final selectedBreed = config.breedById(selectedBreedId);
-    final colorOptions = config.colorsForBreed(selectedBreed);
+    final breedOptions = [...config.breedsForType(_type)];
+    final storedBreedId = _emptyToNull(_speciesController.text);
+    final selectedBreed = config.breedById(storedBreedId);
+    final selectedBreedId = selectedBreed?.id ?? storedBreedId;
+    if (selectedBreedId != null &&
+        !breedOptions.any((item) => item.id == selectedBreedId)) {
+      breedOptions.add(selectedBreed ??
+          PetBreedConfig(
+              id: selectedBreedId,
+              type: _type,
+              label: storedBreedId!,
+              enabled: false));
+    }
+    final colorOptions = [...config.colorsForBreed(selectedBreed)];
     final avatarPresets = config.avatarPresets;
     final selectedColorId = _emptyToNull(_colorController.text);
+    if (selectedColorId != null &&
+        !colorOptions.any((item) => item.id == selectedColorId)) {
+      colorOptions.add(config.colorById(selectedColorId) ??
+          PetColorConfig(id: selectedColorId, label: selectedColorId));
+    }
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 16, 16, bottom + 16),
       child: SingleChildScrollView(

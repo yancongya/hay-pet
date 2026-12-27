@@ -32,7 +32,7 @@ function Initialize-PathEnvironment {
   }
 }
 
-Write-Host "Starting Hay!Pet..." -ForegroundColor Cyan
+Write-Host "Starting HeyPet..." -ForegroundColor Cyan
 Initialize-PathEnvironment
 
 Start-Process -FilePath "python" -ArgumentList "server.py" -WorkingDirectory $ServerDir -WindowStyle Minimized

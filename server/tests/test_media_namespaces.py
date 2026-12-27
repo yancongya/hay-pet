@@ -239,9 +239,34 @@ def test_namespace_shape_filename_and_owner_guards(media_api, template):
 @pytest.mark.parametrize("global_", [False, True])
 def test_unsafe_svg_avatar_is_not_rendered_or_signed(media_api, content, global_):
     api = media_api
-    path, _ = _avatar(api, global_=global_, suffix="svg", content=content)
+    root = Path(settings.DATA_DIR) / "uploads"
+    before = {file for file in root.rglob("*") if file.is_file()}
+    endpoint = "/api/v1/pet-config/avatars" if global_ else "/api/v1/pet-config/me/avatars"
+    rejected = api.client.post(endpoint, headers=api.headers, data={"name": "Unsafe"},
+                               files={"file": ("avatar.svg", content, "image/svg+xml")})
+    assert rejected.status_code == 400
+    assert {file for file in root.rglob("*") if file.is_file()} == before
+    # Older or externally corrupted files are still rejected at read/sign time.
+    path, _ = _avatar(api, global_=global_, suffix="svg")
+    (Path(settings.DATA_DIR) / path.lstrip("/")).write_bytes(content)
     assert api.client.get(path, headers=api.headers).status_code == 404
     assert api.client.post(ENDPOINT, headers=api.headers, json={"paths": [path]}).status_code == 404
+
+
+def test_avatar_raster_rejects_invalid_or_mismatched_bytes_before_write(media_api):
+    api = media_api
+    root = Path(settings.DATA_DIR) / "uploads"
+    before = {file for file in root.rglob("*") if file.is_file()}
+    for name, content, mime in [("fake.png", b"not an image", "image/png"),
+                                ("wrong.jpg", _png(), "image/jpeg")]:
+        response = api.client.post("/api/v1/pet-config/me/avatars", headers=api.headers,
+                                   data={"name": "Invalid"}, files={"file": (name, content, mime)})
+        assert response.status_code == 400
+        assert {file for file in root.rglob("*") if file.is_file()} == before
+    valid = api.client.post("/api/v1/pet-config/me/avatars", headers=api.headers,
+                            data={"name": "Valid generic MIME"},
+                            files={"file": ("avatar.png", _png(), "application/octet-stream")})
+    assert valid.status_code == 200
 
 
 def test_global_raster_requires_actual_image_and_validates_each_read(media_api):

@@ -42,8 +42,8 @@ export function themeSettings(page, { flutter = false, baseUrl } = {}) {
     if (selected.length !== 1) throw new Error(`Unknown Flutter theme selection: ${text}`);
     const mode = selected[0][0];
     if (target !== undefined) requireTheme(mode, target);
-    // Dismiss the modal through the keyboard, then use the actual back button.
-    await page.keyboard.press('Escape');
+    // Use the visible close control; Escape can leave a focused Web sheet open.
+    await page.getByRole('button', { name: '关闭个性化设置', exact: true }).click();
     await appearance.waitFor({ state: 'hidden' });
     await flutterButton(page, /^(返回|Back)$/).click();
     await page.getByRole('button', { name: /^(首页|Home)$/, exact: true }).last().waitFor({ state: 'visible' });
@@ -138,8 +138,8 @@ export function assertThemePixels(pixels, theme) {
 
 async function themeRenderRegion(page, flutter) {
   if (!flutter) return page.locator('.app-header').boundingBox();
-  const first = await page.getByRole('button', { name: /^(首页|Home)$/, exact: true }).last().boundingBox();
-  const last = await page.getByRole('button', { name: /^(相册|Photos)$/, exact: true }).last().boundingBox();
+  const first = await flutterButton(page, /^(首页|Home)$/).boundingBox();
+  const last = await flutterButton(page, /^(相册|Photos)$/).boundingBox();
   if (!first || !last) throw new Error('Flutter navigation chrome is not visible');
   return { x: first.x, y: Math.min(first.y, last.y),
     width: last.x + last.width - first.x,

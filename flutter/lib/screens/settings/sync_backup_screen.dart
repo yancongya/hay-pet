@@ -957,7 +957,7 @@ String _realtimeLabel(SyncBackupState sync) {
 
 String _backupUploadSubtitle(SyncBackupState sync) {
   if (sync.lastBackupAt == null) {
-    return '生成当前 Hay!Pet JSON/ZIP 快照并上传到远端';
+    return '生成当前 HeyPet JSON/ZIP 快照并上传到远端';
   }
   return '${_formatTime(sync.lastBackupAt)} · ${sync.lastBackupFileName ?? '备份文件'}';
 }

@@ -154,6 +154,7 @@ async function putToken(page, token) {
 }
 
 async function enableFlutterSemantics(page) {
+  await page.bringToFront();
   await page.waitForSelector('flt-semantics-placeholder, flt-semantics', {
     state: 'attached', timeout: 120000,
   });
@@ -161,6 +162,10 @@ async function enableFlutterSemantics(page) {
   if (await placeholder.count()) {
     await placeholder.focus();
     await page.keyboard.press('Enter');
+    if (!await page.locator('flt-semantics[role="button"]').count()
+        && await placeholder.count()) {
+      await placeholder.click({ force: true });
+    }
   }
   await page.locator('flt-semantics[role="button"]').first().waitFor({
     state: 'visible', timeout: 15000,
@@ -206,8 +211,11 @@ async function fillFlutterField(page, locator, value) {
 }
 
 async function assertFlutterLatestWeight(page, value) {
+  // The shared Miuix StatCard renders its label before the value.
+  // Keep the numeric value and unit on the exact weight action, not a broad page match.
+  const escaped = String(value).replace('.', '\\.');
   await page.locator('flt-semantics[role="button"]', {
-    hasText: new RegExp(`${String(value).replace('.', '\\.')}\\s*g\\s*最新体重`),
+    hasText: new RegExp('^最新体重\\s*' + escaped + '\\s*g(?:\\s|$)'),
   }).waitFor({ state: 'visible', timeout: 15000 });
 }
 
@@ -370,7 +378,16 @@ async function assertRecordForms(vueClient, flutterPage, token, pet, outputDir) 
   await flutterPage.getByLabel('视频', { exact: true }).click();
   const videoPreview = await assertFlutterVideoPlayback(flutterPage, outputDir, 'record-video');
   const recordVideoElement = await flutterPage.locator('video').last().elementHandle();
-  await flutterPage.getByRole('button', { name: '关闭预览', exact: true }).click();
+  const close = flutterPage.getByRole('button', { name: '关闭预览', exact: true });
+  await close.focus(); await flutterPage.keyboard.press('Enter');
+  await flutterPage.waitForTimeout(500);
+  if (await close.count()) {
+    const bounds=await close.boundingBox();
+    if (!bounds) throw new Error('Close control bounds missing');
+    await flutterPage.mouse.click(bounds.x+bounds.width/2,bounds.y+bounds.height/2);
+  }
+  await close.waitFor({state:'hidden'});
+  await flutterPage.screenshot({path:join(outputDir,'record-preview-closed.png')});
   await flutterPage.waitForFunction(video => !video.isConnected && video.paused, recordVideoElement);
   const flutterResponse = await waitForActionResponse(flutterPage, response =>
     response.request().method() === 'POST' && response.url().endsWith(`/pets/${pet.id}/weights`),
@@ -506,9 +523,15 @@ async function assertRecordForms(vueClient, flutterPage, token, pet, outputDir) 
   if (await flutterPage.getByRole('button', { name: '删除照片', exact: true }).count()) {
     throw new Error('Record attachment incorrectly exposes independent deletion');
   }
+  const favoriteControl = flutterPage.getByRole('button', { name: '收藏照片', exact: true });
+  const favoriteBounds = await favoriteControl.boundingBox();
+  if (!favoriteBounds) throw new Error('Album favorite control has no visible bounds');
+  // Click the real Flutter canvas target rather than dispatching a semantic
+  // proxy click; the response still must persist the exact canonical photo ID.
   const favorited = await waitForActionResponse(flutterPage, response =>
     response.request().method() === 'PUT' && response.url().endsWith(`/photos/${videoPhoto.id}`),
-  () => flutterPage.getByRole('button', { name: '收藏照片', exact: true }).click());
+  () => flutterPage.mouse.click(favoriteBounds.x + favoriteBounds.width / 2,
+    favoriteBounds.y + favoriteBounds.height / 2));
   if (!favorited.ok() || !(await favorited.json()).is_favorite) throw new Error('Flutter album favorite did not persist');
   await flutterPage.mouse.move(210, 100);
   await flutterPage.getByRole('button', { name: '取消收藏', exact: true }).waitFor();
@@ -711,19 +734,52 @@ async function assertFlutterVideoPlayback(page, outputDir, name) {
   if (!await video.evaluate(video => video.paused)) {
     throw new Error(`${name}: Flutter preview must open paused`);
   }
-  await page.getByRole('button', { name: '播放视频', exact: true }).click();
+  const play = page.getByRole('button', { name: '播放视频', exact: true });
+  await play.focus();
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(400);
+  if (await video.evaluate(video => video.paused)) {
+    const bounds = await play.boundingBox();
+    if (!bounds) throw new Error('play button bounds missing');
+    await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  }
   await page.mouse.move(200, 80);
   await page.waitForFunction(video => video.currentTime > 0.25 && !video.paused,
     await video.elementHandle());
-  await page.getByRole('button', { name: '暂停视频', exact: true }).click({ timeout: 4000 });
+  const pause = page.getByRole('button', { name: '暂停视频', exact: true });
+  await pause.focus(); await page.keyboard.press('Enter');
+  await page.waitForTimeout(300);
+  if (!await video.evaluate(video => video.paused)) {
+    const bounds = await pause.boundingBox();
+    if (!bounds) throw new Error('pause button bounds missing');
+    await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  }
   await page.waitForFunction(video => video.paused, await video.elementHandle());
   const slider = page.getByRole('slider');
   const bounds = await slider.boundingBox();
   if (!bounds) throw new Error(`${name}: missing seek control bounds`);
-  await page.mouse.click(bounds.x + bounds.width * 0.7, bounds.y + bounds.height / 2);
+  await slider.focus();
+  for (let i=0; i<12; i++) {
+    await page.keyboard.press('ArrowRight');
+    await page.waitForTimeout(160);
+    if (await video.evaluate(v => v.currentTime > v.duration * .5)) break;
+  }
+  if (!await video.evaluate(v => v.currentTime > v.duration * .5)) {
+    // Actual track screenshot at 428x882: visible bar spans x=24..404.
+    // Semantics range can bound only the thumb, not the entire visible track.
+    const viewport = page.viewportSize();
+    await page.mouse.click(viewport.width * .7, bounds.y + bounds.height / 2);
+  }
   await page.waitForFunction(video => video.currentTime > video.duration * 0.5,
     await video.elementHandle());
-  await page.getByRole('button', { name: '静音', exact: true }).click();
+  const mute = page.getByRole('button', { name: '静音', exact: true });
+  await mute.focus(); await page.keyboard.press('Enter');
+  await page.waitForTimeout(300);
+  if (!await video.evaluate(v => v.volume === 0 || v.muted)) {
+    const box = await mute.boundingBox();
+    if (!box) throw new Error('mute button bounds missing');
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  }
   await page.waitForFunction(video => video.volume === 0 || video.muted, await video.elementHandle());
   const evidence = await video.evaluate(video => ({
     width: video.videoWidth, height: video.videoHeight, duration: video.duration,

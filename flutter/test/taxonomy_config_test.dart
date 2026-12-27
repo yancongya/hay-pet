@@ -11,6 +11,31 @@ import 'package:haypet_mobile/utils/insights_metrics.dart';
 import 'package:haypet_mobile/utils/taxonomy_resolver.dart';
 
 void main() {
+  test('generated catalog preserves legacy names and complete color references',
+      () {
+    expect(defaultPetConfig.catalogRevision, 2);
+    expect(defaultPetConfig.types, hasLength(7));
+    expect(defaultPetConfig.breeds, hasLength(45));
+    expect(defaultPetConfig.colors, hasLength(33));
+    expect(defaultPetConfig.avatarPresets, hasLength(7));
+    expect(defaultPetConfig.ageStages, hasLength(4));
+    expect(defaultPetConfig.breedById('布偶猫')?.id, 'ragdoll');
+    expect(defaultPetConfig.breedById('ragdoll')?.adultWeightRange, isNull);
+    expect(defaultPetConfig.breedById('budgerigar')?.lifespanYears['min'], 5);
+    final colors = defaultPetConfig.colors.map((item) => item.id).toSet();
+    for (final breed in defaultPetConfig.breeds) {
+      expect(colors.containsAll(breed.colors), isTrue, reason: breed.id);
+    }
+    final roundTrip = PetConfig.fromJson({
+      ...defaultPetConfig.toJson(),
+      'account_override_version': 9,
+    });
+    expect(roundTrip.accountOverrideVersion, 9);
+    expect(roundTrip.toJson()['account_override_version'], 9);
+    expect(roundTrip.breedById('布偶猫')?.id, 'ragdoll');
+    expect(roundTrip.ageStages.last.maxMonths, isNull);
+  });
+
   test('default pet config includes record taxonomy groups', () {
     expect(defaultPetConfig.taxonomyItems('expense').map((item) => item.id),
         contains('food'));

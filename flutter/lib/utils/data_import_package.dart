@@ -72,7 +72,7 @@ DataImportPackage _parseJson({
 }) {
   final decoded = jsonDecode(text);
   if (decoded is! Map<String, dynamic>) {
-    throw const FormatException('不是有效的 Hay!Pet 导出对象');
+    throw const FormatException('不是有效的 HeyPet 导出对象');
   }
   return DataImportPackage(
     schema: decoded['schema']?.toString() ?? '未知 schema',

@@ -1,5 +1,6 @@
 import io
 import json
+import os
 import time
 import zipfile
 
@@ -60,12 +61,16 @@ def test_account_zip_round_trip_restores_multiple_pets_records_and_media(
         headers=source,
         json={"scope": "event", "name": "网课", "icon": "BookOpen", "color": "#22c55e"},
     )
-    client.post(
+    avatar_buffer = io.BytesIO()
+    Image.new("RGB", (8, 8), "blue").save(avatar_buffer, "PNG")
+    avatar_bytes = avatar_buffer.getvalue()
+    response = client.post(
         "/api/v1/pet-config/me/avatars",
         headers=source,
         data={"name": "账号头像"},
-        files={"file": ("account.png", b"account-avatar", "image/png")},
+        files={"file": ("account.png", avatar_bytes, "image/png")},
     )
+    assert response.status_code == 200
     upload = client.post(
         f"/api/v1/pets/{pets[0]['id']}/media/upload",
         headers=source,
@@ -113,10 +118,30 @@ def test_account_zip_round_trip_restores_multiple_pets_records_and_media(
     stats = client.get("/api/v1/storage/me", headers=target).json()
     assert stats["pet_count"] == 2
     assert stats["record_count"] == 3
-    assert stats["media_bytes"] == len(b"real-media-bytes") + len(b"account-avatar")
-    assert stats["media_file_count"] == 2
-    assert stats["unassigned_media_bytes"] == len(b"account-avatar")
-    assert sum(pet["media_bytes"] for pet in stats["pets"]) == len(b"real-media-bytes")
+    # The secure inventory intentionally fails closed without pinned directory
+    # descriptors (e.g. Windows). Keep strict accounting assertions on supported
+    # platforms and verify the restored bytes themselves on every platform.
+    secure_inventory = (os.open in os.supports_dir_fd
+                        and os.scandir in os.supports_fd
+                        and hasattr(os, "O_NOFOLLOW"))
+    if secure_inventory:
+        assert stats["media_bytes"] == len(b"real-media-bytes") + len(avatar_bytes)
+        assert stats["media_file_count"] == 2
+        assert stats["unassigned_media_bytes"] == len(avatar_bytes)
+        assert sum(pet["media_bytes"] for pet in stats["pets"]) == len(b"real-media-bytes")
+    else:
+        assert stats["measurement_complete"] is False
+        assert "secure_inventory_unsupported" in stats["warnings"]
+        assert stats["media_bytes"] == stats["media_file_count"] == 0
+    restored = client.get("/api/v1/data/export?format=zip", headers=target)
+    assert restored.status_code == 200
+    with zipfile.ZipFile(io.BytesIO(restored.content)) as archive:
+        restored_media = [archive.read(name) for name in archive.namelist()
+                          if name.startswith("media/")]
+        restored_avatars = [archive.read(name) for name in archive.namelist()
+                            if name.startswith("account-assets/")]
+    assert restored_media == [b"real-media-bytes"]
+    assert restored_avatars == [avatar_bytes]
     assert client.get("/api/v1/tags", headers=target).json()[0]["name"] == "网课"
     effective = client.get("/api/v1/pet-config/effective", headers=target).json()
     account_avatar = next(

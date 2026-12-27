@@ -1,6 +1,6 @@
 {
   "name": "haypet-mobile",
-  "description": "Hay!Pet 2.0 手机端适配规范:响应式布局、触摸交互、安全区域、性能优化。",
+  "description": "HeyPet 2.0 手机端适配规范:响应式布局、触摸交互、安全区域、性能优化。",
   "version": "1.0.0",
   "author": {
     "name": "haypet"

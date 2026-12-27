@@ -5,18 +5,22 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api/client.dart';
 import 'account_storage_scope.dart';
+import 'app_build_info.dart';
 
 class DeviceRegistrationService {
   DeviceRegistrationService({
     required this.scope,
     ApiClient? apiClient,
     this.isCurrentSession,
-  }) : _apiClient = apiClient ?? ApiClient();
+    Future<AppBuildInfo> Function()? loadBuildInfo,
+  })  : _apiClient = apiClient ?? ApiClient(),
+        _loadBuildInfo = loadBuildInfo ?? readCachedAppBuildInfo;
 
   static final _operations = <String, Future<void>>{};
 
   final AccountStorageScope scope;
   final ApiClient _apiClient;
+  final Future<AppBuildInfo> Function() _loadBuildInfo;
   final bool Function()? isCurrentSession;
 
   String get _deviceIdKey => scope.preferenceKey('device_id');
@@ -35,7 +39,7 @@ class DeviceRegistrationService {
   Future<String> _registerDevice() async {
     final response = await _post(
       '/devices',
-      body: _currentDevicePayload(),
+      body: await _currentDevicePayload(),
     );
     _checkAccount();
     if (response is! Map<String, dynamic>) {
@@ -84,8 +88,11 @@ class DeviceRegistrationService {
     _checkAccount();
     if (id == null || id.isEmpty) return false;
 
+    final version = (await _loadBuildInfo()).reportableVersion;
+    _checkAccount();
+    final metadata = version == null ? null : {'app_version': version};
     try {
-      await _post('/devices/$id/heartbeat');
+      await _post('/devices/$id/heartbeat', body: metadata);
       _checkAccount();
       return true;
     } on ApiException catch (error) {
@@ -101,7 +108,7 @@ class DeviceRegistrationService {
           return _registerDevice();
         });
         _checkAccount();
-        await _post('/devices/$registeredId/heartbeat');
+        await _post('/devices/$registeredId/heartbeat', body: metadata);
         _checkAccount();
         return true;
       }
@@ -158,12 +165,14 @@ class DeviceRegistrationService {
     }
   }
 
-  Map<String, dynamic> _currentDevicePayload() {
+  Future<Map<String, dynamic>> _currentDevicePayload() async {
+    final version = (await _loadBuildInfo()).reportableVersion;
+    _checkAccount();
     final platform = _platformName();
     return {
       'name': kIsWeb ? 'Flutter Web 预览' : 'Flutter ${_platformLabel()}',
       'platform': platform,
-      'app_version': 'flutter-preview',
+      if (version != null) 'app_version': version,
       'os_version': _platformLabel(),
       'device_model': kIsWeb ? 'Web preview' : 'Flutter runtime',
     };

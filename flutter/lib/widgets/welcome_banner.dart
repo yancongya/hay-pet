@@ -15,97 +15,63 @@ class WelcomeBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = Theme.of(context).colorScheme.primary;
+    final scheme = Theme.of(context).colorScheme;
     final hasCover = pet?.coverUrl != null && pet!.coverUrl!.isNotEmpty;
     final subtitle =
         pet != null ? '今天 ${pet!.name} 一切安好~' : '先添加一只宠物，开始记录它的成长故事';
 
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: double.infinity,
-        height: 128,
-        padding: const EdgeInsets.fromLTRB(
-            HayPetSpacing.xl, 28, HayPetSpacing.xl, 28),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(HayPetRadius.xl),
-          gradient: hasCover
-              ? null
-              : LinearGradient(
-                  colors: isDark
-                      ? [const Color(0xFF2A2520), const Color(0xFF1E1A16)]
-                      : [primary, Color.lerp(primary, Colors.orange, 0.3)!],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-        ),
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
         child: Stack(
           children: [
             if (hasCover)
               Positioned.fill(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(HayPetRadius.xl),
-                  child: MediaImage(
-                    pet!.coverUrl!,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                  ),
+                child: MediaImage(
+                  pet!.coverUrl!,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) =>
+                      const ColoredBox(color: Color(0xFF303034)),
                 ),
               ),
             if (hasCover)
               Positioned.fill(
-                child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(HayPetRadius.xl),
-                    gradient: LinearGradient(
-                      colors: [
-                        Colors.black.withValues(alpha: 0.6),
-                        Colors.black.withValues(alpha: 0.3),
-                      ],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                  ),
-                ),
+                child: ColoredBox(color: Colors.black.withValues(alpha: .58)),
               ),
-            Positioned.fill(
-              child: Padding(
-                padding: const EdgeInsets.all(4),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Text(
-                      '你好，铲屎官！',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 24,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    const SizedBox(height: HayPetSpacing.xs),
-                    Text(subtitle,
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.9),
-                          fontSize: 15,
-                          height: 1.2,
-                        )),
-                  ],
-                ),
-              ),
-            ),
             if (!hasCover)
               Positioned(
-                right: 20,
+                right: 18,
                 top: 0,
                 bottom: 0,
-                child: Icon(
-                  Icons.pets,
-                  size: 72,
-                  color: Colors.white.withValues(alpha: 0.15),
-                ),
+                child: Icon(Icons.pets,
+                    size: 76, color: scheme.primary.withValues(alpha: .08)),
               ),
+            Padding(
+              padding: const EdgeInsets.all(HayPetSpacing.xl),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('你好，铲屎官！',
+                      style: Theme.of(context)
+                          .textTheme
+                          .headlineSmall
+                          ?.copyWith(
+                            color: hasCover ? Colors.white : scheme.onSurface,
+                            fontWeight: FontWeight.w800,
+                          )),
+                  const SizedBox(height: HayPetSpacing.sm),
+                  Text(subtitle,
+                      style: TextStyle(
+                        color:
+                            hasCover ? Colors.white : scheme.onSurfaceVariant,
+                        fontSize: 15,
+                        height: 1.4,
+                      )),
+                ],
+              ),
+            ),
           ],
         ),
       ),

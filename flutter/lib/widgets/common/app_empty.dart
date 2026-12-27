@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../../theme/theme.dart';
 import '../../theme/tokens.dart';
 
 class AppEmpty extends StatelessWidget {
@@ -20,27 +19,28 @@ class AppEmpty extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(32),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 56, color: HayPetColors.textTertiary),
+            Icon(icon, size: 56, color: HayPetText.secondary(context)),
             const SizedBox(height: HayPetSpacing.md),
             Text(
               title,
-              style: const TextStyle(
+              textAlign: TextAlign.center,
+              style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
-                color: HayPetColors.textSecondary,
+                color: HayPetText.primary(context),
               ),
             ),
             if (description != null) ...[
               const SizedBox(height: HayPetSpacing.xs),
               Text(
                 description!,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
-                  color: HayPetColors.textTertiary,
+                  color: HayPetText.secondary(context),
                 ),
                 textAlign: TextAlign.center,
               ),

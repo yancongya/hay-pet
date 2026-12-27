@@ -1,12 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'l10n/app_localizations.dart';
 import 'providers/settings_providers.dart';
+import 'providers/pet_config_provider.dart';
 import 'providers/sync_backup_provider.dart';
 import 'theme/theme.dart';
 import 'screens/home/home_screen.dart';
 import 'services/app_lock_service.dart';
+import 'services/app_build_info.dart';
+import 'services/patch_update_service.dart';
+import 'services/full_release_service.dart';
+import 'widgets/common/patch_ready_notice.dart';
 
 class HayPetApp extends ConsumerWidget {
   const HayPetApp({super.key});
@@ -17,7 +24,7 @@ class HayPetApp extends ConsumerWidget {
     final settings = ref.watch(settingsProvider);
 
     return MaterialApp(
-      title: 'Hay!Pet',
+      title: 'HeyPet',
       debugShowCheckedModeBanner: false,
       theme: HayPetTheme.light,
       darkTheme: HayPetTheme.dark,
@@ -30,9 +37,54 @@ class HayPetApp extends ConsumerWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      home: const _AppLockGate(child: HomeScreen()),
+      home: const _PatchLifecycle(
+          child: _AppLockGate(child: PatchReadyNotice(child: HomeScreen()))),
     );
   }
+}
+
+class _PatchLifecycle extends ConsumerStatefulWidget {
+  const _PatchLifecycle({required this.child});
+  final Widget child;
+
+  @override
+  ConsumerState<_PatchLifecycle> createState() => _PatchLifecycleState();
+}
+
+class _PatchLifecycleState extends ConsumerState<_PatchLifecycle> {
+  late final AppLifecycleListener _listener;
+
+  @override
+  void initState() {
+    super.initState();
+    _listener = AppLifecycleListener(onResume: _check);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        // Warm version metadata without blocking realtime registration or launch.
+        unawaited(ref.read(appBuildInfoProvider.future));
+        _check();
+      }
+    });
+  }
+
+  void _check() {
+    if (mounted) {
+      unawaited(ref
+          .read(patchUpdateProvider.notifier)
+          .checkAndDownload(automatic: true));
+      unawaited(ref.read(fullReleaseProvider.notifier).check(automatic: true));
+      unawaited(ref.read(petConfigProvider.notifier).refreshIfStale());
+    }
+  }
+
+  @override
+  void dispose() {
+    _listener.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 class _AppLockGate extends StatefulWidget {
@@ -104,7 +156,7 @@ class _AppLockGateState extends State<_AppLockGate>
               children: [
                 const Icon(Icons.lock_outline, size: 56),
                 const SizedBox(height: 16),
-                Text('Hay!Pet 已锁定',
+                Text('HeyPet 已锁定',
                     style: Theme.of(context).textTheme.headlineSmall),
                 const SizedBox(height: 8),
                 const Text('使用生物识别或设备密码继续查看宠物数据'),

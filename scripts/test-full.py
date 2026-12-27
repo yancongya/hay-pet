@@ -1,4 +1,4 @@
-"""Hay!Pet 完整测试脚本"""
+"""HeyPet 完整测试脚本"""
 
 import subprocess
 import sys
@@ -325,7 +325,7 @@ def test_api():
 
 def main():
     print("=" * 50)
-    print("Hay!Pet Full Test Suite")
+    print("HeyPet Full Test Suite")
     print("=" * 50)
     print()
 

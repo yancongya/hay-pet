@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:haypet_mobile/api/client.dart';
+import 'package:haypet_mobile/models/ai_chat.dart';
 import 'package:haypet_mobile/models/event_record.dart';
 import 'package:haypet_mobile/models/expense_record.dart';
 import 'package:haypet_mobile/models/pet.dart';
@@ -24,6 +25,13 @@ import 'package:haypet_mobile/repositories/weight_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  test('chat message IDs are unique even when the clock has identical values',
+      () {
+    final tick = DateTime.utc(2026, 12, 27, 7, 33);
+    final ids = List.generate(100, (_) => aiChatMessageId(now: tick));
+    expect(ids.toSet(), hasLength(ids.length));
+  });
+
   setUp(() {
     SharedPreferences.setMockInitialValues({});
   });
@@ -58,6 +66,10 @@ void main() {
 
     final messages = container.read(aiChatProvider).messages;
     expect(messages, hasLength(3));
+    expect(messages.map((message) => message.id).toSet(), hasLength(3));
+    expect(messages[1].role, AIChatRole.user);
+    expect(messages[1].content, '帮我分析体重趋势');
+    expect(messages.last.role, AIChatRole.assistant);
     expect(messages.last.localFallback, isTrue);
     expect(messages.last.content, contains('小绿'));
     expect(messages.last.content, contains('43.0g'));

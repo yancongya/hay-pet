@@ -281,6 +281,10 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
   int _realtimeRevision = 0;
   int _autoSyncRevision = 0;
   int _pushRevision = 0;
+  Timer? _accountRecoveryTimer;
+  int _accountRecoveryAttempt = 0;
+  int _accountRecoveryRevision = 0;
+  bool _recoverPending = false;
   _SyncPullRun? _pull;
   late final SyncRealtimeService _realtimeService = SyncRealtimeService(
     apiBaseUrl: _apiBaseUrl,
@@ -309,8 +313,74 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
 
   @override
   void dispose() {
+    _resetAccountRecovery();
     super.dispose();
     _realtimeService.dispose();
+  }
+
+  void _resetAccountRecovery() {
+    _accountRecoveryTimer?.cancel();
+    _accountRecoveryTimer = null;
+    _accountRecoveryAttempt = 0;
+    _recoverPending = false;
+    ++_accountRecoveryRevision;
+  }
+
+  void _scheduleAccountRecovery(CloudAccountState account) {
+    if (!mounted || !state.autoSync || state.loading || !account.retryable) {
+      return;
+    }
+    final session = _ref.read(sessionProvider);
+    if (!session.isReal || session.loading) return;
+    _recoverPending = true;
+    if (_accountRecoveryTimer?.isActive ?? false) return;
+    final revision = _accountRecoveryRevision;
+    final delay =
+        _ref.read(syncAccountRecoveryDelayProvider)(_accountRecoveryAttempt++);
+    _accountRecoveryTimer = Timer(delay, () {
+      _accountRecoveryTimer = null;
+      if (!mounted ||
+          revision != _accountRecoveryRevision ||
+          !state.autoSync ||
+          !identical(_ref.read(sessionProvider), session)) {
+        return;
+      }
+      final current = _ref.read(cloudAccountProvider);
+      if (current.status == CloudAccountStatus.unavailable &&
+          current.retryable) {
+        unawaited(_ref.read(cloudAccountProvider.notifier).verify());
+      }
+    });
+  }
+
+  Future<void> _resumePendingAfterRecovery() async {
+    final session = _ref.read(sessionProvider);
+    final revision = _accountRecoveryRevision;
+    bool isCurrent() =>
+        mounted &&
+        revision == _accountRecoveryRevision &&
+        state.autoSync &&
+        identical(_ref.read(sessionProvider), session) &&
+        _ref.read(cloudAccountProvider).isConnected;
+    if (!isCurrent()) return;
+    // The existing push gate and durable outbox own all reconciliation. Never
+    // clear or recreate queued changes just because transport recovered.
+    try {
+      final pending = await _ref.read(syncChangeStoreProvider).countPending();
+      if (!isCurrent()) return;
+      var drained = pending == 0;
+      if (pending > 0 && !state.pushing) {
+        drained = await pushChanges(automatic: true);
+      }
+      if (isCurrent()) {
+        await configureRealtime();
+        // A verified account is not yet a recovered transport. Keep the
+        // backoff across failed pushes, advancing until reconciliation succeeds.
+        if (isCurrent() && drained) _accountRecoveryAttempt = 0;
+      }
+    } catch (error) {
+      if (isCurrent()) state = state.copyWith(error: _syncErrorMessage(error));
+    }
   }
 
   Future<void> load() async {
@@ -357,7 +427,15 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
       loading: false,
       error: queueError,
     );
-    if (state.autoSync) await configureRealtime();
+    if (state.autoSync) {
+      final account = _ref.read(cloudAccountProvider);
+      if (account.status == CloudAccountStatus.unavailable &&
+          account.retryable) {
+        _scheduleAccountRecovery(account);
+      } else {
+        await configureRealtime();
+      }
+    }
   }
 
   Future<void> setServiceMode(SyncServiceMode mode) async {
@@ -482,6 +560,8 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
     ++_autoSyncRevision;
     final revision = _autoSyncRevision;
     state = state.copyWith(autoSync: value, error: null);
+    if (!value) _resetAccountRecovery();
+    if (value) _scheduleAccountRecovery(_ref.read(cloudAccountProvider));
     if (!value && _pull?.automatic == true) {
       _pull = null;
       state = state.copyWith(syncing: false);
@@ -540,6 +620,7 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
   }
 
   void sessionChanged() {
+    _resetAccountRecovery();
     ++_realtimeRevision;
     ++_pushRevision;
     _pull = null;
@@ -558,13 +639,24 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
   void accountStatusChanged(CloudAccountState account) {
     if (!mounted) return;
     if (account.isConnected) {
-      if (state.autoSync &&
+      _accountRecoveryTimer?.cancel();
+      _accountRecoveryTimer = null;
+      if (_recoverPending && state.autoSync && !state.loading) {
+        _recoverPending = false;
+        unawaited(_resumePendingAfterRecovery());
+      } else if (state.autoSync &&
           !state.loading &&
           state.realtime.status == SyncRealtimeStatus.disconnected) {
         unawaited(configureRealtime());
       }
       return;
     }
+    if (account.status == CloudAccountStatus.checking) return;
+    if (account.status == CloudAccountStatus.unavailable && account.retryable) {
+      _scheduleAccountRecovery(account);
+      return;
+    }
+    _resetAccountRecovery();
     final statusCode = switch (account.status) {
       CloudAccountStatus.expired => 401,
       CloudAccountStatus.forbidden => 403,
@@ -972,8 +1064,8 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
 
   /// True means the request cycle completed, not that every row was uploaded.
   /// Callers must also inspect pending counts and per-item results.
-  Future<bool> pushChanges() async {
-    if (state.pushing) return false;
+  Future<bool> pushChanges({bool automatic = false}) async {
+    if (state.pushing || (automatic && !state.autoSync)) return false;
     final session = _ref.read(sessionProvider);
     final revision = ++_pushRevision;
     bool isCurrent() =>
@@ -1035,8 +1127,9 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
       return true;
     } catch (error) {
       if (!isCurrent()) return false;
-      if (error is ApiException &&
-          (error.statusCode == 401 || error.statusCode == 403)) {
+      if ((error is ApiException &&
+              (error.statusCode == 401 || error.statusCode == 403)) ||
+          (automatic && state.autoSync && isRetryableCloudFailure(error))) {
         _ref.read(cloudAccountProvider.notifier).reportFailure(error);
       }
       state = state.copyWith(pushing: false, error: _syncErrorMessage(error));
@@ -1162,6 +1255,13 @@ final syncBackupProvider =
     notifier.accountStatusChanged(next);
   });
   return notifier;
+});
+
+/// Retry timing is independent of UI and injectable for deterministic tests.
+final syncAccountRecoveryDelayProvider =
+    Provider<Duration Function(int)>((ref) {
+  return (attempt) =>
+      Duration(seconds: [2, 5, 10, 20, 30][attempt.clamp(0, 4)]);
 });
 
 final syncRealtimeChannelFactoryProvider =

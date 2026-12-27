@@ -9,7 +9,7 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
-  String get appTitle => 'Hay!Pet';
+  String get appTitle => 'HeyPet';
 
   @override
   String get tabHome => '首页';

@@ -17,11 +17,13 @@ enum CloudAccountStatus {
 }
 
 class CloudAccountState {
-  const CloudAccountState(this.status, {this.message, this.userId});
+  const CloudAccountState(this.status,
+      {this.message, this.userId, this.retryable = false});
 
   final CloudAccountStatus status;
   final String? message;
   final String? userId;
+  final bool retryable;
 
   bool get isConnected => status == CloudAccountStatus.connected;
 }
@@ -89,12 +91,22 @@ class CloudAccountNotifier extends StateNotifier<CloudAccountState> {
         ApiException(statusCode: 403) => CloudAccountStatus.forbidden,
         _ => CloudAccountStatus.unavailable,
       },
+      retryable: isRetryableCloudFailure(error),
       message: error is TimeoutException || error is http.ClientException
           ? '无法连接服务器，请检查网络后重试'
           : userFacingError(error, fallback: '账号验证失败，请稍后重试'),
     );
   }
 }
+
+/// Only transport failures and temporary server failures are retryable.
+/// Invalid identity/response and explicit permission failures require attention.
+bool isRetryableCloudFailure(Object error) =>
+    error is TimeoutException ||
+    error is http.ClientException ||
+    (error is ApiException &&
+        error.statusCode >= 500 &&
+        error.statusCode < 600);
 
 final cloudAccountProvider =
     StateNotifierProvider.autoDispose<CloudAccountNotifier, CloudAccountState>(

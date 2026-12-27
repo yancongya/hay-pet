@@ -42,6 +42,31 @@ void main() {
     expect(requests, ['/api/v1/auth/me', '/api/v1/pet-config/effective']);
   });
 
+  test('foreground refresh reads a newer server catalog without reinstall',
+      () async {
+    var version = 11;
+    var calls = 0;
+    final container = await _container((request) async {
+      if (request.url.path.endsWith('/auth/me')) {
+        return _json({'id': 'account-a'});
+      }
+      calls++;
+      return _config('a', version);
+    });
+    _expectOwner(await _settled(container), 'a', 11);
+    expect(calls, 1);
+    version = 12;
+    final notifier = container.read(petConfigProvider.notifier);
+    await notifier.refreshIfStale();
+    expect(calls, 1);
+    await notifier.refreshIfStale(
+        now: DateTime.now().add(const Duration(seconds: 31)));
+    _expectOwner(await _settled(container), 'a', 12);
+    expect(calls, 2);
+    await notifier.refreshIfStale();
+    expect(calls, 2);
+  });
+
   test('A-B-A clears immediately and reloads each authenticated account',
       () async {
     final seen = <String>[];

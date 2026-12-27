@@ -16,6 +16,11 @@ void main() {
     );
 
     expect(find.byKey(const ValueKey('auth-account')), findsOneWidget);
+    await tester.tap(find.byTooltip('显示密码'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('隐藏密码'), findsOneWidget);
+    await tester.tap(find.byTooltip('隐藏密码'));
+    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('auth-email')), findsNothing);
     expect(find.text('登录同一账号，在 Web 与 Flutter 间同步宠物数据'), findsOneWidget);
 

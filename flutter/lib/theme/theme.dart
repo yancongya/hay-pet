@@ -83,7 +83,10 @@ class HayPetTheme {
     inversePrimary: Color(0xFFD9772B),
   );
 
-  static ThemeData get light {
+  static ThemeData get light => _applyMiuix(_lightBase);
+  static ThemeData get dark => _applyMiuix(_darkBase);
+
+  static ThemeData get _lightBase {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
@@ -226,7 +229,7 @@ class HayPetTheme {
     );
   }
 
-  static ThemeData get dark {
+  static ThemeData get _darkBase {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
@@ -326,4 +329,146 @@ class HayPetTheme {
       ),
     );
   }
+}
+
+/// Shared design system approved in M1; preserve existing semantic colors.
+ThemeData _applyMiuix(ThemeData base) {
+  final brightness = base.brightness;
+  final dark = brightness == Brightness.dark;
+  final background = dark ? const Color(0xFF151517) : const Color(0xFFF2F3F5);
+  final surface = dark ? const Color(0xFF232326) : Colors.white;
+  final layer = dark ? const Color(0xFF303034) : const Color(0xFFF4F5F7);
+  final text = dark ? const Color(0xFFF2F2F3) : const Color(0xFF202124);
+  final muted = dark ? const Color(0xFFBBBBC2) : const Color(0xFF5E6067);
+  final outline = dark ? const Color(0xFF48484E) : const Color(0xFFD8D9DE);
+  final scheme = base.colorScheme.copyWith(
+    surface: surface,
+    surfaceContainer: surface,
+    surfaceContainerHigh: layer,
+    surfaceContainerHighest: layer,
+    onSurface: text,
+    onSurfaceVariant: muted,
+    outline: outline,
+    outlineVariant: outline,
+    onPrimary: const Color(0xFF261507),
+    secondaryContainer: layer,
+    onSecondaryContainer: text,
+  );
+  // ContinuousRectangleBorder is a native Flutter shape; not a port of
+  // Miuix's shader or Kotlin geometry. Keep a simple solid surface.
+  const cardShape = ContinuousRectangleBorder(
+    borderRadius: BorderRadius.all(Radius.circular(32)),
+  );
+  final controlShape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(16),
+  );
+  return base.copyWith(
+    colorScheme: scheme,
+    scaffoldBackgroundColor: background,
+    canvasColor: background,
+    appBarTheme: AppBarTheme(
+      backgroundColor: background,
+      foregroundColor: text,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+    ),
+    cardTheme: CardThemeData(
+      color: surface,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      shape: cardShape,
+    ),
+    dividerTheme: DividerThemeData(
+      color: outline.withValues(alpha: .6),
+      thickness: 1,
+      space: 1,
+    ),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.disabled)) return null;
+        if (states.contains(WidgetState.selected)) {
+          return dark ? scheme.onPrimary : Colors.white;
+        }
+        return scheme.onSurfaceVariant;
+      }),
+      trackColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.disabled)) return null;
+        return states.contains(WidgetState.selected)
+            ? (dark ? scheme.primary : const Color(0xFFB45416))
+            : layer;
+      }),
+    ),
+    chipTheme: base.chipTheme.copyWith(
+      backgroundColor: surface,
+      selectedColor: scheme.primaryContainer,
+      side: BorderSide(color: outline),
+      labelStyle: TextStyle(color: text, fontWeight: FontWeight.w600),
+      secondaryLabelStyle: TextStyle(
+          color: scheme.onPrimaryContainer, fontWeight: FontWeight.w700),
+      deleteIconColor: muted,
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: scheme.primary,
+        foregroundColor: scheme.onPrimary,
+        minimumSize: const Size(48, 48),
+        shape: controlShape,
+      ),
+    ),
+    // Let Material resolve colors for regular and tonal variants separately.
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(48, 48),
+        shape: controlShape,
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: scheme.onSurface,
+        side: BorderSide(color: outline),
+        minimumSize: const Size(48, 48),
+        shape: controlShape,
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: scheme.onSurface,
+        minimumSize: const Size(48, 48),
+        shape: controlShape,
+      ),
+    ),
+    iconButtonTheme: IconButtonThemeData(
+      style: IconButton.styleFrom(
+        minimumSize: const Size(48, 48),
+      ),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: layer,
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: outline),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: scheme.primary, width: 2),
+      ),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: surface,
+      surfaceTintColor: Colors.transparent,
+      shape: cardShape,
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: surface,
+      modalBackgroundColor: surface,
+      surfaceTintColor: Colors.transparent,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+    ),
+  );
 }

@@ -19,7 +19,6 @@ class SettingsSubpageScaffold extends StatelessWidget {
     return Scaffold(
       backgroundColor: HayPetSurface.scaffold(context),
       body: SafeArea(
-        bottom: false,
         child: Column(
           children: [
             Container(
@@ -66,9 +65,14 @@ class SettingsSubpageScaffold extends StatelessWidget {
               ),
             ),
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 110),
-                children: children,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 720),
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                    children: children,
+                  ),
+                ),
               ),
             ),
           ],
@@ -85,12 +89,7 @@ class SettingsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: HayPetSurface.card(context),
-        borderRadius: HayPetRadius.lgAll,
-        border: Border.all(color: HayPetBorder.card(context)),
-      ),
+    return Card(
       clipBehavior: Clip.antiAlias,
       child: Column(children: children),
     );
@@ -138,8 +137,11 @@ class SettingsInfoTile extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
           child: Row(
             children: [
-              TileIcon(icon: icon),
-              const SizedBox(width: 12),
+              if (MediaQuery.sizeOf(context).width >= 380 ||
+                  MediaQuery.textScalerOf(context).scale(14) < 21) ...[
+                TileIcon(icon: icon),
+                const SizedBox(width: 12),
+              ],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -151,8 +153,6 @@ class SettingsInfoTile extends StatelessWidget {
                     const SizedBox(height: 3),
                     Text(
                       subtitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: HayPetText.secondary(context),
                         fontSize: 12,
@@ -181,10 +181,11 @@ class TileIcon extends StatelessWidget {
       width: 34,
       height: 34,
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.primaryContainer,
+        color: Theme.of(context).colorScheme.surfaceContainerHigh,
         shape: BoxShape.circle,
       ),
-      child: Icon(icon, size: 18, color: Theme.of(context).colorScheme.primary),
+      child: Icon(icon,
+          size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
     );
   }
 }

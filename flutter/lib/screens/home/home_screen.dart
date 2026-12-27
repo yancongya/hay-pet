@@ -328,7 +328,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     return Scaffold(
       backgroundColor: HayPetSurface.scaffold(context),
-      extendBody: true,
       body: SafeArea(
         top: false,
         bottom: false,

@@ -1,4 +1,4 @@
-# Hay!Pet 2.0 Dockerfile
+# HeyPet 2.0 Dockerfile
 # Multi-stage build: Vue/Vite assets plus the FastAPI runtime.
 
 # ===== Stage 1: 前端构建 =====

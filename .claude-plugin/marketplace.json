@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
   "name": "haypet",
-  "description": "Hay!Pet pet management skill set — FastAPI + Vue 3 + Flutter fullstack development",
+  "description": "HeyPet pet management skill set — FastAPI + Vue 3 + Flutter fullstack development",
   "owner": {
     "name": "haypet",
     "url": "https://github.com/haypet"
@@ -10,8 +10,8 @@
     {
       "name": "haypet-dev",
       "source": "./skills/haypet-dev",
-      "displayName": "Hay!Pet Development",
-      "description": "Hay!Pet 2.0 fullstack dev rules: FastAPI + Vue 3 + Ant Design Vue + SQLite, aligned with BeeCount-Cloud.",
+      "displayName": "HeyPet Development",
+      "description": "HeyPet 2.0 fullstack dev rules: FastAPI + Vue 3 + Ant Design Vue + SQLite, aligned with BeeCount-Cloud.",
       "version": "1.0.0",
       "author": { "name": "haypet" },
       "keywords": ["fastapi", "vue3", "ant-design", "sqlite", "pet-management", "fullstack"],
@@ -20,8 +20,8 @@
     {
       "name": "haypet-mobile",
       "source": "./skills/haypet-mobile",
-      "displayName": "Hay!Pet Mobile Adaptation",
-      "description": "Hay!Pet 2.0 mobile CSS adaptation: responsive layout, touch interaction, safe areas, performance.",
+      "displayName": "HeyPet Mobile Adaptation",
+      "description": "HeyPet 2.0 mobile CSS adaptation: responsive layout, touch interaction, safe areas, performance.",
       "version": "1.0.0",
       "author": { "name": "haypet" },
       "keywords": ["mobile", "responsive", "touch", "vue3", "ant-design"],
@@ -30,8 +30,8 @@
     {
       "name": "haypet-flutter",
       "source": "./skills/haypet-flutter",
-      "displayName": "Hay!Pet Flutter Mobile",
-      "description": "Hay!Pet Flutter native mobile app dev rules: Riverpod + Drift + fl_chart, aligned with BeeCount Flutter.",
+      "displayName": "HeyPet Flutter Mobile",
+      "description": "HeyPet Flutter native mobile app dev rules: Riverpod + Drift + fl_chart, aligned with BeeCount Flutter.",
       "version": "1.0.0",
       "author": { "name": "haypet" },
       "keywords": ["flutter", "dart", "riverpod", "drift", "mobile", "beecount"],
@@ -40,8 +40,8 @@
     {
       "name": "haypet-design",
       "source": "./skills/haypet-design",
-      "displayName": "Hay!Pet Design System",
-      "description": "Hay!Pet 2.0 design system: sketch-style, animation tokens, dark mode, component templates.",
+      "displayName": "HeyPet Design System",
+      "description": "HeyPet 2.0 design system: sketch-style, animation tokens, dark mode, component templates.",
       "version": "1.0.0",
       "author": { "name": "haypet" },
       "keywords": ["design-system", "sketch-ui", "dark-mode", "animation", "css-tokens"],
@@ -50,8 +50,8 @@
     {
       "name": "haypet-check",
       "source": "./skills/haypet-check",
-      "displayName": "Hay!Pet Automated Check",
-      "description": "Hay!Pet 2.0 automated checks: typecheck, import validation, API testing, MCP SSE testing.",
+      "displayName": "HeyPet Automated Check",
+      "description": "HeyPet 2.0 automated checks: typecheck, import validation, API testing, MCP SSE testing.",
       "version": "1.0.0",
       "author": { "name": "haypet" },
       "keywords": ["testing", "typecheck", "api-test", "ci", "quality"],

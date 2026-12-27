@@ -79,3 +79,18 @@ flutter/.dart_tool/
 flutter/.flutter-plugins-dependencies
 flutter/build/
 flutter/flutter-run*.log
+
+# Android distribution signing (never commit private keys or encrypted passwords)
+**/*.jks
+**/*.keystore
+**/*.p12
+**/*.pfx
+**/*.dpapi
+key.properties
+
+# Local-only design references and unused demo media (not publicly distributed)
+/reference/ui-design/
+/reference/1.0_view/
+/frontend/public/defaults/videos/
+**/supabase/.temp/
+/.playwright-cli/

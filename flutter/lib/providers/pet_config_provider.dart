@@ -66,6 +66,7 @@ class PetConfigNotifier extends StateNotifier<PetConfigState> {
   final CloudAccountState _account;
   int _request = 0;
   Future<void>? _pending;
+  DateTime? _lastAttemptAt;
 
   bool _isCurrent(int request) =>
       mounted &&
@@ -86,6 +87,24 @@ class PetConfigNotifier extends StateNotifier<PetConfigState> {
     }
   }
 
+  /// Background refresh on foreground transition, without a polling timer.
+  /// Manual refresh still uses load(forceRefresh: true).
+  Future<void> refreshIfStale({DateTime? now}) async {
+    if (!mounted ||
+        !_session.isReal ||
+        !_account.isConnected ||
+        _pending != null) {
+      return;
+    }
+    final observed = now ?? DateTime.now();
+    final previous = _lastAttemptAt;
+    if (previous != null &&
+        observed.difference(previous) < const Duration(seconds: 30)) {
+      return;
+    }
+    await load(forceRefresh: true);
+  }
+
   Future<void> _load(int request, {required bool forceRefresh}) async {
     if (!_isCurrent(request)) return;
     if (_session.loading || _account.status == CloudAccountStatus.checking) {
@@ -99,6 +118,7 @@ class PetConfigNotifier extends StateNotifier<PetConfigState> {
       );
       return;
     }
+    _lastAttemptAt = DateTime.now();
     state = state.copyWith(loading: true);
     try {
       final result =

@@ -1,4 +1,4 @@
-# Hay!Pet 设计规则入口
+# HeyPet 设计规则入口
 
 本文件只做路由，不维护第二套样式政策。开发和验收规则以
 `AGENTS.md`、`docs/development-standards.md` 为准；规范优先级见

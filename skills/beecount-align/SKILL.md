@@ -1,19 +1,19 @@
 ---
 name: beecount-align
-description: Hay!Pet 的 BeeCount 只读参考检索。用于明确要求 BeeCount 对齐、功能契约已指定参考，或需要比较同步、移动端层级、分类交互和测试模式的任务；不要求无关业务复制 BeeCount 路由或模型。
+description: HeyPet 的 BeeCount 只读参考检索。用于明确要求 BeeCount 对齐、功能契约已指定参考，或需要比较同步、移动端层级、分类交互和测试模式的任务；不要求无关业务复制 BeeCount 路由或模型。
 ---
 
 # BeeCount 参考与对齐
 
 ## 适用边界
 
-以 `docs/development-standards.md` 和 Hay!Pet 功能契约为准。
-BeeCount 提供结构、交互和工程纪律参考，不是 Hay!Pet 的业务或 API 真相源。
+以 `docs/development-standards.md` 和 HeyPet 功能契约为准。
+BeeCount 提供结构、交互和工程纪律参考，不是 HeyPet 的业务或 API 真相源。
 
 - 用户或功能契约明确要求对齐时，先阅读对应参考实现，保留已约定的页面层级、交互顺序和信息密度。
 - 无对应业务时，说明不适用；不要为无关功能强制搜索或复制 BeeCount。
 - `reference/` 只读，不修改参考项目，也不从参考路径导入运行时代码。
-- 不为追求一致而改名 Hay!Pet 的路由、字段、模型、认证或 MCP 工具；契约变更必须由本项目需求和兼容性决定。
+- 不为追求一致而改名 HeyPet 的路由、字段、模型、认证或 MCP 工具；契约变更必须由本项目需求和兼容性决定。
 - 参考目录未就绪时报告缺口，不自动拉取、更新或修改子模块。
 
 ## 按需定位
@@ -22,12 +22,12 @@ BeeCount 提供结构、交互和工程纪律参考，不是 Hay!Pet 的业务�
 | --- | --- | --- |
 | 后端与同步 | `reference/BeeCount-Cloud/src/routers/`、`reference/BeeCount-Cloud/src/services/`、`reference/BeeCount-Cloud/src/models.py` | 事务、错误处理、同步协议与权限边界，不复制账本业务模型 |
 | 认证与 MCP | `reference/BeeCount-Cloud/src/security.py`、`reference/BeeCount-Cloud/src/mcp/` | JWT/PAT 校验、工具授权和调用组织，不强制相同命名 |
-| Web 交互 | `reference/BeeCount-Cloud/frontend/` | 对应组件的行为和状态，不替代 Hay!Pet 设计 Token |
+| Web 交互 | `reference/BeeCount-Cloud/frontend/` | 对应组件的行为和状态，不替代 HeyPet 设计 Token |
 | Flutter 页面 | `docs/flutter/COMPONENT_MAP.md` 及对应功能契约中的 BeeCount 路径 | 已约定的移动端层级、筛选、预览和导航行为 |
-| 测试 | `reference/BeeCount-Cloud/tests/` | fixtures、隔离、幂等及错误场景，按 Hay!Pet 契约断言 |
+| 测试 | `reference/BeeCount-Cloud/tests/` | fixtures、隔离、幂等及错误场景，按 HeyPet 契约断言 |
 | 发版与更新 | 两个参考项目的 `.github/workflows/release.yml`、`reference/BeeCount/lib/services/update/` | 区分完整安装包、Web/API 发布与代码补丁；实施边界见 `docs/deployment.md` |
 
-从 Hay!Pet 仓库根目录检索，例如：
+从 HeyPet 仓库根目录检索，例如：
 
 ```bash
 rg -n -g '*.py' 'cursor|sync_id|idempot' reference/BeeCount-Cloud/src reference/BeeCount-Cloud/tests
@@ -37,9 +37,9 @@ rg -n -g '*.dart' 'TransactionList|CalendarPage|AnalyticsPage' reference/BeeCoun
 
 ## 工作流程
 
-1. 先确认 Hay!Pet 当前入口、数据契约和需保留的行为。
+1. 先确认 HeyPet 当前入口、数据契约和需保留的行为。
 2. 只阅读与本次任务有关的 BeeCount 文件，记录路径、可借鉴点和不适用部分。
-3. 在 Hay!Pet 自有模块内适配，复用现有 API、权限、状态管理和组件。
+3. 在 HeyPet 自有模块内适配，复用现有 API、权限、状态管理和组件。
 4. 按本项目契约验证，而不是以路由、字段或截图与 BeeCount 相同作为通过标准。
 
 发版参考需记录本地参考 commit，不把旧快照称为上游最新；不复制备用签名、
@@ -52,7 +52,7 @@ unsigned 正式包或放宽锁文件安装的回退。部署沿用项目与全�
 
 ## Flutter / MD3 对齐
 
-Flutter/MD3 是实现方式；已确认的 BeeCount 页面层级由对应 Hay!Pet 契约维护：
+Flutter/MD3 是实现方式；已确认的 BeeCount 页面层级由对应 HeyPet 契约维护：
 
 - `docs/flutter/features/record-entry.md`：记录输入、连续明细、周期跳转和日历行为。
 - `docs/flutter/features/insights.md`：紧凑控制区、摘要、主趋势和排名层级。

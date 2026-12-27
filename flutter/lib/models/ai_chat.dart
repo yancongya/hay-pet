@@ -97,6 +97,10 @@ class AIQuickCommand {
   final String iconName;
 }
 
-String aiChatMessageId() => _messageId();
+String aiChatMessageId({DateTime? now}) => _messageId(now: now);
 
-String _messageId() => 'chat-${DateTime.now().microsecondsSinceEpoch}';
+// Browser clocks can return the same timestamp for consecutive messages.
+int _nextMessageId = 0;
+
+String _messageId({DateTime? now}) =>
+    'chat-${(now ?? DateTime.now()).microsecondsSinceEpoch}-${_nextMessageId++}';

@@ -92,6 +92,6 @@ class AppLockService {
     return elapsed.inSeconds >= await timeoutSeconds();
   }
 
-  Future<bool> authenticate({String reason = '验证身份以解锁 Hay!Pet'}) =>
+  Future<bool> authenticate({String reason = '验证身份以解锁 HeyPet'}) =>
       _biometricGateway.authenticate(reason);
 }

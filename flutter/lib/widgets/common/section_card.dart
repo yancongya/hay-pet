@@ -15,16 +15,9 @@ class SectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return Container(
+    return Card(
       margin: margin ?? const EdgeInsets.only(bottom: HayPetSpacing.md),
-      decoration: BoxDecoration(
-        color: HayPetSurface.card(context),
-        borderRadius: BorderRadius.circular(HayPetRadius.md),
-        border: Border.all(color: HayPetBorder.card(context)),
-        boxShadow: isDark ? null : HayPetShadows.card,
-      ),
+      clipBehavior: Clip.antiAlias,
       child: Padding(
         padding: padding ?? HayPetSpacing.cardPadding,
         child: child,

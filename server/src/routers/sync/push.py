@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 from pydantic import BaseModel, ValidationError
-from src.database import get_db
+from src.database import get_db, reserve_sqlite_writer
 from src.utils.auth import get_current_user
 from src.utils.time import utc_now
 from src.models.sync import SyncChange, SyncCursor
@@ -64,10 +64,7 @@ def _push_transaction(db: Session = Depends(get_db)):
     # Reserve SQLite's writer before auth/receipt/LWW reads, also for mixed
     # batches. A deferred BEGIN at the first savepoint is too late to serialize
     # read-then-write decisions and max(change_id) allocation across connections.
-    connection = db.connection()
-    if (connection.dialect.name == "sqlite"
-            and not connection.connection.driver_connection.in_transaction):
-        connection.exec_driver_sql("BEGIN IMMEDIATE")
+    reserve_sqlite_writer(db)
     try:
         yield db
     except Exception:

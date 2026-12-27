@@ -11,6 +11,7 @@ import '../utils/weight_units.dart';
 import 'auth/demo_mode_button.dart';
 import 'auth/account_auth_button.dart';
 import 'common/app_empty.dart';
+import 'common/preference_group.dart';
 import 'profile_card.dart';
 import 'record/pending_tasks_card.dart';
 import 'record_tile.dart';
@@ -82,60 +83,66 @@ class DashboardPage extends ConsumerWidget {
             const SizedBox(height: HayPetSpacing.lg),
             LayoutBuilder(
               builder: (context, constraints) {
-                final columns = constraints.maxWidth >= 900 ? 4 : 2;
-                return GridView.count(
-                  crossAxisCount: columns,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: HayPetSpacing.sm,
-                  crossAxisSpacing: HayPetSpacing.sm,
-                  childAspectRatio: columns == 4 ? 1.18 : 1.42,
+                final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+                final columns = constraints.maxWidth >= 900
+                    ? 4
+                    : (constraints.maxWidth < 360 && scale > 1.3 ? 1 : 2);
+                final cardWidth =
+                    (constraints.maxWidth - (columns - 1) * HayPetSpacing.sm) /
+                        columns;
+                final cards = <Widget>[
+                  StatCard(
+                    label: '最新体重',
+                    value: latest == null
+                        ? '--'
+                        : formatWeight(latest, weightState.unit),
+                    icon: Icons.monitor_weight_outlined,
+                    color: const Color(0xFF21A67A),
+                    change: weightRecords.length >= 2
+                        ? '${change >= 0 ? '+' : ''}${formatWeight(change.abs(), weightState.unit)}'
+                        : null,
+                    changeUp: change >= 0,
+                    onTap: onViewDetails,
+                  ),
+                  StatCard(
+                    label: '事件记录',
+                    value:
+                        '${eventState.records.where((r) => !r.isCheckinTask).length}',
+                    icon: Icons.list_alt_outlined,
+                    color: const Color(0xFF3874D8),
+                    change: '本月',
+                    changeUp: true,
+                    onTap: onViewDetails,
+                  ),
+                  StatCard(
+                    label: '花费总计',
+                    value: expenseState.records.isEmpty
+                        ? '--'
+                        : '¥${expenseState.totalAmount.toStringAsFixed(0)}',
+                    icon: Icons.payments_outlined,
+                    color: const Color(0xFF8B5CF6),
+                    change: expenseState.records.isEmpty ? null : '本月',
+                    changeUp: true,
+                    onTap: onViewDetails,
+                  ),
+                  StatCard(
+                    label: '本月打卡',
+                    value: '$completedThisMonth',
+                    icon: Icons.check_circle_outline,
+                    color: const Color(0xFFF28D34),
+                    change: pendingTasks.isEmpty
+                        ? '暂无待办'
+                        : '${pendingTasks.length} 个待办',
+                    changeUp: false,
+                    onTap: onViewDetails,
+                  ),
+                ];
+                return Wrap(
+                  spacing: HayPetSpacing.sm,
+                  runSpacing: HayPetSpacing.sm,
                   children: [
-                    StatCard(
-                      label: '最新体重',
-                      value: latest == null
-                          ? '--'
-                          : formatWeight(latest, weightState.unit),
-                      icon: Icons.monitor_weight_outlined,
-                      color: const Color(0xFF21A67A),
-                      change: weightRecords.length >= 2
-                          ? '${change >= 0 ? '+' : ''}${formatWeight(change.abs(), weightState.unit)}'
-                          : null,
-                      changeUp: change >= 0,
-                      onTap: onViewDetails,
-                    ),
-                    StatCard(
-                      label: '事件记录',
-                      value:
-                          '${eventState.records.where((r) => !r.isCheckinTask).length}',
-                      icon: Icons.list_alt_outlined,
-                      color: const Color(0xFF3874D8),
-                      change: '本月',
-                      changeUp: true,
-                      onTap: onViewDetails,
-                    ),
-                    StatCard(
-                      label: '花费总计',
-                      value: expenseState.records.isEmpty
-                          ? '--'
-                          : '¥${expenseState.totalAmount.toStringAsFixed(0)}',
-                      icon: Icons.payments_outlined,
-                      color: const Color(0xFF8B5CF6),
-                      change: expenseState.records.isEmpty ? null : '本月',
-                      changeUp: true,
-                      onTap: onViewDetails,
-                    ),
-                    StatCard(
-                      label: '本月打卡',
-                      value: '$completedThisMonth',
-                      icon: Icons.check_circle_outline,
-                      color: const Color(0xFFF28D34),
-                      change: pendingTasks.isEmpty
-                          ? '暂无待办'
-                          : '${pendingTasks.length} 个待办',
-                      changeUp: false,
-                      onTap: onViewDetails,
-                    ),
+                    for (final card in cards)
+                      SizedBox(width: cardWidth, child: card)
                   ],
                 );
               },
@@ -169,11 +176,18 @@ class DashboardPage extends ConsumerWidget {
                 title: '还没有记录，点击底部中间按钮开始添加。',
               )
             else
-              for (final item in recentItems.take(5))
-                Padding(
-                  padding: const EdgeInsets.only(bottom: HayPetSpacing.sm),
-                  child: RecordTile(
-                    title: item.type == 'weight' ? item.trailing : item.title,
+              HayPetPreferenceGroup(children: [
+                for (final item in recentItems.take(5))
+                  RecordTile(
+                    title: switch (item.type) {
+                      'weight' => [
+                          item.trailing,
+                          if (item.trailingSuffix?.isNotEmpty == true)
+                            item.trailingSuffix!
+                        ].join(' '),
+                      'expense' => item.trailing,
+                      _ => item.title,
+                    },
                     subtitle: item.type == 'weight'
                         ? item.subtitle
                         : item.type == 'expense'
@@ -183,7 +197,7 @@ class DashboardPage extends ConsumerWidget {
                     iconColor: item.iconColor,
                     onTap: onViewDetails,
                   ),
-                ),
+              ]),
           ];
 
     return ListView(

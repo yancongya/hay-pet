@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from datetime import datetime
 from typing import Optional, List
 
@@ -9,6 +9,11 @@ class DeviceCreate(BaseModel):
     app_version: Optional[str] = None
     os_version: Optional[str] = None
     device_model: Optional[str] = None
+
+
+class DeviceHeartbeat(BaseModel):
+    # Optional for older clients; unknown metadata must not erase a known version.
+    app_version: Optional[str] = Field(None, min_length=1, max_length=20)
 
 
 class DeviceResponse(BaseModel):

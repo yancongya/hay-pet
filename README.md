@@ -1,4 +1,4 @@
-# Hay!Pet 2.0
+# HeyPet 2.0
 
 宠物成长记录与智能分析平台，包含 FastAPI 后端、Vue Web 客户端和 Flutter 客户端。
 
@@ -65,9 +65,9 @@ frontend/     Vue 3、Vite、Pinia 和 Web 测试
 flutter/      Flutter 客户端、Drift、本地化和客户端测试
 docs/         当前开发、功能、部署、验收文档及唯一计划 PLAN.md
 .planning/    兼容入口、架构/需求/研究与历史归档
-skills/       Hay!Pet 专项 Skills 与任务路由
+skills/       HeyPet 专项 Skills 与任务路由
 scripts/      启动、测试、smoke 和维护脚本
-reference/    只读参考项目，不是 Hay!Pet 当前实现来源
+reference/    只读参考项目，不是 HeyPet 当前实现来源
 ```
 
 ## 文档

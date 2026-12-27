@@ -152,10 +152,9 @@ class _InsightsControls extends StatelessWidget {
       margin: EdgeInsets.zero,
       child: Column(
         children: [
-          SizedBox(
-            height: 42,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
               children: [
                 _TypeChip(
                   label: '体重',
@@ -254,9 +253,9 @@ class _InsightsControls extends StatelessWidget {
                 TextButton(
                   onPressed: scope == InsightScope.all ? null : onLatest,
                   style: TextButton.styleFrom(
-                    minimumSize: const Size(46, 32),
+                    minimumSize: const Size(48, 48),
                     padding: const EdgeInsets.symmetric(horizontal: 8),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    tapTargetSize: MaterialTapTargetSize.padded,
                   ),
                   child: const Text('最新'),
                 ),
@@ -293,8 +292,9 @@ class _TypeChip extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(HayPetRadius.full),
         child: Container(
-          height: 40,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          constraints: const BoxConstraints(minHeight: 48),
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           decoration: BoxDecoration(
             color: active
                 ? _insightPanelPrimaryBg(context)
@@ -347,7 +347,11 @@ class _ScopeButton extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(HayPetRadius.full),
         child: AnimatedContainer(
-          duration: HayPetDuration.fast,
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : HayPetDuration.fast,
+          constraints: const BoxConstraints(minHeight: 48),
+          alignment: Alignment.center,
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
           decoration: BoxDecoration(
             color: selected
@@ -395,8 +399,8 @@ class _IconButton extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(12),
           child: Container(
-            width: 40,
-            height: 40,
+            width: 48,
+            height: 48,
             decoration: BoxDecoration(
               color: active
                   ? _insightPanelPrimaryBg(context)
@@ -443,8 +447,8 @@ class _StepperButton extends StatelessWidget {
           onTap: onPressed,
           borderRadius: BorderRadius.circular(10),
           child: Container(
-            width: 32,
-            height: 32,
+            width: 48,
+            height: 48,
             decoration: BoxDecoration(
               color: _insightPanelSurface(context),
               borderRadius: BorderRadius.circular(10),
@@ -855,14 +859,9 @@ String _formatWeightValue(double grams, WeightUnit unit) {
 }
 
 Color _insightPanelSurface(BuildContext context) =>
-    Theme.of(context).brightness == Brightness.dark
-        ? const Color(0xFF231C17)
-        : HayPetSurface.elevated(context);
-
+    HayPetSurface.cardSecondary(context);
 Color _insightPanelBorder(BuildContext context) =>
-    Theme.of(context).brightness == Brightness.dark
-        ? const Color(0xFF302820)
-        : HayPetBorder.card(context);
+    HayPetBorder.divider(context);
 
 Color _insightPanelTextSecondary(BuildContext context) =>
     HayPetText.secondary(context);
@@ -871,6 +870,4 @@ Color _insightPanelTextTertiary(BuildContext context) =>
     HayPetText.tertiary(context);
 
 Color _insightPanelPrimaryBg(BuildContext context) =>
-    Theme.of(context).brightness == Brightness.dark
-        ? const Color(0x33FFA366)
-        : Theme.of(context).colorScheme.primary.withValues(alpha: 0.12);
+    Theme.of(context).colorScheme.primaryContainer;

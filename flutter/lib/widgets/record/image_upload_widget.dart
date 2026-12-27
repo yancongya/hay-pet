@@ -14,7 +14,6 @@ import '../../providers/settings_providers.dart';
 import '../../screens/photos/photos_screen.dart' show AlbumMedia;
 import '../../services/media_access_service.dart';
 import '../../services/media_use.dart';
-import '../../theme/theme.dart';
 import '../../theme/tokens.dart';
 import '../../utils/media_resolver.dart';
 import '../../utils/user_facing_error.dart';
@@ -320,7 +319,8 @@ class _ImageUploadWidgetState extends ConsumerState<ImageUploadWidget> {
               updated.removeAt(index);
               _emit(updated);
             },
-            style: TextButton.styleFrom(foregroundColor: HayPetColors.error),
+            style: TextButton.styleFrom(
+                foregroundColor: Theme.of(context).colorScheme.error),
             child: const Text('删除'),
           ),
         ],
@@ -440,9 +440,9 @@ class _ImageUploadWidgetState extends ConsumerState<ImageUploadWidget> {
         const SizedBox(height: HayPetSpacing.xs),
         Text(
           '最多 ${widget.maxCount} 个附件，照片 $_maxPhotoSize MB 内${_allowVideo ? '，视频 $_maxVideoSize MB 内' : ''}',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 12,
-            color: HayPetColors.textTertiary,
+            color: HayPetText.tertiary(context),
           ),
         ),
       ],
@@ -473,7 +473,7 @@ class _ImageThumbnail extends StatelessWidget {
         height: 80,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(HayPetRadius.sm),
-          border: Border.all(color: HayPetColors.border),
+          border: Border.all(color: HayPetBorder.input(context)),
           boxShadow: HayPetShadows.card,
         ),
         child: ClipRRect(
@@ -483,18 +483,18 @@ class _ImageThumbnail extends StatelessWidget {
             children: [
               if (isVideo)
                 Container(
-                  color: HayPetColors.bgSecondary,
-                  child: const Column(
+                  color: HayPetSurface.cardSecondary(context),
+                  child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Icon(LucideIcons.film,
-                          size: 24, color: HayPetColors.textSecondary),
-                      SizedBox(height: 2),
+                          size: 24, color: HayPetText.secondary(context)),
+                      const SizedBox(height: 2),
                       Text('视频',
                           style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w600,
-                              color: HayPetColors.textSecondary)),
+                              color: HayPetText.secondary(context))),
                     ],
                   ),
                 )
@@ -532,30 +532,31 @@ class _EmptyAttachmentButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return InkWell(
       key: const ValueKey('record-attachment-add'),
+      borderRadius: HayPetRadius.smAll,
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(HayPetRadius.sm),
-          border: Border.all(color: HayPetColors.border),
-          color: HayPetColors.bgSecondary,
+          border: Border.all(color: HayPetBorder.input(context)),
+          color: HayPetSurface.cardSecondary(context),
         ),
-        child: const Row(
+        child: Row(
           children: [
             Icon(
               LucideIcons.imagePlus,
               size: 18,
-              color: HayPetColors.textSecondary,
+              color: HayPetText.secondary(context),
             ),
-            SizedBox(width: 8),
+            const SizedBox(width: 8),
             Expanded(
               child: Text(
                 '添加照片或视频',
                 style: TextStyle(
                   fontSize: 14,
-                  color: HayPetColors.textSecondary,
+                  color: HayPetText.secondary(context),
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -563,7 +564,7 @@ class _EmptyAttachmentButton extends StatelessWidget {
             Icon(
               LucideIcons.plus,
               size: 18,
-              color: HayPetColors.textTertiary,
+              color: HayPetText.tertiary(context),
             ),
           ],
         ),
@@ -591,20 +592,20 @@ class _AddButton extends StatelessWidget {
         height: 80,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(HayPetRadius.sm),
-          border: Border.all(color: HayPetColors.border),
-          color: HayPetColors.bgSecondary,
+          border: Border.all(color: HayPetBorder.input(context)),
+          color: HayPetSurface.cardSecondary(context),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(LucideIcons.plus,
-                size: 20, color: HayPetColors.textTertiary),
+            Icon(LucideIcons.plus,
+                size: 20, color: HayPetText.tertiary(context)),
             const SizedBox(height: 4),
             Text(
               '还可 $remaining',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
-                color: HayPetColors.textTertiary,
+                color: HayPetText.tertiary(context),
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -636,11 +637,15 @@ class _PreviewOverlay extends StatelessWidget {
         children: [
           GestureDetector(
             key: const ValueKey('record-attachment-preview-background'),
+            // The accessible close button is the sole semantic dismiss action.
+            // A fullscreen tappable semantics node would cover the media controls.
+            excludeFromSemantics: true,
             behavior: HitTestBehavior.opaque,
             onTap: onClose,
             child: SafeArea(
               child: Center(
                 child: GestureDetector(
+                  excludeFromSemantics: true,
                   behavior: HitTestBehavior.opaque,
                   onTap: () {},
                   child: ConstrainedBox(

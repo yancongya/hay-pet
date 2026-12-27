@@ -331,7 +331,12 @@ class _DeviceTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(deviceManagementProvider);
     final isRevoking = state.revokingId == device.id;
+    final version = device.appVersion?.trim();
     final meta = [
+      if (version != null && version.isNotEmpty && version != 'flutter-preview')
+        '版本 $version'
+      else
+        '版本未知',
       if (device.deviceModel?.isNotEmpty == true) device.deviceModel!,
       if (device.osVersion?.isNotEmpty == true) device.osVersion!,
       if (device.lastSeenAt != null) '最后活跃 ${_formatTime(device.lastSeenAt)}',

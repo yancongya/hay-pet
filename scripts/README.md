@@ -1,4 +1,4 @@
-# Hay!Pet Script Catalog
+# HeyPet Script Catalog
 
 Run commands from the repository root unless noted. Development and acceptance
 use real backend accounts; demo output is only a visual fallback.
@@ -12,7 +12,11 @@ Select focused checks and rebuild only as required by
 | --- | --- | --- | --- | --- |
 | `smoke-sync-e2e.sh` | Cross-client regression orchestration | macOS/Linux | Disposable SQLite + real API accounts | Contract, required MCP SDK/SSE, optional Native HTTP and browser/sync |
 | `run-flutter-test.sh` | Flutter test runner; rejects test/native-asset/disk-full false success | macOS/Linux | Fixtures or explicit test-account env | Test coverage only |
+| `run-flutter-test.ps1` | Native Windows counterpart; same failure/exit contract | Windows | Fixtures or explicit test-account env | Test coverage only |
 | `test-sync-edge-cases.sh` | Sync service focused regression | macOS/Linux | Isolated tests | Sync contracts |
+| `plan-release.py --base BASE --target TARGET` | Read-only Git release routing, or `--worktree` local audit; never publishes | Python 3 / Git | None | Conservative route proposal only; matching signed base, compatibility and staging still required |
+| `build-android-release.ps1` | One-command signed Android direct candidate with verified Shorebird setup, real HTTPS API and fixed GitHub Releases defaults, **no upload**; `-PlanOnly` previews inputs | Windows / Shorebird | No user records | APK signer/manifest verification; never publishes |
+| `backup-android-signing.ps1` | One-time protected Android signing recovery; optional automatic random password + separated DPAPI secret | Windows | Local keys only | Certificate/restore validation; never publishes |
 | `check-native-config.py` | Native plugin/permission declarations | Python 3 platforms | None | Static only |
 | `audit-record-history.py` | Backend historical record classification; [contract](../docs/record-history-audit.md) | Python + server dependencies | Explicit user IDs in an authorized standalone SQLite copy; read-only | Bounded classification, not restoration or UI acceptance |
 | `test-native.sh <device-id>` | Flutter integration test | Android on macOS/Linux; iOS on macOS only | Current integration fixture | Only executed native interactions |
@@ -182,6 +186,8 @@ Backend dependency setup is `make -C server setup`; `make -C server dev` starts
 FastAPI. macOS/Linux Flutter live preview is documented in
 [Flutter README](../flutter/README.md), not in a Windows launcher.
 
+On Windows, run `pwsh -File scripts/run-flutter-test.ps1 --no-pub --reporter expanded` for the equivalent Flutter suite guard. For URL-valued Dart defines, pass the flag and value separately (for example, `--dart-define "HAYPET_API_BASE_URL=http://10.0.2.2:18081/api/v1"`) because PowerShell native `-File` argument binding can split a colon inside an equals-form option. The full real-account Bash orchestration remains macOS/Linux; the Windows wrapper does not imply full cross-client E2E coverage.
+
 ## Helpers
 
 | File | Owner / relationship | Platform | Data mode | Evidence |
@@ -321,3 +327,8 @@ even after a successful Dart rebuild. The fixture in `scripts/fixtures/` contain
 locally generated video bytes, not user media; its provenance and regeneration
 command are in that directory's README. No FFmpeg runtime dependency is added
 to the browser journey.
+
+
+### 统一宠物预设源
+
+`server/src/defaults/pet_config.json` 是内置目录唯一手工维护源；编辑后从仓库根运行 `python scripts/generate-pet-config.py`，更新 Flutter Dart 和 Vue JSON 两份生成的公开离线快照。`python scripts/generate-pet-config.py --check` 及 `python -m unittest discover -s scripts/tests -p test_pet_catalog_generation.py` 验证一致性和引用。已保存系统配置不因生成文件修改而自动覆盖；Web 管理员先预览目录升级，再确认新快照。

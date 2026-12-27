@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../../theme/theme.dart';
+import '../../theme/tokens.dart';
 import '../../utils/lucide_icons.dart';
 import 'category_icon_widget.dart';
 import 'icon_picker_dialog.dart';
@@ -89,7 +89,7 @@ class _CustomCategoryDialogState extends State<CustomCategoryDialog> {
             width: 36,
             height: 4,
             decoration: BoxDecoration(
-              color: HayPetColors.border,
+              color: HayPetBorder.input(context),
               borderRadius: BorderRadius.circular(2),
             ),
           ),
@@ -108,26 +108,27 @@ class _CustomCategoryDialogState extends State<CustomCategoryDialog> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   '\u540d\u79f0',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: HayPetColors.textSecondary,
+                    color: HayPetText.secondary(context),
                   ),
                 ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: _nameController,
                   maxLength: 10,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     hintText: '\u8f93\u5165\u5206\u7c7b\u540d\u79f0',
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.all(Radius.circular(10)),
-                      borderSide: BorderSide(color: HayPetColors.border),
+                      borderRadius: const BorderRadius.all(Radius.circular(10)),
+                      borderSide:
+                          BorderSide(color: HayPetBorder.input(context)),
                     ),
                     counterText: '',
-                    contentPadding: EdgeInsets.symmetric(
+                    contentPadding: const EdgeInsets.symmetric(
                       horizontal: 12,
                       vertical: 10,
                     ),
@@ -135,12 +136,12 @@ class _CustomCategoryDialogState extends State<CustomCategoryDialog> {
                   onSubmitted: (_) => _submit(),
                 ),
                 const SizedBox(height: 16),
-                const Text(
+                Text(
                   '\u56fe\u6807',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: HayPetColors.textSecondary,
+                    color: HayPetText.secondary(context),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -150,14 +151,14 @@ class _CustomCategoryDialogState extends State<CustomCategoryDialog> {
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: HayPetColors.border),
+                      border: Border.all(color: HayPetBorder.input(context)),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         CategoryIconWidget(
                           iconName: _selectedIcon,
-                          color: HayPetColors.primary,
+                          color: Theme.of(context).colorScheme.primary,
                           size: 44,
                         ),
                         const SizedBox(width: 12),

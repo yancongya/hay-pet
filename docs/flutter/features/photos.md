@@ -34,7 +34,7 @@ Reference:
 - `reference/BeeCount/lib/services/attachment_service.dart`
 - `reference/BeeCount/lib/data/repositories/attachment_repository.dart`
 
-Use these read-only references for mobile hierarchy and interaction; Hay!Pet's
+Use these read-only references for mobile hierarchy and interaction; HeyPet's
 API, ownership, and media contracts remain authoritative:
 
 - Use a compact toolbar and chips instead of a large desktop control stack.
@@ -150,7 +150,7 @@ upload and metadata save share one use; video holds its own until decoder dispos
 - Source anchors: Web `frontend/src/api/media.ts`, backend upload sessions,
   Flutter `NativeMediaStore` / `nativeMediaStoreProvider`, and the shared
   `MediaAccessService`. BeeCount `services/attachment_service.dart` supplies
-  the structural local-file/index pattern, not Hay!Pet ownership or retry rules.
+  the structural local-file/index pattern, not HeyPet ownership or retry rules.
 - Schema v16 adds an account-bound media index and namespace marker in the
   existing Drift database. Files live in the application's documents directory
   under `haypet_media/<account namespace>/`; filenames are generated locally.

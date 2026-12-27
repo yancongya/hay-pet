@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, h, onMounted, ref } from 'vue'
 import MediaDisplay from '@/components/common/MediaDisplay.vue'
 import { message, Modal } from 'ant-design-vue'
 import {
@@ -19,16 +19,24 @@ import {
 import SettingsPageLayout from '@/components/layout/SettingsPageLayout.vue'
 import HealthMetricGuidance from '@/components/settings/HealthMetricGuidance.vue'
 import { useAuthStore } from '@/stores/auth'
-import { petConfigApi, type PetConfig } from '@/api/petConfig'
+import { petConfigApi, type PetConfig, type AccountAvatarPreset } from '@/api/petConfig'
 import { isDemoMode } from '@/api/client'
+import { usePetConfig } from '@/composables/usePetConfig'
 
 type ConfigTab = 'types' | 'breeds' | 'taxonomy' | 'avatars' | 'json'
 type RecordCategoryGroup = 'expense' | 'event' | 'photo_tags'
 
 const authStore = useAuthStore()
+const effectiveConfig = usePetConfig()
 const loading = ref(false)
 const saving = ref(false)
 const config = ref<PetConfig | null>(null)
+const loadedVersion = ref<number>()
+const savedJson = ref('')
+const upgradingCatalog = ref(false)
+const savingPrivateAvatar = ref<string | null>(null)
+const privateAvatarVersion = computed(() => effectiveConfig.config.value?.account_override_version)
+const privateAvatarPresets = computed(() => effectiveConfig.config.value?.account_avatar_presets ?? [])
 const activeTab = ref<ConfigTab>('types')
 const jsonText = ref('')
 const errorText = ref('')
@@ -105,6 +113,12 @@ function setDraft(next: PetConfig) {
   config.value = next
   jsonText.value = pretty(next)
   errorText.value = ''
+}
+
+function setSavedConfig(next: PetConfig) {
+  setDraft(next)
+  loadedVersion.value = next.version
+  savedJson.value = pretty(next)
 }
 
 function patchListItem(listKey: 'types' | 'breeds' | 'avatar_presets', index: number, patch: Record<string, any>) {
@@ -264,7 +278,7 @@ async function loadConfig() {
   errorText.value = ''
   try {
     const data = await petConfigApi.get()
-    setDraft(data)
+    setSavedConfig(data)
     history.value = authStore.isAdmin ? await petConfigApi.history() : []
   } catch (error: any) {
     errorText.value = error.message === 'DEMO_MODE_SKIP'
@@ -290,11 +304,12 @@ function chooseAvatar(scope: 'global' | 'account') {
         ? await petConfigApi.uploadAvatar(file, name)
         : await petConfigApi.uploadAccountAvatar(file, name)
       if (scope === 'global') {
-        setDraft(updated)
+        setSavedConfig(updated)
         history.value = await petConfigApi.history()
       } else {
         message.success('账号头像已上传，Web 与 Flutter 将读取账号覆盖配置')
       }
+      await effectiveConfig.loadPetConfig(true)
       message.success(`头像“${name}”上传成功`)
     } catch (error: any) {
       message.error(error.response?.data?.detail || '头像上传失败')
@@ -305,6 +320,50 @@ function chooseAvatar(scope: 'global' | 'account') {
   input.click()
 }
 
+function editPrivateAvatar(preset: AccountAvatarPreset) {
+  if (isDemoMode() || privateAvatarVersion.value == null || savingPrivateAvatar.value) return
+  const expectedVersion = privateAvatarVersion.value
+  // Each save is scoped to this account and its independently versioned record.
+  const name = window.prompt('头像名称', preset.name)?.trim()
+  if (!name) return
+  return savePrivateAvatar(preset.id, expectedVersion, { name })
+}
+
+async function savePrivateAvatar(id: string, expectedVersion: number, patch: { name?: string; enabled?: boolean; sort?: number }) {
+  if (savingPrivateAvatar.value || isDemoMode()) return
+  savingPrivateAvatar.value = id
+  try {
+    await petConfigApi.patchAccountAvatar(id, { expected_version: expectedVersion, ...patch })
+    await effectiveConfig.loadPetConfig(true)
+    message.success('私有头像配置已更新')
+  } catch (error: any) {
+    await effectiveConfig.loadPetConfig(true)
+    message.error(error.response?.data?.detail || '头像保存失败，请刷新后重试')
+  } finally {
+    savingPrivateAvatar.value = null
+  }
+}
+
+function setPrivateAvatarEnabled(preset: AccountAvatarPreset) {
+  const expectedVersion = privateAvatarVersion.value
+  if (expectedVersion == null || savingPrivateAvatar.value) return
+  const enabled = preset.enabled === false
+  Modal.confirm({
+    title: enabled ? '恢复头像预设' : '停用头像预设',
+    content: enabled ? '恢复后可再次选择该头像。' : '停用仅隐藏选择项，不删除文件或历史宠物头像。',
+    okText: enabled ? '恢复' : '停用', cancelText: '取消',
+    onOk: () => savePrivateAvatar(preset.id, expectedVersion, { enabled }),
+  })
+}
+
+function changePrivateAvatarSort(preset: AccountAvatarPreset, value: string) {
+  const expectedVersion = privateAvatarVersion.value
+  const sort = Number(value)
+  if (expectedVersion == null || !Number.isInteger(sort) || sort < 0 || sort > 100000) return
+  if (sort === (preset.sort ?? 10)) return
+  void savePrivateAvatar(preset.id, expectedVersion, { sort })
+}
+
 function rollbackVersion(version: number) {
   Modal.confirm({
     title: `回滚到 v${version}`,
@@ -313,8 +372,9 @@ function rollbackVersion(version: number) {
     cancelText: '取消',
     async onOk() {
       const updated = await petConfigApi.rollback(version)
-      setDraft(updated)
+      setSavedConfig(updated)
       history.value = await petConfigApi.history()
+      await effectiveConfig.loadPetConfig(true)
       message.success(`已生成回滚版本 v${updated.version}`)
     },
   })
@@ -358,6 +418,55 @@ function importConfig() {
   input.click()
 }
 
+async function upgradeCatalog() {
+  if (isReadonly.value || !config.value || upgradingCatalog.value) return
+  if (pretty(config.value) !== savedJson.value || jsonText.value !== savedJson.value) {
+    message.warning('请先保存或重新加载当前草稿，再预览预设升级')
+    return
+  }
+  upgradingCatalog.value = true
+  try {
+    const plan = await petConfigApi.catalogUpgradePreview()
+    if (!plan.available) {
+      message.info('暂无可用目录升级')
+      return
+    }
+    if (plan.current_version !== loadedVersion.value) {
+      message.warning('服务器配置已变更，请刷新后再次预览')
+      return
+    }
+    Modal.confirm({
+      title: `预设目录 r${plan.from_catalog_revision} → r${plan.to_catalog_revision}`,
+      content: h('div', [
+        h('p', `新增 ${plan.added.breeds.length} 个品种、${plan.added.colors.length} 个颜色、${Object.values(plan.added.record_categories || {}).flat().length} 个记录分类；已有管理员配置和删除项保留。`),
+        h('p', `跳过 ${plan.skipped.length} 项冲突或缺失依赖。升级历史可回滚，不改宠物档案。`),
+        ...(plan.skipped.length ? [h('ul', { style: 'max-height:120px; overflow:auto' }, plan.skipped.map(item =>
+          h('li', `${item.id || ''} · ${item.reason}`)))] : []),
+      ]),
+      okText: '确认升级',
+      cancelText: '取消',
+      async onOk() {
+        upgradingCatalog.value = true
+        try {
+          const result = await petConfigApi.applyCatalogUpgrade(plan)
+          setSavedConfig(result.config)
+          history.value = await petConfigApi.history()
+          await effectiveConfig.loadPetConfig(true)
+          message.success(`目录升级完成，配置 v${result.config.version}`)
+        } catch (error: any) {
+          message.error(error.response?.data?.detail || '目录升级失败，请重新预览')
+        } finally {
+          upgradingCatalog.value = false
+        }
+      },
+    })
+  } catch (error: any) {
+    message.error(error.response?.data?.detail || '预设升级预览失败')
+  } finally {
+    upgradingCatalog.value = false
+  }
+}
+
 async function saveConfig() {
   if (!config.value || isReadonly.value) return
   let parsed: PetConfig
@@ -376,8 +485,9 @@ async function saveConfig() {
     async onOk() {
       saving.value = true
       try {
-        const updated = await petConfigApi.update(parsed)
-        setDraft(updated)
+        const updated = await petConfigApi.update(parsed, loadedVersion.value)
+        setSavedConfig(updated)
+        await effectiveConfig.loadPetConfig(true)
         message.success(`配置已保存为 v${updated.version}`)
       } catch (error: any) {
         message.error(error.response?.data?.detail || '保存失败')
@@ -388,7 +498,7 @@ async function saveConfig() {
   })
 }
 
-onMounted(loadConfig)
+onMounted(() => { void loadConfig(); void effectiveConfig.loadPetConfig() })
 </script>
 
 <template>
@@ -401,6 +511,10 @@ onMounted(loadConfig)
       <button class="btn-action" :disabled="loading" @click="loadConfig">
         <RefreshCw :size="14" />
         刷新
+      </button>
+      <button v-if="!isReadonly" class="btn-action" :disabled="loading || saving || upgradingCatalog || !config" @click="upgradeCatalog">
+        <RefreshCw :size="14" />
+        预设升级
       </button>
       <button class="btn-action" @click="exportConfig">
         <Download :size="14" />
@@ -568,6 +682,23 @@ onMounted(loadConfig)
           <button class="icon-action danger" :disabled="isReadonly" @click="removeListItem('avatar_presets', index)">
             <Trash2 :size="14" />
           </button>
+        </article>
+      </div>
+      <div v-if="!isDemoMode()" class="version-history">
+        <h3>我的头像预设 <small v-if="privateAvatarVersion !== undefined">v{{ privateAvatarVersion }}</small></h3>
+        <p class="muted">只能管理本账号上传的头像。停用不会改动已使用头像的历史档案。</p>
+        <div v-if="privateAvatarVersion == null" class="notice-card">当前服务端未返回账号头像版本，请刷新或更新服务端后管理。</div>
+        <div v-else-if="!privateAvatarPresets.length" class="notice-card">尚未上传私有头像。</div>
+        <article v-for="preset in privateAvatarPresets" :key="preset.id" class="avatar-row">
+          <div class="avatar-preview"><MediaDisplay :src="preset.asset" alt="" /></div>
+          <div class="avatar-fields">
+            <strong>{{ preset.name }} · {{ preset.enabled === false ? '已停用' : '启用' }}</strong>
+            <label>排序 <input type="number" min="0" max="100000" :value="preset.sort ?? 10" :disabled="!!savingPrivateAvatar" @change="changePrivateAvatarSort(preset, ($event.target as HTMLInputElement).value)"></label>
+          </div>
+          <div class="panel-actions">
+            <button class="btn-action" :disabled="!!savingPrivateAvatar" @click="editPrivateAvatar(preset)">改名</button>
+            <button class="btn-action" :disabled="!!savingPrivateAvatar" @click="setPrivateAvatarEnabled(preset)">{{ preset.enabled === false ? '恢复' : '停用' }}</button>
+          </div>
         </article>
       </div>
       <div v-if="authStore.isAdmin" class="version-history">

@@ -1,9 +1,9 @@
 ---
 name: haypet-mobile
-description: Hay!Pet Vue Web 响应式与触摸适配。处理布局、滚动、安全区、粗指针点击区域和移动端可用性；视觉身份、主题及动效由 haypet-design 维护，不扩展为全站重设计或 Flutter 规范。
+description: HeyPet Vue Web 响应式与触摸适配。处理布局、滚动、安全区、粗指针点击区域和移动端可用性；视觉身份、主题及动效由 haypet-design 维护，不扩展为全站重设计或 Flutter 规范。
 ---
 
-# Hay!Pet Web 移动端适配
+# HeyPet Web 移动端适配
 
 ## 职责与入口
 

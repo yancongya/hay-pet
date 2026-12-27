@@ -40,9 +40,9 @@ watch(
   () => {
     const titleKey = route.meta.titleKey as string
     if (titleKey) {
-      document.title = `${t(titleKey)} - Hay!Pet`
+      document.title = `${t(titleKey)} - HeyPet`
     } else {
-      document.title = 'Hay!Pet'
+      document.title = 'HeyPet'
     }
   },
   { immediate: true }

@@ -2,7 +2,7 @@
 
 ## Scope
 
-Rebuild the Flutter insights tab with BeeCount-style analytics hierarchy while preserving Hay!Pet Web record semantics.
+Rebuild the Flutter insights tab with BeeCount-style analytics hierarchy while preserving HeyPet Web record semantics.
 
 In scope:
 

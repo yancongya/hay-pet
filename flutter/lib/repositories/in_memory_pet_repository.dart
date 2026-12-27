@@ -7,6 +7,7 @@ class InMemoryPetRepository implements PetRepository {
       : _pets = seedMock ? mockPets() : [];
 
   final List<Pet> _pets;
+  int _nextId = 0;
 
   @override
   Future<List<Pet>> listPets() async {
@@ -22,7 +23,8 @@ class InMemoryPetRepository implements PetRepository {
   Future<Pet> createPet(PetDraft draft) async {
     final now = DateTime.now();
     final pet = Pet(
-      id: 'pet-${now.microsecondsSinceEpoch}',
+      // Wall-clock resolution can assign identical timestamps to rapid creations.
+      id: 'pet-${now.microsecondsSinceEpoch}-${_nextId++}',
       name: draft.name,
       type: draft.type,
       species: draft.species,

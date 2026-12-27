@@ -10,7 +10,6 @@ import '../providers/settings_providers.dart';
 import '../providers/unified_records_provider.dart';
 import '../providers/weight_providers.dart';
 import '../models/record_type.dart';
-import '../theme/theme.dart';
 import '../theme/tokens.dart';
 import '../utils/record_projection.dart';
 import '../widgets/auth/demo_mode_button.dart';
@@ -553,35 +552,15 @@ int _recordTypeOrder(String type) {
   };
 }
 
-Color _panelBg(BuildContext context) =>
-    Theme.of(context).brightness == Brightness.dark
-        ? const Color(0xFF1D1814)
-        : HayPetColors.bgElevated;
-
+Color _panelBg(BuildContext context) => HayPetSurface.card(context);
 Color _panelSurface(BuildContext context) =>
-    Theme.of(context).brightness == Brightness.dark
-        ? const Color(0xFF231C17)
-        : HayPetColors.bg;
-
-Color _panelBorder(BuildContext context) =>
-    Theme.of(context).brightness == Brightness.dark
-        ? const Color(0xFF302820)
-        : HayPetColors.border;
-
+    HayPetSurface.cardSecondary(context);
+Color _panelBorder(BuildContext context) => HayPetBorder.divider(context);
 Color _panelTextSecondary(BuildContext context) =>
-    Theme.of(context).brightness == Brightness.dark
-        ? const Color(0xFFB5AAA0)
-        : HayPetColors.textSecondary;
-
-Color _panelTextTertiary(BuildContext context) =>
-    Theme.of(context).brightness == Brightness.dark
-        ? const Color(0xFF8F847A)
-        : HayPetColors.textTertiary;
-
+    HayPetText.secondary(context);
+Color _panelTextTertiary(BuildContext context) => HayPetText.tertiary(context);
 Color _panelPrimaryBg(BuildContext context) =>
-    Theme.of(context).brightness == Brightness.dark
-        ? const Color(0x33FFA366)
-        : HayPetColors.primaryBg;
+    Theme.of(context).colorScheme.primaryContainer;
 
 class _FilterPanel extends StatelessWidget {
   const _FilterPanel({
@@ -632,12 +611,14 @@ class _FilterPanel extends StatelessWidget {
             ),
             _IconToggle(
               icon: Icons.search,
+              label: '搜索记录',
               active: showSearch,
               onTap: onSearchToggle,
             ),
             const SizedBox(width: 8),
             _IconToggle(
               icon: showSystemLogs ? Icons.visibility : Icons.visibility_off,
+              label: '显示系统日志',
               active: showSystemLogs,
               onTap: onSystemLogsToggle,
             ),
@@ -674,6 +655,7 @@ class _FilterPanel extends StatelessWidget {
               const SizedBox(width: 12),
               _StepperButton(
                 icon: Icons.chevron_left,
+                label: '上一个周期',
                 onTap: onPrevious,
               ),
               const SizedBox(width: 6),
@@ -681,16 +663,16 @@ class _FilterPanel extends StatelessWidget {
               const SizedBox(width: 6),
               _StepperButton(
                 icon: Icons.chevron_right,
+                label: '下一个周期',
                 onTap: onNext,
               ),
             ],
           ),
         ),
         const SizedBox(height: 10),
-        SizedBox(
-          height: 42,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
             children: [
               _FilterChip(
                 label: '全部',
@@ -845,15 +827,18 @@ class _ViewModeSegment extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final foreground =
-        selected ? HayPetColors.primary : _panelTextSecondary(context);
+    final foreground = selected
+        ? Theme.of(context).colorScheme.primary
+        : _panelTextSecondary(context);
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(9),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 160),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
             color: selected ? _panelPrimaryBg(context) : Colors.transparent,
@@ -897,23 +882,28 @@ class _SectionHeader extends StatelessWidget {
           child: Container(height: 1, color: _panelBorder(context)),
         ),
         const SizedBox(width: 10),
-        Column(
-          children: [
-            Text(
-              title,
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0,
-                  ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              subtitle,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: _panelTextTertiary(context),
-                  ),
-            ),
-          ],
+        Flexible(
+          flex: 8,
+          child: Column(
+            children: [
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0,
+                    ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: _panelTextTertiary(context),
+                    ),
+              ),
+            ],
+          ),
         ),
         const SizedBox(width: 10),
         Expanded(
@@ -979,9 +969,11 @@ class _RecordCalendar extends StatelessWidget {
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: totalCells,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 7,
-              mainAxisExtent: 48,
+              mainAxisExtent:
+                  (MediaQuery.textScalerOf(context).scale(13) * 2 + 20)
+                      .clamp(48.0, 180.0),
             ),
             itemBuilder: (context, index) {
               final day = index - leading + 1;
@@ -1024,13 +1016,16 @@ class _CalendarDayCell extends StatelessWidget {
     final hasWeight = records.any((record) => record.type == 'weight');
     final hasExpense = records.any((record) => record.type == 'expense');
     final hasEvent = records.any((record) => record.type == 'event');
-    final textColor =
-        selected ? Colors.white : Theme.of(context).colorScheme.onSurface;
+    final textColor = selected
+        ? Theme.of(context).colorScheme.onPrimary
+        : Theme.of(context).colorScheme.onSurface;
 
     return Padding(
       padding: const EdgeInsets.all(2),
       child: Material(
-        color: selected ? HayPetColors.primary : Colors.transparent,
+        color: selected
+            ? Theme.of(context).colorScheme.primary
+            : Colors.transparent,
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
           onTap: onTap,
@@ -1038,12 +1033,17 @@ class _CalendarDayCell extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(
-                '${date.day}',
-                style: TextStyle(
-                  color: textColor,
-                  fontSize: 13,
-                  fontWeight: selected ? FontWeight.w900 : FontWeight.w700,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  '${date.day}',
+                  maxLines: 1,
+                  softWrap: false,
+                  style: TextStyle(
+                    color: textColor,
+                    fontSize: 13,
+                    fontWeight: selected ? FontWeight.w900 : FontWeight.w700,
+                  ),
                 ),
               ),
               const SizedBox(height: 5),
@@ -1059,7 +1059,10 @@ class _CalendarDayCell extends StatelessWidget {
                       height: 4,
                       decoration: BoxDecoration(
                         color: selected
-                            ? Colors.white.withValues(alpha: 0.45)
+                            ? Theme.of(context)
+                                .colorScheme
+                                .onPrimary
+                                .withValues(alpha: 0.45)
                             : Colors.transparent,
                         shape: BoxShape.circle,
                       ),
@@ -1318,8 +1321,11 @@ class _FilterChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final background = active ? HayPetColors.primary : _panelSurface(context);
-    final foreground = active ? Colors.white : _panelTextSecondary(context);
+    final background =
+        active ? Theme.of(context).colorScheme.primary : _panelSurface(context);
+    final foreground = active
+        ? Theme.of(context).colorScheme.onPrimary
+        : _panelTextSecondary(context);
 
     return Material(
       color: Colors.transparent,
@@ -1327,12 +1333,16 @@ class _FilterChip extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(999),
         child: Container(
+          constraints: const BoxConstraints(minHeight: 48),
+          alignment: Alignment.center,
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
             color: background,
             borderRadius: BorderRadius.circular(999),
             border: Border.all(
-              color: active ? HayPetColors.primary : _panelBorder(context),
+              color: active
+                  ? Theme.of(context).colorScheme.primary
+                  : _panelBorder(context),
             ),
           ),
           child: Row(
@@ -1375,12 +1385,16 @@ class _ScopePill extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(999),
         child: Container(
+          constraints: const BoxConstraints(minHeight: 48),
+          alignment: Alignment.center,
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
             color: active ? _panelPrimaryBg(context) : _panelSurface(context),
             borderRadius: BorderRadius.circular(999),
             border: Border.all(
-              color: active ? HayPetColors.primary : _panelBorder(context),
+              color: active
+                  ? Theme.of(context).colorScheme.primary
+                  : _panelBorder(context),
             ),
           ),
           child: Text(
@@ -1388,8 +1402,9 @@ class _ScopePill extends StatelessWidget {
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w700,
-              color:
-                  active ? HayPetColors.primary : _panelTextSecondary(context),
+              color: active
+                  ? Theme.of(context).colorScheme.primary
+                  : _panelTextSecondary(context),
             ),
           ),
         ),
@@ -1401,35 +1416,44 @@ class _ScopePill extends StatelessWidget {
 class _IconToggle extends StatelessWidget {
   const _IconToggle({
     required this.icon,
+    required this.label,
     required this.active,
     required this.onTap,
   });
 
   final IconData icon;
+  final String label;
   final bool active;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            color: active ? _panelPrimaryBg(context) : _panelSurface(context),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: active ? HayPetColors.primary : _panelBorder(context),
+    return Tooltip(
+      message: label,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: active ? _panelPrimaryBg(context) : _panelSurface(context),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: active
+                    ? Theme.of(context).colorScheme.primary
+                    : _panelBorder(context),
+              ),
             ),
-          ),
-          child: Icon(
-            icon,
-            size: 18,
-            color: active ? HayPetColors.primary : _panelTextSecondary(context),
+            child: Icon(
+              icon,
+              size: 18,
+              color: active
+                  ? Theme.of(context).colorScheme.primary
+                  : _panelTextSecondary(context),
+            ),
           ),
         ),
       ),
@@ -1440,34 +1464,38 @@ class _IconToggle extends StatelessWidget {
 class _StepperButton extends StatelessWidget {
   const _StepperButton({
     required this.icon,
+    required this.label,
     required this.onTap,
   });
 
   final IconData icon;
+  final String label;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
-        child: Container(
-          width: 32,
-          height: 32,
-          decoration: BoxDecoration(
-            color:
-                onTap == null ? _panelSurface(context) : _panelSurface(context),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: _panelBorder(context)),
-          ),
-          child: Icon(
-            icon,
-            size: 18,
-            color: onTap == null
-                ? _panelTextTertiary(context)
-                : _panelTextSecondary(context),
+    return Tooltip(
+      message: label,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(10),
+          child: Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: _panelSurface(context),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: _panelBorder(context)),
+            ),
+            child: Icon(
+              icon,
+              size: 18,
+              color: onTap == null
+                  ? _panelTextTertiary(context)
+                  : _panelTextSecondary(context),
+            ),
           ),
         ),
       ),

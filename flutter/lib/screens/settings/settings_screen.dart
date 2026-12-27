@@ -5,6 +5,7 @@ import '../../providers/data_mode_provider.dart';
 import '../../providers/pet_providers.dart';
 import '../../providers/settings_providers.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/common/preference_group.dart';
 import '../../utils/weight_units.dart';
 import '../../utils/user_facing_error.dart';
 import '../pet_profile/pet_profile_screen.dart';
@@ -30,183 +31,186 @@ class SettingsScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: HayPetSurface.scaffold(context),
       body: SafeArea(
-        bottom: false,
         child: Column(
           children: [
             const _SettingsHeader(),
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 110),
-                children: [
-                  if (settings.error != null)
-                    ListTile(
-                      leading: const Icon(Icons.error_outline),
-                      title: Text(settings.error!),
-                      trailing: IconButton(
-                        tooltip: '重试设置同步',
-                        icon: const Icon(Icons.refresh),
-                        onPressed: () => _runSettingsAction(
-                            context,
-                            () => ref
-                                .read(settingsProvider.notifier)
-                                .load(fetchRemote: true)),
-                      ),
-                    ),
-                  _SettingsSection(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 640),
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                     children: [
-                      _OptionTile(
-                        testKey: const ValueKey('settings-app-lock'),
-                        icon: Icons.fingerprint,
-                        title: '应用锁',
-                        subtitle: '生物识别与后台返回锁定时间',
-                        onTap: () => _push(
-                          context,
-                          const AppLockSettingsScreen(),
+                      if (settings.error != null)
+                        ListTile(
+                          leading: const Icon(Icons.error_outline),
+                          title: Text(settings.error!),
+                          trailing: IconButton(
+                            tooltip: '重试设置同步',
+                            icon: const Icon(Icons.refresh),
+                            onPressed: () => _runSettingsAction(
+                                context,
+                                () => ref
+                                    .read(settingsProvider.notifier)
+                                    .load(fetchRemote: true)),
+                          ),
                         ),
+                      HayPetPreferenceGroup(
+                        title: '安全与同步',
+                        children: [
+                          _OptionTile(
+                            testKey: const ValueKey('settings-app-lock'),
+                            icon: Icons.fingerprint,
+                            title: '应用锁',
+                            subtitle: '生物识别与后台返回锁定时间',
+                            onTap: () => _push(
+                              context,
+                              const AppLockSettingsScreen(),
+                            ),
+                          ),
+                          _OptionTile(
+                            testKey: const ValueKey('settings-cloud-service'),
+                            icon: Icons.cloud_queue_outlined,
+                            title: '云服务',
+                            subtitle: _cloudServiceSubtitle(dataMode),
+                            onTap: () => _push(
+                              context,
+                              const SyncBackupScreen(),
+                            ),
+                          ),
+                          _OptionTile(
+                            testKey: const ValueKey('settings-sync'),
+                            icon: Icons.cloud_sync_outlined,
+                            title: '同步',
+                            subtitle: '查看同步状态，上传或拉取账号数据',
+                            onTap: () => _push(
+                              context,
+                              const SyncDetailScreen(),
+                            ),
+                          ),
+                        ],
                       ),
-                      const _SettingsDivider(),
-                      _OptionTile(
-                        testKey: const ValueKey('settings-cloud-service'),
-                        icon: Icons.cloud_queue_outlined,
-                        title: '云服务',
-                        subtitle: _cloudServiceSubtitle(dataMode),
-                        onTap: () => _push(
-                          context,
-                          const SyncBackupScreen(),
-                        ),
+                      const SizedBox(height: 16),
+                      HayPetPreferenceGroup(
+                        title: '数据与宠物',
+                        children: [
+                          _OptionTile(
+                            testKey: const ValueKey('settings-data-management'),
+                            icon: Icons.storage_outlined,
+                            title: '数据管理',
+                            subtitle: '导入导出、同步备份、存储和清理',
+                            onTap: () => _push(
+                              context,
+                              const DataManagementScreen(),
+                            ),
+                          ),
+                          _OptionTile(
+                            testKey: const ValueKey('settings-pet-profile'),
+                            icon: Icons.pets_outlined,
+                            title: '宠物档案',
+                            subtitle: pets.activePet == null
+                                ? '添加和管理宠物资料'
+                                : '当前 ${pets.activePet!.name} · 添加和管理资料',
+                            onTap: () => _push(
+                              context,
+                              const PetProfileScreen(),
+                            ),
+                          ),
+                          _OptionTile(
+                            testKey: const ValueKey('settings-ai'),
+                            icon: Icons.auto_awesome_outlined,
+                            title: 'AI 设置',
+                            subtitle: '服务商、模型和识别策略',
+                            onTap: () => _push(
+                              context,
+                              const AISettingsScreen(),
+                            ),
+                          ),
+                        ],
                       ),
-                      const _SettingsDivider(),
-                      _OptionTile(
-                        testKey: const ValueKey('settings-sync'),
-                        icon: Icons.cloud_sync_outlined,
-                        title: '同步',
-                        subtitle: '查看同步状态，上传或拉取账号数据',
-                        onTap: () => _push(
-                          context,
-                          const SyncDetailScreen(),
-                        ),
+                      const SizedBox(height: 16),
+                      HayPetPreferenceGroup(
+                        title: '个性化',
+                        children: [
+                          _OptionTile(
+                            testKey: const ValueKey('settings-personalization'),
+                            icon: Icons.palette_outlined,
+                            title: '个性化设置',
+                            subtitle:
+                                '${_themeModeLabel(settings.themeMode)} · ${settings.weightUnit.label} · 照片 ${settings.media.maxRecordPhotoSize}MB',
+                            onTap: () => _showAppearanceSheet(context, ref),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      HayPetPreferenceGroup(
+                        title: '高级管理',
+                        children: [
+                          _OptionTile(
+                            testKey: const ValueKey('settings-developer'),
+                            icon: Icons.key_outlined,
+                            title: '开发者设置',
+                            subtitle: 'PAT、MCP 调用日志和外部客户端接入',
+                            onTap: () => _push(
+                              context,
+                              const DeveloperSettingsScreen(),
+                            ),
+                          ),
+                          _OptionTile(
+                            testKey: const ValueKey('settings-logs'),
+                            icon: Icons.history_outlined,
+                            title: '日志中心',
+                            subtitle: '系统审计、同步状态和 AI/MCP 调用日志',
+                            onTap: () => _push(
+                              context,
+                              const LogCenterScreen(),
+                            ),
+                          ),
+                          _OptionTile(
+                            testKey: const ValueKey('settings-devices'),
+                            icon: Icons.devices_outlined,
+                            title: '设备管理',
+                            subtitle: '查看 Web 设备列表、在线状态和撤销设备',
+                            onTap: () => _push(
+                              context,
+                              const DeviceManagementScreen(),
+                            ),
+                          ),
+                          _OptionTile(
+                            testKey: const ValueKey('settings-members'),
+                            icon: Icons.group_outlined,
+                            title: '成员管理',
+                            subtitle: '管理成员、管理员权限和启用状态',
+                            onTap: () => _push(
+                              context,
+                              const MemberManagementScreen(),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      HayPetPreferenceGroup(
+                        title: '支持与帮助',
+                        children: [
+                          _OptionTile(
+                            icon: Icons.info_outline,
+                            title: '关于 HeyPet',
+                            subtitle: '版本、项目说明和开源组件',
+                            onTap: () =>
+                                _push(context, const AboutHayPetScreen()),
+                          ),
+                          _OptionTile(
+                            icon: Icons.help_outline,
+                            title: '使用帮助',
+                            subtitle: '查看使用文档和常见问题',
+                            onTap: () =>
+                                _push(context, const HelpCenterScreen()),
+                          ),
+                        ],
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
-                  _SettingsSection(
-                    children: [
-                      _OptionTile(
-                        testKey: const ValueKey('settings-data-management'),
-                        icon: Icons.storage_outlined,
-                        title: '数据管理',
-                        subtitle: '导入导出、同步备份、存储和清理',
-                        onTap: () => _push(
-                          context,
-                          const DataManagementScreen(),
-                        ),
-                      ),
-                      const _SettingsDivider(),
-                      _OptionTile(
-                        testKey: const ValueKey('settings-pet-profile'),
-                        icon: Icons.pets_outlined,
-                        title: '宠物档案',
-                        subtitle: pets.activePet == null
-                            ? '添加和管理宠物资料'
-                            : '当前 ${pets.activePet!.name} · 添加和管理资料',
-                        onTap: () => _push(
-                          context,
-                          const PetProfileScreen(),
-                        ),
-                      ),
-                      const _SettingsDivider(),
-                      _OptionTile(
-                        testKey: const ValueKey('settings-ai'),
-                        icon: Icons.auto_awesome_outlined,
-                        title: 'AI 设置',
-                        subtitle: '服务商、模型和识别策略',
-                        onTap: () => _push(
-                          context,
-                          const AISettingsScreen(),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  _SettingsSection(
-                    children: [
-                      _OptionTile(
-                        testKey: const ValueKey('settings-personalization'),
-                        icon: Icons.palette_outlined,
-                        title: '个性化设置',
-                        subtitle:
-                            '${_themeModeLabel(settings.themeMode)} · ${settings.weightUnit.label} · 照片 ${settings.media.maxRecordPhotoSize}MB',
-                        onTap: () => _showAppearanceSheet(context, ref),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  _SettingsSection(
-                    children: [
-                      _OptionTile(
-                        testKey: const ValueKey('settings-developer'),
-                        icon: Icons.key_outlined,
-                        title: '开发者设置',
-                        subtitle: 'PAT、MCP 调用日志和外部客户端接入',
-                        onTap: () => _push(
-                          context,
-                          const DeveloperSettingsScreen(),
-                        ),
-                      ),
-                      const _SettingsDivider(),
-                      _OptionTile(
-                        testKey: const ValueKey('settings-logs'),
-                        icon: Icons.history_outlined,
-                        title: '日志中心',
-                        subtitle: '系统审计、同步状态和 AI/MCP 调用日志',
-                        onTap: () => _push(
-                          context,
-                          const LogCenterScreen(),
-                        ),
-                      ),
-                      const _SettingsDivider(),
-                      _OptionTile(
-                        testKey: const ValueKey('settings-devices'),
-                        icon: Icons.devices_outlined,
-                        title: '设备管理',
-                        subtitle: '查看 Web 设备列表、在线状态和撤销设备',
-                        onTap: () => _push(
-                          context,
-                          const DeviceManagementScreen(),
-                        ),
-                      ),
-                      const _SettingsDivider(),
-                      _OptionTile(
-                        testKey: const ValueKey('settings-members'),
-                        icon: Icons.group_outlined,
-                        title: '成员管理',
-                        subtitle: '管理成员、管理员权限和启用状态',
-                        onTap: () => _push(
-                          context,
-                          const MemberManagementScreen(),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  _SettingsSection(
-                    children: [
-                      _OptionTile(
-                        icon: Icons.info_outline,
-                        title: '关于 Hay!Pet',
-                        subtitle: '版本、项目说明和开源组件',
-                        onTap: () => _push(context, const AboutHayPetScreen()),
-                      ),
-                      const _SettingsDivider(),
-                      _OptionTile(
-                        icon: Icons.help_outline,
-                        title: '使用帮助',
-                        subtitle: '查看使用文档和常见问题',
-                        onTap: () => _push(context, const HelpCenterScreen()),
-                      ),
-                    ],
-                  ),
-                ],
+                ),
               ),
             ),
           ],
@@ -266,39 +270,6 @@ class _SettingsHeader extends StatelessWidget {
   }
 }
 
-class _SettingsSection extends StatelessWidget {
-  const _SettingsSection({required this.children});
-
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: HayPetSurface.card(context),
-        borderRadius: HayPetRadius.lgAll,
-        border: Border.all(color: HayPetBorder.card(context)),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(children: children),
-    );
-  }
-}
-
-class _SettingsDivider extends StatelessWidget {
-  const _SettingsDivider();
-
-  @override
-  Widget build(BuildContext context) {
-    return Divider(
-      height: 1,
-      thickness: 1,
-      indent: 58,
-      color: HayPetBorder.divider(context),
-    );
-  }
-}
-
 class _OptionTile extends StatelessWidget {
   const _OptionTile({
     this.testKey,
@@ -319,58 +290,12 @@ class _OptionTile extends StatelessWidget {
     return Semantics(
       key: testKey,
       button: true,
-      label: title,
-      child: InkWell(
+      child: HayPetPreferenceTile(
+        title: title,
+        summary: subtitle,
+        icon: icon,
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-          child: Row(
-            children: [
-              _TileIcon(icon: icon),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title,
-                        style: const TextStyle(fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 3),
-                    Text(
-                      subtitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: HayPetText.secondary(context),
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(Icons.chevron_right, color: HayPetText.tertiary(context)),
-            ],
-          ),
-        ),
       ),
-    );
-  }
-}
-
-class _TileIcon extends StatelessWidget {
-  const _TileIcon({required this.icon});
-
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 34,
-      height: 34,
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.primaryContainer,
-        shape: BoxShape.circle,
-      ),
-      child: Icon(icon, size: 18, color: Theme.of(context).colorScheme.primary),
     );
   }
 }
@@ -444,9 +369,23 @@ Future<void> _showAppearanceSheet(BuildContext context, WidgetRef ref) {
         Consumer(builder: (consumerContext, sheetRef, child) {
       final settings = sheetRef.watch(settingsProvider);
       return SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
           children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text('个性化设置',
+                      style: HayPetTextStyles.title(consumerContext)),
+                ),
+                IconButton(
+                  tooltip: '关闭个性化设置',
+                  onPressed: () => Navigator.of(sheetContext).pop(),
+                  icon: const Icon(Icons.close),
+                ),
+              ],
+            ),
             _SheetAction(
               icon: Icons.brightness_6_outlined,
               title: '外观模式',
@@ -474,10 +413,10 @@ Future<void> _showAppearanceSheet(BuildContext context, WidgetRef ref) {
                 _showRecordPreferenceSheet(context, ref);
               },
             ),
-            SwitchListTile.adaptive(
-              secondary: const Icon(Icons.history_outlined),
-              title: const Text('显示系统日志'),
-              subtitle: const Text('控制明细页是否显示档案、设置等审计记录'),
+            HayPetPreferenceSwitch(
+              icon: Icons.history_outlined,
+              title: '显示系统日志',
+              summary: '控制明细页是否显示档案、设置等审计记录',
               value: settings.showSystemLogs,
               onChanged: (value) => _runSettingsAction(
                   sheetContext,
@@ -510,8 +449,9 @@ Future<void> _showRecordPreferenceSheet(BuildContext context, WidgetRef ref) {
         Consumer(builder: (consumerContext, sheetRef, child) {
       final settings = sheetRef.watch(settingsProvider);
       return SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
           children: [
             _SheetAction(
               icon: Icons.monitor_weight_outlined,
@@ -549,8 +489,9 @@ Future<void> _showMediaSettingsSheet(
         Consumer(builder: (consumerContext, sheetRef, child) {
       final media = sheetRef.watch(settingsProvider).media;
       return SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
           children: [
             _SheetAction(
               icon: Icons.photo_size_select_actual_outlined,
@@ -572,10 +513,10 @@ Future<void> _showMediaSettingsSheet(
                 _showMediaSizeSheet(context, ref, 'recordAlbum');
               },
             ),
-            SwitchListTile.adaptive(
-              secondary: const Icon(Icons.videocam_outlined),
-              title: const Text('允许视频附件'),
-              subtitle: Text('视频上限 ${media.maxVideoSize}MB'),
+            HayPetPreferenceSwitch(
+              icon: Icons.videocam_outlined,
+              title: '允许视频附件',
+              summary: '视频上限 ${media.maxVideoSize}MB',
               value: media.allowVideo,
               onChanged: (value) => _runSettingsAction(
                   sheetContext,
@@ -615,11 +556,10 @@ class _SheetAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      leading: Icon(icon),
-      title: Text(title),
-      subtitle: Text(subtitle),
-      trailing: const Icon(Icons.chevron_right),
+    return HayPetPreferenceTile(
+      title: title,
+      summary: subtitle,
+      icon: icon,
       onTap: onTap,
     );
   }

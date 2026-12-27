@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../providers/event_providers.dart';
-import '../../theme/theme.dart';
 import '../../theme/tokens.dart';
 
 class CheckinButton extends ConsumerWidget {
@@ -29,10 +28,12 @@ class CheckinButton extends ConsumerWidget {
     final isOverdue = countdown < 0;
 
     return SizedBox(
-      height: size,
+      height: size < 48 ? 48 : size,
       child: FilledButton.tonalIcon(
         onPressed: () async {
-          final success = await ref.read(eventStateProvider.notifier).completeCheckin(taskId);
+          final success = await ref
+              .read(eventStateProvider.notifier)
+              .completeCheckin(taskId);
           if (success) {
             onCompleted?.call();
             if (context.mounted) {
@@ -52,10 +53,13 @@ class CheckinButton extends ConsumerWidget {
         ),
         style: FilledButton.styleFrom(
           backgroundColor: isOverdue
-              ? HayPetColors.error.withValues(alpha: 0.12)
-              : HayPetColors.primaryBg,
-          foregroundColor: isOverdue ? HayPetColors.error : HayPetColors.primary,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(HayPetRadius.sm)),
+              ? Theme.of(context).colorScheme.error.withValues(alpha: 0.12)
+              : Theme.of(context).colorScheme.primaryContainer,
+          foregroundColor: isOverdue
+              ? Theme.of(context).colorScheme.error
+              : Theme.of(context).colorScheme.primary,
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(HayPetRadius.sm)),
         ),
       ),
     );

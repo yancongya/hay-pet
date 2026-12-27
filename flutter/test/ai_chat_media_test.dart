@@ -54,6 +54,20 @@ bool _decodedImage(WidgetTester tester) => tester
     .any((image) => image.image != null);
 
 void main() {
+  testWidgets('quick command is a real action button with a 48dp target',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 882));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final media = testMediaAccess();
+    addTearDown(media.dispose);
+    await _pumpChat(tester, media, markdown: 'Test summary');
+    final weight = find.widgetWithText(OutlinedButton, '体重趋势');
+    expect(weight, findsOneWidget);
+    expect(tester.getSize(weight).height, greaterThanOrEqualTo(48));
+    expect(tester.getSize(weight).width, greaterThanOrEqualTo(48));
+    expect(tester.takeException(), isNull);
+  });
+
   for (final size in [const Size(375, 812), const Size(1280, 900)]) {
     testWidgets('Markdown private image uses shared media at $size',
         (tester) async {

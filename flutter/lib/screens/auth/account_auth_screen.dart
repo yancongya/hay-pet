@@ -101,7 +101,7 @@ class _AccountAuthScreenState extends ConsumerState<AccountAuthScreen> {
                 size: 56, color: Theme.of(context).colorScheme.primary),
             const SizedBox(height: HayPetSpacing.md),
             Text(
-              'Hay!Pet',
+              'HeyPet',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.headlineMedium,
             ),
@@ -174,6 +174,7 @@ class _AccountAuthScreenState extends ConsumerState<AccountAuthScreen> {
                       labelText: '密码',
                       prefixIcon: const Icon(Icons.lock_outline),
                       suffixIcon: IconButton(
+                        tooltip: _obscurePassword ? '显示密码' : '隐藏密码',
                         onPressed: () => setState(
                           () => _obscurePassword = !_obscurePassword,
                         ),

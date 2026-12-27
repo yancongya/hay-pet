@@ -43,6 +43,24 @@ final Map<String, IconData> lucideIconMap = {
   'Image': Icons.image_outlined,
   'Play': Icons.play_circle_outline,
   'ChevronDown': Icons.keyboard_arrow_down,
+  'Bowl': Icons.rice_bowl_outlined,
+  'BriefcaseMedical': Icons.medical_services_outlined,
+  'Gamepad2': Icons.sports_esports_outlined,
+  'Puzzle': Icons.extension_outlined,
+  'MoreHorizontal': Icons.more_horiz,
+  'ShowerHead': Icons.shower_outlined,
+  'GraduationCap': Icons.school_outlined,
+  'Medal': Icons.workspace_premium_outlined,
+  'FilePenLine': Icons.edit_note_outlined,
+  'UserRoundCog': Icons.manage_accounts_outlined,
+  'Settings': Icons.settings_outlined,
+  'ReceiptText': Icons.receipt_long_outlined,
+  'NotebookTabs': Icons.menu_book_outlined,
+  'Heart': Icons.favorite_border,
+  'Hand': Icons.back_hand_outlined,
+  'Smile': Icons.sentiment_satisfied_alt,
+  'Feather': Icons.air,
+  'Hospital': Icons.local_hospital_outlined,
 };
 
 IconData resolveIcon(String name) {
@@ -52,9 +70,19 @@ IconData resolveIcon(String name) {
 final List<String> allIconNames = lucideIconMap.keys.toList();
 
 const List<String> defaultExpenseCategoryIcons = [
-  'UtensilsCrossed', 'Stethoscope', 'Scissors', 'Footprints', 'Package', 'Box',
+  'UtensilsCrossed',
+  'Stethoscope',
+  'Scissors',
+  'Footprints',
+  'Package',
+  'Box',
 ];
 
 const List<String> defaultEventTypeIcons = [
-  'Syringe', 'Stethoscope', 'Bug', 'Thermometer', 'Scissors', 'Box',
+  'Syringe',
+  'Stethoscope',
+  'Bug',
+  'Thermometer',
+  'Scissors',
+  'Box',
 ];

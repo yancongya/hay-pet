@@ -126,6 +126,233 @@ void main() {
     expect(container.read(sessionProvider).accountUserId, 'same-user');
   });
 
+  for (final failedPushes in [0, 1, 3]) {
+    test(
+        'offline startup retries account and drains the same queue (push retries: $failedPushes)',
+        () async {
+      SharedPreferences.setMockInitialValues({
+        'access_token': 'old-token',
+        'auto_sync': true,
+      });
+      await const AccountIdentityStore().remember(
+          backendUrl: _backend, token: 'old-token', userId: 'same-user');
+      var online = false;
+      var verifies = 0;
+      var pushes = 0;
+      final delayAttempts = <int>[];
+      final pushed = Completer<void>();
+      final container = ProviderContainer(overrides: [
+        databaseProvider.overrideWith((ref) {
+          final database = AppDatabase.memory();
+          ref.onDispose(database.close);
+          return database;
+        }),
+        apiBaseUrlProvider.overrideWithValue(_backend),
+        accountApiClientProvider.overrideWith((ref) {
+          final token =
+              ref.watch(sessionProvider.select((state) => state.token));
+          return ApiClient(
+            baseUrl: _backend,
+            tokenProvider: () async => token,
+            httpClient: MockClient((request) async {
+              expect(request.headers['Authorization'], 'Bearer old-token');
+              if (request.url.path.endsWith('/auth/me')) {
+                verifies++;
+                if (!online) throw http.ClientException('offline');
+                return _response({'id': 'same-user'});
+              }
+              if (request.url.path.endsWith('/sync/push')) {
+                pushes++;
+                final body = jsonDecode(request.body) as Map;
+                final changes = body['changes'] as List;
+                expect(changes, hasLength(1));
+                expect(changes.single['entity_id'], 'offline-weight');
+                if (pushes <= failedPushes) {
+                  throw http.ClientException('connection lost during push');
+                }
+                if (!pushed.isCompleted) pushed.complete();
+                return _response({
+                  'results': [
+                    {
+                      'entity_type': 'weight',
+                      'entity_id': 'offline-weight',
+                      'status': 'accepted'
+                    },
+                  ]
+                });
+              }
+              if (request.url.path.endsWith('/devices')) {
+                return _response({'device_id': 'scoped-device'});
+              }
+              if (request.url.path.endsWith('/sync/pull')) {
+                return _response(
+                    {'changes': [], 'cursor': 0, 'has_more': false});
+              }
+              return http.Response('[]', 200,
+                  headers: {'content-type': 'application/json'});
+            }),
+          );
+        }),
+        syncAccountRecoveryDelayProvider.overrideWithValue((attempt) {
+          delayAttempts.add(attempt);
+          return const Duration(milliseconds: 20);
+        }),
+        syncRealtimeChannelFactoryProvider
+            .overrideWithValue((_) => FakeWebSocketChannel()),
+      ]);
+      addTearDown(container.dispose);
+      await container.read(sessionProvider.notifier).load();
+      final store = container.read(syncChangeStoreProvider);
+      await store.enqueue(PendingSyncChange(
+        localId: 'pending-offline',
+        entityType: 'weight',
+        entityId: 'offline-weight',
+        action: 'create',
+        updatedAt: DateTime.utc(2026, 12, 27),
+        data: {'weight': 48.7, 'unit': 'g'},
+      ));
+      final sync = container.read(syncBackupProvider.notifier);
+      await sync.load();
+      expect(
+          (await _settled(container)).status, CloudAccountStatus.unavailable);
+      expect(await store.countPending(), 1);
+      online = true;
+      await pushed.future.timeout(const Duration(seconds: 2));
+      final deadline = DateTime.now().add(const Duration(seconds: 2));
+      while (
+          await store.countPending() > 0 && DateTime.now().isBefore(deadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(container.read(cloudAccountProvider).isConnected, isTrue);
+      expect(container.read(sessionProvider).token, 'old-token');
+      expect(verifies, greaterThanOrEqualTo(2));
+      expect(await store.countPending(), 0);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(pushes, failedPushes + 1);
+      expect(delayAttempts.length, greaterThanOrEqualTo(failedPushes + 1));
+      expect(delayAttempts, List<int>.generate(delayAttempts.length, (i) => i));
+      // A new outage after the queue successfully drains starts at 2s again.
+      final previousAttempts = delayAttempts.length;
+      container.read(cloudAccountProvider.notifier).reportFailure(
+          http.ClientException('new interruption after successful recovery'));
+      expect(delayAttempts.length, previousAttempts + 1);
+      expect(delayAttempts.last, 0);
+      final recoveryDeadline = DateTime.now().add(const Duration(seconds: 2));
+      while (!container.read(cloudAccountProvider).isConnected &&
+          DateTime.now().isBefore(recoveryDeadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(container.read(cloudAccountProvider).isConnected, isTrue);
+      expect(await store.countPending(), 0);
+      expect(pushes, failedPushes + 1);
+    });
+  }
+
+  for (final status in ['disabled', '401', '403', 'malformed']) {
+    test('auto recovery does not retry $status', () async {
+      SharedPreferences.setMockInitialValues({
+        'access_token': 'old-token',
+        'auto_sync': status != 'disabled',
+      });
+      await const AccountIdentityStore().remember(
+          backendUrl: _backend, token: 'old-token', userId: 'same-user');
+      var calls = 0;
+      final database = AppDatabase.memory();
+      addTearDown(database.close);
+      final container = await _container((request) async {
+        expect(request.url.path, '/api/v1/auth/me');
+        calls++;
+        if (status == 'disabled') throw http.ClientException('offline');
+        if (status == 'malformed') return _response({});
+        return _response({'detail': 'Denied'}, int.parse(status));
+      },
+          database: database,
+          recoveryDelay: (_) => const Duration(milliseconds: 20));
+      final sync = container.read(syncBackupProvider.notifier);
+      await sync.load();
+      await _settled(container);
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+      expect(calls, 1);
+      expect(container.read(sessionProvider).token, 'old-token');
+    });
+  }
+
+  test('turning auto sync off cancels a scheduled account recovery', () async {
+    SharedPreferences.setMockInitialValues({
+      'access_token': 'old-token',
+      'auto_sync': true,
+    });
+    await const AccountIdentityStore().remember(
+        backendUrl: _backend, token: 'old-token', userId: 'same-user');
+    var calls = 0;
+    final database = AppDatabase.memory();
+    addTearDown(database.close);
+    final container = await _container((_) async {
+      calls++;
+      throw http.ClientException('offline');
+    },
+        database: database,
+        recoveryDelay: (_) => const Duration(milliseconds: 100));
+    final sync = container.read(syncBackupProvider.notifier);
+    await sync.load();
+    await _settled(container);
+    await sync.setAutoSync(false);
+    await Future<void>.delayed(const Duration(milliseconds: 180));
+    expect(calls, 1);
+    expect(container.read(syncBackupProvider).autoSync, isFalse);
+  });
+
+  test(
+      'replacing the session cancels old-account recovery and preserves its queue',
+      () async {
+    SharedPreferences.setMockInitialValues({
+      'access_token': 'old-token',
+      'auto_sync': true,
+    });
+    await const AccountIdentityStore().remember(
+        backendUrl: _backend, token: 'old-token', userId: 'same-user');
+    var oldCalls = 0;
+    final database = AppDatabase.memory();
+    addTearDown(database.close);
+    final container = await _container((request) async {
+      if (request.headers['Authorization'] == 'Bearer old-token') {
+        oldCalls++;
+        throw http.ClientException('offline');
+      }
+      if (request.url.path.endsWith('/devices')) {
+        return _response({'device_id': 'new-device'});
+      }
+      if (request.url.path.endsWith('/auth/me')) {
+        return _response({'id': 'new-user'});
+      }
+      if (request.url.path.endsWith('/sync/push')) {
+        fail('Old pending queue must not be pushed after account switch');
+      }
+      return _response({'changes': [], 'cursor': 0, 'has_more': false});
+    },
+        database: database,
+        recoveryDelay: (_) => const Duration(milliseconds: 100));
+    final oldStore = container.read(syncChangeStoreProvider);
+    await oldStore.enqueue(PendingSyncChange(
+        localId: 'old-pending',
+        entityType: 'weight',
+        entityId: 'old-weight',
+        action: 'update',
+        updatedAt: DateTime.utc(2026, 12, 27),
+        data: {'weight': 48.7}));
+    final sync = container.read(syncBackupProvider.notifier);
+    await sync.load();
+    await _settled(container);
+    await container
+        .read(sessionProvider.notifier)
+        .setToken('new-token', verifiedUserId: 'new-user');
+    await _settled(container);
+    await Future<void>.delayed(const Duration(milliseconds: 180));
+    expect(oldCalls, 1);
+    expect(await oldStore.countPending(), 1);
+    expect(container.read(cloudAccountProvider).userId, 'new-user');
+  });
+
   test('relogin verifies replacement token for the same account', () async {
     final container = await _container((request) async {
       if (request.headers['Authorization'] == 'Bearer old-token') {
@@ -299,10 +526,16 @@ void main() {
 Future<ProviderContainer> _container(
   Future<http.Response> Function(http.Request) handler, {
   AppDatabase? database,
+  Duration Function(int)? recoveryDelay,
 }) async {
   final container = ProviderContainer(overrides: [
     apiBaseUrlProvider.overrideWithValue(_backend),
     if (database != null) databaseProvider.overrideWithValue(database),
+    if (recoveryDelay != null) ...[
+      syncAccountRecoveryDelayProvider.overrideWithValue(recoveryDelay),
+      syncRealtimeChannelFactoryProvider
+          .overrideWithValue((_) => FakeWebSocketChannel()),
+    ],
     accountApiClientProvider.overrideWith((ref) {
       final token = ref.watch(sessionProvider.select((state) => state.token));
       return ApiClient(

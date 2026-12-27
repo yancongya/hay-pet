@@ -1,6 +1,6 @@
 # Flutter Component Map
 
-This file maps Hay!Pet Web concepts to Flutter components and BeeCount references.
+This file maps HeyPet Web concepts to Flutter components and BeeCount references.
 
 | Feature | Web Source | Flutter Target | BeeCount Flutter Reference | Notes |
 |---|---|---|---|---|

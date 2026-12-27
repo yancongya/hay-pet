@@ -52,7 +52,7 @@ def bootstrap_admin(db: Session, data_dir: str = "/data") -> None:
 
     # 打印醒目横幅
     print("\n" + "=" * 60)
-    print("  Hay!Pet 初次启动 - 管理员账户已创建")
+    print("  HeyPet 初次启动 - 管理员账户已创建")
     print("=" * 60)
     print(f"  邮箱: {email}")
     print(f"  密码: {password}")

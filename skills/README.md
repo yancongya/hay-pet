@@ -1,12 +1,12 @@
-# Hay!Pet Skills
+# HeyPet Skills
 
-Hay!Pet uses a small routing model for project skills. Avoid loading every skill for every task.
+HeyPet uses a small routing model for project skills. Avoid loading every skill for every task.
 
 ## Skill Roles
 
 | Skill | Role | Use when |
 | --- | --- | --- |
-| `haypet-development` | Local Codex entry/router skill | Any Hay!Pet task in Codex |
+| `haypet-development` | Local Codex entry/router skill | Any HeyPet task in Codex |
 | `haypet-dev` | Repo full-stack overview | Backend/Web feature structure or repo orientation |
 | `haypet-flutter` | Flutter implementation details | Flutter screens, providers, repositories, Drift, MD3 |
 | `beecount-align` | BeeCount reference lookup | Matching BeeCount hierarchy, sync discipline, or UI structure |

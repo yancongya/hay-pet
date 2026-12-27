@@ -484,8 +484,8 @@ export default {
   parrot: {
     breed: {
       budgerigar: '虎皮鹦鹉',
-      cockatiel: '牡丹鹦鹉',
-      lovebird: '玄凤鹦鹉',
+      cockatiel: '玄凤鹦鹉',
+      lovebird: '牡丹鹦鹉',
       sunConure: '小太阳鹦鹉',
       monkParakeet: '和尚鹦鹉',
       africanGrey: '非洲灰鹦鹉',
@@ -665,7 +665,7 @@ export default {
     },
     pat: {
       title: '个人访问令牌',
-      description: '用于 MCP 客户端（如 Claude Desktop）连接到 Hay!Pet 的长期令牌',
+      description: '用于 MCP 客户端（如 Claude Desktop）连接到 HeyPet 的长期令牌',
       create: '新建令牌',
       createTitle: '创建新令牌',
       created: '令牌已创建',
@@ -793,7 +793,7 @@ export default {
     title: 'AI 助手',
     ready: '准备就绪',
     demoMode: '演示模式',
-    welcomeTitle: '你好，我是 Hay!Pet AI 助手',
+    welcomeTitle: '你好，我是 HeyPet AI 助手',
     welcomeDesc: '我可以帮你查询和分析宠物数据，记录新的体重、花费和事件。',
     inputPlaceholder: '问问关于你宠物的问题...',
     inputHint: '按 Enter 发送，Shift + Enter 换行',
@@ -896,7 +896,7 @@ export default {
     copied: '已复制',
     close: '关闭',
     generating: '生成中...',
-    posterTitle: 'Hay!Pet 数据报告',
+    posterTitle: 'HeyPet 数据报告',
     qrCode: '二维码',
     scanToView: '扫码查看详情',
     achievements: '成就',

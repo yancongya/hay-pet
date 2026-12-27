@@ -1,11 +1,11 @@
 {
-    "name": "haypet_mobile",
-    "short_name": "haypet_mobile",
+    "name": "HeyPet",
+    "short_name": "HeyPet",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "HeyPet – Pet care and growth journal.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

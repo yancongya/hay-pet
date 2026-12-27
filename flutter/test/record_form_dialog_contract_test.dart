@@ -470,4 +470,45 @@ void main() {
     expect(find.text('确定'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+  testWidgets(
+      'task detail blocks background reminder input but keeps header and return',
+      (tester) async {
+    await pumpComposer(tester);
+    await tester.tap(find.byKey(const ValueKey('record-tab-event')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('打卡任务'));
+    await tester.pumpAndSettle();
+    final category = find.text('疫苗').last;
+    await tester.ensureVisible(category);
+    await tester.pumpAndSettle();
+    await tester.tap(category);
+    await tester.pumpAndSettle();
+    final reminder = find.byKey(const ValueKey('checkin-reminder-time'));
+    expect(
+        find.ancestor(
+            of: reminder,
+            matching: find.byWidgetPredicate(
+                (w) => w is ExcludeSemantics && w.excluding)),
+        findsOneWidget);
+    expect(reminder.hitTestable(), findsNothing);
+    final editor = find.byWidgetPredicate(
+        (w) => w is TextField && w.decoration?.hintText == '记录事件说明');
+    expect(editor.hitTestable(), findsOneWidget);
+    await tester.enterText(editor, 'Checkin notes');
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(editor).controller?.text, 'Checkin notes');
+    expect(find.text('选择提醒时间'), findsNothing);
+    expect(find.byKey(const ValueKey('record-tab-weight')).hitTestable(),
+        findsOneWidget);
+    await tester.tap(find.byTooltip('返回分类'));
+    await tester.pumpAndSettle();
+    expect(editor, findsNothing);
+    expect(
+        find.ancestor(
+            of: reminder,
+            matching: find.byWidgetPredicate(
+                (w) => w is ExcludeSemantics && w.excluding)),
+        findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 }

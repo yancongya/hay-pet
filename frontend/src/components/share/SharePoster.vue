@@ -49,7 +49,7 @@ defineExpose({
     <div class="poster-washi washi-b" />
 
     <div class="poster-header">
-      <span>Hay!Pet</span>
+      <span>HeyPet</span>
       <strong>{{ year }} 涂鸦小传</strong>
     </div>
 
@@ -83,7 +83,7 @@ defineExpose({
     <div class="poster-footer">
       <div>
         <span>宠物成长记录</span>
-        <strong>Hay!Pet 年度小传</strong>
+        <strong>HeyPet 年度小传</strong>
       </div>
       <QRCode :text="shareLink" :size="64" />
     </div>

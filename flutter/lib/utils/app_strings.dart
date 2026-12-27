@@ -16,7 +16,7 @@ class AppStrings {
 
   bool get _isEnglish => locale.languageCode == 'en';
 
-  String get appName => 'Hay!Pet';
+  String get appName => 'HeyPet';
   String get home => _isEnglish ? 'Home' : '首页';
   String get profile => _isEnglish ? 'Profile' : '档案';
   String get insights => _isEnglish ? 'Insights' : '洞察';

@@ -1070,33 +1070,41 @@ class _LessonHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: _cardDecoration(context),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('音频训练',
-                    style: TextStyle(
-                        color: Theme.of(context).colorScheme.primary,
-                        fontWeight: FontWeight.w900)),
-                const SizedBox(height: 4),
-                Text('网课', style: HayPetTextStyles.title(context)),
-                const SizedBox(height: 6),
-                Text('$petName 的学唱音频、循环播放和播放记录。',
-                    style: TextStyle(color: HayPetText.secondary(context))),
-              ],
-            ),
-          ),
-          FilledButton.icon(
-            onPressed: uploading ? null : onUpload,
-            icon: const Icon(Icons.upload_file),
-            label: Text(uploading ? '上传中' : '上传音频'),
-          ),
-        ],
+    final largeText = MediaQuery.textScalerOf(context).scale(14) > 20;
+    final title = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('音频训练',
+            style: TextStyle(
+                color: Theme.of(context).colorScheme.primary,
+                fontWeight: FontWeight.w800)),
+        const SizedBox(height: 4),
+        Text('网课', style: HayPetTextStyles.title(context)),
+        const SizedBox(height: 6),
+        Text('$petName 的学唱音频、循环播放和播放记录。',
+            style: TextStyle(color: HayPetText.secondary(context))),
+      ],
+    );
+    final button = FilledButton.icon(
+      onPressed: uploading ? null : onUpload,
+      icon: const Icon(Icons.upload_file),
+      label: Text(uploading ? '上传中' : '上传音频'),
+    );
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: LayoutBuilder(builder: (context, constraints) {
+          if (largeText && constraints.maxWidth < 420) {
+            return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [title, const SizedBox(height: 12), button]);
+          }
+          return Row(children: [
+            Expanded(child: title),
+            const SizedBox(width: 8),
+            button
+          ]);
+        }),
       ),
     );
   }
@@ -1117,21 +1125,31 @@ class _StatsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        _StatCard(
-            icon: Icons.library_music_outlined,
-            value: '$audioCount',
-            label: '音频'),
-        _StatCard(
-            icon: Icons.play_circle_outline, value: '$playCount', label: '播放'),
-        _StatCard(icon: Icons.timer_outlined, value: '$minutes', label: '分钟'),
-        _StatCard(
-            icon: Icons.local_fire_department_outlined,
-            value: '$activeDays',
-            label: '打卡天数'),
-      ],
-    );
+    final cards = [
+      _StatCard(
+          icon: Icons.library_music_outlined,
+          value: '$audioCount',
+          label: '音频'),
+      _StatCard(
+          icon: Icons.play_circle_outline, value: '$playCount', label: '播放'),
+      _StatCard(icon: Icons.timer_outlined, value: '$minutes', label: '分钟'),
+      _StatCard(
+          icon: Icons.local_fire_department_outlined,
+          value: '$activeDays',
+          label: '打卡天数'),
+    ];
+    return LayoutBuilder(builder: (context, constraints) {
+      final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+      final cols = constraints.maxWidth < 400 || scale > 1.5 ? 2 : 4;
+      final width =
+          (constraints.maxWidth - (cols - 1) * HayPetSpacing.sm) / cols;
+      return Wrap(
+          spacing: HayPetSpacing.sm,
+          runSpacing: HayPetSpacing.sm,
+          children: [
+            for (final card in cards) SizedBox(width: width, child: card)
+          ]);
+    });
   }
 }
 
@@ -1145,11 +1163,9 @@ class _StatCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
-      child: Container(
-        margin: const EdgeInsets.only(right: 8),
+    return Card(
+      child: Padding(
         padding: const EdgeInsets.all(12),
-        decoration: _cardDecoration(context),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1276,7 +1292,7 @@ class _Panel extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          child,
+          Material(type: MaterialType.transparency, child: child),
         ],
       ),
     );
@@ -1352,11 +1368,7 @@ class _EventTile extends ConsumerWidget {
 BoxDecoration _cardDecoration(BuildContext context) {
   return BoxDecoration(
     color: HayPetSurface.card(context),
-    borderRadius: BorderRadius.circular(18),
-    border: Border.all(color: HayPetBorder.card(context)),
-    boxShadow: Theme.of(context).brightness == Brightness.dark
-        ? null
-        : HayPetShadows.card,
+    borderRadius: HayPetRadius.xlAll,
   );
 }
 

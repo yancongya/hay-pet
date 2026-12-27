@@ -1,0 +1,44 @@
+name: Release plan (read-only)
+
+# An explicit, non-publishing workflow. No run on push, no credentials,
+# no signing, no deployment, no Shorebird upload.
+on:
+  workflow_dispatch:
+    inputs:
+      base:
+        description: "Verified base release commit SHA (or tag)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact selected revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify generated preset catalog
+        run: |
+          python3 scripts/generate-pet-config.py --check
+          python3 -m unittest discover -s scripts/tests -p test_pet_catalog_generation.py
+      - name: Verify routing contract
+        run: python3 -m unittest discover -s scripts/tests -p test_plan_release.py
+      - name: Produce read-only release plan
+        env:
+          BASE: ${{ inputs.base }}
+        run: |
+          python3 scripts/plan-release.py --base "$BASE" --target "$GITHUB_SHA" > release-plan.json
+          python3 -c 'import json; p=json.load(open("release-plan.json")); assert p["publish_authorized"] is False and p["mode"]=="dry-run"; print("Routes:", ", ".join(p["routes"]))'
+      - name: Retain plan for review
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-plan
+          path: release-plan.json
+          if-no-files-found: error
+          retention-days: 7

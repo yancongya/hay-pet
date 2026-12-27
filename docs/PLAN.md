@@ -1,4 +1,4 @@
-# Hay!Pet 当前计划
+# HeyPet 当前计划
 
 更新：2026-12-26。本文是唯一当前待办、执行顺序和进展摘要，不依赖 GSD 插件。
 协作方式见 [开发规范](development-standards.md#planning-and-execution)，
@@ -165,6 +165,11 @@
 - 详细记录：[回归报告及 11 月 4 日续验](verification/2026-11-03-regression.md)。
   新行为必须有新证据，不能沿用历史通过结论。
 
+## Miuix 视觉改造（2026-12-27，新计划）
+
+- [Miuix 设计体系改造 SPEC](flutter/features/miuix-design-spec.md)：保留 Flutter / Riverpod / Drift 和原业务架构，按 M0 基线、M1 组件设计样板、M2 首页与设置、M3 高频业务、M4 专项页面、M5 全量与设备验收推进。M0 部分取证、M1 组件候选 24/24 自动验证通过，独立视觉样板 r2 真实渲染已复核、明暗图已交用户确认；真实 release Web 同账号登录、首页/设置与暗色实际渲染通过；Vue 全量 699/699 通过；Flutter 首轮 3792 通过 / 29 失败 / 10 跳过，串行 r2 3814 通过 / 7 失败 / 10 跳过（6 项链接权限、1 项内存宠物 ID 碰撞，已复现并修复，相关 115/115 通过；r3 3816 通过 / 6 失败（均 Windows 链接权限）/ 10 跳过，analyze 通过）；后端首轮 1428 通过 / 48 失败 / 1 错误，均保留 Windows 平台缺口和真实缺陷。已新增 Windows Flutter runner（6/6 门禁测试通过）并开始定向修复与串行复测；Android 16 隔离模拟器原生入口 1/1、独立真实产品 APK、同账号 Android/Vue、明暗像素及离线记录关开回读已取得证据，恢复网络后自动认证/推送未恢复（90秒及重试认证后45秒仍0），人工恢复后手动同步、重复同步与 Vue 重载证实同一记录仅1条；缺口纳入 P1，完整业务及真实设备仍待验收。M0 可独立完成的基线已收束；2026-12-27 13:58 用户确认 M1 r2 样板，M2 正式设置、首页、导航开始实施。详见 [12/27 阶段记录](verification/2026-12-27-miuix-m0-m1.md)。M1 风格已确认，M2 按批次实际验收后进入 M3。 M2 第一批已接正式主题/设置/首页/导航，定向回归 67/67（含导航32组合、真实 shell 非重叠断言）；实际产品 Web r2 同账号和同步主题（服务器 dark、Vue 重载 dark）及 320/1280 滚动验证；实际 Web r4 独立进程同账号重新登录且暗色还原通过；Android 16 独立原生实际登录与主题切换、强制退出重开回读同账号和暗色通过，临时数据/进程清理验证。M2 核心批次已收束；全量、真实设备/iOS和所有键盘/语言组合仍留 M5。M3 明细、记录编辑、分类/附件及档案开始实施。第一批统一主题/空态/表单，定向120/120、analyze 0；第二批窄屏搜索/日历首轮及 r2 56过2失败，发现大字日历行高及日期标题，r3 58/58，analyze 0，真实 Web build 0；正在进行实账号记录双向验收，Vue→Flutter 真实44.5g及附件确认；发现预览全屏语义拦截，修复并加回归；最近记录单位和金额显示修复，第三批117/117，分析与release构建0；真实体重双向创建编辑/附件播放/取消删除及删除/API回读 r6 已验。花费与普通事件双向创建/修改/取消删除与确认删除/API回读 r3 已通过；第四批档案/打卡/分类/附件样式与档案编辑输入修复后153/153、analyze 0，实际档案备注双向连续输入与保留兄弟字段已验。打卡发现 Web 模态背景提醒抢点，修复焦点/语义/触控与返回分类，96/96、analyze 0；真实打卡 r4 重建后详情备注输入成功，Flutter实际标签选择稳定ID、Vue完成Flutter打卡及Flutter刷新记录已证；Vue创建的待办Flutter实际出现，反向 Vue建任务→Flutter实际完成→父子API及Vue读回通过；档案媒体 canonical scoped 实际上传/裁剪/替换/清除及Flutter重登头像渲染通过。M3 核心阶段收束，M4 洞察/年报/相册/网课/AI/认证/其余设置按批次新验收；洞察首批59/59及相册网课批84/84，analyze 0，真实带记录与媒体页面矩阵开始；跨端完整标签治理、原生全业务、真机/iOS、所有未解释失败仍留专项与M5。 15:25 M4 r1 真实 Web 10/30 自动通过（定位与弹层失败保留、runtime errors 0）；第三批修复按钮变体、个性化弹层关闭、AI触控与认证提示，98/98、审计脚本15/15，r2待真实验收。 r2 release/analyze 0；15:28真实Web30/30、主题9/9、年度报告打开、媒体选图/音频/实际播放双端实时与REST全通过，设置与报告导出仍测试。 15:30设置11字段25次真实双端写、离线合并、重登恢复等全通过。 15:38 报告真实两次1116×2460导出成功但320裁切；AI实际日志显示同时间戳ID碰撞，修复真实报告缩放/减动效、AI唯一ID与角色/操作按钮，第四批30/30；r3真实待测。M5独立Vue/后端全量开始，Flutter/Android/canonical待专项收束。 15:44 M4核心真实Web专项完成：r3报告实际下载1116×2460及320完整预览、AI3唯一角色与暗色持久、设置20+暗色档案独立复核通过，隔离清理完成。M5 Vue 699/699、check:full修正?raw解析后0，全量Flutter/后端/canonical进行中。 15:46 M5 Flutter全量3868通过/10跳过/6与M0精确同名Windows权限失败，无新增；原canonical Windows安全统计失败保留，scoped其余真实旅程、最新Android APK安装/实机模拟器重试和后端全量进行中。 16:04 Android新APK实际五页/主题/重启、离线48.7g保留及手动重试+同步/API唯一ID/Vue读回通过，P1自动重连仍失败；相册收藏/标签/删除、宠物删除及Vue128状态真实通过。原生测试环境清理，后端全量/成员重登/性能未完。用户新增P6正式分发前热更新需求，部署指南已同步。 16:05成员精确密码重置/旧会话失效/双端重登入/A→B→A隔离全通过；后端全量、性能最终对照待完成。 16:39 M5后端1430通过/46失败/1错误，较M0修复2项、无新增失败且原错误同名；最终Flutter3877通过/10跳过/6项errno1314同基线；真实Web可读首屏1.718→1.697秒、导航P95 172→155ms，10/10次截图匹配；JS堆内存+12.4%及带截图帧采样差异待独立复验，不写作性能全部通过。 16:50 M5 Windows可执行范围收束：统一本地CanvasKit可读首屏1.916→1.871秒，独立真实浏览器空闲/导航P95同7.4ms、传输+8975B；GC诊断保留heap+6.5%，无截图导航后暂存heap+13.7%作为明确观察例外，截图匹配延迟不稳定；不冒充原生/真实大数据滚动。所有专用测试服务/目录凭据已清，日志脱敏。canonical Windows安全库存不支持仍未全通过、真实物理/iOS/正式签名升级待P1–P7；P6热更新首次正式分发前单列准备。
+- 不替代 P1–P7、不暂停或标记已有任务完成；不修改后端契约、正式数据库、发版或部署。真实账号、完整截图与原生证据边界见 SPEC。
+
 ## 剩余工作
 
 当前优先推进 P1，再按 P2、P3 补齐用户可见流程。P4 是公网入口前置条件；
@@ -173,12 +178,12 @@ P5 根据可用平台推进，不把设备缺口误写成已通过，也不阻�
 
 | ID | 工作与当前缺口 | 完成所需证据 |
 | --- | --- | --- |
-| P1 | 原生离线数据安全：记录分区/outbox、创建恢复、微秒迁移、历史日志只读审计器、照片/音频元数据、设置事务/逐字段协议、宠物/标签持久化、本机整树删除补偿、父先子后推送、远端删宠保留/恢复/丢弃、本机媒体索引及二进制 outbox、受保护盘点/分层计量/持久引用检查、草稿/播放保护、可恢复媒体回收及目标离线缓存已有范围内证据；剩余原生恢复/回收 UI、崩溃后遗留使用保护的显式恢复策略 | 旧库升级、崩溃重启、A/B 切换、断网重连、并发编辑和权限失败测试；repository 测试与原生 UI 验收分开；实际历史记录恢复另需逐 ID 确认 |
+| P1 | 原生离线数据安全：记录分区/outbox、创建恢复、微秒迁移、历史日志只读审计器、照片/音频元数据、设置事务/逐字段协议、宠物/标签持久化、本机整树删除补偿、父先子后推送、远端删宠保留/恢复/丢弃、本机媒体索引及二进制 outbox、受保护盘点/分层计量/持久引用检查、草稿/播放保护、可恢复媒体回收及目标离线缓存已有范围内证据；剩余原生恢复/回收 UI、崩溃后遗留使用保护的显式恢复策略；12/27 Android 离线重启后自动账号恢复与待同步队列自动推送（M5真实复现；P1新增red→green，52项定向、analyze 0、新APK构建0，16:22 Android严格自动恢复及Vue同ID回读通过；连续推送失败退避red→green，40/40、analyze 0；16:29 最终APK同签名Debug覆盖安装保留登录与48.7g，第二次49.2g断网重启自动恢复及Vue同ID无重复通过；最终Flutter全量3877通过/10跳过/6项与M0完全同名errno1314，无新增失败） | 旧库升级、崩溃重启、A/B 切换、断网重连、并发编辑和权限失败测试；repository 测试与原生 UI 验收分开；实际历史记录恢复另需逐 ID 确认 |
 | P2 | Web/Flutter 剩余真实账号 UI：档案全字段、预设/上传头像与封面、日期/标签；花费/事件 CRUD 与循环打卡；kg/lb 编辑；配置/标签管理、权限与重登；全部日期/语言消费者与内部滚动内容。共享设置 11 项双向互通已在当前批次验收 | 同一 user ID 双向表单操作、API 回读、刷新/重登；逐字段矩阵和实际检查的窄屏明暗主题截图 |
 | P3 | 年报及三份报告：年份选择、真实数据与分析、拖动翻页、打印进退场中间帧、长图滚动/收回、头像/二维码/条形码及导出尺寸 | 按 [洞察契约](flutter/features/insights.md) 验证完整操作和导出文件，不以路由可打开或首屏渲染代替 |
 | P4 | 公网安全：私有媒体账号授权/匿名旁路已在本地三端验收；仍需上传限制、鉴权流、WebSocket token 日志脱敏、readiness 失败、环境密钥/CORS 及 HTTP/WebSocket/MCP 经代理的实际边界 | 本地反例测试及真实入口验证；本地 SDK/SSE 通过不等于 Tunnel/公网通过 |
 | P5 | 原生平台：可用 Android/iOS 工具链与模拟器；离线媒体/权限、Drift 同步、后台音频/闹钟/倒计时、音频焦点、Doze/重启、生物识别和长时运行 | [平台测试入口](flutter/TESTING_PLATFORMS.md) 的实际设备结果；分别注明自动化、模拟器和仍需真机的场景 |
-| P6 | BeeCount 对齐发版：稳定应用 ID、版本/build、正式签名、可复现候选包和 CI；现有 NAS + Cloudflare Tunnel 隔离预发布；安装升级与数据保留；最后评估可选 Dart 补丁 | 签名安装包及回滚验证；备份恢复、健康检查和同账号 Web/Flutter 升级同步；商店发布与原生/插件改动走完整发版，方案见 [部署指南](deployment.md) |
+| P6 | 12/27 第一批：真实包版本/build及构建渠道、关于页/设备注册/兼容心跳、本地发布分类 dry-run 已实现，Flutter 26/26、后端6/6、分类7/7，实际隔离Web/Android build42→43同账号同设备ID读回与Debug覆盖安装均通过，设备卡片显示真实版本，70/70；第二批官方 Shorebird SDK adapter/状态UI/启动与resume后台检查、5分钟限频、无强制重启，79/79（fake adapter状态与回归，真实签名基包/OTA待授权），build44真实普通Web/Android模拟器均正确显示热补丁不可用、同账号同设备ID/版本升级通过，Web对Shorebird补丁请求0；所有QA服务与数据清理；全量发现包版本读取Timer/同步IO等待两项新增及阻塞，已改首帧后台预读、dispose取消、同步不等待未缓存版本，99/99定向通过，最终全量3895通过/10跳过/6项原errno1314精确同名无新增；analyze0，build45最终普通Web/Android模拟器同账号、旧设备ID及真实版本回读通过，普通包不可用、Web 0补丁请求；专用QA资源清理完毕，本地P6收束，17:29用户授权Android直装测试项目及测试包上传（非公开/非付费）；独立test app ID/9001/专用签名副本已建立，CLI1.6.162已安装，匹配Flutter3.44.4已预缓存exit0，CLI OAuth登录5分钟超时且whoami仍未认证，17:53本人重新授权成功，免费个人Owner组织、HayPet OTA QA真实测试项目init-r2创建成功；隔离配置auto_update:false/patch_verification:strict，首次基包因Windows Kotlin跨盘缓存锁构建失败未上传，隔离Gradle禁增量和进程内重试中；真实staging基包/补丁/回滚验收仍待；正式ID/签名仍未确认、未动；BeeCount 对齐发版：稳定 ID、版本/build、正式签名、候选包和 CI；NAS/Tunnel 隔离预发布；先于首个正式分发准备可验证 Shorebird 签名基包与 Dart-only OTA/灰度；应用内版本、下载、待重启/完整升级提示及 Web 更新 | staging 真实签名基包→补丁→冷启动→回滚、断网/失败不丢数据；Android/iOS 分渠道，原生及不兼容变化走完整发版；正式推广需授权；[部署指南](deployment.md) |
 | P7 | 外部快照：WebDAV/S3/Supabase 真实服务验证，快照执行改为可取消后台任务 | 管理凭据经 bwvault 使用；真实上传/下载/恢复、重试、取消、保留策略与管理员隔离，不以 fake HTTP 测试代替 |
 
 P1-P3 继承原 Phase 22.1 的未完成项；P4-P7 继承原 Phase 22 的安全、
@@ -432,3 +437,166 @@ canonical r4 退出 0，独立测试端口已释放，用户 5177/5190 预览未
 
 旧 GSD 原文及路径映射见 [迁移归档](../.planning/archive/2026-11-04-gsd-retirement/README.md)。
 项目架构、需求 ID 和研究仍保留在原路径，按需查阅；本轮不做无关目录搬迁。
+
+- 18:20:06 接受基础包真实验收 6/6（ota-base-exit.json exit0）：实际更新器可用、真实基包 A、同 Android 设备 ID、关闭自动同步、飞行模式新建 51.7g、恢复网络后服务端仍无此记录；截图已留档。正式数据未访问。stage-patch-after-base.ps1 通过门禁，实际仅修改 QA About Dart 标记 A→B（patch-source-manifest.json），开始官方 staging 补丁构建，已获取实际 release 与 artifact，下载 AAB/补充产物中。未完成补丁上传、重启和回滚。
+## 18:23–18:28 Android 私有 OTA 端到端验收完成
+- 18:23:12 patch-9001-result.json exit0；patches-list-result.json exit0，实际 Android x86_64 patch #1，staging，21677 bytes（21.17 KiB），100% 仅测试轨道，不是公开 stable。严格 native/assets/build flag 检查未绕过；仅 Dart About 标记变化，3.44.4 引擎、基包版本 2.0.0+9001 不变。
+- 18:24:32 ota-patch-exit.json exit0，6/6：实际 SDK 下载并提示待重启、重启前仍基包 A、同一 APK 冷启动后显示补丁 B（当前 1/下次 1）、实际同账号同 51.7g 待同步记录、服务器未收到该记录。隔离进程日志证明 [shorebird] Patch signature is valid；原 APK SHA256 不变，没有重装。
+- 18:24:56 patch-rollback-result.json exit0；独立回读 patches-list-after-rollback-result.json exit0，真实 patch #1 is_rolled_back=true。18:26:52 ota-rollback-exit.json exit0，5/5：客户端检测回滚待重启、原 APP 冷启动 A、同账号和待同步记录保留、手动同步服务端 1 条、重复手动同步同 ID 无重复。基包6/6、实际补丁6/6、回滚5/5，全计17/17。证据 qa/native/ota-patch-downloaded-A.png、ota-patch-running-B.png、ota-rollback-base-A.png、ota-rollback-sync-complete.png 与各 JSON/签名日志。
+- 18:27:51 cleanup-result.json：仅独立模拟器 HayPet_OTA_QA 与 18088 后端已停止；只清理测试 runtime/avd/cache，保留实际 APK、截图、签名证据、私有测试项目及签名材料。原 APK SHA256 06A9DA36D5D70516940526FE90A28C8FB6D86C29DD79FAC7C99DF23C00F28E15。
+- 结论：Android x86_64 直装、真实 Shorebird 私有 OTA 基包/签名增量/重启/回滚/数据保留经过端到端实测。正式 ID、签名、生产渠道、ARM64 真机、iOS、正式 GitHub Actions 发布未验收或未获授权；老 Windows 安全存储/符号链接基线问题仍保留。不可将本实验结论扩展为正式发行已就绪。建议 GitHub Releases 负责签名整包，Shorebird 负责同基包内 Dart 小补丁（当前 Flutter 3.44.4 不支持新版 Flutter asset patching），CI 统一测试与 staging 审批，正式发布需要单独确认。
+## 18:31–18:40 更新产品化第三批（本地）
+- 用户确认优先 Shorebird，原 GitHub 整包弹窗仍作为原生/资源/依赖变更的兜底。GitHub CLI 只读确认 hay-pet 仓库 PRIVATE；禁止内置 PAT、私有 Release 凭据、公开源码或未经授权发布。
+- PatchReadyNotice 接入已解锁应用子树，自动检查后的真实 current/next 差异才显示 8 秒非模态提示，每次进程每个 transition 只提示一次，用户可以稍后，绝不强制终止。回滚同样提示；首次冷启动待重启、无效状态、锁屏、重复提醒均有测试。
+- FullReleaseNotifier 只在 Android direct、同时有编译期 HTTPS metadata URL/下载页/预期 SHA256 证书指纹时启用；无配置/其他渠道不访问。无重定向、无 token、限体积与超时、package ID/签名指纹/版本/build/摘要字段校验，严格拒绝低版本；打开固定编译期可信下载页须用户主动点击，不采纳 manifest 下发的 URL/命令、不静默安装。真实 APK 覆盖安装由 Android 系统验签，元数据指纹自身并不是下载包的签名证明。仅 Android direct About 显示整包入口；Shorebird 补丁优先。
+- URL 打开使用官方 url_launcher 6.3.0（当前 SDK 3.44.4，原生插件新增，下一次必须完整基包）。现有 scripts/plan-release.py 增加 android-manifest 只读子命令，从实际 aapt/apksigner verify 输出检查包 ID、整数 build、稳定版本、单个预期签名证书，再计算 APK SHA256/字节数；不上传、不发布。实际旧 QA APK 生成 qa-apk-manifest.json 匹配原始签名/摘要和版本，9/9 Python 路由/签名清单测试通过。
+- productize/patch-notice-tests-result.json exit0 17/17；dual-update-tests 初轮 25/25 但 analyze 4 项 lint（保留日志），r2 修正 flow braces/import、补强预期签名/摘要门禁，dual-update-tests-r2-result.json exit0 25/25，dual-update-analyze-r2-result.json exit0 无问题；git diff --check 0。实际发布源/原生链接仍需下一阶段授权验证；UI 测试注入受控响应，不代表私有 GitHub 下载实际可访问。
+- 已启动同一私人 QA app 的新独立快照 464 文件，Flutter 3.44.4、Android x86_64、2.0.0+9002、strict、auto_update:false、原 dedicated QA 证书，编译/上传进行中（仅授权测试项目）。18088 backend 与隔离 AVD 新目录已启动，账号随机 QA；继续真实自动提示验收，不触碰原9001证据、正式 ID、签名、发布。
+## 18:46–18:56 更新产品化真实 Android QA 验收
+- 新隔离测试 2.0.0+9002 release-9002-result.json exit0 18:46:07；实际 APK 签名证书与专用 QA 匹配，SHA256 26dfa391db462f821901f7ab6c32cdb674f5e429880b2aa81b5a1b182ad4e2ac，36,600,879 bytes；相同私人 QA 项目、无正式渠道。product-base-exit.json 18:48:19 exit0：实际登录、基包 A、更新器可用、staging 整包下载路由正确隐藏 4/4。
+- 18:50:22 patch-9002-result.json exit0，远端回读同版本 Android x86_64 staging #1，仅 Dart About 标记变化，33,187 bytes（约32.4 KiB）。18:51:45 product-patch-exit.json exit0，6/6：未点击检查，原 App 冷启动实际自动下载并显示非模态提醒；账号保留，重启前 A/待重启，重启后 B，实际 [shorebird] Patch signature is valid。
+- 18:51:47 远端指定同一私人测试项目 9002 staging #1 回滚 exit0，并单独回读 is_rolled_back=true。18:53:03 product-rollback-exit.json exit0，5/5：实际自动回滚提示、仍显示 B、重新冷启动恢复 A，账号保留。新增真实 15/15（9001 旧独立 17/17 仍留证），不使用 mock 代替真实设备。9002 证据 product-patch-automatic-notice.png、product-rollback-automatic-notice.png 真实查看并已发用户。
+- cleanup-result.json 18:55:58 确认本轮独立 backend 与模拟器停止，只有 QA runtime/avd/cache 清理；原 APK SHA256 保持一致、留档，正式数据/原 AVD/签名/生产项目不动。
+- Flutter 全量回归已启动，productize/flutter-full-productize.log/result；完成后用比较脚本与既有 3895/10/6（Windows 符号链接 errno1314）精确比对，并在无新增失败时串行构建实际 Flutter Web，验证新增浏览器插件编译。不要把全量基线权限失败说成全部测试通过。真实 Github 整包下载源（私有仓库，未批准 HTTPS 元数据托管/正式签名）仍无配置，客户端入口通过定向测试，不声称正式远端发布已验证。
+## 18:57–18:59 全量回归、Web 构建与只读 CI 准备
+- Flutter 全量 3903 通过 / 10 跳过 / 6 失败，flutter-full-productize-result.json exit1。flutter-full-productize-comparison.json 精确比对前次 P6 基线 3895/10/6，sameFailures=true、newFailures=[]、六条 errno1314；均为既有 Windows 符号链接权限，未调整权限或安全断言。本轮新增 8 项全量通过。
+- Flutter Web 实际 release build exit0 (18:58:23)，web-productize/version.json 2.0.0+1，未部署；独立 Web QA 18089/15200 运行真实登录/关于页/设备回读及无更新请求，待实际结果。
+- 本地新增 .github/workflows/release-plan.yml，仅 workflow_dispatch，contents:read，checkout/upload-artifact 固定官方 commit SHA（GitHub 官方 tag 回读），不在 push 自动执行、不读取发布凭据、不签名、不上传发布包、不发布补丁；手动执行仅生成只读 release-plan.json 审阅报告，7 天保留。YAML 本地结构检查及 release routing/signature 9/9 通过；尚未推送/运行远端 Actions，正式发布和正式 P6 app ID/签名待确认。
+## 19:00–19:01 第三批最终验收与正式发行门禁
+- 实际 Flutter Web 2.0.0+1 staging 已通过真实隔离账号端到端：初轮仅 Playwright 依赖已随旧 QA 清理导致 MODULE_NOT_FOUND，未声称产品失败；r2 隔离安装官方 Playwright 1.66.1 后 web-productize-r2-exit.json exit0，关于页版本/manifest 相符、真实同账号登录、旧设备 ID 更新版本、界面显示版本、Android 直装整包入口隐藏、运行错误 0、Shorebird 请求 0。实际截图 web-qa/web-about-productize.png、web-device-productize.png；web-qa/cleanup-result.json 19:00:57 只停 18089/15200、清理自己 runtime，正式数据未触碰。
+- 第三批验收：Flutter 定向25/25、Python 路由/签名清单9/9、Flutter analyze 0，新增真实 Android 产品化通知阶段15/15（另已验证 9001 OTA 17/17），全量3903/10/6 与旧权限失败精确一致、Web 真实 release 构建及账户 journey 通过。实际 QA 截图已发；没有提交、推送、正式 release 或稳定补丁。保留所有验证产物，QA 服务和模拟器已清。
+- 正式 Android 仍是开发占位 com.example.haypet_mobile；确定稳定包名与正式签名所有权是首次发行的下一道门禁。有旧安装/本地数据时必须核对原包名和签名，不能擅改；若首次正式发行可考虑 io.github.yancongya.haypet。私有 GitHub 发行源不能内置凭据，正式 HTTPS manifest/固定下载页需批准。正式发布配置、ARM64 真机、iOS、真正 GitHub 整包下载、GitHub Actions 远端执行仍未验收。此阶段可独立完成的实现与验证已收束，等待用户决定下一段正式发行准备。
+## 19:03–19:08 首次正式发行准备（品牌拼写确认门禁）
+用户 19:03 确认首次正式发行，原计划候选 Android ID io.github.yancongya.haypet；未授权公开发布。生成与 QA 独立的本地候选 PKCS12 RSA4096 证书，真实私钥条目和 SHA256 回读一致，目录 ACL 限当前 Windows 用户与 SYSTEM、密码 DPAPI 保护，便携恢复备份未验证、不允许正式发行。项目已暂接候选包名及 release 独立签名环境变量门禁，debug/profile 独立后缀；formal-android/signing-negative-result.json 确认无密钥 fail closed，release-graph-result.json 与 debug-graph-result.json 证实 release 含门禁、debug 不依赖正式签名。未开始签名 APK 或真实正式 Shorebird 注册/上传。19:07 用户指出早期 HayPet 可能为 HeyPet 拼写错误，已暂停；核对当前源码普遍沿用旧拼写，正在确认展示名和包名，不擅自修改历史数据键、GitHub 仓库及真实目录。之前候选 ID/签名尚非最终正式配置。
+
+### 19:36–19:40 品牌纠正与正式 Android 发行准备（进行中）
+
+- 用户要求继续、不要停，采用 HeyPet 及 `io.github.yancongya.heypet`；正式签名/包名已按正名重新准备，原 QA 身份及数据兼容键/路径、iOS bundle ID、私有仓库和工作目录不变。实际候选旧证书未发布，标记 superseded，保留。
+- 正式候选 PKCS12 RSA4096 私钥条目与证书指纹 `87322b3f36c6a406616d6f2e2dfcc8f8ae0a21579068e9cbb3cc101a03eac844` 已读回；本地 DPAPI/限定 ACL，便携恢复备份仍待验证，不公开发行。
+- 品牌资源、当前文档及原生配置检查已修正；Flutter gen-l10n exit0、analyze exit0、定向 57/57、Linux/Windows 可运行的本地发布路由单测 9/9，原生静态检查通过。Vue 全量/构建、后端定向及本地签名 APK 构建正在执行；证据 `output/playwright/p6-update-20261227/formal-heypet/`。完成后验证清单的真实包 ID、签名与 ABI。普通 Flutter 发布候选不代表 Shorebird 正式基包，正式 app 注册/上传/推送未授权。每半小时持续检查进度。
+
+
+#### 19:44 正名后实际本地签名 APK 与回归（进行中）
+- `formal-heypet/signed-local-build-result.json` exit0（Gradle Kotlin 跨盘增量缓存出现告警，编译器回退后仍实际成功），`signed-apk-verified-result.json` exit0；真实 `aapt` 回读 label HeyPet、`io.github.yancongya.heypet`、2.0.0+1；`apksigner` 签名证书 87322b3f36c6a406616d6f2e2dfcc8f8ae0a21579068e9cbb3cc101a03eac844；APK SHA256 c4b37c025b7017b57a53ad70c4c0ca02ccdb64b070779f0e74500070a0b10225，80,116,337 bytes；arm64-v8a/armeabi-v7a/x86_64 均存在实际 libapp.so。本地签名验证候选使用 example.invalid，不是正式分发包、不能收正式 Shorebird patch。
+- 新 `scripts/backup-android-signing.ps1` 只在用户交互输入独立恢复口令后生成外部加密备份，没有将正式密钥传输/复制。实际独立临时测试密钥恢复指纹一致、拒绝覆盖，`backup-helper-test-result.json` exit0；真实正式密钥恢复备份尚未验证。
+- 后端定向首轮 71/72：Windows 原有安全目录 FD 不支持，库存故意告警且 fail-closed，不是媒体消失。保留 POSIX 精确库存断言，Windows 断言 `secure_inventory_unsupported` 与不完整；所有平台再次真实导出被恢复的媒体与头像逐字节比较。r2 72/72；未放宽生产路径安全。
+- Vue 全量首轮 698/699，唯一失败未修改的 media.test.ts 默认 5 秒超时（实际并发启动 Gradle/分析时 6.9 秒），已在 Android 编译结束后启动 `--maxWorkers=2` 全量复测，然后 build；并未修改该测试的超时或断言。独立 AVD HeyPet_Signed_QA（emulator-5568）真实新包首装与启动检查在进行，未使用真实账号或正式 API。
+
+- 19:46:31 `native-startup-result.json` exit0：隔离 Android 16 x86_64 新 AVD 首次安装 Success，冷启动 Status ok，topResumedActivity 为 `io.github.yancongya.heypet/.MainActivity`；UI XML 读回 HeyPet，实拍截图 `signed-app-startup.png` 已复核并发用户；AndroidRuntime 错误日志为空。仅启动，不连接正式服务器/账号，也不是生产 OTA。
+- 19:47:28 `native-cleanup-result.json` exit0：仅控制的 HeyPet_Signed_QA/emulator-5568 停止且独立 AVD 删除，候选 APK SHA256 保持一致。旧用户 AVD、QA 证据以及正式业务数据未触碰。Vue 双 worker 复测仍在运行；后继 Flutter Web release 已排队，不并行 SDK 编译。
+
+
+### 19:51 首发预设与接口扩展性审计（只读代码/契约，未改变生产配置）
+
+- 用户关注宠物类型、品种、资料和头像的后续升级。后端 `server/src/defaults/pet_config.py` 内置 7 类、4 年龄段、6 品种、10 颜色、7 头像条目（5 个唯一素材，均存在），记录分类 6/10/4。7 类为鹦鹉/猫/狗/兔/仓鼠/鱼/其他；6 品种虎皮/玄凤/小太阳/非洲灰/英短/金毛。现有 `server/data` 无可读取的配置 SQLite 文件，以上并非生产数据库中管理员另行更新后的实际数量。
+- Web 静态 fallback 有 12 鹦鹉+33 其他类别品种，登录 `effective` 非空后只读后端；Flutter fallback 6 品种、5 头像、部分品种颜色与年龄段基准不同，`PetConfig` 未解析 age_stages、lifespan_years、account_override_version。后端 8 个品种颜色引用无定义（albino/cinnamon/normal/pearl/pineapple/silver/turquoise/whiteface）。
+- 已有公开全局 GET、管理员 PUT 全量快照、历史/回滚、全局头像 POST、登录态 effective、账号头像 POST；现有隔离 `test_pet_config_contract.py` 2/2 通过，覆盖管理员权限、增量版本、普通账号读回、私有头像隔离和回滚。Web 配置中心结构化编辑/导入导出；Flutter 账号隔离缓存/刷新，只读系统配置。
+- 待讨论/建议首发前补强：统一唯一预设源及生成离线 fallback，不凭空填医学基准；稳定 ID/别名、弃用保留历史、引用校验、schema 迁移、已有服务端快照的明确合并升级、并发版本冲突。实际 `_effective_config` 设置 account_override_version 但 `PetConfigResponse` 没声明，GET 响应会过滤该字段；全局初次 seed 后旧版本不会自动吸收新的默认配置。
+- 头像池当前设计明示与品种解耦（用户共享素材选择），可选分类/标签/排序/启停，不强绑品种；补全私有头像更新删除、ID/素材位置及真实图片校验。全量写当前只验证部分字段，非数据格式化的上传字节也被现有测试接受；不能声称上传内容已验证。档案固定字段存在，真正新增字段需 DB/model/API/Drift/跨端同步和导入导出兼容，不是新增 taxonomy 即可。
+- 同时 19:48 Vue 低并发 r2 47 文件/699测试全通过，19:49 Vue build exit0，19:51 Flutter Web release build/编译后 manifest/title HeyPet exit0。证据 formal-heypet/，没有发布。先保存审计结论，待用户确认是否扩大首发范围至完整预设升级；不直接改生产配置或用户真实资料。
+
+
+### 19:52–19:54 双端职责及统一预设方向（新增推进项）
+
+19:54 用户澄清：原方案对齐 BeeCount/BeeCount-Cloud，实际为 **Flutter 客户端 + Docker 部署的 Web 服务管理端**，Flutter Web 是同一客户端源码的浏览器预览/测试。保留 Vue 管理端及 FastAPI；不是要取消 Web 或把两套 UI 强行合并。当前 Dockerfile 实际构建 Vite 静态资源至 `/app/static`，FastAPI 运行于 8080，Compose 将 5180 映射至 8080，数据卷 `/data`；用户要统一的是服务端权威的配置、资料、头像与客户端缓存/同步契约。下一批优先：统一内置预设唯一来源/生成两端离线目录，补齐旧 Web 已有品种和缺失颜色，保留已有稳定 ID/历史别名/未知健康基准；版本化配置升级、账号头像和缓存契约、API 验收逐步补强。既有已签名候选取证保留，随后新变更应重新构建本地候选；不发布、不推送，不删除现有管理端。
+
+
+### 19:57 最新 BeeCount 双仓库对比
+
+已真实从官方 GitHub 独立浅克隆 BeeCount main `974b6e0c`（4.3.0 当日发布）、BeeCount-Cloud main `3576a9f6`（1.13.0 当日发布）；原固定参考 6/23 子模块未动。Git tree 完整对比（客户端 764→2508 文件，服务端 508→670），上游客户端/Cloud 配套升版、outbox、同步健康、操作幂等、分类迁移、可恢复备份、新年度回顾均列入 [独立开发对照规格](verification/2026-12-27-beecount-upstream-comparison.md)。顺序 S1 唯一预设源→S2 协议/版本门禁→S3 同步缺口→S4 Docker migration/隔离备份恢复→S5 体验→S6 发行；优先维护现有 HeyPet 业务与双端边界。只参考架构，不直接复用受限代码（最新 App 非商业协议、Cloud AGPL-3.0-only）。
+
+
+### 20:15 S1 实施及分批验收（继续）
+
+统一唯一服务端目录与生成快照（7/45/33/7，记录类别 8/16/4），保留旧中文品种别名、管理员选择和历史。新增只读升级预览/显式应用 API 和 Web 管理按钮；保留历史快照，不自动改真实服务器数据；已加入 stale version 前置条件、Flutter 前台30秒节流刷新与私有头像版本回读。Python 2/2、Flutter analyze0+86/86、Web typecheck0+83/83、后端15/15；独立真实 HTTP 普通账号读取新增全局配置和隔离私有头像，版本与本人1/他人0正确，Flutter repository 1/1，临时服务清理验证。详见 [S1 实际证据](verification/2026-12-27-s1-unified-pet-catalog.md)。全量 Flutter→Vue→Web/签名候选已排队；后续继续 S2 兼容协议与 S1 剩余头像安全/CRUD，不重复开发两套 UI。
+
+### 20:20 头像上传安全补强（服务端单独推进）
+- 复用既有 `media_image_safety.passive_svg` 和 raster 解码校验，为头像上传添加真实内容/格式一致性、被动 SVG、5MB+1 有界读取；读取端继续使用同一校验规则，避免重复实现。合法 MIME 为 generic octet-stream 时仍需实际内容校验；拒绝伪装图片、不安全 SVG 后不产生文件。旧外部损坏数据的读取/签名拒绝门槛不放宽。
+- r4 后端67通过、6失败均为 `test_supported_namespaces_still_reject_symlink_aliases` 在 Windows 创建测试符号链接阶段的 WinError 1314 权限基线，不是业务失败；保留日志并记录环境限制。补充伪造 raster/后缀不匹配前置拒绝、合法 generic MIME 测试，r5 排除仅6个已证实权限失败用例复验中。修改测试输入从假的字节换成实际 PNG/WebP，导入/导出仍逐字节断言原始媒体和头像，真实生产安全未放宽。客户端/管理端全量测试过程中没有改客户端源码。
+
+
+### 后续专项 D1：客户端 / Cloud 逻辑解耦（用户 20:30 确认加入清单，延后实施）
+
+目标：借鉴 BeeCount App / BeeCount-Cloud 的职责及独立发布边界，不盲目复制仓库结构；减少两端重复业务开发、跨端版本协调和不必要的双份测试。当前先保持单仓库并继续 S1/S2 与当前发行验证，不立即拆仓、移动目录或迁移线上服务。
+
+- [ ] 建立依赖/职责矩阵，标记 `client-only`、`server/admin-only`、`shared contract`、`both`；明确 Flutter 客户端、Vue/FastAPI Cloud、共享契约三个边界。
+- [ ] 抽出稳定共享契约入口：版本化 API Schema、预设源及生成物、同步协议、字段与媒体权限约束；以现有真实 API 为准，避免另建平行数据库/服务。
+- [ ] 客户端与 Cloud 独立构建/测试命令、产物清单和变更路由，保留联合兼容测试；只构建/发布实际变化的端。
+- [ ] 实测客户端 N/N−1 与 Cloud N/N−1、服务端先升级、失败降级/数据保护、签名 APK 与 Docker 独立回滚；准备一次可追溯的配套发布候选。
+- [ ] 比较单仓内部清晰分层与物理拆仓成本；只有共享契约可版本化、独立 CI/回滚已验证以后，才另行确定是否拆为 App 与 Cloud 私有仓库。若不拆也达到减少重复工作的目标，保持单仓。
+
+参考 [BeeCount 最新架构对照](verification/2026-12-27-beecount-upstream-comparison.md)。D1 为后续专项，不阻塞现阶段候选包/兼容门禁验收。
+
+
+### 20:36 S1/S2 当前验收与最后一轮回归
+
+[S2 兼容发现与头像治理证据](verification/2026-12-27-s2-capabilities-and-avatar.md)：S1 全量 Flutter3905/10/6精确原权限失败无新增，Web703/703，双浏览器构建和实际本地 S1 签名APK校验通过；S2 共享后端能力接口、头像上传真实内容校验、私有改名/排序/停用/恢复、SQLite共享writer预留及版本冲突测试，后端适用118/118+独立并发1/1。S2 Flutter analyze0、定向49/49，Web typecheck0/53/53，隔离真 HTTP Flutter/头像四版本/服务构建查询、账号隔离、清理均通过。新一次全量及最终候选构建已排队，Web 管理实际浏览器检查待编译结束；不要继续引入新的大功能，D1 保持延后。正式备份和发布渠道依旧等待单独确认。
+
+### 20:56 最终候选与 Linux 安全补验
+
+- S2 Flutter 全量 3909通过/10跳过/6同名 Windows errno1314（无新增）；Vue 48文件704/704，Vue build0，Flutter Web build0。最终本地签名候选 `HeyPet-2.0.0-S2-signing-check.apk`，80,183,153 B，SHA256 `3fd1fd20283cc0736ed1a21a91b25462c9e5e66bd4696a0ef0c87b56731298b8`，实际证书 `87322b3f36c6a406616d6f2e2dfcc8f8ae0a21579068e9cbb3cc101a03eac844`，包名 `io.github.yancongya.heypet` 2.0.0+1。20:52隔离Android x86_64 AVD `HeyPet_S2_QA` 首装/启动实际通过；20:54 实际 About 页面截图和 XML 读回 HeyPet 2.0.0+1、android-direct、当前普通构建不支持签名热补丁、整包渠道未配置、服务能力未知，AndroidRuntime 两份错误日志空。只清理自建 AVD，APK 摘要仍匹配（native-cleanup-result.json exit0）。用户已收截图。
+- Web 浏览器首轮密码字段歧义、第二轮确认按钮定位歧义（记录首两轮原始日志，临时凭据已脱敏），r3真实Chrome headless 登录实际 FastAPI，私有头像改名/停用/恢复/排序4次PATCH 200，最终API回读名称/排序5/启用/账号覆盖v5一致，page error 0，临时后端/浏览器runtime清理，截图已交用户。没有重写应用代码来迁就定位误判。
+- Docker 首次 `npm ci` 网络 ECONNRESET，r2同一Dockerfile无放宽依赖/安全校验实际完成。镜像 `heypet-local-qa:20261227-s2`，ID `sha256:cbe42458f473179ebab287ecee68724a3267ffca498bee6fa0eaf5527dd34f05`，隔离本地 Docker `/ready` 成功、`APP_VERSION` 回读2.0.0-qa.2、目录r2/45品种/33配色、Web入口HeyPet；20:53容器及专用数据卷清理，候选镜像保留。非生产部署。
+- 用户询问 Windows errno1314 影响后要求继续补验。在实际上述 Linux Docker 镜像用只读测试源、网络隔离、pytest临时Linux数据目录运行后端原6个符号链接用例，20:55 `linux-backend-symlink-result.json` exit0，6/6通过、53 deselected（仅运行此前权限阻塞范围），容器已删除；未改 Windows 权限。Flutter 对应6项暂未实测Linux；cirruslabs 3.44.4 image tag无 manifest，官方Flutter Linux发布清单确认3.44.4 stable hash ad70ec4617166f1c38e5d2bfd388af71fda14f06。正在构建自用独立 Linux Flutter测试镜像（官方Git固定tag及hash）；仅只读挂载 Flutter目录，将测试需要的源码复制进容器Linux工作区，执行原6项安全断言。未经实际结果不宣称已通过，不影响Android候选。
+
+### 21:01 客户端 Linux 符号链接安全补验完成
+
+官方 Linux stable 3.44.4 发布清单 hash `ad70ec4617166f1c38e5d2bfd388af71fda14f06`，官方 Git tag 实际克隆并比对完整 revision；本地隔离 Docker `heypet-flutter-linux-qa:3.44.4` 构建0，实际 Flutter 3.44.4/Dart3.12.2。真实当前 Flutter 源码只读挂载，复制至 Linux 容器内部工作区，执行此前 Windows errno1314 阻塞的四个测试文件内六条原测试，真实 `linux-flutter-symlink-result.json` exit0、6/6、容器已自动释放。没有提高 Windows 权限或改变断言。与后端 Linux 同类6/6合计12/12；这证明对应 Linux 分支真实安全用例通过，不能因此声称 Windows 原权限失败变为 Windows 全绿。保留 Linux QA 镜像便于以后低成本补验；不部署、不发布。额外 Linux backend storage/accounting/media/catalog/version 范围正在验证。
+
+### 21:02 最后一轮 Linux 后端回归完成
+
+同一隔离镜像 `heypet-local-qa:20261227-s2` 的真实 Linux 后端存储计量、存储统计、媒体命名空间、数据传输契约及宠物目录/版本范围 pytest **104 passed**（70.20s），exit 0；`linux-backend-storage-result.json` 确认临时容器已清理，600 条为依赖弃用警告，不计为失败。此为重叠的定向补验，不与之前统计简单相加。Windows 原权限不变。S2 当前约定的本地开发与候选验收完成；未提交/推送/部署/发布。正式 Android 发行尚需真实签名恢复备份、正式 Shorebird 项目与下载/服务地址确认；D1 解耦留在后续清单。
+
+## 21:09 正式发行准备（仅本地，不公开）
+
+- 用户 21:06 选择继续正式发行准备，暂不公开发版。通过已登录的 Shorebird CLI，实际确认唯一拥有管理权限的组织，先检查所有现存/归档应用，使用 `shorebird init --display-name HeyPet --org-id ...` 注册正式项目；退出码 0，独立 app ID `2d74b198-4a87-4859-a701-2cc6b203b4c3`。二次实际 `shorebird apps list` 回读正式项目 `HeyPet - -`（无发行或补丁），原 `HayPet OTA QA` 仍是 2.0.0+9002、patch 1，未变动。
+- 正式 `flutter/shorebird.yaml` 与 pubspec asset 已落在本地正式工程；auto_update: false（仅现有业务逻辑控制检查及 track），patch_verification: strict。CLI 默认 Shorebird 管理签名公钥，与此前 QA 实测模式相同；Android 安装包仍使用独立正式 RSA PKCS12 证书，不降级 debug。无上传或发布。证据见 `output/playwright/formal-release-prep-20261227`。
+- 正在进行仅本地的 Shorebird `release android --no-upload` 2.0.0+9101：隔离测试编号、example.invalid API、不可发布的候选，后续正式 2.0.0+1 必须以经用户确认的真实 HTTPS endpoint 与下载/manifest 配置重新构建。不得上传该离线候选或使用 upload-from。
+- 当前生产配置文件、部署示例和 Flutter 默认只发现占位域名/localhost；仍需要用户确定实际部署及下载来源。正式 Android 签名密钥的便携恢复副本仍需用户在本地安全输入恢复口令，独立保存；不经聊天传递任何私钥或口令。D1 继续延后。
+
+- 21:11：准备独立物理 C 盘受保护签名恢复目录（C/D/E/F 映射检查：C 磁盘1，F 磁盘0），仅当前账户和 SYSTEM 可访问。未复制正式私钥；等待用户本地安全输入口令，之后验证恢复证书/私钥条目。建议最终再保留一份离线异地备份。
+
+### 21:16 自动正式签名恢复备份
+
+用户要求 F 盘其他目录并自动执行，不再等待手动输入。新增现有 `scripts/backup-android-signing.ps1 -Automatic -RecoverySecretDirectory ...` 路径，原交互路径保留；32 字节系统密码学 RNG、PKCS12 加密副本、DPAPI 当前用户口令独立保管、目录 ACL 校验、拒绝覆盖、恢复证书匹配、失败仅清理本次暂存文件。实际一次性 QA 独立密钥测试：恢复、拒绝覆盖、清理全部通过（automatic-recovery-qa-result.json）。
+
+真实正式恢复副本：F:\HeyPet-Backups\heypet-android-release-recovery.p12（4360 字节）；口令独立在当前 Windows 用户 C 盘受限目录 heypet-android-recovery-password.dpapi（仅当前用户/SYSTEM），无明文、无 Git、无上传。实际用 DPAPI 口令加载便携 PKCS12、临时内存私钥执行挑战签名并公钥验签，证书 SHA256 `87322b3f36c6a406616d6f2e2dfcc8f8ae0a21579068e9cbb3cc101a03eac844` 一致；源正式 P12 SHA256 不变（automatic-recovery-actual-result.json）。当前副本位于和源相同物理盘，所以仍需独立介质备份。系统重装前需要用户在本地可信会话迁移 DPAPI 恢复口令至独立密码管理器，不能依赖重装后解密 DPAPI。不得在聊天/日志中输出口令。此处是实际备份恢复验证，不是已完成异地灾备。
+
+正式 Shorebird 只本地构建 2.0.0+9101 于 21:16 退出码 0：CLI manifest app ID 匹配正式项目、Flutter 3.44.4、patch_signing managed；明确 no-upload、example.invalid API。AAB 在 offline-only-9101；另外实际 APK 三 ABI / 9101 / HeyPet 名称回读匹配。仅限内部离线验收，不可公开或使用 upload-from；正式 2.0.0+1 要用真实地址重新构建。
+
+### 21:22 正式热更新候选实机模拟器验收、下一次一键构建
+
+实际 APK 86,557,219 bytes，SHA256 `e0d4d99bab14690ef6b32f18a8e04e5c043099cc64266153e61a261c786c3afd`，aapt/apksigner 证书名称/包 ID/版本 2.0.0+9101/三 ABI 通过。实际 formal Shorebird app list 再次回读 HeyPet - -，QA 未改变。x86_64 独立 Android 16 模拟器安装、启动、首页、设置、关于页实测通过：android-direct，热更新状态为「未检测到待重启补丁，可检查更新」，整包渠道未配置，服务端能力未知（有意使用 example.invalid），检查按钮交互后界面正常，AndroidRuntime 无崩溃。该正式 app 当前没有上传任何基包或补丁，不宣称此 app 已真实热补丁上线；原 QA 真实热补丁/回滚证据不变。截图 about.png，原始 XML、about-result.json；21:21 清理自建 AVD，APK SHA 未改变（native-cleanup-result.json）。
+为了以后无需重复手工签名流程，新增本地候选入口 `scripts/build-android-release.ps1`：从 pubspec 获取版本，严格正式 app ID 和签名身份，要求三项真实 HTTPS URL，自动解锁 DPAPI 签名、调用 no-upload Shorebird、生成实际验签后的 APK manifest。静态解析与计划测试通过（1 个有效模拟配置 + 5 个非法 URL 拒绝；release-wrapper-plan-result.json），没有真实服务器地址，尚未以此新封装执行最终网络配置构建；已有同等实际构建命令的验收证据，绝不将计划测试描述为完整封装实机通过。
+后续只需确定实际 Cloud API 地址、整包更新 manifest 和固定下载页；不公开源码、不公开发版。真实正式包需重新构建 2.0.0+1，9101 仅离线验收。
+
+### 21:25 GitHub Releases 分发方向确认
+
+用户明确整包 APK 发布依托 GitHub Releases，而非另建文件下载服务器。Shorebird 管理 Dart 小补丁；GitHub Releases 承载完整签名 APK 与版本 manifest；Docker/FastAPI/Vue 仅是独立宠物数据后端，暂不部署。现有源码仓库为 PRIVATE，App 不得嵌入 PAT 或绕过私有仓库鉴权。自动检查可使用独立公开分发仓库（仅 APK/公开版本元数据，源码不公开），或保留私有仓库登录浏览器下载（自动检查需要独立可读版本元数据，否则不配置自动轮询）；待用户决定。当前不创建公开仓库、不公开源码、不上传发行包，已有离线候选仍不得发布。
+
+### 21:33 GitHub Releases 分发准备推进
+
+用户选择未来公开原仓库，不改变当前 PRIVATE。已固定 GitHub 最新版本页面和 manifest asset，真实公开官方资产链验证两次跳转，客户端窄范围修复 16/16 回归、analyze0；原 9101 候选不含 GitHub 变更，新的正式签名离线 9102 正在构建。公开前审查（317 commits/4079 blobs，旧 Supabase anon 标识与第三方参考图、root LICENSE 缺失）记录于 [GitHub 发版准备](verification/2026-12-27-github-release-preparation.md)，不修改历史/可见性、不提交/推送/发布。
+
+### 21:39 9102 GitHub 分发候选真实验收完成
+
+- Shorebird no-upload 构建 exit0、正式 app ID、Flutter 3.44.4、managed 签名；实际 APK `HeyPet-2.0.0-9102-GITHUB-OFFLINE-DO-NOT-PUBLISH.apk`，86,557,219 B，SHA256 `803eebadeadb6d69f17f0f4e53ab53235199f7cfdc7266235991346bd8fd4e8d`，正式包名/2.0.0+9102/原正式证书验签通过，证据 github-native-9102/verified-apk-manifest.json。
+- 独立 Android 16 x86_64 模拟器实际安装、启动、进入设置/关于、点击整包更新；热更新可检查、整包更新已从「未配置」变为「未能确认版本，请稍后重试」：当前私有仓库无 release，已独立实测匿名 HTTP 404，符合预期；不声称正式 GitHub release 下载通过。AndroidRuntime 无崩溃，about-checked.png/XML；自建 AVD 完整清理，APK SHA 未变（result.json 全 true）。
+- 21:39 真实 Shorebird app list HeyPet 仍 - -，原 QA 保留；GitHub 仍 PRIVATE、releases 数 0。用户当前源码没有旧 Supabase 项目标识，对应值仅在6个历史路径中；公开前清理方案见上，不实际修改历史。
+- 本轮已完成可独立执行的 GitHub Release 技术准备（固定地址、窄范围跳转和原始证书/版本门禁、一键本地构建、受控模拟器、公开前审查与草稿）。仍待以后公开前独立历史清理演练、第三方参考许可/根 LICENSE 确认、真实服务端及 ARM64 接入、用户另行批准公开/发布。D1 解耦延后。未提交、推送、打标签、发布或更改可见性。
+
+### 21:52 公开前隔离历史清理演练（全部成功，正式仓库不动）
+
+用户 21:48 要求继续；在正式工程被 Git 忽略且 ACL 受当前 Windows 用户/SYSTEM 保护的目录 `output/playwright/formal-release-prep-20261227/public-cleanup-rehearsal` 内，使用官方 PyPI git-filter-repo 2.47.0，校验 wheel SHA256，独立 fresh mirror --no-local（不共享对象/无 alternates、未传 --force）。工具只重写隔离镜像 `sanitized-mirror.git`，主动移除本地 origin，无任何远程。旧 Supabase anon JWT 与项目标识只在受限临时映射文件内精确替换（值不输出），映射文件执行后删除；所有历史剔除 reference/ui-design、reference/1.0_view、.playwright-cli、旧 Supabase .temp 及两份历史测试 CSV。不要把隔离副本当成正式源码或直接推送。
+
+实际验证（rehearsal-result.json）：
+- 317 → 317 commits；原 5 refs 全部映射到可达新 commit，所有分支 tip 除明确排除路径与精确替换外无其他变化；61 个唯一历史路径清理，现存匹配路径 0。
+- 全部对象（含 blob/commit/tag）扫描 4378 个，无旧标识/JWT 匹配，无超过扫描上限对象；git fsck exit0，镜像 remote 为空。原 HEAD、所有 refs、Git status 和 1086 个当前非忽略文件 SHA256 基线前后完全一致；仅本记录在验证完成后追加。
+- 对未提交的当前工作树创建独立 `public-worktree-preview`（1045 个普通文件，41 个参考文件按范围排除；898 个 flutter/frontend/server 文件逐字节相同，gitlinks 本身保留在镜像，预览不递归复制子模块）。源代码路径扫描无被移除目录的引用，只有 3 个文档路径提及；离线 catalog 生成一致、catalog 测试2/2、release plan 9/9、native config 静态检查0（snapshot-checks-result.json）。未重新做完整真实设备/后端运行，已有原始 9102 证据保持独立。
+- 真实 GitHub CLI 仍 PRIVATE，0 releases，远端未修改。原工程本地全部参考资源保留。隔离演练只证明针对当前历史/工作树的方法有效；正式公开时必须先备份和审核当时最新 refs 与工作树，合法许可、剩余资源/隐私、生产配置检查，并由用户明确批准远端历史替换与可见性；不擅自删除历史、分支或提交。未公开、未发版、未推送。
+
+后续必要步骤：明确许可和公开范围（剩余图像/第三方来源审查），将正式发布的最新提交纳入独立清理演练，用户批准迁移方案后才替换远端历史并公开/发布。既有一键构建、签名恢复、9102 GitHub/Shorebird 本地验收不需重复初始化。
+
+### 公开候选最终复核
+
+用户确认将当前源码整理提交并清理三个分支的历史后公开，暂不发布 APK 或补丁。最终隔离复制保留317个既有提交、去除64条参考/生成/未引用示例媒体及旧临时路径，精确替换旧项目标识和历史匿名密钥，并将已验证属同一账号的个人提交邮箱转为 GitHub noreply，保留作者名称。清理镜像对象扫描零命中、fsck通过，源工程已独立备份。当前源码预览895个产品文件一致；仅三份新增 Dart 文本由 CRLF 统一为 LF（内容不变），原生静态检查及11项Python测试通过，隔离候选Flutter四文件49项测试全部通过。GitHub公开后仍需正式版本、生产 API、实际 GitHub Release 与 ARM64 验收，不发布离线候选。

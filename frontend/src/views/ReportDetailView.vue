@@ -249,7 +249,7 @@ async function downloadPoster() {
         <div class="poster-mark">QC</div>
         <header class="poster-header">
           <div>
-            <span class="poster-kicker">HAY!PET WEIGHT INSPECTION</span>
+            <span class="poster-kicker">HEYPET WEIGHT INSPECTION</span>
             <h1>{{ petName }}<br>体重质检报告</h1>
           </div>
           <div class="grade-stamp">

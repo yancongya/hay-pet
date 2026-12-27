@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haypet_mobile/api/client.dart';
 import 'package:haypet_mobile/services/account_storage_scope.dart';
+import 'package:haypet_mobile/services/app_build_info.dart';
 import 'package:haypet_mobile/services/device_registration_service.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -20,6 +21,60 @@ AccountStorageScope _account(String userId, [String backend = _backend]) =>
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({_legacyKey: 'legacy'}));
+
+  test(
+      'register and heartbeat report installed version, unknown leaves field absent',
+      () async {
+    final calls = <http.Request>[];
+    final scope = _account('a');
+    Future<http.Response> reply(http.Request request) async {
+      calls.add(request);
+      return http.Response('{"id":"same-device"}', 200);
+    }
+
+    final service = _service(scope, reply,
+        buildInfo: () async =>
+            const AppBuildInfo(version: '2.0.0', buildNumber: '1'));
+    expect(await service.ensureRegistered(), 'same-device');
+    expect(jsonDecode(calls.single.body)['app_version'], '2.0.0+1');
+    final upgraded = _service(scope, reply,
+        buildInfo: () async =>
+            const AppBuildInfo(version: '2.0.1', buildNumber: '2'));
+    expect(await upgraded.heartbeat(), isTrue);
+    expect(calls.last.url.path, endsWith('/same-device/heartbeat'));
+    expect(jsonDecode(calls.last.body)['app_version'], '2.0.1+2');
+    final unknown =
+        _service(scope, reply, buildInfo: () async => const AppBuildInfo());
+    expect(await unknown.heartbeat(), isTrue);
+    expect(calls.last.body, isEmpty);
+    expect(await unknown.getCurrentDeviceId(), 'same-device');
+  });
+  test(
+      'late version lookup cannot register the old account after session switch',
+      () async {
+    final info = Completer<AppBuildInfo>();
+    final started = Completer<void>();
+    var active = true;
+    var requests = 0;
+    final service = _service(
+        _account('a'),
+        (_) async {
+          requests++;
+          return http.Response('{"id":"old"}', 200);
+        },
+        current: () => active,
+        buildInfo: () {
+          started.complete();
+          return info.future;
+        });
+    final pending = service.ensureRegistered();
+    final rejected = expectLater(pending, throwsStateError);
+    await started.future;
+    active = false;
+    info.complete(const AppBuildInfo(version: '2.1.0', buildNumber: '2'));
+    await rejected;
+    expect(requests, 0);
+  });
 
   test('A/B and backend IDs are isolated; refreshed token reuses account ID',
       () async {
@@ -292,14 +347,16 @@ void main() {
     });
   }
 
-  test('scope cannot register or heartbeat through a different backend', () async {
+  test('scope cannot register or heartbeat through a different backend',
+      () async {
     final service = _service(
       _account('a'),
       (_) async => fail('Mismatched backend must not receive requests'),
       backend: 'https://other.test/api/v1',
     );
     await expectLater(service.ensureRegistered(), throwsStateError);
-    await expectLater(service.heartbeat(deviceId: 'device-a'), throwsStateError);
+    await expectLater(
+        service.heartbeat(deviceId: 'device-a'), throwsStateError);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getKeys(), {_legacyKey});
   });
@@ -309,7 +366,8 @@ DeviceRegistrationService _service(AccountStorageScope scope,
         Future<http.Response> Function(http.Request) reply,
         {String token = 'token-a',
         String backend = _backend,
-        bool Function()? current}) =>
+        bool Function()? current,
+        Future<AppBuildInfo> Function()? buildInfo}) =>
     DeviceRegistrationService(
       scope: scope,
       apiClient: ApiClient(
@@ -317,6 +375,7 @@ DeviceRegistrationService _service(AccountStorageScope scope,
           httpClient: MockClient(reply),
           tokenProvider: () async => token),
       isCurrentSession: current,
+      loadBuildInfo: buildInfo ?? (() async => const AppBuildInfo()),
     );
 
 class _Preferences extends InMemorySharedPreferencesStore {

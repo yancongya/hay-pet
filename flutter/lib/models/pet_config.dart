@@ -8,12 +8,18 @@ class PetConfig {
     required this.breeds,
     required this.colors,
     required this.avatarPresets,
+    this.catalogRevision = 1,
+    this.accountOverrideVersion = 0,
+    this.ageStages = const [],
     this.recordCategories = const {},
   });
 
   final String schemaVersion;
   final int version;
   final String? updatedAt;
+  final int catalogRevision;
+  final int accountOverrideVersion;
+  final List<PetAgeStageConfig> ageStages;
   final PetConfigUnits units;
   final List<PetTypeConfig> types;
   final List<PetBreedConfig> breeds;
@@ -26,6 +32,11 @@ class PetConfig {
       schemaVersion: json['schema_version']?.toString() ?? '1.0.0',
       version: (json['version'] as num?)?.toInt() ?? 1,
       updatedAt: json['updated_at']?.toString(),
+      catalogRevision: (json['catalog_revision'] as num?)?.toInt() ?? 1,
+      accountOverrideVersion:
+          (json['account_override_version'] as num?)?.toInt() ?? 0,
+      ageStages:
+          _list(json['age_stages']).map(PetAgeStageConfig.fromJson).toList(),
       units: PetConfigUnits.fromJson(_map(json['units'])),
       types: _list(json['types']).map(PetTypeConfig.fromJson).toList(),
       breeds: _list(json['breeds']).map(PetBreedConfig.fromJson).toList(),
@@ -41,6 +52,9 @@ class PetConfig {
       'schema_version': schemaVersion,
       'version': version,
       'updated_at': updatedAt,
+      'catalog_revision': catalogRevision,
+      'account_override_version': accountOverrideVersion,
+      'age_stages': ageStages.map((item) => item.toJson()).toList(),
       'units': units.toJson(),
       'types': types.map((item) => item.toJson()).toList(),
       'breeds': breeds.map((item) => item.toJson()).toList(),
@@ -80,6 +94,9 @@ class PetConfig {
     for (final item in breeds) {
       if (item.id == id) return item;
     }
+    for (final item in breeds) {
+      if (item.aliases.contains(id) || item.label == id) return item;
+    }
     return null;
   }
 
@@ -115,6 +132,27 @@ class PetConfig {
   String taxonomyLabel(String group, String? id) {
     return taxonomyItemById(group, id)?.label ?? id ?? '';
   }
+}
+
+class PetAgeStageConfig {
+  const PetAgeStageConfig(
+      {required this.id, required this.label, this.maxMonths});
+  final String id;
+  final String label;
+  final int? maxMonths;
+
+  factory PetAgeStageConfig.fromJson(Map<String, dynamic> json) =>
+      PetAgeStageConfig(
+        id: json['id']?.toString() ?? '',
+        label: json['label']?.toString() ?? '',
+        maxMonths: (json['max_months'] as num?)?.toInt(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'label': label,
+        'max_months': maxMonths,
+      };
 }
 
 class PetConfigUnits {
@@ -188,6 +226,8 @@ class PetBreedConfig {
     this.monthlyExpense = const {},
     this.commonEvents = const [],
     this.colors = const [],
+    this.aliases = const [],
+    this.lifespanYears = const {},
   });
 
   final String id;
@@ -199,6 +239,8 @@ class PetBreedConfig {
   final Map<String, num> monthlyExpense;
   final List<String> commonEvents;
   final List<String> colors;
+  final List<String> aliases;
+  final Map<String, num> lifespanYears;
 
   WeightRange? get adultWeightRange => weightRanges['adult'];
 
@@ -222,6 +264,10 @@ class PetBreedConfig {
       monthlyExpense: expense,
       commonEvents: _stringList(json['common_events']),
       colors: _stringList(json['colors']),
+      aliases: _stringList(json['aliases']),
+      lifespanYears: _map(json['lifespan_years'])
+          .map((key, value) => MapEntry(key, value is num ? value : 0))
+        ..removeWhere((key, value) => value <= 0),
     );
   }
 
@@ -237,6 +283,8 @@ class PetBreedConfig {
       'monthly_expense': monthlyExpense,
       'common_events': commonEvents,
       'colors': colors,
+      if (aliases.isNotEmpty) 'aliases': aliases,
+      if (lifespanYears.isNotEmpty) 'lifespan_years': lifespanYears,
     };
   }
 }

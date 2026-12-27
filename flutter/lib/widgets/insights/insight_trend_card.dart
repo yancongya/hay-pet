@@ -35,103 +35,109 @@ class InsightTrendCard extends StatelessWidget {
               ),
             ),
             if (subtitle != null)
-              Text(
+              Flexible(
+                  child: Text(
                 subtitle!,
                 style: TextStyle(
                   color: HayPetText.tertiary(context),
                   fontWeight: FontWeight.w700,
                 ),
-              ),
+              )),
           ],
         ),
         const SizedBox(height: HayPetSpacing.md),
-        SizedBox(
-          height: 190,
-          child: points.length < 2
-              ? const AppEmpty(icon: Icons.show_chart, title: '趋势数据不足')
-              : LineChart(
-                  LineChartData(
-                    minY: _minY,
-                    maxY: _maxY,
-                    gridData: FlGridData(
-                      show: true,
-                      drawVerticalLine: false,
-                      horizontalInterval: _interval,
-                      getDrawingHorizontalLine: (_) => FlLine(
-                        color: HayPetBorder.divider(context),
-                        strokeWidth: 1,
-                      ),
-                    ),
-                    titlesData: FlTitlesData(
-                      topTitles: const AxisTitles(
-                        sideTitles: SideTitles(showTitles: false),
-                      ),
-                      rightTitles: const AxisTitles(
-                        sideTitles: SideTitles(showTitles: false),
-                      ),
-                      leftTitles: const AxisTitles(
-                        sideTitles: SideTitles(showTitles: false),
-                      ),
-                      bottomTitles: AxisTitles(
-                        sideTitles: SideTitles(
-                          showTitles: true,
-                          interval: _bottomInterval,
-                          reservedSize: 24,
-                          getTitlesWidget: (value, meta) {
-                            final index = value.toInt();
-                            if (index < 0 || index >= points.length) {
-                              return const SizedBox.shrink();
-                            }
-                            return Padding(
-                              padding: const EdgeInsets.only(top: 6),
-                              child: Text(
-                                points[index].label,
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                  color: HayPetText.tertiary(context),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    ),
-                    borderData: FlBorderData(show: false),
-                    lineTouchData: LineTouchData(
-                      touchTooltipData: LineTouchTooltipData(
-                        tooltipBgColor: HayPetSurface.elevated(context),
-                        getTooltipItems: (spots) => [
-                          for (final spot in spots)
-                            LineTooltipItem(
-                              spot.y.toStringAsFixed(spot.y % 1 == 0 ? 0 : 1),
-                              TextStyle(
-                                color: color,
-                                fontWeight: FontWeight.w800,
-                              ),
+        if (points.length < 2)
+          const AppEmpty(icon: Icons.show_chart, title: '趋势数据不足')
+        else
+          SizedBox(
+            height: 190 +
+                (MediaQuery.textScalerOf(context).scale(12) - 12).clamp(0, 36) *
+                    2,
+            child: LineChart(
+              LineChartData(
+                minY: _minY,
+                maxY: _maxY,
+                gridData: FlGridData(
+                  show: true,
+                  drawVerticalLine: false,
+                  horizontalInterval: _interval,
+                  getDrawingHorizontalLine: (_) => FlLine(
+                    color: HayPetBorder.divider(context),
+                    strokeWidth: 1,
+                  ),
+                ),
+                titlesData: FlTitlesData(
+                  topTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  rightTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  leftTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  bottomTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      interval: _bottomInterval,
+                      reservedSize:
+                          (MediaQuery.textScalerOf(context).scale(10) * 2 + 6)
+                              .clamp(24.0, 70.0),
+                      getTitlesWidget: (value, meta) {
+                        final index = value.toInt();
+                        if (index < 0 || index >= points.length) {
+                          return const SizedBox.shrink();
+                        }
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text(
+                            points[index].label,
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: HayPetText.tertiary(context),
                             ),
-                        ],
-                      ),
+                          ),
+                        );
+                      },
                     ),
-                    lineBarsData: [
-                      LineChartBarData(
-                        spots: [
-                          for (var i = 0; i < points.length; i++)
-                            FlSpot(i.toDouble(), points[i].value),
-                        ],
-                        isCurved: true,
-                        barWidth: 3,
-                        color: color,
-                        dotData: FlDotData(show: points.length <= 8),
-                        belowBarData: BarAreaData(
-                          show: true,
-                          color: color.withValues(alpha: 0.12),
+                  ),
+                ),
+                borderData: FlBorderData(show: false),
+                lineTouchData: LineTouchData(
+                  touchTooltipData: LineTouchTooltipData(
+                    tooltipBgColor: HayPetSurface.elevated(context),
+                    getTooltipItems: (spots) => [
+                      for (final spot in spots)
+                        LineTooltipItem(
+                          spot.y.toStringAsFixed(spot.y % 1 == 0 ? 0 : 1),
+                          TextStyle(
+                            color: color,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
-                      ),
                     ],
                   ),
                 ),
-        ),
+                lineBarsData: [
+                  LineChartBarData(
+                    spots: [
+                      for (var i = 0; i < points.length; i++)
+                        FlSpot(i.toDouble(), points[i].value),
+                    ],
+                    isCurved: true,
+                    barWidth: 3,
+                    color: color,
+                    dotData: FlDotData(show: points.length <= 8),
+                    belowBarData: BarAreaData(
+                      show: true,
+                      color: color.withValues(alpha: 0.12),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
       ],
     );
   }

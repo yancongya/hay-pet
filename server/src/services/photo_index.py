@@ -131,7 +131,7 @@ def _file_metadata(photo: Photo, user_id: str) -> None:
         thumbnail = target.with_name(f"{target.stem}.thumb.jpg")
         if thumbnail.is_file():
             metadata = _json_value(photo.metadata_json, dict)
-            thumbnail_key = str(Path(key).with_name(thumbnail.name))
+            thumbnail_key = Path(key).with_name(thumbnail.name).as_posix()
             metadata.update(thumbnail_url=f"/uploads/{thumbnail_key}",
                             thumbnail_storage_key=thumbnail_key)
             photo.metadata_json = json.dumps(metadata)

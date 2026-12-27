@@ -11,6 +11,69 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'support/media_access_fixture.dart';
 
 void main() {
+  testWidgets('narrow preview contains the full fixed-size report artwork',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 882));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final media = testMediaAccess();
+    addTearDown(media.dispose);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [mediaAccessProvider.overrideWithValue(media)],
+      child: MaterialApp(
+        home: ReportPrintDialog(
+          kind: FlutterReportKind.weight,
+          pet: _pet,
+          metrics: _metrics,
+          year: 2026,
+        ),
+      ),
+    ));
+    for (var i = 0; i < 42; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    final artwork = find.byKey(const ValueKey('report-export-artwork'));
+    expect(artwork, findsOneWidget);
+    expect(tester.getSize(artwork), const Size(372, 820));
+    final visibleArtwork = tester.getRect(artwork);
+    expect(visibleArtwork.left, greaterThanOrEqualTo(0));
+    expect(visibleArtwork.right, lessThanOrEqualTo(320));
+    expect(find.text('下载图片').hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'reduced motion makes the report immediately available at large text',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 882));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final media = testMediaAccess();
+    addTearDown(media.dispose);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [mediaAccessProvider.overrideWithValue(media)],
+      child: MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            disableAnimations: true,
+            textScaler: const TextScaler.linear(2),
+          ),
+          child: child!,
+        ),
+        home: ReportPrintDialog(
+          kind: FlutterReportKind.weight,
+          pet: _pet,
+          metrics: _metrics,
+          year: 2026,
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('下载图片').hitTestable(), findsOneWidget);
+    final artwork = find.byKey(const ValueKey('report-export-artwork'));
+    expect(tester.getSize(artwork), const Size(372, 820));
+    expect(tester.getRect(artwork).right, lessThanOrEqualTo(320));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('renders annual and insight print reports', (tester) async {
     for (final scenario in _scenarios) {
       final flutterErrors = <FlutterErrorDetails>[];
@@ -59,7 +122,7 @@ void main() {
           (qr) => qr.semanticsLabel.startsWith('报告二维码：haypet://'),
         ),
         isTrue,
-        reason: '${scenario.kind.name} must encode a real Hay!Pet deep link',
+        reason: '${scenario.kind.name} must encode a real HeyPet deep link',
       );
       expect(
         flutterErrors.where(

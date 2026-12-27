@@ -1,4 +1,5 @@
 ﻿<script setup lang="ts">
+import bundledPetConfig from '@/config/pet-config.generated.json'
 import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSettingsStore, type WeightUnit, type ThemeMode, type Language, type MediaSettings } from '@/stores/settings'
@@ -34,7 +35,7 @@ const showPasswordDialog = ref(false)
 const showCreatePetDialog = ref(false)
 const creatingPet = ref(false)
 const createPetForm = ref({ name: '', type: 'parrot', avatar_url: '' })
-const avatarPresets = computed(() => petConfig.config.value?.avatar_presets || [])
+const avatarPresets = computed<Array<Record<string, any>>>(() => petConfig.config.value?.avatar_presets ?? bundledPetConfig.avatar_presets)
 
 // 记录设置变更事件
 async function logSettingChange(field: string, oldValue: any, newValue: any) {

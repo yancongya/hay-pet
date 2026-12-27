@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Haypet Mobile</string>
+	<string>HeyPet</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -27,7 +27,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSFaceIDUsageDescription</key>
-	<string>使用面容 ID 解锁 Hay!Pet 并保护宠物与账号数据。</string>
+	<string>使用面容 ID 解锁 HeyPet 并保护宠物与账号数据。</string>
 	<key>NSCameraUsageDescription</key>
 	<string>拍摄宠物照片和视频，添加到档案、相册或成长记录。</string>
 	<key>NSPhotoLibraryUsageDescription</key>

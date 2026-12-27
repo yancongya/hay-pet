@@ -33,7 +33,7 @@ class _TestHomeShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const Scaffold(
-      body: Center(child: Text('Hay!Pet')),
+      body: Center(child: Text('HeyPet')),
     );
   }
 }
@@ -43,6 +43,6 @@ void main() {
     await tester.pumpWidget(_testApp());
     await tester.pumpAndSettle();
 
-    expect(find.text('Hay!Pet'), findsOneWidget);
+    expect(find.text('HeyPet'), findsOneWidget);
   });
 }

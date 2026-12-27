@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -14,6 +15,7 @@ import 'package:haypet_mobile/services/media_use.dart';
 import 'package:haypet_mobile/utils/record_projection.dart';
 import 'package:haypet_mobile/utils/media_resolver.dart';
 import 'package:haypet_mobile/widgets/common/media_video_player.dart';
+import 'package:path/path.dart' as p;
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
 import 'support/fake_video_platform.dart';
@@ -84,7 +86,10 @@ void main() {
       'native managed video passes only the resolved file URI to player',
       (tester) async {
     final original = 'local-media://${'a' * 64}/${'b' * 32}.mp4';
-    const fileUrl = 'file:///owned/media/video.mp4';
+    final fileUrl =
+        File(p.join(Directory.systemTemp.path, 'owned', 'media', 'video.mp4'))
+            .uri
+            .toString();
     final reads = <String>[];
     var grants = 0;
     media.dispose();

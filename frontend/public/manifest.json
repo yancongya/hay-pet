@@ -1,6 +1,6 @@
 {
-  "name": "Hay!Pet",
-  "short_name": "Hay!Pet",
+  "name": "HeyPet",
+  "short_name": "HeyPet",
   "description": "宠物成长记录与智能分析平台",
   "start_url": "/",
   "display": "standalone",

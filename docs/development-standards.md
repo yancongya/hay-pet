@@ -1,8 +1,8 @@
-# Hay!Pet Development Standards
+# HeyPet Development Standards
 
 This document defines how Web, Flutter, and FastAPI work should be developed and accepted.
 
-Codex agents should use the local `haypet-development` skill for Hay!Pet work. The skill mirrors this document at the execution-guidance layer so future coding tasks do not fall back to demo/mock-first habits.
+Codex agents should use the local `haypet-development` skill for HeyPet work. The skill mirrors this document at the execution-guidance layer so future coding tasks do not fall back to demo/mock-first habits.
 
 Skills should be loaded as a router plus focused add-ons, not as a full stack of overlapping instructions. See `skills/README.md`.
 
@@ -34,11 +34,11 @@ Use the smallest skill set that covers the task:
 | Web mobile responsiveness | `skills/haypet-mobile/SKILL.md` |
 | Full-app acceptance, completion claims, and regression | `skills/haypet-check/SKILL.md` |
 
-Do not load every Hay!Pet skill by default. The intent is to reduce repeated instruction text and keep the active guidance specific.
+Do not load every HeyPet skill by default. The intent is to reduce repeated instruction text and keep the active guidance specific.
 
 ## Planning and Execution
 
-GSD is no longer required for Hay!Pet work. Use the lightest workflow that fits:
+GSD is no longer required for HeyPet work. Use the lightest workflow that fits:
 
 - Small, well-scoped changes: implement and verify directly; no plan artifact required.
 - Multi-step work: use a short plan with scope, steps and acceptance criteria.
@@ -276,7 +276,7 @@ For sync-related work, follow BeeCount's proven principles:
 - Merge contract tests for partial updates.
 - Structured logs around sync decisions and failures.
 
-Hay!Pet does not need to copy BeeCount's ledger/account model, but it should copy the discipline around sync contracts and tests.
+HeyPet does not need to copy BeeCount's ledger/account model, but it should copy the discipline around sync contracts and tests.
 
 ## Commit Discipline
 
@@ -306,3 +306,12 @@ whether it proves implementation, automation, real-account behavior, visual
 behavior, or physical-device behavior. Prefer one canonical entry per job and
 link compatibility or legacy entries to it instead of adding another parallel
 workflow.
+
+
+## 双端职责与防重复开发（2026-12-27）
+
+- Flutter Android/iOS 客户端是本地优先的养宠体验；Flutter Web 复用同份源码用于预览、调试与验收。FastAPI + Vue 的 Docker 服务管理端是另一种使用场景，保留预设、账号、设备、权限、同步健康、备份及必要的数据管理，不以逐页复刻移动界面为完成标准。
+- 需求评审先标记 `shared contract` / `client only` / `server/admin only` / `both`。共同数据、权限、校验、持久化、媒体生命周期与同步语义只定义一次；两端各自负责平台交互，不复制业务规则。涉及双端写入时同时验收同账号实际读回和隔离，不要求独立重复实现同一 API。
+- 系统预设唯一手工维护源 `server/src/defaults/pet_config.json`，`scripts/generate-pet-config.py` 生成公开只读离线快照；存量管理员快照通过显式预览/确认升级，不自动覆盖。不加第二套物种/头像清单；对参考标准未知的数据不伪造数值。
+- 调整外部接口先明确 schema/protocol、兼容范围和失败边界，再改客户端与管理端；服务端版本和客户端发布分别管理，配套版本在隔离环境验证。只有真正变更的端需要构建发布；涉及协议、格式、原生/依赖的升级需实际兼容回归。
+- upstream 参考更新时保留固定历史参考，最新源码独立只读检索与对照，依据当前项目需求挑选通用架构模式；注意授权，不直接搬运受限源码或素材。当前对照见 `docs/verification/2026-12-27-beecount-upstream-comparison.md`。

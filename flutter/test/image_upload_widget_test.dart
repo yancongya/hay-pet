@@ -25,6 +25,7 @@ import 'package:haypet_mobile/services/media_access_service.dart';
 import 'package:haypet_mobile/services/media_use.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
+import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
@@ -83,6 +84,13 @@ Future<void> _openPreview(WidgetTester tester) async {
   await tester.tap(find.byKey(_thumbnailKey));
   await tester.pumpAndSettle();
   expect(find.byKey(_previewKey), findsOneWidget);
+  final backdrop = tester.widget<GestureDetector>(
+    find.byKey(const ValueKey('record-attachment-preview-background')),
+  );
+  expect(backdrop.excludeFromSemantics, isTrue,
+      reason:
+          'Fullscreen dismiss semantics must not cover interactive media controls');
+
   if (find.byType(InteractiveViewer).evaluate().isNotEmpty) {
     await pumpUntilMedia(
         tester,
@@ -279,7 +287,7 @@ void main() {
           (tester) async {
         final directory = Directory.systemTemp.createTempSync('haypet-media-');
         addTearDown(() => directory.deleteSync(recursive: true));
-        final file = File('${directory.path}/photo with spaces.png')
+        final file = File(p.join(directory.path, 'photo with spaces.png'))
           ..writeAsBytesSync(base64Decode(_pixel));
         final path = useFileUri ? file.uri.toString() : file.path;
 
@@ -584,7 +592,10 @@ void main() {
                 .read(sessionProvider.notifier)
                 .setToken('different-upload-session');
           } else {
-            final pet = harness.container.read(petStateProvider).pets.last;
+            final pet =
+                harness.container.read(petStateProvider).pets.singleWhere(
+                      (pet) => pet.id != harness.petId,
+                    );
             harness.container
                 .read(petStateProvider.notifier)
                 .setActivePet(pet.id);
@@ -597,7 +608,13 @@ void main() {
         expect(client.requests, hasLength(1));
         expect(harness.changes, isEmpty);
         expect(harness.selection.value, [_existingImage]);
-        expect(find.text('账号或宠物已切换，请重新选择附件'), findsOneWidget);
+        expect(find.text('账号或宠物已切换，请重新选择附件'), findsOneWidget,
+            reason: tester
+                .widgetList<SnackBar>(find.byType(SnackBar))
+                .map((snack) => snack.content is Text
+                    ? (snack.content as Text).data
+                    : snack.content.toString())
+                .join('; '));
         expect(tester.takeException(), isNull);
       });
     }
@@ -674,7 +691,7 @@ void main() {
 File _pickedFile(String name, List<int> bytes) {
   final directory = Directory.systemTemp.createTempSync('haypet-upload-');
   addTearDown(() => directory.deleteSync(recursive: true));
-  return File('${directory.path}/$name')..writeAsBytesSync(bytes);
+  return File(p.join(directory.path, name))..writeAsBytesSync(bytes);
 }
 
 void _stubPicker(WidgetTester tester, List<String> paths) {

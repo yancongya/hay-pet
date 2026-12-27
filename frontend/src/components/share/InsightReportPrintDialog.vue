@@ -219,7 +219,7 @@ async function handleShare() {
                     <MediaDisplay :src="petAvatar" :alt="petName"><span>{{ avatarInitial }}</span></MediaDisplay>
                   </div>
                   <div>
-                    <span>Hay!Pet CARE RECEIPT</span>
+                    <span>HeyPet CARE RECEIPT</span>
                     <strong>照顾花费收据</strong>
                     <small>{{ petName }} / {{ periodLabel }}</small>
                   </div>

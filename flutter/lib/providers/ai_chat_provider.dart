@@ -366,7 +366,7 @@ class AIChatNotifier extends StateNotifier<AIChatState> {
               {
                 'role': 'system',
                 'content':
-                    '你是 Hay!Pet 的宠物护理和记录助手。基于用户给出的宠物数据回答，中文优先，结论要短、具体、可执行。不要编造没有出现在上下文中的医疗诊断。',
+                    '你是 HeyPet 的宠物护理和记录助手。基于用户给出的宠物数据回答，中文优先，结论要短、具体、可执行。不要编造没有出现在上下文中的医疗诊断。',
               },
               {'role': 'system', 'content': context},
               ...previous,
@@ -499,7 +499,7 @@ class AIChatNotifier extends StateNotifier<AIChatState> {
 
     return [
       '$reason。',
-      '这是基于当前 Hay!Pet 数据生成的摘要：',
+      '这是基于当前 HeyPet 数据生成的摘要：',
       context,
       '建议下一步：保持体重、花费、事件三类记录都有日期和备注；遇到异常状态时及时补充照片或视频附件。',
     ].join('\n');
@@ -532,7 +532,7 @@ AIChatMessage _welcomeMessage() {
   return AIChatMessage(
     id: aiChatMessageId(),
     role: AIChatRole.assistant,
-    content: '我是 Hay!Pet AI 助手。可以帮你总结健康、体重趋势、花费结构、打卡待办和相册附件。',
+    content: '我是 HeyPet AI 助手。可以帮你总结健康、体重趋势、花费结构、打卡待办和相册附件。',
     createdAt: DateTime.now(),
     localFallback: true,
   );

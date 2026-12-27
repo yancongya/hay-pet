@@ -402,7 +402,7 @@ function annualTitle(data: AnnualReportData): string {
               <span class="orbit-note note-b">{{ reportData.year }}</span>
             </div>
             <div class="cover-ticket">
-              <span>Hay!Pet 年度手账</span>
+              <span>HeyPet 年度手账</span>
               <strong>{{ annualTitle(reportData) }}</strong>
             </div>
           </div>

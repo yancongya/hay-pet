@@ -21,7 +21,7 @@ onMounted(() => {
     <div class="bg-pattern" />
 
     <div class="content">
-      <div class="eyebrow">Hay!Pet Year in Review</div>
+      <div class="eyebrow">HeyPet Year in Review</div>
 
       <div class="year-number">{{ data.year }}</div>
 

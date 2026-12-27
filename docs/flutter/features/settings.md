@@ -18,7 +18,7 @@ Trailing disabled controls must not disable the whole row's semantics.
 | Area | Required behavior | Flutter source |
 | --- | --- | --- |
 | Settings entry | Grouped navigation, unit/date/theme/language options, media preferences | [settings_screen.dart](../../../flutter/lib/screens/settings/settings_screen.dart) |
-| Cloud services | Offline package, remote snapshot targets, Hay!Pet account login and session management | [sync_backup_screen.dart](../../../flutter/lib/screens/settings/sync_backup_screen.dart) |
+| Cloud services | Offline package, remote snapshot targets, HeyPet account login and session management | [sync_backup_screen.dart](../../../flutter/lib/screens/settings/sync_backup_screen.dart) |
 | Sync detail | Queue, current device, connection, push/pull results and manual sync; distinct from service setup | [sync_detail_screen.dart](../../../flutter/lib/screens/settings/sync_detail_screen.dart) |
 | Data management | Export/import, config migration, storage and confirmed cleanup actions | [data_management_screen.dart](../../../flutter/lib/screens/settings/data_management_screen.dart), [detail screens](../../../flutter/lib/screens/settings/data_management_detail_screens.dart) |
 | Devices and members | Account-scoped device management; administrator-only member operations | [account_management_screens.dart](../../../flutter/lib/screens/settings/account_management_screens.dart) |

@@ -116,6 +116,15 @@ class _ReportPrintDialogState extends ConsumerState<ReportPrintDialog>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.stop();
+      _controller.value = 1;
+    }
+  }
+
+  @override
   void dispose() {
     _controller.dispose();
     super.dispose();
@@ -170,7 +179,9 @@ class _ReportPrintDialogState extends ConsumerState<ReportPrintDialog>
   }
 
   Future<void> _dismissPrinted() async {
-    await _controller.reverse();
+    if (!MediaQuery.disableAnimationsOf(context)) {
+      await _controller.reverse();
+    }
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -188,82 +199,102 @@ class _ReportPrintDialogState extends ConsumerState<ReportPrintDialog>
       );
     }
     final posterHeight = _posterHeight();
-    final screenHeight = MediaQuery.sizeOf(context).height;
     return Material(
       color: Colors.transparent,
       child: SafeArea(
         top: false,
-        child: AnimatedBuilder(
-          animation: _controller,
-          builder: (context, _) {
-            final printerY = -86 + (_printerSlide.value * 44);
-            final maxPaper = posterHeight;
-            final visiblePaper = math.max(43.0, maxPaper * _paperExtent.value);
-            final jitter = math.sin(_controller.value * math.pi * 34) * 0.45;
-            final isPrinted = _paperExtent.value > 0.995;
-            return Stack(
-              children: [
-                Positioned.fill(
-                  top: 42,
-                  child: GestureDetector(
-                    onVerticalDragUpdate: isPrinted
-                        ? (details) {
-                            setState(() {
-                              _dragOffset = (_dragOffset + details.delta.dy)
-                                  .clamp(
-                                    -screenHeight * 0.42,
-                                    80.0,
-                                  )
-                                  .toDouble();
-                            });
-                          }
-                        : null,
-                    onVerticalDragEnd: isPrinted
-                        ? (_) {
-                            if (_dragOffset < -screenHeight / 3) {
-                              _dismissPrinted();
-                              return;
+        child: LayoutBuilder(builder: (context, constraints) {
+          final screenHeight = constraints.maxHeight;
+          // The exported artwork always stays at 372 logical pixels wide.
+          // Only its preview scales to the actual parent constraints.
+          final paperWidth =
+              math.min(372.0, math.max(1.0, constraints.maxWidth - 24));
+          final paperScale = paperWidth / 372;
+          return AnimatedBuilder(
+            animation: _controller,
+            builder: (context, _) {
+              final printerY = -86 + (_printerSlide.value * 44);
+              final maxPaper = posterHeight * paperScale;
+              final visiblePaper =
+                  math.max(43.0 * paperScale, maxPaper * _paperExtent.value);
+              final jitter = math.sin(_controller.value * math.pi * 34) * 0.45;
+              final isPrinted = _paperExtent.value > 0.995;
+              return Stack(
+                children: [
+                  Positioned.fill(
+                    top: 42,
+                    child: GestureDetector(
+                      onVerticalDragUpdate: isPrinted
+                          ? (details) {
+                              setState(() {
+                                _dragOffset = (_dragOffset + details.delta.dy)
+                                    .clamp(
+                                      -screenHeight * 0.42,
+                                      80.0,
+                                    )
+                                    .toDouble();
+                              });
                             }
-                            setState(() => _dragOffset = 0);
-                          }
-                        : null,
-                    child: SingleChildScrollView(
-                      physics: isPrinted
-                          ? const BouncingScrollPhysics()
-                          : const NeverScrollableScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(0, 0, 0, 116),
-                      child: Column(
-                        children: [
-                          Transform.translate(
-                            offset: Offset(0, _dragOffset),
-                            child: ClipRect(
-                              child: SizedBox(
-                                height: isPrinted ? posterHeight : visiblePaper,
-                                width: 380,
-                                child: OverflowBox(
-                                  alignment: Alignment.topCenter,
-                                  minWidth: 372,
-                                  maxWidth: 372,
-                                  minHeight: posterHeight,
-                                  maxHeight: posterHeight,
-                                  child: Padding(
-                                    padding:
-                                        EdgeInsets.only(left: jitter.abs()),
-                                    child: Opacity(
-                                      opacity: _contentOpacity.value,
-                                      child: RepaintBoundary(
-                                        key: _posterKey,
-                                        child: SizedBox(
-                                          width: 372,
-                                          height: posterHeight,
-                                          child: _PosterForKind(
-                                            kind: widget.kind,
-                                            pet: widget.pet,
-                                            metrics: widget.metrics,
-                                            year: widget.year,
-                                            annualTitle: widget.annualTitle,
-                                            annualPhotoCount:
-                                                widget.annualPhotoCount,
+                          : null,
+                      onVerticalDragEnd: isPrinted
+                          ? (_) {
+                              if (_dragOffset < -screenHeight / 3) {
+                                _dismissPrinted();
+                                return;
+                              }
+                              setState(() => _dragOffset = 0);
+                            }
+                          : null,
+                      child: SingleChildScrollView(
+                        physics: isPrinted
+                            ? const BouncingScrollPhysics()
+                            : const NeverScrollableScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(0, 0, 0, 116),
+                        child: Column(
+                          children: [
+                            Transform.translate(
+                              offset: Offset(0, _dragOffset),
+                              child: ClipRect(
+                                child: SizedBox(
+                                  height: isPrinted ? maxPaper : visiblePaper,
+                                  width: paperWidth,
+                                  child: OverflowBox(
+                                    alignment: Alignment.topCenter,
+                                    minWidth: paperWidth,
+                                    maxWidth: paperWidth,
+                                    minHeight: maxPaper,
+                                    maxHeight: maxPaper,
+                                    child: FittedBox(
+                                      fit: BoxFit.contain,
+                                      alignment: Alignment.topCenter,
+                                      child: Opacity(
+                                        opacity: _contentOpacity.value,
+                                        child: Transform.translate(
+                                          offset: Offset(jitter, 0),
+                                          child: RepaintBoundary(
+                                            key: _posterKey,
+                                            child: MediaQuery(
+                                              data: MediaQuery.of(context)
+                                                  .copyWith(
+                                                      textScaler:
+                                                          TextScaler.noScaling),
+                                              child: SizedBox(
+                                                key: const ValueKey(
+                                                    'report-export-artwork'),
+                                                width: 372,
+                                                height: posterHeight,
+                                                child: _PosterForKind(
+                                                  kind: widget.kind,
+                                                  pet: widget.pet,
+                                                  metrics: widget.metrics,
+                                                  year: widget.year,
+                                                  annualTitle:
+                                                      widget.annualTitle,
+                                                  annualPhotoCount:
+                                                      widget.annualPhotoCount,
+                                                ),
+                                              ),
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -272,48 +303,49 @@ class _ReportPrintDialogState extends ConsumerState<ReportPrintDialog>
                                 ),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-                Positioned(
-                  left: 14,
-                  right: 14,
-                  bottom: 10,
-                  child: IgnorePointer(
-                    ignoring: !isPrinted,
-                    child: FadeTransition(
-                      opacity: _actionsOpacity,
-                      child: _ReportActions(
-                        saving: _saving,
-                        onSave: _savePoster,
+                  Positioned(
+                    left: 14,
+                    right: 14,
+                    bottom: 10,
+                    child: IgnorePointer(
+                      ignoring: !isPrinted,
+                      child: FadeTransition(
+                        opacity: _actionsOpacity,
+                        child: _ReportActions(
+                          saving: _saving,
+                          onSave: _savePoster,
+                        ),
                       ),
                     ),
                   ),
-                ),
-                Align(
-                  alignment: Alignment.topCenter,
-                  child: IgnorePointer(
-                    child: Transform.translate(
-                      offset: Offset(0, printerY),
-                      child: const _PrinterHead(),
+                  Align(
+                    alignment: Alignment.topCenter,
+                    child: IgnorePointer(
+                      child: Transform.translate(
+                        offset: Offset(0, printerY),
+                        child: const _PrinterHead(),
+                      ),
                     ),
                   ),
-                ),
-                Positioned(
-                  top: 45,
-                  right: 10,
-                  child: IconButton.filledTonal(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close),
+                  Positioned(
+                    top: 45,
+                    right: 10,
+                    child: IconButton.filledTonal(
+                      tooltip: '关闭报告预览',
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.close),
+                    ),
                   ),
-                ),
-              ],
-            );
-          },
-        ),
+                ],
+              );
+            },
+          );
+        }),
       ),
     );
   }
@@ -438,6 +470,17 @@ class _PulseDotState extends State<_PulseDot>
       lowerBound: 0.52,
       upperBound: 1,
     )..repeat(reverse: true);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.stop();
+      _controller.value = 1;
+    } else if (!_controller.isAnimating) {
+      _controller.repeat(reverse: true);
+    }
   }
 
   @override
@@ -667,7 +710,7 @@ class _AnnualPoster extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('Hay!Pet', style: _smallMono),
+                  const Text('HeyPet', style: _smallMono),
                   Text('$year 年度小传', style: _smallBold),
                 ],
               ),
@@ -710,7 +753,7 @@ class _AnnualPoster extends StatelessWidget {
                     children: [
                       Text('宠物成长记录', style: _smallMuted),
                       SizedBox(height: 4),
-                      Text('Hay!Pet 年度小传', style: _smallBold),
+                      Text('HeyPet 年度小传', style: _smallBold),
                     ],
                   ),
                   _ReportQr(
@@ -896,7 +939,7 @@ class _ExpensePoster extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Hay!Pet CARE RECEIPT',
+                        const Text('HeyPet CARE RECEIPT',
                             style: _receiptSmall),
                         const SizedBox(height: 2),
                         const Text('照顾花费收据', style: _sectionTitle),

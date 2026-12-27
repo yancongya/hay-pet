@@ -54,15 +54,17 @@ class ShellHeader extends StatelessWidget {
               ),
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  final isCompact = constraints.maxWidth < 360;
-                  final headerTitle = GestureDetector(
+                  final isCompact = constraints.maxWidth < 310 ||
+                      (constraints.maxWidth < 420 &&
+                          MediaQuery.textScalerOf(context).scale(14) >= 21);
+                  final headerTitle = InkWell(
                     onTap: onPetTap,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          'Hay!Pet',
+                          'HeyPet',
                           style: TextStyle(
                             color: HayPetText.primary(context),
                             fontSize: 17,
@@ -83,11 +85,11 @@ class ShellHeader extends StatelessWidget {
                     ),
                   );
 
-                  final avatar = GestureDetector(
+                  final avatar = InkWell(
                     onTap: onPetTap,
                     child: Container(
-                      width: 40,
-                      height: 40,
+                      width: 48,
+                      height: 48,
                       decoration: BoxDecoration(
                         color: isDark
                             ? Colors.white.withValues(alpha: 0.06)
@@ -95,7 +97,7 @@ class ShellHeader extends StatelessWidget {
                         border: Border.all(color: borderColor),
                         shape: BoxShape.circle,
                       ),
-                      child: PetAvatar(pet: pet, size: 36),
+                      child: PetAvatar(pet: pet, size: 42),
                     ),
                   );
 
@@ -175,29 +177,16 @@ class _HeaderIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return Semantics(
       key: testKey,
       button: true,
-      label: label,
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.06)
-                : HayPetSurface.elevated(context),
-            border: Border.all(color: HayPetBorder.divider(context)),
-            shape: BoxShape.circle,
-          ),
-          child: Icon(
-            icon,
-            color: HayPetText.primary(context),
-            size: HayPetIconSize.sm,
-          ),
+      child: IconButton(
+        tooltip: label,
+        onPressed: onTap,
+        icon: Icon(icon, size: HayPetIconSize.md),
+        style: IconButton.styleFrom(
+          foregroundColor: HayPetText.primary(context),
+          minimumSize: const Size(48, 48),
         ),
       ),
     );

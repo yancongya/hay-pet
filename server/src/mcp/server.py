@@ -1,4 +1,4 @@
-"""Hay!Pet MCP server — registers all tools, exports ASGI app.
+"""HeyPet MCP server — registers all tools, exports ASGI app.
 
 Mount point: app.mount("/api/v1/mcp", mcp_server.app)
 Endpoints: /api/v1/mcp/sse (SSE channel), /api/v1/mcp/messages/ (POST)
@@ -46,7 +46,7 @@ if TransportSecuritySettings is not None:
     _fastmcp_settings["transport_security"] = TransportSecuritySettings(
         enable_dns_rebinding_protection=False,
     )
-mcp = FastMCP("Hay!Pet MCP Server", **_fastmcp_settings)
+mcp = FastMCP("HeyPet MCP Server", **_fastmcp_settings)
 
 
 # ============================================================================

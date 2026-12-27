@@ -56,7 +56,7 @@ async def lifespan(_: FastAPI):
         backup_scheduler.stop()
 
 
-app = FastAPI(title="Hay!Pet API", version="2.0.0", lifespan=lifespan)
+app = FastAPI(title="HeyPet API", version="2.0.0", lifespan=lifespan)
 
 # CORS
 app.add_middleware(
@@ -131,7 +131,7 @@ def serve_root():
     index_file = _static_file("index.html")
     if index_file is not None:
         return FileResponse(index_file)
-    return JSONResponse({"message": "Hay!Pet API", "version": "2.0.0"})
+    return JSONResponse({"message": "HeyPet API", "version": "2.0.0"})
 
 
 @app.get("/{full_path:path}", include_in_schema=False)

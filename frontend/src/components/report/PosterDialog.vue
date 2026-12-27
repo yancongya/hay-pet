@@ -98,7 +98,7 @@ const topAchievements = props.data.achievements.filter(a => a.unlocked).slice(0,
             </div>
 
             <div class="poster-footer">
-              <div class="footer-text">Hay!Pet · 宠物成长记录</div>
+              <div class="footer-text">HeyPet · 宠物成长记录</div>
             </div>
           </div>
         </div>

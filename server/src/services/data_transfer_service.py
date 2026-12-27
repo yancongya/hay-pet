@@ -63,7 +63,7 @@ def decode_import_package(filename: str, content: bytes) -> tuple[dict[str, Any]
     except (json.JSONDecodeError, UnicodeDecodeError, zipfile.BadZipFile) as error:
         if archive:
             archive.close()
-        raise HTTPException(status_code=400, detail="不是有效的 Hay!Pet JSON/ZIP") from error
+        raise HTTPException(status_code=400, detail="不是有效的 HeyPet JSON/ZIP") from error
     except Exception:
         if archive:
             archive.close()

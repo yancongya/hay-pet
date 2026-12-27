@@ -1,6 +1,6 @@
-# AGENTS.md - Hay!Pet 2.0
+# AGENTS.md - HeyPet 2.0
 
-Hay!Pet 是 FastAPI + Vue 3 + Flutter 的宠物成长记录平台。本文只保留
+HeyPet 是 FastAPI + Vue 3 + Flutter 的宠物成长记录平台。本文只保留
 AI 协作入口和不可违反的项目边界；具体开发、测试和验收规则分别见：
 
 - `docs/development-standards.md`：开发、真实账号、同步和提交规范
@@ -17,7 +17,7 @@ AI 协作入口和不可违反的项目边界；具体开发、测试和验收�
 
 | 任务 | 必要入口 |
 | --- | --- |
-| 任意 Hay!Pet 工作 | 外部 `haypet-development` 入口 Skill |
+| 任意 HeyPet 工作 | 外部 `haypet-development` 入口 Skill |
 | 后端/Web 结构 | `skills/haypet-dev/SKILL.md` |
 | Flutter 页面、Provider、Drift | `skills/haypet-flutter/SKILL.md` |
 | 配置、分类、标签、图标、排序 | `skills/haypet-config-taxonomy/SKILL.md` |
@@ -88,7 +88,7 @@ git diff --check
 - `.planning/`：兼容入口、架构/需求/研究和历史归档；不再新增 GSD phase/state
 - `skills/`：仓库级专项 Skill，不重复复制完整开发规则
 - `scripts/`：脚本入口；运行截图和 JSON 证据输出到 `output/playwright/`
-- `reference/`：只读参考项目，不作为 Hay!Pet 当前实现来源
+- `reference/`：只读参考项目，不作为 HeyPet 当前实现来源
 - `.omo/`、`.playwright-cli/`、`output/playwright/`：本地运行产物，不是当前计划或完成证据
 
 ## 完成前检查

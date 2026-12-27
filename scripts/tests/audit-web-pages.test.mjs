@@ -143,6 +143,7 @@ class Page {
       ];
       if (this.screen === 'appearance') return [
         button(`外观模式\n${labels[this.mode]}`, () => { this.screen = 'options'; }),
+        button('关闭个性化设置', () => { this.trace.push(['dismiss']); this.screen = 'settings'; }),
         button('显示系统日志', () => { throw new Error('Non-theme field must not be touched'); }),
       ];
       if (this.screen === 'options') return Object.entries(labels).map(([mode, text]) =>

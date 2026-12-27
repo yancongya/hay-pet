@@ -5,11 +5,11 @@
 This contract covers device-local lesson scheduling, background audio,
 countdown presentation, biometric app lock, and build-time native validation.
 These preferences are intentionally local and are not synchronized through the
-Hay!Pet account API.
+HeyPet account API.
 
 ## References
 
-- Hay!Pet Web behavior: `frontend/src/views/OnlineLessonsView.vue`
+- HeyPet Web behavior: `frontend/src/views/OnlineLessonsView.vue`
 - Flutter lesson UI: `flutter/lib/screens/online_lessons/online_lessons_screen.dart`
 - BeeCount app lock: `reference/BeeCount/lib/services/security/app_lock_service.dart`
 - BeeCount app lock settings: `reference/BeeCount/lib/pages/settings/app_lock_settings_page.dart`

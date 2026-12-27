@@ -31,6 +31,7 @@ import 'package:haypet_mobile/services/account_storage_scope.dart';
 import 'package:haypet_mobile/services/settings_field_protocol.dart';
 import 'package:haypet_mobile/services/sync_change_store.dart';
 import 'package:haypet_mobile/widgets/record/image_upload_widget.dart';
+import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/media_access_fixture.dart';
@@ -85,7 +86,7 @@ void main() {
 
   String file(String name, {int? size}) {
     final bytes = base64Decode(_pixel);
-    return (File('${directory.path}/$name')
+    return (File(p.join(directory.path, name))
           ..writeAsBytesSync(size == null ? bytes : List<int>.filled(size, 0)))
         .path;
   }

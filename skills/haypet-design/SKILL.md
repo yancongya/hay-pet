@@ -1,9 +1,9 @@
 ---
 name: haypet-design
-description: Hay!Pet Web 视觉治理。修改 Sketch 产品风格、设计 Token、组件外观、主题或动效时使用；复用实际组件，保留独立报告设计，响应式布局和触摸目标交给 haypet-mobile。
+description: HeyPet Web 视觉治理。修改 Sketch 产品风格、设计 Token、组件外观、主题或动效时使用；复用实际组件，保留独立报告设计，响应式布局和触摸目标交给 haypet-mobile。
 ---
 
-# Hay!Pet 视觉设计
+# HeyPet 视觉设计
 
 ## 职责与入口
 

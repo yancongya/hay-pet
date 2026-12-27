@@ -75,7 +75,9 @@ export function getAgeStageLabelKey(stage: AgeStage): string {
  * 获取品种信息
  */
 export function getBreedInfo(breed: string): BreedInfo | null {
-  const runtimeBreed = runtimePetConfig?.breeds?.find((item: any) => item.id === breed)
+  const available = runtimePetConfig?.breeds ?? []
+  const runtimeBreed = available.find(item => item.id === breed) || available.find(item =>
+    item.label === breed || (Array.isArray(item.aliases) && item.aliases.includes(breed)))
   if (runtimeBreed) {
     const weightRanges = runtimeBreed.weight_ranges || {}
     const adult = weightRanges.adult || { min: 0, max: 0, average: 0 }
@@ -115,7 +117,11 @@ export function getBreedInfo(breed: string): BreedInfo | null {
 export function getWeightRange(breed: string, ageStage: AgeStage): WeightRange | null {
   const breedInfo = getBreedInfo(breed)
   if (!breedInfo) return null
-  return breedInfo.weight[ageStage] || null
+  const range = breedInfo.weight[ageStage]
+  if (!range || ![range.min, range.max, range.average].every(Number.isFinite) ||
+      range.min <= 0 || range.max < range.min || range.average < range.min ||
+      range.average > range.max) return null
+  return range
 }
 
 /**
@@ -175,11 +181,10 @@ export function getMonthlyExpenseRange(breed: string): { min: number; max: numbe
   const breedInfo = getBreedInfo(breed)
   if (!breedInfo) return null
 
-  return {
-    min: breedInfo.monthlyExpense.min,
-    max: breedInfo.monthlyExpense.max,
-    average: breedInfo.monthlyExpense.average,
-  }
+  const { min, max, average } = breedInfo.monthlyExpense
+  if (![min, max, average].every(Number.isFinite) || min < 0 || max <= 0 ||
+      max < min || average < min || average > max) return null
+  return { min, max, average }
 }
 
 /**

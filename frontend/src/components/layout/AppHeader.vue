@@ -122,7 +122,7 @@ function navigateTo(path: string) {
         </span>
       </div>
 
-      <span class="m-title" @click="router.push('/home')">Hay!Pet</span>
+      <span class="m-title" @click="router.push('/home')">HeyPet</span>
 
       <span class="m-right">
         <button class="m-icon-btn" @click="handleOpenAnnualReport" :title="t('report.title')">
@@ -139,7 +139,7 @@ function navigateTo(path: string) {
       <!-- Desktop -->
       <div class="d-logo" @click="router.push('/home')">
         <PawPrint class="logo-icon" :size="20" :stroke-width="2.5" />
-        <span class="logo-text">Hay!Pet</span>
+        <span class="logo-text">HeyPet</span>
       </div>
 
       <nav class="d-nav">

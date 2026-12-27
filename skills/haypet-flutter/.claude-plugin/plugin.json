@@ -1,7 +1,7 @@
 {
   "name": "haypet-flutter",
   "version": "1.0.0",
-  "description": "Hay!Pet Flutter 移动端开发规范 — 对齐 BeeCount Flutter 架构",
+  "description": "HeyPet Flutter 移动端开发规范 — 对齐 BeeCount Flutter 架构",
   "author": "haypet",
   "keywords": ["flutter", "dart", "riverpod", "drift", "mobile", "beecount"]
 }

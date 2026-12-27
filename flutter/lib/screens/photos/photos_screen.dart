@@ -411,94 +411,90 @@ class _PhotoHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(HayPetSpacing.lg),
-      decoration: BoxDecoration(
-        color: HayPetSurface.card(context),
-        borderRadius: BorderRadius.circular(HayPetRadius.lg),
-        border: Border.all(color: HayPetBorder.card(context)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '相册',
-                      style:
-                          Theme.of(context).textTheme.headlineSmall?.copyWith(
-                                fontWeight: FontWeight.w900,
-                                color: HayPetText.primary(context),
-                              ),
-                    ),
-                    Text(
-                      '$petName 的照片与记录附件',
-                      style: TextStyle(color: HayPetText.secondary(context)),
-                    ),
-                  ],
-                ),
-              ),
-              IconButton.filledTonal(
-                onPressed: onManageTags,
-                icon: const Icon(Icons.sell_outlined),
-                tooltip: '管理标签',
-              ),
-              const SizedBox(width: HayPetSpacing.sm),
-              IconButton.filled(
-                onPressed: onUpload,
-                icon: const Icon(Icons.add_a_photo_outlined),
-                tooltip: '上传照片',
-              ),
-            ],
-          ),
-          const SizedBox(height: HayPetSpacing.lg),
-          Row(
-            children: [
-              Expanded(
-                  child:
-                      _HeroMetric(label: '总数', value: '${state.totalCount}')),
-              Expanded(
-                  child: _HeroMetric(
-                      label: '本月', value: '${state.thisMonthCount}')),
-              Expanded(
-                  child:
-                      _HeroMetric(label: '视频', value: '${state.videoCount}')),
-              Expanded(
-                  child: _HeroMetric(
-                      label: '收藏', value: '${state.favoriteCount}')),
-            ],
-          ),
-          const SizedBox(height: HayPetSpacing.lg),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(HayPetSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               children: [
-                _ModeChip(
-                  selected: state.viewMode == PhotoViewMode.grid,
-                  icon: Icons.grid_view,
-                  label: '网格',
-                  onTap: () => onViewModeChanged(PhotoViewMode.grid),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '相册',
+                        style:
+                            Theme.of(context).textTheme.headlineSmall?.copyWith(
+                                  fontWeight: FontWeight.w900,
+                                  color: HayPetText.primary(context),
+                                ),
+                      ),
+                      Text(
+                        '$petName 的照片与记录附件',
+                        style: TextStyle(color: HayPetText.secondary(context)),
+                      ),
+                    ],
+                  ),
                 ),
-                _ModeChip(
-                  selected: state.viewMode == PhotoViewMode.timeline,
-                  icon: Icons.view_agenda_outlined,
-                  label: '时间线',
-                  onTap: () => onViewModeChanged(PhotoViewMode.timeline),
+                IconButton.filledTonal(
+                  onPressed: onManageTags,
+                  icon: const Icon(Icons.sell_outlined),
+                  tooltip: '管理标签',
                 ),
-                _ModeChip(
-                  selected: state.viewMode == PhotoViewMode.waterfall,
-                  icon: Icons.dashboard_outlined,
-                  label: '瀑布',
-                  onTap: () => onViewModeChanged(PhotoViewMode.waterfall),
+                const SizedBox(width: HayPetSpacing.sm),
+                IconButton.filled(
+                  onPressed: onUpload,
+                  icon: const Icon(Icons.add_a_photo_outlined),
+                  tooltip: '上传照片',
                 ),
               ],
             ),
-          ),
-        ],
+            const SizedBox(height: HayPetSpacing.lg),
+            LayoutBuilder(builder: (context, constraints) {
+              final large = MediaQuery.textScalerOf(context).scale(14) > 20;
+              final cols = large && constraints.maxWidth < 420 ? 2 : 4;
+              final width = constraints.maxWidth / cols;
+              return Wrap(runSpacing: HayPetSpacing.md, children: [
+                for (final metric in [
+                  _HeroMetric(label: '总数', value: '${state.totalCount}'),
+                  _HeroMetric(label: '本月', value: '${state.thisMonthCount}'),
+                  _HeroMetric(label: '视频', value: '${state.videoCount}'),
+                  _HeroMetric(label: '收藏', value: '${state.favoriteCount}'),
+                ])
+                  SizedBox(width: width, child: metric),
+              ]);
+            }),
+            const SizedBox(height: HayPetSpacing.lg),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  _ModeChip(
+                    selected: state.viewMode == PhotoViewMode.grid,
+                    icon: Icons.grid_view,
+                    label: '网格',
+                    onTap: () => onViewModeChanged(PhotoViewMode.grid),
+                  ),
+                  _ModeChip(
+                    selected: state.viewMode == PhotoViewMode.timeline,
+                    icon: Icons.view_agenda_outlined,
+                    label: '时间线',
+                    onTap: () => onViewModeChanged(PhotoViewMode.timeline),
+                  ),
+                  _ModeChip(
+                    selected: state.viewMode == PhotoViewMode.waterfall,
+                    icon: Icons.dashboard_outlined,
+                    label: '瀑布',
+                    onTap: () => onViewModeChanged(PhotoViewMode.waterfall),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -532,10 +528,10 @@ class _ModeChip extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(999),
-          child: SizedBox(
-            height: 44,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -588,9 +584,9 @@ class _ScopeChip extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           customBorder: const StadiumBorder(),
-          child: SizedBox(
-            height: 34,
-            width: label.length > 1 ? 56 : 44,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             child: Center(
               child: Text(
                 label,
@@ -794,6 +790,7 @@ class _TimeScopeBar extends ConsumerWidget {
           const SizedBox(width: HayPetSpacing.sm),
           IconButton.filledTonal(
             onPressed: notifier.previousPeriod,
+            tooltip: '上一个周期',
             icon: const Icon(Icons.chevron_left),
           ),
           const SizedBox(width: HayPetSpacing.xs),
@@ -810,6 +807,7 @@ class _TimeScopeBar extends ConsumerWidget {
           const SizedBox(width: HayPetSpacing.xs),
           IconButton.filledTonal(
             onPressed: notifier.nextPeriod,
+            tooltip: '下一个周期',
             icon: const Icon(Icons.chevron_right),
           ),
         ],

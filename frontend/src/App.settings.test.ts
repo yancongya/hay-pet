@@ -36,7 +36,7 @@ describe('App settings consumers', () => {
     expect(document.documentElement.classList.contains('light')).toBe(false)
     expect(document.documentElement.lang).toBe('en')
     expect(i18n.global.locale.value).toBe('en')
-    expect(document.title).toBe('Settings - Hay!Pet')
+    expect(document.title).toBe('Settings - HeyPet')
     state.theme = 'system'
     await nextTick()
     expect(document.documentElement.classList.contains('light')).toBe(true)

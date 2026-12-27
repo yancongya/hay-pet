@@ -1,4 +1,4 @@
-# Hay!Pet Web
+# HeyPet Web
 
 Vue 3 + TypeScript + Vite client with Pinia and Ant Design Vue.
 This directory owns the Web UI, API consumers and Web tests; shared contracts

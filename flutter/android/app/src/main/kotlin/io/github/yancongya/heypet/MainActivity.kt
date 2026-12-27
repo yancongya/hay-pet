@@ -1,4 +1,4 @@
-package com.example.haypet_mobile
+package io.github.yancongya.heypet
 
 import io.flutter.embedding.android.FlutterFragmentActivity
 

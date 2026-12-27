@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 from ..database import get_db
 from ..models.user import User
 from ..models.device import Device
-from ..schemas.device import DeviceCreate, DeviceResponse, DeviceListResponse
+from ..schemas.device import DeviceCreate, DeviceHeartbeat, DeviceResponse, DeviceListResponse
 from ..utils.auth import get_current_user
 from ..utils.time import utc_now
 
@@ -113,7 +113,8 @@ def register_device(
 
     if existing:
         # Update existing device
-        existing.app_version = data.app_version
+        if data.app_version is not None:
+            existing.app_version = data.app_version
         existing.os_version = data.os_version
         existing.device_model = data.device_model
         existing.last_seen_at = utc_now()
@@ -141,6 +142,7 @@ def register_device(
 @router.post("/{device_id}/heartbeat")
 def device_heartbeat(
     device_id: str,
+    data: Optional[DeviceHeartbeat] = None,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -159,6 +161,8 @@ def device_heartbeat(
         raise HTTPException(status_code=404, detail="Device not found")
 
     device.last_seen_at = utc_now()
+    if data is not None and data.app_version is not None:
+        device.app_version = data.app_version
     db.commit()
 
     return {"status": "ok"}

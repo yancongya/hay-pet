@@ -48,7 +48,7 @@ class HandleAPI:
     def to_fd(self, handle):
         if self.fault == "transfer":
             raise OSError("Descriptor conversion denied")
-        descriptor = os.open(self.handles[handle], os.O_RDONLY)
+        descriptor = os.open(self.handles[handle], os.O_RDONLY | getattr(os, "O_BINARY", 0))
         self.transferred.append(handle)
         del self.handles[handle]
         return descriptor

@@ -107,7 +107,7 @@ class _PatListSection extends ConsumerWidget {
           SettingsInfoTile(
             icon: Icons.key_off_outlined,
             title: '暂无 PAT',
-            subtitle: '创建访问令牌后，外部 MCP 客户端可用它访问 Hay!Pet',
+            subtitle: '创建访问令牌后，外部 MCP 客户端可用它访问 HeyPet',
           ),
         ],
       );
@@ -159,7 +159,7 @@ class _McpCallsSection extends StatelessWidget {
           SettingsInfoTile(
             icon: Icons.history_toggle_off_outlined,
             title: '暂无 MCP 调用日志',
-            subtitle: '外部客户端调用 Hay!Pet MCP 工具后会显示在这里',
+            subtitle: '外部客户端调用 HeyPet MCP 工具后会显示在这里',
           ),
         ],
       );
@@ -282,7 +282,7 @@ class _SmallProgress extends StatelessWidget {
 }
 
 void _showCreatePatSheet(BuildContext context, WidgetRef ref) {
-  final nameController = TextEditingController(text: 'Hay!Pet MCP');
+  final nameController = TextEditingController(text: 'HeyPet MCP');
   var readScope = true;
   var writeScope = false;
   int? expiresInDays = 90;

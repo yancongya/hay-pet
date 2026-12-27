@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'theme.dart';
 
 /// 间距 Token
 class HayPetSpacing {
@@ -19,7 +18,7 @@ class HayPetSpacing {
 class HayPetTabLayout {
   static const double horizontal = HayPetSpacing.lg;
   static const double top = HayPetSpacing.md;
-  static const double bottom = 96;
+  static const double bottom = HayPetSpacing.lg;
 
   static const EdgeInsets scrollPadding = EdgeInsets.fromLTRB(
     horizontal,
@@ -138,54 +137,40 @@ class HayPetDuration {
   static const Duration slow = Duration(milliseconds: 400);
 }
 
-/// 亮暗判断辅助
-bool _isDark(BuildContext context) =>
-    Theme.of(context).brightness == Brightness.dark;
-
 /// 语义化 Surface Token（按 context 自动切换亮暗）
 class HayPetSurface {
   static Color scaffold(BuildContext context) =>
-      _isDark(context) ? const Color(0xFF14110E) : HayPetColors.bgSecondary;
-
+      Theme.of(context).scaffoldBackgroundColor;
   static Color card(BuildContext context) =>
-      _isDark(context) ? const Color(0xFF1D1814) : HayPetColors.bgElevated;
-
+      Theme.of(context).colorScheme.surface;
   static Color cardSecondary(BuildContext context) =>
-      _isDark(context) ? const Color(0xFF2A2520) : HayPetColors.bgSecondary;
-
+      Theme.of(context).colorScheme.surfaceContainerHigh;
   static Color elevated(BuildContext context) =>
-      _isDark(context) ? const Color(0xFF231C17) : HayPetColors.bg;
-
+      Theme.of(context).colorScheme.surfaceContainer;
   static Color input(BuildContext context) =>
-      _isDark(context) ? const Color(0xFF231C17) : HayPetColors.bgElevated;
-
-  static Color header(BuildContext context) =>
-      _isDark(context) ? const Color(0xFF1D1814) : HayPetColors.bgElevated;
+      Theme.of(context).inputDecorationTheme.fillColor ??
+      Theme.of(context).colorScheme.surface;
+  static Color header(BuildContext context) => scaffold(context);
 }
 
-/// 语义化 Text Token
+/// Semantic text colors follow the active theme, including the gallery.
 class HayPetText {
   static Color primary(BuildContext context) =>
-      _isDark(context) ? const Color(0xFFF5EDE5) : HayPetColors.text;
-
+      Theme.of(context).colorScheme.onSurface;
   static Color secondary(BuildContext context) =>
-      _isDark(context) ? const Color(0xFFB5AAA0) : HayPetColors.textSecondary;
-
+      Theme.of(context).colorScheme.onSurfaceVariant;
   static Color tertiary(BuildContext context) =>
-      _isDark(context) ? const Color(0xFF8F847A) : HayPetColors.textTertiary;
-
+      Theme.of(context).colorScheme.onSurfaceVariant;
   static Color disabled(BuildContext context) =>
-      _isDark(context) ? const Color(0xFF5A524A) : const Color(0xFFCCC4B8);
+      Theme.of(context).disabledColor;
 }
 
-/// 语义化 Border Token
 class HayPetBorder {
   static Color divider(BuildContext context) =>
-      _isDark(context) ? const Color(0xFF3A3530) : HayPetColors.border;
-
+      Theme.of(context).dividerTheme.color ??
+      Theme.of(context).colorScheme.outlineVariant;
   static Color card(BuildContext context) =>
-      _isDark(context) ? const Color(0xFF3A3530) : HayPetColors.border;
-
+      Theme.of(context).colorScheme.outlineVariant;
   static Color input(BuildContext context) =>
-      _isDark(context) ? const Color(0xFF4A4540) : const Color(0xFFD8CCC0);
+      Theme.of(context).colorScheme.outline;
 }

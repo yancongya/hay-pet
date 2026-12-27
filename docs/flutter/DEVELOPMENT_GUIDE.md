@@ -10,7 +10,7 @@ This guide exists to stop ad-hoc Flutter rewrites. Every non-trivial Flutter fea
 
 2. Identify the BeeCount Flutter reference.
    - Read the matching files under `reference/BeeCount/lib/`.
-   - Copy hierarchy, interaction order, and density, not business logic that does not apply to Hay!Pet.
+   - Copy hierarchy, interaction order, and density, not business logic that does not apply to HeyPet.
 
 3. Write a feature contract.
    - Use `docs/flutter/features/<feature>.md`.
@@ -40,7 +40,7 @@ Each feature contract must contain:
 - Feature name and scope.
 - Web reference paths.
 - BeeCount Flutter reference paths.
-- Hay!Pet Flutter files to touch.
+- HeyPet Flutter files to touch.
 - Data source mode behavior: visitor, demo, real.
 - Real account acceptance flow and seed/reset requirements.
 - Provider/repository/API contracts.

@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/pet.dart';
 import '../providers/pet_config_provider.dart';
-import '../theme/theme.dart';
 import '../theme/tokens.dart';
 import '../utils/pet_utils.dart';
 import 'common/pet_avatar.dart';
@@ -20,7 +19,6 @@ class ProfileCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final primary = Theme.of(context).colorScheme.primary;
     final tags = petPersonalityTags(pet);
     final visibleTags = tags.take(3).toList();
@@ -35,60 +33,41 @@ class ProfileCard extends ConsumerWidget {
         .where((part) => part != '未填写' && part.trim().isNotEmpty)
         .join('');
 
-    return Material(
-      color: Colors.transparent,
+    return Card(
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(HayPetRadius.xl),
-        child: Ink(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: isDark ? HayPetSurface.card(context) : Colors.white,
-            borderRadius: BorderRadius.circular(HayPetRadius.xl),
-            border: Border.all(
-              color: isDark ? HayPetBorder.card(context) : HayPetColors.border,
-              width: 1.5,
-            ),
-            boxShadow: isDark ? null : HayPetShadows.card,
-          ),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
           child: Row(
             children: [
               Container(
-                width: 72,
-                height: 72,
+                width: 60,
+                height: 60,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    colors: [
-                      primary,
-                      Color.lerp(primary, const Color(0xFFFFF5EB), 0.6)!,
-                    ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
+                  color: Theme.of(context).colorScheme.surfaceContainerHigh,
                 ),
                 padding: const EdgeInsets.all(3),
-                child: PetAvatar(pet: pet, size: 66),
+                child: PetAvatar(pet: pet, size: 54),
               ),
               const SizedBox(width: HayPetSpacing.lg),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Flexible(
-                          child: Text(
-                            pet.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w800,
-                            ),
+                        Text(
+                          pet.name,
+                          style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
-                        const SizedBox(width: 8),
                         _Tag(
                           text: displayPetGender(pet.gender),
                           background: HayPetSemantic.warning(context)
@@ -152,8 +131,6 @@ class ProfileCard extends ConsumerWidget {
                         fontSize: 14,
                         height: 1.35,
                       ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
                     ),
                     if (visibleTags.isNotEmpty) ...[
                       const SizedBox(height: 8),

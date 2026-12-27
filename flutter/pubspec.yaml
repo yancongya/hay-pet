@@ -1,5 +1,5 @@
 name: haypet_mobile
-description: Hay!Pet 2.0 - 宠物成长记录与智能分析平台
+description: HeyPet 2.0 - 宠物成长记录与智能分析平台
 publish_to: 'none'
 version: 2.0.0+1
 
@@ -63,6 +63,9 @@ dependencies:
   vector_graphics: ^1.2.2
   vector_graphics_compiler: ^1.2.3
   web: ^1.1.1
+  package_info_plus: 8.3.1
+  shorebird_code_push: 2.0.7
+  url_launcher: 6.3.0
 
 dev_dependencies:
   integration_test:
@@ -86,3 +89,4 @@ flutter:
   assets:
     - assets/images/
     - assets/icons/
+    - shorebird.yaml

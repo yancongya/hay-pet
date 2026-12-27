@@ -1,0 +1,1300 @@
+{
+  "schema_version": "1.0.0",
+  "version": 1,
+  "updated_at": "2026-07-09T00:00:00Z",
+  "units": {
+    "weight": "g",
+    "length": "cm",
+    "currency": "CNY"
+  },
+  "types": [
+    {
+      "id": "parrot",
+      "label": "鹦鹉",
+      "icon": "Bird",
+      "enabled": true
+    },
+    {
+      "id": "cat",
+      "label": "猫",
+      "icon": "Cat",
+      "enabled": true
+    },
+    {
+      "id": "dog",
+      "label": "狗",
+      "icon": "Dog",
+      "enabled": true
+    },
+    {
+      "id": "rabbit",
+      "label": "兔子",
+      "icon": "Rabbit",
+      "enabled": true
+    },
+    {
+      "id": "hamster",
+      "label": "仓鼠",
+      "icon": "Mouse",
+      "enabled": true
+    },
+    {
+      "id": "fish",
+      "label": "鱼",
+      "icon": "Fish",
+      "enabled": true
+    },
+    {
+      "id": "other",
+      "label": "其他",
+      "icon": "PawPrint",
+      "enabled": true
+    }
+  ],
+  "age_stages": [
+    {
+      "id": "baby",
+      "label": "幼鸟/幼年",
+      "max_months": 6
+    },
+    {
+      "id": "juvenile",
+      "label": "亚成",
+      "max_months": 12
+    },
+    {
+      "id": "adult",
+      "label": "成年",
+      "max_months": 84
+    },
+    {
+      "id": "senior",
+      "label": "老年",
+      "max_months": null
+    }
+  ],
+  "breeds": [
+    {
+      "id": "budgerigar",
+      "type": "parrot",
+      "label": "虎皮鹦鹉",
+      "size": "small",
+      "enabled": true,
+      "lifespan_years": {
+        "min": 5,
+        "max": 10,
+        "average": 7
+      },
+      "weight_ranges": {
+        "baby": {
+          "min": 10,
+          "max": 20,
+          "average": 15
+        },
+        "juvenile": {
+          "min": 25,
+          "max": 35,
+          "average": 30
+        },
+        "adult": {
+          "min": 30,
+          "max": 40,
+          "average": 35
+        },
+        "senior": {
+          "min": 28,
+          "max": 38,
+          "average": 33
+        }
+      },
+      "monthly_expense": {
+        "min": 50,
+        "max": 150,
+        "average": 100
+      },
+      "common_events": [
+        "checkup",
+        "deworming",
+        "bathing"
+      ],
+      "colors": [
+        "green",
+        "blue",
+        "yellow",
+        "white",
+        "lutino",
+        "albino",
+        "pied",
+        "spangle"
+      ],
+      "aliases": [
+        "虎皮鹦鹉"
+      ]
+    },
+    {
+      "id": "cockatiel",
+      "type": "parrot",
+      "label": "玄凤鹦鹉",
+      "size": "small",
+      "enabled": true,
+      "lifespan_years": {
+        "min": 15,
+        "max": 25,
+        "average": 20
+      },
+      "weight_ranges": {
+        "baby": {
+          "min": 15,
+          "max": 25,
+          "average": 20
+        },
+        "juvenile": {
+          "min": 60,
+          "max": 80,
+          "average": 70
+        },
+        "adult": {
+          "min": 80,
+          "max": 120,
+          "average": 100
+        },
+        "senior": {
+          "min": 75,
+          "max": 110,
+          "average": 90
+        }
+      },
+      "monthly_expense": {
+        "min": 100,
+        "max": 300,
+        "average": 200
+      },
+      "common_events": [
+        "checkup",
+        "deworming",
+        "bathing"
+      ],
+      "colors": [
+        "normalGrey",
+        "lutino",
+        "pied",
+        "pearl",
+        "whiteface",
+        "cinnamon"
+      ],
+      "aliases": [
+        "玄凤鹦鹉"
+      ]
+    },
+    {
+      "id": "lovebird",
+      "type": "parrot",
+      "label": "牡丹鹦鹉",
+      "size": "small",
+      "enabled": true,
+      "colors": [
+        "normalGrey",
+        "cinnamon",
+        "lutino",
+        "albino",
+        "pied",
+        "pearl",
+        "whiteface"
+      ],
+      "aliases": [
+        "牡丹鹦鹉"
+      ]
+    },
+    {
+      "id": "sun_conure",
+      "type": "parrot",
+      "label": "小太阳鹦鹉",
+      "size": "medium",
+      "enabled": true,
+      "lifespan_years": {
+        "min": 20,
+        "max": 30,
+        "average": 25
+      },
+      "weight_ranges": {
+        "baby": {
+          "min": 20,
+          "max": 40,
+          "average": 30
+        },
+        "juvenile": {
+          "min": 80,
+          "max": 110,
+          "average": 95
+        },
+        "adult": {
+          "min": 100,
+          "max": 130,
+          "average": 120
+        },
+        "senior": {
+          "min": 90,
+          "max": 120,
+          "average": 110
+        }
+      },
+      "monthly_expense": {
+        "min": 150,
+        "max": 400,
+        "average": 250
+      },
+      "common_events": [
+        "checkup",
+        "deworming",
+        "bathing"
+      ],
+      "colors": [
+        "normal",
+        "pineapple",
+        "cinnamon",
+        "turquoise"
+      ],
+      "aliases": [
+        "小太阳鹦鹉"
+      ]
+    },
+    {
+      "id": "monk_parakeet",
+      "type": "parrot",
+      "label": "和尚鹦鹉",
+      "size": "medium",
+      "enabled": true,
+      "colors": [
+        "green",
+        "blue",
+        "lutino",
+        "albino"
+      ],
+      "aliases": [
+        "和尚鹦鹉"
+      ]
+    },
+    {
+      "id": "eclectus",
+      "type": "parrot",
+      "label": "折衷鹦鹉",
+      "size": "medium",
+      "enabled": true,
+      "colors": [
+        "greenMale",
+        "redFemale"
+      ],
+      "aliases": [
+        "折衷鹦鹉"
+      ]
+    },
+    {
+      "id": "ringneck",
+      "type": "parrot",
+      "label": "环颈鹦鹉",
+      "size": "medium",
+      "enabled": true,
+      "colors": [
+        "green",
+        "blue",
+        "lutino",
+        "albino"
+      ],
+      "aliases": [
+        "环颈鹦鹉"
+      ]
+    },
+    {
+      "id": "conure",
+      "type": "parrot",
+      "label": "锥尾鹦鹉",
+      "size": "medium",
+      "enabled": true,
+      "colors": [
+        "green",
+        "yellowSided",
+        "pineapple",
+        "turquoise",
+        "cinnamon"
+      ],
+      "aliases": [
+        "锥尾鹦鹉"
+      ]
+    },
+    {
+      "id": "african_grey",
+      "type": "parrot",
+      "label": "非洲灰鹦鹉",
+      "size": "large",
+      "enabled": true,
+      "lifespan_years": {
+        "min": 40,
+        "max": 60,
+        "average": 50
+      },
+      "weight_ranges": {
+        "baby": {
+          "min": 50,
+          "max": 100,
+          "average": 75
+        },
+        "juvenile": {
+          "min": 300,
+          "max": 400,
+          "average": 350
+        },
+        "adult": {
+          "min": 400,
+          "max": 500,
+          "average": 450
+        },
+        "senior": {
+          "min": 380,
+          "max": 480,
+          "average": 430
+        }
+      },
+      "monthly_expense": {
+        "min": 300,
+        "max": 800,
+        "average": 500
+      },
+      "common_events": [
+        "checkup",
+        "training",
+        "bathing"
+      ],
+      "colors": [
+        "normalGrey",
+        "red",
+        "pied"
+      ],
+      "aliases": [
+        "非洲灰鹦鹉"
+      ]
+    },
+    {
+      "id": "amazon",
+      "type": "parrot",
+      "label": "亚马逊鹦鹉",
+      "size": "large",
+      "enabled": true,
+      "colors": [
+        "green",
+        "yellowHead",
+        "blueFront",
+        "doubleYellow"
+      ],
+      "aliases": [
+        "亚马逊鹦鹉"
+      ]
+    },
+    {
+      "id": "cockatoo",
+      "type": "parrot",
+      "label": "凤头鹦鹉",
+      "size": "large",
+      "enabled": true,
+      "colors": [
+        "white",
+        "pink",
+        "sulfurCrested",
+        "roseBreasted"
+      ],
+      "aliases": [
+        "凤头鹦鹉"
+      ]
+    },
+    {
+      "id": "macaw",
+      "type": "parrot",
+      "label": "金刚鹦鹉",
+      "size": "large",
+      "enabled": true,
+      "colors": [
+        "blueGold",
+        "scarlet",
+        "greenWing",
+        "hyacinth",
+        "military"
+      ],
+      "aliases": [
+        "金刚鹦鹉"
+      ]
+    },
+    {
+      "id": "british_shorthair",
+      "type": "cat",
+      "label": "英国短毛猫",
+      "size": "medium",
+      "enabled": true,
+      "weight_ranges": {
+        "adult": {
+          "min": 3500,
+          "max": 7500,
+          "average": 5200
+        }
+      },
+      "monthly_expense": {
+        "min": 200,
+        "max": 800,
+        "average": 450
+      },
+      "common_events": [
+        "checkup",
+        "vaccine",
+        "deworming"
+      ],
+      "colors": [
+        "blue",
+        "silver",
+        "golden",
+        "white"
+      ],
+      "aliases": [
+        "英国短毛猫"
+      ]
+    },
+    {
+      "id": "american_shorthair",
+      "type": "cat",
+      "label": "美国短毛猫",
+      "enabled": true,
+      "colors": [],
+      "aliases": [
+        "美国短毛猫"
+      ]
+    },
+    {
+      "id": "ragdoll",
+      "type": "cat",
+      "label": "布偶猫",
+      "enabled": true,
+      "colors": [],
+      "aliases": [
+        "布偶猫"
+      ]
+    },
+    {
+      "id": "siamese",
+      "type": "cat",
+      "label": "暹罗猫",
+      "enabled": true,
+      "colors": [],
+      "aliases": [
+        "暹罗猫"
+      ]
+    },
+    {
+      "id": "persian",
+      "type": "cat",
+      "label": "波斯猫",
+      "enabled": true,
+      "colors": [],
+      "aliases": [
+        "波斯猫"
+      ]
+    },
+    {
+      "id": "maine_coon",
+      "type": "cat",
+      "label": "缅因猫",
+      "enabled": true,
+      "colors": [],
+      "aliases": [
+        "缅因猫"
+      ]
+    },
+    {
+      "id": "scottish_fold",
+      "type": "cat",
+      "label": "苏格兰折耳猫",
+      "enabled": true,
+      "colors": [],
+      "aliases": [
+        "苏格兰折耳猫"
+      ]
+    },
+    {
+      "id": "chinese_domestic_cat",
+      "type": "cat",
+      "label": "中华田园猫",
+      "enabled": true,
+      "colors": [],
+      "aliases": [
+        "中华田园猫"
+      ]
+    },
+    {
+      "id": "golden_retriever",
+      "type": "dog",
+      "label": "金毛寻回犬",
+      "size": "large",
+      "enabled": true,
+      "weight_ranges": {
+        "adult": {
+          "min": 25000,
+          "max": 34000,
+          "average": 30000
+        }
+      },
+      "monthly_expense": {
+        "min": 500,
+        "max": 1800,
+        "average": 900
+      },
+      "common_events": [
+        "checkup",
+        "vaccine",
+        "deworming",
+        "grooming"
+      ],
+      "colors": [
+        "golden",
+        "cream"
+      ],
+      "aliases": [
+        "金毛寻回犬"
+      ]
+    },
+    {
+      "id": "labrador_retriever",
+      "type": "dog",
+      "label": "拉布拉多",
+      "enabled": true,
+      "colors": [],
+      "aliases": [
+        "拉布拉多"
+      ]
+    },
+    {
+      "id": "german_shepherd",
+      "type": "dog",
+      "label": "德国牧羊犬",
+      "enabled": true,
+      "colors": [],
+      "aliases": [
+        "德国牧羊犬"
+      ]
+    },
+    {
+      "id": "french_bulldog",
+      "type": "dog",
+      "label": "法国斗牛犬",
+      "enabled": true,
+      "colors": [],
+      "aliases": [
+        "法国斗牛犬"
+      ]
+    },
+    {
+      "id": "corgi",
+      "type": "dog",
+      "label": "柯基",
+      "enabled": true,
+      "colors": [],
+      "aliases": [
+        "柯基"
+      ]
+    },
+    {
+      "id": "siberian_husky",
+      "type": "dog",
+      "label": "哈士奇",
+      "enabled": true,
+      "colors": [],
+      "aliases": [
+        "哈士奇"
+      ]
+    },
+    {
+      "id": "poodle",
+      "type": "dog",
+      "label": "泰迪",
+      "enabled": true,
+      "colors": [],
+      "aliases": [
+        "泰迪"
+      ]
+    },
+    {
+      "id": "chinese_domestic_dog",
+      "type": "dog",
+      "label": "中华田园犬",
+      "enabled": true,
+      "colors": [],
+      "aliases": [
+        "中华田园犬"
+      ]
+    },
+    {
+      "id": "goldfish",
+      "type": "fish",
+      "label": "金鱼",
+      "enabled": true,
+      "colors": [],
+      "aliases": [
+        "金鱼"
+      ]
+    },
+    {
+      "id": "koi",
+      "type": "fish",
+      "label": "锦鲤",
+      "enabled": true,
+      "colors": [],
+      "aliases": [
+        "锦鲤"
+      ]
+    },
+    {
+      "id": "tropical_fish",
+      "type": "fish",
+      "label": "热带鱼",
+      "enabled": true,
+      "colors": [],
+      "aliases": [
+        "热带鱼"
+      ]
+    },
+    {
+      "id": "betta",
+      "type": "fish",
+      "label": "斗鱼",
+      "enabled": true,
+      "colors": [],
+      "aliases": [
+        "斗鱼"
+      ]
+    },
+    {
+      "id": "arowana",
+      "type": "fish",
+      "label": "龙鱼",
+      "enabled": true,
+      "colors": [],
+      "aliases": [
+        "龙鱼"
+      ]
+    },
+    {
+      "id": "holland_lop",
+      "type": "rabbit",
+      "label": "荷兰垂耳兔",
+      "enabled": true,
+      "colors": [],
+      "aliases": [
+        "荷兰垂耳兔"
+      ]
+    },
+    {
+      "id": "netherland_dwarf",
+      "type": "rabbit",
+      "label": "荷兰侏儒兔",
+      "enabled": true,
+      "colors": [],
+      "aliases": [
+        "荷兰侏儒兔"
+      ]
+    },
+    {
+      "id": "angora_rabbit",
+      "type": "rabbit",
+      "label": "安哥拉兔",
+      "enabled": true,
+      "colors": [],
+      "aliases": [
+        "安哥拉兔"
+      ]
+    },
+    {
+      "id": "lionhead_rabbit",
+      "type": "rabbit",
+      "label": "狮子兔",
+      "enabled": true,
+      "colors": [],
+      "aliases": [
+        "狮子兔"
+      ]
+    },
+    {
+      "id": "hamster_unspecified",
+      "type": "hamster",
+      "label": "仓鼠",
+      "enabled": true,
+      "colors": [],
+      "aliases": [
+        "仓鼠"
+      ]
+    },
+    {
+      "id": "syrian_hamster",
+      "type": "hamster",
+      "label": "金丝熊",
+      "enabled": true,
+      "colors": [],
+      "aliases": [
+        "金丝熊"
+      ]
+    },
+    {
+      "id": "fat_tailed_gerbil",
+      "type": "hamster",
+      "label": "通心粉鼠",
+      "enabled": true,
+      "colors": [],
+      "aliases": [
+        "通心粉鼠"
+      ]
+    },
+    {
+      "id": "turtle",
+      "type": "other",
+      "label": "乌龟",
+      "enabled": true,
+      "colors": [],
+      "aliases": [
+        "乌龟"
+      ]
+    },
+    {
+      "id": "snake",
+      "type": "other",
+      "label": "蛇",
+      "enabled": true,
+      "colors": [],
+      "aliases": [
+        "蛇"
+      ]
+    },
+    {
+      "id": "lizard",
+      "type": "other",
+      "label": "蜥蜴",
+      "enabled": true,
+      "colors": [],
+      "aliases": [
+        "蜥蜴"
+      ]
+    },
+    {
+      "id": "hedgehog",
+      "type": "other",
+      "label": "刺猬",
+      "enabled": true,
+      "colors": [],
+      "aliases": [
+        "刺猬"
+      ]
+    },
+    {
+      "id": "chinchilla",
+      "type": "other",
+      "label": "龙猫",
+      "enabled": true,
+      "colors": [],
+      "aliases": [
+        "龙猫"
+      ]
+    }
+  ],
+  "colors": [
+    {
+      "id": "green",
+      "label": "绿色",
+      "hex": "#69a86f"
+    },
+    {
+      "id": "blue",
+      "label": "蓝色",
+      "hex": "#5c8edc"
+    },
+    {
+      "id": "yellow",
+      "label": "黄色",
+      "hex": "#f2c94c"
+    },
+    {
+      "id": "white",
+      "label": "白色",
+      "hex": "#f8f4ea"
+    },
+    {
+      "id": "normalGrey",
+      "label": "原始灰",
+      "hex": "#8f8f8f"
+    },
+    {
+      "id": "lutino",
+      "label": "黄化",
+      "hex": "#ffe083"
+    },
+    {
+      "id": "pied",
+      "label": "派特",
+      "hex": "#d7c5a4"
+    },
+    {
+      "id": "red",
+      "label": "红尾",
+      "hex": "#c85252"
+    },
+    {
+      "id": "golden",
+      "label": "金色",
+      "hex": "#d49b45"
+    },
+    {
+      "id": "cream",
+      "label": "奶油色",
+      "hex": "#eadfc8"
+    },
+    {
+      "id": "albino",
+      "label": "白化"
+    },
+    {
+      "id": "blueFront",
+      "label": "蓝额"
+    },
+    {
+      "id": "blueGold",
+      "label": "蓝黄金刚"
+    },
+    {
+      "id": "cinnamon",
+      "label": "肉桂"
+    },
+    {
+      "id": "doubleYellow",
+      "label": "双黄头"
+    },
+    {
+      "id": "greenMale",
+      "label": "公鸟绿"
+    },
+    {
+      "id": "greenWing",
+      "label": "绿翅金刚"
+    },
+    {
+      "id": "hyacinth",
+      "label": "琉璃金刚"
+    },
+    {
+      "id": "military",
+      "label": "军事金刚"
+    },
+    {
+      "id": "normal",
+      "label": "原始色"
+    },
+    {
+      "id": "pearl",
+      "label": "珍珠"
+    },
+    {
+      "id": "pineapple",
+      "label": "菠萝"
+    },
+    {
+      "id": "pink",
+      "label": "粉色"
+    },
+    {
+      "id": "redFemale",
+      "label": "母鸟红"
+    },
+    {
+      "id": "roseBreasted",
+      "label": "粉红胸"
+    },
+    {
+      "id": "scarlet",
+      "label": "绯红金刚"
+    },
+    {
+      "id": "silver",
+      "label": "银色"
+    },
+    {
+      "id": "spangle",
+      "label": "显派"
+    },
+    {
+      "id": "sulfurCrested",
+      "label": "葵花白"
+    },
+    {
+      "id": "turquoise",
+      "label": "绿松石"
+    },
+    {
+      "id": "whiteface",
+      "label": "白脸"
+    },
+    {
+      "id": "yellowHead",
+      "label": "黄头"
+    },
+    {
+      "id": "yellowSided",
+      "label": "黄边"
+    }
+  ],
+  "record_categories": {
+    "expense": [
+      {
+        "id": "food",
+        "label": "食物",
+        "icon": "Bowl",
+        "color": "#8b5cf6",
+        "sort": 10,
+        "enabled": true,
+        "aliases": [
+          "bird_food"
+        ]
+      },
+      {
+        "id": "medical",
+        "label": "医疗",
+        "icon": "BriefcaseMedical",
+        "color": "#ef4444",
+        "sort": 20,
+        "enabled": true,
+        "aliases": [
+          "health"
+        ]
+      },
+      {
+        "id": "grooming",
+        "label": "美容",
+        "icon": "Scissors",
+        "color": "#f59e0b",
+        "sort": 30,
+        "enabled": true,
+        "aliases": [
+          "bath"
+        ]
+      },
+      {
+        "id": "toys",
+        "label": "玩具",
+        "icon": "Gamepad2",
+        "color": "#06b6d4",
+        "sort": 40,
+        "enabled": true,
+        "aliases": [
+          "toy"
+        ]
+      },
+      {
+        "id": "supplies",
+        "label": "用品",
+        "icon": "Package",
+        "color": "#10b981",
+        "sort": 50,
+        "enabled": true,
+        "aliases": [
+          "cage",
+          "perch"
+        ]
+      },
+      {
+        "id": "other",
+        "label": "其他",
+        "icon": "MoreHorizontal",
+        "color": "#64748b",
+        "sort": 999,
+        "enabled": true,
+        "aliases": []
+      },
+      {
+        "id": "supplement",
+        "label": "营养品",
+        "icon": "Pill",
+        "color": "#10b981",
+        "sort": 160,
+        "enabled": true,
+        "aliases": []
+      },
+      {
+        "id": "wing_clipping",
+        "label": "剪羽服务",
+        "icon": "Scissors",
+        "color": "#ec4899",
+        "sort": 170,
+        "enabled": true,
+        "aliases": []
+      }
+    ],
+    "event": [
+      {
+        "id": "vaccination",
+        "label": "疫苗",
+        "icon": "Syringe",
+        "color": "#ec4899",
+        "sort": 10,
+        "enabled": true,
+        "system": false,
+        "aliases": [
+          "vaccine"
+        ]
+      },
+      {
+        "id": "checkup",
+        "label": "体检",
+        "icon": "Stethoscope",
+        "color": "#10b981",
+        "sort": 20,
+        "enabled": true,
+        "system": false,
+        "aliases": []
+      },
+      {
+        "id": "deworming",
+        "label": "驱虫",
+        "icon": "Bug",
+        "color": "#f59e0b",
+        "sort": 30,
+        "enabled": true,
+        "system": false,
+        "aliases": []
+      },
+      {
+        "id": "bathing",
+        "label": "洗澡",
+        "icon": "ShowerHead",
+        "color": "#06b6d4",
+        "sort": 40,
+        "enabled": true,
+        "system": false,
+        "aliases": [
+          "bath"
+        ]
+      },
+      {
+        "id": "grooming",
+        "label": "美容",
+        "icon": "Scissors",
+        "color": "#8b5cf6",
+        "sort": 50,
+        "enabled": true,
+        "system": false,
+        "aliases": []
+      },
+      {
+        "id": "training",
+        "label": "训练",
+        "icon": "Sparkles",
+        "color": "#22c55e",
+        "sort": 60,
+        "enabled": true,
+        "system": false,
+        "aliases": []
+      },
+      {
+        "id": "online_lesson",
+        "label": "网课",
+        "icon": "GraduationCap",
+        "color": "#14b8a6",
+        "sort": 70,
+        "enabled": true,
+        "system": false,
+        "aliases": [
+          "lesson",
+          "audio_training"
+        ]
+      },
+      {
+        "id": "profile_change",
+        "label": "档案更新",
+        "icon": "FilePenLine",
+        "color": "#64748b",
+        "sort": 900,
+        "enabled": true,
+        "system": true,
+        "aliases": [
+          "system_profile"
+        ]
+      },
+      {
+        "id": "settings_change",
+        "label": "设置更新",
+        "icon": "Settings",
+        "color": "#64748b",
+        "sort": 910,
+        "enabled": true,
+        "system": true,
+        "aliases": [
+          "system_settings"
+        ]
+      },
+      {
+        "id": "other",
+        "label": "其他",
+        "icon": "MoreHorizontal",
+        "color": "#64748b",
+        "sort": 999,
+        "enabled": true,
+        "system": false,
+        "aliases": []
+      },
+      {
+        "id": "wing_clipping",
+        "label": "剪羽",
+        "icon": "Scissors",
+        "color": "#ec4899",
+        "sort": 200,
+        "enabled": true,
+        "aliases": [],
+        "system": false
+      },
+      {
+        "id": "nail_trimming",
+        "label": "修甲",
+        "icon": "Hand",
+        "color": "#8b5cf6",
+        "sort": 210,
+        "enabled": true,
+        "aliases": [],
+        "system": false
+      },
+      {
+        "id": "beak_care",
+        "label": "喙部护理",
+        "icon": "Smile",
+        "color": "#f59e0b",
+        "sort": 220,
+        "enabled": true,
+        "aliases": [],
+        "system": false
+      },
+      {
+        "id": "feather_care",
+        "label": "羽毛护理",
+        "icon": "Feather",
+        "color": "#10b981",
+        "sort": 230,
+        "enabled": true,
+        "aliases": [],
+        "system": false
+      },
+      {
+        "id": "illness",
+        "label": "疾病就诊",
+        "icon": "Hospital",
+        "color": "#F56C6C",
+        "sort": 240,
+        "enabled": true,
+        "aliases": [],
+        "system": false
+      },
+      {
+        "id": "medication",
+        "label": "用药记录",
+        "icon": "Pill",
+        "color": "#909399",
+        "sort": 250,
+        "enabled": true,
+        "aliases": [],
+        "system": false
+      }
+    ],
+    "photo_tags": [
+      {
+        "id": "weight",
+        "label": "体重记录",
+        "icon": "Scale",
+        "color": "#21a67a",
+        "sort": 10,
+        "enabled": true,
+        "fixed": true,
+        "aliases": [
+          "体重记录",
+          "体重",
+          "体重来源"
+        ]
+      },
+      {
+        "id": "expense",
+        "label": "花费记录",
+        "icon": "ReceiptText",
+        "color": "#8b5cf6",
+        "sort": 20,
+        "enabled": true,
+        "fixed": true,
+        "aliases": [
+          "花费记录",
+          "花费",
+          "支出",
+          "花费来源"
+        ]
+      },
+      {
+        "id": "event",
+        "label": "事件记录",
+        "icon": "NotebookTabs",
+        "color": "#f28d34",
+        "sort": 30,
+        "enabled": true,
+        "fixed": true,
+        "aliases": [
+          "事件记录",
+          "事件",
+          "事件来源"
+        ]
+      },
+      {
+        "id": "favorite",
+        "label": "收藏",
+        "icon": "Heart",
+        "color": "#ec4899",
+        "sort": 40,
+        "enabled": true,
+        "fixed": false,
+        "aliases": [
+          "收藏夹"
+        ]
+      }
+    ]
+  },
+  "avatar_presets": [
+    {
+      "id": "parrot-budgerigar-line",
+      "name": "虎皮线稿",
+      "asset": "/defaults/bird-avatar-green.svg"
+    },
+    {
+      "id": "parrot-green-badge",
+      "name": "绿色圆章",
+      "asset": "/defaults/bird-avatar-green.svg"
+    },
+    {
+      "id": "parrot-cockatiel-line",
+      "name": "玄凤线稿",
+      "asset": "/defaults/bird-avatar-sun.svg"
+    },
+    {
+      "id": "parrot-sun-line",
+      "name": "小太阳线稿",
+      "asset": "/defaults/bird-avatar-sun.svg"
+    },
+    {
+      "id": "parrot-grey-line",
+      "name": "灰鹦线稿",
+      "asset": "/defaults/bird-avatar-grey.svg"
+    },
+    {
+      "id": "cat-round-line",
+      "name": "猫咪圆章",
+      "asset": "/defaults/cat-avatar.jpg"
+    },
+    {
+      "id": "dog-round-line",
+      "name": "狗狗圆章",
+      "asset": "/defaults/dog-avatar.jpg"
+    }
+  ],
+  "catalog_revision": 2
+}

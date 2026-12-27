@@ -1,5 +1,6 @@
 """Passive SVG and decoded raster checks for uploaded avatar namespaces."""
 
+import io
 import os
 from pathlib import Path
 import re
@@ -110,6 +111,30 @@ def passive_svg(content: bytes) -> bool:
         return False
 
 
+def _validated_raster_mime(source, suffix: str) -> str | None:
+    if suffix not in _RASTER:
+        return None
+    try:
+        with Image.open(source) as image:
+            if (image.format == _RASTER[suffix][0]
+                    and image.width * image.height <= Image.MAX_IMAGE_PIXELS):
+                image.verify()
+                return _RASTER[suffix][1]
+    except (OSError, ValueError, UnidentifiedImageError, Image.DecompressionBombError):
+        pass
+    return None
+
+
+def avatar_content_type(content: bytes, suffix: str) -> str | None:
+    """The same passive image rules used by protected read, before persistence."""
+    if not content or len(content) > MAX_AVATAR_BYTES:
+        return None
+    suffix = suffix.lower()
+    if suffix == ".svg":
+        return "image/svg+xml" if passive_svg(content) else None
+    return _validated_raster_mime(io.BytesIO(content), suffix)
+
+
 def inspect_image_source(descriptor: int, key: str) -> tuple[int, str | None]:
     """Owns the FD on success; the caller closes the original on failure."""
     suffix = Path(key).suffix.lower()
@@ -131,13 +156,8 @@ def inspect_image_source(descriptor: int, key: str) -> tuple[int, str | None]:
                 os.lseek(descriptor, 0, os.SEEK_SET)
                 return descriptor, None  # Original private file remains a download.
         elif suffix in _RASTER and os.fstat(descriptor).st_size <= MAX_AVATAR_BYTES:
-            try:
-                with Image.open(source) as image:
-                    if (image.format == _RASTER[suffix][0]
-                            and image.width * image.height <= Image.MAX_IMAGE_PIXELS):
-                        image.verify()
-                        os.lseek(descriptor, 0, os.SEEK_SET)
-                        return descriptor, _RASTER[suffix][1]
-            except (OSError, ValueError, UnidentifiedImageError, Image.DecompressionBombError):
-                pass
+            mime = _validated_raster_mime(source, suffix)
+            if mime:
+                os.lseek(descriptor, 0, os.SEEK_SET)
+                return descriptor, mime
     raise HTTPException(status_code=404, detail="Not Found")
