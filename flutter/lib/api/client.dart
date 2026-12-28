@@ -1,6 +1,7 @@
 import 'package:http/http.dart' as http;
 import 'dart:convert';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../services/account_storage_scope.dart';
+import '../services/session_credential_store.dart';
 
 import 'endpoints.dart';
 
@@ -20,8 +21,10 @@ class ApiClient {
     if (_tokenProvider != null) {
       return _tokenProvider();
     }
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString('access_token');
+    final credential = await SessionCredentialStore().read(baseUrl,
+        allowLegacy: normalizeAccountBackend(baseUrl) ==
+            normalizeAccountBackend(hayPetApiBaseUrl));
+    return credential.token;
   }
 
   Future<bool> hasToken() async {
@@ -40,21 +43,23 @@ class ApiClient {
     };
   }
 
-  Future<dynamic> get(String path) async {
-    final headers = await _getHeaders();
-    final response = await _httpClient.get(
-      Uri.parse('$baseUrl$path'),
-      headers: headers,
-    );
-    return _handleResponse(response);
+  // Never follow a redirect with account credentials to another deployment.
+  Future<http.Response> _send(
+      String method, String path, Map<String, String> headers,
+      {String? body, List<int>? bytes}) async {
+    final request = http.Request(method, Uri.parse('$baseUrl$path'))
+      ..followRedirects = false
+      ..headers.addAll(headers);
+    if (body != null) request.body = body;
+    if (bytes != null) request.bodyBytes = bytes;
+    return http.Response.fromStream(await _httpClient.send(request));
   }
 
+  Future<dynamic> get(String path) async =>
+      _handleResponse(await _send('GET', path, await _getHeaders()));
+
   Future<List<int>> getBytes(String path) async {
-    final headers = await _getHeaders();
-    final response = await _httpClient.get(
-      Uri.parse('$baseUrl$path'),
-      headers: headers,
-    );
+    final response = await _send('GET', path, await _getHeaders());
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return response.bodyBytes;
     }
@@ -65,12 +70,8 @@ class ApiClient {
       {Map<String, dynamic>? body, Future<void> Function()? beforeSend}) async {
     final headers = await _getHeaders();
     await beforeSend?.call();
-    final response = await _httpClient.post(
-      Uri.parse('$baseUrl$path'),
-      headers: headers,
-      body: body != null ? jsonEncode(body) : null,
-    );
-    return _handleResponse(response);
+    return _handleResponse(await _send('POST', path, headers,
+        body: body != null ? jsonEncode(body) : null));
   }
 
   Future<dynamic> uploadBytes(
@@ -81,7 +82,8 @@ class ApiClient {
     Map<String, String> fields = const {},
   }) async {
     final token = await _getToken();
-    final request = http.MultipartRequest('POST', Uri.parse('$baseUrl$path'));
+    final request = http.MultipartRequest('POST', Uri.parse('$baseUrl$path'))
+      ..followRedirects = false;
     if (token != null) {
       request.headers['Authorization'] = 'Bearer $token';
     }
@@ -96,47 +98,24 @@ class ApiClient {
     return _handleResponse(response);
   }
 
-  Future<dynamic> put(String path, {Map<String, dynamic>? body}) async {
-    final headers = await _getHeaders();
-    final response = await _httpClient.put(
-      Uri.parse('$baseUrl$path'),
-      headers: headers,
-      body: body != null ? jsonEncode(body) : null,
-    );
-    return _handleResponse(response);
-  }
+  Future<dynamic> put(String path, {Map<String, dynamic>? body}) async =>
+      _handleResponse(await _send('PUT', path, await _getHeaders(),
+          body: body != null ? jsonEncode(body) : null));
 
   Future<dynamic> putBytes(String path, List<int> bytes,
       {Future<void> Function()? beforeSend}) async {
     final headers = await _getHeaders();
     await beforeSend?.call();
     headers['Content-Type'] = 'application/octet-stream';
-    final response = await _httpClient.put(
-      Uri.parse('$baseUrl$path'),
-      headers: headers,
-      body: bytes,
-    );
-    return _handleResponse(response);
+    return _handleResponse(await _send('PUT', path, headers, bytes: bytes));
   }
 
-  Future<dynamic> patch(String path, {Map<String, dynamic>? body}) async {
-    final headers = await _getHeaders();
-    final response = await _httpClient.patch(
-      Uri.parse('$baseUrl$path'),
-      headers: headers,
-      body: body != null ? jsonEncode(body) : null,
-    );
-    return _handleResponse(response);
-  }
+  Future<dynamic> patch(String path, {Map<String, dynamic>? body}) async =>
+      _handleResponse(await _send('PATCH', path, await _getHeaders(),
+          body: body != null ? jsonEncode(body) : null));
 
-  Future<dynamic> delete(String path) async {
-    final headers = await _getHeaders();
-    final response = await _httpClient.delete(
-      Uri.parse('$baseUrl$path'),
-      headers: headers,
-    );
-    return _handleResponse(response);
-  }
+  Future<dynamic> delete(String path) async =>
+      _handleResponse(await _send('DELETE', path, await _getHeaders()));
 
   dynamic _handleResponse(http.Response response) {
     if (response.statusCode >= 200 && response.statusCode < 300) {
@@ -160,6 +139,3 @@ class ApiException implements Exception {
   @override
   String toString() => 'ApiException: $statusCode - $message';
 }
-
-// 全局 API 客户端实例
-final apiClient = ApiClient();

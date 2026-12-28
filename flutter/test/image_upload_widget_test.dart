@@ -20,6 +20,7 @@ import 'package:haypet_mobile/providers/session_providers.dart';
 import 'package:haypet_mobile/repositories/api_photo_repository.dart';
 import 'package:haypet_mobile/repositories/in_memory_pet_repository.dart';
 import 'package:haypet_mobile/utils/media_resolver.dart';
+import 'package:haypet_mobile/utils/picked_media_type.dart';
 import 'package:haypet_mobile/widgets/record/image_upload_widget.dart';
 import 'package:haypet_mobile/services/media_access_service.dart';
 import 'package:haypet_mobile/services/media_use.dart';
@@ -401,10 +402,15 @@ void main() {
       });
     }
 
-    for (final source in ['从相册选择照片', '拍照', '选择视频', '录制视频']) {
-      testWidgets('$source uploads bytes before emitting a durable record URL',
+    for (final (source, isVideo) in [
+      ('相册', false),
+      ('拍照', false),
+      ('相册', true),
+      ('录制视频', true)
+    ]) {
+      testWidgets(
+          '$source ($isVideo) uploads bytes before emitting a durable record URL',
           (tester) async {
-        final isVideo = source.contains('视频');
         final name = isVideo ? 'clip.mp4' : 'photo.png';
         final bytes = isVideo ? [0, 1, 2, 255, 80] : base64Decode(_pixel);
         final file = _pickedFile(name, bytes);
@@ -458,6 +464,74 @@ void main() {
       });
     }
 
+    testWidgets(
+        'one album chooser selects a mixed batch and enforces remaining limit',
+        (tester) async {
+      final photo = _pickedFile('photo.png', base64Decode(_pixel));
+      final clip =
+          _pickedFile('clip.mp4', [0, 0, 0, 24, ...'ftypisom'.codeUnits]);
+      final extra = _pickedFile('extra.png', base64Decode(_pixel));
+      const channel = MethodChannel('plugins.flutter.io/image_picker');
+      var calls = 0;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel,
+          (call) async {
+        calls++;
+        expect(call.method, 'pickMedia');
+        expect(call.arguments['allowMultiple'], isTrue);
+        expect(call.arguments['limit'], 2);
+        return [photo.path, clip.path, extra.path];
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null));
+      final client = _UploadClient()
+        ..respond = (i) async => http.Response(
+            jsonEncode({
+              'url': i == 0
+                  ? '/uploads/account/pet/photo.png'
+                  : '/uploads/account/pet/clip.mp4'
+            }),
+            200);
+      final harness = await _pumpUploadHarness(tester, client);
+      await _runPicker(tester, '相册');
+      expect(calls, 1);
+      expect(client.requests.map((request) => request.files.single.filename),
+          ['photo.png', 'clip.mp4']);
+      expect(harness.selection.value, [
+        _existingImage,
+        '/uploads/account/pet/photo.png',
+        '/uploads/account/pet/clip.mp4'
+      ]);
+      expect(find.text('视频'), findsOneWidget);
+      expect(find.byKey(const ValueKey('record-attachment-add')), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a disguised video fails before any mixed-batch upload',
+        (tester) async {
+      final photo = _pickedFile('photo.png', base64Decode(_pixel));
+      final disguised =
+          _pickedFile('disguised.png', [0, 0, 0, 24, ...'ftypisom'.codeUnits]);
+      _stubPicker(tester, [photo.path, disguised.path]);
+      final client = _UploadClient();
+      final harness = await _pumpUploadHarness(tester, client);
+      await _runPicker(tester, '相册');
+      expect(client.requests, isEmpty);
+      expect(harness.selection.value, [_existingImage]);
+      expect(find.text('媒体内容与文件类型不一致，请重新选择'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    test('bounded content sniff distinguishes HEIF/AVIF and MP4', () async {
+      expect(sniffPickedMediaVideo([0, 0, 0, 24, ...'ftypheic'.codeUnits]),
+          isFalse);
+      expect(sniffPickedMediaVideo([0, 0, 0, 24, ...'ftypavif'.codeUnits]),
+          isFalse);
+      expect(sniffPickedMediaVideo([0, 0, 0, 24, ...'ftypisom'.codeUnits]),
+          isTrue);
+      expect(sniffPickedMediaVideo(base64Decode(_pixel)), isFalse);
+      expect(sniffPickedMediaVideo([0, 1, 2]), isNull);
+    });
+
     testWidgets('a failed multi-image upload preserves the previous selection',
         (tester) async {
       final first = _pickedFile('first.png', base64Decode(_pixel));
@@ -469,7 +543,7 @@ void main() {
             : http.Response('upload failed', 503);
       final harness = await _pumpUploadHarness(tester, client);
 
-      await _runPicker(tester, '从相册选择照片');
+      await _runPicker(tester, '相册');
 
       expect(client.payloads, hasLength(2));
       expect(harness.changes, isEmpty);
@@ -487,7 +561,7 @@ void main() {
       final client = _UploadClient();
       final harness = await _pumpUploadHarness(tester, client);
 
-      await _runPicker(tester, '从相册选择照片');
+      await _runPicker(tester, '相册');
 
       expect(harness.busyStates, [true, false]);
       expect(harness.changes, isEmpty);
@@ -571,10 +645,26 @@ void main() {
       final client = _UploadClient();
       final harness = await _pumpUploadHarness(tester, client, real: false);
 
-      await _runPicker(tester, '选择视频');
+      await _runPicker(tester, '相册');
 
       expect(client.requests, isEmpty);
       expect(harness.selection.value, [_existingImage, path]);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('demo mixed album selection stays local without uploads',
+        (tester) async {
+      final photo = _pickedFile('demo.png', base64Decode(_pixel));
+      final clip =
+          _pickedFile('demo.mp4', [0, 0, 0, 24, ...'ftypisom'.codeUnits]);
+      _stubPicker(tester, [photo.path, clip.path]);
+      final client = _UploadClient();
+      final harness =
+          await _pumpUploadHarness(tester, client, real: false, demo: true);
+      await _runPicker(tester, '相册');
+      expect(client.requests, isEmpty);
+      expect(harness.selection.value, [_existingImage, photo.path, clip.path]);
+      expect(find.text('视频'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -671,7 +761,7 @@ void main() {
       await tester.tap(find.text('添加照片或视频'));
       await tester.pumpAndSettle();
       await tester.runAsync(() async {
-        await tester.tap(find.text('选择视频'));
+        await tester.tap(find.text('录制视频'));
         for (var i = 0; i < 100 && images.isEmpty; i++) {
           await Future<void>.delayed(const Duration(milliseconds: 10));
           await tester.pump();
@@ -698,7 +788,9 @@ void _stubPicker(WidgetTester tester, List<String> paths) {
   const channel = MethodChannel('plugins.flutter.io/image_picker');
   tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
     channel,
-    (call) async => call.method == 'pickMultiImage' ? paths : paths.firstOrNull,
+    (call) async => ['pickMedia', 'pickMultiImage'].contains(call.method)
+        ? paths
+        : paths.firstOrNull,
   );
   addTearDown(() => tester.binding.defaultBinaryMessenger
       .setMockMethodCallHandler(channel, null));
@@ -708,7 +800,9 @@ Future<void> _runPicker(WidgetTester tester, String source) async {
   await tester.tap(find.byKey(const ValueKey('record-attachment-add')));
   await tester.pumpAndSettle();
   await tester.runAsync(() async {
-    await tester.tap(find.text(source));
+    await tester.tap(source == '相册'
+        ? find.byKey(const ValueKey('media-source-album'))
+        : find.text(source));
     await tester.pump();
     final deadline = DateTime.now().add(const Duration(seconds: 10));
     while (find
@@ -759,6 +853,7 @@ Future<_UploadHarness> _pumpUploadHarness(
   WidgetTester tester,
   _UploadClient client, {
   bool real = true,
+  bool demo = false,
   bool withPet = true,
   MediaAccessService? mediaOverride,
   FutureOr<MediaUse>? mediaUse,
@@ -785,6 +880,9 @@ Future<_UploadHarness> _pumpUploadHarness(
   ]);
   addTearDown(container.dispose);
   await container.read(sessionProvider.notifier).load();
+  if (demo) {
+    await container.read(sessionProvider.notifier).enterDemoMode('sandbox');
+  }
   await container.read(petStateProvider.notifier).loadPets();
   final harness = _UploadHarness(
     container,

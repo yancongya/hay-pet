@@ -5,6 +5,7 @@ class InMemoryPhotoRepository implements PhotoRepository {
   InMemoryPhotoRepository({bool seedMock = false}) {
     if (seedMock) {
       _photos.addAll(_mockPhotos);
+      _photos.addAll(_mockPhotosForPet('pet-luna'));
     }
   }
 
@@ -38,10 +39,6 @@ class InMemoryPhotoRepository implements PhotoRepository {
 
   @override
   Future<List<PetPhoto>> listPhotos(String petId) async {
-    if (_photos.where((photo) => photo.petId == petId).isEmpty &&
-        _photos.isNotEmpty) {
-      _photos.addAll(_mockPhotosForPet(petId));
-    }
     final items = _photos.where((photo) => photo.petId == petId).toList();
     items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return items;

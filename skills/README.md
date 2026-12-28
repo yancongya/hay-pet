@@ -13,7 +13,7 @@ HeyPet uses a small routing model for project skills. Avoid loading every skill 
 | `haypet-config-taxonomy` | Config/taxonomy governance | Pet config, category/tag/icon/color/sort sync |
 | `haypet-design` | Visual design system | Web/UI visual styling, animation, tokens |
 | `haypet-mobile` | Web mobile responsiveness | Vue mobile layout and touch adaptation |
-| `haypet-check` | Full-app acceptance and regression | Any completion claim, page audit, cross-client check, or final record-flow verification |
+| `haypet-check` | Unified automated QA and full-app acceptance | Any completion claim, page audit, cross-client check, or final record-flow verification |
 
 ## Source of Truth
 

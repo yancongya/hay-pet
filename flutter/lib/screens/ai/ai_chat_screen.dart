@@ -195,6 +195,7 @@ Future<void> _showToolCallDetails(BuildContext context, AIToolCall call) {
   return showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
+    useSafeArea: true,
     isScrollControlled: true,
     builder: (context) => SafeArea(
       child: Padding(
@@ -256,11 +257,13 @@ class _QuickCommands extends StatelessWidget {
                 minimumSize: const Size(48, 48),
                 tapTargetSize: MaterialTapTargetSize.padded,
                 padding: const EdgeInsets.symmetric(horizontal: 14),
-                backgroundColor: HayPetSurface.card(context),
+                backgroundColor: HayPetSurface.input(context),
                 foregroundColor: HayPetText.primary(context),
-                textStyle: const TextStyle(fontWeight: FontWeight.w700),
-                side: BorderSide(color: HayPetBorder.card(context)),
-                shape: const StadiumBorder(),
+                textStyle: Theme.of(context)
+                    .textTheme
+                    .labelLarge
+                    ?.copyWith(fontWeight: FontWeight.w600),
+                side: BorderSide.none,
               ),
             ),
             const SizedBox(width: HayPetSpacing.sm),
@@ -466,10 +469,12 @@ class _ToolCallChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final success = call.status != 'error';
+    final scale = MediaQuery.textScalerOf(context).scale(14);
     return InkWell(
-      borderRadius: HayPetRadius.fullAll,
+      borderRadius: HayPetRadius.lgAll,
       onTap: () => _showToolCallDetails(context, call),
       child: Container(
+        constraints: const BoxConstraints(minHeight: 48),
         padding: const EdgeInsets.symmetric(
           horizontal: HayPetSpacing.sm,
           vertical: HayPetSpacing.xs,
@@ -478,7 +483,7 @@ class _ToolCallChip extends StatelessWidget {
           color: success
               ? HayPetSemantic.success(context).withValues(alpha: 0.12)
               : HayPetSemantic.error(context).withValues(alpha: 0.12),
-          borderRadius: HayPetRadius.fullAll,
+          borderRadius: HayPetRadius.lgAll,
           border: Border.all(
             color: success
                 ? HayPetSemantic.success(context).withValues(alpha: 0.35)
@@ -496,15 +501,18 @@ class _ToolCallChip extends StatelessWidget {
                   : HayPetSemantic.error(context),
             ),
             const SizedBox(width: HayPetSpacing.xs),
-            Text(
+            Flexible(
+                child: Text(
               call.name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: HayPetText.primary(context),
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
               ),
-            ),
-            if (call.duration > 0) ...[
+            )),
+            if (call.duration > 0 && scale < 21) ...[
               const SizedBox(width: HayPetSpacing.xs),
               Text(
                 '${call.duration}ms',
@@ -600,27 +608,15 @@ class _Composer extends StatelessWidget {
               maxLines: 4,
               enabled: !sending,
               textInputAction: TextInputAction.send,
-              onSubmitted: (_) => onSend(),
+              onSubmitted: (text) {
+                if (!sending && text.trim().isNotEmpty) onSend();
+              },
               style: TextStyle(color: HayPetText.primary(context)),
               decoration: InputDecoration(
                 hintText: '问问体重、花费、事件或相册...',
                 hintStyle: TextStyle(color: HayPetText.tertiary(context)),
                 filled: true,
                 fillColor: HayPetSurface.input(context),
-                border: OutlineInputBorder(
-                  borderRadius: HayPetRadius.fullAll,
-                  borderSide: BorderSide(color: HayPetBorder.input(context)),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: HayPetRadius.fullAll,
-                  borderSide: BorderSide(color: HayPetBorder.input(context)),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: HayPetRadius.fullAll,
-                  borderSide: BorderSide(
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                ),
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: HayPetSpacing.lg,
                   vertical: HayPetSpacing.md,
@@ -631,15 +627,17 @@ class _Composer extends StatelessWidget {
           const SizedBox(width: HayPetSpacing.sm),
           Tooltip(
             message: '发送消息',
-            child: FilledButton(
-              onPressed: sending ? null : onSend,
-              style: FilledButton.styleFrom(
-                shape: const CircleBorder(),
-                fixedSize: const Size(48, 48),
-                padding: EdgeInsets.zero,
-              ),
-              child: const Icon(Icons.arrow_upward),
-            ),
+            child: ValueListenableBuilder<TextEditingValue>(
+                valueListenable: controller,
+                builder: (context, value, _) => FilledButton(
+                      onPressed:
+                          sending || value.text.trim().isEmpty ? null : onSend,
+                      style: FilledButton.styleFrom(
+                        fixedSize: const Size(48, 48),
+                        padding: EdgeInsets.zero,
+                      ),
+                      child: const Icon(Icons.arrow_upward),
+                    )),
           ),
         ],
       ),

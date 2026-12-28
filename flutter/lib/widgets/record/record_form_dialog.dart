@@ -1,6 +1,10 @@
 import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -23,26 +27,58 @@ import '../../theme/tokens.dart';
 import '../../utils/taxonomy_resolver.dart';
 import '../../utils/user_facing_error.dart';
 import '../../utils/weight_units.dart';
+import '../common/miuix_segmented_control.dart';
 import 'image_upload_widget.dart';
 import 'category_icon_widget.dart';
 import 'custom_category_dialog.dart';
 
 const _recurrenceOptions = [
-  ('none', '\u5355\u6b21', LucideIcons.x),
-  ('daily', '\u6bcf\u5929', LucideIcons.calendarCheck),
-  ('weekly', '\u6bcf\u5468', LucideIcons.calendarCheck),
-  ('monthly', '\u6bcf\u6708', LucideIcons.repeat),
-  ('yearly', '\u6bcf\u5e74', LucideIcons.repeat),
+  ('none', '\u5355\u6b21'),
+  ('daily', '\u6bcf\u5929'),
+  ('weekly', '\u6bcf\u5468'),
+  ('monthly', '\u6bcf\u6708'),
+  ('yearly', '\u6bcf\u5e74'),
 ];
 
 class RecordFormDialog extends ConsumerStatefulWidget {
   const RecordFormDialog({super.key});
 
+  /// The composer occupies the whole page. Push a real page route so it
+  /// participates in the platform's predictive back transition.
+  static Future<void> show(BuildContext context) =>
+      Navigator.of(context, rootNavigator: true).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => const RecordFormDialog(),
+        ),
+      );
+
   @override
   ConsumerState<RecordFormDialog> createState() => _RecordFormDialogState();
 }
 
-class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
+class _RecordFormDialogState extends ConsumerState<RecordFormDialog>
+    with SingleTickerProviderStateMixin {
+  static const _tabOrder = [
+    RecordType.weight,
+    RecordType.expense,
+    RecordType.event,
+  ];
+  final _notesSwipeBlock = GlobalKey();
+  final _metaSwipeBlock = GlobalKey();
+  final _keypadSwipeBlock = GlobalKey();
+  final _recurrenceSwipeBlock = GlobalKey();
+  late final AnimationController _tabMotion =
+      AnimationController.unbounded(vsync: this);
+  double _tabSwipeDistance = 0;
+  // Nullable/lazy so hot reload can update an already mounted composer.
+  GlobalKey? _tabPanelKey;
+  GlobalKey get _tabBoundaryKey => _tabPanelKey ??= GlobalKey();
+  ui.Image? _tabSnapshot;
+  RecordType? _tabPreviewType;
+  bool? _tabDragging;
+  bool? _tabSettling;
+  double? _tabTravelWidth;
+
   late RecordType _activeType;
   final _notesCtrl = TextEditingController();
   final _weightCtrl = TextEditingController();
@@ -70,8 +106,8 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
 
   bool get _editing => ref.read(recordFormProvider).isEditing;
 
-  List<_CategoryItem> _categories(TaxonomyResolver taxonomy) {
-    final group = _activeType == RecordType.expense ? 'expense' : 'event';
+  List<_CategoryItem> _categories(TaxonomyResolver taxonomy, RecordType type) {
+    final group = type == RecordType.expense ? 'expense' : 'event';
     return taxonomy
         .items(group)
         .where((item) => !item.system)
@@ -89,8 +125,8 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
         .toList();
   }
 
-  String get _selectedCategory =>
-      _activeType == RecordType.expense ? _category : _eventType;
+  String _selectedCategory(RecordType type) =>
+      type == RecordType.expense ? _category : _eventType;
 
   @override
   void initState() {
@@ -120,6 +156,8 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
     _weightCtrl.dispose();
     _amountCtrl.dispose();
     _intervalCtrl.dispose();
+    _tabMotion.dispose();
+    _tabSnapshot?.dispose();
     super.dispose();
   }
 
@@ -144,7 +182,7 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
   bool get _isDraftCurrent =>
       _draftSession != null &&
       identical(ref.read(sessionProvider), _draftSession) &&
-      (!_draftSession!.isReal ||
+      ((!_draftSession!.isReal && !_draftSession!.isDemo) ||
           (_draftPetId != null &&
               ref.read(petStateProvider).activePet?.id == _draftPetId));
 
@@ -251,7 +289,6 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
       _checkDraftContext();
       saved = true;
       if (warning != null) _showSnack(warning);
-      ref.read(recordFormProvider.notifier).closeForm();
       if (closeDialog) Navigator.of(context).pop();
       return true;
     } catch (e) {
@@ -362,9 +399,341 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
   }
 
   void _cancel() {
-    ref.read(recordFormProvider.notifier).closeForm();
+    if (_saving || _attachmentUploading) return;
     Navigator.of(context).pop();
   }
+
+  bool get _hasDetailOverlay => _activeType != RecordType.weight && _detailOpen;
+
+  void _onBack(bool didPop, void result) {
+    if (didPop) {
+      // Called only after the route really popped (not a canceled gesture).
+      if (ref.read(recordFormProvider).isOpen) {
+        ref.read(recordFormProvider.notifier).closeForm();
+      }
+      return;
+    }
+    if (!_saving && !_attachmentUploading && _hasDetailOverlay) {
+      // A committed Back first closes the local category-detail overlay.
+      // Form controllers and their media-use lease remain alive.
+      _closeDetailSheet();
+    }
+  }
+
+  bool get _canSwitchType => !_editing && !_saving && !_attachmentUploading;
+
+  bool _allowsSwipeStart(PointerEvent event, {required bool body}) {
+    if (!_canSwitchType ||
+        _tabSettling == true ||
+        _tabDragging == true ||
+        (body && _hasDetailOverlay)) {
+      return false;
+    }
+    final media = MediaQuery.of(context);
+    // Reserve both system gesture edges; the platform owns predictive Back.
+    final left = math.max(24.0, media.systemGestureInsets.left);
+    final right = math.max(24.0, media.systemGestureInsets.right);
+    if (event.position.dx <= left ||
+        event.position.dx >= media.size.width - right) {
+      return false;
+    }
+    if (!body) return true;
+    // Do not enter the horizontal arena over text inputs, media, date/time
+    // controls or keypad. Their own gestures and vertical scroll stay intact.
+    if (media.viewInsets.bottom > 0) return false;
+    for (final key in [
+      _notesSwipeBlock,
+      _metaSwipeBlock,
+      _keypadSwipeBlock,
+      _recurrenceSwipeBlock,
+    ]) {
+      final box = key.currentContext?.findRenderObject();
+      if (box is RenderBox &&
+          box.attached &&
+          box.hasSize &&
+          (box.localToGlobal(Offset.zero) & box.size)
+              .contains(event.position)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  double get _travelWidth {
+    final box = _tabBoundaryKey.currentContext?.findRenderObject();
+    return _tabTravelWidth ??
+        (box is RenderBox && box.hasSize
+            ? box.size.width
+            : MediaQuery.sizeOf(context).width);
+  }
+
+  ui.Image? _captureTabPanel() {
+    final boundary = _tabBoundaryKey.currentContext?.findRenderObject();
+    if (boundary is! RenderRepaintBoundary ||
+        !boundary.attached ||
+        !boundary.hasSize) {
+      return null;
+    }
+    // The bitmap is just pixels, never a second form/controller/media lease.
+    // Some renderers cannot capture synchronously, so keep a safe one-panel
+    // exit/entry fallback rather than mounting a duplicate editor.
+    try {
+      return boundary.toImageSync(
+        pixelRatio: math.min(2.0, MediaQuery.devicePixelRatioOf(context)),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _beginMotion({required bool dragging}) {
+    _tabMotion.stop();
+    _tabMotion.value = 0;
+    _tabSwipeDistance = 0;
+    _tabTravelWidth = _travelWidth;
+    final snapshot =
+        MediaQuery.disableAnimationsOf(context) ? null : _captureTabPanel();
+    setState(() {
+      _tabSnapshot = snapshot;
+      _tabDragging = dragging;
+      _tabSettling = !dragging;
+    });
+  }
+
+  void _beginTabSwipe(DragStartDetails _) {
+    if (!_canSwitchType || _tabSettling == true) return;
+    _beginMotion(dragging: true);
+  }
+
+  RecordType? _adjacentTab(double distance) {
+    if (distance == 0) return null;
+    final next = _tabOrder.indexOf(_activeType) + (distance < 0 ? 1 : -1);
+    return next >= 0 && next < _tabOrder.length ? _tabOrder[next] : null;
+  }
+
+  void _updateTabSwipe(DragUpdateDetails details) {
+    if (!_canSwitchType || _tabDragging != true) return;
+    _tabSwipeDistance += details.primaryDelta ?? 0;
+    if (MediaQuery.disableAnimationsOf(context)) return;
+    final target = _adjacentTab(_tabSwipeDistance);
+    final width = _travelWidth;
+    final offset = target == null
+        ? _tabSwipeDistance.sign *
+            width *
+            .16 *
+            (1 - math.exp(-_tabSwipeDistance.abs() / width))
+        : _tabSwipeDistance.clamp(-width, width).toDouble();
+    final preview = _tabSnapshot == null ? null : target;
+    if (_tabPreviewType != preview) {
+      setState(() => _tabPreviewType = preview);
+    }
+    _tabMotion.value = offset;
+  }
+
+  Future<void> _animateTabTo(double destination) async {
+    final fraction =
+        ((_tabMotion.value - destination).abs() / _travelWidth).clamp(0.0, 1.0);
+    await _tabMotion
+        .animateTo(
+          destination,
+          duration: Duration(milliseconds: (100 + 170 * fraction).round()),
+          curve: Curves.easeOutCubic,
+        )
+        .orCancel;
+  }
+
+  void _clearMotion({RecordType? committed}) {
+    if (!mounted) return;
+    final snapshot = _tabSnapshot;
+    setState(() {
+      if (committed != null) {
+        _activeType = committed;
+        _detailOpen = committed == RecordType.weight;
+      }
+      _tabSnapshot = null;
+      _tabPreviewType = null;
+      _tabDragging = false;
+      _tabSettling = false;
+      _tabTravelWidth = null;
+      _tabSwipeDistance = 0;
+    });
+    _tabMotion.value = 0;
+    // RawImage still owns its last paint until the next frame is replaced.
+    if (snapshot != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => snapshot.dispose());
+    }
+  }
+
+  Future<void> _finishMotion(RecordType? target) async {
+    if (!mounted || (_tabDragging != true && _tabSettling != true)) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _clearMotion(committed: target);
+      return;
+    }
+    setState(() {
+      _tabDragging = false;
+      _tabSettling = true;
+      if (_tabSnapshot != null && target != null) _tabPreviewType = target;
+    });
+    try {
+      if (target == null) {
+        await _animateTabTo(0);
+        _clearMotion();
+        return;
+      }
+      final direction =
+          _tabOrder.indexOf(target) > _tabOrder.indexOf(_activeType)
+              ? -1.0
+              : 1.0;
+      final width = _travelWidth;
+      await _animateTabTo(direction * width);
+      if (!mounted) return;
+      if (!_canSwitchType) {
+        await _animateTabTo(0);
+        _clearMotion();
+        return;
+      }
+      if (_tabSnapshot == null) {
+        // No capture support: leave the source, then enter the single target.
+        setState(() {
+          _activeType = target;
+          _detailOpen = target == RecordType.weight;
+        });
+        _tabMotion.value = -direction * width;
+        await _animateTabTo(0);
+        _clearMotion();
+      } else {
+        // Both pixels and the live incoming panel have reached their seam.
+        _clearMotion(committed: target);
+      }
+    } on TickerCanceled {
+      // Route disposal canceled its own animation; no commit or lease release.
+    }
+  }
+
+  void _settleTabSwipe() {
+    if (_tabDragging == true) unawaited(_finishMotion(null));
+  }
+
+  void _endTabSwipe(DragEndDetails details) {
+    if (_tabDragging != true) return;
+    final distance = _tabSwipeDistance;
+    final velocity = details.primaryVelocity ?? 0;
+    final threshold = (_travelWidth * .16).clamp(48.0, 72.0);
+    final deliberateFling = distance.abs() >= 24 &&
+        velocity.abs() >= 400 &&
+        velocity.sign == distance.sign;
+    final target =
+        _canSwitchType && (distance.abs() >= threshold || deliberateFling)
+            ? _adjacentTab(distance)
+            : null;
+    unawaited(_finishMotion(target));
+  }
+
+  double get _tabIndicatorPosition {
+    final from = _tabOrder.indexOf(_activeType).toDouble();
+    final target = _tabPreviewType ??
+        (_tabDragging == true ? _adjacentTab(_tabSwipeDistance) : null);
+    if (target == null) return from;
+    final progress = (_tabMotion.value.abs() / _travelWidth).clamp(0.0, 1.0);
+    return from + (_tabOrder.indexOf(target) - from) * progress;
+  }
+
+  Widget _movingPanel(Widget live) {
+    final preview = _tabPreviewType;
+    final snapshot = _tabSnapshot;
+    final moving = _tabDragging == true || _tabSettling == true;
+    return ClipRect(
+      child: AnimatedBuilder(
+        animation: _tabMotion,
+        // Always keep exactly one live form mounted. The source is pixels
+        // while the incoming actual form follows the same horizontal seam.
+        child: RepaintBoundary(
+          key: _tabBoundaryKey,
+          child: ColoredBox(
+            color: HayPetSurface.scaffold(context),
+            child: ExcludeSemantics(
+              excluding: moving,
+              child: ExcludeFocus(
+                excluding: moving,
+                child: IgnorePointer(ignoring: moving, child: live),
+              ),
+            ),
+          ),
+        ),
+        builder: (context, child) {
+          if (preview == null || snapshot == null) {
+            return Transform.translate(
+              key: const ValueKey('record-swipe-content'),
+              offset: Offset(_tabMotion.value, 0),
+              child: child,
+            );
+          }
+          final width = _travelWidth;
+          final direction =
+              _tabOrder.indexOf(preview) > _tabOrder.indexOf(_activeType)
+                  ? 1.0
+                  : -1.0;
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              Transform.translate(
+                key: const ValueKey('record-swipe-content'),
+                offset: Offset(_tabMotion.value, 0),
+                child: IgnorePointer(
+                  child: RawImage(
+                    key: const ValueKey('record-swipe-snapshot'),
+                    image: snapshot,
+                    fit: BoxFit.fill,
+                    filterQuality: FilterQuality.low,
+                  ),
+                ),
+              ),
+              Transform.translate(
+                key: const ValueKey('record-swipe-incoming'),
+                offset: Offset(_tabMotion.value + direction * width, 0),
+                child: child,
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _swipeRegion({required Widget child, required bool body}) =>
+      RawGestureDetector(
+        key: ValueKey(
+            body ? 'record-tab-swipe-body' : 'record-tab-swipe-header'),
+        behavior: HitTestBehavior.translucent,
+        excludeFromSemantics: true,
+        gestures: _canSwitchType && !(body && _hasDetailOverlay)
+            ? <Type, GestureRecognizerFactory>{
+                _RecordTabDragRecognizer: GestureRecognizerFactoryWithHandlers<
+                    _RecordTabDragRecognizer>(
+                  () => _RecordTabDragRecognizer(),
+                  (recognizer) => recognizer
+                    ..allowStart =
+                        ((event) => _allowsSwipeStart(event, body: body))
+                    ..dragStartBehavior = DragStartBehavior.down
+                    ..onStart = ((details) {
+                      recognizer.cancelled = false;
+                      _beginTabSwipe(details);
+                    })
+                    ..onUpdate = _updateTabSwipe
+                    ..onEnd = ((details) {
+                      if (recognizer.cancelled) {
+                        _settleTabSwipe();
+                      } else {
+                        _endTabSwipe(details);
+                      }
+                    })
+                    ..onCancel = _settleTabSwipe,
+                ),
+              }
+            : const <Type, GestureRecognizerFactory>{},
+        child: child,
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -378,116 +747,41 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
         if (mounted) _openDetailSheet();
       });
     }
-    return Dialog.fullscreen(
-      backgroundColor: HayPetSurface.scaffold(context),
+    return PopScope<void>(
+      canPop: !_saving && !_attachmentUploading && !_hasDetailOverlay,
+      onPopInvokedWithResult: _onBack,
       child: Scaffold(
         backgroundColor: HayPetSurface.scaffold(context),
         body: Column(
           children: [
             _RecordComposerHeader(
-              activeType: _activeType,
               saving: _saving || _attachmentUploading,
-              editing: _editing,
               onCancel: _cancel,
-              onTypeChanged: _switchType,
+              tabs: _swipeRegion(
+                body: false,
+                child: AnimatedBuilder(
+                  animation: _tabMotion,
+                  builder: (context, _) => _HeaderTabs(
+                    activeType: _activeType,
+                    enabled: _canSwitchType,
+                    indicatorPosition: _tabIndicatorPosition,
+                    onChanged: _switchType,
+                  ),
+                ),
+              ),
             ),
             Expanded(
-              child: _activeType == RecordType.weight
-                  ? Align(
-                      alignment: Alignment.bottomCenter,
-                      child: _buildDetailSheet(),
-                    )
-                  : Stack(
-                      children: [
-                        ExcludeSemantics(
-                          excluding: _detailOpen,
-                          child: ExcludeFocus(
-                            excluding: _detailOpen,
-                            child: IgnorePointer(
-                              ignoring: _detailOpen,
-                              child: Column(
-                                children: [
-                                  Expanded(
-                                    child: _editing
-                                        ? _EditingPlaceholder(
-                                            type: formState.editType ??
-                                                _activeType,
-                                            onOpen: _openDetailSheet,
-                                          )
-                                        : _ComposerSelector(
-                                            activeType: _activeType,
-                                            categories: _categories(taxonomy),
-                                            selectedCategory: _selectedCategory,
-                                            isCheckinTask: _isCheckinTask,
-                                            recurrence: _recurrence,
-                                            recurrenceInterval:
-                                                _recurrenceInterval,
-                                            reminderTime: _reminderTime,
-                                            intervalCtrl: _intervalCtrl,
-                                            onCategorySelected: (value) {
-                                              setState(() {
-                                                if (_activeType ==
-                                                    RecordType.expense) {
-                                                  _category = value;
-                                                } else {
-                                                  _eventType = value;
-                                                }
-                                              });
-                                              _openDetailSheet();
-                                            },
-                                            onTaskModeChanged:
-                                                _setEventTaskMode,
-                                            onRecurrenceChanged: (value) =>
-                                                setState(
-                                                    () => _recurrence = value),
-                                            onIntervalChanged: (value) =>
-                                                setState(() =>
-                                                    _recurrenceInterval =
-                                                        value),
-                                            onReminderChanged: (value) =>
-                                                setState(() =>
-                                                    _reminderTime = value),
-                                            onCustom: () async {
-                                              final result =
-                                                  await CustomCategoryDialog
-                                                      .show(context);
-                                              if (result != null && mounted) {
-                                                setState(() {
-                                                  if (_activeType ==
-                                                      RecordType.expense) {
-                                                    _category = result.name;
-                                                  } else {
-                                                    _eventType = result.name;
-                                                  }
-                                                });
-                                                _openDetailSheet();
-                                              }
-                                            },
-                                          ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                        if (_detailOpen) ...[
-                          Positioned.fill(
-                            child: GestureDetector(
-                              excludeFromSemantics: true,
-                              onTap: _saving ? null : _closeDetailSheet,
-                              child:
-                                  Container(color: Colors.black.withAlpha(92)),
-                            ),
-                          ),
-                          Positioned(
-                            left: 0,
-                            right: 0,
-                            bottom: 0,
-                            child: _buildDetailSheet(),
-                          ),
-                        ],
-                      ],
-                    ),
+              child: _swipeRegion(
+                body: true,
+                child: _movingPanel(_buildLivePanel(
+                  _tabPreviewType ?? _activeType,
+                  _tabPreviewType == null
+                      ? _detailOpen
+                      : _tabPreviewType == RecordType.weight,
+                  formState,
+                  taxonomy,
+                )),
+              ),
             ),
           ],
         ),
@@ -495,12 +789,114 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
     );
   }
 
+  Widget _buildLivePanel(
+    RecordType type,
+    bool detailOpen,
+    RecordFormState formState,
+    TaxonomyResolver taxonomy,
+  ) =>
+      type == RecordType.weight
+          ? Align(
+              alignment: Alignment.bottomCenter,
+              child: _buildDetailSheet(type),
+            )
+          : Stack(
+              children: [
+                ExcludeSemantics(
+                  excluding: detailOpen,
+                  child: ExcludeFocus(
+                    excluding: detailOpen,
+                    child: IgnorePointer(
+                      ignoring: detailOpen,
+                      child: Column(
+                        children: [
+                          Expanded(
+                            child: _editing
+                                ? _EditingPlaceholder(
+                                    type: formState.editType ?? type,
+                                    onOpen: _openDetailSheet,
+                                  )
+                                : _ComposerSelector(
+                                    activeType: type,
+                                    categories: _categories(taxonomy, type),
+                                    selectedCategory: _selectedCategory(type),
+                                    isCheckinTask: _isCheckinTask,
+                                    recurrence: _recurrence,
+                                    recurrenceInterval: _recurrenceInterval,
+                                    reminderTime: _reminderTime,
+                                    intervalCtrl: _intervalCtrl,
+                                    recurrenceSwipeBlock: _recurrenceSwipeBlock,
+                                    onCategorySelected: (value) {
+                                      setState(() {
+                                        if (_activeType == RecordType.expense) {
+                                          _category = value;
+                                        } else {
+                                          _eventType = value;
+                                        }
+                                      });
+                                      _openDetailSheet();
+                                    },
+                                    onTaskModeChanged: _setEventTaskMode,
+                                    onRecurrenceChanged: (value) =>
+                                        setState(() => _recurrence = value),
+                                    onIntervalChanged: (value) => setState(
+                                        () => _recurrenceInterval = value),
+                                    onReminderChanged: (value) =>
+                                        setState(() => _reminderTime = value),
+                                    onCustom: () async {
+                                      final result =
+                                          await CustomCategoryDialog.show(
+                                              context);
+                                      if (result != null && mounted) {
+                                        setState(() {
+                                          if (_activeType ==
+                                              RecordType.expense) {
+                                            _category = result.name;
+                                          } else {
+                                            _eventType = result.name;
+                                          }
+                                        });
+                                        _openDetailSheet();
+                                      }
+                                    },
+                                  ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                if (detailOpen) ...[
+                  Positioned.fill(
+                    child: GestureDetector(
+                      excludeFromSemantics: true,
+                      onTap: _saving ? null : _closeDetailSheet,
+                      child: Container(color: Colors.black.withAlpha(92)),
+                    ),
+                  ),
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: _buildDetailSheet(type),
+                  ),
+                ],
+              ],
+            );
+
   void _switchType(RecordType type) {
-    if (_saving || _attachmentUploading) return;
-    setState(() {
-      _activeType = type;
-      _detailOpen = type == RecordType.weight;
-    });
+    if (!_canSwitchType || _tabDragging == true || _tabSettling == true) {
+      return;
+    }
+    if (type == _activeType) {
+      // Re-selecting the current expense/event tab closes its local detail
+      // overlay as before, rather than animating a page to itself.
+      if (_hasDetailOverlay) _closeDetailSheet();
+      return;
+    }
+    FocusManager.instance.primaryFocus?.unfocus();
+    _beginMotion(dragging: false);
+    unawaited(_finishMotion(type));
   }
 
   void _openDetailSheet() {
@@ -530,14 +926,16 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
     setState(() => _detailOpen = false);
   }
 
-  Widget _buildDetailSheet() {
+  Widget _buildDetailSheet(RecordType type) {
     return _RecordDetailSheet(
-      onCloseDetail:
-          _activeType == RecordType.weight ? null : _closeDetailSheet,
-      activeType: _activeType,
+      onCloseDetail: type == RecordType.weight ? null : _closeDetailSheet,
+      activeType: type,
       editing: _editing,
       saving: _saving,
       uploading: _attachmentUploading,
+      notesSwipeBlock: _notesSwipeBlock,
+      metaSwipeBlock: _metaSwipeBlock,
+      keypadSwipeBlock: _keypadSwipeBlock,
       weightCtrl: _weightCtrl,
       weightUnit: _weightUnit,
       amountCtrl: _amountCtrl,
@@ -574,20 +972,34 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog> {
 
 // 鈹€鈹€ Header 鈹€鈹€
 
+/// Reject protected pointer-downs before joining Flutter's gesture arena.
+class _RecordTabDragRecognizer extends HorizontalDragGestureRecognizer {
+  bool Function(PointerEvent event)? allowStart;
+  bool cancelled = false;
+
+  @override
+  bool isPointerAllowed(PointerEvent event) =>
+      (allowStart?.call(event) ?? false) && super.isPointerAllowed(event);
+
+  @override
+  void handleEvent(PointerEvent event) {
+    // Flutter may call onEnd for an accepted drag that receives PointerCancel.
+    // A canceled system/gesture sequence must never change the record type.
+    if (event is PointerCancelEvent) cancelled = true;
+    super.handleEvent(event);
+  }
+}
+
 class _RecordComposerHeader extends StatelessWidget {
   const _RecordComposerHeader({
-    required this.activeType,
     required this.saving,
-    required this.editing,
     required this.onCancel,
-    required this.onTypeChanged,
+    required this.tabs,
   });
 
-  final RecordType activeType;
   final bool saving;
-  final bool editing;
   final VoidCallback onCancel;
-  final ValueChanged<RecordType> onTypeChanged;
+  final Widget tabs;
 
   @override
   Widget build(BuildContext context) {
@@ -605,13 +1017,7 @@ class _RecordComposerHeader extends StatelessWidget {
           height: 48,
           child: Row(
             children: [
-              Expanded(
-                child: _HeaderTabs(
-                  activeType: activeType,
-                  enabled: !editing && !saving,
-                  onChanged: onTypeChanged,
-                ),
-              ),
+              Expanded(child: tabs),
               TextButton(
                 onPressed: saving ? null : onCancel,
                 child: Text(
@@ -631,41 +1037,64 @@ class _HeaderTabs extends StatelessWidget {
   const _HeaderTabs({
     required this.activeType,
     required this.enabled,
+    required this.indicatorPosition,
     required this.onChanged,
   });
 
   final RecordType activeType;
   final bool enabled;
+  final double indicatorPosition;
   final ValueChanged<RecordType> onChanged;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        _HeaderTab(
-          key: const ValueKey('record-tab-weight'),
-          label: '\u4f53\u91cd',
-          selected: activeType == RecordType.weight,
-          enabled: enabled,
-          onTap: () => onChanged(RecordType.weight),
+    return LayoutBuilder(builder: (context, constraints) {
+      final segmentWidth = constraints.maxWidth / 3;
+      return Stack(children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Expanded(
+              child: _HeaderTab(
+                key: const ValueKey('record-tab-weight'),
+                label: '\u4f53\u91cd',
+                selected: activeType == RecordType.weight,
+                enabled: enabled,
+                onTap: () => onChanged(RecordType.weight),
+              ),
+            ),
+            Expanded(
+              child: _HeaderTab(
+                key: const ValueKey('record-tab-expense'),
+                label: '\u82b1\u8d39',
+                selected: activeType == RecordType.expense,
+                enabled: enabled,
+                onTap: () => onChanged(RecordType.expense),
+              ),
+            ),
+            Expanded(
+              child: _HeaderTab(
+                key: const ValueKey('record-tab-event'),
+                label: '\u4e8b\u4ef6',
+                selected: activeType == RecordType.event,
+                enabled: enabled,
+                onTap: () => onChanged(RecordType.event),
+              ),
+            ),
+          ],
         ),
-        _HeaderTab(
-          key: const ValueKey('record-tab-expense'),
-          label: '\u82b1\u8d39',
-          selected: activeType == RecordType.expense,
-          enabled: enabled,
-          onTap: () => onChanged(RecordType.expense),
+        Positioned(
+          left: segmentWidth * indicatorPosition,
+          width: segmentWidth,
+          bottom: 0,
+          height: 2,
+          child: IgnorePointer(
+            key: const ValueKey('record-tab-indicator'),
+            child: ColoredBox(color: HayPetText.primary(context)),
+          ),
         ),
-        _HeaderTab(
-          key: const ValueKey('record-tab-event'),
-          label: '\u4e8b\u4ef6',
-          selected: activeType == RecordType.event,
-          enabled: enabled,
-          onTap: () => onChanged(RecordType.event),
-        ),
-      ],
-    );
+      ]);
+    });
   }
 }
 
@@ -687,28 +1116,25 @@ class _HeaderTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final color =
         selected ? HayPetText.primary(context) : HayPetText.secondary(context);
-    return InkWell(
-      onTap: enabled ? onTap : null,
-      borderRadius: BorderRadius.circular(HayPetRadius.sm),
-      child: Container(
-        width: 76,
-        height: 44,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          border: Border(
-            bottom: BorderSide(
-              color:
-                  selected ? HayPetText.primary(context) : Colors.transparent,
-              width: 2,
+    return Semantics(
+      selected: selected,
+      button: true,
+      enabled: enabled,
+      child: InkWell(
+        onTap: enabled ? onTap : null,
+        borderRadius: BorderRadius.circular(HayPetRadius.sm),
+        child: Container(
+          height: 48,
+          alignment: Alignment.center,
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: enabled ? color : HayPetText.tertiary(context),
+              fontSize: 15,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
             ),
-          ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: enabled ? color : HayPetText.tertiary(context),
-            fontSize: 15,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
           ),
         ),
       ),
@@ -726,6 +1152,7 @@ class _ComposerSelector extends StatelessWidget {
     required this.recurrenceInterval,
     required this.reminderTime,
     required this.intervalCtrl,
+    required this.recurrenceSwipeBlock,
     required this.onCategorySelected,
     required this.onTaskModeChanged,
     required this.onRecurrenceChanged,
@@ -742,6 +1169,7 @@ class _ComposerSelector extends StatelessWidget {
   final int recurrenceInterval;
   final String reminderTime;
   final TextEditingController intervalCtrl;
+  final Key recurrenceSwipeBlock;
   final ValueChanged<String> onCategorySelected;
   final ValueChanged<bool> onTaskModeChanged;
   final ValueChanged<String> onRecurrenceChanged;
@@ -756,6 +1184,7 @@ class _ComposerSelector extends StatelessWidget {
     }
 
     return ListView(
+      key: PageStorageKey('record-selector-${activeType.name}'),
       padding: EdgeInsets.fromLTRB(
         12,
         14,
@@ -770,14 +1199,17 @@ class _ComposerSelector extends StatelessWidget {
           ),
           if (isCheckinTask) ...[
             const SizedBox(height: 12),
-            _RecurrenceSettings(
-              recurrence: recurrence,
-              interval: recurrenceInterval,
-              reminderTime: reminderTime,
-              intervalCtrl: intervalCtrl,
-              onRecurrenceChanged: onRecurrenceChanged,
-              onIntervalChanged: onIntervalChanged,
-              onReminderChanged: onReminderChanged,
+            KeyedSubtree(
+              key: recurrenceSwipeBlock,
+              child: _RecurrenceSettings(
+                recurrence: recurrence,
+                interval: recurrenceInterval,
+                reminderTime: reminderTime,
+                intervalCtrl: intervalCtrl,
+                onRecurrenceChanged: onRecurrenceChanged,
+                onIntervalChanged: onIntervalChanged,
+                onReminderChanged: onReminderChanged,
+              ),
             ),
           ],
           const SizedBox(height: 18),
@@ -829,6 +1261,9 @@ class _RecordDetailSheet extends ConsumerWidget {
     required this.editing,
     required this.saving,
     required this.uploading,
+    required this.notesSwipeBlock,
+    required this.metaSwipeBlock,
+    required this.keypadSwipeBlock,
     required this.weightCtrl,
     required this.weightUnit,
     required this.amountCtrl,
@@ -858,6 +1293,9 @@ class _RecordDetailSheet extends ConsumerWidget {
   final bool editing;
   final bool saving;
   final bool uploading;
+  final Key notesSwipeBlock;
+  final Key metaSwipeBlock;
+  final Key keypadSwipeBlock;
   final TextEditingController weightCtrl;
   final WeightUnit weightUnit;
   final TextEditingController amountCtrl;
@@ -902,6 +1340,7 @@ class _RecordDetailSheet extends ConsumerWidget {
                   : HayPetDuration.fast,
               padding: EdgeInsets.fromLTRB(16, 12, 16, 16 + bottomInset),
               child: SingleChildScrollView(
+                key: PageStorageKey('record-detail-${activeType.name}'),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -933,6 +1372,7 @@ class _RecordDetailSheet extends ConsumerWidget {
                     ),
                     const SizedBox(height: 10),
                     TextField(
+                      key: notesSwipeBlock,
                       controller: notesCtrl,
                       maxLines: 1,
                       decoration: InputDecoration(
@@ -970,14 +1410,17 @@ class _RecordDetailSheet extends ConsumerWidget {
                       ),
                       const SizedBox(height: 10),
                     ],
-                    _SheetMetaRow(
-                      date: date,
-                      images: images,
-                      mediaUse: mediaUse,
-                      disabled: saving || mediaDisabled,
-                      onDateChanged: onDateChanged,
-                      onImagesChanged: onImagesChanged,
-                      onAttachmentBusyChanged: onAttachmentBusyChanged,
+                    KeyedSubtree(
+                      key: metaSwipeBlock,
+                      child: _SheetMetaRow(
+                        date: date,
+                        images: images,
+                        mediaUse: mediaUse,
+                        disabled: saving || mediaDisabled,
+                        onDateChanged: onDateChanged,
+                        onImagesChanged: onImagesChanged,
+                        onAttachmentBusyChanged: onAttachmentBusyChanged,
+                      ),
                     ),
                     const SizedBox(height: 10),
                     if (activeType == RecordType.event)
@@ -987,16 +1430,19 @@ class _RecordDetailSheet extends ConsumerWidget {
                         onSubmit: onSubmit,
                       )
                     else
-                      _RecordNumberPad(
-                        key: ValueKey(activeType),
-                        controller: activeType == RecordType.weight
-                            ? weightCtrl
-                            : amountCtrl,
-                        date: date,
-                        saving: saving || uploading,
-                        editing: editing,
-                        onDateChanged: onDateChanged,
-                        onSubmit: onSubmit,
+                      KeyedSubtree(
+                        key: keypadSwipeBlock,
+                        child: _RecordNumberPad(
+                          key: ValueKey(activeType),
+                          controller: activeType == RecordType.weight
+                              ? weightCtrl
+                              : amountCtrl,
+                          date: date,
+                          saving: saving || uploading,
+                          editing: editing,
+                          onDateChanged: onDateChanged,
+                          onSubmit: onSubmit,
+                        ),
                       ),
                   ],
                 ),
@@ -1676,19 +2122,11 @@ class _CategoryCircle extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: selected
-                    ? color.withAlpha(40)
-                    : HayPetSurface.cardSecondary(context),
-                border: selected ? Border.all(color: color, width: 2) : null,
-              ),
-              child: CategoryIconWidget(
-                  iconName: iconName,
-                  color: selected ? color : HayPetText.secondary(context)),
+            CategoryIconWidget(
+              iconName: iconName,
+              color: color,
+              selected: selected,
+              size: 56,
             ),
             const SizedBox(height: 6),
             SizedBox(
@@ -1725,79 +2163,22 @@ class _TaskToggle extends StatelessWidget {
         children: [
           const _SectionLabel(label: '\u4efb\u52a1\u6a21\u5f0f'),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 12,
-            runSpacing: 8,
-            children: [
-              _ToggleChip(
-                icon: LucideIcons.clipboardList,
-                label: '\u666e\u901a\u4e8b\u4ef6',
-                selected: !isCheckin,
-                onTap: () => onChanged(false),
-              ),
-              _ToggleChip(
-                icon: LucideIcons.repeat,
-                label: '\u6253\u5361\u4efb\u52a1',
-                selected: isCheckin,
-                onTap: () => onChanged(true),
-              ),
+          HayPetSegmentedControl<bool>(
+            compact: true,
+            segments: const [
+              ButtonSegment(
+                  value: false,
+                  label: Text('普通事件'),
+                  icon: Icon(LucideIcons.clipboardList)),
+              ButtonSegment(
+                  value: true,
+                  label: Text('打卡任务'),
+                  icon: Icon(LucideIcons.repeat)),
             ],
+            value: isCheckin,
+            onChanged: onChanged,
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _ToggleChip extends StatelessWidget {
-  const _ToggleChip(
-      {required this.icon,
-      required this.label,
-      required this.selected,
-      required this.onTap});
-  final IconData icon;
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : HayPetDuration.fast,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(HayPetRadius.sm),
-          color: selected
-              ? Theme.of(context).colorScheme.primaryContainer
-              : HayPetSurface.cardSecondary(context),
-          border: Border.all(
-              color: selected
-                  ? Theme.of(context).colorScheme.primary
-                  : HayPetBorder.divider(context)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon,
-                size: 16,
-                color: selected
-                    ? Theme.of(context).colorScheme.primary
-                    : HayPetText.secondary(context)),
-            const SizedBox(width: 6),
-            Text(label,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: selected
-                      ? Theme.of(context).colorScheme.primary
-                      : HayPetText.secondary(context),
-                )),
-          ],
-        ),
       ),
     );
   }
@@ -1836,11 +2217,10 @@ class _RecurrenceSettings extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: _recurrenceOptions.map((opt) {
-              final (key, label, icon) = opt;
+              final (key, label) = opt;
               final sel = recurrence == key;
               return _RecurrenceChip(
                 label: label,
-                icon: icon,
                 selected: sel,
                 onTap: () => onRecurrenceChanged(key),
               );
@@ -1897,7 +2277,10 @@ class _RecurrenceSettings extends StatelessWidget {
                   ),
                 ),
                 SizedBox(
-                  width: 104,
+                  width: MediaQuery.textScalerOf(context)
+                      .scale(104)
+                      .clamp(104.0, 208.0)
+                      .toDouble(),
                   child: OutlinedButton.icon(
                     key: const ValueKey('checkin-reminder-time'),
                     onPressed: () async {
@@ -1936,8 +2319,7 @@ class _RecurrenceSettings extends StatelessWidget {
                     ),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(horizontal: 8),
-                      minimumSize: const Size(104, 40),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      minimumSize: const Size(104, 48),
                     ),
                   ),
                 ),
@@ -1962,50 +2344,26 @@ class _RecurrenceSettings extends StatelessWidget {
 
 class _RecurrenceChip extends StatelessWidget {
   const _RecurrenceChip(
-      {required this.label,
-      required this.icon,
-      required this.selected,
-      required this.onTap});
+      {required this.label, required this.selected, required this.onTap});
   final String label;
-  final IconData icon;
   final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : HayPetDuration.fast,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(HayPetRadius.full),
-          color: selected
-              ? Theme.of(context).colorScheme.primary
-              : HayPetSurface.cardSecondary(context),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon,
-                size: 14,
-                color: selected
-                    ? Theme.of(context).colorScheme.onPrimary
-                    : HayPetText.secondary(context)),
-            const SizedBox(width: 6),
-            Text(label,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: selected
-                      ? Theme.of(context).colorScheme.onPrimary
-                      : HayPetText.secondary(context),
-                )),
-          ],
-        ),
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return ChoiceChip(
+      labelStyle: theme.textTheme.labelLarge?.copyWith(
+        color: selected ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
+        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
       ),
+      checkmarkColor: scheme.onPrimaryContainer,
+      label: Text(label),
+      selected: selected,
+      onSelected: (_) => onTap(),
+      materialTapTargetSize: MaterialTapTargetSize.padded,
+      visualDensity: VisualDensity.standard,
     );
   }
 }

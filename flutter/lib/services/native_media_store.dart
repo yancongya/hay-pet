@@ -22,6 +22,7 @@ import 'native_pet_deletion_store.dart';
 import 'sync_media_references.dart';
 
 part 'native_media_lifecycle.dart';
+part 'native_media_backup.dart';
 
 /// Owns immutable input files and receipts, not business records or an outbox.
 class NativeMediaStore {

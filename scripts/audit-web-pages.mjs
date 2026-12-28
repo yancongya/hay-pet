@@ -89,6 +89,11 @@ export function themeSettings(page, { flutter = false, baseUrl } = {}) {
 
 // Executed in the browser against PNG bytes, not DOM theme names or storage.
 // Exported for the script's executable pixel-decoder regression tests.
+export async function openFlutterLesson(page) {
+  await page.getByRole('button', { name: '首页', exact: true }).last().click();
+  await page.getByRole('button', { name: /^语音训练 \/ 网课/, exact: true }).first().click();
+}
+
 export async function measureThemeScreenshot({ data, region, viewport }) {
   const image = new Image();
   image.src = `data:image/png;base64,${data}`;
@@ -365,7 +370,8 @@ export async function auditFlutterTabs(page, outputDir, enableSemantics, expecte
           errors = [...bootErrors];
           let latestWeightText;
           try {
-            await page.getByRole('button', { name: label, exact: true }).last().click();
+            if (label === '网课') await openFlutterLesson(page);
+            else await page.getByRole('button', { name: label, exact: true }).last().click();
             await page.waitForTimeout(500);
             if (label === '洞察' && expectedLatestWeight) {
               const escaped = expectedLatestWeight.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s*');

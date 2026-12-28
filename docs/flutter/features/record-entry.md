@@ -103,7 +103,14 @@ panel:
 ## Data Contract
 
 - Visitor mode uses local storage path.
-- Demo mode uses mock repositories only when explicitly enabled.
+- Demo mode explicitly selects seeded session-local in-memory repositories.
+  The same editor supports create/update/delete for weights, expenses and
+  events/check-ins; demo changes are volatile, are discarded upon exit or
+  process restart, and never write the visitor/real account stores or sync
+  queues. Native media draft protection is not instantiated in demo, which
+  uses the session-checked ephemeral MediaUse fallback. No fake success for
+  unavailable actual account actions. The dashboard's latest weight consumes
+  all records for its active pet, not the chart's selected range.
 - Real mode uses backend API contracts.
 - New and explicitly changed weights are written as grams with `unit: g`.
   Convert historical `weight` and `unit` pairs once for calculations, using
@@ -164,3 +171,6 @@ Record entry must remain compatible with the Flutter details timeline:
   not break continuous cross-month scrolling in list mode.
 - Calendar mode is the scoped mode: it shows the selected month and the selected
   day's records, following BeeCount `CalendarPage` behavior.
+### Details timeline navigation
+
+Explicit period buttons and month/quarter/year/all selection anchor a lazy timeline at the requested date range, including an explicit empty period marker when that range contains no records. Adjacent date groups remain scrollable in both directions, without eagerly building the whole history. A manual scroll updates the visible period only from actual viewport date groups; rebuilds must not overwrite explicit navigation. Filtering/search starts at the newest matching record; continuous browsing retains the matching history. The Quick gate includes `details_period_navigation_test.dart` covering offscreen previous month, rapid jumps and gaps, continuous bidirectional scrolling/lazy construction, and larger period scopes.

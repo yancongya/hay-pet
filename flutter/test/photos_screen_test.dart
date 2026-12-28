@@ -1,12 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:haypet_mobile/widgets/common/miuix_select.dart';
 import 'package:haypet_mobile/database/app_database.dart';
 import 'package:haypet_mobile/providers/database_providers.dart';
 import 'package:haypet_mobile/api/client.dart';
@@ -81,8 +84,18 @@ Future<void> _pumpPhotosScreen(
   required InMemoryUserTagRepository tags,
   required Brightness brightness,
   MediaAccessService? mediaOverride,
+  double textScale = 1,
 }) async {
   final media = mediaOverride ?? testMediaAccess();
+  var theme =
+      brightness == Brightness.light ? HayPetTheme.light : HayPetTheme.dark;
+  if (!kIsWeb && Platform.environment['HAYPET_ALBUM_QA_FONT'] != null) {
+    theme = theme.copyWith(
+      textTheme: theme.textTheme.apply(fontFamily: 'Noto Sans SC'),
+      primaryTextTheme:
+          theme.primaryTextTheme.apply(fontFamily: 'Noto Sans SC'),
+    );
+  }
   final database = AppDatabase.memory();
   addTearDown(database.close);
   addTearDown(media.dispose);
@@ -96,12 +109,20 @@ Future<void> _pumpPhotosScreen(
       mediaAccessProvider.overrideWithValue(media),
     ],
     child: MaterialApp(
-      theme:
-          brightness == Brightness.light ? HayPetTheme.light : HayPetTheme.dark,
+      theme: theme,
       locale: const Locale('zh'),
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
-      home: const Scaffold(body: PhotosScreen()),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          textScaler: TextScaler.linear(textScale),
+        ),
+        child: child!,
+      ),
+      home: const RepaintBoundary(
+        key: ValueKey('photos-qa-capture'),
+        child: Scaffold(body: PhotosScreen()),
+      ),
     ),
   ));
   await tester.pumpAndSettle();
@@ -116,7 +137,346 @@ Finder _tileFor(PetPhoto photo) => find.ancestor(
     );
 
 void main() {
+  setUpAll(() async {
+    if (kIsWeb || Platform.environment['HAYPET_ALBUM_QA_DIR'] == null) return;
+    final font = Platform.environment['HAYPET_ALBUM_QA_FONT'];
+    final icons = Platform.environment['HAYPET_ALBUM_QA_ICON_FONT'];
+    if (font != null) {
+      final loader = FontLoader('Noto Sans SC');
+      loader.addFont(File(font).readAsBytes().then(ByteData.sublistView));
+      await loader.load();
+    }
+    if (icons != null) {
+      final loader = FontLoader('MaterialIcons');
+      loader.addFont(File(icons).readAsBytes().then(ByteData.sublistView));
+      await loader.load();
+    }
+  });
   setUp(() => SharedPreferences.setMockInitialValues({}));
+  testWidgets('demo album uses temporary picker URL and reset clears it',
+      (tester) async {
+    final dir = Directory.systemTemp.createTempSync('demo-album-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final file = File('${dir.path}/sample.png')
+      ..writeAsBytesSync(base64Decode(mediaTestPixel));
+    const channel = MethodChannel('plugins.flutter.io/image_picker');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel,
+        (call) async {
+      expect(call.method, 'pickMedia');
+      return [file.path];
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null));
+    final database = AppDatabase.memory();
+    addTearDown(database.close);
+    final media = testMediaAccess();
+    addTearDown(media.dispose);
+    final container = ProviderContainer(overrides: [
+      databaseProvider.overrideWithValue(database),
+      mediaAccessProvider.overrideWithValue(media),
+      unifiedRecordsProvider.overrideWithValue(const []),
+      userTagRepositoryProvider.overrideWithValue(InMemoryUserTagRepository())
+    ]);
+    var disposed = false;
+    addTearDown(() {
+      if (!disposed) container.dispose();
+    });
+    final session = container.read(sessionProvider.notifier);
+    await session.enterDemoMode('sandbox');
+    await container.read(petStateProvider.notifier).loadPets();
+    final petId = container.read(petStateProvider).activePet!.id;
+    await tester.pumpWidget(UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+            locale: Locale('zh'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: Scaffold(body: PhotosScreen()))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('添加到相册'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('media-source-album')));
+    await pumpUntilMedia(
+        tester,
+        () => container
+            .read(photoStateProvider)
+            .albumPhotos
+            .any((photo) => photo.url == file.path),
+        reason: 'demo picker should create previewable ephemeral photo');
+    expect(
+        container
+            .read(photoStateProvider)
+            .albumPhotos
+            .singleWhere((photo) => photo.url == file.path)
+            .type,
+        'image');
+    expect(
+        (await container.read(photoRepositoryProvider).listPhotos(petId))
+            .any((photo) => photo.url == file.path),
+        isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await session.logout();
+    await tester.pump(const Duration(milliseconds: 10));
+    await session.enterDemoMode('sandbox again');
+    await tester.pump(const Duration(milliseconds: 10));
+    expect(
+        (await container.read(photoRepositoryProvider).listPhotos(petId))
+            .any((photo) => photo.url == file.path),
+        isFalse);
+    container.dispose();
+    disposed = true;
+    await tester.pump(const Duration(milliseconds: 10));
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final brightness in Brightness.values) {
+    for (final (width, scale) in [(320.0, 1.0), (320.0, 2.0), (390.0, 1.0)]) {
+      testWidgets(
+          'compact album toolbar leaves room for media at $width / $scale / $brightness',
+          (tester) async {
+        tester.view.physicalSize = Size(width, 820);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final pets = InMemoryPetRepository();
+        final pet = await pets.createPet(const PetDraft(name: '小绿'));
+        final photos = _Photos();
+        final now = DateTime.now();
+        final sample = PetPhoto(
+          id: 'qa-picture',
+          petId: pet.id,
+          name: '日常照片',
+          url: _imageUrl,
+          createdAt: now,
+        );
+        await photos.createPhoto(pet.id, sample);
+        await photos.createPhoto(
+          pet.id,
+          sample.copyWith(
+              id: 'qa-record',
+              name: '体重附件',
+              source: 'record',
+              recordId: 'qa-record',
+              recordType: 'weight',
+              tags: ['weight']),
+        );
+        await _pumpPhotosScreen(
+          tester,
+          pets: pets,
+          photos: photos,
+          tags: InMemoryUserTagRepository(),
+          brightness: brightness,
+          textScale: scale,
+        );
+        final toolbar = find.byKey(const ValueKey('photos-filter-toolbar'));
+        final rect = tester.getRect(toolbar);
+        expect(rect.height, lessThan(scale == 1 ? 180 : 265),
+            reason: 'The default toolbar must not consume the media viewport.');
+        expect(find.byType(TextField), findsNothing);
+        expect(find.byType(FilterChip), findsNothing);
+        expect(find.text('日常照片'), findsOneWidget);
+        expect(_tileFor(sample).first.hitTestable(), findsOneWidget);
+        for (final action in [
+          '相册统计',
+          '管理标签',
+          '添加到相册',
+          '搜索相册',
+          '更多筛选',
+          '选择时间范围'
+        ]) {
+          final control = find.byTooltip(action);
+          expect(control.hitTestable(), findsOneWidget, reason: action);
+          final size = tester.getSize(control);
+          expect(size.width, greaterThanOrEqualTo(48), reason: action);
+          expect(size.height, greaterThanOrEqualTo(48), reason: action);
+        }
+        final sourceHeights = <double>[];
+        for (final source in PhotoSourceFilter.values) {
+          final control = find.byKey(ValueKey('photos-source-${source.name}'));
+          expect(control.hitTestable(), findsOneWidget);
+          final height = tester.getSize(control).height;
+          expect(height, greaterThanOrEqualTo(48));
+          sourceHeights.add(height);
+        }
+        expect(sourceHeights.toSet(), hasLength(1),
+            reason: 'The selected segment background must fill the same row.');
+        final recordName = find.text('体重附件');
+        final recordTile =
+            find.ancestor(of: recordName, matching: find.byType(InkWell)).first;
+        final favorite =
+            find.descendant(of: recordTile, matching: find.byTooltip('收藏'));
+        expect(tester.getRect(recordName).overlaps(tester.getRect(favorite)),
+            isFalse,
+            reason: 'Large text must not cover the favorite action.');
+        expect(tester.takeException(), isNull);
+        // Optional screenshots of the real widget with explicitly synthetic
+        // fixture data; never collect the physical device/account here.
+        if (!kIsWeb && Platform.environment['HAYPET_ALBUM_QA_DIR'] != null) {
+          final media = find.descendant(
+            of: find.byType(AlbumMedia),
+            matching: find.byType(Image),
+          );
+          for (final element in media.evaluate()) {
+            final imageProvider = (element.widget as Image).image;
+            await tester.runAsync(() => precacheImage(imageProvider, element));
+          }
+          await tester.pumpAndSettle();
+          final boundary = tester.renderObject<RenderRepaintBoundary>(
+            find.byKey(const ValueKey('photos-qa-capture')),
+          );
+          await tester.runAsync(() async {
+            final image = await boundary.toImage(pixelRatio: 1);
+            try {
+              final bytes =
+                  await image.toByteData(format: ui.ImageByteFormat.png);
+              final dir =
+                  Directory(Platform.environment['HAYPET_ALBUM_QA_DIR']!);
+              await dir.create(recursive: true);
+              await File(
+                      '${dir.path}/album-${brightness.name}-${width.toInt()}-${scale.toInt()}x.png')
+                  .writeAsBytes(bytes!.buffer.asUint8List());
+              await File(
+                      '${dir.path}/album-${brightness.name}-${width.toInt()}-${scale.toInt()}x.json')
+                  .writeAsString(jsonEncode({
+                'width': width,
+                'textScale': scale,
+                'brightness': brightness.name,
+                'toolbarHeight': rect.height,
+                'fixture': 'synthetic-widget'
+              }));
+            } finally {
+              image.dispose();
+            }
+          });
+        }
+      });
+    }
+  }
+
+  testWidgets(
+      'compact album controls retain sources, search, tags, view and date filters',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 820);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final pets = InMemoryPetRepository();
+    final pet = await pets.createPet(const PetDraft(name: 'Album QA'));
+    final photos = _Photos();
+    final tags = InMemoryUserTagRepository();
+    final privateTag = await tags.createTag(const UserTagDraft(
+      scope: UserTagScope.photo,
+      name: '长名称测试标签',
+    ));
+    await photos.createPhoto(
+      pet.id,
+      PetPhoto(
+          id: 'manual',
+          petId: pet.id,
+          name: 'Manual sample',
+          url: _imageUrl,
+          tags: [privateTag.id],
+          createdAt: DateTime(2025, 12, 12)),
+    );
+    await photos.createPhoto(
+      pet.id,
+      PetPhoto(
+          id: 'record',
+          petId: pet.id,
+          name: 'Record sample',
+          url: _imageUrl,
+          source: 'record',
+          recordId: 'weight-r',
+          recordType: 'weight',
+          tags: ['weight'],
+          createdAt: DateTime(2026, 2, 3)),
+    );
+    await _pumpPhotosScreen(tester,
+        pets: pets, photos: photos, tags: tags, brightness: Brightness.light);
+    final container =
+        ProviderScope.containerOf(tester.element(find.byType(PhotosScreen)));
+    PhotoState state() => container.read(photoStateProvider);
+    Future<void> press(Finder finder) async {
+      await tester.ensureVisible(finder);
+      expect(finder.hitTestable(), findsOneWidget);
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> menu(String tooltip, String item) async {
+      await press(find.byTooltip(tooltip));
+      await press(find.ancestor(
+        of: find.text(item),
+        matching: find.byWidgetPredicate((widget) => widget is PopupMenuItem),
+      ));
+    }
+
+    await press(find.byTooltip('相册统计'));
+    final statsDialog = find.byType(AlertDialog);
+    expect(find.descendant(of: statsDialog, matching: find.text('总数 2')),
+        findsOneWidget);
+    await press(find.descendant(of: statsDialog, matching: find.text('完成')));
+    await press(find.byKey(const ValueKey('photos-source-manual')));
+    expect(state().sourceFilter, PhotoSourceFilter.manual);
+    expect(find.text('Manual sample'), findsOneWidget);
+    expect(find.text('Record sample'), findsNothing);
+    await press(find.byKey(const ValueKey('photos-source-record')));
+    expect(state().sourceFilter, PhotoSourceFilter.record);
+    expect(find.text('Record sample'), findsOneWidget);
+    await press(find.byKey(const ValueKey('photos-source-all')));
+    await press(find.byTooltip('搜索相册'));
+    final search = find.byKey(const ValueKey('photos-search-input'));
+    await tester.enterText(search, 'Manual');
+    await tester.pumpAndSettle();
+    expect(state().searchQuery, 'Manual');
+    expect(find.text('Record sample'), findsNothing);
+    await press(find.byTooltip('清除搜索'));
+    expect(state().searchQuery, isEmpty);
+    await press(find.byTooltip('搜索相册'));
+    expect(search, findsNothing);
+
+    await menu('更多筛选', '标签筛选');
+    final privateCheckbox = find.byKey(ValueKey('photos-tag-${privateTag.id}'));
+    await tester.scrollUntilVisible(privateCheckbox, 120,
+        scrollable: find
+            .descendant(
+                of: find.byType(BottomSheet), matching: find.byType(Scrollable))
+            .first);
+    await tester.pumpAndSettle();
+    await press(privateCheckbox);
+    expect(state().activeTags, [privateTag.id]);
+    await press(find.byTooltip('完成筛选'));
+    expect(find.text('Manual sample'), findsOneWidget);
+    expect(find.text('Record sample'), findsNothing);
+    await menu('更多筛选，已选 1 个标签', '清除标签');
+    expect(state().activeTags, isEmpty);
+
+    await menu('更多筛选', '时间线');
+    expect(state().viewMode, PhotoViewMode.timeline);
+    await menu('更多筛选', '瀑布');
+    expect(state().viewMode, PhotoViewMode.waterfall);
+    await menu('更多筛选', '网格');
+    expect(state().viewMode, PhotoViewMode.grid);
+
+    await menu('选择时间范围', '跳到最新月份');
+    expect(state().timeScope, PhotoTimeScope.month);
+    expect((state().currentYear, state().currentMonth), (2026, 2));
+    expect(find.text('Record sample'), findsOneWidget);
+    await menu('选择时间范围', '季');
+    await press(find.byTooltip('上一个周期'));
+    expect((state().currentYear, state().currentMonth), (2025, 11));
+    expect(find.text('Manual sample'), findsOneWidget);
+    await press(find.byTooltip('下一个周期'));
+    expect((state().currentYear, state().currentMonth), (2026, 2));
+    await menu('选择时间范围', '年');
+    expect(state().timeScope, PhotoTimeScope.year);
+    await menu('选择时间范围', '全部时间');
+    expect(state().timeScope, PhotoTimeScope.all);
+    await press(find.byTooltip('管理标签'));
+    expect(find.text('标签管理'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   if (!kIsWeb) {
     for (final dispose in [false, true]) {
       testWidgets(
@@ -155,9 +515,9 @@ void main() {
             ));
         final container = ProviderScope.containerOf(
             tester.element(find.byType(PhotosScreen)));
-        await tester.tap(find.byTooltip('上传照片'));
+        await tester.tap(find.byTooltip('添加到相册'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('从相册选择照片'));
+        await tester.tap(find.byKey(const ValueKey('media-source-album')));
         await tester.pump();
         expect(acquisitions, 1);
         if (dispose) {
@@ -192,7 +552,9 @@ void main() {
             expect(events, ['begin']);
             expect(releases, 0);
             events.add('pick');
-            return file.path;
+            expect(call.method, 'pickMedia');
+            expect(call.arguments['allowMultiple'], isFalse);
+            return [file.path];
           },
         );
         addTearDown(() => tester.binding.defaultBinaryMessenger
@@ -234,9 +596,9 @@ void main() {
             tags: InMemoryUserTagRepository(),
             brightness: Brightness.light,
             mediaOverride: media);
-        await tester.tap(find.byTooltip('上传照片'));
+        await tester.tap(find.byTooltip('添加到相册'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('从相册选择照片'));
+        await tester.tap(find.byKey(const ValueKey('media-source-album')));
         await pumpUntilMedia(tester, () => events.contains('create'),
             reason: 'The metadata write should start inside the upload draft');
         expect(events, ['begin', 'pick', 'upload', 'create']);
@@ -291,9 +653,9 @@ void main() {
                 return MediaUse(release: () async => releases++);
               },
             ));
-        await tester.tap(find.byTooltip('上传照片'));
+        await tester.tap(find.byTooltip('添加到相册'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('从相册选择照片'));
+        await tester.tap(find.byKey(const ValueKey('media-source-album')));
         await tester.pumpAndSettle();
         expect(releases, 1);
         expect(uploads, 0);
@@ -344,20 +706,27 @@ void main() {
       expect(fixedChip.onDeleted, isNull);
 
       photos.failUpdate = true;
-      await tester.tap(find.byTooltip('收藏照片').hitTestable());
+      await tester.tap(find.byTooltip('收藏').hitTestable());
       await tester.pumpAndSettle();
       expect(find.text('收藏失败，请重试'), findsOneWidget);
-      expect(find.byTooltip('收藏照片').hitTestable(), findsOneWidget);
+      expect(find.byTooltip('收藏').hitTestable(), findsOneWidget);
       expect((await photos.listPhotos(pet.id)).single.isFavorite, isFalse);
       photos.failUpdate = false;
-      await tester.tap(find.byTooltip('收藏照片').hitTestable());
+      await tester.tap(find.byTooltip('收藏').hitTestable());
       await tester.pumpAndSettle();
       expect(find.byTooltip('取消收藏').hitTestable(), findsOneWidget);
       expect((await photos.listPhotos(pet.id)).single.isFavorite, isTrue);
 
-      await tester.tap(find.byType(DropdownButtonFormField<String>));
+      await tester.tap(find.byType(HayPetSelect<String>));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('学习记录').last);
+      final picker = find.byKey(const ValueKey('haypet-select-wheel'));
+      expect(picker, findsOneWidget);
+      await tester
+          .tap(find.descendant(of: picker, matching: find.text('学习记录')));
+      await tester.pumpAndSettle();
+      expect((await photos.listPhotos(pet.id)).single.tags,
+          isNot(contains(privateTag.id)));
+      await tester.tap(find.byKey(const ValueKey('haypet-select-confirm')));
       await tester.pumpAndSettle();
       expect(find.widgetWithText(Chip, '学习记录'), findsOneWidget);
       expect((await photos.listPhotos(pet.id)).single.tags,
@@ -485,8 +854,8 @@ void main() {
           '$mediaTestOrigin${video.url}?access=test-file-grant');
       final firstPlayerId = platform.streams.keys.single;
       expect(platform.playing, isEmpty);
-      expect(find.byTooltip('收藏照片').hitTestable(), findsOneWidget);
-      await tester.tap(find.byTooltip('收藏照片').hitTestable());
+      expect(find.byTooltip('收藏').hitTestable(), findsOneWidget);
+      await tester.tap(find.byTooltip('收藏').hitTestable());
       await tester.pumpAndSettle();
 
       expect(container.read(photoStateProvider).albumPhotos.map((p) => p.id),
@@ -526,7 +895,7 @@ void main() {
           () => precacheImage(imageWidget.image, tester.element(imagePreview)));
       await tester.pumpAndSettle();
       expect(imagePreview.hitTestable(), findsOneWidget);
-      expect(find.byTooltip('收藏照片').hitTestable(), findsOneWidget);
+      expect(find.byTooltip('收藏').hitTestable(), findsOneWidget);
       expect(platform.playing, isEmpty);
       expect(platform.disposed, contains(firstPlayerId));
 

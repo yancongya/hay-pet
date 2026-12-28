@@ -21,6 +21,7 @@ from ..models.user import User
 from ..models.user_tag import UserTag
 from ..models.pet_config import UserPetConfigOverride
 from ..models.weight import WeightRecord
+from ..schemas.pet import PetUpdate
 from ..utils.auth import get_current_user
 from ..utils.time import utc_now
 from ..services.data_transfer_service import decode_import_package
@@ -33,7 +34,9 @@ _MODEL_FIELDS: dict[type, tuple[str, ...]] = {
     Pet: (
         "id", "name", "type", "species", "color", "gender", "birth_date",
         "contract_date", "band_number", "birthplace", "breeder", "avatar_url",
-        "cover_url", "notes", "created_at", "updated_at",
+        "cover_url", "notes", "personality_tags", "habit_tags", "neutered", "allergies", "medical_history",
+        "acquisition_price", "profile_field_order", "hidden_profile_fields", "custom_profile_fields",
+        "created_at", "updated_at",
     ),
     WeightRecord: (
         "id", "pet_id", "weight", "unit", "date", "notes", "images",
@@ -190,6 +193,13 @@ def _datetime_value(value: Any) -> datetime | None:
 
 def _model_values(model: type, row: dict[str, Any]) -> dict[str, Any]:
     values = {field: row.get(field) for field in _MODEL_FIELDS[model] if field in row}
+    if model is Pet:
+        new_fields = {key: values[key] for key in ("acquisition_price", "profile_field_order", "hidden_profile_fields", "custom_profile_fields") if key in values}
+        if new_fields:
+            try:
+                values.update(PetUpdate.model_validate(new_fields).model_dump(exclude_unset=True))
+            except ValueError as exc:
+                raise HTTPException(status_code=422, detail="Invalid pet profile fields") from exc
     for field in ("created_at", "updated_at", "deleted_at"):
         if field in values:
             parsed = _datetime_value(values[field])

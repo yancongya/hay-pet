@@ -821,7 +821,7 @@ function handleClearData() {
           </div>
           <div class="developer-info">
             <span class="developer-title">服务器快照备份</span>
-            <span class="developer-desc">配置 WebDAV、S3 或 Supabase 实例级灾备</span>
+            <span class="developer-desc">配置 WebDAV、S3 实例级灾备</span>
           </div>
           <ChevronRight :size="16" class="arrow-icon" />
         </div>

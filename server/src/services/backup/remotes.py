@@ -15,7 +15,7 @@ from cryptography.fernet import Fernet, InvalidToken
 
 from ...config import settings
 
-SUPPORTED_PROVIDERS = {"webdav", "s3", "supabase"}
+SUPPORTED_PROVIDERS = {"webdav", "s3"}
 SECRET_FIELDS = {"password", "secret_key", "service_key", "access_token"}
 
 
@@ -48,13 +48,46 @@ def validate_config(provider: str, config: dict) -> None:
     required = {
         "webdav": {"url", "username", "password"},
         "s3": {"endpoint", "region", "bucket", "access_key", "secret_key"},
-        "supabase": {"url", "bucket", "service_key"},
     }
     if provider not in SUPPORTED_PROVIDERS:
         raise ValueError(f"Unsupported backup provider: {provider}")
+    unexpected = set(config) - required[provider] - {"path"}
+    if unexpected:
+        raise ValueError("Unsupported backup configuration fields")
     missing = sorted(key for key in required[provider] if not config.get(key))
     if missing:
         raise ValueError(f"Missing {provider} configuration: {', '.join(missing)}")
+
+
+def retire_unsupported_remotes(db) -> int:
+    """Disable retired configurations and affected schedules; never delete
+    existing archives, object-storage data, or historical encrypted configs.
+    """
+    from ...models.sync import BackupRemote, BackupSchedule
+
+    retired = db.query(BackupRemote).filter(
+        BackupRemote.provider.notin_(SUPPORTED_PROVIDERS)
+    ).all()
+    if not retired:
+        return 0
+    ids_by_user = {}
+    changed = 0
+    for remote in retired:
+        ids_by_user.setdefault(remote.user_id, set()).add(remote.id)
+        if remote.is_enabled:
+            remote.is_enabled = False
+            changed += 1
+    for schedule in db.query(BackupSchedule).filter(BackupSchedule.is_enabled.is_(True)):
+        try:
+            options = json.loads(schedule.name).get("options", {})
+        except (ValueError, TypeError, AttributeError):
+            continue
+        if ids_by_user.get(schedule.user_id, set()).intersection(options.get("remote_ids") or []):
+            schedule.is_enabled = False
+            changed += 1
+    if changed:
+        db.commit()
+    return changed
 
 
 class RemoteClient:
@@ -72,13 +105,9 @@ class RemoteClient:
                 headers={"Depth": "0"},
                 auth=self._webdav_auth(),
             )
-        elif self.provider == "s3":
+        else:
             response = self._s3_request(
                 "GET", "", params={"list-type": "2", "max-keys": "1"}
-            )
-        else:
-            response = self.client.get(
-                self._supabase_url(""), headers=self._supabase_headers()
             )
         response.raise_for_status()
 
@@ -90,14 +119,8 @@ class RemoteClient:
             response = self.client.put(
                 self._webdav_url(object_name), content=data, auth=self._webdav_auth()
             )
-        elif self.provider == "s3":
-            response = self._s3_request("PUT", object_name, content=data)
         else:
-            response = self.client.post(
-                self._supabase_url(object_name),
-                content=data,
-                headers={**self._supabase_headers(), "x-upsert": "true"},
-            )
+            response = self._s3_request("PUT", object_name, content=data)
         response.raise_for_status()
         if progress:
             progress(len(data), len(data))
@@ -107,12 +130,8 @@ class RemoteClient:
             response = self.client.get(
                 self._webdav_url(object_name), auth=self._webdav_auth()
             )
-        elif self.provider == "s3":
-            response = self._s3_request("GET", object_name)
         else:
-            response = self.client.get(
-                self._supabase_url(object_name), headers=self._supabase_headers()
-            )
+            response = self._s3_request("GET", object_name)
         response.raise_for_status()
         return response.content
 
@@ -123,19 +142,6 @@ class RemoteClient:
         base = self.config["url"].rstrip("/") + "/"
         path = self.config.get("path", "haypet-backups").strip("/")
         return urljoin(base, quote(f"{path}/{name}".strip("/")))
-
-    def _supabase_headers(self) -> dict:
-        key = self.config["service_key"]
-        return {"apikey": key, "Authorization": f"Bearer {key}"}
-
-    def _supabase_url(self, name: str) -> str:
-        root = self.config["url"].rstrip("/")
-        bucket = quote(self.config["bucket"], safe="")
-        path = quote(
-            f"{self.config.get('path', 'haypet-backups').strip('/')}/{name}".strip("/"),
-            safe="/",
-        )
-        return f"{root}/storage/v1/object/{bucket}/{path}"
 
     def _s3_request(
         self,

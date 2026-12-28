@@ -177,9 +177,12 @@ class NativePetDeletionStore {
         throw StateError('删除恢复发现较新的同步请求，已保留恢复快照，未覆盖队列');
       }
     }
-    await database.into(database.petRows).insert(PetRow.fromJson(
-        snapshot['pet'] as Map<String, dynamic>,
-        serializer: _serializer));
+    await database.into(database.petRows).insert(PetRow.fromJson({
+          'profileFieldOrderJson': '[]',
+          'hiddenProfileFieldsJson': '[]',
+          'customProfileFieldsJson': '[]',
+          ...snapshot['pet'] as Map<String, dynamic>
+        }, serializer: _serializer));
     for (final row in _rows(snapshot, 'weight')) {
       await database
           .into(database.weightRows)

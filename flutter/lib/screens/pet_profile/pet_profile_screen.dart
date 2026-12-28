@@ -4,22 +4,27 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../widgets/common/miuix_select.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/event_record.dart';
 import '../../models/pet.dart';
 import '../../models/pet_config.dart';
 import '../../providers/event_providers.dart';
+import '../../widgets/common/preference_group.dart';
 import '../../providers/pet_config_provider.dart';
 import '../../providers/pet_providers.dart';
 import '../../providers/settings_providers.dart';
 import '../../theme/tokens.dart';
 import '../../utils/pet_utils.dart';
 import '../../utils/user_facing_error.dart';
+import '../../utils/uuid.dart';
 import '../../widgets/common/media_image.dart';
 import '../../widgets/common/pet_avatar.dart';
 
 class PetProfileScreen extends ConsumerWidget {
-  const PetProfileScreen({super.key});
+  const PetProfileScreen({super.key, this.allowOpenLessons = false});
+
+  final bool allowOpenLessons;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -62,11 +67,11 @@ class PetProfileScreen extends ConsumerWidget {
           const SizedBox(height: HayPetSpacing.lg),
           _StatsRow(pet: activePet),
           const SizedBox(height: HayPetSpacing.lg),
+          _PetLessonTools(allowOpen: allowOpenLessons),
+          const SizedBox(height: HayPetSpacing.lg),
           _BasicInfoSection(pet: activePet),
           const SizedBox(height: HayPetSpacing.lg),
           _TagsSection(pet: activePet),
-          const SizedBox(height: HayPetSpacing.lg),
-          _HealthSection(pet: activePet),
         ],
       ),
     );
@@ -780,6 +785,222 @@ class _BasicInfoSectionState extends ConsumerState<_BasicInfoSection> {
   String? _editingField;
   dynamic _editValue;
   bool _saving = false;
+  List<String>? _layoutOrder;
+  Set<String>? _layoutHidden;
+  List<PetCustomField>? _layoutCustom;
+
+  bool get _layoutEditing => _layoutOrder != null;
+
+  void _startLayout(List<_FieldDef> fields) {
+    if (_saving || _editingField != null) return;
+    final pet = widget.pet;
+    final keys = fields.map((field) => field.key).toList();
+    setState(() {
+      _layoutOrder = _normalizedOrder(pet.profileFieldOrder, keys);
+      _layoutHidden = pet.hiddenProfileFields.where(keys.contains).toSet();
+      _layoutCustom = [...pet.customProfileFields];
+    });
+  }
+
+  List<String> _normalizedOrder(List<String> order, List<String> keys) => [
+        ...order.where(keys.contains).toSet(),
+        ...keys.where((key) => !order.contains(key)),
+      ];
+
+  void _cancelLayout() {
+    setState(() {
+      _layoutOrder = null;
+      _layoutHidden = null;
+      _layoutCustom = null;
+    });
+  }
+
+  void _resetLayout(List<_FieldDef> fields) {
+    setState(() {
+      _layoutOrder = fields.map((field) => field.key).toList();
+      _layoutHidden =
+          _layoutCustom!.map((field) => 'custom:${field.id}').toSet();
+    });
+  }
+
+  Future<void> _saveLayout() async {
+    if (_saving || !_layoutEditing) return;
+    final pet = widget.pet;
+    final order = [..._layoutOrder!];
+    final hidden = _layoutHidden!.toList();
+    final custom = [..._layoutCustom!];
+    setState(() => _saving = true);
+    try {
+      final saved = await _savePetUpdate(
+        context,
+        ref,
+        pet,
+        PetDraft(
+          name: pet.name,
+          type: pet.type,
+          species: pet.species,
+          color: pet.color,
+          gender: pet.gender,
+          birthDate: pet.birthDate,
+          contractDate: pet.contractDate,
+          bandNumber: pet.bandNumber,
+          birthplace: pet.birthplace,
+          breeder: pet.breeder,
+          avatarUrl: pet.avatarUrl,
+          coverUrl: pet.coverUrl,
+          notes: pet.notes,
+          personalityTags: pet.personalityTags,
+          habitTags: pet.habitTags,
+          neutered: pet.neutered,
+          allergies: pet.allergies,
+          medicalHistory: pet.medicalHistory,
+          profileFieldOrder: order,
+          hiddenProfileFields: hidden,
+          customProfileFields: custom,
+        ),
+      );
+      if (saved && mounted && widget.pet.id == pet.id) _cancelLayout();
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _editCustom([PetCustomField? field]) async {
+    final result = await showDialog<PetCustomField>(
+      context: context,
+      builder: (context) => _CustomFieldDialog(field: field),
+    );
+    if (!mounted || !_layoutEditing || result == null) return;
+    setState(() {
+      final index = _layoutCustom!.indexWhere((item) => item.id == result.id);
+      if (index >= 0) {
+        _layoutCustom![index] = result;
+      } else {
+        _layoutCustom!.add(result);
+        final key = 'custom:${result.id}';
+        _layoutOrder!.add(key);
+        _layoutHidden!.add(key);
+      }
+    });
+  }
+
+  Future<void> _removeCustom(String key) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(AppLocalizations.of(context).profileDeleteCustomQuestion),
+        content: Text(AppLocalizations.of(context).profileDeleteCustomHint),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('取消')),
+          TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('删除')),
+        ],
+      ),
+    );
+    if (!mounted || !_layoutEditing || confirmed != true) return;
+    setState(() {
+      _layoutCustom!.removeWhere((field) => 'custom:${field.id}' == key);
+      _layoutOrder!.remove(key);
+      _layoutHidden!.remove(key);
+    });
+  }
+
+  Widget _layoutList(List<_FieldDef> fields) {
+    return ReorderableListView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      buildDefaultDragHandles: false,
+      itemCount: fields.length,
+      onReorderItem: (oldIndex, newIndex) {
+        if (_saving) return;
+        final sequence = fields.map((field) => field.key).toList();
+        final key = sequence.removeAt(oldIndex);
+        sequence.insert(newIndex, key);
+        var i = 0;
+        setState(() {
+          _layoutOrder = [
+            for (final id in _layoutOrder!)
+              if (sequence.contains(id)) sequence[i++] else id,
+          ];
+        });
+      },
+      itemBuilder: (context, index) {
+        final field = fields[index];
+        final hidden = _layoutHidden!.contains(field.key);
+        final custom = _layoutCustom!
+            .where((item) => 'custom:${item.id}' == field.key)
+            .firstOrNull;
+        return ListTile(
+          key: ValueKey('profile-layout-${field.key}'),
+          contentPadding: EdgeInsets.zero,
+          dense: true,
+          leading: ReorderableDragStartListener(
+            key: ValueKey('profile-drag-${field.key}'),
+            index: index,
+            enabled: !_saving,
+            child: const Padding(
+                padding: EdgeInsets.all(8), child: Icon(Icons.drag_handle)),
+          ),
+          title:
+              Text(field.label, maxLines: 2, overflow: TextOverflow.ellipsis),
+          subtitle: Text(
+              field.displayValue.isEmpty
+                  ? AppLocalizations.of(context).profileNotFilled
+                  : field.displayValue,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (custom != null)
+                PopupMenuButton<String>(
+                  tooltip: AppLocalizations.of(context).profileEditCustom,
+                  enabled: !_saving,
+                  onSelected: (choice) {
+                    if (choice == 'edit') {
+                      _editCustom(custom);
+                    } else if (choice == 'delete') {
+                      _removeCustom(field.key);
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    PopupMenuItem(
+                        value: 'edit',
+                        child: Text(
+                            AppLocalizations.of(context).profileEditCustom)),
+                    PopupMenuItem(
+                        value: 'delete',
+                        child: Text(
+                            AppLocalizations.of(context).profileDeleteCustom)),
+                  ],
+                ),
+              IconButton(
+                key: ValueKey('profile-visibility-${field.key}'),
+                tooltip: hidden
+                    ? AppLocalizations.of(context).profileMoveToBasic
+                    : AppLocalizations.of(context).profileMoveToCustom,
+                onPressed: _saving
+                    ? null
+                    : () => setState(() {
+                          if (hidden) {
+                            _layoutHidden!.remove(field.key);
+                          } else {
+                            _layoutHidden!.add(field.key);
+                          }
+                        }),
+                icon: Icon(hidden
+                    ? Icons.visibility_outlined
+                    : Icons.visibility_off_outlined),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
 
   void _startEdit(String field, dynamic currentValue) {
     if (_saving) return;
@@ -799,6 +1020,24 @@ class _BasicInfoSectionState extends ConsumerState<_BasicInfoSection> {
 
   Future<void> _saveField(String field) async {
     if (_saving) return;
+    final text = _editValue?.toString().trim() ?? '';
+    final price = field == 'acquisitionPrice' ? double.tryParse(text) : null;
+    if (field == 'acquisitionPrice' &&
+        text.isNotEmpty &&
+        (price == null ||
+            !price.isFinite ||
+            price < 0 ||
+            price > 999999999 ||
+            !RegExp(r'^\d+(\.\d{1,2})?$').hasMatch(text))) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(AppLocalizations.of(context).profilePriceInvalid)));
+      return;
+    }
+    if (field == 'name' && text.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(AppLocalizations.of(context).profileNameRequired)));
+      return;
+    }
     setState(() => _saving = true);
     try {
       final pet = widget.pet;
@@ -865,9 +1104,19 @@ class _BasicInfoSectionState extends ConsumerState<_BasicInfoSection> {
               : pet.notes,
           personalityTags: pet.personalityTags,
           habitTags: pet.habitTags,
-          neutered: pet.neutered,
-          allergies: pet.allergies,
-          medicalHistory: pet.medicalHistory,
+          neutered: field == 'neutered'
+              ? (val == 'yes'
+                  ? true
+                  : val == 'no'
+                      ? false
+                      : null)
+              : pet.neutered,
+          allergies: field == 'allergies' ? _emptyToNull(text) : pet.allergies,
+          medicalHistory: field == 'medicalHistory'
+              ? _emptyToNull(text)
+              : pet.medicalHistory,
+          acquisitionPrice: price,
+          clearAcquisitionPrice: field == 'acquisitionPrice' && text.isEmpty,
         ),
       );
       if (!saved) return;
@@ -875,7 +1124,7 @@ class _BasicInfoSectionState extends ConsumerState<_BasicInfoSection> {
         ref,
         field: field,
         oldValue: oldVal,
-        newValue: val,
+        newValue: field == 'acquisitionPrice' ? price : val,
       );
       if (!mounted || widget.pet.id != pet.id) return;
       setState(() {
@@ -931,6 +1180,15 @@ class _BasicInfoSectionState extends ConsumerState<_BasicInfoSection> {
           _FieldKind.date, null, pet.birthDate),
       _FieldDef('contractDate', l10n.profileContractDate,
           pet.contractDate ?? '', _FieldKind.date, null, pet.contractDate),
+      _FieldDef(
+          'acquisitionPrice',
+          AppLocalizations.of(context).profilePrice,
+          pet.acquisitionPrice == null
+              ? ''
+              : '${pet.acquisitionPrice!.toStringAsFixed(2)} ${config.units.currency}',
+          _FieldKind.money,
+          null,
+          pet.acquisitionPrice?.toStringAsFixed(2)),
       _FieldDef('bandNumber', l10n.profileBandNumber, pet.bandNumber ?? '',
           _FieldKind.text, null, pet.bandNumber),
       _FieldDef('birthplace', l10n.profileBirthplace, pet.birthplace ?? '',
@@ -939,7 +1197,79 @@ class _BasicInfoSectionState extends ConsumerState<_BasicInfoSection> {
           _FieldKind.text, null, pet.breeder),
       _FieldDef('notes', l10n.profileNotes, pet.notes ?? '',
           _FieldKind.textarea, null, pet.notes),
+      _FieldDef(
+          'neutered',
+          AppLocalizations.of(context).profileNeutered,
+          _neuteredLabel(pet.neutered),
+          _FieldKind.healthRadio,
+          ['yes', 'no', 'unset'],
+          pet.neutered == null
+              ? 'unset'
+              : pet.neutered!
+                  ? 'yes'
+                  : 'no'),
+      _FieldDef('allergies', AppLocalizations.of(context).profileAllergies,
+          pet.allergies ?? '', _FieldKind.textarea, null, pet.allergies),
+      _FieldDef(
+          'medicalHistory',
+          AppLocalizations.of(context).profileMedicalHistory,
+          pet.medicalHistory ?? '',
+          _FieldKind.textarea,
+          null,
+          pet.medicalHistory),
+      for (final custom in _layoutCustom ?? pet.customProfileFields)
+        _FieldDef('custom:${custom.id}', custom.title, custom.content,
+            _FieldKind.textarea, null, custom.content),
     ];
+    final byKey = {for (final field in fields) field.key: field};
+    final order = _normalizedOrder(
+        _layoutOrder ?? pet.profileFieldOrder, byKey.keys.toList());
+    final hidden = _layoutHidden ?? pet.hiddenProfileFields.toSet();
+    final basic = [
+      for (final key in order)
+        if (!hidden.contains(key)) byKey[key]!
+    ];
+    final extra = [
+      for (final key in order)
+        if (hidden.contains(key)) byKey[key]!
+    ];
+    Widget row(_FieldDef field) {
+      if (field.key.startsWith('custom:')) {
+        return ListTile(
+          key: ValueKey('profile-display-${field.key}'),
+          contentPadding: EdgeInsets.zero,
+          title: Text(field.label),
+          subtitle: Text(field.displayValue.isEmpty
+              ? l10n.profileNotFilled
+              : field.displayValue),
+          trailing: const Icon(Icons.edit_outlined, size: 16),
+          onTap: _saving || _editingField != null
+              ? null
+              : () {
+                  _startLayout(fields);
+                  _editCustom(pet.customProfileFields
+                      .firstWhere((item) => 'custom:${item.id}' == field.key));
+                },
+        );
+      }
+      return _InlineEditRow(
+        fieldKey: field.key,
+        label: field.label,
+        value: field.displayValue.isEmpty
+            ? l10n.profileNotFilled
+            : field.displayValue,
+        isEditing: _editingField == field.key,
+        busy: _saving,
+        editValue: _editValue,
+        kind: field.kind,
+        options: field.options,
+        config: field.config,
+        onStartEdit: () => _startEdit(field.key, field.rawValue),
+        onSave: () => _saveField(field.key),
+        onCancel: _cancelEdit,
+        onChanged: (v) => setState(() => _editValue = v),
+      );
+    }
 
     return Card(
       key: const ValueKey('profile-basic-info-section'),
@@ -948,25 +1278,81 @@ class _BasicInfoSectionState extends ConsumerState<_BasicInfoSection> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(l10n.profileBasicInfo, style: HayPetTextStyles.title(context)),
-            const SizedBox(height: HayPetSpacing.md),
-            for (final field in fields)
-              _InlineEditRow(
-                fieldKey: field.key,
-                label: field.label,
-                value: field.displayValue.isEmpty
-                    ? l10n.profileNotFilled
-                    : field.displayValue,
-                isEditing: _editingField == field.key,
-                busy: _saving,
-                editValue: _editValue,
-                kind: field.kind,
-                options: field.options,
-                config: field.config,
-                onStartEdit: () => _startEdit(field.key, field.rawValue),
-                onSave: () => _saveField(field.key),
-                onCancel: _cancelEdit,
-                onChanged: (v) => setState(() => _editValue = v),
+            Row(
+              children: [
+                Expanded(
+                    child: Text(l10n.profileBasicInfo,
+                        style: HayPetTextStyles.title(context))),
+                if (!_layoutEditing)
+                  IconButton(
+                    key: const ValueKey('profile-edit-layout'),
+                    tooltip: AppLocalizations.of(context).profileEditLayout,
+                    onPressed: _saving || _editingField != null
+                        ? null
+                        : () => _startLayout(fields),
+                    icon: const Icon(Icons.tune),
+                  ),
+              ],
+            ),
+            if (_layoutEditing) ...[
+              Wrap(
+                spacing: 8,
+                children: [
+                  TextButton(
+                      key: const ValueKey('profile-reset-layout'),
+                      onPressed: _saving ? null : () => _resetLayout(fields),
+                      child: Text(
+                          AppLocalizations.of(context).profileResetLayout)),
+                  TextButton(
+                      onPressed: _saving ? null : _cancelLayout,
+                      child: const Text('取消')),
+                  FilledButton(
+                      key: const ValueKey('profile-save-layout'),
+                      onPressed: _saving ? null : _saveLayout,
+                      child: Text(
+                          AppLocalizations.of(context).profileFinishLayout)),
+                ],
+              ),
+              Text(AppLocalizations.of(context).profileLayoutHint),
+              _layoutList(basic),
+            ] else ...[
+              for (final field in basic) row(field),
+              if (basic.isEmpty)
+                Text(AppLocalizations.of(context).profileLayoutEmpty),
+            ],
+            const Divider(height: 32),
+            Row(
+              children: [
+                Expanded(
+                    child: Text(AppLocalizations.of(context).profileCustom,
+                        style: HayPetTextStyles.title(context))),
+                IconButton(
+                  key: const ValueKey('profile-add-custom'),
+                  tooltip: AppLocalizations.of(context).profileAddCustom,
+                  onPressed: _saving || _editingField != null
+                      ? null
+                      : () {
+                          if (!_layoutEditing) _startLayout(fields);
+                          _editCustom();
+                        },
+                  icon: const Icon(Icons.add),
+                ),
+              ],
+            ),
+            if (_layoutEditing)
+              _layoutList(extra)
+            else
+              for (final field in extra) row(field),
+            if (extra.isEmpty)
+              Text(AppLocalizations.of(context).profileCustomHint),
+            if (_layoutEditing)
+              Align(
+                alignment: Alignment.centerRight,
+                child: FilledButton(
+                  key: const ValueKey('profile-save-layout-bottom'),
+                  onPressed: _saving ? null : _saveLayout,
+                  child: Text(AppLocalizations.of(context).profileSaveLayout),
+                ),
               ),
           ],
         ),
@@ -975,7 +1361,70 @@ class _BasicInfoSectionState extends ConsumerState<_BasicInfoSection> {
   }
 }
 
-enum _FieldKind { text, textarea, dropdown, radio, date }
+class _CustomFieldDialog extends StatefulWidget {
+  const _CustomFieldDialog({this.field});
+  final PetCustomField? field;
+  @override
+  State<_CustomFieldDialog> createState() => _CustomFieldDialogState();
+}
+
+class _CustomFieldDialogState extends State<_CustomFieldDialog> {
+  late final _title = TextEditingController(text: widget.field?.title ?? '');
+  late final _content =
+      TextEditingController(text: widget.field?.content ?? '');
+  @override
+  void dispose() {
+    _title.dispose();
+    _content.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: Text(widget.field == null
+            ? AppLocalizations.of(context).profileAddCustom
+            : AppLocalizations.of(context).profileEditCustom),
+        content: SingleChildScrollView(
+            child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+                key: const ValueKey('profile-custom-title'),
+                controller: _title,
+                maxLength: 80,
+                decoration: InputDecoration(
+                    labelText: AppLocalizations.of(context).profileFieldTitle),
+                onChanged: (_) => setState(() {})),
+            TextField(
+                key: const ValueKey('profile-custom-content'),
+                controller: _content,
+                maxLength: 2000,
+                maxLines: 4,
+                decoration: InputDecoration(
+                    labelText:
+                        AppLocalizations.of(context).profileFieldContent)),
+          ],
+        )),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context), child: const Text('取消')),
+          FilledButton(
+            key: const ValueKey('profile-custom-confirm'),
+            onPressed: _title.text.trim().isEmpty
+                ? null
+                : () => Navigator.pop(
+                    context,
+                    PetCustomField(
+                        id: widget.field?.id ?? uuidV4(),
+                        title: _title.text.trim(),
+                        content: _content.text.trim())),
+            child: const Text('确定'),
+          ),
+        ],
+      );
+}
+
+enum _FieldKind { text, textarea, dropdown, radio, healthRadio, money, date }
 
 class _FieldDef {
   final String key;
@@ -1022,6 +1471,9 @@ class _InlineEditRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Ordinary short fields use a preference-style label/value row. Keep
+    // notes, long accessibility text and active editors naturally expanded.
+    if (!isEditing) return _buildDisplay(context);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Column(
@@ -1031,33 +1483,67 @@ class _InlineEditRow extends StatelessWidget {
               style: TextStyle(
                   fontSize: 12, color: HayPetText.secondary(context))),
           const SizedBox(height: 4),
-          if (isEditing) _buildEditor(context) else _buildDisplay(context),
+          _buildEditor(context),
         ],
       ),
     );
   }
 
   Widget _buildDisplay(BuildContext context) {
+    final theme = Theme.of(context);
+    final labelStyle = theme.textTheme.bodySmall?.copyWith(
+      color: HayPetText.secondary(context),
+    );
+    final valueStyle = theme.textTheme.bodyMedium?.copyWith(
+      color: HayPetText.primary(context),
+    );
     return InkWell(
       key: ValueKey('profile-edit-$fieldKey'),
       onTap: busy ? null : onStartEdit,
-      borderRadius: BorderRadius.circular(8),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                value,
-                style: TextStyle(
-                  color: HayPetText.primary(context),
-                  fontSize: 14,
+      borderRadius: HayPetRadius.mdAll,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
+          child: LayoutBuilder(builder: (context, constraints) {
+            final vertical = kind == _FieldKind.textarea ||
+                MediaQuery.textScalerOf(context).scale(14) > 21 ||
+                constraints.maxWidth < 240;
+            final icon = Icon(Icons.edit_outlined,
+                size: 16, color: HayPetText.tertiary(context));
+            if (vertical) {
+              return Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(label, style: labelStyle),
+                        const SizedBox(height: 4),
+                        Text(value, style: valueStyle),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  icon,
+                ],
+              );
+            }
+            return Row(
+              children: [
+                Expanded(flex: 2, child: Text(label, style: labelStyle)),
+                const SizedBox(width: 12),
+                Expanded(
+                  flex: 3,
+                  child:
+                      Text(value, textAlign: TextAlign.end, style: valueStyle),
                 ),
-              ),
-            ),
-            Icon(Icons.edit_outlined,
-                size: 14, color: HayPetText.tertiary(context)),
-          ],
+                const SizedBox(width: 10),
+                icon,
+              ],
+            );
+          }),
         ),
       ),
     );
@@ -1067,75 +1553,110 @@ class _InlineEditRow extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (kind == _FieldKind.text || kind == _FieldKind.textarea)
+        if (kind == _FieldKind.text ||
+            kind == _FieldKind.textarea ||
+            kind == _FieldKind.money)
           _ProfileTextEditor(
             key: ValueKey('profile-text-$fieldKey'),
             value: editValue?.toString() ?? '',
             busy: busy,
             multiline: kind == _FieldKind.textarea,
+            numeric: kind == _FieldKind.money,
             onChanged: onChanged,
           )
         else if (kind == _FieldKind.dropdown && options != null)
-          DropdownButton<String>(
+          HayPetSelect<String>(
+            tooltip: label,
             value: options!.contains(editValue?.toString())
                 ? editValue?.toString()
                 : null,
-            hint: const Text('请选择'),
-            isExpanded: true,
-            items: options!
-                .map((o) => DropdownMenuItem(
-                    value: o, child: Text(_optionLabel(o, config))))
-                .toList(),
+            placeholder: '请选择',
+            options: [
+              for (final option in options!)
+                HayPetSelectOption(option, _optionLabel(option, config)),
+            ],
             onChanged: busy ? null : onChanged,
           )
-        else if (kind == _FieldKind.radio && options != null)
+        else if ((kind == _FieldKind.radio || kind == _FieldKind.healthRadio) &&
+            options != null)
           Wrap(
             spacing: 8,
             children: options!
                 .map((o) => ChoiceChip(
-                      label: Text(_genderLabel(o)),
+                      label: Text(kind == _FieldKind.healthRadio
+                          ? _neuteredLabel(o == 'yes'
+                              ? true
+                              : o == 'no'
+                                  ? false
+                                  : null)
+                          : _genderLabel(o)),
                       selected: editValue == o,
                       onSelected: busy ? null : (_) => onChanged?.call(o),
                     ))
                 .toList(),
           )
         else if (kind == _FieldKind.date)
-          TextField(
-            key: ValueKey('profile-date-$fieldKey'),
-            enabled: !busy,
-            controller:
-                TextEditingController(text: editValue?.toString() ?? ''),
-            readOnly: true,
-            onTap: () async {
-              final current = DateTime.tryParse(editValue?.toString() ?? '');
-              final picked = await showDatePicker(
-                context: context,
-                initialDate: current ?? DateTime.now(),
-                firstDate: DateTime(1990),
-                lastDate: DateTime.now(),
-                helpText: '选择日期',
-                cancelText: '取消',
-                confirmText: '确定',
-              );
-              if (picked != null) {
-                onChanged?.call(_formatDate(picked));
-              }
-            },
-            decoration: InputDecoration(
-              hintText: 'YYYY-MM-DD',
-              suffixIcon: editValue == null || editValue.toString().isEmpty
-                  ? const Icon(Icons.calendar_month_outlined)
-                  : IconButton(
-                      key: ValueKey('profile-clear-date-$fieldKey'),
-                      icon: const Icon(Icons.clear),
-                      onPressed: busy ? null : () => onChanged?.call(null),
+          Row(
+            children: [
+              Expanded(
+                child: Material(
+                  color: HayPetSurface.input(context),
+                  borderRadius: HayPetRadius.lgAll,
+                  child: InkWell(
+                    key: ValueKey('profile-date-$fieldKey'),
+                    onTap: busy
+                        ? null
+                        : () async {
+                            final current =
+                                DateTime.tryParse(editValue?.toString() ?? '');
+                            final picked = await showDatePicker(
+                              context: context,
+                              initialDate: current ?? DateTime.now(),
+                              firstDate: DateTime(1990),
+                              lastDate: DateTime.now(),
+                              helpText: '选择日期',
+                              cancelText: '取消',
+                              confirmText: '确定',
+                            );
+                            if (picked != null && context.mounted) {
+                              onChanged?.call(_formatDate(picked));
+                            }
+                          },
+                    borderRadius: HayPetRadius.lgAll,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 10),
+                        child: Row(children: [
+                          Expanded(
+                              child: Text(
+                            editValue?.toString().isNotEmpty == true
+                                ? editValue.toString()
+                                : 'YYYY-MM-DD',
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          )),
+                          const SizedBox(width: 8),
+                          const Icon(Icons.calendar_month_outlined),
+                        ]),
+                      ),
                     ),
-              isDense: true,
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-              border:
-                  OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-            ),
+                  ),
+                ),
+              ),
+              if (editValue != null && editValue.toString().isNotEmpty)
+                IconButton(
+                  key: ValueKey('profile-clear-date-$fieldKey'),
+                  tooltip: MaterialLocalizations.of(context).clearButtonTooltip,
+                  icon: const Icon(Icons.clear),
+                  onPressed: busy ? null : () => onChanged?.call(null),
+                ),
+            ],
+          ),
+        if (kind == _FieldKind.money)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(AppLocalizations.of(context).profilePriceHelp),
           ),
         const SizedBox(height: 6),
         Row(
@@ -1147,14 +1668,12 @@ class _InlineEditRow extends StatelessWidget {
               style: IconButton.styleFrom(
                   backgroundColor:
                       HayPetSemantic.success(context).withValues(alpha: 0.12)),
-              visualDensity: VisualDensity.compact,
             ),
             const SizedBox(width: 8),
             IconButton(
               tooltip: '取消',
               onPressed: busy ? null : onCancel,
               icon: const Icon(Icons.close, size: 18),
-              visualDensity: VisualDensity.compact,
             ),
           ],
         ),
@@ -1171,11 +1690,13 @@ class _ProfileTextEditor extends StatefulWidget {
     required this.value,
     required this.busy,
     required this.multiline,
+    this.numeric = false,
     required this.onChanged,
   });
   final String value;
   final bool busy;
   final bool multiline;
+  final bool numeric;
   final ValueChanged<dynamic>? onChanged;
 
   @override
@@ -1209,6 +1730,9 @@ class _ProfileTextEditorState extends State<_ProfileTextEditor> {
         controller: _controller,
         onChanged: widget.onChanged,
         maxLines: widget.multiline ? 3 : 1,
+        keyboardType: widget.numeric
+            ? const TextInputType.numberWithOptions(decimal: true)
+            : null,
         autofocus: true,
         decoration: const InputDecoration(
           isDense: true,
@@ -1404,174 +1928,6 @@ class _TagsSectionState extends ConsumerState<_TagsSection> {
 
 // ============ Health Section ============
 
-class _HealthSection extends ConsumerStatefulWidget {
-  const _HealthSection({required this.pet});
-  final Pet pet;
-
-  @override
-  ConsumerState<_HealthSection> createState() => _HealthSectionState();
-}
-
-class _HealthSectionState extends ConsumerState<_HealthSection> {
-  String? _editingField;
-  dynamic _editValue;
-  bool _saving = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final pet = widget.pet;
-    final l10n = AppLocalizations.of(context);
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(HayPetSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(l10n.profileBasicInfo, style: HayPetTextStyles.title(context)),
-            const SizedBox(height: HayPetSpacing.md),
-            _healthRow(
-                '绝育', _neuteredLabel(pet.neutered), 'neutered', pet.neutered),
-            _healthRow(
-                '过敏信息', pet.allergies ?? '无', 'allergies', pet.allergies),
-            _healthRow('病史', pet.medicalHistory ?? '无', 'medicalHistory',
-                pet.medicalHistory),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _healthRow(
-      String label, String value, String field, Object? rawValue) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 72,
-            child: Text(label,
-                style: TextStyle(
-                    fontSize: 12, color: HayPetText.secondary(context))),
-          ),
-          Expanded(
-            child: _editingField == field
-                ? Row(
-                    children: [
-                      Expanded(
-                        child: field == 'neutered'
-                            ? Wrap(
-                                spacing: 6,
-                                children: [
-                                  for (final option in [true, false, null])
-                                    ChoiceChip(
-                                      label: Text(_neuteredLabel(option)),
-                                      selected: _editValue == option,
-                                      onSelected: _saving
-                                          ? null
-                                          : (_) => setState(
-                                              () => _editValue = option),
-                                    ),
-                                ],
-                              )
-                            : TextField(
-                                enabled: !_saving,
-                                controller: TextEditingController(
-                                    text: _editValue?.toString() ?? ''),
-                                onChanged: (v) =>
-                                    setState(() => _editValue = v),
-                                autofocus: true,
-                                decoration: InputDecoration(
-                                  isDense: true,
-                                  contentPadding: const EdgeInsets.symmetric(
-                                      horizontal: 8, vertical: 8),
-                                  border: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(8)),
-                                ),
-                              ),
-                      ),
-                      IconButton(
-                        onPressed:
-                            _saving ? null : () => _saveHealthField(field),
-                        icon: const Icon(Icons.check, size: 18),
-                        visualDensity: VisualDensity.compact,
-                      ),
-                    ],
-                  )
-                : InkWell(
-                    onTap: _saving
-                        ? null
-                        : () => setState(() {
-                              _editingField = field;
-                              _editValue = rawValue;
-                            }),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            value,
-                            style: TextStyle(
-                              color: HayPetText.primary(context),
-                            ),
-                          ),
-                        ),
-                        Icon(Icons.edit_outlined,
-                            size: 14, color: HayPetText.tertiary(context)),
-                      ],
-                    ),
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _saveHealthField(String field) async {
-    if (_saving) return;
-    final pet = widget.pet;
-    setState(() => _saving = true);
-    try {
-      final saved = await _savePetUpdate(
-        context,
-        ref,
-        pet,
-        PetDraft(
-          name: pet.name,
-          type: pet.type,
-          species: pet.species,
-          color: pet.color,
-          gender: pet.gender,
-          birthDate: pet.birthDate,
-          contractDate: pet.contractDate,
-          bandNumber: pet.bandNumber,
-          birthplace: pet.birthplace,
-          breeder: pet.breeder,
-          avatarUrl: pet.avatarUrl,
-          coverUrl: pet.coverUrl,
-          notes: pet.notes,
-          personalityTags: pet.personalityTags,
-          habitTags: pet.habitTags,
-          neutered: field == 'neutered' ? _editValue as bool? : pet.neutered,
-          allergies: field == 'allergies'
-              ? _emptyToNull(_editValue?.toString() ?? '')
-              : pet.allergies,
-          medicalHistory: field == 'medicalHistory'
-              ? _emptyToNull(_editValue?.toString() ?? '')
-              : pet.medicalHistory,
-        ),
-      );
-      if (saved && mounted && widget.pet.id == pet.id) {
-        setState(() {
-          _editingField = null;
-          _editValue = null;
-        });
-      }
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-}
-
 String _neuteredLabel(bool? value) => switch (value) {
       true => '是',
       false => '否',
@@ -1631,6 +1987,7 @@ class _PetFormSheetState extends ConsumerState<_PetFormSheet> {
   late final TextEditingController _colorController;
   late final TextEditingController _birthDateController;
   late final TextEditingController _contractDateController;
+  late final TextEditingController _priceController;
   late final TextEditingController _bandNumberController;
   late final TextEditingController _birthplaceController;
   late final TextEditingController _breederController;
@@ -1650,6 +2007,8 @@ class _PetFormSheetState extends ConsumerState<_PetFormSheet> {
     _birthDateController = TextEditingController(text: pet?.birthDate ?? '');
     _contractDateController =
         TextEditingController(text: pet?.contractDate ?? '');
+    _priceController = TextEditingController(
+        text: pet?.acquisitionPrice?.toStringAsFixed(2) ?? '');
     _bandNumberController = TextEditingController(text: pet?.bandNumber ?? '');
     _birthplaceController = TextEditingController(text: pet?.birthplace ?? '');
     _breederController = TextEditingController(text: pet?.breeder ?? '');
@@ -1666,6 +2025,7 @@ class _PetFormSheetState extends ConsumerState<_PetFormSheet> {
     _colorController.dispose();
     _birthDateController.dispose();
     _contractDateController.dispose();
+    _priceController.dispose();
     _bandNumberController.dispose();
     _birthplaceController.dispose();
     _breederController.dispose();
@@ -1762,61 +2122,63 @@ class _PetFormSheetState extends ConsumerState<_PetFormSheet> {
               },
             ),
             const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
+            HayPetSelect<String>(
               key: ValueKey('pet-type-$_type'),
-              initialValue: _type,
-              decoration: const InputDecoration(labelText: '类型'),
-              items: [
+              value: _type,
+              label: AppLocalizations.of(context).profileType,
+              tooltip: AppLocalizations.of(context).profileType,
+              options: [
                 for (final type in typeOptions)
-                  DropdownMenuItem(value: type.id, child: Text(type.label)),
+                  HayPetSelectOption(type.id, type.label),
               ],
               onChanged: (v) => setState(() {
-                _type = v ?? typeOptions.firstOrNull?.id ?? 'parrot';
+                _type = v;
                 _speciesController.clear();
                 _colorController.clear();
               }),
             ),
             const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
+            HayPetSelect<String>(
               key: ValueKey('pet-breed-$_type-$selectedBreedId'),
-              initialValue:
-                  breedOptions.any((item) => item.id == selectedBreedId)
-                      ? selectedBreedId
-                      : null,
-              decoration: const InputDecoration(labelText: '品种'),
-              items: [
+              value: breedOptions.any((item) => item.id == selectedBreedId)
+                  ? selectedBreedId
+                  : null,
+              label: AppLocalizations.of(context).profileSpecies,
+              tooltip: AppLocalizations.of(context).profileSpecies,
+              options: [
                 for (final breed in breedOptions)
-                  DropdownMenuItem(value: breed.id, child: Text(breed.label)),
+                  HayPetSelectOption(breed.id, breed.label),
               ],
               onChanged: (v) => setState(() {
-                _speciesController.text = v ?? '';
+                _speciesController.text = v;
                 _colorController.clear();
               }),
             ),
             const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
+            HayPetSelect<String>(
               key: ValueKey('pet-color-$selectedBreedId-$selectedColorId'),
-              initialValue:
-                  colorOptions.any((item) => item.id == selectedColorId)
-                      ? selectedColorId
-                      : null,
-              decoration: const InputDecoration(labelText: '颜色'),
-              items: [
+              value: colorOptions.any((item) => item.id == selectedColorId)
+                  ? selectedColorId
+                  : null,
+              label: AppLocalizations.of(context).profileColor,
+              tooltip: AppLocalizations.of(context).profileColor,
+              options: [
                 for (final color in colorOptions)
-                  DropdownMenuItem(value: color.id, child: Text(color.label)),
+                  HayPetSelectOption(color.id, color.label),
               ],
-              onChanged: (v) => setState(() => _colorController.text = v ?? ''),
+              onChanged: (v) => setState(() => _colorController.text = v),
             ),
             const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
-              initialValue: _gender,
-              decoration: const InputDecoration(labelText: '性别'),
-              items: const [
-                DropdownMenuItem(value: 'unknown', child: Text('未知')),
-                DropdownMenuItem(value: 'male', child: Text('男孩')),
-                DropdownMenuItem(value: 'female', child: Text('女孩')),
+            HayPetSelect<String>(
+              value: _gender,
+              label: AppLocalizations.of(context).profileGender,
+              tooltip: AppLocalizations.of(context).profileGender,
+              options: const [
+                HayPetSelectOption('unknown', '未知'),
+                HayPetSelectOption('male', '男孩'),
+                HayPetSelectOption('female', '女孩'),
               ],
-              onChanged: (v) => setState(() => _gender = v ?? 'unknown'),
+              onChanged: (v) => setState(() => _gender = v),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -1838,14 +2200,26 @@ class _PetFormSheetState extends ConsumerState<_PetFormSheet> {
                 readOnly: true,
                 onTap: () => _pickDate(_contractDateController),
                 decoration: InputDecoration(
-                  labelText: '开始饲养',
+                  labelText: AppLocalizations.of(context).profileContractDate,
                   suffixIcon: IconButton(
-                    tooltip: '清除开始饲养日期',
+                    tooltip:
+                        AppLocalizations.of(context).profileClearContractDate,
                     icon: const Icon(Icons.clear),
                     onPressed: () =>
                         setState(() => _contractDateController.clear()),
                   ),
                 )),
+            const SizedBox(height: 12),
+            TextField(
+              key: const ValueKey('pet-create-price'),
+              controller: _priceController,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              decoration: InputDecoration(
+                  labelText: AppLocalizations.of(context).profilePrice,
+                  suffixText: config.units.currency,
+                  helperText: '购入或领养时实际支付金额，计入总花费'),
+            ),
             const SizedBox(height: 12),
             TextField(
                 controller: _bandNumberController,
@@ -1875,7 +2249,8 @@ class _PetFormSheetState extends ConsumerState<_PetFormSheet> {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: ElevatedButton(
+                  child: FilledButton(
+                    key: const ValueKey('pet-form-save'),
                     onPressed: _saving ? null : _submit,
                     child: const Text('保存'),
                   ),
@@ -1892,8 +2267,22 @@ class _PetFormSheetState extends ConsumerState<_PetFormSheet> {
     if (_saving) return;
     final name = _nameController.text.trim();
     if (name.isEmpty) return;
+    final priceText = _priceController.text.trim();
+    final price = double.tryParse(priceText);
+    if (priceText.isNotEmpty &&
+        (price == null ||
+            !price.isFinite ||
+            price < 0 ||
+            price > 999999999 ||
+            !RegExp(r'^\d+(\.\d{1,2})?$').hasMatch(priceText))) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(AppLocalizations.of(context).profilePriceInvalid)));
+      return;
+    }
     final draft = PetDraft(
       name: name,
+      acquisitionPrice: price,
+      clearAcquisitionPrice: priceText.isEmpty,
       type: _type,
       species: _emptyToNull(_speciesController.text),
       color: _emptyToNull(_colorController.text),
@@ -2038,6 +2427,10 @@ dynamic _profileFieldValue(Pet pet, String field) {
     'gender' => pet.gender,
     'birthDate' => pet.birthDate,
     'contractDate' => pet.contractDate,
+    'acquisitionPrice' => pet.acquisitionPrice,
+    'neutered' => pet.neutered,
+    'allergies' => pet.allergies,
+    'medicalHistory' => pet.medicalHistory,
     'bandNumber' => pet.bandNumber,
     'birthplace' => pet.birthplace,
     'breeder' => pet.breeder,
@@ -2057,6 +2450,7 @@ dynamic _draftFieldValue(PetDraft draft, String field) {
     'gender' => draft.gender,
     'birthDate' => draft.birthDate,
     'contractDate' => draft.contractDate,
+    'acquisitionPrice' => draft.acquisitionPrice,
     'bandNumber' => draft.bandNumber,
     'birthplace' => draft.birthplace,
     'breeder' => draft.breeder,
@@ -2075,7 +2469,11 @@ String _profileFieldLabel(String field) {
     'color' => '颜色',
     'gender' => '性别',
     'birthDate' => '生日',
-    'contractDate' => '开始饲养',
+    'contractDate' => '签订契约时间',
+    'acquisitionPrice' => '身价',
+    'neutered' => '绝育',
+    'allergies' => '过敏信息',
+    'medicalHistory' => '病史',
     'bandNumber' => '脚环号',
     'birthplace' => '出生地',
     'breeder' => '繁育人',
@@ -2141,6 +2539,7 @@ Future<void> _logProfileChanges(
     'gender',
     'birthDate',
     'contractDate',
+    'acquisitionPrice',
     'bandNumber',
     'birthplace',
     'breeder',
@@ -2171,5 +2570,25 @@ Future<void> _logProfileChanges(
         );
   } catch (_) {
     // 审计日志失败不应阻断档案保存。
+  }
+}
+
+class _PetLessonTools extends StatelessWidget {
+  const _PetLessonTools({required this.allowOpen});
+  final bool allowOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return HayPetPreferenceGroup(children: [
+      ListTile(
+        key: const ValueKey('profile-lesson-open'),
+        leading: const Icon(Icons.record_voice_over_outlined),
+        title: Text(l10n.lessonToolTitle),
+        subtitle: Text(l10n.lessonToolDescription),
+        trailing: allowOpen ? const Icon(Icons.chevron_right) : null,
+        onTap: allowOpen ? () => Navigator.of(context).pop(true) : null,
+      ),
+    ]);
   }
 }

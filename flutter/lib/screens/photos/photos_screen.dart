@@ -1,7 +1,11 @@
 import 'dart:convert';
-import 'dart:typed_data';
+import '../../widgets/common/miuix_select.dart';
+import '../../widgets/common/miuix_segmented_control.dart';
+import '../../widgets/common/miuix_toolbar_search.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -19,6 +23,7 @@ import '../../services/media_use.dart';
 import '../../theme/theme.dart';
 import '../../theme/tokens.dart';
 import '../../utils/media_resolver.dart';
+import '../../utils/picked_media_type.dart';
 import '../../utils/user_facing_error.dart';
 import '../../widgets/common/app_empty.dart';
 import '../../widgets/common/media_video_player.dart';
@@ -48,7 +53,6 @@ class _PhotosScreenState extends ConsumerState<PhotosScreen> {
     final recordPhotos = ref.watch(recordAttachmentPhotosProvider);
     final displayedPhotos = state.displayedPhotos(taxonomy);
     final filteredPhotos = state.filteredPhotos(taxonomy);
-    final tagInfos = state.tagsWithInfo(taxonomy);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -68,37 +72,23 @@ class _PhotosScreenState extends ConsumerState<PhotosScreen> {
     return ListView(
       padding: HayPetTabLayout.scrollPadding,
       children: [
-        _PhotoHero(
-          petName: pet.name,
+        _PhotoToolbar(
+          key: ValueKey(pet.id),
           state: state,
+          notifier: ref.read(photoStateProvider.notifier),
           onUpload: _showUploadSheet,
           onManageTags: _showTagManager,
-          onViewModeChanged: (mode) =>
-              ref.read(photoStateProvider.notifier).setViewMode(mode),
+          onFilterTags: _showTagFilters,
         ),
         const SizedBox(height: HayPetSpacing.md),
-        _PhotoSearchAndFilters(
-          state: state,
-          tagInfos: tagInfos,
-          onSearch: (value) =>
-              ref.read(photoStateProvider.notifier).setSearchQuery(value),
-          onSourceChanged: (source) =>
-              ref.read(photoStateProvider.notifier).setSourceFilter(source),
-          onTagToggle: (tag) =>
-              ref.read(photoStateProvider.notifier).toggleTag(tag),
-          onClearTags: () =>
-              ref.read(photoStateProvider.notifier).clearTagFilter(),
-        ),
-        const SizedBox(height: HayPetSpacing.md),
-        _TimeScopeBar(state: state),
-        const SizedBox(height: HayPetSpacing.lg),
         if (state.loading)
           const Padding(
             padding: EdgeInsets.all(48),
             child: Center(child: CircularProgressIndicator()),
           )
         else if (displayedPhotos.isEmpty)
-          _AlbumEmpty(onUpload: _showUploadSheet)
+          _AlbumEmpty(
+              onUpload: _showUploadSheet, hasPhotos: state.totalCount > 0)
         else ...[
           if (state.viewMode == PhotoViewMode.timeline)
             _PhotoTimeline(
@@ -160,27 +150,23 @@ class _PhotosScreenState extends ConsumerState<PhotosScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                ListTile(
-                  leading: const Icon(Icons.photo_library_outlined),
-                  title: const Text('从相册选择照片'),
-                  onTap: () {
-                    Navigator.of(context).pop();
-                    _pickMedia(type: _MediaPickType.imageGallery);
-                  },
-                ),
-                if (allowVideo)
-                  ListTile(
-                    leading: const Icon(Icons.video_library_outlined),
-                    title: const Text('从相册选择视频'),
+                Semantics(
+                  identifier: 'media-source-album',
+                  child: ListTile(
+                    leading: const Icon(Icons.photo_library_outlined),
+                    key: const ValueKey('media-source-album'),
+                    title: const Text('相册'),
                     onTap: () {
                       Navigator.of(context).pop();
-                      _pickMedia(type: _MediaPickType.videoGallery);
+                      _pickMedia(type: _MediaPickType.gallery);
                     },
                   ),
+                ),
                 ListTile(
                   leading: const Icon(Icons.photo_camera_outlined),
-                  title: const Text('拍摄照片'),
-                  subtitle: const Text('Web 浏览器会请求摄像头权限，取决于浏览器支持'),
+                  title: const Text('拍照'),
+                  subtitle:
+                      kIsWeb ? const Text('Web 浏览器会请求摄像头权限，取决于浏览器支持') : null,
                   onTap: () {
                     Navigator.of(context).pop();
                     _pickMedia(type: _MediaPickType.imageCamera);
@@ -190,7 +176,8 @@ class _PhotosScreenState extends ConsumerState<PhotosScreen> {
                   ListTile(
                     leading: const Icon(Icons.videocam_outlined),
                     title: const Text('录制视频'),
-                    subtitle: const Text('移动端浏览器支持更稳定，桌面 Web 取决于浏览器'),
+                    subtitle:
+                        kIsWeb ? const Text('移动端浏览器支持更稳定，桌面 Web 取决于浏览器') : null,
                     onTap: () {
                       Navigator.of(context).pop();
                       _pickMedia(type: _MediaPickType.videoCamera);
@@ -229,24 +216,18 @@ class _PhotosScreenState extends ConsumerState<PhotosScreen> {
       if (!isCurrent()) return;
       await use.run(() async {
         if (!isCurrent()) return;
-        _checkMediaLimits(
-            type == _MediaPickType.videoGallery ||
-                type == _MediaPickType.videoCamera,
-            0);
+        _checkMediaLimits(type == _MediaPickType.videoCamera, 0);
         final file = switch (type) {
-          _MediaPickType.imageGallery => await ImagePicker().pickImage(
-              source: ImageSource.gallery,
-              imageQuality: 88,
-              maxWidth: 1600,
-            ),
+          _MediaPickType.gallery => ref.read(settingsProvider).media.allowVideo
+              ? await ImagePicker().pickMedia(imageQuality: 88, maxWidth: 1600)
+              : await ImagePicker().pickImage(
+                  source: ImageSource.gallery,
+                  imageQuality: 88,
+                  maxWidth: 1600),
           _MediaPickType.imageCamera => await ImagePicker().pickImage(
               source: ImageSource.camera,
               imageQuality: 88,
               maxWidth: 1600,
-            ),
-          _MediaPickType.videoGallery => await ImagePicker().pickVideo(
-              source: ImageSource.gallery,
-              maxDuration: const Duration(minutes: 3),
             ),
           _MediaPickType.videoCamera => await ImagePicker().pickVideo(
               source: ImageSource.camera,
@@ -255,20 +236,31 @@ class _PhotosScreenState extends ConsumerState<PhotosScreen> {
         };
         if (file == null || !isCurrent()) return;
         failureMessage = '上传失败，请检查网络后重试';
-        final bytes = await file.readAsBytes();
+        final isVideo = await pickedMediaIsVideo(file,
+            cameraVideo: type == _MediaPickType.videoCamera);
         if (!isCurrent()) return;
-        final isVideo = type == _MediaPickType.videoGallery ||
-            type == _MediaPickType.videoCamera ||
-            (file.mimeType?.startsWith('video/') ?? false) ||
-            isVideoMedia(file.name);
-        _checkMediaLimits(isVideo, bytes.length);
-        final uploaded = await repository.uploadMedia(
-          pet.id,
-          filename: file.name,
-          bytes: bytes,
-        );
+        final length = await file.length();
         if (!isCurrent()) return;
-        _checkMediaLimits(isVideo, bytes.length);
+        _checkMediaLimits(isVideo, length);
+        final Map<String, dynamic> uploaded;
+        int sizeBytes = length;
+        if (session.isDemo) {
+          // The demo repository is session-memory only. Keep the picker
+          // session URL for actual preview, never upload or persist bytes.
+          uploaded = {'name': file.name, 'url': file.path};
+        } else {
+          final bytes = await file.readAsBytes();
+          if (!isCurrent()) return;
+          sizeBytes = bytes.length;
+          _checkMediaLimits(isVideo, sizeBytes);
+          uploaded = await repository.uploadMedia(
+            pet.id,
+            filename: file.name,
+            bytes: bytes,
+          );
+        }
+        if (!isCurrent()) return;
+        _checkMediaLimits(isVideo, sizeBytes);
         final mime = uploaded['mime_type'] as String? ??
             file.mimeType ??
             (isVideo ? 'video/mp4' : 'image/jpeg');
@@ -281,7 +273,7 @@ class _PhotosScreenState extends ConsumerState<PhotosScreen> {
           source: 'manual',
           tags: const [],
           mimeType: mime,
-          sizeBytes: uploaded['size_bytes'] as int? ?? bytes.length,
+          sizeBytes: uploaded['size_bytes'] as int? ?? sizeBytes,
           storageKey: uploaded['storage_key'] as String?,
           metadata: {
             if (uploaded['thumbnail_url'] != null)
@@ -337,18 +329,27 @@ class _PhotosScreenState extends ConsumerState<PhotosScreen> {
     final taxonomy = ref.read(photoTaxonomyProvider);
     final photos = ref.read(photoStateProvider).filteredPhotos(taxonomy);
     final index = photos.indexWhere((item) => item.id == photo.id);
-    showDialog<void>(
-      context: context,
-      barrierColor: Colors.black,
-      builder: (_) => Theme(
-        data: HayPetTheme.dark,
-        child: _PhotoLightbox(
-          photos: photos,
-          initialIndex: index < 0 ? 0 : index,
-          onFavorite: _toggleFavorite,
-          onDelete: _deletePhoto,
-          onAddTag: _addTag,
-          onRemoveTag: _removeTag,
+    Navigator.of(context, rootNavigator: true).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => AnnotatedRegion<SystemUiOverlayStyle>(
+          value: const SystemUiOverlayStyle(
+            statusBarColor: Colors.transparent,
+            statusBarIconBrightness: Brightness.light,
+            statusBarBrightness: Brightness.dark,
+            systemNavigationBarColor: Colors.transparent,
+            systemNavigationBarIconBrightness: Brightness.light,
+          ),
+          child: Theme(
+            data: HayPetTheme.dark,
+            child: _PhotoLightbox(
+              photos: photos,
+              initialIndex: index < 0 ? 0 : index,
+              onFavorite: _toggleFavorite,
+              onDelete: _deletePhoto,
+              onAddTag: _addTag,
+              onRemoveTag: _removeTag,
+            ),
+          ),
         ),
       ),
     );
@@ -381,6 +382,16 @@ class _PhotosScreenState extends ConsumerState<PhotosScreen> {
     await ref.read(photoStateProvider.notifier).removeTag(photoId, tag);
   }
 
+  void _showTagFilters() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => const _PhotoTagFilterSheet(),
+    );
+  }
+
   void _showTagManager() {
     showModalBottomSheet<void>(
       context: context,
@@ -392,423 +403,396 @@ class _PhotosScreenState extends ConsumerState<PhotosScreen> {
   }
 }
 
-enum _MediaPickType { imageGallery, imageCamera, videoGallery, videoCamera }
+enum _MediaPickType { gallery, imageCamera, videoCamera }
 
-class _PhotoHero extends StatelessWidget {
-  const _PhotoHero({
-    required this.petName,
+enum _PhotoPeriodAction { month, quarter, year, all, latest }
+
+enum _PhotoMenuAction { grid, timeline, waterfall, tags, clearTags }
+
+/// The permanent controls occupy three compact rows. Search and the complete
+/// tag list open only on demand, leaving the album tiles visible by default.
+class _PhotoToolbar extends StatefulWidget {
+  const _PhotoToolbar({
+    super.key,
     required this.state,
+    required this.notifier,
     required this.onUpload,
     required this.onManageTags,
-    required this.onViewModeChanged,
+    required this.onFilterTags,
   });
 
-  final String petName;
   final PhotoState state;
+  final PhotoNotifier notifier;
   final VoidCallback onUpload;
   final VoidCallback onManageTags;
-  final ValueChanged<PhotoViewMode> onViewModeChanged;
+  final VoidCallback onFilterTags;
 
   @override
-  Widget build(BuildContext context) {
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.all(HayPetSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '相册',
-                        style:
-                            Theme.of(context).textTheme.headlineSmall?.copyWith(
-                                  fontWeight: FontWeight.w900,
-                                  color: HayPetText.primary(context),
-                                ),
-                      ),
-                      Text(
-                        '$petName 的照片与记录附件',
-                        style: TextStyle(color: HayPetText.secondary(context)),
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton.filledTonal(
-                  onPressed: onManageTags,
-                  icon: const Icon(Icons.sell_outlined),
-                  tooltip: '管理标签',
-                ),
-                const SizedBox(width: HayPetSpacing.sm),
-                IconButton.filled(
-                  onPressed: onUpload,
-                  icon: const Icon(Icons.add_a_photo_outlined),
-                  tooltip: '上传照片',
-                ),
-              ],
-            ),
-            const SizedBox(height: HayPetSpacing.lg),
-            LayoutBuilder(builder: (context, constraints) {
-              final large = MediaQuery.textScalerOf(context).scale(14) > 20;
-              final cols = large && constraints.maxWidth < 420 ? 2 : 4;
-              final width = constraints.maxWidth / cols;
-              return Wrap(runSpacing: HayPetSpacing.md, children: [
-                for (final metric in [
-                  _HeroMetric(label: '总数', value: '${state.totalCount}'),
-                  _HeroMetric(label: '本月', value: '${state.thisMonthCount}'),
-                  _HeroMetric(label: '视频', value: '${state.videoCount}'),
-                  _HeroMetric(label: '收藏', value: '${state.favoriteCount}'),
-                ])
-                  SizedBox(width: width, child: metric),
-              ]);
-            }),
-            const SizedBox(height: HayPetSpacing.lg),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  _ModeChip(
-                    selected: state.viewMode == PhotoViewMode.grid,
-                    icon: Icons.grid_view,
-                    label: '网格',
-                    onTap: () => onViewModeChanged(PhotoViewMode.grid),
-                  ),
-                  _ModeChip(
-                    selected: state.viewMode == PhotoViewMode.timeline,
-                    icon: Icons.view_agenda_outlined,
-                    label: '时间线',
-                    onTap: () => onViewModeChanged(PhotoViewMode.timeline),
-                  ),
-                  _ModeChip(
-                    selected: state.viewMode == PhotoViewMode.waterfall,
-                    icon: Icons.dashboard_outlined,
-                    label: '瀑布',
-                    onTap: () => onViewModeChanged(PhotoViewMode.waterfall),
-                  ),
-                ],
-              ),
-            ),
-          ],
+  State<_PhotoToolbar> createState() => _PhotoToolbarState();
+}
+
+class _PhotoToolbarState extends State<_PhotoToolbar> {
+  late final TextEditingController _searchController;
+  late bool _showSearch;
+  final FocusNode _searchFocus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _searchController = TextEditingController(text: widget.state.searchQuery);
+    _showSearch = widget.state.searchQuery.isNotEmpty;
+  }
+
+  @override
+  void didUpdateWidget(covariant _PhotoToolbar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.state.searchQuery != _searchController.text) {
+      _searchController.value = TextEditingValue(
+        text: widget.state.searchQuery,
+        selection: TextSelection.collapsed(
+          offset: widget.state.searchQuery.length,
         ),
+      );
+    }
+    if (!identical(widget.notifier, oldWidget.notifier) ||
+        widget.state.petId != oldWidget.state.petId) {
+      _showSearch = widget.state.searchQuery.isNotEmpty;
+      _searchFocus.unfocus();
+    }
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _searchFocus.dispose();
+    super.dispose();
+  }
+
+  void _clearSearch() {
+    _searchController.clear();
+    widget.notifier.setSearchQuery('');
+  }
+
+  void _toggleSearch() {
+    setState(() => _showSearch = !_showSearch);
+    if (_showSearch) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _showSearch) _searchFocus.requestFocus();
+      });
+    } else {
+      _searchFocus.unfocus();
+      _clearSearch();
+    }
+  }
+
+  void _showSummary(BuildContext context, PhotoState state) {
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('相册统计'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('总数 ${state.totalCount}'),
+              Text('本月 ${state.thisMonthCount}'),
+              Text('视频 ${state.videoCount}'),
+              Text('收藏 ${state.favoriteCount}'),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('完成'),
+          ),
+        ],
       ),
     );
   }
-}
-
-class _ModeChip extends StatelessWidget {
-  const _ModeChip({
-    required this.selected,
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  final bool selected;
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final color = selected
-        ? Theme.of(context).colorScheme.onPrimaryContainer
-        : HayPetText.primary(context);
-    return Padding(
-      padding: const EdgeInsets.only(right: HayPetSpacing.sm),
-      child: Material(
-        color: selected
-            ? Theme.of(context).colorScheme.primaryContainer
-            : HayPetSurface.elevated(context),
-        borderRadius: BorderRadius.circular(999),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(999),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(icon, size: 18, color: color),
-                  const SizedBox(width: 6),
-                  Text(
-                    label,
-                    maxLines: 1,
-                    softWrap: false,
-                    style: TextStyle(
-                      color: color,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ScopeChip extends StatelessWidget {
-  const _ScopeChip({
-    required this.selected,
-    required this.label,
-    required this.onTap,
-  });
-
-  final bool selected;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = selected
-        ? Theme.of(context).colorScheme.onPrimaryContainer
-        : HayPetText.primary(context);
-    return Padding(
-      padding: const EdgeInsets.only(right: HayPetSpacing.xs),
-      child: Material(
-        color: selected
-            ? Theme.of(context).colorScheme.primaryContainer
-            : Colors.transparent,
-        shape: StadiumBorder(
-          side: BorderSide(color: HayPetBorder.card(context)),
-        ),
-        child: InkWell(
-          onTap: onTap,
-          customBorder: const StadiumBorder(),
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Center(
-              child: Text(
-                label,
-                maxLines: 1,
-                softWrap: false,
-                style: TextStyle(
-                  color: color,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _HeroMetric extends StatelessWidget {
-  const _HeroMetric({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          value,
-          style: TextStyle(
-            color: HayPetText.primary(context),
-            fontSize: 20,
-            fontWeight: FontWeight.w900,
-          ),
-        ),
-        Text(label, style: TextStyle(color: HayPetText.secondary(context))),
-      ],
-    );
-  }
-}
-
-class _PhotoSearchAndFilters extends StatelessWidget {
-  const _PhotoSearchAndFilters({
-    required this.state,
-    required this.tagInfos,
-    required this.onSearch,
-    required this.onSourceChanged,
-    required this.onTagToggle,
-    required this.onClearTags,
-  });
-
-  final PhotoState state;
-  final List<PhotoTagInfo> tagInfos;
-  final ValueChanged<String> onSearch;
-  final ValueChanged<PhotoSourceFilter> onSourceChanged;
-  final ValueChanged<String> onTagToggle;
-  final VoidCallback onClearTags;
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-        builder: (context, constraints) => Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SearchBar(
-                  hintText: '搜索名称或标签',
-                  leading: const Icon(Icons.search),
-                  onChanged: onSearch,
-                  padding: const WidgetStatePropertyAll(
-                    EdgeInsets.symmetric(horizontal: 16),
-                  ),
-                ),
-                const SizedBox(height: HayPetSpacing.sm),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      _sourceChip(context, '全部', PhotoSourceFilter.all,
-                          constraints.maxWidth),
-                      _sourceChip(context, '手动上传', PhotoSourceFilter.manual,
-                          constraints.maxWidth),
-                      _sourceChip(context, '记录附件', PhotoSourceFilter.record,
-                          constraints.maxWidth),
-                      if (state.activeTags.isNotEmpty)
-                        Padding(
-                          padding:
-                              const EdgeInsets.only(left: HayPetSpacing.sm),
-                          child: ActionChip(
-                            avatar: Icon(
-                              Icons.close,
-                              size: 16,
-                              color: HayPetText.primary(context),
-                            ),
-                            label: const Text('清除标签'),
-                            labelStyle:
-                                TextStyle(color: HayPetText.primary(context)),
-                            onPressed: onClearTags,
+    final state = widget.state;
+    final notifier = widget.notifier;
+    final colors = Theme.of(context).colorScheme;
+    final count = state.activeTags.length;
+    return Semantics(
+      label: '相册工具栏',
+      container: true,
+      child: Column(
+        key: const ValueKey('photos-filter-toolbar'),
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final concise =
+                        MediaQuery.textScalerOf(context).scale(12) > 18 ||
+                            constraints.maxWidth < 150;
+                    return Tooltip(
+                      message: '相册统计',
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () => _showSummary(context, state),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 48),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Row(
+                                children: [
+                                  Flexible(
+                                    child: Text('相册',
+                                        style: HayPetTextStyles.title(context)),
+                                  ),
+                                  const Icon(Icons.expand_more, size: 16),
+                                ],
+                              ),
+                              Text(
+                                concise
+                                    ? '总数 ${state.totalCount}'
+                                    : '总数 ${state.totalCount} · 本月 ${state.thisMonthCount}'
+                                        ' · 视频 ${state.videoCount} · 收藏 ${state.favoriteCount}',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(
+                                        color: HayPetText.secondary(context)),
+                              ),
+                            ],
                           ),
                         ),
-                    ],
-                  ),
+                      ),
+                    );
+                  },
                 ),
-                if (tagInfos.isNotEmpty) ...[
-                  const SizedBox(height: HayPetSpacing.sm),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        for (final tag in tagInfos)
-                          Padding(
-                            padding:
-                                const EdgeInsets.only(right: HayPetSpacing.sm),
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(
-                                  maxWidth: constraints.maxWidth),
-                              child: FilterChip(
-                                selected: state.activeTags.contains(tag.name),
-                                label: Text('${tag.label} ${tag.count}',
-                                    maxLines: 1,
-                                    softWrap: false,
-                                    overflow: TextOverflow.ellipsis),
-                                labelStyle: TextStyle(
-                                  color: HayPetText.primary(context),
-                                  fontWeight: FontWeight.w700,
-                                ),
-                                avatar: CircleAvatar(
-                                  radius: 5,
-                                  backgroundColor: Color(tag.color),
-                                ),
-                                onSelected: (_) => onTagToggle(tag.name),
-                              ),
+              ),
+              IconButton(
+                onPressed: widget.onManageTags,
+                icon: const Icon(Icons.sell_outlined),
+                tooltip: '管理标签',
+              ),
+              IconButton(
+                onPressed: widget.onUpload,
+                icon: Icon(Icons.add_a_photo_outlined, color: colors.primary),
+                tooltip: '添加到相册',
+              ),
+            ],
+          ),
+          Row(
+            children: [
+              IconButton(
+                tooltip: '上一个周期',
+                onPressed: state.timeScope == PhotoTimeScope.all
+                    ? null
+                    : notifier.previousPeriod,
+                icon: const Icon(Icons.chevron_left),
+              ),
+              Expanded(
+                child: HayPetSelect<_PhotoPeriodAction>(
+                  tooltip: '选择时间范围',
+                  value: switch (state.timeScope) {
+                    PhotoTimeScope.month => _PhotoPeriodAction.month,
+                    PhotoTimeScope.quarter => _PhotoPeriodAction.quarter,
+                    PhotoTimeScope.year => _PhotoPeriodAction.year,
+                    PhotoTimeScope.all => _PhotoPeriodAction.all,
+                  },
+                  onChanged: (action) {
+                    switch (action) {
+                      case _PhotoPeriodAction.month:
+                        notifier.setTimeScope(PhotoTimeScope.month);
+                      case _PhotoPeriodAction.quarter:
+                        notifier.setTimeScope(PhotoTimeScope.quarter);
+                      case _PhotoPeriodAction.year:
+                        notifier.setTimeScope(PhotoTimeScope.year);
+                      case _PhotoPeriodAction.all:
+                        notifier.setTimeScope(PhotoTimeScope.all);
+                      case _PhotoPeriodAction.latest:
+                        notifier.goToLatest();
+                    }
+                  },
+                  options: const [
+                    HayPetSelectOption(_PhotoPeriodAction.month, '月'),
+                    HayPetSelectOption(_PhotoPeriodAction.quarter, '季'),
+                    HayPetSelectOption(_PhotoPeriodAction.year, '年'),
+                    HayPetSelectOption(_PhotoPeriodAction.all, '全部时间'),
+                    HayPetSelectOption(_PhotoPeriodAction.latest, '跳到最新月份',
+                        isAction: true),
+                  ],
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Center(
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              _periodLabel(state),
+                              key: const ValueKey('photos-period-label'),
+                              maxLines: 2,
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleSmall
+                                  ?.copyWith(fontWeight: FontWeight.w700),
                             ),
                           ),
-                      ],
+                          const Icon(Icons.expand_more, size: 18),
+                        ],
+                      ),
                     ),
                   ),
+                ),
+              ),
+              IconButton(
+                tooltip: '下一个周期',
+                onPressed: state.timeScope == PhotoTimeScope.all
+                    ? null
+                    : notifier.nextPeriod,
+                icon: const Icon(Icons.chevron_right),
+              ),
+              IconButton(
+                tooltip: '搜索相册',
+                isSelected: _showSearch,
+                selectedIcon: Icon(Icons.search, color: colors.primary),
+                onPressed: _toggleSearch,
+                icon: const Icon(Icons.search),
+              ),
+              PopupMenuButton<_PhotoMenuAction>(
+                tooltip: count == 0 ? '更多筛选' : '更多筛选，已选 $count 个标签',
+                icon: Badge(
+                  isLabelVisible: count > 0,
+                  label: Text('$count'),
+                  child: const Icon(Icons.tune),
+                ),
+                onSelected: (action) {
+                  switch (action) {
+                    case _PhotoMenuAction.grid:
+                      notifier.setViewMode(PhotoViewMode.grid);
+                    case _PhotoMenuAction.timeline:
+                      notifier.setViewMode(PhotoViewMode.timeline);
+                    case _PhotoMenuAction.waterfall:
+                      notifier.setViewMode(PhotoViewMode.waterfall);
+                    case _PhotoMenuAction.tags:
+                      widget.onFilterTags();
+                    case _PhotoMenuAction.clearTags:
+                      notifier.clearTagFilter();
+                  }
+                },
+                itemBuilder: (_) => [
+                  for (final (action, mode, label) in const [
+                    (_PhotoMenuAction.grid, PhotoViewMode.grid, '网格'),
+                    (_PhotoMenuAction.timeline, PhotoViewMode.timeline, '时间线'),
+                    (_PhotoMenuAction.waterfall, PhotoViewMode.waterfall, '瀑布'),
+                  ])
+                    CheckedPopupMenuItem(
+                      value: action,
+                      checked: state.viewMode == mode,
+                      child: Text(label),
+                    ),
+                  const PopupMenuDivider(),
+                  PopupMenuItem(
+                    value: _PhotoMenuAction.tags,
+                    child: Text(count == 0 ? '标签筛选' : '标签筛选（$count）'),
+                  ),
+                  if (count > 0)
+                    const PopupMenuItem(
+                      value: _PhotoMenuAction.clearTags,
+                      child: Text('清除标签'),
+                    ),
                 ],
-              ],
-            ));
-  }
-
-  Widget _sourceChip(
-    BuildContext context,
-    String label,
-    PhotoSourceFilter source,
-    double maxWidth,
-  ) {
-    return Padding(
-      padding: const EdgeInsets.only(right: HayPetSpacing.sm),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: maxWidth),
-        child: FilterChip(
-          selected: state.sourceFilter == source,
-          label: Text(label,
-              maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis),
-          labelStyle: TextStyle(
-            color: HayPetText.primary(context),
-            fontWeight: FontWeight.w700,
+              ),
+            ],
           ),
-          onSelected: (_) => onSourceChanged(source),
-        ),
+          HayPetSegmentedControl<PhotoSourceFilter>(
+            compact: true,
+            value: state.sourceFilter,
+            onChanged: notifier.setSourceFilter,
+            segments: const [
+              ButtonSegment(value: PhotoSourceFilter.all, label: Text('全部')),
+              ButtonSegment(
+                  value: PhotoSourceFilter.manual, label: Text('手动上传')),
+              ButtonSegment(
+                  value: PhotoSourceFilter.record, label: Text('记录附件')),
+            ],
+            segmentKeys: {
+              for (final source in PhotoSourceFilter.values)
+                source: ValueKey('photos-source-${source.name}'),
+            },
+          ),
+          if (_showSearch) ...[
+            const SizedBox(height: HayPetSpacing.sm),
+            HayPetToolbarSearch(
+              fieldKey: const ValueKey('photos-search-input'),
+              controller: _searchController,
+              focusNode: _searchFocus,
+              onChanged: notifier.setSearchQuery,
+              onClear: _clearSearch,
+              hint: '搜索媒体名称或标签',
+              clearTooltip: '清除搜索',
+            ),
+          ],
+        ],
       ),
     );
   }
 }
 
-class _TimeScopeBar extends ConsumerWidget {
-  const _TimeScopeBar({required this.state});
-
-  final PhotoState state;
+class _PhotoTagFilterSheet extends ConsumerWidget {
+  const _PhotoTagFilterSheet();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(photoStateProvider);
+    final taxonomy = ref.watch(photoTaxonomyProvider);
+    final tags = state.tagsWithInfo(taxonomy);
     final notifier = ref.read(photoStateProvider.notifier);
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
+    return FractionallySizedBox(
+      heightFactor: 0.75,
+      child: Column(
         children: [
-          _ScopeChip(
-            selected: state.timeScope == PhotoTimeScope.month,
-            label: '月',
-            onTap: () => notifier.setTimeScope(PhotoTimeScope.month),
-          ),
-          _ScopeChip(
-            selected: state.timeScope == PhotoTimeScope.quarter,
-            label: '季',
-            onTap: () => notifier.setTimeScope(PhotoTimeScope.quarter),
-          ),
-          _ScopeChip(
-            selected: state.timeScope == PhotoTimeScope.year,
-            label: '年',
-            onTap: () => notifier.setTimeScope(PhotoTimeScope.year),
-          ),
-          _ScopeChip(
-            selected: state.timeScope == PhotoTimeScope.all,
-            label: '全部',
-            onTap: () => notifier.setTimeScope(PhotoTimeScope.all),
-          ),
-          const SizedBox(width: HayPetSpacing.sm),
-          IconButton.filledTonal(
-            onPressed: notifier.previousPeriod,
-            tooltip: '上一个周期',
-            icon: const Icon(Icons.chevron_left),
-          ),
-          const SizedBox(width: HayPetSpacing.xs),
-          FilledButton.tonal(
-            onPressed: notifier.goToLatest,
-            child: Text(
-              _periodLabel(state),
-              style: TextStyle(
-                color: HayPetText.primary(context),
-                fontWeight: FontWeight.w800,
-              ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: HayPetSpacing.lg),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text('标签筛选', style: HayPetTextStyles.title(context)),
+                ),
+                IconButton(
+                  tooltip: '清除标签',
+                  onPressed:
+                      state.activeTags.isEmpty ? null : notifier.clearTagFilter,
+                  icon: const Icon(Icons.clear_all),
+                ),
+                IconButton(
+                  tooltip: '完成筛选',
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.check),
+                ),
+              ],
             ),
           ),
-          const SizedBox(width: HayPetSpacing.xs),
-          IconButton.filledTonal(
-            onPressed: notifier.nextPeriod,
-            tooltip: '下一个周期',
-            icon: const Icon(Icons.chevron_right),
+          Expanded(
+            child: ListView(
+              children: [
+                for (final tag in tags)
+                  CheckboxListTile(
+                    key: ValueKey('photos-tag-${tag.name}'),
+                    secondary: CircleAvatar(
+                      radius: 6,
+                      backgroundColor: Color(tag.color),
+                    ),
+                    title: Text(tag.label),
+                    subtitle: Text('${tag.count} 张照片'),
+                    value: state.activeTags.contains(tag.name),
+                    onChanged: (_) => notifier.toggleTag(tag.name),
+                  ),
+              ],
+            ),
           ),
         ],
       ),
@@ -841,6 +825,10 @@ class _PhotoGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // A 48dp favorite target and doubled caption can otherwise overlap on
+    // small square tiles. Keep ordinary grid density unchanged.
+    final spaciousCaption = MediaQuery.sizeOf(context).width < 360 &&
+        MediaQuery.textScalerOf(context).scale(14) > 21;
     return GridView.builder(
       itemCount: photos.length,
       shrinkWrap: true,
@@ -849,7 +837,7 @@ class _PhotoGrid extends StatelessWidget {
         crossAxisCount: 2,
         mainAxisSpacing: HayPetSpacing.md,
         crossAxisSpacing: HayPetSpacing.md,
-        childAspectRatio: waterfall ? 0.78 : 1,
+        childAspectRatio: waterfall ? 0.78 : (spaciousCaption ? 0.84 : 1),
       ),
       itemBuilder: (context, index) {
         final photo = photos[index];
@@ -938,6 +926,15 @@ class _PhotoTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final taxonomy = ref.watch(photoTaxonomyProvider);
+    final tags = [
+      if (photo.isRecordAttachment) '记录',
+      ...photo.tags
+          .map(taxonomy.photoTagId)
+          .toSet()
+          .take(2)
+          .map(taxonomy.photoTagLabel),
+    ];
+    final largeText = MediaQuery.textScalerOf(context).scale(14) > 21;
     return Material(
       color: HayPetSurface.card(context),
       borderRadius: BorderRadius.circular(HayPetRadius.lg),
@@ -982,8 +979,9 @@ class _PhotoTile extends ConsumerWidget {
               top: 8,
               right: 8,
               child: IconButton.filledTonal(
-                tooltip: photo.isFavorite ? '取消收藏' : '收藏照片',
-                visualDensity: VisualDensity.compact,
+                tooltip: photo.isFavorite ? '取消收藏' : '收藏',
+                visualDensity: VisualDensity.standard,
+                style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
                 onPressed: onFavorite,
                 icon: Icon(
                   photo.isFavorite ? Icons.favorite : Icons.favorite_border,
@@ -1011,17 +1009,18 @@ class _PhotoTile extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    Wrap(
-                      spacing: 4,
-                      runSpacing: 4,
-                      children: [
-                        if (photo.isRecordAttachment) const _MiniBadge('记录'),
-                        for (final tag in photo.tags
-                            .map(taxonomy.photoTagId)
-                            .toSet()
-                            .take(2))
-                          _MiniBadge(taxonomy.photoTagLabel(tag)),
-                      ],
+                    Semantics(
+                      label: tags.join('，'),
+                      child: ExcludeSemantics(
+                        child: Wrap(
+                          spacing: 4,
+                          runSpacing: 4,
+                          children: [
+                            for (final tag in largeText ? tags.take(1) : tags)
+                              _MiniBadge(tag),
+                          ],
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -1048,6 +1047,8 @@ class _MiniBadge extends StatelessWidget {
       ),
       child: Text(
         label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         style: const TextStyle(
           color: Colors.white,
           fontSize: 10,
@@ -1059,38 +1060,23 @@ class _MiniBadge extends StatelessWidget {
 }
 
 class _AlbumEmpty extends StatelessWidget {
-  const _AlbumEmpty({required this.onUpload});
+  const _AlbumEmpty({required this.onUpload, required this.hasPhotos});
 
   final VoidCallback onUpload;
+  final bool hasPhotos;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 48),
-      child: Column(
-        children: [
-          Icon(
-            Icons.add_photo_alternate_outlined,
-            size: 52,
-            color: HayPetText.tertiary(context),
-          ),
-          const SizedBox(height: HayPetSpacing.md),
-          Text(
-            '还没有照片，上传第一张吧',
-            style: TextStyle(
-              color: HayPetText.primary(context),
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: HayPetSpacing.md),
-          FilledButton.icon(
-            onPressed: onUpload,
-            icon: const Icon(Icons.add_a_photo_outlined),
-            label: const Text('上传照片'),
-          ),
-        ],
-      ),
+    return AppEmpty(
+      icon: Icons.photo_library_outlined,
+      title: hasPhotos ? '没有符合当前筛选的内容' : '相册还是空的',
+      actions: [
+        FilledButton.icon(
+          onPressed: onUpload,
+          icon: const Icon(Icons.add_a_photo_outlined),
+          label: const Text('添加到相册'),
+        ),
+      ],
     );
   }
 }
@@ -1124,7 +1110,9 @@ class _PhotoLightboxState extends ConsumerState<_PhotoLightbox> {
   String? _error;
 
   void _close() {
-    if (!mounted || _closing) return;
+    if (!mounted || _closing || ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
     _closing = true;
     Navigator.of(context).pop();
   }
@@ -1204,183 +1192,182 @@ class _PhotoLightboxState extends ConsumerState<_PhotoLightbox> {
       });
       return const Scaffold(backgroundColor: Colors.black);
     }
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Row(
-              children: [
-                IconButton(
-                  tooltip: '关闭预览',
-                  onPressed: _close,
-                  icon: const Icon(Icons.close, color: Colors.white),
-                ),
-                const Spacer(),
-                Text(
-                  '${_index + 1} / ${widget.photos.length}',
-                  style: const TextStyle(
-                      color: Colors.white, fontWeight: FontWeight.w800),
-                ),
-                const Spacer(),
-                IconButton(
-                  tooltip: photo.isFavorite ? '取消收藏' : '收藏照片',
-                  onPressed: _busy
-                      ? null
-                      : () =>
-                          _mutate(() => widget.onFavorite(photo), '收藏失败，请重试'),
-                  icon: Icon(
-                    photo.isFavorite ? Icons.favorite : Icons.favorite_border,
-                    color: photo.isFavorite ? Colors.redAccent : Colors.white,
-                  ),
-                ),
-                if (!photo.isRecordAttachment)
+    return PopScope<void>(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) _closing = true;
+      },
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        body: SafeArea(
+          child: Column(
+            children: [
+              Row(
+                children: [
                   IconButton(
-                    tooltip: '删除照片',
-                    onPressed: _busy ? null : () => _confirmDelete(photo),
-                    icon: const Icon(Icons.delete_outline, color: Colors.white),
+                    tooltip: '关闭预览',
+                    onPressed: _close,
+                    icon: const Icon(Icons.close, color: Colors.white),
                   ),
-              ],
-            ),
-            Expanded(
-              child: PageView.builder(
-                controller: _controller,
-                physics: _busy ? const NeverScrollableScrollPhysics() : null,
-                itemCount: widget.photos.length,
-                onPageChanged: (value) => setState(() {
-                  _index = value;
-                  _error = null;
-                }),
-                itemBuilder: (context, index) {
-                  final photo = _resolvePhoto(widget.photos[index], photos);
-                  if (photo == null) return const SizedBox.shrink();
-                  if (isVideoMedia(photo.url,
-                      type: photo.type, mimeType: photo.mimeType)) {
-                    return MediaVideoPlayer(
-                      key: ValueKey(photo.id),
-                      url: photo.url,
-                      active: index == _index,
-                    );
-                  }
-                  return InteractiveViewer(
-                    minScale: 0.8,
-                    maxScale: 4,
-                    child: Center(
-                      child: AlbumMedia(
-                          url: photo.url,
-                          type: photo.type,
-                          mimeType: photo.mimeType,
-                          fit: BoxFit.contain),
+                  const Spacer(),
+                  Text(
+                    '${_index + 1} / ${widget.photos.length}',
+                    style: const TextStyle(
+                        color: Colors.white, fontWeight: FontWeight.w800),
+                  ),
+                  const Spacer(),
+                  IconButton(
+                    tooltip: photo.isFavorite ? '取消收藏' : '收藏',
+                    onPressed: _busy
+                        ? null
+                        : () =>
+                            _mutate(() => widget.onFavorite(photo), '收藏失败，请重试'),
+                    icon: Icon(
+                      photo.isFavorite ? Icons.favorite : Icons.favorite_border,
+                      color: photo.isFavorite ? Colors.redAccent : Colors.white,
                     ),
-                  );
-                },
-              ),
-            ),
-            ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.sizeOf(context).height * 0.27,
-              ),
-              child: SingleChildScrollView(
-                  child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.transparent,
-                      Colors.black.withValues(alpha: 0.82),
-                    ],
                   ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      photoDisplayName(photo, taxonomy),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900,
+                  if (!photo.isRecordAttachment)
+                    IconButton(
+                      tooltip: '删除照片',
+                      onPressed: _busy ? null : () => _confirmDelete(photo),
+                      icon:
+                          const Icon(Icons.delete_outline, color: Colors.white),
+                    ),
+                ],
+              ),
+              Expanded(
+                child: PageView.builder(
+                  controller: _controller,
+                  physics: _busy ? const NeverScrollableScrollPhysics() : null,
+                  itemCount: widget.photos.length,
+                  onPageChanged: (value) => setState(() {
+                    _index = value;
+                    _error = null;
+                  }),
+                  itemBuilder: (context, index) {
+                    final photo = _resolvePhoto(widget.photos[index], photos);
+                    if (photo == null) return const SizedBox.shrink();
+                    if (isVideoMedia(photo.url,
+                        type: photo.type, mimeType: photo.mimeType)) {
+                      return MediaVideoPlayer(
+                        key: ValueKey(photo.id),
+                        url: photo.url,
+                        active: index == _index,
+                      );
+                    }
+                    return InteractiveViewer(
+                      minScale: 0.8,
+                      maxScale: 4,
+                      child: Center(
+                        child: AlbumMedia(
+                            url: photo.url,
+                            type: photo.type,
+                            mimeType: photo.mimeType,
+                            fit: BoxFit.contain),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final tag
-                            in photo.tags.map(taxonomy.photoTagId).toSet())
-                          Chip(
-                            label: Text(taxonomy.photoTagLabel(tag)),
-                            labelStyle: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w700,
-                            ),
-                            backgroundColor:
-                                Colors.white.withValues(alpha: 0.14),
-                            side: BorderSide(
-                              color: Colors.white.withValues(alpha: 0.16),
-                            ),
-                            deleteIconColor: Colors.white70,
-                            onDeleted: _busy || taxonomy.isFixedPhotoTag(tag)
-                                ? null
-                                : () => _mutate(
-                                    () => widget.onRemoveTag(photo.id, tag),
-                                    '标签保存失败，请重试'),
-                          ),
+                    );
+                  },
+                ),
+              ),
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(context).height * 0.27,
+                ),
+                child: SingleChildScrollView(
+                    child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.transparent,
+                        Colors.black.withValues(alpha: 0.82),
                       ],
                     ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
-                            child: DropdownButtonFormField<String>(
-                          key: ValueKey('${photo.id}:${photo.tags.join(',')}'),
-                          isExpanded: true,
-                          dropdownColor: Colors.black87,
-                          decoration: const InputDecoration(
-                            labelText: '添加账号标签',
-                            labelStyle: TextStyle(color: Colors.white70),
-                          ),
-                          items: ref
-                              .watch(
-                                  userTagsByScopeProvider(UserTagScope.photo))
-                              .where((tag) => !photo.tags
-                                  .map(taxonomy.photoTagId)
-                                  .contains(tag.id))
-                              .map((tag) => DropdownMenuItem(
-                                  value: tag.id,
-                                  child: Text(tag.name,
-                                      style: const TextStyle(
-                                          color: Colors.white))))
-                              .toList(),
-                          onChanged: _busy
-                              ? null
-                              : (id) async {
-                                  if (id != null) {
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        photoDisplayName(photo, taxonomy),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final tag
+                              in photo.tags.map(taxonomy.photoTagId).toSet())
+                            Chip(
+                              label: Text(taxonomy.photoTagLabel(tag)),
+                              labelStyle: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
+                              ),
+                              backgroundColor:
+                                  Colors.white.withValues(alpha: 0.14),
+                              side: BorderSide(
+                                color: Colors.white.withValues(alpha: 0.16),
+                              ),
+                              deleteIconColor: Colors.white70,
+                              onDeleted: _busy || taxonomy.isFixedPhotoTag(tag)
+                                  ? null
+                                  : () => _mutate(
+                                      () => widget.onRemoveTag(photo.id, tag),
+                                      '标签保存失败，请重试'),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                              child: HayPetSelect<String>(
+                            key:
+                                ValueKey('${photo.id}:${photo.tags.join(',')}'),
+                            label: '添加账号标签',
+                            tooltip: '添加账号标签',
+                            value: null,
+                            options: ref
+                                .watch(
+                                    userTagsByScopeProvider(UserTagScope.photo))
+                                .where((tag) => !photo.tags
+                                    .map(taxonomy.photoTagId)
+                                    .contains(tag.id))
+                                .map((tag) =>
+                                    HayPetSelectOption(tag.id, tag.name))
+                                .toList(),
+                            onChanged: _busy
+                                ? null
+                                : (id) async {
                                     await _mutate(
                                         () => widget.onAddTag(photo.id, id),
                                         '标签保存失败，请重试');
-                                  }
-                                },
-                        )),
-                      ],
-                    ),
-                    if (_busy) const LinearProgressIndicator(),
-                    if (_error != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Text(_error!,
-                            style: TextStyle(
-                                color: Theme.of(context).colorScheme.error)),
+                                  },
+                          )),
+                        ],
                       ),
-                  ],
-                ),
-              )),
-            ),
-          ],
+                      if (_busy) const LinearProgressIndicator(),
+                      if (_error != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Text(_error!,
+                              style: TextStyle(
+                                  color: Theme.of(context).colorScheme.error)),
+                        ),
+                    ],
+                  ),
+                )),
+              ),
+            ],
+          ),
         ),
       ),
     );

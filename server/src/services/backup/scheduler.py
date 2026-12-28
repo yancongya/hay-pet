@@ -13,6 +13,7 @@ from ...database import SessionLocal
 from ...models.sync import BackupRun, BackupSchedule
 from ...utils.time import utc_now
 from .runner import backup_runner
+from .remotes import retire_unsupported_remotes
 
 
 class BackupScheduler:
@@ -41,6 +42,7 @@ class BackupScheduler:
         """从数据库加载备份计划"""
         db = SessionLocal()
         try:
+            retire_unsupported_remotes(db)
             schedules = (
                 db.query(BackupSchedule)
                 .filter(BackupSchedule.is_enabled.is_(True))

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { acquisitionExpense, acquisitionDate } from '@/utils/acquisitionExpense'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -83,7 +84,7 @@ const shareLink = computed(() => {
 })
 
 const reportWeights = computed(() => filteredWeights.value.length > 0 ? filteredWeights.value : weightStore.sortedRecords.value)
-const reportExpenses = computed(() => filteredExpenses.value.length > 0 ? filteredExpenses.value : expensesStore.sortedRecords.value)
+const reportExpenses = computed(() => filteredExpenses.value)
 const reportEvents = computed(() => filteredEvents.value.length > 0 ? filteredEvents.value : eventsStore.sortedRecords.value)
 const reportUsedFallback = computed(() => {
   if (selectedType.value === 'weight') return filteredWeights.value.length === 0 && reportWeights.value.length > 0
@@ -108,7 +109,7 @@ const reportWeightTrend = computed(() => {
   return reportWeights.value.slice().reverse().map(r => ({ date: r.date.slice(5, 10), value: r.weight }))
 })
 
-const reportExpenseTotal = computed(() => reportExpenses.value.reduce((sum, e) => sum + e.amount, 0))
+const reportExpenseTotal = computed(() => reportExpenses.value.reduce((sum, e) => sum + e.amount, 0) + (periodAcquisition.value ?? 0))
 const reportExpenseBenchmark = computed(() => {
   const breed = currentPet.value?.species
   if (!breed) return null
@@ -122,6 +123,11 @@ const reportCategoryRanking = computed(() => {
     map[label].amount += r.amount
     map[label].count++
   })
+  if (periodAcquisition.value !== null) {
+    const label = t('profile.field.acquisitionPrice')
+    if (!map[label]) map[label] = { amount: 0, count: 0 }
+    map[label].amount += periodAcquisition.value
+  }
   return Object.entries(map).map(([name, data]) => ({ name, ...data })).sort((a, b) => b.amount - a.amount)
 })
 
@@ -243,6 +249,7 @@ const dateRange = computed(() => {
 })
 
 function filterByRange<T extends { date: string }>(records: T[]): T[] {
+  if (timeScope.value === 'all') return records
   return records.filter(r => { const d = new Date(r.date); return d >= dateRange.value.start && d < dateRange.value.end })
 }
 
@@ -337,14 +344,22 @@ const weightChartData = computed(() => {
 })
 
 // === Expense stats ===
-const expenseTotal = computed(() => filteredExpenses.value.reduce((sum, e) => sum + e.amount, 0))
+const periodAcquisition = computed(() => acquisitionExpense(currentPet.value, timeScope.value === 'all' ? undefined : dateRange.value))
+const recordedExpenseTotal = computed(() => filteredExpenses.value.reduce((sum, e) => sum + e.amount, 0))
+const expenseTotal = computed(() => recordedExpenseTotal.value + (periodAcquisition.value ?? 0))
 const expenseDailyAvg = computed(() => {
   const days = Math.max(1, (dateRange.value.end.getTime() - dateRange.value.start.getTime()) / 86400000)
   return Math.round(expenseTotal.value / days)
 })
 const expenseTrend = computed(() => {
   const map: Record<string, number> = {}
-  filteredExpenses.value.forEach(r => { const k = r.date.slice(5, 10); map[k] = (map[k] || 0) + r.amount })
+  const bucket = (date: string) => timeScope.value === 'all' ? date.slice(0,4) : timeScope.value === 'month' ? date.slice(0,10) : date.slice(0,7)
+  filteredExpenses.value.forEach(r => { const k = bucket(r.date); map[k] = (map[k] || 0) + r.amount })
+  const date = acquisitionDate(currentPet.value)
+  if (date && periodAcquisition.value !== null) {
+    const key = bucket(currentPet.value!.contract_date!)
+    map[key] = (map[key] || 0) + periodAcquisition.value
+  }
   return Object.entries(map).sort(([a], [b]) => a.localeCompare(b)).map(([date, value]) => ({ date, value }))
 })
 const categoryRanking = computed(() => {
@@ -354,6 +369,11 @@ const categoryRanking = computed(() => {
     if (!map[label]) map[label] = { amount: 0, count: 0 }
     map[label].amount += r.amount; map[label].count++
   })
+  if (periodAcquisition.value !== null) {
+    const label = t('profile.field.acquisitionPrice')
+    if (!map[label]) map[label] = { amount: 0, count: 0 }
+    map[label].amount += periodAcquisition.value
+  }
   const colors = ['#8b5cf6', '#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#ec4899']
   return Object.entries(map).map(([name, data], i) => ({ name, ...data, color: colors[i % colors.length] }))
 })
@@ -622,7 +642,7 @@ const yearHeatmapData = computed(() => {
           <div class="hero-big">¥{{ expenseTotal.toLocaleString() }}</div>
           <div class="hero-tiles">
             <div class="tile"><span class="tile-label">{{ t('insights.expense.dailyAvg') }}</span><span class="tile-val">¥{{ expenseDailyAvg }}</span></div>
-            <div class="tile"><span class="tile-label">{{ t('insights.expense.perTransaction') }}</span><span class="tile-val">¥{{ filteredExpenses.length > 0 ? Math.round(expenseTotal / filteredExpenses.length) : 0 }}</span></div>
+            <div class="tile"><span class="tile-label">{{ t('insights.expense.perTransaction') }}</span><span class="tile-val">¥{{ filteredExpenses.length > 0 ? Math.round(recordedExpenseTotal / filteredExpenses.length) : 0 }}</span></div>
             <div class="tile"><span class="tile-label">{{ t('insights.expense.transactionCount') }}</span><span class="tile-val">{{ filteredExpenses.length }}</span></div>
             <div class="tile"><span class="tile-label">{{ t('insights.expense.categoryCount') }}</span><span class="tile-val">{{ categoryRanking.length }}</span></div>
           </div>
@@ -826,7 +846,7 @@ const yearHeatmapData = computed(() => {
     </template>
 
     <!-- Empty state -->
-    <div v-if="filteredWeights.length === 0 && filteredExpenses.length === 0 && filteredEvents.length === 0" class="empty">
+    <div v-if="filteredWeights.length === 0 && filteredExpenses.length === 0 && periodAcquisition === null && filteredEvents.length === 0" class="empty">
       <p>{{ t('insights.empty.noData') }}</p>
     </div>
 

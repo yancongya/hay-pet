@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api/client.dart';
+import 'session_providers.dart';
 import '../utils/user_facing_error.dart';
 import 'data_mode_provider.dart';
 
@@ -140,11 +141,14 @@ class DeveloperSettingsState {
 }
 
 class DeveloperSettingsNotifier extends StateNotifier<DeveloperSettingsState> {
-  DeveloperSettingsNotifier(this._ref) : super(const DeveloperSettingsState()) {
+  DeveloperSettingsNotifier(this._ref)
+      : _client = _ref.watch(accountApiClientProvider),
+        super(const DeveloperSettingsState()) {
     refresh();
   }
 
   final Ref _ref;
+  final ApiClient _client;
 
   Future<void> refresh({bool keepCreatedToken = false}) async {
     final dataMode = _ref.read(dataModeProvider);
@@ -159,10 +163,11 @@ class DeveloperSettingsNotifier extends StateNotifier<DeveloperSettingsState> {
     );
     try {
       final results = await Future.wait([
-        apiClient.get('/pats'),
-        apiClient.get('/mcp-calls?page=1&page_size=10'),
-        apiClient.get('/mcp-calls/stats'),
+        _client.get('/pats'),
+        _client.get('/mcp-calls?page=1&page_size=10'),
+        _client.get('/mcp-calls/stats'),
       ]);
+      if (!mounted) return;
       final pats = results[0] is List
           ? (results[0] as List)
               .whereType<Map<String, dynamic>>()
@@ -190,6 +195,7 @@ class DeveloperSettingsNotifier extends StateNotifier<DeveloperSettingsState> {
         createdToken: keepCreatedToken ? state.createdToken : null,
       );
     } catch (error) {
+      if (!mounted) return;
       state = state.copyWith(
         loading: false,
         error: userFacingError(error, fallback: '开发者数据加载失败，请稍后重试'),
@@ -204,7 +210,7 @@ class DeveloperSettingsNotifier extends StateNotifier<DeveloperSettingsState> {
   }) async {
     state = state.copyWith(mutating: true, error: null, createdToken: null);
     try {
-      final data = await apiClient.post(
+      final data = await _client.post(
         '/pats',
         body: {
           'name': name,
@@ -212,6 +218,7 @@ class DeveloperSettingsNotifier extends StateNotifier<DeveloperSettingsState> {
           'expires_in_days': expiresInDays,
         },
       );
+      if (!mounted) return false;
       final token =
           data is Map<String, dynamic> ? data['token']?.toString() : null;
       state = state.copyWith(
@@ -222,6 +229,7 @@ class DeveloperSettingsNotifier extends StateNotifier<DeveloperSettingsState> {
       await refresh(keepCreatedToken: token != null);
       return true;
     } catch (error) {
+      if (!mounted) return false;
       state = state.copyWith(
         mutating: false,
         error: userFacingError(error, fallback: '访问令牌创建失败，请稍后重试'),
@@ -233,11 +241,13 @@ class DeveloperSettingsNotifier extends StateNotifier<DeveloperSettingsState> {
   Future<bool> revokePat(String id) async {
     state = state.copyWith(mutating: true, error: null, createdToken: null);
     try {
-      await apiClient.delete('/pats/$id');
+      await _client.delete('/pats/$id');
+      if (!mounted) return false;
       state = state.copyWith(mutating: false, error: null);
       await refresh();
       return true;
     } catch (error) {
+      if (!mounted) return false;
       state = state.copyWith(
         mutating: false,
         error: userFacingError(error, fallback: '访问令牌撤销失败，请稍后重试'),

@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 
-import '../../api/client.dart';
 import '../../models/event_record.dart';
 import '../../models/expense_record.dart';
 import '../../models/local_storage_stats.dart';
@@ -37,6 +36,13 @@ class DataExportScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(sessionProvider).isDemo) {
+      return const SettingsSubpageScaffold(
+        title: '导出数据',
+        subtitle: '演示数据只在内存中临时保存，退出演示后可使用真实数据管理。',
+        children: [],
+      );
+    }
     final snapshot = _buildSnapshot(ref);
 
     return SettingsSubpageScaffold(
@@ -112,6 +118,13 @@ class DataImportScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(sessionProvider).isDemo) {
+      return const SettingsSubpageScaffold(
+        title: '导入数据',
+        subtitle: '演示数据只在内存中临时保存，退出演示后可使用真实数据管理。',
+        children: [],
+      );
+    }
     final snapshot = _buildSnapshot(ref);
 
     return SettingsSubpageScaffold(
@@ -160,6 +173,13 @@ class ConfigMigrationScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(sessionProvider).isDemo) {
+      return const SettingsSubpageScaffold(
+        title: '配置导入导出',
+        subtitle: '演示数据只在内存中临时保存，退出演示后可使用真实数据管理。',
+        children: [],
+      );
+    }
     final settings = ref.watch(settingsProvider);
     final sync = ref.watch(syncBackupProvider);
 
@@ -1026,13 +1046,20 @@ String _prettyJson(Object data) {
 }
 
 Future<void> _exportJsonFile(BuildContext context, WidgetRef ref) async {
+  final session = ref.read(sessionProvider);
+  if (session.isDemo) return;
   final bytes = ref.read(dataModeProvider).isReal
       ? Uint8List.fromList(
           utf8.encode(
-            _prettyJson(await apiClient.get('/data/export?format=json')),
+            _prettyJson(await ref
+                .read(accountApiClientProvider)
+                .get('/data/export?format=json')),
           ),
         )
       : Uint8List.fromList(utf8.encode(_prettyJson(_buildDataExport(ref))));
+  if (!context.mounted || !identical(session, ref.read(sessionProvider))) {
+    return;
+  }
   final fileName = _exportFileName('json');
   final saved = await saveExportBytes(
     bytes: bytes,
@@ -1044,8 +1071,15 @@ Future<void> _exportJsonFile(BuildContext context, WidgetRef ref) async {
 }
 
 Future<void> _exportMediaArchive(BuildContext context, WidgetRef ref) async {
+  final session = ref.read(sessionProvider);
+  if (session.isDemo) return;
   if (ref.read(dataModeProvider).isReal) {
-    final bytes = await apiClient.getBytes('/data/export?format=zip');
+    final bytes = await ref
+        .read(accountApiClientProvider)
+        .getBytes('/data/export?format=zip');
+    if (!context.mounted || !identical(session, ref.read(sessionProvider))) {
+      return;
+    }
     final saved = await saveExportBytes(
       bytes: Uint8List.fromList(bytes),
       fileName: _exportFileName('zip'),
@@ -1083,6 +1117,7 @@ Future<void> _exportMediaArchive(BuildContext context, WidgetRef ref) async {
 }
 
 Future<void> _copyConfigExport(BuildContext context, WidgetRef ref) async {
+  if (ref.read(sessionProvider).isDemo) return;
   await Clipboard.setData(
       ClipboardData(text: _prettyJson(_buildConfigExport(ref))));
   if (!context.mounted) return;
@@ -1200,13 +1235,20 @@ Future<void> _confirmDeleteOrphanMedia(
 }
 
 Future<void> _pickImportFilePreview(BuildContext context, WidgetRef ref) async {
+  final session = ref.read(sessionProvider);
+  if (session.isDemo) return;
   final result = await FilePicker.platform.pickFiles(
     type: FileType.custom,
     allowedExtensions: const ['json', 'zip'],
     allowMultiple: false,
     withData: true,
   );
-  if (!context.mounted || result == null || result.files.isEmpty) return;
+  if (!context.mounted ||
+      !identical(ref.read(sessionProvider), session) ||
+      result == null ||
+      result.files.isEmpty) {
+    return;
+  }
   final file = result.files.first;
   final bytes = file.bytes;
   if (bytes == null) {
@@ -1297,14 +1339,21 @@ Future<_DataImportApplyResult> _applyDataImport(
   WidgetRef ref,
   DataImportPackage package,
 ) async {
+  if (ref.read(sessionProvider).isDemo) {
+    throw StateError('请退出演示后导入记录');
+  }
   if (ref.read(dataModeProvider).isReal) {
-    final response = await apiClient.uploadBytes(
+    final session = ref.read(sessionProvider);
+    final response = await ref.read(accountApiClientProvider).uploadBytes(
       '/data/import',
       fieldName: 'file',
       filename: package.sourceName,
       bytes: package.rawBytes,
       fields: const {'strategy': 'skip'},
     ) as Map<String, dynamic>;
+    if (!identical(session, ref.read(sessionProvider))) {
+      throw StateError('账号状态已变化，请重新操作');
+    }
     final counts = Map<String, dynamic>.from(response['counts'] as Map);
     await ref.read(petStateProvider.notifier).loadPets();
     return _DataImportApplyResult(
@@ -1434,6 +1483,7 @@ String _exportFileName(String extension) {
 }
 
 Future<void> _showConfigImportDialog(BuildContext context, WidgetRef ref) {
+  if (ref.read(sessionProvider).isDemo) return Future.value();
   final controller = TextEditingController();
   return showDialog<void>(
     context: context,
@@ -1474,6 +1524,7 @@ Future<void> _showConfigImportDialog(BuildContext context, WidgetRef ref) {
 }
 
 Future<String> _applyConfigImport(WidgetRef ref, String text) async {
+  if (ref.read(sessionProvider).isDemo) return '请退出演示后导入配置';
   try {
     final data = jsonDecode(text);
     if (data is! Map<String, dynamic>) return '配置 JSON 格式不正确';

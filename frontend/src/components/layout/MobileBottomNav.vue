@@ -8,7 +8,6 @@ import {
   PlusCircle,
   Lightbulb,
   Image,
-  BookOpen,
 } from 'lucide-vue-next'
 import { useRecordForm } from '@/composables/useRecordForm'
 import { useAiOverlay } from '@/composables/useAiOverlay'
@@ -25,7 +24,6 @@ const tabs = computed(() => [
   { path: '/details', label: t('nav.details'), icon: BarChart3 },
   { path: '__record__', label: t('nav.record'), icon: PlusCircle, isAction: true },
   { path: '/insights', label: t('nav.insights'), icon: Lightbulb },
-  { path: '/online-lessons', label: t('nav.onlineLessons'), icon: BookOpen },
   { path: '/photos', label: t('nav.photos'), icon: Image },
 ])
 
@@ -66,6 +64,8 @@ function handleTabClick(tab: { path: string; label: string; icon: any; isAction?
   border-radius: 24px;
   padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
   box-shadow: var(--shadow-warm);
+  width: min(calc(100% - 32px), 440px);
+  box-sizing: border-box;
 }
 
 .tab-item {
@@ -74,8 +74,9 @@ function handleTabClick(tab: { path: string; label: string; icon: any; isAction?
   align-items: center;
   justify-content: center;
   gap: 2px;
-  width: 40px;
-  height: 48px;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 54px;
   border: none;
   background: none;
   cursor: pointer;
@@ -83,7 +84,6 @@ function handleTabClick(tab: { path: string; label: string; icon: any; isAction?
   transition: all 0.2s ease;
   border-radius: 14px;
   padding: 0;
-  flex-shrink: 0;
 }
 
 .tab-item:active {
@@ -127,7 +127,7 @@ function handleTabClick(tab: { path: string; label: string; icon: any; isAction?
 }
 
 .tab-label {
-  font-size: 8px;
+  font-size: 10px;
   font-weight: 600;
   line-height: 1;
 }

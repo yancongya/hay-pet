@@ -35,7 +35,6 @@ class AnnualReportStoryScreen extends StatefulWidget {
   }) {
     return Navigator.of(context).push<void>(
       MaterialPageRoute(
-        fullscreenDialog: true,
         builder: (_) => AnnualReportStoryScreen(
           pet: pet,
           metrics: metrics,
@@ -253,6 +252,7 @@ class _AnnualReportStoryScreenState extends State<AnnualReportStoryScreen> {
                 top: 12,
                 child: _RoundIconButton(
                   icon: Icons.close,
+                  tooltip: '关闭年报',
                   onTap: () => Navigator.of(context).pop(),
                 ),
               ),
@@ -263,6 +263,7 @@ class _AnnualReportStoryScreenState extends State<AnnualReportStoryScreen> {
                   icon: _page == pages.length - 1
                       ? Icons.ios_share
                       : Icons.arrow_forward,
+                  tooltip: _page == pages.length - 1 ? '生成年度海报' : '下一页',
                   onTap: () {
                     if (_page == pages.length - 1) {
                       _openPoster();
@@ -274,8 +275,8 @@ class _AnnualReportStoryScreenState extends State<AnnualReportStoryScreen> {
               ),
               Positioned(
                 top: 14,
-                left: 92,
-                right: 92,
+                left: 76,
+                right: 76,
                 child: Center(
                   child: DecoratedBox(
                     decoration: BoxDecoration(
@@ -292,22 +293,29 @@ class _AnnualReportStoryScreenState extends State<AnnualReportStoryScreen> {
                     ),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
+                        horizontal: 8,
                         vertical: 9,
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.calendar_month, size: 16),
-                          const SizedBox(width: 8),
-                          Text(
+                          if (MediaQuery.textScalerOf(context).scale(14) <
+                              21) ...[
+                            const Icon(Icons.calendar_month, size: 16),
+                            const SizedBox(width: 8),
+                          ],
+                          Flexible(
+                              child: Text(
                             '${widget.year} 年度小传',
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               color: Color(0xFF1D1D1B),
                               fontWeight: FontWeight.w900,
                               fontSize: 15,
                             ),
-                          ),
+                          )),
                         ],
                       ),
                     ),
@@ -830,8 +838,11 @@ class _StoryPageFrame extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = constraints.maxHeight < 760;
+        final largeText = constraints.maxWidth < 380 &&
+            MediaQuery.textScalerOf(context).scale(14) >= 21;
         return Padding(
-          padding: EdgeInsets.fromLTRB(24, compact ? 84 : 96, 24, 86),
+          padding: EdgeInsets.fromLTRB(24,
+              largeText ? 132 : (compact ? 84 : 96), 24, largeText ? 108 : 86),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -839,28 +850,28 @@ class _StoryPageFrame extends StatelessWidget {
               SizedBox(height: compact ? 12 : 18),
               Text(
                 page.title,
-                maxLines: 3,
+                maxLines: largeText ? 4 : 3,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: const Color(0xFF1D1D1B),
                   fontWeight: FontWeight.w900,
-                  fontSize: compact ? 34 : 42,
+                  fontSize: largeText ? 22 : (compact ? 34 : 42),
                   height: 1.05,
                 ),
               ),
               SizedBox(height: compact ? 10 : 14),
               Text(
                 page.body,
-                maxLines: compact ? 2 : 3,
+                maxLines: largeText ? 5 : (compact ? 2 : 3),
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: const Color(0xFF5F5B56),
                   fontWeight: FontWeight.w800,
-                  fontSize: compact ? 14 : 16,
-                  height: 1.55,
+                  fontSize: largeText ? 12.5 : (compact ? 14 : 16),
+                  height: largeText ? 1.3 : 1.55,
                 ),
               ),
-              SizedBox(height: compact ? 18 : 34),
+              SizedBox(height: largeText ? 12 : (compact ? 18 : 34)),
               Expanded(
                 child: Center(
                   child: FittedBox(
@@ -868,7 +879,11 @@ class _StoryPageFrame extends StatelessWidget {
                     alignment: Alignment.center,
                     child: SizedBox(
                       width: constraints.maxWidth - 48,
-                      child: child,
+                      // The fixed paper illustration keeps its original geometry.
+                      child: MediaQuery(
+                          data: MediaQuery.of(context)
+                              .copyWith(textScaler: TextScaler.noScaling),
+                          child: child),
                     ),
                   ),
                 ),
@@ -1058,31 +1073,17 @@ class _Sticker extends StatelessWidget {
 }
 
 class _RoundIconButton extends StatelessWidget {
-  const _RoundIconButton({
-    required this.icon,
-    required this.onTap,
-  });
-
+  const _RoundIconButton(
+      {required this.icon, required this.tooltip, required this.onTap});
   final IconData icon;
+  final String tooltip;
   final VoidCallback onTap;
-
   @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      shape: const CircleBorder(),
-      elevation: 2,
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: onTap,
-        child: SizedBox(
-          width: 46,
-          height: 46,
-          child: Icon(icon, color: const Color(0xFF1D1D1B)),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => IconButton.filledTonal(
+      tooltip: tooltip,
+      onPressed: onTap,
+      icon: Icon(icon),
+      style: IconButton.styleFrom(minimumSize: const Size(48, 48)));
 }
 
 class _ProgressDots extends StatelessWidget {

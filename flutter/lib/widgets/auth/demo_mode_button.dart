@@ -28,15 +28,14 @@ class _DemoModeButtonState extends ConsumerState<DemoModeButton> {
     await ref.read(sessionProvider.notifier).enterDemoMode(name);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-          content: Text('\u5df2\u8fdb\u5165\u6e38\u5ba2\u6a21\u5f0f')),
+      const SnackBar(content: Text('已进入演示模式')),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     const icon = Icon(Icons.travel_explore_outlined);
-    const label = Text('\u6e38\u5ba2\u4f53\u9a8c');
+    const label = Text('演示体验（样例数据）');
 
     return switch (widget.variant) {
       DemoModeButtonVariant.filled => FilledButton.icon(
@@ -72,16 +71,23 @@ class _DemoNameDialogState extends State<_DemoNameDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('\u6e38\u5ba2\u4f53\u9a8c'),
-      content: TextField(
-        controller: _controller,
-        autofocus: true,
-        textInputAction: TextInputAction.done,
-        decoration: const InputDecoration(
-          labelText: '\u6635\u79f0',
-          hintText: '\u7ed9\u81ea\u5df1\u53d6\u4e2a\u540d\u5b57\u5427',
-        ),
-        onSubmitted: (value) => Navigator.of(context).pop(value),
+      title: const Text('演示体验'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text('可新增、编辑和删除演示记录，临时保存。退出演示或重启应用后恢复样例，不写入本机记录或云端。'),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _controller,
+            autofocus: true,
+            textInputAction: TextInputAction.done,
+            decoration: const InputDecoration(
+              labelText: '\u6635\u79f0',
+              hintText: '\u7ed9\u81ea\u5df1\u53d6\u4e2a\u540d\u5b57\u5427',
+            ),
+            onSubmitted: (value) => Navigator.of(context).pop(value),
+          ),
+        ],
       ),
       actions: [
         TextButton(
@@ -95,4 +101,22 @@ class _DemoNameDialogState extends State<_DemoNameDialog> {
       ],
     );
   }
+}
+
+class DemoModeExitCard extends ConsumerWidget {
+  const DemoModeExitCard({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Card(
+        child: ListTile(
+          leading: const Icon(Icons.preview_outlined),
+          title: const Text('演示模式 · 样例数据'),
+          subtitle: const Text('临时编辑可用；退出后丢弃演示修改，回到原有本机数据。'),
+          trailing: TextButton(
+            key: const ValueKey('demo-exit'),
+            onPressed: () => ref.read(sessionProvider.notifier).logout(),
+            child: const Text('退出演示'),
+          ),
+        ),
+      );
 }

@@ -11,7 +11,7 @@ from sqlalchemy.orm import sessionmaker
 from src.database import Base
 from src.models.sync import BackupRemote, BackupRun, BackupSchedule
 from src.models.user import User
-from src.services.backup.remotes import RemoteClient, open_config, seal_config
+from src.services.backup.remotes import RemoteClient, open_config, seal_config, retire_unsupported_remotes, SUPPORTED_PROVIDERS
 from src.services.backup.runner import BackupRunner
 from src.services.backup.scheduler import BackupScheduler
 from src.utils.time import utc_now
@@ -71,16 +71,7 @@ def test_non_admin_cannot_access_instance_backups():
             "PUT",
             "/bucket/haypet-backups/a.zip",
         ),
-        (
-            "supabase",
-            {
-                "url": "https://project.test",
-                "bucket": "bucket",
-                "service_key": "service",
-            },
-            "POST",
-            "/storage/v1/object/bucket/haypet-backups/a.zip",
-        ),
+
     ],
 )
 def test_remote_upload_contract(tmp_path, provider, config, method, path):
@@ -99,8 +90,6 @@ def test_remote_upload_contract(tmp_path, provider, config, method, path):
     assert seen[0].read() == b"snapshot"
     if provider == "s3":
         assert seen[0].headers["Authorization"].startswith("AWS4-HMAC-SHA256")
-    if provider == "supabase":
-        assert seen[0].headers["apikey"] == "service"
 
 
 def test_remote_config_is_encrypted_and_redactable():
@@ -216,3 +205,49 @@ def test_schedule_retention_removes_expired_archive_and_run(tmp_path):
     assert BackupScheduler._cleanup_schedule_runs(session, schedule) == 1
     assert not expired_archive.exists()
     assert session.query(BackupRun).count() == 0
+
+
+
+def test_retired_supabase_configuration_cannot_run_and_history_is_retained(tmp_path):
+    import json
+    from src.services.backup.remotes import validate_config
+    assert SUPPORTED_PROVIDERS == {"webdav", "s3"}
+    with pytest.raises(ValueError, match="Unsupported backup provider"):
+        validate_config("supabase", {"url": "https://old.test", "bucket": "legacy", "service_key": "synthetic"})
+    engine = create_engine(f"sqlite:///{tmp_path / 'retired.db'}")
+    Base.metadata.create_all(engine)
+    session = sessionmaker(bind=engine)()
+    user = User(username="retired-user", email="retired@example.test", hashed_password="x")
+    session.add(user)
+    session.commit()
+    session.refresh(user)
+    old = BackupRemote(user_id=user.id, name="legacy", provider="supabase",
+        config=seal_config({"url":"https://old.test", "service_key":"synthetic"}), is_enabled=True)
+    valid = BackupRemote(user_id=user.id, name="valid", provider="webdav",
+        config=seal_config({"url":"https://dav.test","username":"u","password":"p"}), is_enabled=True)
+    session.add_all([old, valid])
+    session.commit()
+    old_config = old.config
+    affected = BackupSchedule(user_id=user.id, name=json.dumps({"name":"old schedule","options":{"remote_ids":[old.id,valid.id]}}),
+        cron_expression="0 4 * * *", retention_days=7, is_enabled=True)
+    unaffected = BackupSchedule(user_id=user.id, name=json.dumps({"name":"new schedule","options":{"remote_ids":[valid.id]}}),
+        cron_expression="0 5 * * *", retention_days=7, is_enabled=True)
+    session.add_all([affected, unaffected])
+    session.commit()
+    assert retire_unsupported_remotes(session) == 2
+    assert old.is_enabled is False and old.config == old_config
+    assert valid.is_enabled is True and unaffected.is_enabled is True
+    assert affected.is_enabled is False
+    assert retire_unsupported_remotes(session) == 0
+    archive = tmp_path / "legacy-backup.zip"
+    archive.write_bytes(b"retained")
+    run = BackupRun(user_id=user.id, status="completed", file_path=str(archive))
+    session.add(run)
+    session.commit()
+    def must_not_upload(*args):
+        raise AssertionError("Retired source must not trigger external requests")
+    with pytest.raises(ValueError, match="unavailable or retired"):
+        BackupRunner(str(tmp_path),remote_factory=must_not_upload).push_run(session,run,[old.id])
+    assert archive.read_bytes() == b"retained"
+    session.close()
+    engine.dispose()

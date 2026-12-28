@@ -1,7 +1,7 @@
 # Local-only signed Android candidate. This script has no publish/upload command.
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][string]$ApiBaseUrl,
+    [string]$ApiBaseUrl = '',
     [string]$ManifestUrl = 'https://github.com/yancongya/hay-pet/releases/latest/download/android-direct-manifest.json',
     [string]$DownloadPageUrl = 'https://github.com/yancongya/hay-pet/releases/latest',
     [switch]$PlanOnly,
@@ -25,10 +25,10 @@ function Assert-ReleaseUrl([string]$value, [string]$label) {
         throw "$label must be a real HTTPS URL without embedded credentials, query or fragment."
     }
 }
-Assert-ReleaseUrl $ApiBaseUrl 'API base'
+if ($ApiBaseUrl) { Assert-ReleaseUrl $ApiBaseUrl 'API base' }
 Assert-ReleaseUrl $ManifestUrl 'Release manifest'
 Assert-ReleaseUrl $DownloadPageUrl 'Download page'
-if (![Uri]::new($ApiBaseUrl).AbsolutePath.TrimEnd('/').EndsWith('/api/v1')) { throw 'API base must end in /api/v1.' }
+if ($ApiBaseUrl -and ![Uri]::new($ApiBaseUrl).AbsolutePath.TrimEnd('/').EndsWith('/api/v1')) { throw 'API base must end in /api/v1.' }
 $yaml = Get-Content -LiteralPath (Join-Path $flutter 'shorebird.yaml') -Raw
 if ($yaml -notmatch "(?m)^app_id:\s*$appId\s*$" -or
     $yaml -notmatch '(?m)^patch_verification:\s*strict\s*$' -or
@@ -41,10 +41,10 @@ if ([long]$number -lt 1 -or [long]$number -gt 2100000000) {throw 'Invalid Androi
 $args = @('release','android','--no-upload','--flutter-version','3.44.4','--artifact','apk',
           '--build-name',$name,'--build-number',$number,
           '--dart-define=HAYPET_RELEASE_CHANNEL=android-direct',
-          "--dart-define=HAYPET_API_BASE_URL=$ApiBaseUrl",
           "--dart-define=HAYPET_ANDROID_RELEASE_MANIFEST_URL=$ManifestUrl",
           "--dart-define=HAYPET_ANDROID_RELEASE_PAGE_URL=$DownloadPageUrl",
           "--dart-define=HAYPET_ANDROID_RELEASE_CERT_SHA256=$expectedCert")
+if ($ApiBaseUrl) { $args += "--dart-define=HAYPET_API_BASE_URL=$ApiBaseUrl" }
 if ($PlanOnly) {
     [ordered]@{mode='local-only';upload=$false;appId=$appId;package=$package;version="$name+$number";arguments=$args} | ConvertTo-Json -Depth 5
     return

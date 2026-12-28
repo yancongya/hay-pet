@@ -130,7 +130,7 @@ String feedingSummary(Pet pet) {
   final duration = contractDurationText(pet.contractDate);
   final parts = <String>[];
   if (started != null && started.isNotEmpty) {
-    parts.add('开始饲养：$started');
+    parts.add('签订契约时间：$started');
   }
   if (duration != null && duration.isNotEmpty) {
     parts.add('已饲养 $duration');

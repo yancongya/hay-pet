@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../api/client.dart';
+import 'session_providers.dart';
 import '../utils/record_projection.dart';
 import 'data_mode_provider.dart';
 import 'developer_settings_provider.dart';
@@ -118,8 +118,9 @@ final logCenterProvider = Provider<LogCenterState>((ref) {
 
 final remoteLogCenterProvider = FutureProvider<LogCenterState?>((ref) async {
   if (!ref.watch(dataModeProvider).isReal) return null;
-  final response =
-      await apiClient.get('/logs?limit=200') as Map<String, dynamic>;
+  final response = await ref
+      .watch(accountApiClientProvider)
+      .get('/logs?limit=200') as Map<String, dynamic>;
   final rawItems = (response['items'] as List<dynamic>? ?? const []);
   final entries = rawItems.map((raw) {
     final item = Map<String, dynamic>.from(raw as Map);

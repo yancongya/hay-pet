@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../theme/theme.dart';
+import '../../theme/tokens.dart';
 import '../../utils/lucide_icons.dart';
 
 class CategoryIconWidget extends StatelessWidget {
@@ -22,23 +22,22 @@ class CategoryIconWidget extends StatelessWidget {
     final iconSize = size * 0.42;
 
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : HayPetDuration.fast,
       width: size,
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: selected ? color.withValues(alpha: 0.1) : HayPetColors.bgSecondary,
-        border: selected
-            ? Border.all(color: color, width: 2)
-            : null,
-        boxShadow: selected
-            ? [BoxShadow(color: color.withValues(alpha: 0.3), blurRadius: 4, spreadRadius: 0)]
-            : null,
+        color: selected
+            ? color.withValues(alpha: 0.1)
+            : HayPetSurface.cardSecondary(context),
+        border: selected ? Border.all(color: color, width: 2) : null,
       ),
       child: Icon(
         iconData,
         size: iconSize,
-        color: selected ? color : HayPetColors.textSecondary,
+        color: selected ? color : HayPetText.secondary(context),
       ),
     );
   }

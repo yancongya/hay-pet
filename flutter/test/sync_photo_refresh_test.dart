@@ -1,3 +1,4 @@
+import 'package:haypet_mobile/services/session_credential_store.dart';
 import 'dart:async';
 
 import 'package:haypet_mobile/services/sync_change_store.dart';
@@ -501,7 +502,10 @@ void main() {
     expect(harness.state.lastSyncCursor, 1);
     expect(harness.state.lastAppliedChanges, 0);
     expect(harness.state.lastApplySkipped, 1);
-    expect((await SharedPreferences.getInstance()).getString('access_token'),
+    expect(
+        (await SessionCredentialStore()
+                .read(harness.container.read(apiBaseUrlProvider)))
+            .token,
         'account-a');
   });
 
@@ -1027,7 +1031,9 @@ void main() {
       await tester.pump();
       expect(harness.channels, hasLength(1));
       final prefs = await SharedPreferences.getInstance();
-      final tokenBefore = prefs.getString('access_token');
+      final tokenBefore = (await SessionCredentialStore()
+              .read(harness.container.read(apiBaseUrlProvider)))
+          .token;
       final pendingBefore = prefs.getString('sync.pending_changes.v1');
       await harness.channels.single.closeFromServer(1006);
       harness.onAccount = (_) async => _json({'detail': '账号认证已失效'}, status);
@@ -1043,7 +1049,11 @@ void main() {
       await tester.pump(const Duration(minutes: 2));
       expect(harness.channels, hasLength(1));
       expect(harness.cursors, isEmpty);
-      expect(prefs.getString('access_token'), tokenBefore);
+      expect(
+          (await SessionCredentialStore()
+                  .read(harness.container.read(apiBaseUrlProvider)))
+              .token,
+          tokenBefore);
       expect(prefs.getString('sync.pending_changes.v1'), pendingBefore);
       harness.onAccount = (_) async => _json({'id': 'test-user'});
       await harness.container
@@ -1187,7 +1197,7 @@ void main() {
     await tester.tap(find.text('Test photo'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('关闭预览'), findsOneWidget);
-    expect(find.byTooltip('收藏照片').hitTestable(), findsOneWidget);
+    expect(find.byTooltip('收藏').hitTestable(), findsOneWidget);
     harness.photos = [harness.photo(favorite: true)];
     harness.onPull = (_) async => _page([harness.change()], 1);
     harness.channels.single.receive('{"type":"sync_change"}');

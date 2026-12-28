@@ -181,3 +181,43 @@ def test_create_pet_unauthorized(client):
         "type": "parrot",
     })
     assert response.status_code == 401
+
+
+def test_acquisition_and_profile_fields_round_trip(client, auth_headers):
+    custom = [{"id": "field-1", "title": "Favorite food", "content": "Millet"}]
+    create = client.post("/api/v1/pets", headers=auth_headers, json={
+        "name": "QA", "contract_date": "2026-07-01", "acquisition_price": 125.5,
+        "profile_field_order": ["name", "acquisitionPrice", "custom:field-1"],
+        "hidden_profile_fields": ["bandNumber"], "custom_profile_fields": custom,
+    })
+    assert create.status_code == 200, create.text
+    data = create.json()
+    assert data["acquisition_price"] == 125.5 and data["custom_profile_fields"] == custom
+    url = f"/api/v1/pets/{data['id']}"
+    update = client.patch(url, headers=auth_headers, json={"name": "QA2"}).json()
+    assert update["acquisition_price"] == 125.5 and update["custom_profile_fields"] == custom
+    assert update["hidden_profile_fields"] == ["bandNumber"]
+    assert client.patch(url, headers=auth_headers, json={"acquisition_price": -1}).status_code == 422
+    assert client.patch(url, headers=auth_headers, json={"custom_profile_fields": custom + custom}).status_code == 422
+    assert client.patch(url, headers=auth_headers, json={"profile_field_order": ["name", "name"]}).status_code == 422
+    assert client.patch(url, headers=auth_headers, json={"hidden_profile_fields": None}).status_code == 422
+    clear = client.patch(url, headers=auth_headers, json={"acquisition_price": None, "custom_profile_fields": []}).json()
+    assert clear["acquisition_price"] is None and clear["custom_profile_fields"] == []
+    assert client.get(url, headers=auth_headers).json() == clear
+
+
+def test_old_sqlite_pet_schema_additive_upgrade_is_idempotent(tmp_path):
+    from sqlalchemy import create_engine, text
+    from src.migrations.runtime_schema import ensure_runtime_schema
+    engine = create_engine(f"sqlite:///{tmp_path / 'old-pet.db'}")
+    try:
+        with engine.begin() as conn:
+            conn.execute(text("CREATE TABLE pets (id VARCHAR PRIMARY KEY, name VARCHAR, contract_date VARCHAR)"))
+            conn.execute(text("INSERT INTO pets VALUES ('old', 'Legacy', '2024-01-02')"))
+        ensure_runtime_schema(engine)
+        ensure_runtime_schema(engine)
+        with engine.connect() as conn:
+            row = conn.execute(text("SELECT id,name,contract_date,acquisition_price,profile_field_order,hidden_profile_fields,custom_profile_fields FROM pets")).one()
+            assert tuple(row) == ('old', 'Legacy', '2024-01-02', None, '[]', '[]', '[]')
+    finally:
+        engine.dispose()

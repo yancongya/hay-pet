@@ -2,7 +2,15 @@
 
 ## Goal
 
-Add a first-class `网课` tab for audio training. The tab lists pet-scoped audio assets, plays selected audio, supports loop/timer controls, and writes completed playback sessions into the event timeline as `record_type = online_lesson`.
+Provide a first-class `网课` destination for audio training. It lists pet-scoped audio assets, plays selected audio, supports loop/timer controls, and writes completed playback sessions into the event timeline as `record_type = online_lesson`. Flutter no longer exposes it as a bottom navigation tab; the actual player destination remains mounted in the home indexed shell.
+
+## Home shortcut preference
+
+- Pet profile keeps the unconditional lesson entry; opening it follows the existing parent `allowOpenLessons`/pop(true) navigation. The visibility preference is inside the actual lesson page, in the Miuix preference row “首页网课快捷入口”.
+- The preference displays or hides only the current pet's Dashboard shortcut. Default is on for parrots and off for other pet types until a user explicitly overrides it. Changing type uses the new type default only when no override exists.
+- Visitor/verified account values are device-local SharedPreferences keys scoped by backend/account namespace and pet ID; no server sync fields. Loading/unverified sessions cannot write. A stale session cannot write the next session's namespace.
+- Demo sessions use a separate in-memory map keyed by pet ID and bound to the current session auth revision; leaving demo/re-entering or a process restart clears overrides. No storage, account or backup preference is changed by demo shortcut toggles.
+- Toggling does not close the lesson destination, replace its player, modify selected audio/tag/loop/timer, interfere with scheduled playback or create/delete lesson records.
 
 ## Data Contract
 
@@ -112,3 +120,16 @@ Add a first-class `网课` tab for audio training. The tab lists pet-scoped audi
   smoke is still required for exact-alarm permission, audio focus, lock-screen,
   background, and terminated-UI behavior against a real backend account.
 - Full sync-engine automatic conflict tests for audio media are still separate from this feature contract; this phase confirms REST + local cache + export semantics.
+
+### Home shortcut verification (2026-12-28)
+
+- Windows focused Flutter regression: 33/33 passed (home shell, profile,
+  lesson media and schedule contracts). Targeted Flutter analysis: 8 files,
+  no issues. Tests verified the actual lesson preference, profile entry,
+  demo per-pet/session reset, local account isolation, and uninterrupted
+  playback when the shortcut changes.
+- Optional real-widget screenshot capture: `HAYPET_LESSON_QA_DIR` writes
+  six PNGs showing the preference before/after, profile entry-only and
+  Home before/after. Evidence: `output/qa-runtime/lesson-shortcut-20261228/`.
+- This is a local widget/provider verification, not a physical Android or
+  live backend account acceptance test.

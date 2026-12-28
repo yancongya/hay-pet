@@ -33,6 +33,7 @@ class DriftPetRepository implements PetRepository {
 
   @override
   Future<Pet> createPet(PetDraft draft) async {
+    validatePetDraftFields(draft);
     final now = DateTime.now();
     final pet = Pet(
       id: uuidV4(),
@@ -43,6 +44,11 @@ class DriftPetRepository implements PetRepository {
       gender: draft.gender,
       birthDate: draft.birthDate,
       contractDate: draft.contractDate,
+      acquisitionPrice:
+          draft.clearAcquisitionPrice ? null : draft.acquisitionPrice,
+      profileFieldOrder: draft.profileFieldOrder ?? const [],
+      hiddenProfileFields: draft.hiddenProfileFields ?? const [],
+      customProfileFields: draft.customProfileFields ?? const [],
       bandNumber: draft.bandNumber,
       birthplace: draft.birthplace,
       breeder: draft.breeder,
@@ -68,6 +74,7 @@ class DriftPetRepository implements PetRepository {
     if (existing == null) {
       throw StateError('Pet not found: $id');
     }
+    validatePetDraftFields(draft);
     final updated = Pet(
       id: existing.id,
       name: draft.name,
@@ -77,6 +84,14 @@ class DriftPetRepository implements PetRepository {
       gender: draft.gender,
       birthDate: draft.birthDate,
       contractDate: draft.contractDate,
+      acquisitionPrice: draft.clearAcquisitionPrice
+          ? null
+          : draft.acquisitionPrice ?? existing.acquisitionPrice,
+      profileFieldOrder: draft.profileFieldOrder ?? existing.profileFieldOrder,
+      hiddenProfileFields:
+          draft.hiddenProfileFields ?? existing.hiddenProfileFields,
+      customProfileFields:
+          draft.customProfileFields ?? existing.customProfileFields,
       bandNumber: draft.bandNumber,
       birthplace: draft.birthplace,
       breeder: draft.breeder,
@@ -142,6 +157,11 @@ class DriftPetRepository implements PetRepository {
       gender: row.gender,
       birthDate: row.birthDate,
       contractDate: row.contractDate,
+      acquisitionPrice: row.acquisitionPrice,
+      profileFieldOrder: _decodeTags(row.profileFieldOrderJson),
+      hiddenProfileFields: _decodeTags(row.hiddenProfileFieldsJson),
+      customProfileFields:
+          decodeCustomFields(jsonDecode(row.customProfileFieldsJson)),
       bandNumber: row.bandNumber,
       birthplace: row.birthplace,
       breeder: row.breeder,
@@ -168,6 +188,11 @@ class DriftPetRepository implements PetRepository {
       gender: Value(pet.gender),
       birthDate: Value(pet.birthDate),
       contractDate: Value(pet.contractDate),
+      acquisitionPrice: Value(pet.acquisitionPrice),
+      profileFieldOrderJson: Value(jsonEncode(pet.profileFieldOrder)),
+      hiddenProfileFieldsJson: Value(jsonEncode(pet.hiddenProfileFields)),
+      customProfileFieldsJson: Value(
+          jsonEncode(pet.customProfileFields.map((f) => f.toJson()).toList())),
       bandNumber: Value(pet.bandNumber),
       birthplace: Value(pet.birthplace),
       breeder: Value(pet.breeder),

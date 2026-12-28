@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../theme/theme.dart';
 
 class RecentRecordTile extends StatelessWidget {
   const RecentRecordTile({
@@ -8,7 +7,7 @@ class RecentRecordTile extends StatelessWidget {
     required this.subtitle,
     required this.icon,
     this.trailing,
-    this.iconColor = HayPetColors.primary,
+    this.iconColor,
     this.onTap,
   });
 
@@ -16,11 +15,13 @@ class RecentRecordTile extends StatelessWidget {
   final String subtitle;
   final IconData icon;
   final String? trailing;
-  final Color iconColor;
+  final Color? iconColor;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final accent = iconColor ?? scheme.primary;
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -29,14 +30,16 @@ class RecentRecordTile extends StatelessWidget {
         child: ListTile(
           contentPadding: EdgeInsets.zero,
           leading: CircleAvatar(
-            backgroundColor: iconColor.withValues(alpha: 0.12),
-            child: Icon(icon, color: iconColor, size: 20),
+            backgroundColor: accent.withValues(alpha: 0.12),
+            child: Icon(icon, color: accent, size: 20),
           ),
-          title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-          subtitle: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+          title:
+              Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+          subtitle:
+              Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
           trailing: trailing != null
               ? Text(trailing!,
-                  style: const TextStyle(color: HayPetColors.textSecondary))
+                  style: TextStyle(color: scheme.onSurfaceVariant))
               : null,
         ),
       ),

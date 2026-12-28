@@ -442,3 +442,22 @@ def test_push_requires_real_authentication(api, entity_type):
     response = api[0].post("/api/v1/sync/push", json={"changes": [_change(api, entity_type)]})
     assert response.status_code == 401, response.text
     assert _snapshot() == before
+
+
+def test_pet_new_profile_fields_native_push_pull_and_legacy_update(api):
+    change = _change(api, "pet")
+    fields = {
+        "acquisition_price": 125.55,
+        "profile_field_order": ["name", "acquisitionPrice", "custom:f1"],
+        "hidden_profile_fields": ["bandNumber"],
+        "custom_profile_fields": [{"id": "f1", "title": "Title", "content": "Content"}],
+    }
+    change["data"].update(fields)
+    assert _push(api, change)[0]["status"] == "accepted"
+    assert all(_read(api, change)[key] == value for key, value in fields.items())
+    change2 = _later(change, action="update", data={"name": "Legacy client"})
+    assert _push(api, change2)[0]["status"] == "accepted"
+    assert all(_read(api, change)[key] == value for key, value in fields.items())
+    pulled = _pull(api)["changes"]
+    pet_changes = [row for row in pulled if row["entity_id"] == change["entity_id"]]
+    assert pet_changes and all(pet_changes[-1]["data"][key] == value for key, value in fields.items())

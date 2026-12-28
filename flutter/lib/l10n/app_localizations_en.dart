@@ -9,6 +9,26 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get lessonToolTitle => 'Voice training';
+
+  @override
+  String get lessonToolDescription =>
+      'Audio lessons, playback and training history';
+
+  @override
+  String get lessonNextPlayback => 'Next playback';
+
+  @override
+  String get lessonShowOnHome => 'Lessons shortcut on Home';
+
+  @override
+  String get lessonShowOnHomeHint =>
+      'Only changes the shortcut for this pet; training and timers stay intact.';
+
+  @override
+  String get lessonShortcutSaveFailed => 'Could not save shortcut';
+
+  @override
   String get appTitle => 'HeyPet';
 
   @override
@@ -130,7 +150,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get profileBirthDate => 'Birthday';
 
   @override
-  String get profileContractDate => 'Adoption Date';
+  String get profileContractDate => 'Contract Date';
 
   @override
   String get profileBandNumber => 'Band Number';
@@ -146,6 +166,85 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get profileBasicInfo => 'Basic Info';
+
+  @override
+  String get profilePrice => 'Acquisition cost';
+
+  @override
+  String get profilePriceHelp =>
+      'Actual cost of purchase or adoption, included in total expenses. Leave empty if unknown.';
+
+  @override
+  String get profilePriceInvalid =>
+      'Enter a valid amount with up to two decimal places';
+
+  @override
+  String get profileNameRequired => 'Name is required';
+
+  @override
+  String get profileEditLayout => 'Edit profile layout';
+
+  @override
+  String get profileResetLayout => 'Reset';
+
+  @override
+  String get profileFinishLayout => 'Done';
+
+  @override
+  String get profileLayoutHint =>
+      'Drag to reorder. Hidden fields move to the custom section below.';
+
+  @override
+  String get profileLayoutEmpty => 'No visible basic fields';
+
+  @override
+  String get profileCustom => 'Custom';
+
+  @override
+  String get profileCustomHint => 'Add text fields or move basic fields here.';
+
+  @override
+  String get profileAddCustom => 'Add custom field';
+
+  @override
+  String get profileEditCustom => 'Edit custom field';
+
+  @override
+  String get profileDeleteCustom => 'Delete custom field';
+
+  @override
+  String get profileDeleteCustomQuestion => 'Delete custom field?';
+
+  @override
+  String get profileDeleteCustomHint =>
+      'This field and its content will be removed when you save the layout.';
+
+  @override
+  String get profileMoveToBasic => 'Move to basic profile';
+
+  @override
+  String get profileMoveToCustom => 'Move to custom section';
+
+  @override
+  String get profileSaveLayout => 'Save layout';
+
+  @override
+  String get profileFieldTitle => 'Title';
+
+  @override
+  String get profileFieldContent => 'Content';
+
+  @override
+  String get profileNeutered => 'Neutered';
+
+  @override
+  String get profileAllergies => 'Allergies';
+
+  @override
+  String get profileMedicalHistory => 'Medical history';
+
+  @override
+  String get profileClearContractDate => 'Clear contract date';
 
   @override
   String get profileNotFilled => 'Not filled';

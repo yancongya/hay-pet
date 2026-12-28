@@ -3,7 +3,20 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 API_PORT="${HAYPET_USER_TAG_API_PORT:-18083}"
-SERVER_PYTHON="${HAYPET_SERVER_PYTHON:-$ROOT_DIR/server/.venv/bin/python}"
+SERVER_PYTHON="${HAYPET_SERVER_PYTHON:-}"
+if [[ -z "$SERVER_PYTHON" ]]; then
+  if [[ -x "$ROOT_DIR/server/.venv/bin/python" ]]; then
+    SERVER_PYTHON="$ROOT_DIR/server/.venv/bin/python"
+  elif [[ -x "$ROOT_DIR/.venv/bin/python" ]]; then
+    SERVER_PYTHON="$ROOT_DIR/.venv/bin/python"
+  else
+    SERVER_PYTHON="python3"
+  fi
+fi
+if ! "$SERVER_PYTHON" -c 'import uvicorn' >/dev/null 2>&1; then
+  echo "[user-tags-smoke] Backend Python or uvicorn unavailable: $SERVER_PYTHON" >&2
+  exit 1
+fi
 TMP_DIR="$(mktemp -d)"
 SERVER_PID=""
 RUN_ID="$(date +%s)-$$"
@@ -21,6 +34,10 @@ wait_for_http() {
   local url="$1"
   for _ in $(seq 1 60); do
     if curl -fsS "$url" >/dev/null 2>&1; then return 0; fi
+    if [[ -n "$SERVER_PID" ]] && ! kill -0 "$SERVER_PID" 2>/dev/null; then
+      echo "[user-tags-smoke] Temporary backend process exited before becoming healthy." >&2
+      return 1
+    fi
     sleep 0.5
   done
   echo "[user-tags-smoke] Timed out waiting for $url" >&2
@@ -34,7 +51,7 @@ json_value() {
 echo "[user-tags-smoke] Starting temporary backend on ${API_PORT}"
 (
   cd "$ROOT_DIR/server"
-  HAYPET_DISABLE_MCP=1 DATA_DIR="$TMP_DIR/data" \
+  HAYPET_DISABLE_MCP=1 BOOTSTRAP_ADMIN_EMAIL=tags-admin@example.test BOOTSTRAP_ADMIN_PASSWORD=test123456 DATA_DIR="$TMP_DIR/data" \
   DATABASE_URL="sqlite:///$TMP_DIR/haypet.db" \
   exec "$SERVER_PYTHON" -m uvicorn src.main:app --host 127.0.0.1 --port "$API_PORT" \
     >"$TMP_DIR/server.log" 2>&1

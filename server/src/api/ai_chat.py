@@ -75,7 +75,7 @@ def _real_account_reply(
     ).all()
     photos = db.query(Photo).filter(Photo.pet_id == pet.id).all()
     latest = weights[0] if weights else None
-    total_expense = sum(item.amount for item in expenses)
+    total_expense = sum(item.amount for item in expenses) + (pet.acquisition_price or 0)
     recent_events = "、".join(item.description for item in events[:3]) or "暂无"
     profile = f"{pet.type}/{pet.species or '未设置品种'}，性别 {pet.gender or '未设置'}，生日 {pet.birth_date or '未设置'}"
     content = "\n".join(

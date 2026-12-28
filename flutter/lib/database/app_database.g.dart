@@ -55,6 +55,36 @@ class $PetRowsTable extends PetRows with TableInfo<$PetRowsTable, PetRow> {
   late final GeneratedColumn<String> contractDate = GeneratedColumn<String>(
       'contract_date', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _acquisitionPriceMeta =
+      const VerificationMeta('acquisitionPrice');
+  @override
+  late final GeneratedColumn<double> acquisitionPrice = GeneratedColumn<double>(
+      'acquisition_price', aliasedName, true,
+      type: DriftSqlType.double, requiredDuringInsert: false);
+  static const VerificationMeta _profileFieldOrderJsonMeta =
+      const VerificationMeta('profileFieldOrderJson');
+  @override
+  late final GeneratedColumn<String> profileFieldOrderJson =
+      GeneratedColumn<String>('profile_field_order_json', aliasedName, false,
+          type: DriftSqlType.string,
+          requiredDuringInsert: false,
+          defaultValue: const Constant('[]'));
+  static const VerificationMeta _hiddenProfileFieldsJsonMeta =
+      const VerificationMeta('hiddenProfileFieldsJson');
+  @override
+  late final GeneratedColumn<String> hiddenProfileFieldsJson =
+      GeneratedColumn<String>('hidden_profile_fields_json', aliasedName, false,
+          type: DriftSqlType.string,
+          requiredDuringInsert: false,
+          defaultValue: const Constant('[]'));
+  static const VerificationMeta _customProfileFieldsJsonMeta =
+      const VerificationMeta('customProfileFieldsJson');
+  @override
+  late final GeneratedColumn<String> customProfileFieldsJson =
+      GeneratedColumn<String>('custom_profile_fields_json', aliasedName, false,
+          type: DriftSqlType.string,
+          requiredDuringInsert: false,
+          defaultValue: const Constant('[]'));
   static const VerificationMeta _bandNumberMeta =
       const VerificationMeta('bandNumber');
   @override
@@ -147,6 +177,10 @@ class $PetRowsTable extends PetRows with TableInfo<$PetRowsTable, PetRow> {
         gender,
         birthDate,
         contractDate,
+        acquisitionPrice,
+        profileFieldOrderJson,
+        hiddenProfileFieldsJson,
+        customProfileFieldsJson,
         bandNumber,
         birthplace,
         breeder,
@@ -207,6 +241,32 @@ class $PetRowsTable extends PetRows with TableInfo<$PetRowsTable, PetRow> {
           _contractDateMeta,
           contractDate.isAcceptableOrUnknown(
               data['contract_date']!, _contractDateMeta));
+    }
+    if (data.containsKey('acquisition_price')) {
+      context.handle(
+          _acquisitionPriceMeta,
+          acquisitionPrice.isAcceptableOrUnknown(
+              data['acquisition_price']!, _acquisitionPriceMeta));
+    }
+    if (data.containsKey('profile_field_order_json')) {
+      context.handle(
+          _profileFieldOrderJsonMeta,
+          profileFieldOrderJson.isAcceptableOrUnknown(
+              data['profile_field_order_json']!, _profileFieldOrderJsonMeta));
+    }
+    if (data.containsKey('hidden_profile_fields_json')) {
+      context.handle(
+          _hiddenProfileFieldsJsonMeta,
+          hiddenProfileFieldsJson.isAcceptableOrUnknown(
+              data['hidden_profile_fields_json']!,
+              _hiddenProfileFieldsJsonMeta));
+    }
+    if (data.containsKey('custom_profile_fields_json')) {
+      context.handle(
+          _customProfileFieldsJsonMeta,
+          customProfileFieldsJson.isAcceptableOrUnknown(
+              data['custom_profile_fields_json']!,
+              _customProfileFieldsJsonMeta));
     }
     if (data.containsKey('band_number')) {
       context.handle(
@@ -287,6 +347,17 @@ class $PetRowsTable extends PetRows with TableInfo<$PetRowsTable, PetRow> {
           .read(DriftSqlType.string, data['${effectivePrefix}birth_date']),
       contractDate: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}contract_date']),
+      acquisitionPrice: attachedDatabase.typeMapping.read(
+          DriftSqlType.double, data['${effectivePrefix}acquisition_price']),
+      profileFieldOrderJson: attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}profile_field_order_json'])!,
+      hiddenProfileFieldsJson: attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}hidden_profile_fields_json'])!,
+      customProfileFieldsJson: attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}custom_profile_fields_json'])!,
       bandNumber: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}band_number']),
       birthplace: attachedDatabase.typeMapping
@@ -339,6 +410,10 @@ class PetRow extends DataClass implements Insertable<PetRow> {
   final String gender;
   final String? birthDate;
   final String? contractDate;
+  final double? acquisitionPrice;
+  final String profileFieldOrderJson;
+  final String hiddenProfileFieldsJson;
+  final String customProfileFieldsJson;
   final String? bandNumber;
   final String? birthplace;
   final String? breeder;
@@ -361,6 +436,10 @@ class PetRow extends DataClass implements Insertable<PetRow> {
       required this.gender,
       this.birthDate,
       this.contractDate,
+      this.acquisitionPrice,
+      required this.profileFieldOrderJson,
+      required this.hiddenProfileFieldsJson,
+      required this.customProfileFieldsJson,
       this.bandNumber,
       this.birthplace,
       this.breeder,
@@ -393,6 +472,14 @@ class PetRow extends DataClass implements Insertable<PetRow> {
     if (!nullToAbsent || contractDate != null) {
       map['contract_date'] = Variable<String>(contractDate);
     }
+    if (!nullToAbsent || acquisitionPrice != null) {
+      map['acquisition_price'] = Variable<double>(acquisitionPrice);
+    }
+    map['profile_field_order_json'] = Variable<String>(profileFieldOrderJson);
+    map['hidden_profile_fields_json'] =
+        Variable<String>(hiddenProfileFieldsJson);
+    map['custom_profile_fields_json'] =
+        Variable<String>(customProfileFieldsJson);
     if (!nullToAbsent || bandNumber != null) {
       map['band_number'] = Variable<String>(bandNumber);
     }
@@ -450,6 +537,12 @@ class PetRow extends DataClass implements Insertable<PetRow> {
       contractDate: contractDate == null && nullToAbsent
           ? const Value.absent()
           : Value(contractDate),
+      acquisitionPrice: acquisitionPrice == null && nullToAbsent
+          ? const Value.absent()
+          : Value(acquisitionPrice),
+      profileFieldOrderJson: Value(profileFieldOrderJson),
+      hiddenProfileFieldsJson: Value(hiddenProfileFieldsJson),
+      customProfileFieldsJson: Value(customProfileFieldsJson),
       bandNumber: bandNumber == null && nullToAbsent
           ? const Value.absent()
           : Value(bandNumber),
@@ -495,6 +588,13 @@ class PetRow extends DataClass implements Insertable<PetRow> {
       gender: serializer.fromJson<String>(json['gender']),
       birthDate: serializer.fromJson<String?>(json['birthDate']),
       contractDate: serializer.fromJson<String?>(json['contractDate']),
+      acquisitionPrice: serializer.fromJson<double?>(json['acquisitionPrice']),
+      profileFieldOrderJson:
+          serializer.fromJson<String>(json['profileFieldOrderJson']),
+      hiddenProfileFieldsJson:
+          serializer.fromJson<String>(json['hiddenProfileFieldsJson']),
+      customProfileFieldsJson:
+          serializer.fromJson<String>(json['customProfileFieldsJson']),
       bandNumber: serializer.fromJson<String?>(json['bandNumber']),
       birthplace: serializer.fromJson<String?>(json['birthplace']),
       breeder: serializer.fromJson<String?>(json['breeder']),
@@ -523,6 +623,12 @@ class PetRow extends DataClass implements Insertable<PetRow> {
       'gender': serializer.toJson<String>(gender),
       'birthDate': serializer.toJson<String?>(birthDate),
       'contractDate': serializer.toJson<String?>(contractDate),
+      'acquisitionPrice': serializer.toJson<double?>(acquisitionPrice),
+      'profileFieldOrderJson': serializer.toJson<String>(profileFieldOrderJson),
+      'hiddenProfileFieldsJson':
+          serializer.toJson<String>(hiddenProfileFieldsJson),
+      'customProfileFieldsJson':
+          serializer.toJson<String>(customProfileFieldsJson),
       'bandNumber': serializer.toJson<String?>(bandNumber),
       'birthplace': serializer.toJson<String?>(birthplace),
       'breeder': serializer.toJson<String?>(breeder),
@@ -548,6 +654,10 @@ class PetRow extends DataClass implements Insertable<PetRow> {
           String? gender,
           Value<String?> birthDate = const Value.absent(),
           Value<String?> contractDate = const Value.absent(),
+          Value<double?> acquisitionPrice = const Value.absent(),
+          String? profileFieldOrderJson,
+          String? hiddenProfileFieldsJson,
+          String? customProfileFieldsJson,
           Value<String?> bandNumber = const Value.absent(),
           Value<String?> birthplace = const Value.absent(),
           Value<String?> breeder = const Value.absent(),
@@ -571,6 +681,15 @@ class PetRow extends DataClass implements Insertable<PetRow> {
         birthDate: birthDate.present ? birthDate.value : this.birthDate,
         contractDate:
             contractDate.present ? contractDate.value : this.contractDate,
+        acquisitionPrice: acquisitionPrice.present
+            ? acquisitionPrice.value
+            : this.acquisitionPrice,
+        profileFieldOrderJson:
+            profileFieldOrderJson ?? this.profileFieldOrderJson,
+        hiddenProfileFieldsJson:
+            hiddenProfileFieldsJson ?? this.hiddenProfileFieldsJson,
+        customProfileFieldsJson:
+            customProfileFieldsJson ?? this.customProfileFieldsJson,
         bandNumber: bandNumber.present ? bandNumber.value : this.bandNumber,
         birthplace: birthplace.present ? birthplace.value : this.birthplace,
         breeder: breeder.present ? breeder.value : this.breeder,
@@ -598,6 +717,18 @@ class PetRow extends DataClass implements Insertable<PetRow> {
       contractDate: data.contractDate.present
           ? data.contractDate.value
           : this.contractDate,
+      acquisitionPrice: data.acquisitionPrice.present
+          ? data.acquisitionPrice.value
+          : this.acquisitionPrice,
+      profileFieldOrderJson: data.profileFieldOrderJson.present
+          ? data.profileFieldOrderJson.value
+          : this.profileFieldOrderJson,
+      hiddenProfileFieldsJson: data.hiddenProfileFieldsJson.present
+          ? data.hiddenProfileFieldsJson.value
+          : this.hiddenProfileFieldsJson,
+      customProfileFieldsJson: data.customProfileFieldsJson.present
+          ? data.customProfileFieldsJson.value
+          : this.customProfileFieldsJson,
       bandNumber:
           data.bandNumber.present ? data.bandNumber.value : this.bandNumber,
       birthplace:
@@ -633,6 +764,10 @@ class PetRow extends DataClass implements Insertable<PetRow> {
           ..write('gender: $gender, ')
           ..write('birthDate: $birthDate, ')
           ..write('contractDate: $contractDate, ')
+          ..write('acquisitionPrice: $acquisitionPrice, ')
+          ..write('profileFieldOrderJson: $profileFieldOrderJson, ')
+          ..write('hiddenProfileFieldsJson: $hiddenProfileFieldsJson, ')
+          ..write('customProfileFieldsJson: $customProfileFieldsJson, ')
           ..write('bandNumber: $bandNumber, ')
           ..write('birthplace: $birthplace, ')
           ..write('breeder: $breeder, ')
@@ -660,6 +795,10 @@ class PetRow extends DataClass implements Insertable<PetRow> {
         gender,
         birthDate,
         contractDate,
+        acquisitionPrice,
+        profileFieldOrderJson,
+        hiddenProfileFieldsJson,
+        customProfileFieldsJson,
         bandNumber,
         birthplace,
         breeder,
@@ -686,6 +825,10 @@ class PetRow extends DataClass implements Insertable<PetRow> {
           other.gender == this.gender &&
           other.birthDate == this.birthDate &&
           other.contractDate == this.contractDate &&
+          other.acquisitionPrice == this.acquisitionPrice &&
+          other.profileFieldOrderJson == this.profileFieldOrderJson &&
+          other.hiddenProfileFieldsJson == this.hiddenProfileFieldsJson &&
+          other.customProfileFieldsJson == this.customProfileFieldsJson &&
           other.bandNumber == this.bandNumber &&
           other.birthplace == this.birthplace &&
           other.breeder == this.breeder &&
@@ -710,6 +853,10 @@ class PetRowsCompanion extends UpdateCompanion<PetRow> {
   final Value<String> gender;
   final Value<String?> birthDate;
   final Value<String?> contractDate;
+  final Value<double?> acquisitionPrice;
+  final Value<String> profileFieldOrderJson;
+  final Value<String> hiddenProfileFieldsJson;
+  final Value<String> customProfileFieldsJson;
   final Value<String?> bandNumber;
   final Value<String?> birthplace;
   final Value<String?> breeder;
@@ -733,6 +880,10 @@ class PetRowsCompanion extends UpdateCompanion<PetRow> {
     this.gender = const Value.absent(),
     this.birthDate = const Value.absent(),
     this.contractDate = const Value.absent(),
+    this.acquisitionPrice = const Value.absent(),
+    this.profileFieldOrderJson = const Value.absent(),
+    this.hiddenProfileFieldsJson = const Value.absent(),
+    this.customProfileFieldsJson = const Value.absent(),
     this.bandNumber = const Value.absent(),
     this.birthplace = const Value.absent(),
     this.breeder = const Value.absent(),
@@ -757,6 +908,10 @@ class PetRowsCompanion extends UpdateCompanion<PetRow> {
     this.gender = const Value.absent(),
     this.birthDate = const Value.absent(),
     this.contractDate = const Value.absent(),
+    this.acquisitionPrice = const Value.absent(),
+    this.profileFieldOrderJson = const Value.absent(),
+    this.hiddenProfileFieldsJson = const Value.absent(),
+    this.customProfileFieldsJson = const Value.absent(),
     this.bandNumber = const Value.absent(),
     this.birthplace = const Value.absent(),
     this.breeder = const Value.absent(),
@@ -784,6 +939,10 @@ class PetRowsCompanion extends UpdateCompanion<PetRow> {
     Expression<String>? gender,
     Expression<String>? birthDate,
     Expression<String>? contractDate,
+    Expression<double>? acquisitionPrice,
+    Expression<String>? profileFieldOrderJson,
+    Expression<String>? hiddenProfileFieldsJson,
+    Expression<String>? customProfileFieldsJson,
     Expression<String>? bandNumber,
     Expression<String>? birthplace,
     Expression<String>? breeder,
@@ -808,6 +967,13 @@ class PetRowsCompanion extends UpdateCompanion<PetRow> {
       if (gender != null) 'gender': gender,
       if (birthDate != null) 'birth_date': birthDate,
       if (contractDate != null) 'contract_date': contractDate,
+      if (acquisitionPrice != null) 'acquisition_price': acquisitionPrice,
+      if (profileFieldOrderJson != null)
+        'profile_field_order_json': profileFieldOrderJson,
+      if (hiddenProfileFieldsJson != null)
+        'hidden_profile_fields_json': hiddenProfileFieldsJson,
+      if (customProfileFieldsJson != null)
+        'custom_profile_fields_json': customProfileFieldsJson,
       if (bandNumber != null) 'band_number': bandNumber,
       if (birthplace != null) 'birthplace': birthplace,
       if (breeder != null) 'breeder': breeder,
@@ -835,6 +1001,10 @@ class PetRowsCompanion extends UpdateCompanion<PetRow> {
       Value<String>? gender,
       Value<String?>? birthDate,
       Value<String?>? contractDate,
+      Value<double?>? acquisitionPrice,
+      Value<String>? profileFieldOrderJson,
+      Value<String>? hiddenProfileFieldsJson,
+      Value<String>? customProfileFieldsJson,
       Value<String?>? bandNumber,
       Value<String?>? birthplace,
       Value<String?>? breeder,
@@ -858,6 +1028,13 @@ class PetRowsCompanion extends UpdateCompanion<PetRow> {
       gender: gender ?? this.gender,
       birthDate: birthDate ?? this.birthDate,
       contractDate: contractDate ?? this.contractDate,
+      acquisitionPrice: acquisitionPrice ?? this.acquisitionPrice,
+      profileFieldOrderJson:
+          profileFieldOrderJson ?? this.profileFieldOrderJson,
+      hiddenProfileFieldsJson:
+          hiddenProfileFieldsJson ?? this.hiddenProfileFieldsJson,
+      customProfileFieldsJson:
+          customProfileFieldsJson ?? this.customProfileFieldsJson,
       bandNumber: bandNumber ?? this.bandNumber,
       birthplace: birthplace ?? this.birthplace,
       breeder: breeder ?? this.breeder,
@@ -901,6 +1078,21 @@ class PetRowsCompanion extends UpdateCompanion<PetRow> {
     }
     if (contractDate.present) {
       map['contract_date'] = Variable<String>(contractDate.value);
+    }
+    if (acquisitionPrice.present) {
+      map['acquisition_price'] = Variable<double>(acquisitionPrice.value);
+    }
+    if (profileFieldOrderJson.present) {
+      map['profile_field_order_json'] =
+          Variable<String>(profileFieldOrderJson.value);
+    }
+    if (hiddenProfileFieldsJson.present) {
+      map['hidden_profile_fields_json'] =
+          Variable<String>(hiddenProfileFieldsJson.value);
+    }
+    if (customProfileFieldsJson.present) {
+      map['custom_profile_fields_json'] =
+          Variable<String>(customProfileFieldsJson.value);
     }
     if (bandNumber.present) {
       map['band_number'] = Variable<String>(bandNumber.value);
@@ -961,6 +1153,10 @@ class PetRowsCompanion extends UpdateCompanion<PetRow> {
           ..write('gender: $gender, ')
           ..write('birthDate: $birthDate, ')
           ..write('contractDate: $contractDate, ')
+          ..write('acquisitionPrice: $acquisitionPrice, ')
+          ..write('profileFieldOrderJson: $profileFieldOrderJson, ')
+          ..write('hiddenProfileFieldsJson: $hiddenProfileFieldsJson, ')
+          ..write('customProfileFieldsJson: $customProfileFieldsJson, ')
           ..write('bandNumber: $bandNumber, ')
           ..write('birthplace: $birthplace, ')
           ..write('breeder: $breeder, ')
@@ -7957,6 +8153,10 @@ typedef $$PetRowsTableCreateCompanionBuilder = PetRowsCompanion Function({
   Value<String> gender,
   Value<String?> birthDate,
   Value<String?> contractDate,
+  Value<double?> acquisitionPrice,
+  Value<String> profileFieldOrderJson,
+  Value<String> hiddenProfileFieldsJson,
+  Value<String> customProfileFieldsJson,
   Value<String?> bandNumber,
   Value<String?> birthplace,
   Value<String?> breeder,
@@ -7981,6 +8181,10 @@ typedef $$PetRowsTableUpdateCompanionBuilder = PetRowsCompanion Function({
   Value<String> gender,
   Value<String?> birthDate,
   Value<String?> contractDate,
+  Value<double?> acquisitionPrice,
+  Value<String> profileFieldOrderJson,
+  Value<String> hiddenProfileFieldsJson,
+  Value<String> customProfileFieldsJson,
   Value<String?> bandNumber,
   Value<String?> birthplace,
   Value<String?> breeder,
@@ -8029,6 +8233,22 @@ class $$PetRowsTableFilterComposer
 
   ColumnFilters<String> get contractDate => $composableBuilder(
       column: $table.contractDate, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get acquisitionPrice => $composableBuilder(
+      column: $table.acquisitionPrice,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get profileFieldOrderJson => $composableBuilder(
+      column: $table.profileFieldOrderJson,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get hiddenProfileFieldsJson => $composableBuilder(
+      column: $table.hiddenProfileFieldsJson,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get customProfileFieldsJson => $composableBuilder(
+      column: $table.customProfileFieldsJson,
+      builder: (column) => ColumnFilters(column));
 
   ColumnFilters<String> get bandNumber => $composableBuilder(
       column: $table.bandNumber, builder: (column) => ColumnFilters(column));
@@ -8110,6 +8330,22 @@ class $$PetRowsTableOrderingComposer
       column: $table.contractDate,
       builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<double> get acquisitionPrice => $composableBuilder(
+      column: $table.acquisitionPrice,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get profileFieldOrderJson => $composableBuilder(
+      column: $table.profileFieldOrderJson,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get hiddenProfileFieldsJson => $composableBuilder(
+      column: $table.hiddenProfileFieldsJson,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get customProfileFieldsJson => $composableBuilder(
+      column: $table.customProfileFieldsJson,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<String> get bandNumber => $composableBuilder(
       column: $table.bandNumber, builder: (column) => ColumnOrderings(column));
 
@@ -8186,6 +8422,18 @@ class $$PetRowsTableAnnotationComposer
   GeneratedColumn<String> get contractDate => $composableBuilder(
       column: $table.contractDate, builder: (column) => column);
 
+  GeneratedColumn<double> get acquisitionPrice => $composableBuilder(
+      column: $table.acquisitionPrice, builder: (column) => column);
+
+  GeneratedColumn<String> get profileFieldOrderJson => $composableBuilder(
+      column: $table.profileFieldOrderJson, builder: (column) => column);
+
+  GeneratedColumn<String> get hiddenProfileFieldsJson => $composableBuilder(
+      column: $table.hiddenProfileFieldsJson, builder: (column) => column);
+
+  GeneratedColumn<String> get customProfileFieldsJson => $composableBuilder(
+      column: $table.customProfileFieldsJson, builder: (column) => column);
+
   GeneratedColumn<String> get bandNumber => $composableBuilder(
       column: $table.bandNumber, builder: (column) => column);
 
@@ -8257,6 +8505,10 @@ class $$PetRowsTableTableManager extends RootTableManager<
             Value<String> gender = const Value.absent(),
             Value<String?> birthDate = const Value.absent(),
             Value<String?> contractDate = const Value.absent(),
+            Value<double?> acquisitionPrice = const Value.absent(),
+            Value<String> profileFieldOrderJson = const Value.absent(),
+            Value<String> hiddenProfileFieldsJson = const Value.absent(),
+            Value<String> customProfileFieldsJson = const Value.absent(),
             Value<String?> bandNumber = const Value.absent(),
             Value<String?> birthplace = const Value.absent(),
             Value<String?> breeder = const Value.absent(),
@@ -8281,6 +8533,10 @@ class $$PetRowsTableTableManager extends RootTableManager<
             gender: gender,
             birthDate: birthDate,
             contractDate: contractDate,
+            acquisitionPrice: acquisitionPrice,
+            profileFieldOrderJson: profileFieldOrderJson,
+            hiddenProfileFieldsJson: hiddenProfileFieldsJson,
+            customProfileFieldsJson: customProfileFieldsJson,
             bandNumber: bandNumber,
             birthplace: birthplace,
             breeder: breeder,
@@ -8305,6 +8561,10 @@ class $$PetRowsTableTableManager extends RootTableManager<
             Value<String> gender = const Value.absent(),
             Value<String?> birthDate = const Value.absent(),
             Value<String?> contractDate = const Value.absent(),
+            Value<double?> acquisitionPrice = const Value.absent(),
+            Value<String> profileFieldOrderJson = const Value.absent(),
+            Value<String> hiddenProfileFieldsJson = const Value.absent(),
+            Value<String> customProfileFieldsJson = const Value.absent(),
             Value<String?> bandNumber = const Value.absent(),
             Value<String?> birthplace = const Value.absent(),
             Value<String?> breeder = const Value.absent(),
@@ -8329,6 +8589,10 @@ class $$PetRowsTableTableManager extends RootTableManager<
             gender: gender,
             birthDate: birthDate,
             contractDate: contractDate,
+            acquisitionPrice: acquisitionPrice,
+            profileFieldOrderJson: profileFieldOrderJson,
+            hiddenProfileFieldsJson: hiddenProfileFieldsJson,
+            customProfileFieldsJson: customProfileFieldsJson,
             bandNumber: bandNumber,
             birthplace: birthplace,
             breeder: breeder,

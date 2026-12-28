@@ -10,6 +10,7 @@ import '../../models/pet.dart';
 import '../../providers/media_access_provider.dart';
 import '../../services/media_access_service.dart';
 import '../../utils/export_downloader.dart';
+import '../../theme/tokens.dart';
 import '../../utils/insights_metrics.dart';
 import '../../utils/report_summaries.dart';
 import '../../widgets/common/media_image.dart';
@@ -249,7 +250,17 @@ class _ReportPrintDialogState extends ConsumerState<ReportPrintDialog>
                         physics: isPrinted
                             ? const BouncingScrollPhysics()
                             : const NeverScrollableScrollPhysics(),
-                        padding: const EdgeInsets.fromLTRB(0, 0, 0, 116),
+                        padding: EdgeInsets.fromLTRB(
+                            0,
+                            0,
+                            0,
+                            math.max(
+                                144,
+                                144 +
+                                    (MediaQuery.textScalerOf(context)
+                                                .scale(14) -
+                                            14) *
+                                        4)),
                         child: Column(
                           children: [
                             Transform.translate(
@@ -419,32 +430,36 @@ class _ReportActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton.icon(
-            onPressed: saving ? null : onSave,
-            icon: const Icon(Icons.download_outlined),
-            label: Text(saving ? '生成中...' : '下载图片'),
-          ),
-        ),
-        const SizedBox(height: 8),
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('分享链接已准备好')),
-              );
-            },
-            icon: const Icon(Icons.ios_share_outlined),
-            label: const Text('系统分享'),
-          ),
-        ),
-      ],
-    );
+    return Card(
+        margin: EdgeInsets.zero,
+        child: Padding(
+            padding: const EdgeInsets.all(HayPetSpacing.sm),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: saving ? null : onSave,
+                    icon: const Icon(Icons.download_outlined),
+                    label: Text(saving ? '生成中...' : '下载图片'),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.tonalIcon(
+                    onPressed: () {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('分享链接已准备好')),
+                      );
+                    },
+                    icon: const Icon(Icons.ios_share_outlined),
+                    label: const Text('系统分享'),
+                  ),
+                ),
+              ],
+            )));
   }
 }
 
@@ -939,8 +954,7 @@ class _ExpensePoster extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('HeyPet CARE RECEIPT',
-                            style: _receiptSmall),
+                        const Text('HeyPet CARE RECEIPT', style: _receiptSmall),
                         const SizedBox(height: 2),
                         const Text('照顾花费收据', style: _sectionTitle),
                         Text('${pet.name} / ${metrics.period.label}',

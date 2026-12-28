@@ -7,23 +7,32 @@ class InMemoryEventRepository implements EventRepository {
 
   final bool _seedMock;
   final List<EventRecord> _events = [];
+  final Set<String> _seededPets = {};
+
+  void _seedOnce(String petId) {
+    if (_seedMock &&
+        demoSamplePetIds.contains(petId) &&
+        _seededPets.add(petId)) {
+      _events.addAll(mockEventRecords(petId));
+    }
+  }
 
   @override
   Future<List<EventRecord>> listEvents(String petId) async {
-    if (_events.where((e) => e.petId == petId).isEmpty) {
-      if (_seedMock) _events.addAll(mockEventRecords(petId));
-    }
+    _seedOnce(petId);
     return _events.where((e) => e.petId == petId).toList()
       ..sort((a, b) => b.date.compareTo(a.date));
   }
 
   @override
   Future<EventRecord?> getEvent(String petId, String id) async {
+    _seedOnce(petId);
     return _events.where((e) => e.petId == petId && e.id == id).firstOrNull;
   }
 
   @override
   Future<EventRecord> createEvent(String petId, EventDraft draft) async {
+    _seedOnce(petId);
     final now = DateTime.now();
     final record = EventRecord(
       id: 'evt-${now.microsecondsSinceEpoch}',
@@ -56,6 +65,7 @@ class InMemoryEventRepository implements EventRepository {
   @override
   Future<EventRecord> updateEvent(
       String petId, String id, EventDraft draft) async {
+    _seedOnce(petId);
     final index = _events.indexWhere((e) => e.petId == petId && e.id == id);
     if (index == -1) throw StateError('Event not found: $id');
     final updated = _events[index].copyWith(
@@ -85,6 +95,7 @@ class InMemoryEventRepository implements EventRepository {
 
   @override
   Future<void> deleteEvent(String petId, String id) async {
+    _seedOnce(petId);
     _events.removeWhere((e) => e.petId == petId && e.id == id);
   }
 }

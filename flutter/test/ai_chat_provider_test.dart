@@ -12,6 +12,8 @@ import 'package:haypet_mobile/models/pet.dart';
 import 'package:haypet_mobile/models/photo.dart';
 import 'package:haypet_mobile/models/weight_record.dart';
 import 'package:haypet_mobile/providers/ai_chat_provider.dart';
+import 'package:haypet_mobile/providers/session_providers.dart';
+import 'package:haypet_mobile/providers/account_storage_providers.dart';
 import 'package:haypet_mobile/providers/event_providers.dart';
 import 'package:haypet_mobile/providers/expense_providers.dart';
 import 'package:haypet_mobile/providers/pet_providers.dart';
@@ -55,6 +57,7 @@ void main() {
     );
     addTearDown(container.dispose);
 
+    await container.read(sessionProvider.notifier).load();
     final notifier = container.read(aiChatProvider.notifier);
     await notifier.load();
     await container.read(petStateProvider.notifier).loadPets();
@@ -73,6 +76,49 @@ void main() {
     expect(messages.last.localFallback, isTrue);
     expect(messages.last.content, contains('小绿'));
     expect(messages.last.content, contains('43.0g'));
+  });
+
+  test('AI conversations stay in the selected server and account namespace',
+      () async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    await container.read(sessionProvider.notifier).load();
+    const a = 'https://a.example.test/api/v1';
+    const b = 'https://b.example.test/api/v1';
+    Future<void> connect(String url) async {
+      expect(await container.read(serverEndpointActionsProvider).select(url),
+          isTrue);
+      await container.read(sessionProvider.notifier).load();
+      expect(
+          await container
+              .read(sessionProvider.notifier)
+              .setToken('same-token', verifiedUserId: 'same-user'),
+          isTrue);
+    }
+
+    await connect(a);
+    final scopeA = container.read(accountStorageScopeProvider);
+    final prefs = await SharedPreferences.getInstance();
+    final msg = AIChatMessage(
+        id: 'a-only',
+        role: AIChatRole.user,
+        content: 'Only on A',
+        createdAt: DateTime.utc(2026));
+    await prefs.setString(scopeA.preferenceKey('ai.chat.messages.v1'),
+        jsonEncode([msg.toJson()]));
+    await container.read(aiChatProvider.notifier).load();
+    expect(container.read(aiChatProvider).messages.single.content, 'Only on A');
+    await connect(b);
+    await container.read(aiChatProvider.notifier).load();
+    expect(
+        container
+            .read(aiChatProvider)
+            .messages
+            .any((m) => m.content == 'Only on A'),
+        isFalse);
+    await connect(a);
+    await container.read(aiChatProvider.notifier).load();
+    expect(container.read(aiChatProvider).messages.single.content, 'Only on A');
   });
 
   test('AI chat applies SSE deltas and tool call details', () async {
@@ -102,6 +148,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         aiChatHttpClientProvider.overrideWithValue(client),
+        apiBaseUrlProvider.overrideWithValue('http://test.local/api/v1'),
         aiChatApiClientProvider.overrideWithValue(
           ApiClient(baseUrl: 'http://test.local/api/v1'),
         ),
@@ -113,6 +160,10 @@ void main() {
       ],
     );
     addTearDown(container.dispose);
+    await container.read(sessionProvider.notifier).load();
+    await container
+        .read(sessionProvider.notifier)
+        .setToken('test-token', verifiedUserId: 'test-user');
     await container.read(aiChatProvider.notifier).load();
     await container.read(petStateProvider.notifier).loadPets();
 

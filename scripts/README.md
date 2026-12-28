@@ -6,10 +6,42 @@ See [governance](../docs/repository-governance.md) for ownership and evidence ru
 Select focused checks and rebuild only as required by
 [Build and Cleanup](../docs/development-standards.md#build-and-cleanup).
 
+## Unified QA
+
+```bash
+python scripts/test-full.py --profile quick
+python scripts/test-full.py --profile full --plan
+python scripts/test-full.py --profile full --backend-image heypet-local-qa:local --linux-image heypet-flutter-linux-qa:3.44.4
+python scripts/test-full.py --profile acceptance --apk /path/to/signed.apk --playwright-module /path/to/playwright-core/index.mjs
+python scripts/test-full.py --profile release --plan
+```
+
+Use repeated `--scope` to focus checks. On Windows, provide `--backend-image` with a local HeyPet Docker runtime built from the existing Dockerfile; the complete backend tests run there with current read-only source/tests, isolated temp data, no network. The secure Linux inventory and symlink behavior is not falsely emulated. Full on Windows can re-run the six exact
+symlink privilege failures in an explicitly supplied local Flutter Linux image
+(`--linux-image`); no other failures are waived. Acceptance runs an isolated
+two-container Web instance test and a local DAV/S3rver + independent SigV4 round trip; Android only when a verified signed APK is
+provided. On a fresh workstation, add `--prepare-runtime` to an acceptance or release run to provision pinned dependencies into the standard ignored runtime directory. The underlying equivalent one-time setup is:
+
+```bash
+python -m pip install --target output/qa-runtime/python WsgiDAV==4.3.3 cheroot==10.0.1 botocore==1.40.76
+npm install --prefix output/qa-runtime/browser playwright-core@1.58.0
+npm install --prefix output/qa-runtime/s3 s3rver@3.7.1
+```
+
+The runner discovers those paths; use `--playwright-module`, `--python-runtime`
+or `--s3-module` for explicit alternative runtimes. S3rver tests transport,
+not production AWS credential enforcement. `--prepare-minio` builds the pinned official MinIO source for Linux QA when absent and reuses a verified manifest and hash; the actual MinIO auth and V2 roundtrip gate stays separate. On Windows `--cross-client --linux-image LOCAL_FLUTTER_IMAGE` runs the existing POSIX journey in an isolated Docker source snapshot. Add `--cross-client` for the existing POSIX cross-client journey.
+Release reports missing physical ARM64 and iOS execution as blocked. It does not
+build/upload or authorize publication. Screenshots always require actual review.
+`scripts/qa/` is the internal implementation; do not add separate test entrypoints.
+Each run gets a fresh output directory and a `qa-report.json`. No real user DB,
+existing emulator or authenticated browser is used.
+
 ## Canonical Entries
 
 | Entry | Owner / purpose | Platform | Data mode | Evidence |
 | --- | --- | --- | --- | --- |
+| `test-full.py` | **Single QA entry**, quick/full/acceptance/release, scope selection, source and per-step evidence | Python 3 / Windows/macOS/Linux | Isolated only | Actual results, explicit blockers, never publishes |
 | `smoke-sync-e2e.sh` | Cross-client regression orchestration | macOS/Linux | Disposable SQLite + real API accounts | Contract, required MCP SDK/SSE, optional Native HTTP and browser/sync |
 | `run-flutter-test.sh` | Flutter test runner; rejects test/native-asset/disk-full false success | macOS/Linux | Fixtures or explicit test-account env | Test coverage only |
 | `run-flutter-test.ps1` | Native Windows counterpart; same failure/exit contract | Windows | Fixtures or explicit test-account env | Test coverage only |
@@ -215,7 +247,6 @@ On Windows, run `pwsh -File scripts/run-flutter-test.ps1 --no-pub --reporter exp
 | `../start.ps1` | Convenience launcher; delegates Flutter to live launcher | Windows | Local runtime | Startup only |
 | `flutter-static-web.ps1` | Build/serve helper; use live launcher for editing | Windows | Existing build flags | Not current-code proof without rebuild |
 | `serve_flutter_web.ps1`, `serve_flutter_web.bat` | Serve existing build; use live launcher for editing | Windows | Existing build | Not current-code proof |
-| `test-full.py` | Historical Windows test helper; use `smoke-sync-e2e.sh` | Windows | Existing local backend | Not full acceptance |
 
 Do not add business logic to legacy entries. Keep their purpose distinct from
 the full regression orchestrator, which creates a **fresh** release build only
@@ -332,3 +363,20 @@ to the browser journey.
 ### 统一宠物预设源
 
 `server/src/defaults/pet_config.json` 是内置目录唯一手工维护源；编辑后从仓库根运行 `python scripts/generate-pet-config.py`，更新 Flutter Dart 和 Vue JSON 两份生成的公开离线快照。`python scripts/generate-pet-config.py --check` 及 `python -m unittest discover -s scripts/tests -p test_pet_catalog_generation.py` 验证一致性和引用。已保存系统配置不因生成文件修改而自动覆盖；Web 管理员先预览目录升级，再确认新快照。
+
+### Windows Android 热重载
+
+`pwsh -File scripts/flutter-dev.ps1 -Mode android -DeviceId DEVICE -Check` 只读识别授权设备和 DEV 安装状态；去掉 `-Check` 初次启动 debug 版，使用 r/R；已有调试实例还存活时加 `-Attach` 重新连接；代理加 `-Machine` 使用 Flutter daemon 标准 `app.restart`，必须核对实际 appId 和响应。仅 HeyPet DEV 允许此开发入口安装/附着，正式候选按签名发布脚本单独验收。
+### Opt-in DEV navigation without installation
+
+`python scripts/test-full.py --profile quick --scope dev --dev-serial DEVICE --dev-empty --plan` is a no-device plan. With explicit physical-device permission and the already foreground DEV Home, omit `--plan`. To exercise period navigation on a populated, isolated offline fixture, use `--dev-fixture-name QAName` instead of `--dev-empty`. The runner fails closed if the foreground app/process or fixture changes, uses only allowlisted navigation taps, and records verified XML/screenshots for eight (empty) or ten (populated) states. It performs no APK installation, app launch, restart, data entry or record/account mutation action. It is excluded from automatic scopes. Review screenshots manually; this does not replace formal signed APK acceptance.
+
+#### Android DEV 保存即热重载
+
+已安装 DEV 关联调试会话时：
+
+```powershell
+pwsh -File scripts/flutter-dev.ps1 -Mode android -DeviceId DEVICE -Attach -AutoReload
+```
+
+内部 `flutter_auto_reload.py` 以 Flutter machine 协议等待 app.started，监听 Dart 保存并串行热重载。仅对已连接且在前台的 DEV，不安装/启动/自动重启。修改结构/原生/依赖时暂停并告知。可以手动 r/R/d；批量编辑时利用 `output/qa-runtime/flutter-auto-reload.pause` 暂停。运行证据以实际 machine 响应及关键真实交互为准。

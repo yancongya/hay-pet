@@ -149,11 +149,12 @@ class Page {
       if (this.screen === 'options') return Object.entries(labels).map(([mode, text]) =>
         button(text, () => this.choose(mode)));
       return [button('设置', () => { this.screen = 'settings'; }),
-        ...(this.tabLanguage === 'en' ? ['Home', 'Details', 'Insights', 'Lessons', 'Photos']
-          : ['首页', '明细', '洞察', '网课', '相册']).map((text, index) => button(text, () => {}, {
+        ...(this.tabLanguage === 'en' ? ['Home', 'Details', 'Insights', 'Photos']
+          : ['首页', '明细', '洞察', '相册']).map((text, index) => button(text, () => {}, {
           x: 16 + index * (this.viewport.width - 32) / 5, y: this.viewport.height - 76,
           width: (this.viewport.width - 32) / 5, height: 68,
         })),
+        ...(this.tabLanguage === 'en' ? [] : [button('语音训练 / 网课', () => {})]),
         { text: '46.1 g 最新', tag: 'flt-semantics' }];
     }
     const options = Object.entries(webLabels).map(([mode, text]) => ({

@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { computed } from 'vue'
 import MediaDisplay from '@/components/common/MediaDisplay.vue'
 import { useRouter } from 'vue-router'
@@ -39,6 +39,7 @@ import StatsCard from '@/components/common/StatsCard.vue'
 import StatsGrid from '@/components/common/StatsGrid.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import PetAvatar from '@/components/common/PetAvatar.vue'
+import PetLessonTool from '@/components/common/PetLessonTool.vue'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -368,6 +369,7 @@ function confirmCheckin(task: any) {
     </div>
 
     <!-- 统计卡片 -->
+    <PetLessonTool placement="home" />
     <StatsGrid :columns="4">
       <StatsCard
         v-for="stat in stats"

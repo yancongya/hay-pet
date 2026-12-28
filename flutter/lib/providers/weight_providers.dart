@@ -41,6 +41,13 @@ class WeightState {
 
   double? get latestWeight => latest?.grams;
 
+  /// The dashboard and recent records use all dated records, independent of
+  /// the optional historical-chart range. Notifier records are newest-first.
+  WeightRecord? get latestAcrossHistory => records.firstOrNull;
+  double? get latestWeightAcrossHistory => latestAcrossHistory?.grams;
+  double get changeAcrossHistory =>
+      records.length < 2 ? 0 : records[0].grams - records[1].grams;
+
   double get change {
     final visible = filteredRecords;
     if (visible.length < 2) return 0;

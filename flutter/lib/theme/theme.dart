@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'appearance.dart';
+
 class HayPetColors {
   static const Color primary = Color(0xFFD9772B);
   static const Color primaryHover = Color(0xFFE48D49);
@@ -83,8 +85,13 @@ class HayPetTheme {
     inversePrimary: Color(0xFFD9772B),
   );
 
-  static ThemeData get light => _applyMiuix(_lightBase);
-  static ThemeData get dark => _applyMiuix(_darkBase);
+  static ThemeData get light => forBrightness(Brightness.light);
+  static ThemeData get dark => forBrightness(Brightness.dark);
+
+  static ThemeData forBrightness(Brightness brightness,
+          {HayPetAppearance appearance = const HayPetAppearance()}) =>
+      _applyMiuix(
+          brightness == Brightness.dark ? _darkBase : _lightBase, appearance);
 
   static ThemeData get _lightBase {
     return ThemeData(
@@ -332,7 +339,7 @@ class HayPetTheme {
 }
 
 /// Shared design system approved in M1; preserve existing semantic colors.
-ThemeData _applyMiuix(ThemeData base) {
+ThemeData _applyMiuix(ThemeData base, HayPetAppearance appearance) {
   final brightness = base.brightness;
   final dark = brightness == Brightness.dark;
   final background = dark ? const Color(0xFF151517) : const Color(0xFFF2F3F5);
@@ -341,7 +348,7 @@ ThemeData _applyMiuix(ThemeData base) {
   final text = dark ? const Color(0xFFF2F2F3) : const Color(0xFF202124);
   final muted = dark ? const Color(0xFFBBBBC2) : const Color(0xFF5E6067);
   final outline = dark ? const Color(0xFF48484E) : const Color(0xFFD8D9DE);
-  final scheme = base.colorScheme.copyWith(
+  final neutralScheme = base.colorScheme.copyWith(
     surface: surface,
     surfaceContainer: surface,
     surfaceContainerHigh: layer,
@@ -354,6 +361,7 @@ ThemeData _applyMiuix(ThemeData base) {
     secondaryContainer: layer,
     onSecondaryContainer: text,
   );
+  final scheme = applyHayPetAccent(neutralScheme, appearance.accent);
   // ContinuousRectangleBorder is a native Flutter shape; not a port of
   // Miuix's shader or Kotlin geometry. Keep a simple solid surface.
   const cardShape = ContinuousRectangleBorder(
@@ -364,6 +372,7 @@ ThemeData _applyMiuix(ThemeData base) {
   );
   return base.copyWith(
     colorScheme: scheme,
+    extensions: [appearance],
     scaffoldBackgroundColor: background,
     canvasColor: background,
     appBarTheme: AppBarTheme(
@@ -385,21 +394,152 @@ ThemeData _applyMiuix(ThemeData base) {
       thickness: 1,
       space: 1,
     ),
+    // Miuix uses a solid, borderless track and circular thumb. Keep Flutter's
+    // native switch gestures, focus, disabled semantics and padded hit area.
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith((states) {
-        if (states.contains(WidgetState.disabled)) return null;
+        if (states.contains(WidgetState.disabled)) {
+          return Color.lerp(surface, text, dark ? .55 : .28);
+        }
         if (states.contains(WidgetState.selected)) {
           return dark ? scheme.onPrimary : Colors.white;
         }
-        return scheme.onSurfaceVariant;
+        return Colors.white;
       }),
       trackColor: WidgetStateProperty.resolveWith((states) {
+        final selected = states.contains(WidgetState.selected);
+        final track = selected
+            ? (dark || appearance.accent != HayPetAccent.brand
+                ? scheme.primary
+                : const Color(0xFFB45416))
+            : Color.lerp(surface, muted, dark ? .60 : .78)!;
+        return states.contains(WidgetState.disabled)
+            ? Color.lerp(surface, track, .35)
+            : track;
+      }),
+      trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+      materialTapTargetSize: MaterialTapTargetSize.padded,
+    ),
+    // Shared selection controls use the same neutral layer and semantic accent
+    // as Miuix preference rows; keep Material's interaction/accessibility.
+    checkboxTheme: CheckboxThemeData(
+      fillColor: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.disabled)) return null;
         return states.contains(WidgetState.selected)
-            ? (dark ? scheme.primary : const Color(0xFFB45416))
-            : layer;
+            ? scheme.primary
+            : Colors.transparent;
       }),
+      checkColor: WidgetStatePropertyAll(scheme.onPrimary),
+      side: BorderSide(color: scheme.outline, width: 1.5),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+      materialTapTargetSize: MaterialTapTargetSize.padded,
     ),
+    radioTheme: RadioThemeData(
+      fillColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.disabled)) return null;
+        return states.contains(WidgetState.selected)
+            ? scheme.primary
+            : scheme.onSurfaceVariant;
+      }),
+      materialTapTargetSize: MaterialTapTargetSize.padded,
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        shape: WidgetStatePropertyAll(controlShape),
+        minimumSize: const WidgetStatePropertyAll(Size(48, 48)),
+        side: WidgetStatePropertyAll(BorderSide(color: outline)),
+        backgroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) return null;
+          return states.contains(WidgetState.selected)
+              ? scheme.primaryContainer
+              : layer;
+        }),
+        foregroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) return null;
+          return states.contains(WidgetState.selected)
+              ? scheme.onPrimaryContainer
+              : scheme.onSurfaceVariant;
+        }),
+      ),
+    ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: surface,
+      surfaceTintColor: Colors.transparent,
+      elevation: 3,
+      shape: controlShape,
+      textStyle: base.textTheme.bodyMedium?.copyWith(color: text),
+    ),
+    datePickerTheme: DatePickerThemeData(
+      backgroundColor: surface,
+      surfaceTintColor: Colors.transparent,
+      shape: cardShape,
+      headerBackgroundColor: surface,
+      headerForegroundColor: text,
+      todayBorder: BorderSide(color: scheme.primary),
+      dayShape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+      yearShape: WidgetStatePropertyAll(controlShape),
+      dayBackgroundColor: WidgetStateProperty.resolveWith((states) =>
+          states.contains(WidgetState.selected) &&
+                  !states.contains(WidgetState.disabled)
+              ? scheme.primary
+              : null),
+      dayForegroundColor: WidgetStateProperty.resolveWith((states) =>
+          states.contains(WidgetState.selected) &&
+                  !states.contains(WidgetState.disabled)
+              ? scheme.onPrimary
+              : null),
+      dividerColor: outline,
+    ),
+    timePickerTheme: TimePickerThemeData(
+      backgroundColor: surface,
+      shape: cardShape,
+      hourMinuteShape: controlShape,
+      dayPeriodShape: controlShape,
+      hourMinuteColor: WidgetStateColor.resolveWith((states) =>
+          states.contains(WidgetState.selected)
+              ? scheme.primaryContainer
+              : layer),
+      hourMinuteTextColor: WidgetStateColor.resolveWith((states) =>
+          states.contains(WidgetState.selected)
+              ? scheme.onPrimaryContainer
+              : text),
+      dialBackgroundColor: layer,
+      dialHandColor: scheme.primary,
+      dialTextColor: WidgetStateColor.resolveWith((states) =>
+          states.contains(WidgetState.selected) ? scheme.onPrimary : text),
+      dayPeriodColor: WidgetStateColor.resolveWith((states) =>
+          states.contains(WidgetState.selected)
+              ? scheme.primaryContainer
+              : layer),
+      dayPeriodTextColor: WidgetStateColor.resolveWith((states) =>
+          states.contains(WidgetState.selected)
+              ? scheme.onPrimaryContainer
+              : text),
+    ),
+    navigationBarTheme: appearance.accent == HayPetAccent.brand
+        ? base.navigationBarTheme
+        : base.navigationBarTheme.copyWith(
+            backgroundColor: surface,
+            indicatorColor: scheme.primaryContainer,
+            labelTextStyle:
+                WidgetStateProperty.resolveWith((states) => TextStyle(
+                      color: states.contains(WidgetState.selected)
+                          ? scheme.primary
+                          : muted,
+                      fontWeight: states.contains(WidgetState.selected)
+                          ? FontWeight.w700
+                          : FontWeight.w600,
+                      fontSize: 12,
+                    )),
+            iconTheme:
+                WidgetStateProperty.resolveWith((states) => IconThemeData(
+                      color: states.contains(WidgetState.selected)
+                          ? scheme.primary
+                          : muted,
+                      size: 24,
+                    )),
+          ),
     chipTheme: base.chipTheme.copyWith(
       backgroundColor: surface,
       selectedColor: scheme.primaryContainer,

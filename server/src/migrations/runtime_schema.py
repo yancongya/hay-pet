@@ -27,6 +27,10 @@ SQLITE_OPTIONAL_COLUMNS: dict[str, list[tuple[str, str]]] = {
         ("neutered", "BOOLEAN"),
         ("allergies", "VARCHAR"),
         ("medical_history", "VARCHAR"),
+        ("acquisition_price", "FLOAT"),
+        ("profile_field_order", "JSON NOT NULL DEFAULT '[]'"),
+        ("hidden_profile_fields", "JSON NOT NULL DEFAULT '[]'"),
+        ("custom_profile_fields", "JSON NOT NULL DEFAULT '[]'"),
     ],
 }
 

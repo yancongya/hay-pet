@@ -80,7 +80,7 @@ onMounted(() => {
 const totalExpenseAmount = computed(() => {
   const data = reportData.value
   if (!data) return 0
-  return data.topCategories.reduce((sum, item) => sum + item.amount, 0)
+  return data.monthlyData.reduce((sum, item) => sum + item.expenses, 0)
 })
 
 const activeAchievements = computed(() => {

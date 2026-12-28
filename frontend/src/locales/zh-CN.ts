@@ -1,4 +1,12 @@
 export default {
+  lessonShortcut: {
+    title: '语音训练 / 网课',
+    description: '音频课程、定时播放与训练记录',
+    showOnHome: '在首页显示',
+    hint: '仅控制本设备的宠物入口，不影响训练记录和定时播放。',
+    saveFailed: '入口保存失败',
+  },
+
   common: {
     empty: {
       noData: '还没有记录，开始记录第一个瞬间吧',
@@ -90,7 +98,7 @@ export default {
   profile: {
     field: {
       name: '昵称', type: '类型', species: '品种', color: '颜色/毛色', gender: '性别',
-      birthDate: '出生日期', contractDate: '开始饲养日期',
+      birthDate: '出生日期', contractDate: '签订契约时间', acquisitionPrice: '身价', customFields: '自定义资料', fieldOrder: '客户端排序', hiddenFields: '客户端隐藏字段', defaultLayout: '默认布局',
       bandNumber: '脚环号/编号', birthplace: '出生地', breeder: '繁殖者/卖家',
       notes: '备注',
       neutered: '绝育状态', allergies: '过敏信息', medicalHistory: '病史',
@@ -585,7 +593,7 @@ export default {
     field: {
       name: '宠物名称', type: '宠物类型', species: '宠物品种',
       color: '颜色/毛色',
-      gender: '性别', birthDate: '出生日期', contractDate: '开始饲养日期',
+      gender: '性别', birthDate: '出生日期', contractDate: '签订契约时间', acquisitionPrice: '身价', customFields: '自定义资料', fieldOrder: '客户端排序', hiddenFields: '客户端隐藏字段', defaultLayout: '默认布局',
       bandNumber: '脚环号/编号', birthplace: '出生地', breeder: '繁殖者/卖家',
       notes: '备注',
     },
@@ -593,7 +601,7 @@ export default {
       name: '输入宠物名称', selectType: '选择宠物类型', enterType: '输入宠物类型',
       selectSpecies: '选择品种', enterSpecies: '输入品种',
       selectColor: '选择颜色', enterColor: '输入自定义颜色',
-      selectBirthDate: '选择出生日期', selectContractDate: '选择开始饲养日期',
+      selectBirthDate: '选择出生日期', selectContractDate: '选择签订契约时间',
       bandNumber: '输入脚环号或编号', birthplace: '输入出生地', breeder: '输入繁殖者名称',
       notes: '记录一些特殊信息',
     },

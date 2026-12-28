@@ -3,6 +3,9 @@ import '../models/expense_record.dart';
 import '../models/pet.dart';
 import '../models/weight_record.dart';
 
+/// Demo samples are assigned only to the two initial example pets.
+const demoSamplePetIds = {'pet-mango', 'pet-luna'};
+
 List<Pet> mockPets() {
   return [
     Pet(

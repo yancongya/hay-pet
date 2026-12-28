@@ -71,6 +71,8 @@ class InMemoryWeightRepository implements WeightRepository {
   }
 
   List<WeightRecord> _seed(String petId) {
-    return _seedMock ? mockWeightRecords(petId) : [];
+    return _seedMock && demoSamplePetIds.contains(petId)
+        ? mockWeightRecords(petId)
+        : [];
   }
 }

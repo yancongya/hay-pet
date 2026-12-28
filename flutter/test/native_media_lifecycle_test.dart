@@ -292,7 +292,7 @@ void main() {
 
   for (final phase in ['prepared', 'committed']) {
     for (final changed in [false, true]) {
-      test('v17 $phase journal recovers after v18 upgrade, changed=$changed',
+      test('v17 $phase journal recovers after v19 upgrade, changed=$changed',
           () async {
         final source = await h.closedInput();
         h.fault.mode = '$phase-after-commit';
@@ -316,6 +316,14 @@ void main() {
           raw.execute(
               'UPDATE native_media_retirement_rows SET snapshot_json = ?',
               [jsonEncode(snapshot)]);
+          // Reconstruct v17, including columns added by later v19.
+          raw.execute('ALTER TABLE pet_rows DROP COLUMN acquisition_price');
+          raw.execute(
+              'ALTER TABLE pet_rows DROP COLUMN profile_field_order_json');
+          raw.execute(
+              'ALTER TABLE pet_rows DROP COLUMN hidden_profile_fields_json');
+          raw.execute(
+              'ALTER TABLE pet_rows DROP COLUMN custom_profile_fields_json');
           raw.execute('PRAGMA user_version = 17');
         } finally {
           raw.close();

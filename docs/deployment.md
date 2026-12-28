@@ -327,3 +327,24 @@ Android release 签名使用独立 PKCS12 RSA4096 证书；已验证私钥条目
 ### 22:16 源码公开完成（未发行安装包）
 
 用户明确批准公开当前源码。原仓库重写后旧提交仍可直接访问，故按用户再次确认的方案保留旧仓库为私有归档，以原仓库名称创建独立干净仓库。已复核匿名访问 [HeyPet 源码](https://github.com/yancongya/hay-pet) 与 main、README 均为 HTTP 200；此前旧提交及私有归档匿名 HTTP 404。清理后的完整历史和当前源码已推送，原三分支旧 tip 独立保存在私有归档与受保护本地备份。Windows 正式工作树已同步，保留本地未公开参考资料，不再跟踪这些资料。GitHub 公开的是源码，并未发布 APK、Shorebird 补丁或 Docker 服务；Release 数仍为0。正式发布所需实际服务端、ARM64 实机与首发审核留待后续。仓库当前未指定新的开源许可证。
+
+## R1 自建服务端地址和多个独立 Web 实例（2026-12-27）
+
+客户端不绑定特定服务器。正式构建默认离线，本地访客数据仍使用既有命名空间。进入云服务或登录页的“自建服务端”，输入 HTTPS 服务根地址（自动补 `/api/v1`）或完整 API 地址，测试连接（匿名 capabilities，旧版本 404 标记兼容性未知，不自动提交登录凭据），保存多条地址并选择当前实例。可切换/移除地址；切换活动地址先退出旧登录，原账号数据库、待同步队列、媒体保留，新实例重新登录，同名账号按服务地址和服务端返回的 user ID 隔离；访客本地记录不随服务器切换。返回旧实例重新登录即可访问旧空间。不同服务端之间不自动迁移或混合同步记录。
+
+新绑定会话凭据使用单条后端绑定记录、序列化写入、启动时迁移旧未配置会话；旧异步登录不能写入新会话。API 请求禁止重定向，旧默认全局 client 的实际业务调用迁到当前会话 client。后台课程闹钟也检查当前服务端身份，AI 聊天缓存以账号/服务端命名空间隔离；未绑定的旧聊天保留原 key，不自动归入另一个账号。正式构建用户输入只允许 HTTPS，调试支持可信局域网 HTTP，不放宽平台 TLS 或信任自签证书。反向代理应将 /api/v1 与 /ws 对应转发，当前不支持任意 URL 子路径。
+
+Docker 同一套服务端镜像包含 FastAPI API 与 Vue Web，实例可独立运行。例如在同一宿主机（Linux/NAS shell），设置不同 compose 项目名、宿主机端口和数据目录：
+
+```sh
+HAYPET_PORT=5180 HAYPET_DATA_DIR=./data-a docker compose -p haypet-a up -d --build
+HAYPET_PORT=5181 HAYPET_DATA_DIR=./data-b docker compose -p haypet-b up -d --build
+```
+
+HAYPET_BIND_ADDRESS 可配置宿主监听地址，HAYPET_IMAGE 可选择已有镜像。JWT_SECRET 默认留空，由服务端现有 BeeCount 风格 bootstrap 机制自动生成并保存在各实例数据目录的 .jwt_secret；不要公开/复制该密钥。既有已部署实例若明确配置了 JWT_SECRET 必须保留其有效密钥（直接轮换可能使登录和加密备份失效）；新实例不共用密钥及数据目录。真实 HTTPS 域名由部署者反向代理，两个 Web 各自使用自己的同源 API。此为部署配置与隔离验证，不代表任何用户生产服务器已部署。
+
+Android 一键构建脚本 `scripts/build-android-release.ps1` 的 ApiBaseUrl 可选；不传则不在正式 APK 写死某台服务器，GitHub Releases 整包地址和 Shorebird 热更新路径保持已有正式配置。目前尚未正式发版。
+
+本阶段验收截至 23:21：两个独立实际本地 Docker 实例各自 Web 200/APIv1；真实客户端在 A 与 B 注册同名账号、创建不同宠物，A→B→A 回读原数据/命名空间一致，无凭据跨地址，退出/切换重启和 UI 关键测试；146 项相关回归通过，Flutter analyze 无问题。首次联调假 HTTP 拦截失败已定位为测试 binding 而非真实服务器故障，真实复验成功，均清理专用容器。全量 Flutter 与双 Compose 自动密钥/重启、实际 Android UI/ARM64 仍在推进；当前 ADB 未发现真实手机，不称 ARM64 已验收。
+
+23:23 实际两套 Compose 部署也已验证：Web 双入口 HTTP200，API v1，两套自动生成密钥不同，重启保留密钥；隔离容器和数据目录清理完成。见 [R1 验收](verification/2026-12-27-r1-selfhost-multi-instance.md)。

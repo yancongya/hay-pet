@@ -14,6 +14,7 @@
 - [Flutter testing platforms](flutter/TESTING_PLATFORMS.md): browser, simulator and device evidence boundaries
 - [Script catalog](../scripts/README.md): commands, platforms, data mode and evidence
 - [Current plan](PLAN.md): sole backlog, order, progress and evidence links
+- [宠物档案契约](flutter/features/pet-profile.md): 身价、字段布局、同步与验收。
 - [Miuix design SPEC](flutter/features/miuix-design-spec.md): Flutter visual system and staged acceptance; progress stays in PLAN.
 - [Restoration cache acceptance](verification/2026-11-06-restoration-cache.md):
   v18 offline target media, journal compatibility, real-account SVG and Web subtitle checks

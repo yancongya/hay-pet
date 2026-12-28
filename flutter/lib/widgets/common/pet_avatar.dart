@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../models/pet.dart';
-import '../../theme/theme.dart';
 import 'media_image.dart';
 
 class PetAvatar extends StatelessWidget {
@@ -23,19 +22,20 @@ class PetAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final avatarUrl = (imageUrl ?? pet?.avatarUrl)?.trim();
     final fallback = pet != null && (avatarUrl == null || avatarUrl.isEmpty)
         ? Text(
             pet!.name.isNotEmpty ? pet!.name[0] : '?',
             style: TextStyle(
-              color: HayPetColors.primary,
+              color: scheme.onPrimaryContainer,
               fontWeight: FontWeight.w800,
               fontSize: size * 0.38,
             ),
           )
         : Icon(
             pet == null ? Icons.pets : iconForPet(pet!.type),
-            color: HayPetColors.primary,
+            color: scheme.onPrimaryContainer,
             size: size * 0.5,
           );
     Widget content = Center(child: fallback);
@@ -49,7 +49,7 @@ class PetAvatar extends StatelessWidget {
       width: size,
       height: size,
       child: CircleAvatar(
-        backgroundColor: HayPetColors.primaryBg,
+        backgroundColor: scheme.primaryContainer,
         radius: size / 2,
         child: ClipOval(child: SizedBox.expand(child: content)),
       ),

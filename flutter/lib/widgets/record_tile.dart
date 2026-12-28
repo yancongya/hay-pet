@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../theme/theme.dart';
 import '../theme/tokens.dart';
 
 class RecordTile extends StatelessWidget {
@@ -8,18 +7,20 @@ class RecordTile extends StatelessWidget {
     required this.title,
     required this.subtitle,
     this.icon = Icons.monitor_weight,
-    this.iconColor = HayPetColors.primary,
+    this.iconColor,
     this.onTap,
   });
 
   final String title;
   final String subtitle;
   final IconData icon;
-  final Color iconColor;
+  final Color? iconColor;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final accent = iconColor ?? scheme.primary;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(HayPetRadius.lg),
@@ -31,10 +32,10 @@ class RecordTile extends StatelessWidget {
               width: 42,
               height: 42,
               decoration: BoxDecoration(
-                color: iconColor.withValues(alpha: 0.12),
+                color: accent.withValues(alpha: 0.12),
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, color: iconColor, size: 20),
+              child: Icon(icon, color: accent, size: 20),
             ),
             const SizedBox(width: HayPetSpacing.md),
             Expanded(

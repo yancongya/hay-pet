@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../widgets/common/miuix_select.dart';
+import '../../widgets/common/preference_group.dart';
 import '../../providers/ai_settings_provider.dart';
 import '../../theme/tokens.dart';
 import 'settings_subpage_widgets.dart';
@@ -23,12 +25,12 @@ class _AISettingsScreenState extends ConsumerState<AISettingsScreen> {
       title: 'AI 设置',
       subtitle: '服务商、能力绑定和识别策略',
       children: [
-        SettingsSection(
+        HayPetPreferenceGroup(
           children: [
-            SwitchListTile.adaptive(
-              secondary: const Icon(Icons.auto_awesome_outlined),
-              title: const Text('启用 AI 能力'),
-              subtitle: const Text('关闭后，文本和视觉能力不会被业务流程调用'),
+            HayPetPreferenceSwitch(
+              icon: Icons.auto_awesome_outlined,
+              title: '启用 AI 能力',
+              summary: '关闭后，文本和视觉能力不会被业务流程调用',
               value: state.enabled,
               onChanged: state.loading
                   ? null
@@ -111,8 +113,11 @@ class _CapabilityBindingSection extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
           child: Row(
             children: [
-              const TileIcon(icon: Icons.link_outlined),
-              const SizedBox(width: 12),
+              if (MediaQuery.sizeOf(context).width >= 380 ||
+                  MediaQuery.textScalerOf(context).scale(14) < 21) ...[
+                const TileIcon(icon: Icons.link_outlined),
+                const SizedBox(width: 12),
+              ],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -154,6 +159,7 @@ class _CapabilityBindingSection extends ConsumerWidget {
           icon: Icons.image_outlined,
           title: '视觉能力',
           subtitle: '图片理解、照片识别',
+          vision: true,
           selectedProviderId: state.bindings.visionProviderId,
           selectedModel: state.bindings.visionModel,
           providers: state.providers,
@@ -177,8 +183,10 @@ class _CapabilityTile extends StatelessWidget {
     required this.selectedModel,
     required this.providers,
     required this.onSelected,
+    this.vision = false,
   });
 
+  final bool vision;
   final IconData icon;
   final String title;
   final String subtitle;
@@ -195,57 +203,36 @@ class _CapabilityTile extends StatelessWidget {
         ? '未绑定'
         : '${selectedProvider.name} · ${selectedModel.isEmpty ? '未配置模型' : selectedModel}';
 
-    return SettingsInfoTile(
+    final row = SettingsInfoTile(
       icon: icon,
       title: title,
       subtitle: '$subtitle · $value',
-      trailing: Icon(Icons.chevron_right, color: HayPetText.tertiary(context)),
-      onTap: () => _showProviderPicker(context),
+      trailing: providers.isEmpty
+          ? null
+          : Icon(Icons.unfold_more_rounded,
+              color: HayPetText.tertiary(context)),
+    );
+    if (providers.isEmpty) {
+      return SettingsInfoTile(
+          icon: icon, title: title, subtitle: '$subtitle · 未绑定，请先添加服务商');
+    }
+    return HayPetSelect<String>(
+      tooltip: title,
+      wheel: true,
+      value: selectedProvider?.id,
+      options: [
+        for (final provider in providers)
+          HayPetSelectOption(
+              provider.id, '${provider.name} · ${_modelLabel(provider)}'),
+      ],
+      onChanged: (id) => onSelected(providers.firstWhere((p) => p.id == id)),
+      child: row,
     );
   }
 
-  Future<void> _showProviderPicker(BuildContext context) {
-    return showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) {
-        return SafeArea(
-          child: ListView(
-            shrinkWrap: true,
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
-            children: [
-              Text(title, style: HayPetTextStyles.title(context)),
-              const SizedBox(height: 8),
-              if (providers.isEmpty)
-                const ListTile(
-                  leading: Icon(Icons.cloud_off_outlined),
-                  title: Text('暂无服务商'),
-                  subtitle: Text('请先到服务商管理中添加配置'),
-                )
-              else
-                for (final provider in providers)
-                  ListTile(
-                    leading: const Icon(Icons.cloud_outlined),
-                    title: Text(provider.name),
-                    subtitle: Text(provider.textModel.isEmpty
-                        ? provider.baseUrl
-                        : provider.textModel),
-                    trailing: provider.id == selectedProviderId
-                        ? Icon(
-                            Icons.check_circle,
-                            color: Theme.of(context).colorScheme.primary,
-                          )
-                        : null,
-                    onTap: () {
-                      onSelected(provider);
-                      Navigator.of(context).pop();
-                    },
-                  ),
-            ],
-          ),
-        );
-      },
-    );
+  String _modelLabel(AIProviderConfig provider) {
+    final model = vision ? provider.visionModel : provider.textModel;
+    return model.isEmpty ? '未配置模型' : model;
   }
 }
 
@@ -380,42 +367,35 @@ class _ProviderCard extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: textTest?.running == true
-                          ? null
-                          : () => ref
-                              .read(aiSettingsProvider.notifier)
-                              .testProvider(provider.id, AICapability.text),
-                      icon: textTest?.running == true
-                          ? const SizedBox.square(
-                              dimension: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.bolt_outlined),
-                      label: const Text('测试文本'),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: visionTest?.running == true
-                          ? null
-                          : () => ref
-                              .read(aiSettingsProvider.notifier)
-                              .testProvider(provider.id, AICapability.vision),
-                      icon: visionTest?.running == true
-                          ? const SizedBox.square(
-                              dimension: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.image_search_outlined),
-                      label: const Text('测试视觉'),
-                    ),
-                  ),
-                ],
+              _ProviderActionPair(
+                first: OutlinedButton.icon(
+                  onPressed: textTest?.running == true
+                      ? null
+                      : () => ref
+                          .read(aiSettingsProvider.notifier)
+                          .testProvider(provider.id, AICapability.text),
+                  icon: textTest?.running == true
+                      ? const SizedBox.square(
+                          dimension: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.bolt_outlined),
+                  label: const Text('测试文本'),
+                ),
+                second: OutlinedButton.icon(
+                  onPressed: visionTest?.running == true
+                      ? null
+                      : () => ref
+                          .read(aiSettingsProvider.notifier)
+                          .testProvider(provider.id, AICapability.vision),
+                  icon: visionTest?.running == true
+                      ? const SizedBox.square(
+                          dimension: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.image_search_outlined),
+                  label: const Text('测试视觉'),
+                ),
               ),
               _TestResultLine(label: '文本', state: textTest),
               _TestResultLine(label: '视觉', state: visionTest),
@@ -426,6 +406,8 @@ class _ProviderCard extends ConsumerWidget {
           alignment: MainAxisAlignment.end,
           children: [
             TextButton.icon(
+              style: TextButton.styleFrom(
+                  foregroundColor: Theme.of(context).colorScheme.error),
               onPressed: () => _confirmDelete(context, ref),
               icon: const Icon(Icons.delete_outline),
               label: const Text('删除'),
@@ -448,6 +430,9 @@ class _ProviderCard extends ConsumerWidget {
             child: const Text('取消'),
           ),
           FilledButton(
+            style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.error,
+                foregroundColor: Theme.of(context).colorScheme.onError),
             onPressed: () => Navigator.of(context).pop(true),
             child: const Text('删除'),
           ),
@@ -529,18 +514,15 @@ class _AIProviderEditScreenState extends ConsumerState<AIProviderEditScreen> {
               padding: const EdgeInsets.all(14),
               child: Column(
                 children: [
-                  DropdownButtonFormField<AIProviderType>(
-                    initialValue: _type,
-                    decoration: const InputDecoration(labelText: '类型'),
-                    items: [
+                  HayPetSelect<AIProviderType>(
+                    value: _type,
+                    label: '类型',
+                    tooltip: '类型',
+                    options: [
                       for (final type in AIProviderType.values)
-                        DropdownMenuItem(
-                          value: type,
-                          child: Text(_providerTypeLabel(type)),
-                        ),
+                        HayPetSelectOption(type, _providerTypeLabel(type)),
                     ],
                     onChanged: (value) {
-                      if (value == null) return;
                       setState(() {
                         _type = value;
                         final preset = providerPresets[value]!;
@@ -724,4 +706,24 @@ String _providerTypeLabel(AIProviderType type) {
     AIProviderType.qwen => '通义千问',
     AIProviderType.custom => '自定义',
   };
+}
+
+class _ProviderActionPair extends StatelessWidget {
+  const _ProviderActionPair({required this.first, required this.second});
+  final Widget first;
+  final Widget second;
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
+        if (c.maxWidth < 340 &&
+            MediaQuery.textScalerOf(context).scale(14) >= 21) {
+          return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [first, const SizedBox(height: 8), second]);
+        }
+        return Row(children: [
+          Expanded(child: first),
+          const SizedBox(width: 8),
+          Expanded(child: second)
+        ]);
+      });
 }

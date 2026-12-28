@@ -347,3 +347,20 @@ def test_historical_photo_tag_migration_is_idempotent():
     assert second.json() == {"examined": 1, "updated": 0}
     photo = client.get(f"/api/v1/pets/{pet['id']}/photos", headers=headers).json()[0]
     assert photo["tags"] == ["weight", "expense", "我的自定义"]
+
+
+def test_pet_profile_fields_portable_account_roundtrip(tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
+    client = TestClient(app)
+    source = _register(client, "profile_fields_source")
+    target = _register(client, "profile_fields_target")
+    fields = {"acquisition_price": 0, "profile_field_order": ["name", "custom:f1"], "hidden_profile_fields": ["custom:f1"], "custom_profile_fields": [{"id": "f1", "title": "Title", "content": "Text"}]}
+    created = client.post("/api/v1/pets", headers=source, json={"name": "QA", **fields})
+    assert created.status_code == 200
+    exported = client.get("/api/v1/data/export?format=zip", headers=source)
+    assert exported.status_code == 200
+    imported = client.post("/api/v1/data/import", headers=target, files={"file": ("backup.zip", exported.content, "application/zip")}, data={"strategy": "skip"})
+    assert imported.status_code == 200, imported.text
+    restored = client.get("/api/v1/pets", headers=target).json()
+    assert len(restored) == 1
+    assert all(restored[0][key] == value for key, value in fields.items())

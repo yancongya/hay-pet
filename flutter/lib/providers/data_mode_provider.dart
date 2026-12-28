@@ -36,8 +36,7 @@ final dataModeProvider = Provider<DataModeInfo>((ref) {
         repositorySource: RepositorySource.mock,
         storageLabel: 'mock',
         displayLabel: '\u6f14\u793a\u6a21\u5f0f',
-        description:
-            '\u6b63\u5728\u4f7f\u7528\u6f14\u793a\u6570\u636e\uff0c\u9002\u5408\u89c6\u89c9\u9a8c\u6536\u3002',
+        description: '可临时新增、编辑和删除演示记录，退出或重启应用后恢复样例。',
         isPersistent: false,
       ),
     SessionMode.real => const DataModeInfo(

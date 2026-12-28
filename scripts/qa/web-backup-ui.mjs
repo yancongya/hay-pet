@@ -1,0 +1,46 @@
+import {pathToFileURL} from 'node:url';
+const {chromium}=await import(process.env.HEYPET_QA_PLAYWRIGHT ? pathToFileURL(process.env.HEYPET_QA_PLAYWRIGHT).href : 'playwright-core');
+import {writeFileSync,mkdirSync} from 'node:fs';
+import {dirname,join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+const dir=process.env.HEYPET_QA_OUTPUT;
+if(!dir) throw Error('QA output required');
+mkdirSync(dir,{recursive:true});
+const base=process.env.HEYPET_R4_WEB_A;
+const email=process.env.HEYPET_R4_WEB_ADMIN;
+const password=process.env.HEYPET_R4_WEB_PASSWORD;
+if(!base||!email||!password) throw Error('Missing QA credentials');
+const browser=await chromium.launch({...(process.env.HEYPET_QA_CHROME?{executablePath:process.env.HEYPET_QA_CHROME}:{channel:'chrome'}),headless:true});
+const errors=[];
+let ok=false;
+try{
+ const c=await browser.newContext({viewport:{width:1280,height:900},locale:'zh-CN'});
+ const page=await c.newPage(); page.setDefaultTimeout(90000); page.setDefaultNavigationTimeout(120000);
+ page.on('pageerror',e=>errors.push(e.message));
+ await page.goto(base+'/login',{waitUntil:'commit',timeout:120000});
+ await page.locator('input[type=email]').fill(email);
+ await page.locator('input[autocomplete="current-password"]').fill(password);
+ await page.locator('button[type=submit]:visible').click();
+ await page.waitForURL(url=>!url.pathname.endsWith('/login'),{timeout:90000});
+ await page.goto(base+'/settings/backup',{waitUntil:'commit',timeout:120000});
+ await page.getByRole('heading',{name:'服务器快照备份'}).waitFor({timeout:90000});
+ await page.getByRole('button',{name:'新增远端'}).waitFor();
+ await page.screenshot({path:join(dir,'01-backup-admin.png'),fullPage:true});
+ await page.getByRole('button',{name:'新增远端'}).click();
+ const modal=page.locator('.ant-modal:visible').last();
+ await modal.getByText('WebDAV',{exact:true}).waitFor();
+ if(await modal.getByText('Supabase',{exact:true}).count())throw Error('Retired provider still visible');
+ await modal.getByText('S3',{exact:true}).waitFor();
+ await page.waitForTimeout(500); await page.screenshot({path:join(dir,'02-webdav-options.png')});
+ await modal.getByText('S3',{exact:true}).click();
+ await modal.getByText('S3 Endpoint',{exact:true}).waitFor();
+ await page.waitForTimeout(500); const footer=modal.locator('.ant-modal-footer'); const desktop=await footer.boundingBox(); if(!desktop||desktop.y+desktop.height>901)throw Error('Desktop footer clipped'); await page.screenshot({path:join(dir,'03-s3-options.png')});
+ await page.setViewportSize({width:430,height:900});
+ await page.waitForTimeout(500); const narrow=await footer.boundingBox(); if(!narrow||narrow.y+narrow.height>901)throw Error('Narrow footer clipped'); await page.screenshot({path:join(dir,'04-narrow-s3-options.png')}); const body=modal.locator('.ant-modal-body'); await body.evaluate(e=>{e.scrollTop=e.scrollHeight}); await page.waitForTimeout(200); await page.screenshot({path:join(dir,'05-narrow-s3-scroll-bottom.png')});
+ if(errors.length)throw Error('Page error');
+ ok=true;
+ await c.close();
+}finally{
+ await browser.close();
+ writeFileSync(join(dir,'result.json'),JSON.stringify({ok,errors,scope:'Actual local Docker Web admin, login with isolated QA user, no provider credentials entered',at:new Date().toISOString()},null,2));
+}

@@ -21,6 +21,7 @@ class InMemoryPetRepository implements PetRepository {
 
   @override
   Future<Pet> createPet(PetDraft draft) async {
+    validatePetDraftFields(draft);
     final now = DateTime.now();
     final pet = Pet(
       // Wall-clock resolution can assign identical timestamps to rapid creations.
@@ -32,6 +33,11 @@ class InMemoryPetRepository implements PetRepository {
       gender: draft.gender,
       birthDate: draft.birthDate,
       contractDate: draft.contractDate,
+      acquisitionPrice:
+          draft.clearAcquisitionPrice ? null : draft.acquisitionPrice,
+      profileFieldOrder: draft.profileFieldOrder ?? const [],
+      hiddenProfileFields: draft.hiddenProfileFields ?? const [],
+      customProfileFields: draft.customProfileFields ?? const [],
       bandNumber: draft.bandNumber,
       birthplace: draft.birthplace,
       breeder: draft.breeder,
@@ -57,6 +63,7 @@ class InMemoryPetRepository implements PetRepository {
       throw StateError('Pet not found: $id');
     }
     final existing = _pets[index];
+    validatePetDraftFields(draft);
     final updated = Pet(
       id: existing.id,
       name: draft.name,
@@ -66,6 +73,14 @@ class InMemoryPetRepository implements PetRepository {
       gender: draft.gender,
       birthDate: draft.birthDate,
       contractDate: draft.contractDate,
+      acquisitionPrice: draft.clearAcquisitionPrice
+          ? null
+          : draft.acquisitionPrice ?? existing.acquisitionPrice,
+      profileFieldOrder: draft.profileFieldOrder ?? existing.profileFieldOrder,
+      hiddenProfileFields:
+          draft.hiddenProfileFields ?? existing.hiddenProfileFields,
+      customProfileFields:
+          draft.customProfileFields ?? existing.customProfileFields,
       bandNumber: draft.bandNumber,
       birthplace: draft.birthplace,
       breeder: draft.breeder,

@@ -4,7 +4,9 @@ import 'dart:async';
 import 'package:android_alarm_manager_plus/android_alarm_manager_plus.dart';
 import 'package:flutter/widgets.dart';
 import 'package:just_audio/just_audio.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/foundation.dart';
+import 'server_endpoint_store.dart';
+import 'session_credential_store.dart';
 import 'package:http/http.dart' as http;
 
 import '../api/client.dart';
@@ -21,21 +23,30 @@ const _lessonAlarmId = 24071;
 @pragma('vm:entry-point')
 Future<void> playScheduledLessonAlarm() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final prefs = await SharedPreferences.getInstance();
-  await prefs.reload();
   final schedule = await const LessonScheduleStore().load(requireFuture: false);
   if (schedule == null || schedule.audioUrl.isEmpty) return;
   final account = schedule.account;
-  final token = prefs.getString('access_token');
-  if (account == null || token == null) return;
+  if (account == null) return;
+  final expectedBackend = normalizeAccountBackend(account.backendUrl);
+  final active =
+      await const ServerEndpointStore().load(allowLocalHttp: !kReleaseMode);
+  if (normalizeAccountBackend(active.effective) != expectedBackend) return;
+  final token =
+      (await SessionCredentialStore().read(account.backendUrl, reload: true))
+          .token;
+  if (token == null) return;
   var current = true;
   Future<bool> checkSession() async {
     if (!current) return false;
     try {
-      await prefs.reload();
+      final credential =
+          await SessionCredentialStore().read(account.backendUrl, reload: true);
+      final selected =
+          await const ServerEndpointStore().load(allowLocalHttp: !kReleaseMode);
       final owner = await const AccountIdentityStore()
           .lookup(backendUrl: account.backendUrl, token: token);
-      current = prefs.getString('access_token') == token &&
+      current = credential.token == token &&
+          normalizeAccountBackend(selected.effective) == expectedBackend &&
           account.matches(
               backendUrl: account.backendUrl,
               userId: owner,

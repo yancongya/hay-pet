@@ -98,6 +98,42 @@ abstract class AppLocalizations {
     Locale('zh')
   ];
 
+  /// No description provided for @lessonToolTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'语音训练 / 网课'**
+  String get lessonToolTitle;
+
+  /// No description provided for @lessonToolDescription.
+  ///
+  /// In zh, this message translates to:
+  /// **'音频课程、定时播放与训练记录'**
+  String get lessonToolDescription;
+
+  /// No description provided for @lessonNextPlayback.
+  ///
+  /// In zh, this message translates to:
+  /// **'下次播放'**
+  String get lessonNextPlayback;
+
+  /// No description provided for @lessonShowOnHome.
+  ///
+  /// In zh, this message translates to:
+  /// **'首页网课快捷入口'**
+  String get lessonShowOnHome;
+
+  /// No description provided for @lessonShowOnHomeHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅显示或隐藏入口，不影响训练记录和定时播放。'**
+  String get lessonShowOnHomeHint;
+
+  /// No description provided for @lessonShortcutSaveFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'入口保存失败'**
+  String get lessonShortcutSaveFailed;
+
   /// No description provided for @appTitle.
   ///
   /// In zh, this message translates to:
@@ -341,7 +377,7 @@ abstract class AppLocalizations {
   /// No description provided for @profileContractDate.
   ///
   /// In zh, this message translates to:
-  /// **'开始饲养'**
+  /// **'签订契约时间'**
   String get profileContractDate;
 
   /// No description provided for @profileBandNumber.
@@ -373,6 +409,156 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'基础档案'**
   String get profileBasicInfo;
+
+  /// No description provided for @profilePrice.
+  ///
+  /// In zh, this message translates to:
+  /// **'身价'**
+  String get profilePrice;
+
+  /// No description provided for @profilePriceHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'购入或领养时实际支付金额，计入总花费。留空表示未知。'**
+  String get profilePriceHelp;
+
+  /// No description provided for @profilePriceInvalid.
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入有效金额（最多两位小数）'**
+  String get profilePriceInvalid;
+
+  /// No description provided for @profileNameRequired.
+  ///
+  /// In zh, this message translates to:
+  /// **'名字不能为空'**
+  String get profileNameRequired;
+
+  /// No description provided for @profileEditLayout.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑档案布局'**
+  String get profileEditLayout;
+
+  /// No description provided for @profileResetLayout.
+  ///
+  /// In zh, this message translates to:
+  /// **'重置'**
+  String get profileResetLayout;
+
+  /// No description provided for @profileFinishLayout.
+  ///
+  /// In zh, this message translates to:
+  /// **'完成'**
+  String get profileFinishLayout;
+
+  /// No description provided for @profileLayoutHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'拖动调整顺序，隐藏的字段移至下方自定义区。'**
+  String get profileLayoutHint;
+
+  /// No description provided for @profileLayoutEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有显示的基础字段'**
+  String get profileLayoutEmpty;
+
+  /// No description provided for @profileCustom.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义'**
+  String get profileCustom;
+
+  /// No description provided for @profileCustomHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加文本字段，或将基础字段收纳到这里。'**
+  String get profileCustomHint;
+
+  /// No description provided for @profileAddCustom.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加自定义字段'**
+  String get profileAddCustom;
+
+  /// No description provided for @profileEditCustom.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑自定义字段'**
+  String get profileEditCustom;
+
+  /// No description provided for @profileDeleteCustom.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除自定义字段'**
+  String get profileDeleteCustom;
+
+  /// No description provided for @profileDeleteCustomQuestion.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除自定义字段？'**
+  String get profileDeleteCustomQuestion;
+
+  /// No description provided for @profileDeleteCustomHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存档案布局后，此字段及内容将被删除。'**
+  String get profileDeleteCustomHint;
+
+  /// No description provided for @profileMoveToBasic.
+  ///
+  /// In zh, this message translates to:
+  /// **'移至基础档案'**
+  String get profileMoveToBasic;
+
+  /// No description provided for @profileMoveToCustom.
+  ///
+  /// In zh, this message translates to:
+  /// **'移至自定义'**
+  String get profileMoveToCustom;
+
+  /// No description provided for @profileSaveLayout.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存布局'**
+  String get profileSaveLayout;
+
+  /// No description provided for @profileFieldTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'标题'**
+  String get profileFieldTitle;
+
+  /// No description provided for @profileFieldContent.
+  ///
+  /// In zh, this message translates to:
+  /// **'内容'**
+  String get profileFieldContent;
+
+  /// No description provided for @profileNeutered.
+  ///
+  /// In zh, this message translates to:
+  /// **'绝育'**
+  String get profileNeutered;
+
+  /// No description provided for @profileAllergies.
+  ///
+  /// In zh, this message translates to:
+  /// **'过敏信息'**
+  String get profileAllergies;
+
+  /// No description provided for @profileMedicalHistory.
+  ///
+  /// In zh, this message translates to:
+  /// **'病史'**
+  String get profileMedicalHistory;
+
+  /// No description provided for @profileClearContractDate.
+  ///
+  /// In zh, this message translates to:
+  /// **'清除签订契约时间'**
+  String get profileClearContractDate;
 
   /// No description provided for @profileNotFilled.
   ///

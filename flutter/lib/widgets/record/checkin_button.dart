@@ -27,8 +27,8 @@ class CheckinButton extends ConsumerWidget {
     final countdown = eventState.getCountdown(task);
     final isOverdue = countdown < 0;
 
-    return SizedBox(
-      height: size < 48 ? 48 : size,
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: size < 48 ? 48 : size),
       child: FilledButton.tonalIcon(
         onPressed: () async {
           final success = await ref
@@ -53,13 +53,13 @@ class CheckinButton extends ConsumerWidget {
         ),
         style: FilledButton.styleFrom(
           backgroundColor: isOverdue
-              ? Theme.of(context).colorScheme.error.withValues(alpha: 0.12)
+              ? Theme.of(context).colorScheme.errorContainer
               : Theme.of(context).colorScheme.primaryContainer,
           foregroundColor: isOverdue
-              ? Theme.of(context).colorScheme.error
-              : Theme.of(context).colorScheme.primary,
+              ? Theme.of(context).colorScheme.onErrorContainer
+              : Theme.of(context).colorScheme.onPrimaryContainer,
           shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(HayPetRadius.sm)),
+              borderRadius: BorderRadius.circular(HayPetRadius.md)),
         ),
       ),
     );

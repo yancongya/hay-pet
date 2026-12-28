@@ -5,6 +5,16 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 RUN_WEB_SMOKE="${HAYPET_RUN_WEB_SMOKE:-0}"
 RUN_AUTH_JOURNEY="${HAYPET_RUN_AUTH_JOURNEY:-0}"
 RUN_NATIVE_RECORD_SMOKE="${HAYPET_RUN_NATIVE_RECORD_SMOKE:-0}"
+QA_PHASE="${HAYPET_QA_PHASE:-full}"
+case "$QA_PHASE" in
+  full) ;;
+  browser)
+    if [[ "$RUN_WEB_SMOKE" != "1" || "$RUN_AUTH_JOURNEY" != "1" || "$RUN_NATIVE_RECORD_SMOKE" != "1" ]]; then
+      echo "[smoke-sync] Browser phase requires web, authenticated and native HTTP smoke." >&2
+      exit 1
+    fi ;;
+  *) echo "[smoke-sync] Unknown QA phase: $QA_PHASE" >&2; exit 1 ;;
+esac
 PORT_A="${HAYPET_WEB_PORT_A:-5190}"
 PORT_B="${HAYPET_WEB_PORT_B:-5191}"
 API_PORT="${HAYPET_API_PORT:-18080}"
@@ -21,6 +31,21 @@ run_step() {
   shift
   printf '\n[smoke-sync] %s\n' "$title"
   "$@"
+}
+
+prepare_playwright() {
+  if [[ -n "${HAYPET_PLAYWRIGHT_ROOT:-}" ]]; then
+    PLAYWRIGHT_TMP="$HAYPET_PLAYWRIGHT_ROOT"
+    if [[ ! -f "$PLAYWRIGHT_TMP/node_modules/playwright/package.json" ]]; then
+      echo "[smoke-sync] Prepared Playwright dependency is missing." >&2
+      return 1
+    fi
+  else
+    PLAYWRIGHT_TMP="$(mktemp -d)"
+    TEMP_DIRS+=("$PLAYWRIGHT_TMP")
+    run_step "Install temporary Playwright package" \
+      npm --prefix "$PLAYWRIGHT_TMP" install --silent playwright@1.58.0
+  fi
 }
 
 invalidate_flutter_web_entrypoints() {
@@ -86,6 +111,9 @@ if [[ -z "$SERVER_PYTHON" ]]; then
   fi
 fi
 
+# Children must use the exact interpreter already verified below.
+export HAYPET_SERVER_PYTHON="$SERVER_PYTHON"
+
 if ! "$SERVER_PYTHON" -m pytest --version >/dev/null 2>&1; then
   cat >&2 <<EOF
 [smoke-sync] pytest is not available for: $SERVER_PYTHON
@@ -128,12 +156,13 @@ for port in ports:
             raise SystemExit(f'[smoke-sync] Port {port} is occupied. Select a separate HAYPET_*_PORT; do not reuse another service.')
 PY
 
+if [[ "$QA_PHASE" == "full" ]]; then
 # Always run real SDK traffic; the helper owns its temporary DB and MCP-enabled API.
 run_step "MCP SDK/SSE real-account session smoke (required)" \
   "$SERVER_PYTHON" scripts/smoke-mcp-session.py --port "$MCP_API_PORT"
 
 run_step "Server sync contract tests" \
-  bash -lc "cd server && '$SERVER_PYTHON' -m pytest tests/test_sync_contract.py tests/test_sync_e2e_contract.py tests/test_settings_sync_receipts.py tests/test_account_settings_contract.py tests/test_user_tags_contract.py tests/test_event_tag_ids_contract.py tests/test_record_push_projection.py tests/test_record_rest_sync.py tests/test_photo_push_projection.py tests/test_pet_tag_push_lifecycle.py tests/test_pet_tag_sync_receipts.py tests/test_pet_delete_lifecycle.py tests/test_pet_deletion_evidence.py tests/test_private_media.py tests/test_media_namespaces.py tests/test_media_ranges.py tests/test_recovery_update_guards.py tests/test_media_upload_sessions.py"
+  bash -c "cd server && '$SERVER_PYTHON' -m pytest tests/test_sync_contract.py tests/test_sync_e2e_contract.py tests/test_settings_sync_receipts.py tests/test_account_settings_contract.py tests/test_user_tags_contract.py tests/test_event_tag_ids_contract.py tests/test_record_push_projection.py tests/test_record_rest_sync.py tests/test_photo_push_projection.py tests/test_pet_tag_push_lifecycle.py tests/test_pet_tag_sync_receipts.py tests/test_pet_delete_lifecycle.py tests/test_pet_deletion_evidence.py tests/test_private_media.py tests/test_media_namespaces.py tests/test_media_ranges.py tests/test_recovery_update_guards.py tests/test_media_upload_sessions.py"
 
 run_step "Flutter sync and AI tests" \
   bash "$ROOT_DIR/scripts/run-flutter-test.sh" --concurrency=1 test/sync_engine_test.dart test/sync_change_store_test.dart test/sync_change_store_session_test.dart test/sync_queue_zone_test.dart test/syncing_record_repository_test.dart test/sync_realtime_service_test.dart test/ai_chat_provider_test.dart test/pet_config_repository_test.dart test/media_resolver_test.dart test/user_facing_error_test.dart test/user_tag_sync_test.dart test/native_record_sync_test.dart test/native_record_draft_fidelity_test.dart test/record_api_timestamp_test.dart test/record_form_dialog_contract_test.dart
@@ -187,8 +216,12 @@ run_step "Pet config real-account pull smoke" \
 run_step "User tags real-account cross-client smoke" \
   bash scripts/smoke-user-tags-sync.sh
 
-  run_step "Flutter sync analyze" \
-    bash -lc "cd '$ROOT_DIR/flutter' && flutter analyze lib/database/app_database.dart lib/repositories/drift_photo_repository.dart lib/repositories/photo_repository_provider.dart lib/repositories/photo_repository_provider_io.dart lib/repositories/syncing_photo_repository.dart lib/providers/photo_providers.dart lib/services/sync_pull_applier_io.dart lib/screens/settings/sync_backup_screen.dart lib/screens/settings/sync_detail_screen.dart lib/models/pet_config.dart lib/repositories/api_pet_config_repository.dart lib/providers/pet_config_provider.dart lib/utils/media_resolver.dart lib/screens/pet_profile/pet_profile_screen.dart lib/models/user_tag.dart lib/repositories/user_tag_repository.dart lib/repositories/api_user_tag_repository.dart lib/repositories/drift_user_tag_repository.dart lib/repositories/syncing_user_tag_repository.dart lib/providers/user_tag_providers.dart test/sync_engine_test.dart test/sync_realtime_service_test.dart test/ai_chat_provider_test.dart test/pet_config_repository_test.dart test/media_resolver_test.dart test/pet_config_real_account_smoke_test.dart test/user_tag_sync_test.dart test/user_tag_real_account_smoke_test.dart"
+else
+  printf '\n[smoke-sync] Explicit browser phase: prior contract/MCP/catalog/tag checks not included in this run.\n'
+fi
+
+run_step "Flutter sync analyze" \
+    bash -c "cd '$ROOT_DIR/flutter' && flutter analyze lib/database/app_database.dart lib/repositories/drift_photo_repository.dart lib/repositories/photo_repository_provider.dart lib/repositories/photo_repository_provider_io.dart lib/repositories/syncing_photo_repository.dart lib/providers/photo_providers.dart lib/services/sync_pull_applier_io.dart lib/screens/settings/sync_backup_screen.dart lib/screens/settings/sync_detail_screen.dart lib/models/pet_config.dart lib/repositories/api_pet_config_repository.dart lib/providers/pet_config_provider.dart lib/utils/media_resolver.dart lib/screens/pet_profile/pet_profile_screen.dart lib/models/user_tag.dart lib/repositories/user_tag_repository.dart lib/repositories/api_user_tag_repository.dart lib/repositories/drift_user_tag_repository.dart lib/repositories/syncing_user_tag_repository.dart lib/providers/user_tag_providers.dart test/sync_engine_test.dart test/sync_realtime_service_test.dart test/ai_chat_provider_test.dart test/pet_config_repository_test.dart test/media_resolver_test.dart test/pet_config_real_account_smoke_test.dart test/user_tag_sync_test.dart test/user_tag_real_account_smoke_test.dart"
 
 run_step "Whitespace check" git diff --check
 
@@ -207,15 +240,12 @@ if [[ "$RUN_WEB_SMOKE" == "1" ]]; then
     DEMO_PREVIEW="false"
   fi
   run_step "Flutter release web build" \
-    bash -lc "cd flutter && flutter build web --release --no-wasm-dry-run --pwa-strategy=none --dart-define=HAYPET_DEMO_PREVIEW=$DEMO_PREVIEW --dart-define=HAYPET_API_BASE_URL=http://127.0.0.1:${API_PORT}/api/v1"
+    bash -c "cd flutter && flutter build web --release --no-wasm-dry-run --pwa-strategy=none --dart-define=HAYPET_DEMO_PREVIEW=$DEMO_PREVIEW --dart-define=HAYPET_API_BASE_URL=http://127.0.0.1:${API_PORT}/api/v1"
   start_static_server_if_needed "$PORT_A"
   start_static_server_if_needed "$PORT_B"
   sleep 2
 
-  PLAYWRIGHT_TMP="$(mktemp -d)"
-  TEMP_DIRS+=("$PLAYWRIGHT_TMP")
-  run_step "Install temporary Playwright package" \
-    npm --prefix "$PLAYWRIGHT_TMP" install --silent playwright
+  prepare_playwright
 
   run_step "Dual Flutter web preview smoke" \
     env HAYPET_WEB_URLS="http://127.0.0.1:${PORT_A},http://127.0.0.1:${PORT_B}" \
@@ -237,17 +267,14 @@ if [[ "$RUN_AUTH_JOURNEY" == "1" ]]; then
 
   if [[ "$RUN_WEB_SMOKE" != "1" ]]; then
     run_step "Flutter release web build" \
-      bash -lc "cd flutter && flutter build web --release --no-wasm-dry-run --pwa-strategy=none --dart-define=HAYPET_DEMO_PREVIEW=false --dart-define=HAYPET_API_BASE_URL=http://127.0.0.1:${API_PORT}/api/v1"
+      bash -c "cd flutter && flutter build web --release --no-wasm-dry-run --pwa-strategy=none --dart-define=HAYPET_DEMO_PREVIEW=false --dart-define=HAYPET_API_BASE_URL=http://127.0.0.1:${API_PORT}/api/v1"
     start_static_server_if_needed "$PORT_A"
     start_static_server_if_needed "$PORT_B"
     sleep 2
   fi
 
   if [[ -z "${PLAYWRIGHT_TMP:-}" ]]; then
-    PLAYWRIGHT_TMP="$(mktemp -d)"
-    TEMP_DIRS+=("$PLAYWRIGHT_TMP")
-    run_step "Install temporary Playwright package" \
-      npm --prefix "$PLAYWRIGHT_TMP" install --silent playwright
+    prepare_playwright
   fi
 fi
 

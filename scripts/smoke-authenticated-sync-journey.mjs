@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { themeSettings, assertRenderedTheme } from './audit-web-pages.mjs';
+import { themeSettings, assertRenderedTheme, openFlutterLesson } from './audit-web-pages.mjs';
 import { sharedSettingsDefaults, flattenSettings, assertSettingsEqual,
   assertNonDefaultSettings, waitForSettingsValues } from './settings-journey-values.mjs';
 
@@ -33,6 +33,9 @@ if (!urlA || !urlB) {
 }
 
 async function launchBrowser() {
+  if (process.env.PW_EXECUTABLE_PATH) {
+    return chromium.launch({executablePath:process.env.PW_EXECUTABLE_PATH,headless:true});
+  }
   try {
     return await chromium.launch({
       channel: process.env.PW_CHANNEL || 'chrome',
@@ -146,11 +149,21 @@ function assertOk(response, label) {
   return response.data;
 }
 
-async function putToken(page, token) {
-  await page.evaluate((token) => {
-    localStorage.setItem('access_token', token);
-    localStorage.setItem('flutter.access_token', JSON.stringify(token));
-  }, token);
+// SharedPreferences Web JSON-encodes its string value; the app's new
+// credential is itself a JSON document bound to the authenticating backend.
+// Never read the retired key or seed a synthetic session into the browser.
+async function persistedFlutterToken(page) {
+  return page.evaluate(backend => {
+    const raw = localStorage.getItem('flutter.session.credentials.v2');
+    if (raw === null) return null;
+    try {
+      const record = JSON.parse(JSON.parse(raw));
+      return record.backend === backend && typeof record.token === 'string'
+        && record.token.length > 0 ? record.token : null;
+    } catch {
+      throw new Error('Invalid backend-bound Flutter session preference');
+    }
+  }, apiBase.replace(/\/+$/, ''));
 }
 
 async function enableFlutterSemantics(page) {
@@ -220,7 +233,6 @@ async function assertFlutterLatestWeight(page, value) {
 }
 
 async function assertFlutterAccountUi(page, token) {
-  await putToken(page, token);
   await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
   await page.waitForSelector('flutter-view', { state: 'attached', timeout: 120000 });
   await enableFlutterSemantics(page);
@@ -251,11 +263,7 @@ async function assertFlutterAccountUi(page, token) {
   await cloudServiceEntry.waitFor({ state: 'visible', timeout: 10000 });
   await cloudServiceEntry.click();
 
-  const cloudTab = page.locator('flt-semantics[role="button"]', {
-    hasText: /^云同步$/,
-  });
-  await cloudTab.waitFor({ state: 'visible', timeout: 10000 });
-  await cloudTab.click();
+  await activateFlutterCloudPanel(page);
   try {
     await page.locator('flt-semantics', { hasText: /账号已连接/ }).first().waitFor({
       state: 'visible',
@@ -284,15 +292,24 @@ async function assertFlutterAccountUi(page, token) {
   });
 }
 
+async function activateFlutterCloudPanel(page) {
+  const syncPanel = page.getByRole('group', { name: /^同步与备份\s/ });
+  await syncPanel.waitFor();
+  await syncPanel.getByRole('button', { name: '云端协同', exact: true }).click();
+  const activate = syncPanel.getByRole('button', {name:'启用云端协同',exact:true});
+  if (await activate.isVisible()) {
+    await activate.click();
+    await activate.waitFor({state:'hidden'});
+  }
+  await syncPanel.getByRole('switch').waitFor();
+  return syncPanel;
+}
+
 async function openFlutterCloudUi(page) {
   await enableFlutterSemantics(page);
   await page.getByRole('button', { name: '设置', exact: true }).last().click();
   await page.locator('flt-semantics[role="button"]', { hasText: /^云服务\n/ }).first().click();
-  const syncPanel = page.getByRole('group', { name: /^同步与备份\s/ });
-  await syncPanel.waitFor();
-  await syncPanel.getByRole('button', { name: '云同步', exact: true }).click();
-  await syncPanel.getByRole('switch').waitFor();
-  return syncPanel;
+  return activateFlutterCloudPanel(page);
 }
 
 async function loginFlutterUi(page, username, password, expectedUserId) {
@@ -312,11 +329,79 @@ async function submitFlutterCredentials(page, username, password, expectedUserId
     throw new Error('Flutter login form did not authenticate the expected account');
   }
   await page.locator('flt-semantics[role="button"]', { hasText: /^账号已连接/ }).first().waitFor();
-  const persistedToken = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem('flutter.access_token') || 'null'));
+  const persistedToken = await persistedFlutterToken(page);
+  if (!persistedToken || persistedToken !== session.access_token) throw new Error('Flutter login did not persist the actual backend-bound session');
   const user = assertOk(await api(page, '/auth/me', { token: persistedToken }), 'Flutter persisted account');
   if (user.id !== expectedUserId) throw new Error('Flutter persisted a different account');
   return persistedToken;
+}
+
+async function assertFlutterBuildIdentity(page, baseUrl, token, seededDevice, outputDir) {
+  await mkdir(outputDir,{recursive:true});
+  const manifestResponse=await page.request.get(new URL('version.json',baseUrl.endsWith('/')?baseUrl:baseUrl+'/').href);
+  if(!manifestResponse.ok())throw Error('Flutter build has no version.json');
+  const manifest=await manifestResponse.json();
+  const version=String(manifest.version||'')+'+'+String(manifest.build_number||'');
+  if(!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?\+\d+$/.test(version))throw Error('Invalid actual Flutter Web build identity');
+  const otaRequests=[];const observe=request=>{try{if(new URL(request.url()).hostname.includes('shorebird'))otaRequests.push(true)}catch{}};
+  const runtimeErrors=[];const onPageError=error=>runtimeErrors.push(error.name);
+  page.on('request',observe);
+  page.on('pageerror',onPageError);
+  try{
+    await page.reload({waitUntil:'domcontentloaded',timeout:30000});
+    await page.waitForSelector('flutter-view',{state:'attached',timeout:120000});
+    await enableFlutterSemantics(page);
+    await page.getByRole('button',{name:'设置',exact:true}).last().click();
+    await page.locator('flt-semantics[role="button"]',{hasText:/^关于 HeyPet/}).last().click();
+    await page.locator('flt-semantics').filter({hasText:version}).last().waitFor({timeout:30000});
+    await page.locator('flt-semantics').filter({hasText:/当前构建不支持签名热补丁/}).last().waitFor({timeout:15000});
+    await page.screenshot({path:join(outputDir,'flutter-web-build-identity.png')});
+    // Device registration/heartbeat is lazy: opening About cannot update the
+    // device. Exercise the real management screen rather than polling idle state.
+    await page.reload({waitUntil:'domcontentloaded',timeout:30000});
+    await page.waitForSelector('flutter-view',{state:'attached',timeout:120000});
+    await enableFlutterSemantics(page);
+    await page.getByRole('button',{name:'设置',exact:true}).last().click();
+    const listing=await waitForActionResponse(page,response=>
+      response.request().method()==='GET' && response.url().includes('/devices?view='),
+      ()=>page.locator('flt-semantics[role="button"]',{hasText:/^设备管理/}).first().click());
+    if(!listing.ok())throw Error('Flutter device management did not load its real list');
+    let matched=false;
+    for(let i=0;i<40;i++){
+      const result=assertOk(await api(page,'/devices?view=sessions',{token}),'device version readback');
+      if(result.items.some(row=>row.id===seededDevice.id&&row.app_version===version)){matched=true;break;}
+      await page.waitForTimeout(500);
+    }
+    if(!matched)throw Error('Existing Flutter Web device ID did not update to actual app version');
+    await page.locator('flt-semantics').filter({hasText:version}).last().waitFor({timeout:15000});
+    await page.screenshot({path:join(outputDir,'flutter-web-device-identity.png')});
+    if(otaRequests.length)throw Error('Unsupported Flutter Web build attempted an OTA service');
+    if(runtimeErrors.length)throw Error('Flutter build identity raised runtime errors: '+runtimeErrors.join(', '));
+    await writeFile(join(outputDir,'flutter-web-build-identity.json'),JSON.stringify({version,existingDeviceUpdated:true,unsupportedPatchNoNetwork:true,runtimeErrors:runtimeErrors.length},null,2));
+  }finally{
+    page.off('request',observe);
+    page.off('pageerror',onPageError);
+    await page.reload({waitUntil:'domcontentloaded',timeout:30000});
+    await page.waitForSelector('flutter-view',{state:'attached',timeout:120000});
+    await enableFlutterSemantics(page);
+  }
+}
+
+// Canvas semantics can overlap a real visible control. Use actual keyboard
+// activation or pointer coordinates, and require the visible preview to close.
+async function closeFlutterPreview(page) {
+  const close = page.getByRole('button', { name: '关闭预览', exact: true });
+  await close.waitFor({state:'visible'});
+  await close.focus();
+  await page.keyboard.press('Enter');
+  try {
+    await close.waitFor({state:'hidden',timeout:1000});
+  } catch {
+    const bounds=await close.boundingBox();
+    if (!bounds) throw new Error('Close control bounds missing');
+    await page.mouse.click(bounds.x+bounds.width/2,bounds.y+bounds.height/2);
+  }
+  await close.waitFor({state:'hidden'});
 }
 
 async function assertRecordForms(vueClient, flutterPage, token, pet, outputDir) {
@@ -352,7 +437,7 @@ async function assertRecordForms(vueClient, flutterPage, token, pet, outputDir) 
   await flutterPage.getByText('添加照片或视频', { exact: true }).click();
   const [chooser] = await Promise.all([
     flutterPage.waitForEvent('filechooser'),
-    flutterPage.getByText('从相册选择照片', { exact: true }).click(),
+    flutterAlbumSource(flutterPage).click(),
   ]);
   // Real PNG bytes go through the Flutter picker and shared upload repository.
   const attachmentResponse = await waitForActionResponse(flutterPage, response =>
@@ -378,15 +463,7 @@ async function assertRecordForms(vueClient, flutterPage, token, pet, outputDir) 
   await flutterPage.getByLabel('视频', { exact: true }).click();
   const videoPreview = await assertFlutterVideoPlayback(flutterPage, outputDir, 'record-video');
   const recordVideoElement = await flutterPage.locator('video').last().elementHandle();
-  const close = flutterPage.getByRole('button', { name: '关闭预览', exact: true });
-  await close.focus(); await flutterPage.keyboard.press('Enter');
-  await flutterPage.waitForTimeout(500);
-  if (await close.count()) {
-    const bounds=await close.boundingBox();
-    if (!bounds) throw new Error('Close control bounds missing');
-    await flutterPage.mouse.click(bounds.x+bounds.width/2,bounds.y+bounds.height/2);
-  }
-  await close.waitFor({state:'hidden'});
+  await closeFlutterPreview(flutterPage);
   await flutterPage.screenshot({path:join(outputDir,'record-preview-closed.png')});
   await flutterPage.waitForFunction(video => !video.isConnected && video.paused, recordVideoElement);
   const flutterResponse = await waitForActionResponse(flutterPage, response =>
@@ -523,7 +600,8 @@ async function assertRecordForms(vueClient, flutterPage, token, pet, outputDir) 
   if (await flutterPage.getByRole('button', { name: '删除照片', exact: true }).count()) {
     throw new Error('Record attachment incorrectly exposes independent deletion');
   }
-  const favoriteControl = flutterPage.getByRole('button', { name: '收藏照片', exact: true });
+  // New mixed-media controls use generic names; retain the old signed candidate's photo-only labels for compatibility.
+  const favoriteControl = flutterPage.getByRole('button', { name: /^(收藏|收藏照片)$/, exact: true });
   const favoriteBounds = await favoriteControl.boundingBox();
   if (!favoriteBounds) throw new Error('Album favorite control has no visible bounds');
   // Click the real Flutter canvas target rather than dispatching a semantic
@@ -544,7 +622,15 @@ async function assertRecordForms(vueClient, flutterPage, token, pet, outputDir) 
   const [currentPage] = counter.split('/').map(value => Number(value.trim()));
   const start = currentPage > 1 ? 0.15 : 0.8;
   const end = currentPage > 1 ? 0.8 : 0.15;
-  await flutterPage.getByRole('button', { name: '播放视频', exact: true }).click();
+  const albumPlay=flutterPage.getByRole('button',{name:'播放视频',exact:true});
+  await albumPlay.focus();
+  await flutterPage.keyboard.press('Enter');
+  await flutterPage.waitForTimeout(400);
+  if(await galleryVideo.evaluate(video=>video.paused)){
+    const playBounds=await albumPlay.boundingBox();
+    if(!playBounds)throw Error('Album play control has no visible bounds');
+    await flutterPage.mouse.click(playBounds.x+playBounds.width/2,playBounds.y+playBounds.height/2);
+  }
   await flutterPage.waitForFunction(video => !video.paused, previousVideo);
   const cdp = await flutterPage.context().newCDPSession(flutterPage);
   try {
@@ -563,7 +649,7 @@ async function assertRecordForms(vueClient, flutterPage, token, pet, outputDir) 
   }
   await flutterPage.waitForFunction(video => !video.isConnected && video.paused, previousVideo);
   albumVideo.touchPageChangeDisposedPlayer = true;
-  await flutterPage.getByRole('button', { name: '关闭预览', exact: true }).click();
+  await closeFlutterPreview(flutterPage);
   // The video was already removed by the swipe; its absence cannot prove exit.
   await flutterPage.getByRole('button', { name: '关闭预览', exact: true }).waitFor({ state: 'hidden' });
   await flutterPage.waitForFunction(() => !document.querySelector('video'));
@@ -584,7 +670,7 @@ async function assertRecordForms(vueClient, flutterPage, token, pet, outputDir) 
     response.request().method() === 'PUT' && response.url().endsWith(`/photos/${videoPhoto.id}`),
   () => page.locator('.lb-action-btn.active').click());
   if (!unfavorited.ok() || (await unfavorited.json()).is_favorite) throw new Error('Web album unfavorite did not persist');
-  await flutterPage.getByRole('button', { name: '收藏照片', exact: true }).waitFor();
+  await flutterPage.getByRole('button', { name: /^(收藏|收藏照片)$/, exact: true }).waitFor();
   await page.locator('.lb-tag-add').click();
   await page.locator('.lb-tag-input').fill(albumTag.name);
   const tagged = await waitForActionResponse(page, response =>
@@ -600,9 +686,9 @@ async function assertRecordForms(vueClient, flutterPage, token, pet, outputDir) 
     throw new Error('Lesson audio leaked into Flutter album');
   }
   await flutterPage.getByRole('checkbox', { name: albumTag.name, exact: true }).waitFor();
-  await flutterPage.getByRole('button', { name: '收藏照片', exact: true }).waitFor();
+  await flutterPage.getByRole('button', { name: /^(收藏|收藏照片)$/, exact: true }).waitFor();
   await flutterPage.screenshot({ path: join(outputDir, 'album-flutter-persisted-tags.png') });
-  await flutterPage.getByRole('button', { name: '关闭预览', exact: true }).click();
+  await closeFlutterPreview(flutterPage);
 
   const manualPhoto = assertOk(await api(flutterPage, `/pets/${pet.id}/photos`, {
     method: 'POST', token, body: { name: '相册删除验收', url: attachment.url,
@@ -652,11 +738,19 @@ async function assertRecordForms(vueClient, flutterPage, token, pet, outputDir) 
   };
 }
 
+// The new mixed source sheet exposes a stable Flutter Web semantics identifier.
+// The old signed candidate has no identifier and uses the unambiguous legacy
+// label; never match the underlying album tab/title.
+function flutterAlbumSource(page) {
+  return page.locator('flt-semantics[flt-semantics-identifier="media-source-album"]')
+    .or(page.getByText('从相册选择照片', { exact: true }));
+}
+
 async function assertCatalogPickerUploads(webPage, flutterPage, token, pet, audioFixture, outputDir) {
-  await flutterPage.getByRole('button', { name: '上传照片', exact: true }).click();
+  await flutterPage.getByRole('button', { name: /^(添加到相册|上传照片)$/, exact: true }).click();
   const [imageChooser] = await Promise.all([
     flutterPage.waitForEvent('filechooser'),
-    flutterPage.getByText('从相册选择照片', { exact: true }).click(),
+    flutterAlbumSource(flutterPage).click(),
   ]);
   const imageResponse = await waitForActionResponse(flutterPage, response =>
     response.request().method() === 'POST' && response.url().endsWith(`/pets/${pet.id}/photos`),
@@ -674,14 +768,14 @@ async function assertCatalogPickerUploads(webPage, flutterPage, token, pet, audi
   await flutterPage.getByRole('button', { name: '关闭预览', exact: true }).waitFor();
   await flutterPage.screenshot({ path: join(outputDir, 'album-picker-flutter.png') });
   await webPage.screenshot({ path: join(outputDir, 'album-picker-web.png') });
-  await flutterPage.getByRole('button', { name: '关闭预览', exact: true }).click();
+  await closeFlutterPreview(flutterPage);
 
   if (!audioFixture) throw new Error('Missing real WAV fixture for lesson picker');
   const bytes = await flutterPage.request.get(new URL(audioFixture.url, apiBase).href,
     { headers: { authorization: `Bearer ${token}` } });
   if (!bytes.ok()) throw new Error('Could not read the real WAV fixture');
   const audioBytes = await bytes.body();
-  await flutterPage.getByRole('button', { name: '网课', exact: true }).last().click();
+  await openFlutterLesson(flutterPage);
   await webPage.goto(`${vueUrl}/online-lessons`, { waitUntil: 'networkidle' });
   const [audioChooser] = await Promise.all([
     flutterPage.waitForEvent('filechooser'),
@@ -714,7 +808,29 @@ async function assertCatalogPickerUploads(webPage, flutterPage, token, pet, audi
   const metadata = typeof event.metadata === 'string' ? JSON.parse(event.metadata) : event.metadata;
   if (!eventResponse.ok() || metadata?.audio_id !== audio.id || metadata?.completed !== true
       || metadata?.loop_count !== 1) throw new Error('Web playback did not record the Flutter-uploaded audio');
-  await flutterPage.getByText(event.description, { exact: false }).last().waitFor();
+  // The recent playback panel is below the lazily built audio list.
+  // Scroll the real viewport rather than waiting for an offscreen semantics node.
+  // ListTile combines title and subtitle in one Flutter semantics node.
+  // Match the real event title within its full (title + date) row.
+  const playbackEntry = flutterPage.getByRole('group', { name: /^最近播放/ })
+    .locator('flt-semantics').filter({ hasText: event.description }).last();
+  const viewport = flutterPage.viewportSize();
+  await flutterPage.mouse.move(viewport.width / 2, viewport.height * 0.65);
+  for (let attempt = 0; attempt < 24; attempt++) {
+    const bounds = await playbackEntry.count() ? await playbackEntry.boundingBox() : null;
+    if (bounds && bounds.y >= 110 && bounds.y + bounds.height < viewport.height - 85) break;
+    await flutterPage.mouse.wheel(0, 440);
+    await flutterPage.waitForTimeout(400);
+  }
+  await playbackEntry.waitFor({ state: 'visible' });
+  const playbackBounds = await playbackEntry.boundingBox();
+  if (!playbackBounds || playbackBounds.y < 0 || playbackBounds.y + playbackBounds.height >= viewport.height - 75) {
+    throw new Error('Synced lesson event is not visible above the Flutter bottom navigation');
+  }
+  const events = assertOk(await api(flutterPage, '/pets/'+pet.id+'/events', { token }), 'lesson playback readback');
+  if (!events.some(row => row.id === event.id && row.description === event.description)) {
+    throw new Error('Flutter lesson playback event ID or description did not persist');
+  }
   await flutterPage.screenshot({ path: join(outputDir, 'lesson-playback-flutter.png') });
   const persisted = assertOk(await api(flutterPage, `/pets/${pet.id}/photos`, { token }), 'picker media readback');
   if (![image, audio].every(expected => persisted.some(photo => photo.id === expected.id
@@ -797,8 +913,7 @@ async function assertFlutterPetRefresh(page, token, petName) {
     state: 'visible',
     timeout: 15000,
   });
-  const persistedToken = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem('flutter.access_token') || 'null'));
+  const persistedToken = await persistedFlutterToken(page);
   if (persistedToken !== token) throw new Error('Flutter login did not survive reload');
 }
 
@@ -949,8 +1064,7 @@ async function assertMemberPasswordJourney(browser, account, petName, outputDir,
   await page.locator('.dialog-overlay').waitFor({ state: 'hidden' });
 
   const oldWebToken = await existing.vue.page.evaluate(() => localStorage.getItem('access_token'));
-  const oldFlutterToken = await existing.flutter.page.evaluate(() =>
-    JSON.parse(localStorage.getItem('flutter.access_token') || 'null'));
+  const oldFlutterToken = await persistedFlutterToken(existing.flutter.page);
   if (!oldWebToken || !oldFlutterToken) throw new Error('Existing sessions missing before reset');
   await connectSyncSocket(existing.flutter.page, oldFlutterToken);
 
@@ -1010,8 +1124,7 @@ async function assertMemberPasswordJourney(browser, account, petName, outputDir,
     throw new Error('Expired Flutter account still connects or retries realtime');
   }
   existing.flutter.page.off('websocket', observeExpiredSocket);
-  const retainedToken = await existing.flutter.page.evaluate(() =>
-    JSON.parse(localStorage.getItem('flutter.access_token') || 'null'));
+  const retainedToken = await persistedFlutterToken(existing.flutter.page);
   if (retainedToken !== oldFlutterToken) throw new Error('Flutter silently removed or replaced the expired session');
   await existing.flutter.page.screenshot({ path: join(outputDir, 'password-reset-flutter-expired.png'), animations: 'disabled' });
   await expiredEntry.click();
@@ -1439,8 +1552,27 @@ async function openFlutterPreferences(page) {
 }
 
 async function leaveFlutterPreferences(page) {
-  await page.keyboard.press('Escape');
-  await flutterSettingsButton(page, /^个性化设置(?:\s|$)/).waitFor();
+  // The appearance sheet has an explicit close button; the media/record
+  // sub-sheets replace it and expose a real modal barrier. Escape can be
+  // consumed by a focused Flutter Web control, leaving the sheet open.
+  await page.waitForTimeout(350);
+  const close = page.getByRole('button', {name:'关闭个性化设置',exact:true});
+  const barrier = page.getByRole('button', {name:/^(Dismiss|关闭)$/,exact:true}).last();
+  if (await close.isVisible()) {
+    await close.click();
+    await close.waitFor({state:'hidden'});
+  } else if (await barrier.isVisible()) {
+    await barrier.click();
+    await barrier.waitFor({state:'hidden'});
+  }
+  const entry = flutterSettingsButton(page, /^个性化设置(?:\s|$)/);
+  const viewport = page.viewportSize();
+  for (let i=0; i<10 && !(await entry.isVisible()); i++) {
+    await page.mouse.move(viewport.width/2, viewport.height*0.65);
+    await page.mouse.wheel(0, 380);
+    await page.waitForTimeout(200);
+  }
+  await entry.waitFor({state:'visible'});
   await flutterSettingsButton(page, /^(返回|Back)$/).click();
   await page.getByRole('button', { name: /^(首页|Home)$/, exact: true }).last().waitFor();
 }
@@ -1506,10 +1638,8 @@ async function setFlutterSettingUi(page, field, value) {
     const control = page.getByRole('button', { name: option, exact: true }).last();
     await control.click();
     await control.waitFor({ state: 'hidden' });
-  } else await page.keyboard.press('Escape');
-  await flutterSettingsButton(page, /^个性化设置(?:\s|$)/).waitFor();
-  await flutterSettingsButton(page, /^(返回|Back)$/).click();
-  await page.getByRole('button', { name: /^(首页|Home)$/, exact: true }).last().waitFor();
+  }
+  await leaveFlutterPreferences(page);
 }
 
 async function syncFlutterSettingsUi(page) {
@@ -1571,7 +1701,7 @@ async function readWebSettingsUi(page) {
 async function assertSettingsJourney(browser, webClient, flutterClient, account, outputDir) {
   const web = webClient.page, flutter = flutterClient.page;
   let token = await web.evaluate(() => localStorage.getItem('access_token'));
-  const flutterToken = await flutter.evaluate(() => JSON.parse(localStorage.getItem('flutter.access_token')));
+  const flutterToken = await persistedFlutterToken(flutter);
   for (const [page, auth] of [[web, token], [flutter, flutterToken]]) {
     if (assertOk(await api(page, '/auth/me', { token: auth }), 'settings account').id !== account.id) {
       throw new Error('Settings clients do not share an authenticated account');
@@ -1615,15 +1745,15 @@ async function assertSettingsJourney(browser, webClient, flutterClient, account,
     await web.getByText('Video not supported with current settings', { exact: true }).last().waitFor();
     if (mediaUploads !== uploadsBefore) throw new Error('Disabled Web video was uploaded');
     await flutter.getByRole('button', { name: /^(相册|Photos)$/, exact: true }).last().click();
-    await flutter.getByRole('button', { name: '上传照片', exact: true }).click();
-    await flutter.getByText('从相册选择照片', { exact: true }).waitFor();
+    await flutter.getByRole('button', { name: /^(添加到相册|上传照片)$/, exact: true }).click();
+    await flutterAlbumSource(flutter).waitFor();
     if (await flutter.getByText('从相册选择视频', { exact: true }).count()
         || await flutter.getByText('录制视频', { exact: true }).count()) {
       throw new Error('Flutter album still exposes disabled video actions');
     }
     await flutter.screenshot({ path: join(outputDir, 'settings-flutter-disabled-video.png') });
     await flutter.getByRole('button', { name: /^(Dismiss|关闭)$/, exact: true }).click();
-    await flutter.getByText('从相册选择照片', { exact: true }).waitFor({ state: 'hidden' });
+    await flutterAlbumSource(flutter).waitFor({ state: 'hidden' });
     await flutter.getByRole('button', { name: /^(首页|Home)$/, exact: true }).last().click();
     await web.goto(`${vueUrl}/settings`, { waitUntil: 'networkidle' });
     // Every field differs from its default here: fallback cannot fake recovery.
@@ -1655,11 +1785,18 @@ async function assertSettingsJourney(browser, webClient, flutterClient, account,
     await flutter.getByRole('button', { name: '退出登录', exact: true }).last().click();
     await flutter.getByText('退出当前账号？', { exact: true }).waitFor();
     await flutter.getByRole('button', { name: '退出登录', exact: true }).last().click();
-    const login = flutterSettingsButton(flutter, /^登录或注册/);
-    await login.waitFor();
-    if (await flutter.evaluate(() => JSON.parse(localStorage.getItem('flutter.access_token') || 'null'))) {
+    // The three-mode contract deliberately returns to offline on logout.
+    // First prove credentials are gone and offline controls are visible.
+    await flutter.getByText('完整本机备份', {exact:false}).last().waitFor();
+    if (await persistedFlutterToken(flutter)) {
       throw new Error('Flutter logout retained its session');
     }
+    await flutter.screenshot({path:join(outputDir,'settings-flutter-after-logout-offline.png')});
+    // Browse cloud collaboration, explicitly activate it through the same
+    // production UI as first login, then authenticate the same account.
+    await activateFlutterCloudPanel(flutter);
+    const login = flutterSettingsButton(flutter, /^登录或注册/);
+    await login.waitFor();
     await login.click();
     await submitFlutterCredentials(flutter, account.username, account.password, account.id);
     // Logout deliberately disables this device's auto-sync. Restore the user's
@@ -1871,8 +2008,10 @@ try {
     }),
     'register',
   );
-  const tokenA = register.access_token;
-  await putToken(clientA.page, tokenA);
+  let tokenA = register.access_token;
+  const versionSeedDevice=assertOk(await api(clientA.page,'/devices',{
+    method:'POST',token:tokenA,body:{name:'Flutter Web 预览',platform:'web',app_version:'flutter-preview',os_version:'QA legacy',device_model:'Web preview'}
+  }),'seed obsolete Flutter Web device version');
   const vueClient = await openVueClient(
     browser,
     username,
@@ -1881,12 +2020,14 @@ try {
   );
 
   let tokenB = await loginFlutterUi(clientB.page, username, password, register.user.id);
+  await assertFlutterBuildIdentity(clientB.page,urlB,tokenB,versionSeedDevice,runArtifactDir);
   const vueUser = assertOk(await api(vueClient.page, '/auth/me', {
     token: await vueClient.page.evaluate(() => localStorage.getItem('access_token')),
   }), 'Vue authenticated account');
   if (vueUser.id !== register.user.id) throw new Error('Vue and Flutter account IDs differ');
   await connectSyncSocket(clientB.page, tokenB);
 
+  tokenA = await loginFlutterUi(clientA.page, username, password, register.user.id);
   await assertFlutterAccountUi(clientA.page, tokenA);
 
   const pet = assertOk(
@@ -2261,7 +2402,7 @@ try {
     id: register.user.id, username, email: register.user.email, password,
   }, auditDir);
   // The settings journey now logs out and authenticates this same client again.
-  tokenB = await clientB.page.evaluate(() => JSON.parse(localStorage.getItem('flutter.access_token')));
+  tokenB = await persistedFlutterToken(clientB.page);
   await writeFile(join(auditDir, 'settings-journey.json'), JSON.stringify({
     recordedAt: new Date().toISOString(), backendOrigin: new URL(apiBase).origin,
     accountClass: 'ephemeral-real', ...settingsJourney,

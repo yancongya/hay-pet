@@ -9,6 +9,9 @@ const urls = (process.env.HAYPET_WEB_URLS || 'http://localhost:5190,http://local
   .filter(Boolean);
 
 async function launchBrowser() {
+  if (process.env.PW_EXECUTABLE_PATH) {
+    return chromium.launch({executablePath:process.env.PW_EXECUTABLE_PATH,headless:true});
+  }
   try {
     return await chromium.launch({
       channel: process.env.PW_CHANNEL || 'chrome',

@@ -1,3 +1,5 @@
+export interface PetCustomField { id: string; title: string; content: string }
+
 import client from './client'
 
 export interface Pet {
@@ -9,6 +11,10 @@ export interface Pet {
   gender: 'male' | 'female' | 'unknown'
   birth_date?: string
   contract_date?: string
+  acquisition_price?: number | null
+  profile_field_order?: string[]
+  hidden_profile_fields?: string[]
+  custom_profile_fields?: PetCustomField[]
   band_number?: string
   birthplace?: string
   breeder?: string
@@ -32,6 +38,10 @@ export interface CreatePetRequest {
   gender?: 'male' | 'female' | 'unknown'
   birth_date?: string
   contract_date?: string
+  acquisition_price?: number | null
+  profile_field_order?: string[]
+  hidden_profile_fields?: string[]
+  custom_profile_fields?: PetCustomField[]
   band_number?: string
   birthplace?: string
   breeder?: string
@@ -53,6 +63,10 @@ export interface UpdatePetRequest {
   gender?: 'male' | 'female' | 'unknown'
   birth_date?: string
   contract_date?: string
+  acquisition_price?: number | null
+  profile_field_order?: string[]
+  hidden_profile_fields?: string[]
+  custom_profile_fields?: PetCustomField[]
   band_number?: string
   birthplace?: string
   breeder?: string

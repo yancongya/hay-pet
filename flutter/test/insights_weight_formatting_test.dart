@@ -159,7 +159,11 @@ Future<ProviderContainer> _pumpInsights(
   ));
   await tester.pumpAndSettle();
   if (withPet) {
-    await tester.tap(find.text('全部'));
+    await tester.tap(find.byTooltip('选择时间范围'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.ancestor(
+        of: find.text('全部时间'),
+        matching: find.byWidgetPredicate((widget) => widget is PopupMenuItem)));
     await tester.pumpAndSettle();
   }
   expect(tester.takeException(), isNull);

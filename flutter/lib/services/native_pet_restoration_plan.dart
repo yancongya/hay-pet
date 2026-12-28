@@ -1,3 +1,4 @@
+import '../models/pet.dart' show validAcquisitionPrice;
 import 'dart:convert';
 
 import '../models/sync_change.dart';
@@ -900,6 +901,10 @@ const _fields = <String, Set<String>>{
     'gender',
     'birth_date',
     'contract_date',
+    'acquisition_price',
+    'profile_field_order',
+    'hidden_profile_fields',
+    'custom_profile_fields',
     'band_number',
     'birthplace',
     'breeder',
@@ -960,6 +965,9 @@ const _jsonColumns = {
   'tags': 'tagsJson',
   'personality_tags': 'personalityTagsJson',
   'habit_tags': 'habitTagsJson',
+  'profile_field_order': 'profileFieldOrderJson',
+  'hidden_profile_fields': 'hiddenProfileFieldsJson',
+  'custom_profile_fields': 'customProfileFieldsJson',
 };
 
 Map<String, dynamic> _cachedPayload(String type, Map<String, dynamic> row) {
@@ -1055,6 +1063,37 @@ void _validatePayload(String type, Map<String, dynamic> data, String path,
     }
     for (final field in ['personality_tags', 'habit_tags']) {
       _strings(data[field], '$path.$field');
+    }
+    final acquisition = data['acquisition_price'];
+    if (acquisition != null &&
+        (acquisition is! num || !validAcquisitionPrice(acquisition))) {
+      _fail('$path.acquisition_price', 'expected finite nonnegative number');
+    }
+    for (final field in ['profile_field_order', 'hidden_profile_fields']) {
+      if (data.containsKey(field)) _strings(data[field], '$path.$field');
+    }
+    if (data.containsKey('custom_profile_fields')) {
+      final fields = data['custom_profile_fields'];
+      if (fields is! List || fields.length > 128) {
+        _fail('$path.custom_profile_fields', 'expected list');
+      }
+      final seen = <String>{};
+      for (final item in fields) {
+        final custom = _map(item, '$path.custom_profile_fields');
+        _keys(
+            custom, {'id', 'title', 'content'}, '$path.custom_profile_fields');
+        final id = _text(custom['id'], '$path.custom_profile_fields.id');
+        if (id.length > 128 || !seen.add(id)) {
+          _fail('$path.custom_profile_fields.id', 'duplicate or invalid ID');
+        }
+        final title =
+            _text(custom['title'], '$path.custom_profile_fields.title');
+        if (title.runes.length > 80 ||
+            custom['content'] is! String ||
+            (custom['content'] as String).runes.length > 2000) {
+          _fail('$path.custom_profile_fields.content', 'expected text');
+        }
+      }
     }
     if (data['neutered'] != null) _boolean(data['neutered'], '$path.neutered');
   } else if (_recordTypes.contains(type)) {

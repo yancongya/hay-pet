@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../widgets/common/miuix_select.dart';
 import '../../models/pet.dart';
 import '../../providers/pet_providers.dart';
 import '../../providers/remote_pet_deletion_recovery_provider.dart';
@@ -223,14 +224,11 @@ class _RemotePetRecoveryScreenState
     });
     final preview = _preview;
     final locked = !_restart && preview?.destination != null;
-    final targets = <DropdownMenuItem<String>>[
+    final targets = <HayPetSelectOption<String>>[
       if (preview?.canCreatePet == true)
-        const DropdownMenuItem(value: 'new', child: Text('新建宠物档案')),
+        const HayPetSelectOption('new', '新建宠物档案'),
       if (preview?.hasPetChanges != true)
-        for (final pet in _pets)
-          DropdownMenuItem(
-              value: pet.id,
-              child: Text(pet.name, overflow: TextOverflow.ellipsis)),
+        for (final pet in _pets) HayPetSelectOption(pet.id, pet.name),
     ];
     return PopScope(
       canPop: !_busy,
@@ -293,16 +291,15 @@ class _RemotePetRecoveryScreenState
                       trailing: const Icon(Icons.chevron_right)),
                 ])
               else ...[
-                DropdownButtonFormField<String>(
+                HayPetSelect<String>(
                   key: ValueKey(
                       'recovery-destination-$_selection-${targets.length}'),
-                  initialValue:
-                      targets.any((target) => target.value == _selection)
-                          ? _selection
-                          : null,
-                  isExpanded: true,
-                  items: targets,
-                  decoration: const InputDecoration(labelText: '恢复到'),
+                  value: targets.any((target) => target.value == _selection)
+                      ? _selection
+                      : null,
+                  options: targets,
+                  label: '恢复到',
+                  tooltip: '恢复到',
                   onChanged: _busy || _refreshing
                       ? null
                       : (value) => setState(() => _selection = value),

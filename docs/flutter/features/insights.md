@@ -13,6 +13,9 @@ In scope:
 - Event check-in summary under the event tab.
 - Share/report entry as a top-level action, using the existing report print dialog.
 
+2026-12-28 compact toolbar: mirror Details with two rows (period dropdown, previous/next, latest and share icon actions; three equal metrics tabs). No horizontal control scrolling or enclosing card. Start at the latest real record for the current pet (exclude system/task placeholders, use check-in occurrence date); do not silently switch scope when changing type or after a user date selection. Latest jumps to the active metric's newest real record, falling back to the newest other record/current date if absent. A genuinely empty selected period explicitly says there are no records for this metric; do not populate it with historical data outside the selected period. Sharing uses the exact selected period.
+
+
 Separate responsibilities:
 
 - Annual stories belong to `flutter/lib/screens/reports/annual_report_story_screen.dart`;
@@ -149,3 +152,8 @@ Preview: use the platform-specific real-account command in `flutter/README.md`.
 - Do not add a separate Web-style page shell inside the existing Flutter shell.
 - Keep the first viewport focused on the selected tab's primary metrics.
 - Do not calculate statistics separately in each widget when a shared provider can own the contract.
+
+## 2026-12-28 compact DEV validation
+
+- `output/qa-runtime/compact-insights-20261228/test-final.log`: 23 tests passed (320 dp light/dark with 1x/2x text, hitable controls, all-time mode, old-record initial month, manual prior period and latest, precision); zero hit-test/overflow warnings. Quick canonical Flutter profile now includes these three suites.
+- DEV machine hot reload, code 0, 11/2490 libraries in 1952 ms, process unchanged (combined Details period fix). No install or formal-package operation. Current physical DEV screen was not Insights when observed, so latest Insights screenshot/native page behavior remains to be checked; evidence result.json records that boundary.

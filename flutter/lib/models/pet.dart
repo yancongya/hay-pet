@@ -1,5 +1,20 @@
 import '../utils/api_timestamp.dart';
 
+class PetCustomField {
+  const PetCustomField(
+      {required this.id, required this.title, required this.content});
+  final String id;
+  final String title;
+  final String content;
+  factory PetCustomField.fromJson(Map<String, dynamic> json) => PetCustomField(
+        id: json['id'] as String,
+        title: json['title'] as String,
+        content: json['content'] as String,
+      );
+  Map<String, String> toJson() =>
+      {'id': id, 'title': title, 'content': content};
+}
+
 class Pet {
   final String id;
   final String name;
@@ -9,6 +24,10 @@ class Pet {
   final String gender;
   final String? birthDate;
   final String? contractDate;
+  final double? acquisitionPrice;
+  final List<String> profileFieldOrder;
+  final List<String> hiddenProfileFields;
+  final List<PetCustomField> customProfileFields;
   final String? bandNumber;
   final String? birthplace;
   final String? breeder;
@@ -32,6 +51,10 @@ class Pet {
     this.gender = 'unknown',
     this.birthDate,
     this.contractDate,
+    this.acquisitionPrice,
+    this.profileFieldOrder = const [],
+    this.hiddenProfileFields = const [],
+    this.customProfileFields = const [],
     this.bandNumber,
     this.birthplace,
     this.breeder,
@@ -56,6 +79,11 @@ class Pet {
     String? gender,
     String? birthDate,
     String? contractDate,
+    double? acquisitionPrice,
+    bool clearAcquisitionPrice = false,
+    List<String>? profileFieldOrder,
+    List<String>? hiddenProfileFields,
+    List<PetCustomField>? customProfileFields,
     String? bandNumber,
     String? birthplace,
     String? breeder,
@@ -79,6 +107,12 @@ class Pet {
       gender: gender ?? this.gender,
       birthDate: birthDate ?? this.birthDate,
       contractDate: contractDate ?? this.contractDate,
+      acquisitionPrice: clearAcquisitionPrice
+          ? null
+          : acquisitionPrice ?? this.acquisitionPrice,
+      profileFieldOrder: profileFieldOrder ?? this.profileFieldOrder,
+      hiddenProfileFields: hiddenProfileFields ?? this.hiddenProfileFields,
+      customProfileFields: customProfileFields ?? this.customProfileFields,
       bandNumber: bandNumber ?? this.bandNumber,
       birthplace: birthplace ?? this.birthplace,
       breeder: breeder ?? this.breeder,
@@ -107,6 +141,10 @@ class Pet {
       gender: json['gender'] ?? 'unknown',
       birthDate: json['birth_date'],
       contractDate: json['contract_date'],
+      acquisitionPrice: (json['acquisition_price'] as num?)?.toDouble(),
+      profileFieldOrder: _stringList(json['profile_field_order']),
+      hiddenProfileFields: _stringList(json['hidden_profile_fields']),
+      customProfileFields: decodeCustomFields(json['custom_profile_fields']),
       bandNumber: json['band_number'],
       birthplace: json['birthplace'],
       breeder: json['breeder'],
@@ -134,6 +172,11 @@ class Pet {
       'gender': gender,
       'birth_date': birthDate,
       'contract_date': contractDate,
+      'acquisition_price': acquisitionPrice,
+      'profile_field_order': profileFieldOrder,
+      'hidden_profile_fields': hiddenProfileFields,
+      'custom_profile_fields':
+          customProfileFields.map((f) => f.toJson()).toList(),
       'band_number': bandNumber,
       'birthplace': birthplace,
       'breeder': breeder,
@@ -157,6 +200,11 @@ class PetDraft {
   final String gender;
   final String? birthDate;
   final String? contractDate;
+  final double? acquisitionPrice;
+  final bool clearAcquisitionPrice;
+  final List<String>? profileFieldOrder;
+  final List<String>? hiddenProfileFields;
+  final List<PetCustomField>? customProfileFields;
   final String? bandNumber;
   final String? birthplace;
   final String? breeder;
@@ -177,6 +225,11 @@ class PetDraft {
     this.gender = 'unknown',
     this.birthDate,
     this.contractDate,
+    this.acquisitionPrice,
+    this.clearAcquisitionPrice = false,
+    this.profileFieldOrder,
+    this.hiddenProfileFields,
+    this.customProfileFields,
     this.bandNumber,
     this.birthplace,
     this.breeder,
@@ -191,6 +244,7 @@ class PetDraft {
   });
 
   Map<String, dynamic> toApiJson({bool includeMedia = true}) {
+    validatePetDraftFields(this);
     return {
       'name': name,
       'type': type,
@@ -199,6 +253,14 @@ class PetDraft {
       'gender': gender,
       'birth_date': birthDate,
       'contract_date': contractDate,
+      if (acquisitionPrice != null || clearAcquisitionPrice)
+        'acquisition_price': clearAcquisitionPrice ? null : acquisitionPrice,
+      if (profileFieldOrder != null) 'profile_field_order': profileFieldOrder,
+      if (hiddenProfileFields != null)
+        'hidden_profile_fields': hiddenProfileFields,
+      if (customProfileFields != null)
+        'custom_profile_fields':
+            customProfileFields!.map((f) => f.toJson()).toList(),
       'band_number': bandNumber,
       'birthplace': birthplace,
       'breeder': breeder,
@@ -217,3 +279,43 @@ class PetDraft {
 List<String> _stringList(Object? value) => value is List
     ? value.whereType<Object>().map((item) => item.toString()).toList()
     : const [];
+
+List<PetCustomField> decodeCustomFields(Object? value) => value is List
+    ? value
+        .map((item) =>
+            PetCustomField.fromJson(Map<String, dynamic>.from(item as Map)))
+        .toList()
+    : const [];
+
+void validatePetDraftFields(PetDraft draft) {
+  final amount = draft.acquisitionPrice;
+  if (amount != null && (!validAcquisitionPrice(amount))) {
+    throw ArgumentError.value(amount, 'acquisitionPrice');
+  }
+  for (final fields in [draft.profileFieldOrder, draft.hiddenProfileFields]) {
+    if (fields != null &&
+        (fields.length > 256 ||
+            fields.any((f) => f.trim().isEmpty || f.length > 256) ||
+            fields.toSet().length != fields.length)) {
+      throw ArgumentError('Invalid profile field keys');
+    }
+  }
+  final custom = draft.customProfileFields;
+  if (custom != null &&
+      (custom.length > 128 ||
+          custom.any((f) =>
+              f.id.trim().isEmpty ||
+              f.id.length > 128 ||
+              f.title.trim().isEmpty ||
+              f.title.runes.length > 80 ||
+              f.content.runes.length > 2000) ||
+          custom.map((f) => f.id).toSet().length != custom.length)) {
+    throw ArgumentError('Invalid custom profile fields');
+  }
+}
+
+bool validAcquisitionPrice(num amount) =>
+    amount.isFinite &&
+    amount >= 0 &&
+    amount <= 999999999 &&
+    ((amount * 100) - (amount * 100).round()).abs() <= 0.0001;

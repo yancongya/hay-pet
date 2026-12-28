@@ -28,6 +28,7 @@ import { usePetConfig } from '@/composables/usePetConfig'
 import { formatCalendarDuration } from '@/utils/calendarDuration'
 import { mediaApi } from '@/api/media'
 import MediaDisplay from '@/components/common/MediaDisplay.vue'
+import PetLessonTool from '@/components/common/PetLessonTool.vue'
 
 const petStore = usePetStore()
 const authStore = useAuthStore()
@@ -76,7 +77,11 @@ async function saveField(field: string) {
   }
 
   const nullableFields = new Set(['color', 'birth_date', 'contract_date', 'band_number', 'birthplace', 'breeder', 'notes', 'allergies', 'medical_history'])
-  const normalizedValue = field === 'species' && val == null ? '' : val
+  if (field === 'acquisition_price' && val !== '' && val !== null && (!Number.isFinite(Number(val)) || Number(val) < 0)) {
+    message.warning(t('common.error.operationFailed'))
+    return
+  }
+  const normalizedValue = field === 'acquisition_price' ? (val === '' || val == null ? null : Number(val)) : field === 'species' && val == null ? '' : val
   const payload: Record<string, any> = { [field]: nullableFields.has(field) && (val === '' || val == null) ? null : normalizedValue }
   if (field === 'type' && val !== oldVal) {
     payload.species = ''
@@ -105,6 +110,7 @@ async function saveField(field: string) {
     gender: t('profile.field.gender'),
     birth_date: t('profile.field.birthDate'),
     contract_date: t('profile.field.contractDate'),
+    acquisition_price: t('profile.field.acquisitionPrice'),
     notes: t('profile.field.notes'),
   })
   const labels = fieldLabels()
@@ -485,6 +491,7 @@ async function saveHealthField(field: 'neutered' | 'allergies' | 'medical_histor
     </div>
 
     <!-- 统计卡片 -->
+    <PetLessonTool placement="profile" />
     <StatsGrid :columns="3">
       <StatsCard
         v-for="stat in stats"
@@ -634,6 +641,29 @@ async function saveHealthField(field: 'neutered' | 'allergies' | 'medical_histor
         </div>
 
         <!-- 开始饲养 -->
+        <div class="info-item">
+          <span class="info-label">{{ t('profile.field.acquisitionPrice') }}</span>
+          <div v-if="editingField === 'acquisition_price'" class="inline-edit">
+            <a-input-number v-model:value="editValue" :min="0" :max="999999999" :precision="2" />
+            <div class="inline-edit-actions">
+              <button type="button" class="inline-btn save" @click="saveField('acquisition_price')"><Check :size="14" /></button>
+              <button type="button" class="inline-btn cancel" @click="cancelEdit"><X :size="14" /></button>
+            </div>
+          </div>
+          <div v-else class="info-value-row" @click="startEdit('acquisition_price', currentPet?.acquisition_price)">
+            <span class="info-value">{{ currentPet?.acquisition_price ?? t('profile.value.notFilled') }}</span>
+            <Pencil :size="12" class="edit-dot" />
+          </div>
+        </div>
+        <div v-for="custom in currentPet?.custom_profile_fields || []" :key="custom.id" class="info-item">
+          <span class="info-label">{{ custom.title }}</span>
+          <span class="info-value">{{ custom.content || t('profile.value.notFilled') }}</span>
+        </div>
+        <details v-if="currentPet?.profile_field_order?.length || currentPet?.hidden_profile_fields?.length" class="info-item">
+          <summary>{{ t('profile.field.customFields') }}</summary>
+          <div><span class="info-label">{{ t('profile.field.fieldOrder') }}: </span>{{ currentPet?.profile_field_order?.join(' · ') || t('profile.field.defaultLayout') }}</div>
+          <div><span class="info-label">{{ t('profile.field.hiddenFields') }}: </span>{{ currentPet?.hidden_profile_fields?.join(' · ') || t('profile.field.defaultLayout') }}</div>
+        </details>
         <div class="info-item">
           <span class="info-label">{{ t('profile.field.contractDate') }}</span>
           <div v-if="editingField === 'contract_date'" class="inline-edit">

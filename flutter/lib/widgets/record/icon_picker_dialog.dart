@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../theme/theme.dart';
+import '../../theme/tokens.dart';
 import '../../utils/lucide_icons.dart';
 
 class IconPickerDialog extends StatefulWidget {
@@ -24,7 +24,7 @@ class IconPickerDialog extends StatefulWidget {
 }
 
 class _IconPickerDialogState extends State<IconPickerDialog> {
-  late String _selected;
+  late final String _selected;
 
   @override
   void initState() {
@@ -46,64 +46,72 @@ class _IconPickerDialogState extends State<IconPickerDialog> {
             width: 36,
             height: 4,
             decoration: BoxDecoration(
-              color: HayPetColors.border,
+              color: HayPetBorder.input(context),
               borderRadius: BorderRadius.circular(2),
             ),
           ),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(20, 16, 20, 12),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
             child: Text(
-              'Select Icon',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-              ),
+              Localizations.localeOf(context).languageCode == 'zh'
+                  ? '选择图标'
+                  : 'Select icon',
+              style: HayPetTextStyles.title(context),
             ),
           ),
           Flexible(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: GridView.builder(
-                shrinkWrap: true,
-                itemCount: allIconNames.length,
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 7,
-                  mainAxisSpacing: 6,
-                  crossAxisSpacing: 6,
-                ),
-                itemBuilder: (context, index) {
-                  final name = allIconNames[index];
-                  final selected = name == _selected;
-                  return GestureDetector(
-                    onTap: () {
-                      setState(() => _selected = name);
-                      Navigator.of(context).pop(name);
-                    },
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 150),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
+              child: LayoutBuilder(builder: (context, constraints) {
+                final columns = ((constraints.maxWidth + 6) / 54)
+                    .floor()
+                    .clamp(1, 8)
+                    .toInt();
+                return GridView.builder(
+                  shrinkWrap: true,
+                  itemCount: allIconNames.length,
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: columns,
+                    mainAxisSpacing: 6,
+                    crossAxisSpacing: 6,
+                  ),
+                  itemBuilder: (context, index) {
+                    final name = allIconNames[index];
+                    final selected = name == _selected;
+                    final scheme = Theme.of(context).colorScheme;
+                    return Semantics(
+                      selected: selected,
+                      button: true,
+                      child: Tooltip(
+                        message: name,
+                        child: Material(
                           color: selected
-                              ? Theme.of(context).colorScheme.primary
-                              : HayPetColors.border,
-                          width: 1.5,
+                              ? scheme.primaryContainer
+                              : HayPetSurface.cardSecondary(context),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: HayPetRadius.mdAll,
+                            side: selected
+                                ? BorderSide(color: scheme.primary, width: 2)
+                                : BorderSide.none,
+                          ),
+                          child: InkWell(
+                            key: ValueKey('category-icon-$name'),
+                            borderRadius: HayPetRadius.mdAll,
+                            onTap: () => Navigator.of(context).pop(name),
+                            child: Icon(
+                              resolveIcon(name),
+                              size: 20,
+                              color: selected
+                                  ? scheme.onPrimaryContainer
+                                  : scheme.onSurfaceVariant,
+                            ),
+                          ),
                         ),
-                        color: selected
-                            ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.1)
-                            : HayPetColors.bgSecondary,
                       ),
-                      child: Icon(
-                        resolveIcon(name),
-                        size: 20,
-                        color: selected
-                            ? Theme.of(context).colorScheme.primary
-                            : HayPetColors.textSecondary,
-                      ),
-                    ),
-                  );
-                },
-              ),
+                    );
+                  },
+                );
+              }),
             ),
           ),
           const SizedBox(height: 16),

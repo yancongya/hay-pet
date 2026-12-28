@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../widgets/common/miuix_select.dart';
+import '../widgets/common/miuix_segmented_control.dart';
+import '../widgets/common/miuix_toolbar_search.dart';
 
 import '../providers/event_providers.dart';
 import '../providers/expense_providers.dart';
@@ -14,15 +18,11 @@ import '../theme/tokens.dart';
 import '../utils/record_projection.dart';
 import '../widgets/auth/demo_mode_button.dart';
 import '../widgets/common/app_empty.dart';
-import '../widgets/common/section_card.dart';
 import '../widgets/record/pending_tasks_card.dart';
 import '../widgets/record/record_form_dialog.dart';
 
 class DetailsScreen extends ConsumerStatefulWidget {
-  const DetailsScreen({
-    super.key,
-    required this.onAddWeight,
-  });
+  const DetailsScreen({super.key, required this.onAddWeight});
 
   final VoidCallback onAddWeight;
 
@@ -31,7 +31,11 @@ class DetailsScreen extends ConsumerStatefulWidget {
 }
 
 class _DetailsScreenState extends ConsumerState<DetailsScreen> {
-  final ScrollController _scrollController = ScrollController();
+  final ScrollController _scrollController = ScrollController(
+    keepScrollOffset: false,
+  );
+  final GlobalKey _emptyPeriodKey = GlobalKey();
+  static const _timelineCenterKey = ValueKey('details-timeline-center');
   final GlobalKey _listViewportKey = GlobalKey();
   final Map<String, GlobalKey> _groupKeys = {};
   _RecordFilter _selectedFilter = _RecordFilter.all;
@@ -41,20 +45,19 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
   bool _showSearch = false;
   bool _didAutoAlignFocus = false;
   bool _viewportSyncScheduled = false;
+  bool _userBrowsingTimeline = false;
+  bool _alignFilteredFocus = false;
+  bool? _lastShowSystemLogs;
+  int _timelineRevision = 0;
+  DateTime? _anchorPeriod;
+  _TimeScope _anchorScope = _TimeScope.month;
+  String? _anchorGroupKey;
+  DateTime? _emptyPeriodDate;
   String? _activePetId;
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
-  List<_GroupedRecords> _latestGroupedRecords = const [];
-
-  @override
-  void initState() {
-    super.initState();
-    _scrollController.addListener(_scheduleViewportSync);
-  }
-
   @override
   void dispose() {
-    _scrollController.removeListener(_scheduleViewportSync);
     _scrollController.dispose();
     _searchController.dispose();
     super.dispose();
@@ -65,8 +68,9 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
     final petState = ref.watch(petStateProvider);
     final eventState = ref.watch(eventStateProvider);
     final dataMode = ref.watch(dataModeProvider);
-    final showSystemLogs =
-        ref.watch(settingsProvider.select((state) => state.showSystemLogs));
+    final showSystemLogs = ref.watch(
+      settingsProvider.select((state) => state.showSystemLogs),
+    );
     final pet = petState.activePet;
 
     if (petState.loading && petState.pets.isEmpty) {
@@ -78,11 +82,7 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
         icon: Icons.pets_outlined,
         title: '先选择一只宠物',
         description: '明细页会汇总这只宠物的体重、花费、事件和待办事项。',
-        actions: [
-          DemoModeButton(
-            variant: DemoModeButtonVariant.filled,
-          ),
-        ],
+        actions: [DemoModeButton(variant: DemoModeButtonVariant.filled)],
       );
     }
 
@@ -90,7 +90,15 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
     if (_activePetId != pet.id) {
       _activePetId = pet.id;
       _didAutoAlignFocus = false;
+      _focusDate = DateTime.now();
+      _resetTimeline();
     }
+    if (_lastShowSystemLogs != null &&
+        _lastShowSystemLogs != showSystemLogs &&
+        _viewMode == _DetailsViewMode.list) {
+      _resetTimeline(alignFilteredFocus: true);
+    }
+    _lastShowSystemLogs = showSystemLogs;
     _syncFocusToLatestData(records);
     final filteredRecords = records.where(_matchesSearch).toList()
       ..sort((a, b) {
@@ -102,16 +110,14 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
         .where((record) => _dateKey(record.date) == _dateKey(_focusDate))
         .toList();
     final groupedRecords = _groupByDate(filteredRecords);
-    _latestGroupedRecords = groupedRecords;
+    if (_alignFilteredFocus && groupedRecords.isNotEmpty) {
+      _focusDate = groupedRecords.first.date;
+      _alignFilteredFocus = false;
+    }
     _trimUnusedGroupKeys(groupedRecords);
     final hasPendingTasks = eventState.pendingTasks.isNotEmpty &&
         (_selectedFilter == _RecordFilter.all ||
             _selectedFilter == _RecordFilter.event);
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      _scheduleViewportSync();
-    });
 
     return RefreshIndicator(
       onRefresh: () async {
@@ -124,155 +130,153 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
       child: Column(
         children: [
           Padding(
-            padding: HayPetTabLayout.topPanelPadding,
-            child: SectionCard(
-              margin: EdgeInsets.zero,
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
-              child: _FilterPanel(
-                selectedFilter: _selectedFilter,
-                scope: _scope,
-                viewMode: _viewMode,
-                focusDate: _focusDate,
-                showSearch: _showSearch,
-                showSystemLogs: showSystemLogs,
-                onFilterChanged: (filter) {
-                  setState(() => _selectedFilter = filter);
-                },
-                onScopeChanged: (scope) {
-                  setState(() {
-                    _scope = scope;
-                    _didAutoAlignFocus = true;
-                  });
+            padding: const EdgeInsets.fromLTRB(
+              HayPetTabLayout.horizontal,
+              4,
+              HayPetTabLayout.horizontal,
+              0,
+            ),
+            child: _FilterPanel(
+              selectedFilter: _selectedFilter,
+              scope: _scope,
+              viewMode: _viewMode,
+              focusDate: _focusDate,
+              showSearch: _showSearch,
+              showSystemLogs: showSystemLogs,
+              onFilterChanged: (filter) {
+                setState(() {
+                  _selectedFilter = filter;
                   if (_viewMode == _DetailsViewMode.list) {
-                    WidgetsBinding.instance.addPostFrameCallback((_) {
-                      if (mounted) _scrollToFocusedPeriod();
-                    });
+                    _resetTimeline(alignFilteredFocus: true);
                   }
-                },
-                onViewModeChanged: (mode) {
-                  setState(() {
-                    _viewMode = mode;
-                    if (mode == _DetailsViewMode.calendar &&
-                        _scope != _TimeScope.month) {
-                      _scope = _TimeScope.month;
+                });
+              },
+              onScopeChanged: (scope) {
+                setState(() {
+                  _scope = scope;
+                  _didAutoAlignFocus = true;
+                  if (_viewMode == _DetailsViewMode.list) {
+                    _anchorFocusedPeriod();
+                  }
+                });
+              },
+              onViewModeChanged: (mode) {
+                setState(() {
+                  _viewMode = mode;
+                  if (mode == _DetailsViewMode.calendar &&
+                      _scope != _TimeScope.month) {
+                    _scope = _TimeScope.month;
+                  }
+                  if (mode == _DetailsViewMode.list) {
+                    _anchorFocusedPeriod();
+                  } else {
+                    _userBrowsingTimeline = false;
+                    _timelineRevision++;
+                  }
+                });
+              },
+              onPrevious:
+                  _scope == _TimeScope.all ? null : () => _shiftScope(-1),
+              onNext: _scope == _TimeScope.all ? null : () => _shiftScope(1),
+              onSearchToggle: () {
+                setState(() {
+                  _showSearch = !_showSearch;
+                  if (!_showSearch) {
+                    _searchQuery = '';
+                    _searchController.clear();
+                    if (_viewMode == _DetailsViewMode.list) {
+                      _resetTimeline(alignFilteredFocus: true);
                     }
-                  });
-                },
-                onPrevious:
-                    _scope == _TimeScope.all ? null : () => _shiftScope(-1),
-                onNext: _scope == _TimeScope.all ? null : () => _shiftScope(1),
-                onSearchToggle: () {
-                  setState(() {
-                    _showSearch = !_showSearch;
-                    if (!_showSearch) {
-                      _searchQuery = '';
-                      _searchController.clear();
-                    }
-                  });
-                },
-                onSystemLogsToggle: () => ref
-                    .read(settingsProvider.notifier)
-                    .setShowSystemLogs(!showSystemLogs),
-              ),
+                  }
+                });
+              },
+              onSystemLogsToggle: () => ref
+                  .read(settingsProvider.notifier)
+                  .setShowSystemLogs(!showSystemLogs),
             ),
           ),
           if (_showSearch) ...[
             const SizedBox(height: 10),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: _SearchBar(
+              child: HayPetToolbarSearch(
+                hint: '搜索记录、备注、分类',
+                clearTooltip: '清除',
                 controller: _searchController,
-                onChanged: (value) => setState(() => _searchQuery = value),
+                onChanged: (value) => setState(() {
+                  _searchQuery = value;
+                  if (_viewMode == _DetailsViewMode.list) {
+                    _resetTimeline(alignFilteredFocus: true);
+                  }
+                }),
                 onClear: () {
                   setState(() {
                     _searchQuery = '';
                     _searchController.clear();
+                    if (_viewMode == _DetailsViewMode.list) {
+                      _resetTimeline(alignFilteredFocus: true);
+                    }
                   });
                 },
               ),
             ),
           ],
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           Expanded(
             child: Container(
               key: _listViewportKey,
               color: Colors.transparent,
-              child: ListView(
-                controller: _scrollController,
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(
-                  HayPetTabLayout.horizontal,
-                  0,
-                  HayPetTabLayout.horizontal,
-                  HayPetTabLayout.bottom,
-                ),
-                children: [
-                  if (hasPendingTasks) const PendingTasksCard(),
-                  if (hasPendingTasks) const SizedBox(height: 8),
-                  if (_viewMode == _DetailsViewMode.calendar) ...[
-                    _RecordCalendar(
-                      focusDate: _focusDate,
-                      records: filteredRecords,
-                      onDateSelected: (date) {
-                        setState(() {
-                          _focusDate = date;
-                          _didAutoAlignFocus = true;
-                          _scope = _TimeScope.month;
-                        });
-                      },
-                    ),
-                    const SizedBox(height: 14),
-                    _SectionHeader(
-                      title: '当天记录',
-                      subtitle: _dateScopeLabel(_focusDate),
-                    ),
-                    const SizedBox(height: 10),
-                    if (calendarDayRecords.isEmpty)
-                      const AppEmpty(
-                        icon: Icons.event_note_outlined,
-                        title: '当天暂无记录',
-                        description: '切换日期或点击底部按钮添加记录。',
-                      )
-                    else
-                      _RecordGroup(
-                        date: _focusDate,
-                        records: calendarDayRecords,
-                        onRecordTap: _openRecordEditor,
-                        onRecordDelete: _confirmDeleteRecord,
+              child: _viewMode == _DetailsViewMode.calendar
+                  ? ListView(
+                      key: const ValueKey('details-calendar-list'),
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(
+                        HayPetTabLayout.horizontal,
+                        0,
+                        HayPetTabLayout.horizontal,
+                        HayPetTabLayout.bottom,
                       ),
-                    const SizedBox(height: 12),
-                  ] else ...[
-                    _SectionHeader(
-                      title: '最近记录',
-                      subtitle: _scopeLabel(),
-                    ),
-                    const SizedBox(height: 10),
-                    if (filteredRecords.isEmpty)
-                      AppEmpty(
-                        icon: Icons.timeline_outlined,
-                        title: _searchQuery.trim().isEmpty ? '暂无记录' : '没有匹配的记录',
-                        description: _searchQuery.trim().isEmpty
-                            ? '${dataMode.description}\n先添加体重、花费或事件记录，明细页会自动汇总在这里。'
-                            : '换个关键词再试一次。',
-                      )
-                    else
-                      for (final group in groupedRecords) ...[
-                        _RecordGroup(
-                          key: _groupKeys.putIfAbsent(
-                            _groupKey(group.date),
-                            () => GlobalKey(),
-                          ),
-                          date: group.date,
-                          records: group.records,
-                          onRecordTap: _openRecordEditor,
-                          onRecordDelete: _confirmDeleteRecord,
+                      children: [
+                        if (hasPendingTasks) const PendingTasksCard(),
+                        if (hasPendingTasks) const SizedBox(height: 8),
+                        _RecordCalendar(
+                          focusDate: _focusDate,
+                          records: filteredRecords,
+                          onDateSelected: (date) {
+                            setState(() {
+                              _focusDate = date;
+                              _didAutoAlignFocus = true;
+                              _scope = _TimeScope.month;
+                            });
+                          },
                         ),
+                        const SizedBox(height: 14),
+                        _SectionHeader(
+                          title: '当天记录',
+                          subtitle: _dateScopeLabel(_focusDate),
+                        ),
+                        const SizedBox(height: 10),
+                        if (calendarDayRecords.isEmpty)
+                          const AppEmpty(
+                            icon: Icons.event_note_outlined,
+                            title: '当天暂无记录',
+                            description: '切换日期或点击底部按钮添加记录。',
+                          )
+                        else
+                          _RecordGroup(
+                            date: _focusDate,
+                            records: calendarDayRecords,
+                            onRecordTap: _openRecordEditor,
+                            onRecordDelete: _confirmDeleteRecord,
+                          ),
                         const SizedBox(height: 12),
                       ],
-                    const SizedBox(height: 12),
-                  ],
-                ],
-              ),
+                    )
+                  : _buildTimeline(
+                      groupedRecords,
+                      hasPendingTasks: hasPendingTasks,
+                      emptyDescription: dataMode.description,
+                    ),
             ),
           ),
         ],
@@ -285,40 +289,37 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
       return;
     }
 
-    final hasVisibleRecords =
-        records.any((record) => _matchesScope(record.date));
+    final hasVisibleRecords = records.any(
+      (record) => _matchesScope(record.date),
+    );
     if (hasVisibleRecords) {
       _didAutoAlignFocus = true;
       return;
     }
 
-    final latestDate = records.first.date;
+    _focusDate = records
+        .reduce(
+          (a, b) => a.date.isAfter(b.date) ? a : b,
+        )
+        .date;
     _didAutoAlignFocus = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      setState(() {
-        _focusDate = latestDate;
-      });
-    });
   }
 
   void _shiftScope(int direction) {
     final nextFocus = switch (_scope) {
       _TimeScope.month => _addMonths(_focusDate, direction),
       _TimeScope.quarter => _addMonths(_focusDate, direction * 3),
-      _TimeScope.year =>
-        DateTime(_focusDate.year + direction, _focusDate.month),
+      _TimeScope.year => DateTime(
+          _focusDate.year + direction,
+          _focusDate.month,
+        ),
       _TimeScope.all => _focusDate,
     };
     setState(() {
       _didAutoAlignFocus = true;
       _focusDate = nextFocus;
+      if (_viewMode == _DetailsViewMode.list) _anchorFocusedPeriod();
     });
-    if (_viewMode == _DetailsViewMode.list) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _scrollToFocusedPeriod();
-      });
-    }
   }
 
   String _scopeLabel() {
@@ -372,29 +373,203 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
     };
   }
 
-  void _scrollToFocusedPeriod() {
-    if (!_scrollController.hasClients || _latestGroupedRecords.isEmpty) {
-      return;
+  void _resetTimeline({bool alignFilteredFocus = false}) {
+    _timelineRevision++;
+    _anchorPeriod = null;
+    _anchorGroupKey = null;
+    _emptyPeriodDate = null;
+    _groupKeys.clear();
+    _userBrowsingTimeline = false;
+    _alignFilteredFocus = alignFilteredFocus;
+  }
+
+  void _anchorFocusedPeriod() {
+    _resetTimeline();
+    if (_scope != _TimeScope.all) {
+      _anchorPeriod = _focusDate;
+      _anchorScope = _scope;
     }
-    _GroupedRecords? target;
-    for (final group in _latestGroupedRecords) {
-      if (_matchesScopeForFocus(group.date, _focusDate)) {
-        target = group;
-        break;
+  }
+
+  DateTime _periodStart(DateTime focus, _TimeScope scope) => switch (scope) {
+        _TimeScope.month => DateTime(focus.year, focus.month),
+        _TimeScope.quarter =>
+          DateTime(focus.year, ((focus.month - 1) ~/ 3) * 3 + 1),
+        _TimeScope.year => DateTime(focus.year),
+        _TimeScope.all => DateTime(focus.year),
+      };
+
+  bool _inAnchorPeriod(DateTime date, DateTime focus, _TimeScope scope) {
+    final first = _periodStart(focus, scope);
+    final end = switch (scope) {
+      _TimeScope.month => DateTime(first.year, first.month + 1),
+      _TimeScope.quarter => DateTime(first.year, first.month + 3),
+      _TimeScope.year => DateTime(first.year + 1),
+      _TimeScope.all => null,
+    };
+    return end == null || (!date.isBefore(first) && date.isBefore(end));
+  }
+
+  /// A center sliver starts at scroll offset zero, with independently lazy
+  /// slivers before and after it. Explicit navigation therefore works even
+  /// when the desired date is not currently mounted, without estimating pixel
+  /// offsets or eagerly building historical record widgets.
+  Widget _buildTimeline(
+    List<_GroupedRecords> groups, {
+    required bool hasPendingTasks,
+    required String emptyDescription,
+  }) {
+    const headerId = '@header';
+    const emptyPeriodId = '@empty-period';
+    final entries = <String, _GroupedRecords?>{
+      headerId: null,
+      for (final group in groups) _groupKey(group.date): group,
+    };
+    final ids = entries.keys.toList();
+    var anchorIndex = 0;
+    _emptyPeriodDate = null;
+    final period = _anchorPeriod;
+    if (period != null && groups.isNotEmpty) {
+      var target = _anchorGroupKey == null ? -1 : ids.indexOf(_anchorGroupKey!);
+      if (target < 0) {
+        final groupIndex = groups.indexWhere(
+          (group) => _inAnchorPeriod(group.date, period, _anchorScope),
+        );
+        if (groupIndex >= 0) {
+          target = groupIndex + 1;
+          _anchorGroupKey = ids[target];
+        }
+      }
+      if (target >= 0) {
+        anchorIndex = target;
+      } else {
+        // Keep an empty requested period in its chronological position, so
+        // navigation never invents records or silently skips a month. History
+        // above and below it remains available by scrolling.
+        final start = _periodStart(period, _anchorScope);
+        final older = groups.indexWhere((group) => group.date.isBefore(start));
+        anchorIndex = older < 0 ? ids.length : older + 1;
+        ids.insert(anchorIndex, emptyPeriodId);
+        _emptyPeriodDate = period;
       }
     }
-    if (target == null) return;
+    final indices = {
+      for (var i = 0; i < ids.length; i++) ids[i]: i,
+    };
 
-    final key = _groupKeys[_groupKey(target.date)];
-    final context = key?.currentContext;
-    if (context == null) return;
+    Widget buildEntry(int index) {
+      final id = ids[index];
+      final Widget child;
+      if (id == headerId) {
+        child = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (hasPendingTasks) const PendingTasksCard(),
+            if (hasPendingTasks) const SizedBox(height: 8),
+            _SectionHeader(title: '最近记录', subtitle: _scopeLabel()),
+            const SizedBox(height: 10),
+            if (groups.isEmpty)
+              AppEmpty(
+                icon: Icons.timeline_outlined,
+                title: _searchQuery.trim().isEmpty ? '暂无记录' : '没有匹配的记录',
+                description: _searchQuery.trim().isEmpty
+                    ? '$emptyDescription\n先添加体重、花费或事件记录，明细页会自动汇总在这里。'
+                    : '换个关键词再试一次。',
+              ),
+          ],
+        );
+      } else if (id == emptyPeriodId) {
+        child = AppEmpty(
+          key: _emptyPeriodKey,
+          icon: Icons.event_note_outlined,
+          title: '该周期暂无记录',
+          description: '上下滑动可继续浏览其他周期记录。',
+        );
+      } else {
+        final group = entries[id]!;
+        child = _RecordGroup(
+          key: _groupKeys.putIfAbsent(id, () => GlobalKey()),
+          date: group.date,
+          records: group.records,
+          onRecordTap: _openRecordEditor,
+          onRecordDelete: _confirmDeleteRecord,
+        );
+      }
+      return Padding(
+        key: ValueKey(id),
+        padding: EdgeInsets.only(bottom: id == headerId ? 0 : 12),
+        child: child,
+      );
+    }
 
-    Scrollable.ensureVisible(
-      context,
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeOutCubic,
-      alignment: 0,
+    SliverChildBuilderDelegate delegate({required bool before}) =>
+        SliverChildBuilderDelegate(
+          (context, index) => buildEntry(
+            before ? anchorIndex - 1 - index : anchorIndex + index,
+          ),
+          childCount: before ? anchorIndex : ids.length - anchorIndex,
+          findChildIndexCallback: (key) {
+            final absolute =
+                key is ValueKey<String> ? indices[key.value] : null;
+            if (absolute == null) return null;
+            if (before) {
+              return absolute < anchorIndex ? anchorIndex - 1 - absolute : null;
+            }
+            return absolute >= anchorIndex ? absolute - anchorIndex : null;
+          },
+          semanticIndexCallback: (_, index) =>
+              before ? anchorIndex - 1 - index : anchorIndex + index,
+        );
+
+    return NotificationListener<ScrollNotification>(
+      onNotification: _onTimelineScroll,
+      child: CustomScrollView(
+        key: ValueKey('details-timeline-$_timelineRevision'),
+        controller: _scrollController,
+        center: _timelineCenterKey,
+        physics: const AlwaysScrollableScrollPhysics(),
+        semanticChildCount: ids.length,
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: HayPetTabLayout.horizontal,
+            ),
+            sliver: SliverList(delegate: delegate(before: true)),
+          ),
+          SliverPadding(
+            key: _timelineCenterKey,
+            padding: const EdgeInsets.fromLTRB(
+              HayPetTabLayout.horizontal,
+              0,
+              HayPetTabLayout.horizontal,
+              HayPetTabLayout.bottom,
+            ),
+            sliver: SliverList(delegate: delegate(before: false)),
+          ),
+        ],
+      ),
     );
+  }
+
+  bool _onTimelineScroll(ScrollNotification notification) {
+    if (notification.depth != 0) return false;
+    if (notification is UserScrollNotification &&
+        notification.direction != ScrollDirection.idle) {
+      _userBrowsingTimeline = true;
+    }
+    if (notification is ScrollStartNotification &&
+        notification.dragDetails != null) {
+      _userBrowsingTimeline = true;
+    }
+    if (notification is ScrollUpdateNotification &&
+        (_userBrowsingTimeline || notification.dragDetails != null)) {
+      _scheduleViewportSync();
+    }
+    if (notification is ScrollEndNotification && _userBrowsingTimeline) {
+      _scheduleViewportSync();
+      _userBrowsingTimeline = false;
+    }
+    return false;
   }
 
   List<_GroupedRecords> _groupByDate(List<UnifiedRecord> records) {
@@ -419,11 +594,12 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
   void _scheduleViewportSync() {
     if (_viewportSyncScheduled) return;
     _viewportSyncScheduled = true;
+    final revision = _timelineRevision;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _viewportSyncScheduled = false;
       if (!mounted ||
-          !_scrollController.hasClients ||
-          _latestGroupedRecords.isEmpty) {
+          revision != _timelineRevision ||
+          _viewMode != _DetailsViewMode.list) {
         return;
       }
       _syncViewportFocus();
@@ -431,34 +607,44 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
   }
 
   void _syncViewportFocus() {
-    final listContext = _listViewportKey.currentContext;
-    if (listContext == null) return;
-    final listBox = listContext.findRenderObject();
+    final listBox = _listViewportKey.currentContext?.findRenderObject();
     if (listBox is! RenderBox || !listBox.attached) return;
-
     final listTop = listBox.localToGlobal(Offset.zero).dy;
+    final listBottom = listTop + listBox.size.height;
     final threshold = listTop + 8;
-    _GroupedRecords? candidate;
+    DateTime? candidate;
     double candidateTop = double.negativeInfinity;
+    DateTime? firstVisible;
+    double firstTop = double.infinity;
 
-    for (final group in _latestGroupedRecords) {
-      final key = _groupKeys[_groupKey(group.date)];
-      final context = key?.currentContext;
-      if (context == null) continue;
-      final renderObject = context.findRenderObject();
-      if (renderObject is! RenderBox || !renderObject.attached) continue;
-      final top = renderObject.localToGlobal(Offset.zero).dy;
-      if (top <= threshold && top > candidateTop) {
-        candidate = group;
+    void consider(GlobalKey key, DateTime date) {
+      final box = key.currentContext?.findRenderObject();
+      if (box is! RenderBox || !box.attached || !box.hasSize) return;
+      final top = box.localToGlobal(Offset.zero).dy;
+      final bottom = top + box.size.height;
+      if (bottom <= listTop || top >= listBottom) return;
+      if (top <= threshold && bottom > threshold && top > candidateTop) {
+        candidate = date;
         candidateTop = top;
+      }
+      if (top < firstTop) {
+        firstVisible = date;
+        firstTop = top;
       }
     }
 
-    candidate ??= _latestGroupedRecords.first;
-    final nextFocus = candidate.date;
-    if (_focusDate.year == nextFocus.year &&
-        _focusDate.month == nextFocus.month &&
-        _focusDate.day == nextFocus.day) {
+    // Only actually mounted/visible render objects can inform the focus.
+    // Never fall back to the newest historical record when the viewport is
+    // changing or an explicit navigation target is empty.
+    _groupKeys.removeWhere((_, key) => key.currentContext == null);
+    for (final entry in _groupKeys.entries) {
+      final date = DateTime.tryParse(entry.key);
+      if (date != null) consider(entry.value, date);
+    }
+    final empty = _emptyPeriodDate;
+    if (empty != null) consider(_emptyPeriodKey, empty);
+    final nextFocus = candidate ?? firstVisible;
+    if (nextFocus == null || _dateKey(_focusDate) == _dateKey(nextFocus)) {
       return;
     }
 
@@ -482,11 +668,7 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
     };
     if (type == null) return;
     ref.read(recordFormProvider.notifier).openEdit(record.raw, type);
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => const RecordFormDialog(),
-    );
+    await RecordFormDialog.show(context);
   }
 
   Future<bool> _confirmDeleteRecord(UnifiedRecord record) async {
@@ -527,16 +709,16 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
           return false;
       }
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('已删除「${record.title}」')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('已删除「${record.title}」')));
       }
       return true;
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('删除失败：$error')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('删除失败：$error')));
       }
       return false;
     }
@@ -553,14 +735,10 @@ int _recordTypeOrder(String type) {
 }
 
 Color _panelBg(BuildContext context) => HayPetSurface.card(context);
-Color _panelSurface(BuildContext context) =>
-    HayPetSurface.cardSecondary(context);
 Color _panelBorder(BuildContext context) => HayPetBorder.divider(context);
 Color _panelTextSecondary(BuildContext context) =>
     HayPetText.secondary(context);
 Color _panelTextTertiary(BuildContext context) => HayPetText.tertiary(context);
-Color _panelPrimaryBg(BuildContext context) =>
-    Theme.of(context).colorScheme.primaryContainer;
 
 class _FilterPanel extends StatelessWidget {
   const _FilterPanel({
@@ -595,121 +773,117 @@ class _FilterPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                '明细',
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 0,
+    final colors = Theme.of(context).colorScheme;
+    return Semantics(
+      label: '明细工具栏',
+      container: true,
+      child: Column(
+        key: const ValueKey('details-filter-toolbar'),
+        children: [
+          Row(
+            children: [
+              IconButton(
+                tooltip: '上一个周期',
+                onPressed: onPrevious,
+                icon: const Icon(Icons.chevron_left),
+              ),
+              Expanded(
+                child: HayPetSelect<_TimeScope>(
+                  tooltip: '选择时间范围',
+                  value: scope,
+                  onChanged: onScopeChanged,
+                  options: const [
+                    HayPetSelectOption(_TimeScope.month, '月'),
+                    HayPetSelectOption(_TimeScope.quarter, '季'),
+                    HayPetSelectOption(_TimeScope.year, '年'),
+                    HayPetSelectOption(_TimeScope.all, '全部时间'),
+                  ],
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Center(
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              _scopeLabel(scope, focusDate),
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleSmall
+                                  ?.copyWith(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                          const Icon(Icons.expand_more, size: 18),
+                        ],
+                      ),
                     ),
+                  ),
+                ),
               ),
-            ),
-            _IconToggle(
-              icon: Icons.search,
-              label: '搜索记录',
-              active: showSearch,
-              onTap: onSearchToggle,
-            ),
-            const SizedBox(width: 8),
-            _IconToggle(
-              icon: showSystemLogs ? Icons.visibility : Icons.visibility_off,
-              label: '显示系统日志',
-              active: showSystemLogs,
-              onTap: onSystemLogsToggle,
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              _ScopePill(
-                label: '月',
-                active: scope == _TimeScope.month,
-                onTap: () => onScopeChanged(_TimeScope.month),
+              IconButton(
+                tooltip: '下一个周期',
+                onPressed: onNext,
+                icon: const Icon(Icons.chevron_right),
               ),
-              const SizedBox(width: 6),
-              _ScopePill(
-                label: '季',
-                active: scope == _TimeScope.quarter,
-                onTap: () => onScopeChanged(_TimeScope.quarter),
+              IconButton(
+                tooltip: '搜索记录',
+                isSelected: showSearch,
+                selectedIcon: Icon(Icons.search, color: colors.primary),
+                onPressed: onSearchToggle,
+                icon: const Icon(Icons.search),
               ),
-              const SizedBox(width: 6),
-              _ScopePill(
-                label: '年',
-                active: scope == _TimeScope.year,
-                onTap: () => onScopeChanged(_TimeScope.year),
-              ),
-              const SizedBox(width: 6),
-              _ScopePill(
-                label: '全部',
-                active: scope == _TimeScope.all,
-                onTap: () => onScopeChanged(_TimeScope.all),
-              ),
-              const SizedBox(width: 12),
-              _StepperButton(
-                icon: Icons.chevron_left,
-                label: '上一个周期',
-                onTap: onPrevious,
-              ),
-              const SizedBox(width: 6),
-              _ScopeLabel(label: _scopeLabel(scope, focusDate)),
-              const SizedBox(width: 6),
-              _StepperButton(
-                icon: Icons.chevron_right,
-                label: '下一个周期',
-                onTap: onNext,
+              PopupMenuButton<_DetailsMenuAction>(
+                tooltip: '更多筛选',
+                icon: const Icon(Icons.tune),
+                onSelected: (action) {
+                  switch (action) {
+                    case _DetailsMenuAction.list:
+                      onViewModeChanged(_DetailsViewMode.list);
+                    case _DetailsMenuAction.calendar:
+                      onViewModeChanged(_DetailsViewMode.calendar);
+                    case _DetailsMenuAction.systemLogs:
+                      onSystemLogsToggle();
+                  }
+                },
+                itemBuilder: (_) => [
+                  CheckedPopupMenuItem(
+                    value: _DetailsMenuAction.list,
+                    checked: viewMode == _DetailsViewMode.list,
+                    child: const Text('列表'),
+                  ),
+                  CheckedPopupMenuItem(
+                    value: _DetailsMenuAction.calendar,
+                    checked: viewMode == _DetailsViewMode.calendar,
+                    child: const Text('日历'),
+                  ),
+                  CheckedPopupMenuItem(
+                    value: _DetailsMenuAction.systemLogs,
+                    checked: showSystemLogs,
+                    child: const Text('显示系统日志'),
+                  ),
+                ],
               ),
             ],
           ),
-        ),
-        const SizedBox(height: 10),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              _FilterChip(
-                label: '全部',
-                icon: Icons.all_inclusive,
-                active: selectedFilter == _RecordFilter.all,
-                onTap: () => onFilterChanged(_RecordFilter.all),
-              ),
-              const SizedBox(width: 8),
-              _FilterChip(
-                label: '体重',
-                icon: Icons.monitor_weight_outlined,
-                active: selectedFilter == _RecordFilter.weight,
-                onTap: () => onFilterChanged(_RecordFilter.weight),
-              ),
-              const SizedBox(width: 8),
-              _FilterChip(
-                label: '花费',
-                icon: Icons.payments_outlined,
-                active: selectedFilter == _RecordFilter.expense,
-                onTap: () => onFilterChanged(_RecordFilter.expense),
-              ),
-              const SizedBox(width: 8),
-              _FilterChip(
-                label: '事件',
-                icon: Icons.article_outlined,
-                active: selectedFilter == _RecordFilter.event,
-                onTap: () => onFilterChanged(_RecordFilter.event),
-              ),
-              const SizedBox(width: 10),
-              _ViewModeSwitch(
-                value: viewMode,
-                onChanged: onViewModeChanged,
-              ),
+          HayPetSegmentedControl<_RecordFilter>(
+            compact: true,
+            value: selectedFilter,
+            onChanged: onFilterChanged,
+            segments: const [
+              ButtonSegment(value: _RecordFilter.all, label: Text('全部')),
+              ButtonSegment(value: _RecordFilter.weight, label: Text('体重')),
+              ButtonSegment(value: _RecordFilter.expense, label: Text('花费')),
+              ButtonSegment(value: _RecordFilter.event, label: Text('事件')),
             ],
+            segmentKeys: {
+              for (final filter in _RecordFilter.values)
+                filter: ValueKey('details-filter-${filter.name}'),
+            },
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -725,151 +899,8 @@ class _FilterPanel extends StatelessWidget {
   }
 }
 
-class _SearchBar extends StatelessWidget {
-  const _SearchBar({
-    required this.controller,
-    required this.onChanged,
-    required this.onClear,
-  });
-
-  final TextEditingController controller;
-  final ValueChanged<String> onChanged;
-  final VoidCallback onClear;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: _panelBg(context),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _panelBorder(context)),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.search, size: 18, color: _panelTextTertiary(context)),
-          const SizedBox(width: 8),
-          Expanded(
-            child: TextField(
-              controller: controller,
-              onChanged: onChanged,
-              decoration: const InputDecoration(
-                hintText: '搜索记录、备注、分类',
-                border: InputBorder.none,
-                isDense: true,
-                contentPadding: EdgeInsets.zero,
-              ),
-            ),
-          ),
-          if (controller.text.isNotEmpty)
-            IconButton(
-              onPressed: onClear,
-              icon: const Icon(Icons.close, size: 18),
-              tooltip: '清空',
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ViewModeSwitch extends StatelessWidget {
-  const _ViewModeSwitch({
-    required this.value,
-    required this.onChanged,
-  });
-
-  final _DetailsViewMode value;
-  final ValueChanged<_DetailsViewMode> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: _panelSurface(context),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _panelBorder(context)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _ViewModeSegment(
-            label: '列表',
-            icon: Icons.view_agenda_outlined,
-            selected: value == _DetailsViewMode.list,
-            onTap: () => onChanged(_DetailsViewMode.list),
-          ),
-          _ViewModeSegment(
-            label: '日历',
-            icon: Icons.calendar_month_outlined,
-            selected: value == _DetailsViewMode.calendar,
-            onTap: () => onChanged(_DetailsViewMode.calendar),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ViewModeSegment extends StatelessWidget {
-  const _ViewModeSegment({
-    required this.label,
-    required this.icon,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final foreground = selected
-        ? Theme.of(context).colorScheme.primary
-        : _panelTextSecondary(context);
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(9),
-        child: AnimatedContainer(
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 160),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            color: selected ? _panelPrimaryBg(context) : Colors.transparent,
-            borderRadius: BorderRadius.circular(9),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 15, color: foreground),
-              const SizedBox(width: 5),
-              Text(
-                label,
-                style: TextStyle(
-                  color: foreground,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({
-    required this.title,
-    required this.subtitle,
-  });
+  const _SectionHeader({required this.title, required this.subtitle});
 
   final String title;
   final String subtitle;
@@ -878,9 +909,7 @@ class _SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Expanded(
-          child: Container(height: 1, color: _panelBorder(context)),
-        ),
+        Expanded(child: Container(height: 1, color: _panelBorder(context))),
         const SizedBox(width: 10),
         Flexible(
           flex: 8,
@@ -906,9 +935,7 @@ class _SectionHeader extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 10),
-        Expanded(
-          child: Container(height: 1, color: _panelBorder(context)),
-        ),
+        Expanded(child: Container(height: 1, color: _panelBorder(context))),
       ],
     );
   }
@@ -972,8 +999,10 @@ class _RecordCalendar extends StatelessWidget {
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 7,
               mainAxisExtent:
-                  (MediaQuery.textScalerOf(context).scale(13) * 2 + 20)
-                      .clamp(48.0, 180.0),
+                  (MediaQuery.textScalerOf(context).scale(13) * 2 + 20).clamp(
+                48.0,
+                180.0,
+              ),
             ),
             itemBuilder: (context, index) {
               final day = index - leading + 1;
@@ -1059,10 +1088,9 @@ class _CalendarDayCell extends StatelessWidget {
                       height: 4,
                       decoration: BoxDecoration(
                         color: selected
-                            ? Theme.of(context)
-                                .colorScheme
-                                .onPrimary
-                                .withValues(alpha: 0.45)
+                            ? Theme.of(
+                                context,
+                              ).colorScheme.onPrimary.withValues(alpha: 0.45)
                             : Colors.transparent,
                         shape: BoxShape.circle,
                       ),
@@ -1088,10 +1116,7 @@ class _CalendarDot extends StatelessWidget {
       width: 5,
       height: 5,
       margin: const EdgeInsets.symmetric(horizontal: 1.5),
-      decoration: BoxDecoration(
-        color: color,
-        shape: BoxShape.circle,
-      ),
+      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
     );
   }
 }
@@ -1117,29 +1142,68 @@ class _RecordGroup extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(2, 0, 2, 6),
-          child: Row(
-            children: [
-              Text(
-                _formatDateLabel(date),
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: _panelTextSecondary(context),
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0,
-                    ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                  child: Container(height: 1, color: _panelBorder(context))),
-              const SizedBox(width: 8),
-              Text(
-                '${records.length} 条',
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: _panelTextTertiary(context),
-                      fontWeight: FontWeight.w700,
-                    ),
-              ),
-            ],
-          ),
+          child: LayoutBuilder(builder: (context, constraints) {
+            final theme = Theme.of(context);
+            final dateLabel = _formatDateLabel(date);
+            final countLabel = '${records.length} 条';
+            final dateStyle = theme.textTheme.labelMedium?.copyWith(
+              color: _panelTextSecondary(context),
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0,
+            );
+            final countStyle = theme.textTheme.labelSmall?.copyWith(
+              color: _panelTextTertiary(context),
+              fontWeight: FontWeight.w700,
+            );
+            double naturalWidth(String text, TextStyle? style) {
+              final painter = TextPainter(
+                text: TextSpan(
+                  text: text,
+                  style: DefaultTextStyle.of(context).style.merge(style),
+                ),
+                textDirection: Directionality.of(context),
+                textScaler: MediaQuery.textScalerOf(context),
+                locale: Localizations.maybeLocaleOf(context),
+              )..layout();
+              final width = painter.width;
+              painter.dispose();
+              return width;
+            }
+
+            final dateText = Text(dateLabel, style: dateStyle);
+            final countText = Text(
+              countLabel,
+              textAlign: TextAlign.end,
+              style: countStyle,
+            );
+            // The divider is decorative. If the full date and count do not
+            // fit with the active font and text scale, let both labels wrap
+            // rather than clipping dates or reducing the user's text scale.
+            if (naturalWidth(dateLabel, dateStyle) +
+                    naturalWidth(countLabel, countStyle) +
+                    24 >
+                constraints.maxWidth) {
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(flex: 3, child: dateText),
+                  const SizedBox(width: 8),
+                  Flexible(child: countText),
+                ],
+              );
+            }
+            return Row(
+              children: [
+                dateText,
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Container(height: 1, color: _panelBorder(context)),
+                ),
+                const SizedBox(width: 8),
+                countText,
+              ],
+            );
+          }),
         ),
         DecoratedBox(
           decoration: BoxDecoration(
@@ -1240,10 +1304,10 @@ class _RecordRow extends StatelessWidget {
                           record.subtitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style:
-                              Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    color: _panelTextTertiary(context),
-                                  ),
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(color: _panelTextTertiary(context)),
                         ),
                       ],
                     ],
@@ -1287,10 +1351,7 @@ class _RecordRow extends StatelessWidget {
 }
 
 class _GroupedRecords {
-  const _GroupedRecords({
-    required this.date,
-    required this.records,
-  });
+  const _GroupedRecords({required this.date, required this.records});
 
   final DateTime date;
   final List<UnifiedRecord> records;
@@ -1302,233 +1363,10 @@ enum _TimeScope { month, quarter, year, all }
 
 enum _DetailsViewMode { list, calendar }
 
+enum _DetailsMenuAction { list, calendar, systemLogs }
+
 String _groupKey(DateTime date) {
   return _dateKey(date);
-}
-
-class _FilterChip extends StatelessWidget {
-  const _FilterChip({
-    required this.label,
-    required this.icon,
-    required this.active,
-    required this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-  final bool active;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final background =
-        active ? Theme.of(context).colorScheme.primary : _panelSurface(context);
-    final foreground = active
-        ? Theme.of(context).colorScheme.onPrimary
-        : _panelTextSecondary(context);
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(999),
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 48),
-          alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            color: background,
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: active
-                  ? Theme.of(context).colorScheme.primary
-                  : _panelBorder(context),
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 14, color: foreground),
-              const SizedBox(width: 5),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: foreground,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ScopePill extends StatelessWidget {
-  const _ScopePill({
-    required this.label,
-    required this.active,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool active;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(999),
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 48),
-          alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            color: active ? _panelPrimaryBg(context) : _panelSurface(context),
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: active
-                  ? Theme.of(context).colorScheme.primary
-                  : _panelBorder(context),
-            ),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: active
-                  ? Theme.of(context).colorScheme.primary
-                  : _panelTextSecondary(context),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _IconToggle extends StatelessWidget {
-  const _IconToggle({
-    required this.icon,
-    required this.label,
-    required this.active,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final bool active;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: label,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
-          child: Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: active ? _panelPrimaryBg(context) : _panelSurface(context),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: active
-                    ? Theme.of(context).colorScheme.primary
-                    : _panelBorder(context),
-              ),
-            ),
-            child: Icon(
-              icon,
-              size: 18,
-              color: active
-                  ? Theme.of(context).colorScheme.primary
-                  : _panelTextSecondary(context),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _StepperButton extends StatelessWidget {
-  const _StepperButton({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: label,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(10),
-          child: Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: _panelSurface(context),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: _panelBorder(context)),
-            ),
-            child: Icon(
-              icon,
-              size: 18,
-              color: onTap == null
-                  ? _panelTextTertiary(context)
-                  : _panelTextSecondary(context),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ScopeLabel extends StatelessWidget {
-  const _ScopeLabel({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      constraints: const BoxConstraints(minWidth: 86),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: _panelSurface(context),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: _panelBorder(context)),
-      ),
-      child: Text(
-        label,
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-          color: _panelTextSecondary(context),
-        ),
-      ),
-    );
-  }
 }
 
 String _dateKey(DateTime date) {

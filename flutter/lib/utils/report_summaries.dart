@@ -172,10 +172,10 @@ ExpenseReportSummary buildExpenseReportSummary(InsightMetrics metrics) {
     transactionAverageText: '¥${expense.transactionAverage.toStringAsFixed(0)}',
     topCategory: top.label,
     topCategoryPercent: '${(top.percent * 100).round()}%',
-    headline: expense.records.isEmpty
+    headline: !expense.hasData
         ? '还没有花费记录'
         : '本期照顾投入 ${expense.total.toStringAsFixed(0)} 元',
-    analysis: expense.records.isEmpty
+    analysis: !expense.hasData
         ? '添加花费后，收据会自动显示分类、总计和日均照顾成本。'
         : benchmark != null
             ? '最大支出是「${top.label}」，占本期预算 ${(top.percent * 100).round()}%；配置中心月均参考为 ${benchmark.rangeText}。'

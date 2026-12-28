@@ -1,19 +1,176 @@
+import 'package:haypet_mobile/services/session_credential_store.dart';
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 import 'dart:ui' show Tristate;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:haypet_mobile/api/client.dart';
 import 'package:haypet_mobile/providers/session_providers.dart';
+import 'package:haypet_mobile/providers/sync_backup_provider.dart';
+import 'package:haypet_mobile/providers/account_storage_providers.dart';
+import 'package:haypet_mobile/services/account_storage_scope.dart';
+import 'package:haypet_mobile/services/sync_change_store.dart';
+import 'package:haypet_mobile/services/cloud_backup_service.dart';
+import 'package:haypet_mobile/services/backup_secret_store.dart';
 import 'package:haypet_mobile/screens/settings/sync_backup_screen.dart';
+import 'package:haypet_mobile/screens/auth/account_auth_screen.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
+  testWidgets(
+      'retired backup source is removed, returns to local without network',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'sync_service_mode': 'backup',
+      'backup_service_mode': 'supabase',
+      'backup.supabase.url': 'https://old.example.test',
+      'backup.supabase.anon_key': 'retired-key',
+      'backup.supabase.bucket': 'old',
+      'backup.supabase.email': 'old@example.test',
+    });
+    final prefs = await SharedPreferences.getInstance();
+    await const BackupSecretStore()
+        .write(prefs, 'backup.supabase.password', 'test-only', binding: 'old');
+    final container = ProviderContainer(overrides: [
+      syncChangeStoreProvider.overrideWithValue(SyncChangeStore.scoped(
+          AccountStorageScope.visitor(
+              backendUrl: 'https://offline.example.test/api/v1'))),
+    ]);
+    addTearDown(container.dispose);
+    await container.read(sessionProvider.notifier).load();
+    await container.read(syncBackupProvider.notifier).load();
+    expect(
+        container.read(syncBackupProvider).serviceMode, SyncServiceMode.local);
+    expect(container.read(syncBackupProvider).backupServiceMode,
+        BackupServiceMode.webdav);
+    expect(prefs.getKeys().where((k) => k.contains('supabase')), isEmpty);
+    expect(
+        await const FlutterSecureStorage()
+            .read(key: 'backup.supabase.password'),
+        isNull);
+    await tester.pumpWidget(UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: SyncBackupScreen())));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(
+        of: find.byKey(const ValueKey('cloud-mode-tabs')),
+        matching: find.text('备份同步')));
+    await tester.pumpAndSettle();
+    expect(find.text('Supabase'), findsNothing);
+    expect(find.text('WebDAV'), findsOneWidget);
+    expect(find.text('S3'), findsOneWidget);
+  });
+  testWidgets('offline mode opens the full V2 export and restore screen',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final container = ProviderContainer(overrides: [
+      syncChangeStoreProvider.overrideWithValue(SyncChangeStore.scoped(
+          AccountStorageScope.visitor(
+              backendUrl: 'https://offline.example.test/api/v1')))
+    ]);
+    addTearDown(container.dispose);
+    await container.read(sessionProvider.notifier).load();
+    await container.read(syncBackupProvider.notifier).load();
+    await tester.pumpWidget(UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: SyncBackupScreen())));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('完整本机备份'));
+    await tester.pumpAndSettle();
+    expect(find.text('导出完整备份'), findsOneWidget);
+    expect(find.text('恢复完整备份'), findsOneWidget);
+    expect(find.textContaining('V2 JSON'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('browsing backup and cloud tabs does not activate them',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final container = ProviderContainer(overrides: [
+      syncChangeStoreProvider.overrideWithValue(SyncChangeStore.scoped(
+          AccountStorageScope.visitor(
+              backendUrl: 'https://offline.example.test/api/v1'))),
+    ]);
+    addTearDown(container.dispose);
+    await container.read(sessionProvider.notifier).load();
+    await container.read(syncBackupProvider.notifier).load();
+    await tester.pumpWidget(UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: SyncBackupScreen())));
+    await tester.pumpAndSettle();
+    expect(
+        container.read(syncBackupProvider).serviceMode, SyncServiceMode.local);
+    await tester.tap(find.descendant(
+        of: find.byKey(const ValueKey('cloud-mode-tabs')),
+        matching: find.text('备份同步')));
+    await tester.pumpAndSettle();
+    expect(
+        container.read(syncBackupProvider).serviceMode, SyncServiceMode.local);
+    expect(find.text('启用备份同步'), findsOneWidget);
+    await tester.tap(find.text('启用备份同步'));
+    await tester.pumpAndSettle();
+    expect(
+        container.read(syncBackupProvider).serviceMode, SyncServiceMode.backup);
+    expect(find.text('启用备份同步'), findsNothing);
+    expect(find.text('备份同步不是实时协同'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('active backup opens source list and safe download preview',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'sync_service_mode': 'backup',
+      'backup_service_mode': 'webdav',
+      'backup.webdav.url': 'https://nas.example.test/dav',
+      'backup.webdav.username': 'qa',
+      'backup.webdav.password': 'test-only',
+    });
+    const file = 'haypet-backup-20261228-000600.json';
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final container = ProviderContainer(overrides: [
+      syncChangeStoreProvider.overrideWithValue(SyncChangeStore.scoped(
+          AccountStorageScope.visitor(
+              backendUrl: 'https://offline.example.test/api/v1'))),
+      cloudBackupServiceProvider
+          .overrideWithValue(const _PreviewBackupService(file)),
+    ]);
+    addTearDown(container.dispose);
+    await container.read(sessionProvider.notifier).load();
+    await container.read(syncBackupProvider.notifier).load();
+    await tester.pumpWidget(UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: SyncBackupScreen())));
+    await tester.pumpAndSettle();
+    final browser = find.byKey(const ValueKey('remote-backup-browser'));
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -450));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(browser);
+    await tester.pumpAndSettle();
+    await tester.tap(browser);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey(file)), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey(file)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('下载完成'), findsOneWidget);
+    expect(find.textContaining('仅保存文件，不会替换或写入当前记录。'), findsOneWidget);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('account login belongs to the cloud sync section',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
@@ -30,17 +187,20 @@ void main() {
     expect(find.text('当前数据模式'), findsNothing);
     expect(find.byKey(const ValueKey('cloud-account-entry')), findsNothing);
 
-    await tester.tap(find.text('云同步'));
+    await tester.tap(find.descendant(
+        of: find.byKey(const ValueKey('cloud-mode-tabs')),
+        matching: find.text('云端协同')));
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('cloud-account-entry')), findsOneWidget);
-    expect(find.text('登录或注册'), findsOneWidget);
+    expect(find.text('登录或注册'), findsNothing);
+    expect(find.text('配置服务端后登录'), findsOneWidget);
 
     final handle = tester.ensureSemantics();
     await tester.pumpAndSettle();
     final loginNode =
         tester.getSemantics(find.byKey(const ValueKey('cloud-account-entry')));
-    expect(loginNode.getSemanticsData().label, contains('登录或注册'));
+    expect(loginNode.getSemanticsData().label, contains('配置服务端后登录'));
     expect(loginNode.getSemanticsData().label, isNot(contains('自动同步')));
     expect(loginNode.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
     for (SemanticsNode? node = loginNode; node != null; node = node.parent) {
@@ -53,8 +213,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('cloud-account-entry')));
     await tester.pumpAndSettle();
 
-    expect(find.text('登录账号'), findsOneWidget);
-    expect(find.text('登录同一账号，在 Web 与 Flutter 间同步宠物数据'), findsOneWidget);
+    expect(find.text('自建服务端'), findsWidgets);
+    expect(find.byKey(const ValueKey('auth-account')), findsNothing);
   });
 
   testWidgets('connected cloud account opens account management actions',
@@ -66,6 +226,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          serverConfiguredProvider.overrideWithValue(true),
           accountApiClientProvider.overrideWithValue(ApiClient(
             httpClient: MockClient((_) async => _response({'id': 'same-user'})),
             tokenProvider: () async => 'real-token',
@@ -76,7 +237,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('云同步'));
+    await tester.tap(find.descendant(
+        of: find.byKey(const ValueKey('cloud-mode-tabs')),
+        matching: find.text('云端协同')));
     await tester.pumpAndSettle();
 
     expect(find.text('账号已连接'), findsOneWidget);
@@ -88,6 +251,78 @@ void main() {
     expect(find.text('账号云同步'), findsOneWidget);
     expect(find.byKey(const ValueKey('cloud-switch-account')), findsOneWidget);
     expect(find.byKey(const ValueKey('cloud-logout-account')), findsOneWidget);
+  });
+
+  testWidgets('explicit cloud logout persists local mode and exits cloud view',
+      (tester) async {
+    final visitorCount = Completer<int>();
+    final container = await _pumpCloud(
+        tester, (_) async => _response({'id': 'same-user'}),
+        visitorStore: _DelayedCountStore(visitorCount.future));
+    addTearDown(() {
+      if (!visitorCount.isCompleted) visitorCount.complete(0);
+    });
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(
+        of: find.byKey(const ValueKey('cloud-mode-tabs')),
+        matching: find.text('云端协同')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('cloud-account-entry')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('cloud-logout-account')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('退出登录').last);
+    await tester.pumpAndSettle();
+    expect(container.read(sessionProvider).isVisitor, isTrue);
+    expect(
+        container.read(syncBackupProvider).serviceMode, SyncServiceMode.local);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('sync_service_mode'), 'local');
+    expect(find.text('完整本机备份'), findsOneWidget);
+    expect(prefs.getString('sync.pending_changes.v1'), _pendingQueue);
+
+    // The visitor store can still be loading when logout and the UI finish.
+    // A delayed load may not bring the signed-out session back to cloud mode.
+    expect(visitorCount.isCompleted, isFalse);
+    visitorCount.complete(0);
+    await tester.pumpAndSettle();
+    expect(
+        container.read(syncBackupProvider).serviceMode, SyncServiceMode.local);
+    expect(find.text('完整本机备份'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('late visitor credential reads cannot restore a stale mode',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({'sync_service_mode': 'local'});
+    final started = Completer<void>();
+    final release = Completer<void>();
+    final container = ProviderContainer(overrides: [
+      backupSecretStoreProvider
+          .overrideWithValue(_DelayedSecretStore(started, release.future)),
+      syncChangeStoreProvider.overrideWithValue(const SyncChangeStore()),
+    ]);
+    addTearDown(container.dispose);
+    addTearDown(() {
+      if (!release.isCompleted) release.complete();
+    });
+    await container.read(sessionProvider.notifier).load();
+    final notifier = container.read(syncBackupProvider.notifier);
+    final load = notifier.load();
+    await started.future;
+
+    await notifier.setServiceMode(SyncServiceMode.backup);
+    expect(
+        container.read(syncBackupProvider).serviceMode, SyncServiceMode.backup);
+    release.complete();
+    await load;
+    await tester.pump();
+    expect(
+        container.read(syncBackupProvider).serviceMode, SyncServiceMode.backup);
+    expect(
+        (await SharedPreferences.getInstance()).getString('sync_service_mode'),
+        'backup');
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('saved token shows checking before verified connection',
@@ -158,7 +393,11 @@ void main() {
     expect(modes, everyElement(SessionMode.real));
     expect(container.read(sessionProvider).token, 'renewed-token');
     final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString('access_token'), 'renewed-token');
+    expect(
+        (await SessionCredentialStore()
+                .read(container.read(apiBaseUrlProvider)))
+            .token,
+        'renewed-token');
     expect(prefs.getString('sync.pending_changes.v1'), _pendingQueue);
     expect(tester.takeException(), isNull);
   });
@@ -240,8 +479,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(container.read(sessionProvider).token, 'new-session');
     expect(find.text('账号状态已变化，请重新操作'), findsOneWidget);
-    final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString('access_token'), 'new-session');
+    expect(
+        (await SessionCredentialStore()
+                .read(container.read(apiBaseUrlProvider)))
+            .token,
+        'new-session');
     expect(tester.takeException(), isNull);
   });
 }
@@ -251,8 +493,9 @@ const _pendingQueue =
 
 Future<ProviderContainer> _pumpCloud(
   WidgetTester tester,
-  Future<http.Response> Function(http.Request) handler,
-) async {
+  Future<http.Response> Function(http.Request) handler, {
+  SyncChangeStore? visitorStore,
+}) async {
   SharedPreferences.setMockInitialValues({
     'access_token': 'real-token',
     'sync_service_mode': 'cloud',
@@ -261,6 +504,13 @@ Future<ProviderContainer> _pumpCloud(
   await tester.binding.setSurfaceSize(const Size(390, 844));
   addTearDown(() => tester.binding.setSurfaceSize(null));
   final container = ProviderContainer(overrides: [
+    if (visitorStore != null)
+      syncChangeStoreProvider.overrideWith((ref) =>
+          ref.watch(sessionProvider).isVisitor
+              ? visitorStore
+              : const SyncChangeStore()),
+    serverConfiguredProvider.overrideWithValue(true),
+    authServerCheckProvider.overrideWithValue((_) async => '连接成功 · API v1'),
     accountApiClientProvider.overrideWith((ref) {
       final token = ref.watch(sessionProvider).token;
       return ApiClient(
@@ -290,4 +540,44 @@ Future<void> _submitLogin(WidgetTester tester) async {
 http.Response _response(Map<String, dynamic> body, [int status = 200]) {
   return http.Response(jsonEncode(body), status,
       headers: {'content-type': 'application/json; charset=utf-8'});
+}
+
+class _PreviewBackupService extends CloudBackupService {
+  const _PreviewBackupService(this.file);
+  final String file;
+  @override
+  Future<List<RemoteBackupFile>> listBackups(
+          {required BackupServiceMode mode,
+          required BackupServiceConfig config}) async =>
+      [RemoteBackupFile(name: file, size: 2)];
+  @override
+  Future<Uint8List> downloadBackup(
+      {required BackupServiceMode mode,
+      required BackupServiceConfig config,
+      required String fileName}) async {
+    expect(fileName, file);
+    return Uint8List.fromList(utf8.encode('{}'));
+  }
+}
+
+class _DelayedCountStore extends SyncChangeStore {
+  const _DelayedCountStore(this.count);
+  final Future<int> count;
+
+  @override
+  Future<int> countPending() => count;
+}
+
+class _DelayedSecretStore extends BackupSecretStore {
+  const _DelayedSecretStore(this.started, this.release);
+  final Completer<void> started;
+  final Future<void> release;
+
+  @override
+  Future<String> read(SharedPreferences prefs, String key,
+      {String binding = ''}) async {
+    if (!started.isCompleted) started.complete();
+    await release;
+    return '';
+  }
 }

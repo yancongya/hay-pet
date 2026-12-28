@@ -65,7 +65,7 @@ class PendingTasksCard extends ConsumerWidget {
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
-                      color: scheme.primary,
+                      color: scheme.onPrimaryContainer,
                     ),
                   ),
                 ),

@@ -1,0 +1,13 @@
+ARG FLUTTER_IMAGE
+FROM ${FLUTTER_IMAGE}
+ENV DEBIAN_FRONTEND=noninteractive PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 PW_EXECUTABLE_PATH=/usr/bin/chromium
+RUN apt-get update && apt-get install -y --no-install-recommends nodejs npm chromium ffmpeg curl git && rm -rf /var/lib/apt/lists/*
+COPY requirements.txt /tmp/heypet-qa-requirements.txt
+RUN python3 -m pip install --no-cache-dir -r /tmp/heypet-qa-requirements.txt
+RUN node -e "const [maj,min]=process.versions.node.split('.').map(Number); if(maj<20||(maj===20&&min<19)||(maj===22&&min<12))process.exit(1)" && flutter --version
+
+COPY package.json package-lock.json /qa-template/frontend/
+RUN npm --prefix /qa-template/frontend ci --no-audit --no-fund --fetch-retries=5 --fetch-retry-mintimeout=10000 --fetch-retry-maxtimeout=60000 && npm --prefix /qa-playwright install --no-audit --no-fund --fetch-retries=5 playwright@1.58.0
+ENV HAYPET_PLAYWRIGHT_ROOT=/qa-playwright
+# Reproducible CJK glyphs for actual Vue UI screenshot review in Linux Chromium.
+RUN apt-get update && apt-get install -y --no-install-recommends fonts-noto-cjk && fc-match ':lang=zh-cn' && rm -rf /var/lib/apt/lists/*

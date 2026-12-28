@@ -19,6 +19,7 @@ for field in ('namespace', 'applicationId'):
     assert re.search(rf'\b{field}\s*=\s*"{re.escape(package_id)}"', gradle), field
 assert 'resValue("string", "app_name", "HeyPet")' in gradle
 assert app.get(android + 'label') == '@string/app_name'
+assert app.get(android + 'allowBackup') == 'false', 'Native credential backup must be disabled'
 kotlin = root / 'android/app/src/main/kotlin' / Path(package_id.replace('.', '/')) / 'MainActivity.kt'
 assert kotlin.read_text(encoding='utf-8').startswith(f'package {package_id}\n')
 for path in (root / 'web/manifest.json', root.parent / 'frontend/public/manifest.json'):
@@ -41,4 +42,8 @@ assert ios['CFBundleDisplayName'] == 'HeyPet'
 for key in ['NSCameraUsageDescription', 'NSPhotoLibraryUsageDescription',
             'NSMicrophoneUsageDescription', 'NSFaceIDUsageDescription']:
     assert ios.get(key, '').strip(), f'Missing iOS purpose string: {key}'
+with (root / 'ios/Runner/Runner.entitlements').open('rb') as source:
+    entitlements = plistlib.load(source)
+assert entitlements['com.apple.developer.icloud-container-identifiers'] == ['iCloud.com.haypet.haypetMobile']
+assert 'CloudDocuments' in entitlements['com.apple.developer.icloud-services']
 print('Native configuration checks passed. Device execution remains separate.')

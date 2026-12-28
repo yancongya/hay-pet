@@ -66,6 +66,7 @@ export async function fetchAnnualReportData(year: number): Promise<AnnualReportD
     yearPhotos,
     prevYearExpenses,
     prevYearEvents,
+    currentPet,
   )
 }
 

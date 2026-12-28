@@ -1,16 +1,21 @@
 param(
   [int]$Port = 5190,
-  [ValidateSet("web-server", "chrome")]
+  [ValidateSet("web-server", "chrome", "android")]
   [string]$Mode = "web-server",
   [switch]$Restart,
   [switch]$Check,
   [switch]$RefreshDeps,
   [switch]$RealData,
-  [switch]$Demo
+  [switch]$Demo,
+  [string]$DeviceId,
+  [switch]$Attach,
+  [switch]$Machine,
+  [switch]$AutoReload
 )
 
 $ErrorActionPreference = "Stop"
 if ($Demo -and $RealData) { throw 'Choose either -Demo or -RealData.' }
+if ($AutoReload -and ($Mode -ne 'android' -or !$Attach -or $Machine -or $RefreshDeps)) { throw '-AutoReload requires -Mode android -Attach (no -Machine or -RefreshDeps); it never installs or rebuilds.' }
 
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $FlutterDir = Join-Path $RepoRoot "flutter"
@@ -32,6 +37,55 @@ if ([string]::IsNullOrWhiteSpace($FlutterBin) -or !(Test-Path (Join-Path $Flutte
 }
 
 $env:Path = "$FlutterBin;$env:Path"
+
+# Android development only: the existing Gradle debug build uses .dev and
+# HeyPet DEV. The production package is never installed or attached here.
+if ($Mode -eq "android") {
+  if ($Restart) { throw 'Use R (hot restart) in the running Flutter session, not -Restart.' }
+  if ([string]::IsNullOrWhiteSpace($DeviceId) -or $DeviceId -notmatch '^[A-Za-z0-9_.:-]+$') {
+    throw 'Specify an explicit authorized ADB device with -DeviceId.'
+  }
+  $sdk = if ($env:ANDROID_SDK_ROOT) { $env:ANDROID_SDK_ROOT } elseif ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { Join-Path $env:LOCALAPPDATA "Android\sdk" }
+  $adb = Join-Path $sdk "platform-tools\adb.exe"
+  if (!(Test-Path -LiteralPath $adb)) { throw 'Android SDK platform-tools unavailable.' }
+  $line = @(& $adb devices -l | Where-Object { $_ -match ('^' + [regex]::Escape($DeviceId) + '\s+device\s') })
+  if ($line.Count -ne 1) { throw 'Selected device is absent or USB debugging is not authorized.' }
+  $gradle = Get-Content -LiteralPath (Join-Path $FlutterDir "android\app\build.gradle.kts") -Raw
+  if ($gradle -notmatch 'applicationIdSuffix\s*=\s*"\.dev"' -or $gradle -notmatch 'HeyPet DEV') {
+    throw 'Debug application identity is not isolated; refusing to run.'
+  }
+  $installed = @(& $adb -s $DeviceId shell pm path io.github.yancongya.heypet.dev)
+  if ($Check) {
+    [ordered]@{ device=$DeviceId; package="io.github.yancongya.heypet.dev"; devInstalled=($installed -match "^package:").Count -gt 0; releaseInstall=$false } | ConvertTo-Json
+    return
+  }
+  $flutterExe = Join-Path $FlutterBin "flutter.bat"
+  $runArgs = if ($Attach) {
+    if (-not ($installed -match "^package:")) { throw 'HeyPet DEV is not installed; run without -Attach once.' }
+    @("attach","-d",$DeviceId,"--app-id","io.github.yancongya.heypet.dev")
+  } else {
+    @("run","-d",$DeviceId,"--debug","--dart-define=HAYPET_DEMO_PREVIEW=$($Demo.IsPresent.ToString().ToLowerInvariant())")
+  }
+  if ($AutoReload) {
+    $python = Get-Command python -ErrorAction Stop
+    & $python.Source (Join-Path $PSScriptRoot "flutter_auto_reload.py") --flutter $flutterExe --adb $adb --device $DeviceId --root $FlutterDir --pause-file (Join-Path $RepoRoot "output\qa-runtime\flutter-auto-reload.pause") --status-file (Join-Path $RepoRoot "output\qa-runtime\flutter-auto-reload-status.json")
+    if ($LASTEXITCODE -ne 0) { throw "Automatic DEV reload session exited with code $LASTEXITCODE" }
+    return
+  }
+  if ($Machine) { $runArgs += "--machine" }
+  Push-Location $FlutterDir
+  try {
+    if ($RefreshDeps) { & $flutterExe pub get; if ($LASTEXITCODE -ne 0) { throw 'Flutter dependency resolution failed.' } }
+    # Keep the process attached so r/R or app.restart commands can be sent
+    # to stdin; do not pipe through Tee-Object in machine mode.
+    & $flutterExe @runArgs
+    if ($LASTEXITCODE -ne 0) { throw "Flutter debug session ended with exit code $LASTEXITCODE" }
+  } finally {
+    Pop-Location
+  }
+  return
+}
+if ($DeviceId -or $Attach -or $Machine) { throw '-DeviceId, -Attach and -Machine require -Mode android.' }
 
 function Get-PortProcessIds {
   param([int]$TargetPort)

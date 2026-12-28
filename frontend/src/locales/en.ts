@@ -1,4 +1,12 @@
 export default {
+  lessonShortcut: {
+    title: 'Voice training',
+    description: 'Audio lessons, playback and training history',
+    showOnHome: 'Show on home',
+    hint: 'Only changes the shortcut on this device. Training history stays intact.',
+    saveFailed: 'Could not save shortcut',
+  },
+
   common: {
     empty: {
       noData: 'No records yet. Start your first one!',
@@ -557,7 +565,7 @@ export default {
     field: {
       name: 'Pet Name', type: 'Pet Type', species: 'Breed',
       color: 'Color/Plumage',
-      gender: 'Gender', birthDate: 'Birthday', contractDate: 'Adoption Date',
+      gender: 'Gender', birthDate: 'Birthday', contractDate: 'Contract date', acquisitionPrice: 'Acquisition price', customFields: 'Custom profile', fieldOrder: 'Client field order', hiddenFields: 'Client hidden fields', defaultLayout: 'Default layout',
       bandNumber: 'Band Number', birthplace: 'Birthplace', breeder: 'Breeder',
       notes: 'Notes',
     },
@@ -565,7 +573,7 @@ export default {
       name: 'Pet name', selectType: 'Pet type', enterType: 'Enter pet type',
       selectSpecies: 'Breed', enterSpecies: 'Enter breed',
       selectColor: 'Select color', enterColor: 'Enter custom color',
-      selectBirthDate: 'Select birthday', selectContractDate: 'Select adoption date',
+      selectBirthDate: 'Select birthday', selectContractDate: 'Select contract date',
       bandNumber: 'Enter band number', birthplace: 'Enter birthplace', breeder: 'Enter breeder name',
       notes: 'Any special info',
     },
@@ -578,7 +586,7 @@ export default {
   profile: {
     field: {
       name: 'Name', type: 'Type', species: 'Breed', color: 'Color/Plumage', gender: 'Gender',
-      birthDate: 'Birthday', contractDate: 'Adoption Date',
+      birthDate: 'Birthday', contractDate: 'Contract date', acquisitionPrice: 'Acquisition price', customFields: 'Custom profile', fieldOrder: 'Client field order', hiddenFields: 'Client hidden fields', defaultLayout: 'Default layout',
       bandNumber: 'Band Number', birthplace: 'Birthplace', breeder: 'Breeder',
       notes: 'Notes',
       neutered: 'Spayed/Neutered', allergies: 'Allergies', medicalHistory: 'Medical History',
@@ -587,7 +595,7 @@ export default {
     tags: { personality: 'Personality', habits: 'Habit', addPersonality: 'Add personality', addHabit: 'Add habit' },
     placeholder: {
       petName: 'Pet name', species: 'Select breed', color: 'Enter color',
-      selectBirthDate: 'Select birthday', selectContractDate: 'Select adoption date',
+      selectBirthDate: 'Select birthday', selectContractDate: 'Select contract date',
       bandNumber: 'Enter band number', birthplace: 'Enter birthplace', breeder: 'Enter breeder name',
       addNotes: 'Add notes', newTag: 'New tag',
       allergies: 'e.g. Allergic to chicken', medicalHistory: 'Record important medical history',

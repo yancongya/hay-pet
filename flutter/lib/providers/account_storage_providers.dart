@@ -4,6 +4,8 @@ import '../services/account_storage_scope.dart';
 import '../services/account_settings_store.dart';
 import '../services/sync_change_store.dart';
 import 'session_providers.dart';
+import 'server_endpoints_provider.dart';
+import '../api/endpoints.dart';
 import 'sync_change_store_factory.dart'
     if (dart.library.io) 'sync_change_store_factory_io.dart' as store_factory;
 import 'account_settings_store_factory.dart'
@@ -17,7 +19,11 @@ final accountStorageScopeProvider = Provider<AccountStorageScope>((ref) {
     return AccountStorageScope.unverified(backendUrl: backend);
   }
   if (session.isVisitor) {
-    return AccountStorageScope.visitor(backendUrl: backend);
+    // Selecting a server must not move unsynced visitor records into another namespace.
+    final hasCustom = ref
+        .watch(serverEndpointsProvider.select((value) => value.active != null));
+    return AccountStorageScope.visitor(
+        backendUrl: hasCustom ? hayPetApiBaseUrl : backend);
   }
   if (session.accountUserId != null &&
       session.accountBackend == normalizeAccountBackend(backend)) {

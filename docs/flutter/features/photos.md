@@ -56,6 +56,71 @@ API, ownership, and media contracts remain authoritative:
 The provider merges manual/API photos with `unifiedRecordsProvider` attachment
 projections so record images appear in the album without a duplicate data model.
 
+### Unified album media entry
+
+- The upload sheet offers one album entry (相册) for photos and videos. It uses
+  the installed image picker single mixed-media gallery; when the account
+  disables video, it launches the image-only gallery instead.
+- Camera photo and video recording remain distinct capture actions. The
+  existing recording duration, image sizing, permission and byte limits apply.
+- Record attachment forms use the same single album label and mixed multi-
+  selection within the remaining count, switching to single-selection at
+  one remaining slot. All picked files are checked before the first upload.
+- File classification reads a bounded header and recognizes common image/video
+  signatures before metadata/extension fallback. Mislabeled recognized content,
+  empty files and identified audio are rejected. Full server content validation
+  remains authoritative. Account/pet/session checks, draft lifetime, upload
+  failure and cancellation semantics stay unchanged. Profile avatar and cover
+  remain image-only uses.
+  Demo manual album retains only the session-local picker URL for actual
+  preview, never uploads bytes and clears the item when demo mode exits.
+
+- Focused Windows widget/provider verification: 105/105 tests passed
+  (record upload, album, media settings, record form, demo sandbox); seven
+  targeted files analyzed with no issues. Four actual source-sheet screenshots
+  and test log: output/qa-runtime/unified-album-20261228/.
+  This does not claim physical Android picker or production-server acceptance.
+### Compact Album Toolbar
+
+- Align with the Details and Insights toolbars: a compact title/count and
+  upload/tag-management row, a date range and action row, and a three-option
+  source selector. Persistent targets are at least 48 logical pixels; source
+  labels and the period fit without horizontal scrolling.
+- The date menu selects month/quarter/year/all and explicitly jumps to the
+  newest album month. Previous/next move one full selected period, not a month
+  when in quarterly mode. The all-time range disables period navigation;
+  changing the period resets pagination, and audio-only lesson rows cannot
+  determine the latest album date.
+- Search is opened on demand and closing it clears the active query. The tune
+  menu contains grid/timeline/waterfall and tag filters, with a selected-tag
+  count badge and a clear action. Tag selection remains multi-select and
+  uses the same taxonomy/counts and provider filtering as the existing album.
+  The tag sheet presents labels in a vertically scrollable checkbox list.
+- The summary shows total, current month, videos and favorites at normal
+  text sizes; larger text retains a concise total and the full statistics
+  dialog remains accessible from the title at any size. Large-text media
+  thumbnails show one badge to leave room for the favorite control, with
+  complete tag access in the preview.
+- An empty filtered result states that no photo matches the current filters,
+  rather than claiming the album itself contains no photos.
+
+The widget regression includes 320 logical-pixel light/dark layouts at 1x/2x
+text scale and 390-pixel light/dark layouts at 1x, measuring toolbar height,
+equal-height source segments, hit targets and visibility of the first media
+tile. The interaction regression exercises search, source, tag, view and
+date controls against the actual PhotoNotifier state.
+
+Optional fixture screenshots and measured geometry can be retained by setting
+HAYPET_ALBUM_QA_DIR when running the focused tests below. For readable fixture
+captures, HAYPET_ALBUM_QA_FONT and HAYPET_ALBUM_QA_ICON_FONT optionally point to
+a local CJK font and the Flutter SDK MaterialIcons font. These captures
+use synthetic widget-test data, not authenticated Android device or
+cross-client evidence.
+
+```bash
+(cd flutter && flutter test test/photos_screen_test.dart test/photo_state_test.dart)
+```
+
 ### Album Consistency
 
 - The existing media catalog also serves lessons. Keep audio in that catalog,

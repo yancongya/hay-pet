@@ -1,8 +1,12 @@
+import 'dart:math' as math;
+
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../providers/event_providers.dart';
+import '../../providers/lesson_shortcut_provider.dart';
 import '../../providers/expense_providers.dart';
 import '../../providers/pet_config_provider.dart';
 import '../../providers/pet_providers.dart';
@@ -55,17 +59,234 @@ class HomeScreen extends ConsumerStatefulWidget {
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends ConsumerState<HomeScreen> {
+class _HomeScreenState extends ConsumerState<HomeScreen>
+    with SingleTickerProviderStateMixin {
+  static const _swipeTabs = [0, 1, 2, 4];
   int _currentIndex = 0;
+  late final AnimationController _tabController;
+  int? _transitionTarget;
+  // Nullable backing fields also give already-mounted DEV instances safe
+  // defaults if the VM hot-reloads this retained shell in place.
+  int? _physicalDirectionValue;
+  int? _transitionRevisionValue;
+  bool? _draggingValue;
+  bool? _settlingValue;
+  bool? _committingValue;
+  int get _physicalDirection => _physicalDirectionValue ?? 1;
+  set _physicalDirection(int value) => _physicalDirectionValue = value;
+  int get _transitionRevision => _transitionRevisionValue ?? 0;
+  set _transitionRevision(int value) => _transitionRevisionValue = value;
+  bool get _dragging => _draggingValue ?? false;
+  set _dragging(bool value) => _draggingValue = value;
+  bool get _settling => _settlingValue ?? false;
+  set _settling(bool value) => _settlingValue = value;
+  bool get _committing => _committingValue ?? false;
+  set _committing(bool value) => _committingValue = value;
 
-  void _setIndex(int index) {
-    setState(() => _currentIndex = index);
+  int get _selectedIndex =>
+      _committing ? _transitionTarget ?? _currentIndex : _currentIndex;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 260),
+    );
   }
 
-  void _openPetProfiles() {
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute(builder: (_) => const PetProfileScreen()));
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  int? _neighbor(double distance) {
+    if (distance == 0) return null;
+    final position = _swipeTabs.indexOf(_currentIndex);
+    if (position < 0) return null; // Lessons are a separate destination.
+    final forward = Directionality.of(context) == TextDirection.ltr
+        ? distance < 0
+        : distance > 0;
+    final next = position + (forward ? 1 : -1);
+    if (next < 0 || next >= _swipeTabs.length) return null;
+    return _swipeTabs[next];
+  }
+
+  void _beginDrag() {
+    if (_settling || !_swipeTabs.contains(_currentIndex)) return;
+    _dragging = true;
+  }
+
+  void _updateDrag(double distance, double width) {
+    if (!_dragging || width <= 0 || MediaQuery.disableAnimationsOf(context)) {
+      return;
+    }
+    final next = _neighbor(distance);
+    if (next != _transitionTarget) {
+      setState(() {
+        _transitionTarget = next;
+        _physicalDirection = distance < 0 ? 1 : -1;
+      });
+    }
+    _tabController.value =
+        next == null ? 0 : (distance.abs() / width).clamp(0.0, 1.0);
+  }
+
+  void _endDrag(double distance, double width, double velocity) {
+    if (!_dragging) return;
+    _dragging = false;
+    final travelled = distance.abs();
+    final threshold = (width * .2).clamp(56.0, 96.0);
+    final deliberateFling = travelled >= 40 &&
+        velocity.abs() >= 550 &&
+        velocity.sign == distance.sign;
+    final commit = (travelled >= threshold || deliberateFling) &&
+        _neighbor(distance) != null;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      if (commit) _setIndex(_neighbor(distance)!, animate: false);
+      return;
+    }
+    if (_transitionTarget != null) _settle(commit: commit);
+  }
+
+  void _cancelDrag() {
+    if (!_dragging) return;
+    _dragging = false;
+    if (_transitionTarget != null) _settle(commit: false);
+  }
+
+  void _resetMovement() {
+    _transitionRevision++;
+    _tabController.stop();
+    _tabController.value = 0;
+    _transitionTarget = null;
+    _dragging = false;
+    _settling = false;
+    _committing = false;
+  }
+
+  Future<void> _settle({required bool commit}) async {
+    final target = _transitionTarget;
+    if (target == null) return;
+    final revision = ++_transitionRevision;
+    setState(() {
+      _settling = true;
+      _committing = commit;
+    });
+    final destination = commit ? 1.0 : 0.0;
+    final remaining = (destination - _tabController.value).abs();
+    final duration = Duration(
+      milliseconds: (260 * remaining).round().clamp(90, 260),
+    );
+    try {
+      await _tabController
+          .animateTo(
+            destination,
+            duration: duration,
+            curve: Curves.easeOutCubic,
+          )
+          .orCancel;
+    } on TickerCanceled {
+      return;
+    }
+    if (!mounted || revision != _transitionRevision) return;
+    setState(() {
+      if (commit) _currentIndex = target;
+      _resetMovement();
+    });
+  }
+
+  void _setIndex(int index, {bool animate = true}) {
+    if (_settling && _committing && index == _transitionTarget) return;
+    if (_currentIndex == index) {
+      if (_transitionTarget != null) setState(_resetMovement);
+      return;
+    }
+    if (_currentIndex == 3 && index != 3) {
+      final pet = ref.read(petStateProvider).activePet;
+      if (pet != null) ref.invalidate(lessonShortcutScheduleProvider(pet.id));
+    }
+    final currentPosition = _swipeTabs.indexOf(_currentIndex);
+    final nextPosition = _swipeTabs.indexOf(index);
+    final shouldAnimate = animate &&
+        currentPosition >= 0 &&
+        nextPosition >= 0 &&
+        !MediaQuery.disableAnimationsOf(context);
+    setState(() {
+      _resetMovement();
+      if (!shouldAnimate) {
+        _currentIndex = index;
+        return;
+      }
+      _transitionTarget = index;
+      final direction = nextPosition > currentPosition ? 1 : -1;
+      _physicalDirection = Directionality.of(context) == TextDirection.ltr
+          ? direction
+          : -direction;
+    });
+    if (shouldAnimate) _settle(commit: true);
+  }
+
+  Widget _retainedTabs(List<Widget> pages) {
+    return ClipRect(
+      child: AnimatedBuilder(
+        animation: _tabController,
+        builder: (context, child) {
+          final progress = _tabController.value;
+          final moving = _transitionTarget != null;
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              for (var index = 0; index < pages.length; index++)
+                Positioned.fill(
+                  key: ValueKey('retained-main-tab-$index'),
+                  child: Offstage(
+                    offstage:
+                        index != _currentIndex && index != _transitionTarget,
+                    child: IgnorePointer(
+                      ignoring: moving || index != _currentIndex,
+                      child: ExcludeSemantics(
+                        excluding: index != _currentIndex,
+                        child: FractionalTranslation(
+                          key: ValueKey('main-tab-translation-$index'),
+                          translation: Offset(
+                            moving && index == _currentIndex
+                                ? -_physicalDirection * progress
+                                : index == _transitionTarget
+                                    ? _physicalDirection * (1 - progress)
+                                    : 0,
+                            0,
+                          ),
+                          child: pages[index],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _openPetProfiles() async {
+    final open = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => const PetProfileScreen(allowOpenLessons: true),
+      ),
+    );
+    if (mounted && open == true) _setIndex(3);
+  }
+
+  Future<void> _openSettings() async {
+    final open = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => const SettingsScreen(allowOpenLessons: true),
+      ),
+    );
+    if (mounted && open == true) _setIndex(3);
   }
 
   Future<void> _openPetPicker() async {
@@ -122,11 +343,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
 
     ref.read(recordFormProvider.notifier).openForm(RecordType.weight);
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => const RecordFormDialog(),
-    );
+    await RecordFormDialog.show(context);
   }
 
   Future<void> _openAnnualReport() async {
@@ -157,9 +374,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       photoState.error,
     ].whereType<String>().firstOrNull;
     if (loadError != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(loadError)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(loadError)));
       return;
     }
     if (photoState.petId != petId) return;
@@ -181,9 +398,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ),
       photoYears: photoState.photos
           .where((photo) => photo.petId == petId && photo.type == 'image')
-          .map(
-            (photo) => photo.takenAt ?? photo.createdAt.toIso8601String(),
-          ),
+          .map((photo) => photo.takenAt ?? photo.createdAt.toIso8601String()),
     );
     if (year == null) return;
     if (!mounted || !_isAnnualReportRequestCurrent(petId, session)) return;
@@ -202,9 +417,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ].whereType<String>().firstOrNull;
     if (photoState.petId != petId) return;
     if (currentError != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(currentError)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(currentError)));
       return;
     }
     final petConfig = ref.read(petConfigProvider).config;
@@ -314,11 +529,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         pet: activePet,
         onCreatePet: _openPetProfiles,
         onViewDetails: () => _setIndex(1),
-        onViewProfile: () {
-          Navigator.of(
-            context,
-          ).push(MaterialPageRoute(builder: (_) => const PetProfileScreen()));
-        },
+        onViewProfile: _openPetProfiles,
+        onOpenLessons: () => _setIndex(3),
       ),
       DetailsScreen(onAddWeight: _openWeightComposer),
       const InsightsPlaceholder(),
@@ -326,41 +538,191 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       const PhotosScreen(),
     ];
 
-    return Scaffold(
-      backgroundColor: HayPetSurface.scaffold(context),
-      body: SafeArea(
-        top: false,
-        bottom: false,
-        child: Column(
-          children: [
-            ShellHeader(
-              pet: activePet,
-              onPetTap: _openPetPicker,
-              onReportTap: _openAnnualReport,
-              onAiTap: () {
-                Navigator.of(
-                  context,
-                ).push(MaterialPageRoute(builder: (_) => const AIChatScreen()));
-              },
-              onSettingsTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const SettingsScreen()),
-                );
-              },
-            ),
-            Expanded(
-              child: IndexedStack(index: _currentIndex, children: pages),
-            ),
-          ],
+    return PopScope(
+      // Tabs are sibling destinations, not separate Navigator pages.
+      // Committed Back returns to the start tab; Back from Home remains the
+      // platform default. No second route stack or simulated gesture.
+      canPop: _selectedIndex == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _selectedIndex != 0) _setIndex(0, animate: false);
+      },
+      child: Scaffold(
+        backgroundColor: HayPetSurface.scaffold(context),
+        body: SafeArea(
+          top: false,
+          bottom: false,
+          child: Column(
+            children: [
+              ShellHeader(
+                pet: activePet,
+                onPetTap: _openPetPicker,
+                onReportTap: _openAnnualReport,
+                onAiTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const AIChatScreen()),
+                  );
+                },
+                onSettingsTap: _openSettings,
+              ),
+              if (_currentIndex == 3)
+                ListTile(
+                  dense: true,
+                  leading: IconButton(
+                    key: const ValueKey('lesson-back-home'),
+                    tooltip: MaterialLocalizations.of(
+                      context,
+                    ).backButtonTooltip,
+                    icon: const Icon(Icons.arrow_back),
+                    onPressed: () => _setIndex(0),
+                  ),
+                  title: Text(AppLocalizations.of(context).lessonToolTitle),
+                ),
+              Expanded(
+                child: _HomeTabSwipe(
+                  enabled: _swipeTabs.contains(_currentIndex) && !_settling,
+                  onStart: _beginDrag,
+                  onMove: _updateDrag,
+                  onEnd: _endDrag,
+                  onCancel: _cancelDrag,
+                  child: _retainedTabs(pages),
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
-      bottomNavigationBar: HayPetBottomBar(
-        currentIndex: _currentIndex,
-        onTabTap: _setIndex,
-        onCenterTap: _openWeightComposer,
+        bottomNavigationBar: HayPetBottomBar(
+          currentIndex: _selectedIndex,
+          onTabTap: _setIndex,
+          onCenterTap: _openWeightComposer,
+        ),
       ),
     );
   }
+}
+
+/// Low-priority horizontal drag around the retained tab bodies. It reports
+/// total physical travel, so both pages follow the finger. Vertical scroll,
+/// child pan/drag gestures and platform edge Back still take precedence.
+class _HomeTabSwipe extends StatefulWidget {
+  const _HomeTabSwipe({
+    required this.enabled,
+    required this.onStart,
+    required this.onMove,
+    required this.onEnd,
+    required this.onCancel,
+    required this.child,
+  });
+
+  final bool enabled;
+  final VoidCallback onStart;
+  final void Function(double, double) onMove;
+  final void Function(double, double, double) onEnd;
+  final VoidCallback onCancel;
+  final Widget child;
+
+  @override
+  State<_HomeTabSwipe> createState() => _HomeTabSwipeState();
+}
+
+class _HomeTabSwipeState extends State<_HomeTabSwipe> {
+  double _distance = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final systemInsets = MediaQuery.systemGestureInsetsOf(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        return RawGestureDetector(
+          key: const ValueKey('home-tab-swipe-region'),
+          behavior: HitTestBehavior.translucent,
+          excludeFromSemantics: true,
+          gestures: widget.enabled
+              ? {
+                  _TabDragRecognizer:
+                      GestureRecognizerFactoryWithHandlers<_TabDragRecognizer>(
+                    _TabDragRecognizer.new,
+                    (recognizer) {
+                      recognizer
+                        ..width = width
+                        ..leftInset = math.max(24.0, systemInsets.left)
+                        ..rightInset = math.max(24.0, systemInsets.right)
+                        ..gestureSettings =
+                            MediaQuery.maybeGestureSettingsOf(context)
+                        ..onlyAcceptDragOnThreshold = true
+                        ..dragStartBehavior = DragStartBehavior.down
+                        ..onStart = (_) {
+                          recognizer.cancelled = false;
+                          _distance = 0;
+                          widget.onStart();
+                        }
+                        ..onUpdate = (details) {
+                          _distance += details.primaryDelta ?? 0;
+                          widget.onMove(_distance, width);
+                        }
+                        ..onCancel = () {
+                          _distance = 0;
+                          widget.onCancel();
+                        }
+                        ..onEnd = (details) {
+                          final distance = _distance;
+                          _distance = 0;
+                          if (recognizer.cancelled) {
+                            widget.onCancel();
+                            return;
+                          }
+                          widget.onEnd(
+                            distance,
+                            width,
+                            details.primaryVelocity ?? 0,
+                          );
+                        };
+                    },
+                  ),
+                }
+              : const {},
+          child: widget.child,
+        );
+      },
+    );
+  }
+}
+
+/// The ordinary horizontal threshold is smaller than a chart's pan
+/// threshold. Waiting past the latter lets child charts, horizontal date
+/// rows and interactive media win instead of turning the surrounding page.
+class _TabDragRecognizer extends HorizontalDragGestureRecognizer {
+  double width = 0;
+  double leftInset = 24;
+  double rightInset = 24;
+  bool cancelled = false;
+
+  @override
+  void handleEvent(PointerEvent event) {
+    // Flutter ends an accepted drag on PointerCancel as well as PointerUp.
+    // An interrupted pointer must never commit navigation.
+    if (event is PointerCancelEvent) cancelled = true;
+    super.handleEvent(event);
+  }
+
+  bool _inside(Offset point) =>
+      point.dx >= leftInset && point.dx <= width - rightInset;
+
+  @override
+  bool isPointerAllowed(PointerEvent event) =>
+      _inside(event.localPosition) && super.isPointerAllowed(event);
+
+  @override
+  bool isPointerPanZoomAllowed(PointerPanZoomStartEvent event) =>
+      _inside(event.localPosition) && super.isPointerPanZoomAllowed(event);
+
+  @override
+  bool hasSufficientGlobalDistanceToAccept(
+    PointerDeviceKind pointerDeviceKind,
+    double? deviceTouchSlop,
+  ) =>
+      globalDistanceMoved.abs() >
+      computePanSlop(pointerDeviceKind, gestureSettings) + 1;
 }
 
 class _ReportYearTile extends StatelessWidget {

@@ -16,6 +16,7 @@ import '../../services/media_access_service.dart';
 import '../../services/media_use.dart';
 import '../../theme/tokens.dart';
 import '../../utils/media_resolver.dart';
+import '../../utils/picked_media_type.dart';
 import '../../utils/user_facing_error.dart';
 import '../common/media_video_player.dart';
 
@@ -154,8 +155,22 @@ class _ImageUploadWidgetState extends ConsumerState<ImageUploadWidget> {
     widget.onChanged?.call(updated);
   }
 
-  Future<void> _pickImages() => _pickAttachments(
-        () => _picker.pickMultiImage(imageQuality: 85),
+  Future<void> _pickAlbum() => _pickAttachments(
+        () async {
+          final remaining = _remaining;
+          if (remaining <= 0) return [];
+          // image_picker requires a multi-picker limit of at least two.
+          if (remaining == 1) {
+            final file = _allowVideo
+                ? await _picker.pickMedia(imageQuality: 85)
+                : await _picker.pickImage(
+                    source: ImageSource.gallery, imageQuality: 85);
+            return [if (file != null) file];
+          }
+          return _allowVideo
+              ? _picker.pickMultipleMedia(imageQuality: 85, limit: remaining)
+              : _picker.pickMultiImage(imageQuality: 85, limit: remaining);
+        },
       );
 
   Future<void> _takePhoto() => _pickAttachments(() async {
@@ -165,11 +180,6 @@ class _ImageUploadWidgetState extends ConsumerState<ImageUploadWidget> {
         );
         return [if (file != null) file];
       });
-
-  Future<void> _pickVideo() => _pickAttachments(() async {
-        final file = await _picker.pickVideo(source: ImageSource.gallery);
-        return [if (file != null) file];
-      }, isVideo: true);
 
   Future<void> _recordVideo() => _pickAttachments(() async {
         final file = await _picker.pickVideo(source: ImageSource.camera);
@@ -189,8 +199,9 @@ class _ImageUploadWidgetState extends ConsumerState<ImageUploadWidget> {
         !identical(current, session) ||
         !identical(session, _mediaSession) ||
         !identical(pending, _mediaUse) ||
-        (session.isReal && petId != _mediaPetId) ||
-        (session.isReal && ref.read(petStateProvider).activePet?.id != petId)) {
+        ((session.isReal || session.isDemo) && petId != _mediaPetId) ||
+        ((session.isReal || session.isDemo) &&
+            ref.read(petStateProvider).activePet?.id != petId)) {
       throw Exception('账号或宠物已切换，请重新选择附件');
     }
   }
@@ -209,9 +220,10 @@ class _ImageUploadWidgetState extends ConsumerState<ImageUploadWidget> {
       _showError('登录状态正在加载，请稍后重试');
       return;
     }
-    final petId =
-        session.isReal ? ref.read(petStateProvider).activePet?.id : null;
-    if (session.isReal && petId == null) {
+    final petId = session.isReal || session.isDemo
+        ? ref.read(petStateProvider).activePet?.id
+        : null;
+    if ((session.isReal || session.isDemo) && petId == null) {
       _showError('请先选择宠物，再添加附件');
       return;
     }
@@ -237,16 +249,20 @@ class _ImageUploadWidgetState extends ConsumerState<ImageUploadWidget> {
         _checkUploadContext(session, petId, pending);
         final urls = <String>[];
         final videoUrls = <String>{};
-        final selectedSizes = <({bool video, int bytes})>[];
+        final selectedFiles = <({XFile file, bool video, int bytes})>[];
         for (final file in files.take(_remaining)) {
-          final video = isVideo ||
-              (file.mimeType?.startsWith('video/') ?? false) ||
-              isVideoMedia(file.name);
+          final video = await pickedMediaIsVideo(file, cameraVideo: isVideo);
           final size = await file.length();
           if (!mounted) return;
           _checkUploadContext(session, petId, pending);
           _checkMediaLimits(video, size);
-          selectedSizes.add((video: video, bytes: size));
+          selectedFiles.add((file: file, video: video, bytes: size));
+        }
+        // Validate every selection before starting the first upload.
+        for (final selected in selectedFiles) {
+          final file = selected.file;
+          final video = selected.video;
+          _checkMediaLimits(video, selected.bytes);
           var url = file.path;
           if (session.isReal) {
             final bytes = await file.readAsBytes();
@@ -281,7 +297,7 @@ class _ImageUploadWidgetState extends ConsumerState<ImageUploadWidget> {
         }
         if (!mounted || widget.disabled || urls.length > _remaining) return;
         _checkUploadContext(session, petId, pending);
-        for (final selected in selectedSizes) {
+        for (final selected in selectedFiles) {
           _checkMediaLimits(selected.video, selected.bytes);
         }
         // Commit the batch only after every upload has returned a durable URL.
@@ -348,14 +364,28 @@ class _ImageUploadWidgetState extends ConsumerState<ImageUploadWidget> {
     if (!_canAdd) return;
     showModalBottomSheet(
       context: context,
+      useSafeArea: true,
+      showDragHandle: true,
       builder: (ctx) => Consumer(builder: (ctx, ref, _) {
         ref.watch(settingsProvider);
         return SafeArea(
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                Semantics(
+                  identifier: 'media-source-album',
+                  child: ListTile(
+                    leading: const Icon(LucideIcons.image),
+                    key: const ValueKey('media-source-album'),
+                    title: const Text('相册'),
+                    onTap: () {
+                      Navigator.of(ctx).pop();
+                      _pickAlbum();
+                    },
+                  ),
+                ),
                 ListTile(
                   leading: const Icon(LucideIcons.camera),
                   title: const Text('拍照'),
@@ -364,23 +394,7 @@ class _ImageUploadWidgetState extends ConsumerState<ImageUploadWidget> {
                     _takePhoto();
                   },
                 ),
-                ListTile(
-                  leading: const Icon(LucideIcons.image),
-                  title: const Text('从相册选择照片'),
-                  onTap: () {
-                    Navigator.of(ctx).pop();
-                    _pickImages();
-                  },
-                ),
                 if (_allowVideo) ...[
-                  ListTile(
-                    leading: const Icon(LucideIcons.film),
-                    title: const Text('选择视频'),
-                    onTap: () {
-                      Navigator.of(ctx).pop();
-                      _pickVideo();
-                    },
-                  ),
                   ListTile(
                     leading: const Icon(LucideIcons.video),
                     title: const Text('录制视频'),

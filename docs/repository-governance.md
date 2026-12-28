@@ -69,7 +69,7 @@ standards and its implementation progress belongs in `docs/PLAN.md`.
 ### Compatibility and legacy entries
 
 `start.ps1`, `flutter-static-web.ps1`, `serve_flutter_web.ps1`,
-`serve_flutter_web.bat`, and `test-full.py` remain only for compatibility or
+`serve_flutter_web.bat` remain only for compatibility or
 historical workflows. Their replacement is listed in `scripts/README.md`.
 Native tests require an actual native target;
 iOS execution additionally requires macOS with the full Apple toolchain.

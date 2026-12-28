@@ -29,6 +29,13 @@ class PetRows extends Table {
   TextColumn get gender => text().withDefault(const Constant('unknown'))();
   TextColumn get birthDate => text().nullable()();
   TextColumn get contractDate => text().nullable()();
+  RealColumn get acquisitionPrice => real().nullable()();
+  TextColumn get profileFieldOrderJson =>
+      text().withDefault(const Constant('[]'))();
+  TextColumn get hiddenProfileFieldsJson =>
+      text().withDefault(const Constant('[]'))();
+  TextColumn get customProfileFieldsJson =>
+      text().withDefault(const Constant('[]'))();
   TextColumn get bandNumber => text().nullable()();
   TextColumn get birthplace => text().nullable()();
   TextColumn get breeder => text().nullable()();
@@ -326,7 +333,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 18;
+  int get schemaVersion => 19;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -421,6 +428,12 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(nativeMediaRows, nativeMediaRows.cachedSource);
           }
           if (from < 18) await _createMediaCacheIndex();
+          if (from < 19) {
+            await m.addColumn(petRows, petRows.acquisitionPrice);
+            await m.addColumn(petRows, petRows.profileFieldOrderJson);
+            await m.addColumn(petRows, petRows.hiddenProfileFieldsJson);
+            await m.addColumn(petRows, petRows.customProfileFieldsJson);
+          }
           // Drift sets this again after onUpgrade. Commit it with the data so a
           // crash between those steps cannot multiply timestamps a second time.
           await customStatement('PRAGMA user_version = $to');

@@ -44,9 +44,9 @@ void main() {
       expect(
           (await db.customSelect('PRAGMA user_version').getSingle())
               .read<int>('user_version'),
-          18);
+          19);
       await db.close();
-      expect(_snapshot(file), original);
+      expect(_snapshot(file), _upgradedPetFields(original));
       final reopened = AppDatabase(NativeDatabase(file));
       expect(await reopened.select(reopened.nativeMediaRows).get(), isEmpty);
       await _expectEmptyMediaUseTables(reopened);
@@ -84,7 +84,7 @@ void main() {
         await expectLater(db.customSelect('SELECT 1').get(), throwsA(anything));
         expect(interceptor.failed, isTrue);
         await db.close();
-        expect(_snapshot(file), rows);
+        expect(_snapshot(file), checkpoint == 'after-commit' ? _upgradedPetFields(rows) : rows);
         expect(_useSnapshot(file), uses);
         if (checkpoint != 'after-commit') {
           expect(_mediaSnapshot(file), original);
@@ -95,7 +95,7 @@ void main() {
         expect(
             (await db.customSelect('PRAGMA user_version').getSingle())
                 .read<int>('user_version'),
-            18);
+            19);
         for (final row in await db.select(db.nativeMediaRows).get()) {
           expect(row.cachedSource, isNull);
           expect(row.producerUseId, 'retained-use');
@@ -104,7 +104,7 @@ void main() {
         await db.close();
       }
       expect(_useSnapshot(file), uses);
-      expect(_snapshot(file), rows);
+      expect(_snapshot(file), _upgradedPetFields(rows));
       expect(_mediaSnapshot(file), {
         ...original,
         'native_media_rows': [
@@ -161,12 +161,12 @@ void main() {
     });
 
     void expectStoredBoundary({required bool committed}) {
-      expect(_snapshot(file), original);
+      expect(_snapshot(file), committed ? _upgradedPetFields(original) : original);
       expect(_mediaSnapshot(file), committed ? upgradedMedia : originalMedia);
       final raw = sql.sqlite3.open(file.path);
       try {
         expect(raw.select('PRAGMA user_version').single['user_version'],
-            committed ? 18 : 16);
+            committed ? 19 : 16);
         final producerColumns = raw
             .select('PRAGMA table_info(native_media_rows)')
             .where((column) => column['name'] == 'producer_use_id');
@@ -193,7 +193,7 @@ void main() {
       expect(
           (await database.customSelect('PRAGMA user_version').getSingle())
               .read<int>('user_version'),
-          18);
+          19);
       for (final entry in upgradedMedia.entries) {
         final rows = await database
             .customSelect('SELECT * FROM ${entry.key} ORDER BY id')
@@ -222,7 +222,7 @@ void main() {
         expect(row.createdAt.microsecondsSinceEpoch, before['created_at']);
       }
       await _expectEmptyMediaUseTables(database);
-      expect(_snapshot(file), original);
+      expect(_snapshot(file), _upgradedPetFields(original));
     }
 
     Future<void> expectReopenPreserved() async {
@@ -482,6 +482,17 @@ List<Map<String, Object?>> _schemaSnapshot(File file) {
     db.close();
   }
 }
+
+Map<String, Object?> _upgradedPetFields(Map<String, Object?> snapshot) => {
+  ...snapshot,
+  'pet_rows': [for (final row in snapshot['pet_rows'] as List) {
+    ...row as Map<String, Object?>,
+    'acquisition_price': null,
+    'profile_field_order_json': '[]',
+    'hidden_profile_fields_json': '[]',
+    'custom_profile_fields_json': '[]',
+  }],
+};
 
 Map<String, Object?> _snapshot(File file) {
   final db = sql.sqlite3.open(file.path);

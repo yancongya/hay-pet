@@ -1,3 +1,4 @@
+import 'acquisition_expense.dart';
 import '../models/event_record.dart';
 import '../models/expense_record.dart';
 import '../models/pet.dart';
@@ -109,6 +110,7 @@ class ExpenseInsightMetrics {
     required this.categoryRanking,
     required this.trend,
     this.benchmark,
+    this.acquisitionAmount,
   });
 
   final List<ExpenseRecord> records;
@@ -118,8 +120,9 @@ class ExpenseInsightMetrics {
   final List<InsightRankItem> categoryRanking;
   final List<InsightTrendPoint> trend;
   final ExpenseBenchmark? benchmark;
+  final double? acquisitionAmount;
 
-  bool get hasData => records.isNotEmpty;
+  bool get hasData => records.isNotEmpty || acquisitionAmount != null;
 }
 
 class EventInsightMetrics {
@@ -204,6 +207,40 @@ class InsightTrendPoint {
   final double value;
 }
 
+/// The latest real record date for this pet, using the same inclusion rules
+/// as the period metrics (never a different pet or a system/task placeholder).
+DateTime? latestInsightRecordDate({
+  required WeightState weightState,
+  required ExpenseState expenseState,
+  required EventState eventState,
+  required String petId,
+  InsightType? type,
+  Pet? pet,
+}) {
+  final dates = <String>[
+    if (type == null || type == InsightType.weight)
+      for (final record in weightState.records)
+        if (record.petId == petId) record.date,
+    if (type == null || type == InsightType.expense)
+      for (final record in expenseState.records)
+        if (record.petId == petId) record.date,
+    if (type == null || type == InsightType.event)
+      for (final record in eventState.records)
+        if (record.petId == petId && !record.isCheckinTask && !record.isSystem)
+          _eventDateText(record),
+  ];
+  DateTime? latest = (type == null || type == InsightType.expense) &&
+          pet?.id == petId &&
+          acquisitionExpense(pet) != null
+      ? acquisitionDate(pet)
+      : null;
+  for (final text in dates) {
+    final date = _parseMetricDate(text);
+    if (date != null && (latest == null || date.isAfter(latest))) latest = date;
+  }
+  return latest;
+}
+
 InsightMetrics buildInsightMetrics({
   required WeightState weightState,
   required ExpenseState expenseState,
@@ -269,6 +306,7 @@ InsightMetrics buildInsightMetrics({
       scope,
       breed: breed,
       taxonomy: taxonomy,
+      pet: pet,
     ),
     event: _buildEventMetrics(
       events,
@@ -386,8 +424,15 @@ ExpenseInsightMetrics _buildExpenseMetrics(
   InsightScope scope, {
   PetBreedConfig? breed,
   required TaxonomyResolver taxonomy,
+  Pet? pet,
 }) {
-  final total = records.fold<double>(0, (sum, record) => sum + record.amount);
+  final acquisition = acquisitionExpense(pet,
+      lifetime: scope == InsightScope.all,
+      start: period.start,
+      end: period.end);
+  final recordedTotal =
+      records.fold<double>(0, (sum, record) => sum + record.amount);
+  final total = recordedTotal + (acquisition ?? 0);
   final days = _periodDays(period);
   final byCategory = <String, double>{};
   final byCategoryCount = <String, int>{};
@@ -396,13 +441,18 @@ ExpenseInsightMetrics _buildExpenseMetrics(
     byCategory[label] = (byCategory[label] ?? 0) + record.amount;
     byCategoryCount[label] = (byCategoryCount[label] ?? 0) + 1;
   }
+  if (acquisition != null) {
+    const label = '身价';
+    byCategory[label] = (byCategory[label] ?? 0) + acquisition;
+  }
   final ranking = byCategory.entries.toList()
     ..sort((a, b) => b.value.compareTo(a.value));
   return ExpenseInsightMetrics(
     records: records,
     total: total,
     dailyAverage: days == 0 ? 0 : total / days,
-    transactionAverage: records.isEmpty ? 0 : total / records.length,
+    transactionAverage: records.isEmpty ? 0 : recordedTotal / records.length,
+    acquisitionAmount: acquisition,
     categoryRanking: [
       for (final entry in ranking)
         InsightRankItem(
@@ -417,6 +467,8 @@ ExpenseInsightMetrics _buildExpenseMetrics(
       scope,
       (record) => record.date,
       (record) => record.amount,
+      extraDate: acquisition != null ? acquisitionDate(pet) : null,
+      extraAmount: acquisition ?? 0,
     ),
     benchmark: _buildExpenseBenchmark(breed),
   );
@@ -590,18 +642,19 @@ List<InsightTrendPoint> _weightTrend(
   );
 }
 
-List<InsightTrendPoint> _sumTrend<T>(
-  List<T> records,
-  InsightScope scope,
-  String Function(T record) dateOf,
-  double Function(T record) valueOf,
-) {
+List<InsightTrendPoint> _sumTrend<T>(List<T> records, InsightScope scope,
+    String Function(T record) dateOf, double Function(T record) valueOf,
+    {DateTime? extraDate, double extraAmount = 0}) {
   final map = <String, double>{};
   for (final record in records) {
     final date = _parseMetricDate(dateOf(record));
     if (date == null) continue;
     final key = _bucketKey(date, scope);
     map[key] = (map[key] ?? 0) + valueOf(record);
+  }
+  if (extraDate != null) {
+    final key = _bucketKey(extraDate, scope);
+    map[key] = (map[key] ?? 0) + extraAmount;
   }
   return _trendFromMap(map);
 }

@@ -7,23 +7,32 @@ class InMemoryExpenseRepository implements ExpenseRepository {
 
   final bool _seedMock;
   final List<ExpenseRecord> _expenses = [];
+  final Set<String> _seededPets = {};
+
+  void _seedOnce(String petId) {
+    if (_seedMock &&
+        demoSamplePetIds.contains(petId) &&
+        _seededPets.add(petId)) {
+      _expenses.addAll(mockExpenseRecords(petId));
+    }
+  }
 
   @override
   Future<List<ExpenseRecord>> listExpenses(String petId) async {
-    if (_expenses.where((e) => e.petId == petId).isEmpty) {
-      if (_seedMock) _expenses.addAll(mockExpenseRecords(petId));
-    }
+    _seedOnce(petId);
     return _expenses.where((e) => e.petId == petId).toList()
       ..sort((a, b) => b.date.compareTo(a.date));
   }
 
   @override
   Future<ExpenseRecord?> getExpense(String petId, String id) async {
+    _seedOnce(petId);
     return _expenses.where((e) => e.petId == petId && e.id == id).firstOrNull;
   }
 
   @override
   Future<ExpenseRecord> createExpense(String petId, ExpenseDraft draft) async {
+    _seedOnce(petId);
     final now = DateTime.now();
     final record = ExpenseRecord(
       id: 'exp-${now.microsecondsSinceEpoch}',
@@ -43,6 +52,7 @@ class InMemoryExpenseRepository implements ExpenseRepository {
   @override
   Future<ExpenseRecord> updateExpense(
       String petId, String id, ExpenseDraft draft) async {
+    _seedOnce(petId);
     final index = _expenses.indexWhere((e) => e.petId == petId && e.id == id);
     if (index == -1) throw StateError('Expense not found: $id');
     final updated = _expenses[index].copyWith(
@@ -59,6 +69,7 @@ class InMemoryExpenseRepository implements ExpenseRepository {
 
   @override
   Future<void> deleteExpense(String petId, String id) async {
+    _seedOnce(petId);
     _expenses.removeWhere((e) => e.petId == petId && e.id == id);
   }
 }

@@ -1,24 +1,17 @@
 services:
   haypet:
     build: .
-    image: haypet/haypet:latest
+    image: ${HAYPET_IMAGE:-haypet/haypet:latest}
     restart: unless-stopped
     ports:
-      - "5180:8080"
+      - "${HAYPET_BIND_ADDRESS:-0.0.0.0}:${HAYPET_PORT:-5180}:8080"
     volumes:
-      - ./data:/data
+      - "${HAYPET_DATA_DIR:-./data}:/data"
     environment:
-      # JWT secret（改成你自己的 32+ 字节强随机串）
-      JWT_SECRET: change-me-please-32-bytes-strong-random
-
-      # CORS 配置（生产环境改成你的域名）
-      # CORS_ORIGINS: "https://your-domain.com"
-
-      # 注册开关（默认关闭）
-      REGISTRATION_ENABLED: "true"
-
-      # 时区
-      TZ: Asia/Shanghai
-
-volumes:
-  haypet_data:
+      # Leave empty to generate and persist a distinct secret inside /data.
+      # Existing deployments must preserve their existing effective secret.
+      JWT_SECRET: "${JWT_SECRET:-}"
+      # Set explicitly for browser clients on a different origin (JSON array).
+      # CORS_ORIGINS: '["https://your-domain.example"]'
+      REGISTRATION_ENABLED: "${REGISTRATION_ENABLED:-true}"
+      TZ: "${TZ:-Asia/Shanghai}"

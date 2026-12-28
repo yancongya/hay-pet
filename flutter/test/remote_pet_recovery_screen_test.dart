@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haypet_mobile/models/pet.dart';
+import 'package:haypet_mobile/widgets/common/miuix_select.dart';
 import 'package:haypet_mobile/providers/pet_providers.dart';
 import 'package:haypet_mobile/providers/remote_pet_deletion_recovery_provider.dart';
 import 'package:haypet_mobile/providers/session_providers.dart';
@@ -34,6 +35,34 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('recovery destination wheel stages target until explicit confirm',
+      (tester) async {
+    final h = await _pump(tester);
+    final trigger = find.byType(HayPetSelect<String>);
+    await tester.ensureVisible(trigger);
+    await tester.tap(trigger);
+    await tester.pumpAndSettle();
+    final wheel = find.byKey(const ValueKey('haypet-select-wheel'));
+    expect(wheel, findsOneWidget);
+    await tester.tap(find.descendant(of: wheel, matching: find.text('新建宠物档案')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('recovery-new-pet-name')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('haypet-select-confirm')));
+    await tester.pumpAndSettle();
+    final name = find.byKey(const ValueKey('recovery-new-pet-name'));
+    expect(name, findsOneWidget);
+    expect(h.recovery.destination, isNull);
+    await tester.enterText(name, 'QA恢复目标');
+    tester.testTextInput.hide();
+    final restore = find.byKey(const ValueKey('restore-retained-data'));
+    await tester.ensureVisible(restore);
+    await tester.tap(restore);
+    await tester.pumpAndSettle();
+    expect(h.recovery.destination?.createPet, isTrue);
+    expect(h.recovery.destination?.name, 'QA恢复目标');
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('discard requires confirmation and cancellation does not discard',
       (tester) async {
@@ -84,17 +113,17 @@ void main() {
     final recovery = _Recovery()..resume = true;
     await _pump(tester, recovery: recovery);
     expect(find.text('继续恢复'), findsOneWidget);
-    expect(find.byType(DropdownButtonFormField<String>), findsNothing);
+    expect(find.byType(HayPetSelect<String>), findsNothing);
     await tester.tap(find.text('更换恢复目标'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
-    expect(find.byType(DropdownButtonFormField<String>), findsNothing);
+    expect(find.byType(HayPetSelect<String>), findsNothing);
     await tester.tap(find.text('更换恢复目标'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('更换目标'));
     await tester.pumpAndSettle();
-    expect(find.byType(DropdownButtonFormField<String>), findsOneWidget);
+    expect(find.byType(HayPetSelect<String>), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('restore-retained-data')));
     await tester.pumpAndSettle();
     expect(recovery.restart, isTrue);

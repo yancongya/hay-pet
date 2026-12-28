@@ -231,6 +231,10 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
   }
 
   Future<void> setThemeMode(HayPetThemeMode mode) async {
+    if (_session.isDemo && _isCurrent) {
+      state = state.copyWith(themeMode: mode, loading: false);
+      return;
+    }
     _checkWritable();
     if (state.themeMode == mode) return;
     final oldValue = _themeModeLabel(state.themeMode);

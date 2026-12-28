@@ -1,3 +1,4 @@
+import 'package:haypet_mobile/services/session_credential_store.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -99,6 +100,8 @@ void main() {
       if (failure == '403') expect(state.message, '账号已被禁用');
       expect(container.read(sessionProvider).token, 'old-token');
       expect(container.read(dataModeProvider).isReal, isTrue);
+      expect(
+          (await SessionCredentialStore().read(_backend)).token, 'old-token');
       expect(prefs.getString('access_token'), 'old-token');
       expect(prefs.getString(_scope.preferenceKey('pending_changes')),
           pendingBefore);

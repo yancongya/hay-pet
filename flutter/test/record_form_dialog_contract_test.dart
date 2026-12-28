@@ -30,6 +30,7 @@ Future<void> pumpComposer(
   void Function(EventDraft)? onEventSave,
   Future<void>? savePending,
   MediaAccessService? media,
+  ThemeData? theme,
 }) async {
   SharedPreferences.setMockInitialValues({});
   tester.view.devicePixelRatio = 1;
@@ -56,6 +57,8 @@ Future<void> pumpComposer(
   await tester.pumpWidget(UncontrolledProviderScope(
     container: container,
     child: MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: theme,
       locale: const Locale('zh'),
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: const [
@@ -69,9 +72,7 @@ Future<void> pumpComposer(
           : Builder(
               builder: (context) => Scaffold(
                   body: TextButton(
-                      onPressed: () => showDialog<void>(
-                          context: context,
-                          builder: (_) => const RecordFormDialog()),
+                      onPressed: () => RecordFormDialog.show(context),
                       child: const Text('Open editor')))),
     ),
   ));
@@ -392,10 +393,13 @@ void main() {
     await tester.tap(find.text('添加照片或视频'));
     await tester.pumpAndSettle();
     expect(find.text('选择视频'), findsNothing);
+    expect(find.byKey(const ValueKey('media-source-album')), findsOneWidget);
+    expect(find.text('录制视频'), findsNothing);
     await container.read(settingsProvider.notifier).updateMedia(
         const MediaSettings(maxRecordPhotoSize: 3, maxVideoSize: 15));
     await tester.pumpAndSettle();
-    expect(find.text('选择视频'), findsOneWidget);
+    expect(find.text('选择视频'), findsNothing);
+    expect(find.byKey(const ValueKey('media-source-album')), findsOneWidget);
     expect(find.text('录制视频'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

@@ -428,28 +428,33 @@ class PhotoNotifier extends StateNotifier<PhotoState> {
     state = state.copyWith(viewMode: mode);
   }
 
-  void previousPeriod() {
-    if (state.timeScope == PhotoTimeScope.year) {
-      state = state.copyWith(currentYear: state.currentYear - 1);
-      return;
-    }
-    final next = DateTime(state.currentYear, state.currentMonth - 1);
-    state = state.copyWith(currentYear: next.year, currentMonth: next.month);
-  }
+  void previousPeriod() => _movePeriod(-1);
 
-  void nextPeriod() {
+  void nextPeriod() => _movePeriod(1);
+
+  void _movePeriod(int direction) {
+    if (state.timeScope == PhotoTimeScope.all) return;
     if (state.timeScope == PhotoTimeScope.year) {
-      state = state.copyWith(currentYear: state.currentYear + 1);
+      state = state.copyWith(
+        currentYear: state.currentYear + direction,
+        displayCount: 30,
+      );
       return;
     }
-    final next = DateTime(state.currentYear, state.currentMonth + 1);
-    state = state.copyWith(currentYear: next.year, currentMonth: next.month);
+    final months = state.timeScope == PhotoTimeScope.quarter ? 3 : 1;
+    final next =
+        DateTime(state.currentYear, state.currentMonth + direction * months);
+    state = state.copyWith(
+      currentYear: next.year,
+      currentMonth: next.month,
+      displayCount: 30,
+    );
   }
 
   void goToLatest() {
-    if (state.photos.isEmpty) return;
-    final latest = [...state.photos]
+    final latest = state.albumPhotos
       ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    if (latest.isEmpty) return;
     final date = latest.first.createdAt;
     state = state.copyWith(
       currentYear: date.year,

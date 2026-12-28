@@ -15,7 +15,7 @@
 | Web | Vue 3 + TypeScript + Vite、Pinia、Ant Design Vue；依赖见 [package.json](../frontend/package.json)，请求入口见 [client.ts](../frontend/src/api/client.ts)，启动和检查见 [Web README](../frontend/README.md)。 |
 | Flutter | Flutter + Riverpod；原生端使用 Drift 和同步 repository，Web 按 session 使用 API 或显式本地/demo 路径，不能把 Web 预览等同于原生离线能力。入口见 [repositories/](../flutter/lib/repositories/)、[sync_engine.dart](../flutter/lib/services/sync_engine.dart) 和 [数据契约](../docs/flutter/DATA_CONTRACT.md)。 |
 | 同步 | 后端 [sync/](../server/src/routers/sync/) 提供推送/拉取，[ws.py](../server/src/routers/ws.py) 提供实时通知。Web 与 Flutter 必须使用同一后端和同一认证 user ID 才能声明跨端互通。 |
-| 备份 | [backup/](../server/src/services/backup/) 包含快照、加密 ZIP、调度和 WebDAV/S3/Supabase 远端客户端；当前不是 rclone 驱动。远端连通和恢复结果须单独验收。 |
+| 备份 | [backup/](../server/src/services/backup/) 包含快照、加密 ZIP、调度和 WebDAV/S3 远端客户端；当前不是 rclone 驱动。远端连通和恢复结果须单独验收。 |
 | 部署 | [Dockerfile](../Dockerfile) 构建 Web 并由 FastAPI 提供静态文件；[docker-compose.yml](../docker-compose.yml) 是 SQLite 部署入口。旧 PostgreSQL overlay 仅供历史参考，不是已支持的部署方案。 |
 
 ## 文档职责

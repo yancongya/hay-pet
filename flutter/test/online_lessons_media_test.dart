@@ -20,12 +20,15 @@ import 'package:haypet_mobile/repositories/in_memory_user_tag_repository.dart';
 import 'package:haypet_mobile/screens/online_lessons/online_lessons_screen.dart';
 import 'package:haypet_mobile/services/media_access_service.dart';
 import 'package:haypet_mobile/services/media_use.dart';
+import 'package:haypet_mobile/widgets/common/preference_group.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/media_access_fixture.dart';
+import 'support/specialized_ui_fixture.dart';
 
 void main() {
+  setUpAll(loadSpecializedQaFonts);
   late _Player player;
   late InMemoryEventRepository events;
   late InMemoryPhotoRepository photos;
@@ -45,7 +48,9 @@ void main() {
   Future<void> pump(WidgetTester tester,
       {String audioUrl = '/uploads/lesson.mp3',
       InMemoryPhotoRepository? photoRepository,
-      Future<String?> Function(String source)? localUrlReader}) async {
+      Future<String?> Function(String source)? localUrlReader,
+      Brightness? qaBrightness,
+      double qaScale = 1}) async {
     SharedPreferences.setMockInitialValues({});
     player = _Player();
     events = InMemoryEventRepository();
@@ -80,12 +85,110 @@ void main() {
     addTearDown(media.dispose);
     await tester.pumpWidget(UncontrolledProviderScope(
         container: container,
-        child: MaterialApp(
-            home: Scaffold(body: OnlineLessonsScreen(player: player)))));
+        child: qaBrightness == null
+            ? MaterialApp(
+                home: Scaffold(body: OnlineLessonsScreen(player: player)))
+            : specialQaApp(Scaffold(body: OnlineLessonsScreen(player: player)),
+                qaBrightness,
+                scale: qaScale)));
     await tester.pumpAndSettle();
+    if (qaBrightness != null) {
+      final audio = find.text('Private lesson');
+      final scroll = find.byType(Scrollable).first;
+      await tester.scrollUntilVisible(audio, 180, scrollable: scroll);
+      for (var i = 0; i < 8 && audio.hitTestable().evaluate().isEmpty; i++) {
+        await tester.drag(scroll, const Offset(0, -160));
+        await tester.pumpAndSettle();
+      }
+      expect(audio.hitTestable(), findsOneWidget);
+    }
     await tester.tap(find.text('Private lesson'));
     await tester.pumpAndSettle();
+    if (qaBrightness != null) {
+      final play = find.text('开始播放');
+      final scroll = find.byType(Scrollable).first;
+      await tester.scrollUntilVisible(play, -160, scrollable: scroll);
+      await tester.ensureVisible(play);
+      await tester.pumpAndSettle();
+      expect(play.hitTestable(), findsOneWidget);
+    }
     await tester.ensureVisible(find.text('开始播放'));
+  }
+
+  for (final brightness in Brightness.values) {
+    for (final (width, scale) in [(390.0, 1.0), (320.0, 2.0)]) {
+      testWidgets(
+          'lesson player and grouped controls at $brightness $width $scale',
+          (tester) async {
+        tester.view.physicalSize = Size(width, 844);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await pump(tester, qaBrightness: brightness, qaScale: scale);
+        final loop = find.byType(TextFormField).first;
+        await tester.scrollUntilVisible(loop, -160,
+            scrollable: find.byType(Scrollable).first);
+        await tester.ensureVisible(loop);
+        await tester.pumpAndSettle();
+        expect(loop.hitTestable(), findsOneWidget);
+        await captureSpecializedQa(
+            tester, 'lesson-player-config-$brightness-$width-$scale');
+        final start = find.text('开始播放');
+        await tester.ensureVisible(start);
+        await tester.pumpAndSettle();
+        expect(start.hitTestable(), findsOneWidget);
+        await captureSpecializedQa(
+            tester, 'lesson-player-$brightness-$width-$scale');
+        await tester.tap(start);
+        await tester.pumpAndSettle();
+        expect(player.playing, isTrue);
+        await tester.scrollUntilVisible(find.text('记录停止'), 100,
+            scrollable: find.byType(Scrollable).first);
+        expect(find.text('记录停止').hitTestable(), findsOneWidget);
+        await tester.tap(find.text('记录停止'));
+        await pumpUntilMedia(
+            tester, () => !player.playing && uses.every((u) => u.closed),
+            reason:
+                'Manual stop must finish player shutdown and release the draft');
+        expect(player.playing, isFalse);
+        if (width == 320) {
+          final manage = find.byKey(const ValueKey('lesson-tag-manage'));
+          final scroll = find.byType(Scrollable).first;
+          await tester.scrollUntilVisible(manage, -180, scrollable: scroll);
+          // A built ListView child can still be just above the viewport.
+          // Use real downward gestures to reach it regardless of font metrics.
+          for (var i = 0;
+              i < 8 && manage.hitTestable().evaluate().isEmpty;
+              i++) {
+            await tester.drag(scroll, const Offset(0, 160));
+            await tester.pumpAndSettle();
+          }
+          expect(manage.hitTestable(), findsOneWidget);
+          await tester.tap(manage);
+          await tester.pumpAndSettle();
+          expect(find.text('管理网课标签').hitTestable(), findsOneWidget);
+          final input = find.byWidgetPredicate(
+              (w) => w is TextField && w.decoration?.labelText == '新标签名称');
+          await tester.ensureVisible(input);
+          await tester.pumpAndSettle();
+          expect(input.hitTestable(), findsOneWidget);
+          await tester.enterText(input, '训练计划');
+          await tester.pumpAndSettle();
+          final add = find.widgetWithText(FilledButton, '添加');
+          await tester.ensureVisible(add);
+          await tester.pumpAndSettle();
+          expect(add.hitTestable(), findsOneWidget);
+          await tester.tap(add);
+          await tester.pumpAndSettle();
+          expect(find.text('训练计划'), findsWidgets);
+          await captureSpecializedQa(
+              tester, 'lesson-tags-$brightness-$width-$scale');
+          await tester.binding.handlePopRoute();
+          await tester.pumpAndSettle();
+        }
+        expect(tester.takeException(), isNull);
+      });
+    }
   }
 
   testWidgets(
@@ -100,6 +203,24 @@ void main() {
     expect(uses.single.kind, MediaUseKind.playback);
     expect(uses.single.sources, ['/uploads/lesson.mp3']);
     expect(uses.single.closed, isFalse);
+    final shortcut = find.byKey(const ValueKey('lesson-home-shortcut'));
+    await tester.scrollUntilVisible(shortcut, -180,
+        scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(shortcut);
+    await tester.pumpAndSettle();
+    expect(tester.widget<HayPetPreferenceSwitch>(shortcut).value, isTrue);
+    await tester
+        .tap(find.descendant(of: shortcut, matching: find.byType(Switch)));
+    await tester.pumpAndSettle();
+    expect(tester.widget<HayPetPreferenceSwitch>(shortcut).value, isFalse);
+    expect(player.playing, isTrue);
+    expect(uses.single.closed, isFalse);
+    expect(player.urls, hasLength(1));
+    expect(await events.listEvents(pet.id), isEmpty);
+    await tester.scrollUntilVisible(find.text('开始播放'), 180,
+        scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(find.text('开始播放'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('开始播放'));
     await tester.pumpAndSettle();
     expect(player.urls, hasLength(1));

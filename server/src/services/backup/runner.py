@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 from ...config import settings
 from ...models.sync import BackupRemote, BackupRun
 from ...utils.time import utc_now
-from .remotes import RemoteClient, open_config
+from .remotes import RemoteClient, open_config, SUPPORTED_PROVIDERS
 
 Progress = Callable[[str, int], None]
 
@@ -102,15 +102,19 @@ class BackupRunner:
         attempts: int = 3,
     ) -> list[dict]:
         query = db.query(BackupRemote).filter(
-            BackupRemote.user_id == run.user_id, BackupRemote.is_enabled.is_(True)
+            BackupRemote.user_id == run.user_id, BackupRemote.is_enabled.is_(True),
+            BackupRemote.provider.in_(SUPPORTED_PROVIDERS),
         )
-        if remote_ids:
+        if remote_ids is not None:
             query = query.filter(BackupRemote.id.in_(remote_ids))
         archive = Path(run.file_path or "")
         if not archive.is_file():
             raise FileNotFoundError("Backup archive is unavailable")
+        remotes = query.all()
+        if remote_ids is not None and set(remote_ids) != {remote.id for remote in remotes}:
+            raise ValueError('Requested backup remote is unavailable or retired')
         results = []
-        for remote in query.all():
+        for remote in remotes:
             client = self.remote_factory(remote.provider, open_config(remote.config))
             for attempt in range(1, attempts + 1):
                 try:

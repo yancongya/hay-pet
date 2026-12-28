@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../theme/theme.dart';
 import '../theme/tokens.dart';
 
 class StatCard extends StatelessWidget {
@@ -9,7 +8,7 @@ class StatCard extends StatelessWidget {
     required this.label,
     required this.value,
     required this.icon,
-    this.color = HayPetColors.primary,
+    this.color,
     this.change,
     this.changeUp,
     this.onTap,
@@ -18,7 +17,7 @@ class StatCard extends StatelessWidget {
   final String label;
   final String value;
   final IconData icon;
-  final Color color;
+  final Color? color;
   final String? change;
   final bool? changeUp;
   final VoidCallback? onTap;
@@ -47,7 +46,7 @@ class StatCard extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(icon, color: color, size: 22),
+                    Icon(icon, color: color ?? scheme.primary, size: 22),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(label,

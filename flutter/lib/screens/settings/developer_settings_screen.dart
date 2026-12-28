@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../widgets/common/miuix_select.dart';
 import '../../providers/data_mode_provider.dart';
 import '../../providers/developer_settings_provider.dart';
 import '../../theme/tokens.dart';
@@ -332,15 +333,16 @@ void _showCreatePatSheet(BuildContext context, WidgetRef ref) {
                   title: const Text('mcp:write'),
                   subtitle: const Text('允许创建和修改记录'),
                 ),
-                DropdownButtonFormField<int?>(
-                  initialValue: expiresInDays,
-                  decoration: const InputDecoration(labelText: '有效期'),
-                  items: const [
-                    DropdownMenuItem(value: 30, child: Text('30 天')),
-                    DropdownMenuItem(value: 90, child: Text('90 天')),
-                    DropdownMenuItem(value: 180, child: Text('180 天')),
-                    DropdownMenuItem(value: 365, child: Text('365 天')),
-                    DropdownMenuItem(value: null, child: Text('永不过期')),
+                HayPetSelect<int?>(
+                  value: expiresInDays,
+                  label: '有效期',
+                  tooltip: '有效期',
+                  options: const [
+                    HayPetSelectOption(30, '30 天'),
+                    HayPetSelectOption(90, '90 天'),
+                    HayPetSelectOption(180, '180 天'),
+                    HayPetSelectOption(365, '365 天'),
+                    HayPetSelectOption(null, '永不过期'),
                   ],
                   onChanged: (value) => setState(() => expiresInDays = value),
                 ),

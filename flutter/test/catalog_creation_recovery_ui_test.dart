@@ -217,14 +217,14 @@ void main() {
         await _pumpScreen(tester, const PetProfileScreen(), pets: pets);
     await _openPetForm(tester);
     await tester.enterText(_field('名字'), _petDraft.name);
-    final save = find.widgetWithText(ElevatedButton, '保存');
+    final save = find.byKey(const ValueKey('pet-form-save'));
     await tester.ensureVisible(save);
-    final submit = tester.widget<ElevatedButton>(save).onPressed!;
+    final submit = tester.widget<FilledButton>(save).onPressed!;
     submit();
     submit();
     await tester.pump();
     expect(pets.creates, 1);
-    expect(tester.widget<ElevatedButton>(save).onPressed, isNull);
+    expect(tester.widget<FilledButton>(save).onPressed, isNull);
 
     pets.gate!.complete();
     await tester.pumpAndSettle();
@@ -245,14 +245,14 @@ void main() {
     await _pumpScreen(tester, const PetProfileScreen(), pets: pets);
     await _openPetForm(tester);
     await tester.enterText(_field('名字'), _petDraft.name);
-    final save = find.widgetWithText(ElevatedButton, '保存');
+    final save = find.byKey(const ValueKey('pet-form-save'));
     await tester.ensureVisible(save);
     await tester.tap(save);
     await tester.pumpAndSettle();
     expect(find.text('当前账号没有执行此操作的权限'), findsOneWidget);
     expect(tester.widget<TextField>(_field('名字')).controller!.text,
         _petDraft.name);
-    expect(tester.widget<ElevatedButton>(save).onPressed, isNotNull);
+    expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
     expect(await pets.listPets(), isEmpty);
 
     pets.createError = null;

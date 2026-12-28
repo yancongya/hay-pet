@@ -22,7 +22,9 @@ Use mock/demo only for:
 - Visual layout checks.
 - Empty-state screenshots.
 - Offline/no-backend fallback checks.
-- Fast UI experiments that do not assert data correctness.
+- Fast UI experiments that do not assert production data correctness.
+- Explicitly labeled demo sandbox interaction and isolation checks; these do
+  not certify real-account, persisted or cross-device behavior.
 
 ## Modes
 
@@ -30,18 +32,18 @@ Use mock/demo only for:
 | --- | --- | --- | --- | --- |
 | `visitor` | `local` | in-memory empty local path | Drift SQLite | Real empty/local behavior without login |
 | `guest` | `remote` | FastAPI API | Drift cache + FastAPI sync | Fixed backend guest account with resettable sample data |
-| `demo` | `mock` | seeded in-memory repositories | seeded in-memory repositories | Visual preview only |
+| `demo` | `mock` | seeded session-local in-memory repositories | seeded session-local in-memory repositories | Temporary interactive sample sandbox; never persists records to account storage |
 | `real` | `remote` | FastAPI API | Drift cache + FastAPI sync | Logged-in account behavior |
 
 Rules:
 
 - `HAYPET_DEMO_PREVIEW=true` forces `demo`.
 - `demo-token` and `dev-mock-*` force `demo`.
-- `demo-token` is legacy visual mock mode. New feature work must not use it as an implementation acceptance path.
+- `demo-token` activates an explicitly labeled temporary sample sandbox. New production feature work must not use demo mode as a real-account implementation acceptance path.
 - Guest experience should move to a fixed backend account, not mock repositories. The guest account must be seeded, resettable, and permission-scoped.
 - Empty or missing token is `visitor`.
 - Any other token is `real`.
-- Mock repositories are only valid in `demo`, and only for visual fallback.
+- Seeded mock repositories are only valid in `demo`. Create, edit and delete operate on these session-owned in-memory repository instances; refresh preserves changes during the same session. Exit, re-entry or process restart constructs fresh seed repositories; existing visitor/account records are not copied, altered or uploaded. Samples seed once per initial sample pet; deleting all must not resurrect them, and new demo pets are empty.
 - Web `visitor` is intentionally empty and non-persistent until a browser local database is added.
 - IO `visitor` is persistent through Drift.
 - API repositories capture `accountApiClientProvider` for the session that
@@ -761,3 +763,16 @@ Before adding or changing a Flutter tab:
 5. Offer the Web-aligned guest account entry from empty visitor states when the user needs sample data.
 6. For implementation acceptance, create or seed real backend data and verify Web/Flutter against the same account.
 7. Run `flutter analyze` for the touched feature area.
+
+## 首次安装与自建服务端登录（2026-12-28）
+
+默认未登录即进入真正的本地 visitor/Drift 数据空间：添加宠物、记录、附件及重开保留无需账号。初始首页将添加宠物置于首要操作；可选配置自建服务端卡片，不要求注册。未配置有效显式服务器地址时，不展示账号密码/注册入口；配置后提交前使用无令牌、禁止重定向的 API v1 能力探测，只向通过验证的当前服务器提交凭据。切换地址或会话取消过期请求。旧版不公开能力接口的服务端需升级，不因无法验证而阻塞本地使用。显式开发环境地址仍可用于测试。
+
+演示体验为独立内存沙盒，与持久化 visitor 相区分。首页/设置可退出演示并恢复原 visitor 数据空间。使用相同的体重、花费、事件/打卡记录编辑器，允许临时新增、修改、删除；数据仅存当前演示会话，退出后丢弃，重启时恢复样例。演示的媒体 draft 使用会话绑定的内存保护，不创建原生账户媒体 claim 或访问账号媒体，附件选择为临时引用、不上传至服务端。保存前后仍检查当前会话与宠物，过期 draft 不得写入新会话。演示中的实际云服务、完整备份、旧版数据或配置导入导出均禁用，不能读取或写入真实备份凭据、同步队列、服务配置或永久备份文件。首页最新体重和变化量从当前宠物完整记录读取，不受历史筛选周期限制；当前宠物无记录时才显示空值。
+
+
+## Pet acquisition and profile arrangement (schema v19)
+
+`acquisition_price` is nullable actual paid money in the existing app currency, 0–999999999 with at most two decimal places. Null is unknown; zero is a known free acquisition. `contract_date` keeps its original meaning (start of ownership/care); no inferred timestamp. Lifetime monetary totals include the price exactly once; bounded periods include it only when a valid date is inside the requested period, using start-inclusive/end-exclusive calendar days. Undated price is never spread across periods. Expense records, counts, transaction averages, CRUD and sync streams remain actual record-only (no synthesized expense row). A separate acquisition category and dated chart contribution represent the amount.
+
+`profile_field_order` and `hidden_profile_fields` are ordered unique lists of keys (existing Flutter field keys or `custom:<id>`); `custom_profile_fields` consists of stable `id`, `title`, `content` text. Titles up to 80 and content up to 2000 characters. Empty lists are valid and reset arrangement; older requests omitting these fields preserve persisted values. Explicit `acquisition_price: null` clears it. Native Drift schema 19 adds nullable REAL plus three JSON text columns defaulting `[]`; server SQLite migration adds corresponding fields. Portable backup and pending deletion restore accept older snapshots with these fields omitted, and new data is validated at write/restore boundaries. All fields travel with the existing pet REST and sync entity and account export; no additional expense entity or service.

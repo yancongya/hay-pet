@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,13 +9,15 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 import '../api/client.dart';
 import '../models/sync_change.dart';
 import '../services/cloud_backup_service.dart';
+import '../services/backup_secret_store.dart';
+import '../services/icloud_backup_transport.dart';
 import '../services/device_registration_service.dart';
 import '../services/settings_field_protocol.dart';
 import '../services/sync_engine.dart';
 import '../services/sync_pull_applier.dart';
 import 'user_tag_providers.dart';
 import '../services/sync_realtime_service.dart';
-import '../utils/backup_export_package.dart';
+import 'portable_backup_provider.dart';
 import '../utils/user_facing_error.dart';
 import 'data_mode_provider.dart';
 import 'cloud_account_provider.dart';
@@ -32,7 +35,13 @@ import 'weight_providers.dart';
 
 enum SyncServiceMode { local, backup, cloud }
 
-enum BackupServiceMode { webdav, s3, supabase }
+enum BackupServiceMode { webdav, s3, icloud }
+
+final backupSecretStoreProvider =
+    Provider<BackupSecretStore>((ref) => const BackupSecretStore());
+
+final cloudBackupServiceProvider =
+    Provider<CloudBackupService>((ref) => const CloudBackupService());
 
 class BackupServiceConfig {
   const BackupServiceConfig({
@@ -43,11 +52,9 @@ class BackupServiceConfig {
     this.s3Endpoint = '',
     this.s3Region = '',
     this.s3Bucket = '',
+    this.s3RemotePath = '/HayPet',
     this.s3AccessKey = '',
     this.s3SecretKey = '',
-    this.supabaseUrl = '',
-    this.supabaseAnonKey = '',
-    this.supabaseBucket = '',
   });
 
   final String webdavUrl;
@@ -57,11 +64,9 @@ class BackupServiceConfig {
   final String s3Endpoint;
   final String s3Region;
   final String s3Bucket;
+  final String s3RemotePath;
   final String s3AccessKey;
   final String s3SecretKey;
-  final String supabaseUrl;
-  final String supabaseAnonKey;
-  final String supabaseBucket;
 
   bool get webdavConfigured =>
       webdavUrl.trim().isNotEmpty &&
@@ -72,16 +77,12 @@ class BackupServiceConfig {
       s3Bucket.trim().isNotEmpty &&
       s3AccessKey.trim().isNotEmpty &&
       s3SecretKey.trim().isNotEmpty;
-  bool get supabaseConfigured =>
-      supabaseUrl.trim().isNotEmpty &&
-      supabaseAnonKey.trim().isNotEmpty &&
-      supabaseBucket.trim().isNotEmpty;
 
   bool isConfigured(BackupServiceMode mode) {
     return switch (mode) {
       BackupServiceMode.webdav => webdavConfigured,
       BackupServiceMode.s3 => s3Configured,
-      BackupServiceMode.supabase => supabaseConfigured,
+      BackupServiceMode.icloud => iCloudBackupSupported,
     };
   }
 
@@ -93,9 +94,7 @@ class BackupServiceConfig {
       BackupServiceMode.s3 => s3Configured
           ? '${_maskEndpoint(s3Endpoint)} · $s3Bucket'
           : '自定义 S3 Endpoint、Bucket 和凭证',
-      BackupServiceMode.supabase => supabaseConfigured
-          ? '${_maskEndpoint(supabaseUrl)} · $supabaseBucket'
-          : '自定义 Supabase URL、Anon Key 和 Bucket',
+      BackupServiceMode.icloud => 'iCloud Drive · 当前 Apple 账号',
     };
   }
 }
@@ -277,7 +276,8 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
   final Ref _ref;
   final String _apiBaseUrl;
   final WebSocketChannel Function(Uri) _channelFactory;
-  final CloudBackupService _cloudBackupService = const CloudBackupService();
+  CloudBackupService get _cloudBackupService =>
+      _ref.read(cloudBackupServiceProvider);
   int _realtimeRevision = 0;
   int _autoSyncRevision = 0;
   int _pushRevision = 0;
@@ -385,12 +385,46 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
 
   Future<void> load() async {
     final session = _ref.read(sessionProvider);
+    if (session.loading) return;
+    if (session.isDemo) {
+      // Demo is an isolated in-memory sandbox. Do not read actual backup
+      // destinations, credentials, preferences, outbox or account database.
+      state = SyncBackupState(
+          loading: false, realtime: _realtimeService.disconnect());
+      return;
+    }
     final store = _ref.read(syncChangeStoreProvider);
     final autoSyncRevision = _autoSyncRevision;
     final prefs = await SharedPreferences.getInstance();
+    final retiredSource = prefs.getString('backup_service_mode') == 'supabase';
+    if (retiredSource) {
+      await prefs.setString('backup_service_mode', 'webdav');
+      if (prefs.getString('sync_service_mode') == 'backup') {
+        await prefs.setString('sync_service_mode', 'local');
+      }
+    }
+    String? retiredError;
+    try {
+      // One-way connection-metadata migration only; never touch remote files.
+      final keys = prefs
+          .getKeys()
+          .where((key) => key.startsWith('backup.supabase.'))
+          .toList();
+      if (prefs.containsKey('secure.backup.backup.supabase.password') ||
+          prefs.containsKey('backup.supabase.password')) {
+        await _ref
+            .read(backupSecretStoreProvider)
+            .remove(prefs, 'backup.supabase.password');
+      }
+      for (final key in keys) {
+        await prefs.remove(key);
+      }
+    } catch (_) {
+      retiredError = '旧备份凭据清理未完成，将在下次启动重试';
+    }
     final autoSync = prefs.getBool('auto_sync') ?? false;
     var pendingLocalChanges = 0;
-    String? queueError;
+    String? queueError = retiredError;
     try {
       pendingLocalChanges = await store.countPending();
     } catch (error) {
@@ -399,30 +433,55 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
       }
     }
     if (!mounted || !identical(_ref.read(sessionProvider), session)) return;
-    final mode = _modeFromValue(prefs.getString('sync_service_mode'));
     final backupMode =
         _backupModeFromValue(prefs.getString('backup_service_mode'));
+    Future<String> secret(String key, String binding) async {
+      try {
+        return await _ref
+            .read(backupSecretStoreProvider)
+            .read(prefs, key, binding: binding);
+      } catch (_) {
+        queueError = '备份凭据无法安全读取，请重新配置该服务';
+        return '';
+      }
+    }
+
+    String binding(String a, String b) => jsonEncode(
+        [prefs.getString(a)?.trim() ?? '', prefs.getString(b)?.trim() ?? '']);
+    final davBinding = binding('backup.webdav.url', 'backup.webdav.username');
+    final s3Binding = binding('backup.s3.endpoint', 'backup.s3.bucket');
+
     final backupConfig = BackupServiceConfig(
       webdavUrl: prefs.getString('backup.webdav.url') ?? '',
       webdavUsername: prefs.getString('backup.webdav.username') ?? '',
-      webdavPassword: prefs.getString('backup.webdav.password') ?? '',
+      webdavPassword: await secret('backup.webdav.password', davBinding),
       webdavRemotePath:
           prefs.getString('backup.webdav.remote_path') ?? '/HayPet',
       s3Endpoint: prefs.getString('backup.s3.endpoint') ?? '',
       s3Region: prefs.getString('backup.s3.region') ?? '',
       s3Bucket: prefs.getString('backup.s3.bucket') ?? '',
-      s3AccessKey: prefs.getString('backup.s3.access_key') ?? '',
-      s3SecretKey: prefs.getString('backup.s3.secret_key') ?? '',
-      supabaseUrl: prefs.getString('backup.supabase.url') ?? '',
-      supabaseAnonKey: prefs.getString('backup.supabase.anon_key') ?? '',
-      supabaseBucket: prefs.getString('backup.supabase.bucket') ?? '',
+      s3RemotePath: prefs.getString('backup.s3.remote_path') ??
+          prefs.getString('backup.webdav.remote_path') ??
+          '/HayPet',
+      s3AccessKey: await secret('backup.s3.access_key', s3Binding),
+      s3SecretKey: await secret('backup.s3.secret_key', s3Binding),
     );
+    if (!mounted || !identical(_ref.read(sessionProvider), session)) return;
+    // Read the mode after asynchronous queue/credential I/O: an explicit
+    // visitor mode change may have written a newer preference in the meantime.
+    // Real accounts always use cloud repositories.
+    final mode = session.isReal
+        ? SyncServiceMode.cloud
+        : _modeFromValue(prefs.getString('sync_service_mode'));
     state = state.copyWith(
       serviceMode: mode,
       backupServiceMode: backupMode,
       backupConfig: backupConfig,
-      autoSync:
-          autoSyncRevision == _autoSyncRevision ? autoSync : state.autoSync,
+      autoSync: mode != SyncServiceMode.cloud && !session.isDemo
+          ? false
+          : autoSyncRevision == _autoSyncRevision
+              ? autoSync
+              : state.autoSync,
       pendingLocalChanges: pendingLocalChanges,
       loading: false,
       error: queueError,
@@ -438,15 +497,50 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
     }
   }
 
+  /// Explicit confirmed account logout restores the local mode before the
+  /// replacement session reloads preferences. Cloud outbox and account DB
+  /// remain scoped to their existing owner; no data migration is performed.
+  Future<bool> logoutToOffline() async {
+    final session = _ref.read(sessionProvider);
+    if (!session.isReal) return false;
+    bool current() => mounted && identical(_ref.read(sessionProvider), session);
+    await setAutoSync(false);
+    if (!current()) return false;
+    final prefs = await SharedPreferences.getInstance();
+    if (!current()) return false;
+    await prefs.setString('sync_service_mode', SyncServiceMode.local.name);
+    if (!current()) return false;
+    await _ref.read(sessionProvider.notifier).logout();
+    if (!mounted || !_ref.read(sessionProvider).isVisitor) return false;
+    // sessionChanged already reloads the newly scoped stores asynchronously.
+    // Publish the confirmed mode immediately, without waiting for a database
+    // queue or secure credential read to complete.
+    state = state.copyWith(serviceMode: SyncServiceMode.local, autoSync: false);
+    return true;
+  }
+
   Future<void> setServiceMode(SyncServiceMode mode) async {
     if (state.serviceMode == mode) return;
+    final session = _ref.read(sessionProvider);
+    if (session.isDemo || session.loading) return;
+    if (mode != SyncServiceMode.cloud && session.isReal) {
+      // UI must obtain explicit exit approval first. Never silently switch owner.
+      state = state.copyWith(error: '请先退出云账号，再启用本地或备份模式');
+      return;
+    }
+    if (mode != SyncServiceMode.cloud) await setAutoSync(false);
+    if (!mounted || !identical(_ref.read(sessionProvider), session)) return;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('sync_service_mode', mode.name);
+    if (!mounted || !identical(_ref.read(sessionProvider), session)) return;
     state = state.copyWith(serviceMode: mode, error: null);
   }
 
   Future<void> setBackupServiceMode(BackupServiceMode mode) async {
-    if (state.backupServiceMode == mode) return;
+    final session = _ref.read(sessionProvider);
+    if (session.isDemo || session.loading || state.backupServiceMode == mode) {
+      return;
+    }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('backup_service_mode', mode.name);
     state = state.copyWith(backupServiceMode: mode, error: null);
@@ -458,10 +552,19 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
     required String password,
     required String remotePath,
   }) async {
+    final session = _ref.read(sessionProvider);
+    if (session.isDemo || session.loading) return;
     final prefs = await SharedPreferences.getInstance();
+    await _ref.read(backupSecretStoreProvider).write(
+        prefs, 'backup.webdav.password', password,
+        binding: jsonEncode([url.trim(), username.trim()]));
     await prefs.setString('backup.webdav.url', url.trim());
     await prefs.setString('backup.webdav.username', username.trim());
-    await prefs.setString('backup.webdav.password', password.trim());
+    if (!prefs.containsKey('backup.s3.remote_path')) {
+      await prefs.setString(
+          'backup.s3.remote_path', state.backupConfig.s3RemotePath);
+    }
+
     await prefs.setString(
       'backup.webdav.remote_path',
       remotePath.trim().isEmpty ? '/HayPet' : remotePath.trim(),
@@ -472,17 +575,15 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
       backupConfig: BackupServiceConfig(
         webdavUrl: url.trim(),
         webdavUsername: username.trim(),
-        webdavPassword: password.trim(),
+        webdavPassword: password,
         webdavRemotePath:
             remotePath.trim().isEmpty ? '/HayPet' : remotePath.trim(),
         s3Endpoint: state.backupConfig.s3Endpoint,
         s3Region: state.backupConfig.s3Region,
         s3Bucket: state.backupConfig.s3Bucket,
+        s3RemotePath: state.backupConfig.s3RemotePath,
         s3AccessKey: state.backupConfig.s3AccessKey,
         s3SecretKey: state.backupConfig.s3SecretKey,
-        supabaseUrl: state.backupConfig.supabaseUrl,
-        supabaseAnonKey: state.backupConfig.supabaseAnonKey,
-        supabaseBucket: state.backupConfig.supabaseBucket,
       ),
       error: null,
     );
@@ -494,13 +595,26 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
     required String bucket,
     required String accessKey,
     required String secretKey,
+    String? remotePath,
   }) async {
+    final session = _ref.read(sessionProvider);
+    if (session.isDemo || session.loading) return;
     final prefs = await SharedPreferences.getInstance();
+    await _ref.read(backupSecretStoreProvider).write(
+        prefs, 'backup.s3.access_key', accessKey.trim(),
+        binding: jsonEncode([endpoint.trim(), bucket.trim()]));
+    await _ref.read(backupSecretStoreProvider).write(
+        prefs, 'backup.s3.secret_key', secretKey.trim(),
+        binding: jsonEncode([endpoint.trim(), bucket.trim()]));
     await prefs.setString('backup.s3.endpoint', endpoint.trim());
     await prefs.setString('backup.s3.region', region.trim());
     await prefs.setString('backup.s3.bucket', bucket.trim());
-    await prefs.setString('backup.s3.access_key', accessKey.trim());
-    await prefs.setString('backup.s3.secret_key', secretKey.trim());
+    final storedPath = remotePath == null
+        ? state.backupConfig.s3RemotePath
+        : remotePath.trim().isEmpty
+            ? '/HayPet'
+            : remotePath.trim();
+    await prefs.setString('backup.s3.remote_path', storedPath);
     await prefs.setString('backup_service_mode', BackupServiceMode.s3.name);
     state = state.copyWith(
       backupServiceMode: BackupServiceMode.s3,
@@ -512,51 +626,21 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
         s3Endpoint: endpoint.trim(),
         s3Region: region.trim(),
         s3Bucket: bucket.trim(),
+        s3RemotePath: storedPath,
         s3AccessKey: accessKey.trim(),
         s3SecretKey: secretKey.trim(),
-        supabaseUrl: state.backupConfig.supabaseUrl,
-        supabaseAnonKey: state.backupConfig.supabaseAnonKey,
-        supabaseBucket: state.backupConfig.supabaseBucket,
-      ),
-      error: null,
-    );
-  }
-
-  Future<void> saveSupabaseConfig({
-    required String url,
-    required String anonKey,
-    required String bucket,
-  }) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('backup.supabase.url', url.trim());
-    await prefs.setString('backup.supabase.anon_key', anonKey.trim());
-    await prefs.setString('backup.supabase.bucket', bucket.trim());
-    await prefs.setString(
-      'backup_service_mode',
-      BackupServiceMode.supabase.name,
-    );
-    state = state.copyWith(
-      backupServiceMode: BackupServiceMode.supabase,
-      backupConfig: BackupServiceConfig(
-        webdavUrl: state.backupConfig.webdavUrl,
-        webdavUsername: state.backupConfig.webdavUsername,
-        webdavPassword: state.backupConfig.webdavPassword,
-        webdavRemotePath: state.backupConfig.webdavRemotePath,
-        s3Endpoint: state.backupConfig.s3Endpoint,
-        s3Region: state.backupConfig.s3Region,
-        s3Bucket: state.backupConfig.s3Bucket,
-        s3AccessKey: state.backupConfig.s3AccessKey,
-        s3SecretKey: state.backupConfig.s3SecretKey,
-        supabaseUrl: url.trim(),
-        supabaseAnonKey: anonKey.trim(),
-        supabaseBucket: bucket.trim(),
       ),
       error: null,
     );
   }
 
   Future<void> setAutoSync(bool value) async {
-    if (state.autoSync == value && !state.loading) return;
+    final session = _ref.read(sessionProvider);
+    if (session.isDemo ||
+        session.loading ||
+        (state.autoSync == value && !state.loading)) {
+      return;
+    }
     ++_autoSyncRevision;
     final revision = _autoSyncRevision;
     state = state.copyWith(autoSync: value, error: null);
@@ -685,6 +769,8 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
   }
 
   Future<bool> testBackupConnection() async {
+    final session = _ref.read(sessionProvider);
+    if (session.isDemo || session.loading) return false;
     final mode = state.backupServiceMode;
     if (!state.backupConfig.isConfigured(mode)) {
       state = state.copyWith(error: '请先配置 ${_backupModeLabel(mode)}');
@@ -708,6 +794,8 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
   }
 
   Future<bool> uploadBackupSnapshot() async {
+    final currentSession = _ref.read(sessionProvider);
+    if (!currentSession.isVisitor || currentSession.loading) return false;
     final mode = state.backupServiceMode;
     if (!state.backupConfig.isConfigured(mode)) {
       state = state.copyWith(error: '请先配置 ${_backupModeLabel(mode)}');
@@ -715,7 +803,19 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
     }
     state = state.copyWith(uploadingBackup: true, error: null);
     try {
-      final package = buildHayPetBackupPackage(_ref);
+      final source = state.backupConfig;
+      final session = _ref.read(sessionProvider);
+      if (state.serviceMode != SyncServiceMode.backup || !session.isVisitor) {
+        throw StateError('请先启用本机备份模式');
+      }
+      final package = await _ref.read(portableBackupProvider).capture();
+      if (!mounted ||
+          !identical(_ref.read(sessionProvider), session) ||
+          !identical(state.backupConfig, source) ||
+          state.backupServiceMode != mode ||
+          state.serviceMode != SyncServiceMode.backup) {
+        throw StateError('备份源或数据空间已变化，请重试');
+      }
       await _cloudBackupService.uploadBackup(
         mode: mode,
         config: state.backupConfig,
@@ -1149,6 +1249,8 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
   }
 
   Future<void> refreshBackups() async {
+    if (!mounted) return;
+    final session = _ref.read(sessionProvider);
     final dataMode = _ref.read(dataModeProvider);
     if (dataMode.isDemo) {
       final now = DateTime.now();
@@ -1179,7 +1281,9 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
       return;
     }
     try {
-      final data = await apiClient.get('/admin/backup/runs');
+      final data =
+          await _ref.read(accountApiClientProvider).get('/admin/backup/runs');
+      if (!mounted || !identical(session, _ref.read(sessionProvider))) return;
       final backups = data is List
           ? data
               .whereType<Map<String, dynamic>>()
@@ -1188,6 +1292,7 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
           : <BackupRunSummary>[];
       state = state.copyWith(loading: false, backups: backups, error: null);
     } catch (error) {
+      if (!mounted || !identical(session, _ref.read(sessionProvider))) return;
       state = state.copyWith(
         loading: false,
         error: _syncErrorMessage(error),
@@ -1196,10 +1301,15 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
   }
 
   Future<bool> runBackup() async {
+    if (!mounted) return false;
+    final session = _ref.read(sessionProvider);
     final dataMode = _ref.read(dataModeProvider);
     if (dataMode.isDemo) {
       state = state.copyWith(runningBackup: true, error: null);
       await Future<void>.delayed(const Duration(milliseconds: 700));
+      if (!mounted || !identical(session, _ref.read(sessionProvider))) {
+        return false;
+      }
       final now = DateTime.now();
       state = state.copyWith(
         runningBackup: false,
@@ -1223,7 +1333,7 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
     }
     state = state.copyWith(runningBackup: true, error: null);
     try {
-      await apiClient.post(
+      await _ref.read(accountApiClientProvider).post(
         '/admin/backup/run',
         body: {
           'include_attachments': true,
@@ -1231,10 +1341,16 @@ class SyncBackupNotifier extends StateNotifier<SyncBackupState> {
           'push_remotes': false,
         },
       );
+      if (!mounted || !identical(session, _ref.read(sessionProvider))) {
+        return false;
+      }
       state = state.copyWith(runningBackup: false, error: null);
       await refreshBackups();
       return true;
     } catch (error) {
+      if (!mounted || !identical(session, _ref.read(sessionProvider))) {
+        return false;
+      }
       state = state.copyWith(
         runningBackup: false,
         error: _syncErrorMessage(error),
@@ -1340,7 +1456,7 @@ String _backupModeLabel(BackupServiceMode mode) {
   return switch (mode) {
     BackupServiceMode.webdav => 'WebDAV',
     BackupServiceMode.s3 => 'S3',
-    BackupServiceMode.supabase => 'Supabase',
+    BackupServiceMode.icloud => 'iCloud',
   };
 }
 

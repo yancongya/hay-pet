@@ -8,11 +8,13 @@ class SettingsSubpageScaffold extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.children,
+    this.leading,
   });
 
   final String title;
   final String subtitle;
   final List<Widget> children;
+  final Widget? leading;
 
   @override
   Widget build(BuildContext context) {
@@ -31,12 +33,13 @@ class SettingsSubpageScaffold extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(8, 8, 16, 12),
               child: Row(
                 children: [
-                  IconButton(
-                    tooltip:
-                        MaterialLocalizations.of(context).backButtonTooltip,
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.arrow_back_ios_new, size: 18),
-                  ),
+                  leading ??
+                      IconButton(
+                        tooltip:
+                            MaterialLocalizations.of(context).backButtonTooltip,
+                        onPressed: () => Navigator.of(context).pop(),
+                        icon: const Icon(Icons.arrow_back_ios_new, size: 18),
+                      ),
                   const SizedBox(width: 4),
                   Expanded(
                     child: Column(

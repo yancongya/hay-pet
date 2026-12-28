@@ -6,10 +6,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:intl/intl.dart';
 
+import '../../l10n/app_localizations.dart';
 import '../../models/event_record.dart';
+import '../../models/pet.dart';
 import '../../models/photo.dart';
 import '../../models/user_tag.dart';
+import '../../providers/account_storage_providers.dart';
 import '../../providers/event_providers.dart';
+import '../../providers/lesson_shortcut_provider.dart';
 import '../../providers/media_access_provider.dart';
 import '../../providers/session_providers.dart';
 import '../../providers/pet_providers.dart';
@@ -22,6 +26,7 @@ import '../../services/media_use.dart';
 import '../../theme/tokens.dart';
 import '../../utils/user_facing_error.dart';
 import '../../widgets/common/app_empty.dart';
+import '../../widgets/common/preference_group.dart';
 import '../../widgets/lesson_schedule_countdown.dart';
 
 class OnlineLessonsScreen extends ConsumerStatefulWidget {
@@ -154,11 +159,14 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
           onUpload: _pickAndUploadAudio,
         ),
         const SizedBox(height: HayPetSpacing.md),
+        _LessonShortcutPreference(pet: pet),
+        const SizedBox(height: HayPetSpacing.md),
         Row(
           children: [
             Text('网课标签', style: Theme.of(context).textTheme.titleMedium),
             const Spacer(),
             TextButton.icon(
+              key: const ValueKey('lesson-tag-manage'),
               onPressed: _showLessonTagManager,
               icon: const Icon(Icons.settings_outlined, size: 18),
               label: const Text('管理'),
@@ -173,6 +181,11 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
               for (final tag in lessonTags)
                 FilterChip(
                   label: Text(tag.name),
+                  labelStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        color: _selectedLessonTagIds.contains(tag.id)
+                            ? Theme.of(context).colorScheme.onPrimaryContainer
+                            : Theme.of(context).colorScheme.onSurface,
+                      ),
                   selected: _selectedLessonTagIds.contains(tag.id),
                   onSelected: (selected) => setState(() {
                     selected
@@ -204,11 +217,10 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
         if (_activeAudio != null) ...[
           const SizedBox(height: HayPetSpacing.sm),
           ListTile(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-              side: BorderSide(color: HayPetBorder.divider(context)),
-            ),
-            leading: const Icon(Icons.alarm),
+            tileColor: HayPetSurface.card(context),
+            shape: RoundedRectangleBorder(borderRadius: HayPetRadius.lgAll),
+            leading:
+                _lessonCompactText(context) ? null : const Icon(Icons.alarm),
             title: Text(_scheduledAt == null
                 ? '定时开始播放'
                 : '计划：${_scheduledAt!.toLocal().toString().substring(0, 16)}'),
@@ -245,7 +257,8 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
                         selected: _activeAudio?.id == item.id,
                         onTap: () => _selectAudio(item),
                       ),
-                      const SizedBox(height: HayPetSpacing.sm),
+                      if (item != audioItems.last)
+                        const Divider(height: 1, indent: 40),
                     ],
                   ],
                 ),
@@ -263,7 +276,8 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
                   children: [
                     for (final item in lessonEvents.take(8)) ...[
                       _EventTile(item: item),
-                      const SizedBox(height: HayPetSpacing.sm),
+                      if (item != lessonEvents.take(8).last)
+                        const Divider(height: 1, indent: 40),
                     ],
                   ],
                 ),
@@ -276,117 +290,121 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
     final nameController = TextEditingController();
     var busy = false;
     var sheetOpen = true;
+    ModalRoute<dynamic>? sheetRoute;
     await showModalBottomSheet<void>(
       context: context,
       useSafeArea: true,
+      showDragHandle: true,
       isScrollControlled: true,
-      builder: (sheetContext) => Consumer(
-        builder: (context, sheetRef, _) {
-          final tags = sheetRef.watch(
-            userTagsByScopeProvider(UserTagScope.onlineLesson),
-          );
-          return StatefulBuilder(builder: (context, setSheetState) {
-            Future<void> mutateTag(
-              Future<void> Function(UserTagNotifier) mutate, {
-              bool clearInput = false,
-            }) async {
-              if (busy || !sheetOpen) return;
-              final notifier = sheetRef.read(userTagsProvider.notifier);
-              bool isCurrent() =>
-                  mounted &&
-                  sheetOpen &&
-                  context.mounted &&
-                  identical(ref.read(userTagsProvider.notifier), notifier);
-              setSheetState(() => busy = true);
-              try {
-                await mutate(notifier);
-                if (!mounted || !isCurrent()) return;
-                if (clearInput) nameController.clear();
-                final warning = clearInput ? notifier.mutationWarning : null;
-                if (warning != null) {
+      builder: (sheetContext) {
+        sheetRoute = ModalRoute.of(sheetContext);
+        return Consumer(
+          builder: (context, sheetRef, _) {
+            final tags = sheetRef.watch(
+              userTagsByScopeProvider(UserTagScope.onlineLesson),
+            );
+            return StatefulBuilder(builder: (context, setSheetState) {
+              Future<void> mutateTag(
+                Future<void> Function(UserTagNotifier) mutate, {
+                bool clearInput = false,
+              }) async {
+                if (busy || !sheetOpen) return;
+                final notifier = sheetRef.read(userTagsProvider.notifier);
+                bool isCurrent() =>
+                    mounted &&
+                    sheetOpen &&
+                    context.mounted &&
+                    identical(ref.read(userTagsProvider.notifier), notifier);
+                setSheetState(() => busy = true);
+                try {
+                  await mutate(notifier);
+                  if (!mounted || !isCurrent()) return;
+                  if (clearInput) nameController.clear();
+                  final warning = clearInput ? notifier.mutationWarning : null;
+                  if (warning != null) {
+                    ScaffoldMessenger.of(this.context).showSnackBar(
+                      SnackBar(content: Text(warning)),
+                    );
+                  }
+                } catch (error) {
+                  if (!mounted || !isCurrent()) return;
                   ScaffoldMessenger.of(this.context).showSnackBar(
-                    SnackBar(content: Text(warning)),
+                    SnackBar(
+                        content: Text(
+                            userFacingError(error, fallback: '标签保存失败，请重试'))),
                   );
-                }
-              } catch (error) {
-                if (!mounted || !isCurrent()) return;
-                ScaffoldMessenger.of(this.context).showSnackBar(
-                  SnackBar(
-                      content:
-                          Text(userFacingError(error, fallback: '标签保存失败，请重试'))),
-                );
-              } finally {
-                if (sheetOpen && context.mounted) {
-                  setSheetState(() => busy = false);
+                } finally {
+                  if (sheetOpen && context.mounted) {
+                    setSheetState(() => busy = false);
+                  }
                 }
               }
-            }
 
-            return Padding(
-              padding: EdgeInsets.fromLTRB(
-                16,
-                16,
-                16,
-                MediaQuery.viewInsetsOf(context).bottom + 20,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('管理网课标签', style: HayPetTextStyles.title(context)),
-                  const SizedBox(height: 12),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxHeight: 280),
-                    child: ListView(
-                      shrinkWrap: true,
-                      children: [
-                        for (final tag in tags)
-                          ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            leading: CircleAvatar(
-                              backgroundColor: _tagColor(tag.color),
-                              child: const Icon(Icons.tag, size: 18),
+              return SingleChildScrollView(
+                  child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  16,
+                  16,
+                  MediaQuery.viewInsetsOf(context).bottom + 20,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('管理网课标签', style: HayPetTextStyles.title(context)),
+                    const SizedBox(height: 12),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 280),
+                      child: ListView(
+                        shrinkWrap: true,
+                        children: [
+                          for (final tag in tags)
+                            ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              leading: _lessonCompactText(context)
+                                  ? null
+                                  : CircleAvatar(
+                                      backgroundColor: _tagColor(tag.color),
+                                      child: const Icon(Icons.tag, size: 18),
+                                    ),
+                              title: Text(tag.name),
+                              trailing: Wrap(
+                                children: [
+                                  IconButton(
+                                    tooltip: '编辑',
+                                    onPressed: busy
+                                        ? null
+                                        : () => mutateTag((notifier) =>
+                                            _editLessonTag(tag, notifier)),
+                                    icon: const Icon(Icons.edit_outlined),
+                                  ),
+                                  IconButton(
+                                    tooltip: '删除',
+                                    onPressed: busy
+                                        ? null
+                                        : () => mutateTag((notifier) =>
+                                            notifier.delete(tag.id)),
+                                    icon: const Icon(Icons.delete_outline),
+                                  ),
+                                ],
+                              ),
                             ),
-                            title: Text(tag.name),
-                            trailing: Wrap(
-                              children: [
-                                IconButton(
-                                  tooltip: '编辑',
-                                  onPressed: busy
-                                      ? null
-                                      : () => mutateTag((notifier) =>
-                                          _editLessonTag(tag, notifier)),
-                                  icon: const Icon(Icons.edit_outlined),
-                                ),
-                                IconButton(
-                                  tooltip: '删除',
-                                  onPressed: busy
-                                      ? null
-                                      : () => mutateTag((notifier) =>
-                                          notifier.delete(tag.id)),
-                                  icon: const Icon(Icons.delete_outline),
-                                ),
-                              ],
-                            ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: nameController,
-                          enabled: !busy,
-                          decoration: const InputDecoration(
-                            labelText: '新标签名称',
-                            prefixIcon: Icon(Icons.tag),
-                          ),
+                    const SizedBox(height: 12),
+                    _LessonActionPair(
+                      equal: false,
+                      first: TextField(
+                        controller: nameController,
+                        enabled: !busy,
+                        decoration: const InputDecoration(
+                          labelText: '新标签名称',
+                          prefixIcon: Icon(Icons.tag),
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      FilledButton(
+                      second: FilledButton(
                         onPressed: busy
                             ? null
                             : () async {
@@ -404,16 +422,18 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
                               },
                         child: const Text('添加'),
                       ),
-                    ],
-                  ),
-                ],
-              ),
-            );
-          });
-        },
-      ),
+                    ),
+                  ],
+                ),
+              ));
+            });
+          },
+        );
+      },
     );
     sheetOpen = false;
+    // Popped routes still render during their exit animation.
+    await sheetRoute?.completed;
     nameController.dispose();
   }
 
@@ -499,6 +519,7 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
     });
     _armLocalSchedule();
     _startCountdown();
+    ref.invalidate(lessonShortcutScheduleProvider(account.petId));
     if (!scheduledInBackground &&
         LessonAlarmService.supportsBackgroundPlayback &&
         mounted) {
@@ -573,6 +594,8 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
     await LessonAlarmService.cancel();
     await const LessonScheduleStore().clear();
     if (mounted) {
+      final petId = ref.read(petStateProvider).activePet?.id;
+      if (petId != null) ref.invalidate(lessonShortcutScheduleProvider(petId));
       setState(() {
         _scheduledAt = null;
         _scheduledAudioId = null;
@@ -588,6 +611,10 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
       final at = _scheduledAt;
       if (at == null || !at.isAfter(DateTime.now())) {
         _countdownTimer?.cancel();
+        final petId = ref.read(petStateProvider).activePet?.id;
+        if (petId != null) {
+          ref.invalidate(lessonShortcutScheduleProvider(petId));
+        }
       }
       setState(() {});
     });
@@ -1211,35 +1238,22 @@ class _PlayerCard extends StatelessWidget {
         children: [
           Text(audio.name, style: HayPetTextStyles.title(context)),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                  child: _NumberField(
-                      label: '循环次数',
-                      value: loopCount,
-                      onChanged: onLoopChanged)),
-              const SizedBox(width: 10),
-              Expanded(
-                  child: _NumberField(
-                      label: '定时关闭',
-                      value: timerMinutes,
-                      onChanged: onTimerChanged)),
-            ],
+          _LessonActionPair(
+            first: _NumberField(
+                label: '循环次数', value: loopCount, onChanged: onLoopChanged),
+            second: _NumberField(
+                label: '定时关闭', value: timerMinutes, onChanged: onTimerChanged),
           ),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                  child: FilledButton.icon(
-                      onPressed: onPlay,
-                      icon: const Icon(Icons.play_arrow),
-                      label: const Text('开始播放'))),
-              const SizedBox(width: 10),
-              OutlinedButton.icon(
-                  onPressed: onStop,
-                  icon: const Icon(Icons.stop),
-                  label: const Text('记录停止')),
-            ],
+          _LessonActionPair(
+            first: FilledButton.icon(
+                onPressed: onPlay,
+                icon: const Icon(Icons.play_arrow),
+                label: const Text('开始播放')),
+            second: FilledButton.tonalIcon(
+                onPressed: onStop,
+                icon: const Icon(Icons.stop),
+                label: const Text('记录停止')),
           ),
         ],
       ),
@@ -1312,16 +1326,19 @@ class _AudioTile extends StatelessWidget {
     return ListTile(
       onTap: onTap,
       selected: selected,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(
-            color: selected
-                ? Theme.of(context).colorScheme.primary
-                : HayPetBorder.divider(context)),
-      ),
-      leading:
-          Icon(Icons.headphones, color: Theme.of(context).colorScheme.primary),
-      title: Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+      selectedTileColor: Theme.of(context).colorScheme.primaryContainer,
+      shape: RoundedRectangleBorder(borderRadius: HayPetRadius.mdAll),
+      trailing: selected
+          ? Icon(Icons.check_rounded,
+              color: Theme.of(context).colorScheme.primary)
+          : null,
+      leading: _lessonCompactText(context)
+          ? null
+          : Icon(Icons.headphones,
+              color: Theme.of(context).colorScheme.primary),
+      title: Text(item.name,
+          maxLines: _lessonCompactText(context) ? 2 : 1,
+          overflow: TextOverflow.ellipsis),
       subtitle: Text(item.sizeBytes == null
           ? '音频文件'
           : '${(item.sizeBytes! / 1024 / 1024).toStringAsFixed(1)} MB'),
@@ -1353,11 +1370,8 @@ class _EventTile extends ConsumerWidget {
             .add_Hm()
             .format(parsedDate.toLocal());
     return ListTile(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: HayPetBorder.divider(context)),
-      ),
-      leading: const Icon(Icons.history),
+      shape: RoundedRectangleBorder(borderRadius: HayPetRadius.mdAll),
+      leading: _lessonCompactText(context) ? null : const Icon(Icons.history),
       title: Text(item.description),
       subtitle:
           Text(tagNames.isEmpty ? displayDate : '$displayDate\n$tagNames'),
@@ -1379,3 +1393,69 @@ Color _tagColor(String? value) {
   }
   return const Color(0xFF64748B);
 }
+
+/// Device-local shortcut settings do not subscribe to or mutate playback state.
+class _LessonShortcutPreference extends ConsumerWidget {
+  const _LessonShortcutPreference({required this.pet});
+  final Pet pet;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
+    final session = ref.watch(sessionProvider);
+    final scope = ref.watch(accountStorageScopeProvider);
+    final visible = ref.watch(lessonShortcutProvider(lessonShortcutKey(pet)));
+    return HayPetPreferenceGroup(children: [
+      HayPetPreferenceSwitch(
+        key: const ValueKey('lesson-home-shortcut'),
+        icon: Icons.home_outlined,
+        title: l10n?.lessonShowOnHome ?? '首页网课快捷入口',
+        summary: l10n?.lessonShowOnHomeHint ?? '仅显示或隐藏入口，不影响训练记录和定时播放。',
+        value: visible.valueOrNull ?? pet.type == 'parrot',
+        onChanged: !session.loading &&
+                (session.isDemo || scope.isUsable) &&
+                visible.hasValue
+            ? (value) async {
+                try {
+                  await setLessonShortcut(ref, pet, value);
+                } catch (_) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                          content:
+                              Text(l10n?.lessonShortcutSaveFailed ?? '入口保存失败')),
+                    );
+                  }
+                }
+              }
+            : null,
+      ),
+    ]);
+  }
+}
+
+class _LessonActionPair extends StatelessWidget {
+  const _LessonActionPair(
+      {required this.first, required this.second, this.equal = true});
+  final bool equal;
+  final Widget first;
+  final Widget second;
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
+        if (c.maxWidth < 340 &&
+            MediaQuery.textScalerOf(context).scale(14) >= 21) {
+          return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [first, const SizedBox(height: 10), second]);
+        }
+        return Row(children: [
+          Expanded(child: first),
+          const SizedBox(width: 10),
+          Expanded(child: second)
+        ]);
+      });
+}
+
+bool _lessonCompactText(BuildContext context) =>
+    MediaQuery.sizeOf(context).width < 380 &&
+    MediaQuery.textScalerOf(context).scale(14) >= 21;

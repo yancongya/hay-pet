@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../widgets/common/miuix_select.dart';
+import '../../widgets/common/miuix_segmented_control.dart';
 
 import '../../models/pet.dart';
 import '../../providers/event_providers.dart';
@@ -27,26 +29,24 @@ class InsightsPlaceholder extends ConsumerStatefulWidget {
 class _InsightsScreenState extends ConsumerState<InsightsPlaceholder> {
   InsightType _type = InsightType.weight;
   InsightScope _scope = InsightScope.month;
-  DateTime _focusDate = DateTime.now();
+  DateTime? _focusDate;
+  String? _activePetId;
 
   void _setScope(InsightScope scope) {
     setState(() {
       _scope = scope;
-      _focusDate = DateTime.now();
     });
   }
 
-  void _shiftPeriod(int direction) {
+  void _shiftPeriod(int direction, DateTime focusDate) {
     if (_scope == InsightScope.all) return;
     setState(() {
-      _focusDate = shiftInsightFocus(_focusDate, _scope, direction);
+      _focusDate = shiftInsightFocus(focusDate, _scope, direction);
     });
   }
 
-  void _goLatest() {
-    setState(() {
-      _focusDate = DateTime.now();
-    });
+  void _goLatest(DateTime date) {
+    setState(() => _focusDate = date);
   }
 
   @override
@@ -64,12 +64,35 @@ class _InsightsScreenState extends ConsumerState<InsightsPlaceholder> {
       );
     }
 
+    if (_activePetId != pet.id) {
+      _activePetId = pet.id;
+      _focusDate = null;
+    }
+    final newest = latestInsightRecordDate(
+      weightState: weightState,
+      expenseState: expenseState,
+      eventState: eventState,
+      petId: pet.id,
+      pet: pet,
+    );
+    final latestForType = latestInsightRecordDate(
+      weightState: weightState,
+      expenseState: expenseState,
+      eventState: eventState,
+      petId: pet.id,
+      pet: pet,
+      type: _type,
+    );
+    // Until the user picks a period, derive the initial period from the real
+    // records as they arrive. Subsequent navigation never silently resets it.
+    final focusDate = _focusDate ?? newest ?? DateTime.now();
+
     final metrics = buildInsightMetrics(
       weightState: weightState,
       expenseState: expenseState,
       eventState: eventState,
       scope: _scope,
-      focusDate: _focusDate,
+      focusDate: focusDate,
       pet: pet,
       petConfig: petConfig,
     );
@@ -83,12 +106,12 @@ class _InsightsScreenState extends ConsumerState<InsightsPlaceholder> {
           periodLabel: metrics.period.label,
           onTypeChanged: (type) => setState(() => _type = type),
           onScopeChanged: _setScope,
-          onPrevious: () => _shiftPeriod(-1),
-          onNext: () => _shiftPeriod(1),
-          onLatest: _goLatest,
+          onPrevious: () => _shiftPeriod(-1, focusDate),
+          onNext: () => _shiftPeriod(1, focusDate),
+          onLatest: () => _goLatest(latestForType ?? newest ?? DateTime.now()),
           onShare: () => _openReport(context, pet, metrics),
         ),
-        const SizedBox(height: HayPetSpacing.md),
+        const SizedBox(height: 6),
         SectionCard(
           child: _SummarySection(type: _type, metrics: metrics),
         ),
@@ -117,7 +140,7 @@ class _InsightsScreenState extends ConsumerState<InsightsPlaceholder> {
       kind: kind,
       pet: pet,
       metrics: metrics,
-      year: _focusDate.year,
+      year: metrics.period.focusDate.year,
     );
   }
 }
@@ -147,324 +170,87 @@ class _InsightsControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SectionCard(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
-      margin: EdgeInsets.zero,
+    return Semantics(
+      label: '洞察工具栏',
+      container: true,
       child: Column(
+        key: const ValueKey('insights-filter-toolbar'),
         children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _TypeChip(
-                  label: '体重',
-                  icon: Icons.monitor_weight_outlined,
-                  active: type == InsightType.weight,
-                  onTap: () => onTypeChanged(InsightType.weight),
-                ),
-                const SizedBox(width: 8),
-                _TypeChip(
-                  label: '花费',
-                  icon: Icons.payments_outlined,
-                  active: type == InsightType.expense,
-                  onTap: () => onTypeChanged(InsightType.expense),
-                ),
-                const SizedBox(width: 8),
-                _TypeChip(
-                  label: '事件',
-                  icon: Icons.article_outlined,
-                  active: type == InsightType.event,
-                  onTap: () => onTypeChanged(InsightType.event),
-                ),
-                const SizedBox(width: 10),
-                _IconButton(
-                  tooltip: '分享',
-                  icon: Icons.ios_share_outlined,
-                  active: false,
-                  onTap: onShare,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _ScopeButton(
-                  selected: scope == InsightScope.month,
-                  label: '月',
-                  onTap: () => onScopeChanged(InsightScope.month),
-                ),
-                _ScopeButton(
-                  selected: scope == InsightScope.quarter,
-                  label: '季',
-                  onTap: () => onScopeChanged(InsightScope.quarter),
-                ),
-                _ScopeButton(
-                  selected: scope == InsightScope.year,
-                  label: '年',
-                  onTap: () => onScopeChanged(InsightScope.year),
-                ),
-                _ScopeButton(
-                  selected: scope == InsightScope.all,
-                  label: '全部',
-                  onTap: () => onScopeChanged(InsightScope.all),
-                ),
-                const SizedBox(width: 12),
-                _StepperButton(
-                  tooltip: '上一周期',
-                  onPressed: scope == InsightScope.all ? null : onPrevious,
-                  icon: const Icon(Icons.chevron_left),
-                ),
-                const SizedBox(width: 6),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minWidth: 86),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: _insightPanelSurface(context),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: _insightPanelBorder(context)),
-                    ),
-                    child: Text(
-                      periodLabel,
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        color: _insightPanelTextSecondary(context),
+          Row(
+            children: [
+              IconButton(
+                tooltip: '上一个周期',
+                onPressed: scope == InsightScope.all ? null : onPrevious,
+                icon: const Icon(Icons.chevron_left),
+              ),
+              Expanded(
+                child: HayPetSelect<InsightScope>(
+                  tooltip: '选择时间范围',
+                  value: scope,
+                  onChanged: onScopeChanged,
+                  options: [
+                    for (final option in InsightScope.values)
+                      HayPetSelectOption(option,
+                          option == InsightScope.all ? '全部时间' : option.label),
+                  ],
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Center(
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              scope == InsightScope.all ? '全部' : periodLabel,
+                              key: const ValueKey('insights-period-label'),
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleSmall
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                            ),
+                          ),
+                          const Icon(Icons.expand_more, size: 18),
+                        ],
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(width: 6),
-                _StepperButton(
-                  tooltip: '下一周期',
-                  onPressed: scope == InsightScope.all ? null : onNext,
-                  icon: const Icon(Icons.chevron_right),
-                ),
-                const SizedBox(width: 6),
-                TextButton(
-                  onPressed: scope == InsightScope.all ? null : onLatest,
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(48, 48),
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    tapTargetSize: MaterialTapTargetSize.padded,
-                  ),
-                  child: const Text('最新'),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _TypeChip extends StatelessWidget {
-  const _TypeChip({
-    required this.label,
-    required this.icon,
-    required this.active,
-    required this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-  final bool active;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final foreground = active
-        ? Theme.of(context).colorScheme.primary
-        : _insightPanelTextSecondary(context);
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(HayPetRadius.full),
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 48),
-          alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          decoration: BoxDecoration(
-            color: active
-                ? _insightPanelPrimaryBg(context)
-                : _insightPanelSurface(context),
-            borderRadius: BorderRadius.circular(HayPetRadius.full),
-            border: Border.all(
-              color: active
-                  ? Theme.of(context).colorScheme.primary
-                  : _insightPanelBorder(context),
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 15, color: foreground),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                  color: foreground,
-                ),
+              ),
+              IconButton(
+                tooltip: '下一个周期',
+                onPressed: scope == InsightScope.all ? null : onNext,
+                icon: const Icon(Icons.chevron_right),
+              ),
+              IconButton(
+                tooltip: '最新',
+                onPressed: scope == InsightScope.all ? null : onLatest,
+                icon: const Icon(Icons.today_outlined),
+              ),
+              IconButton(
+                tooltip: '分享',
+                onPressed: onShare,
+                icon: const Icon(Icons.ios_share_outlined),
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ScopeButton extends StatelessWidget {
-  const _ScopeButton({
-    required this.selected,
-    required this.label,
-    required this.onTap,
-  });
-
-  final bool selected;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.primary;
-    return Padding(
-      padding: const EdgeInsets.only(right: 6),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(HayPetRadius.full),
-        child: AnimatedContainer(
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : HayPetDuration.fast,
-          constraints: const BoxConstraints(minHeight: 48),
-          alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-          decoration: BoxDecoration(
-            color: selected
-                ? _insightPanelPrimaryBg(context)
-                : _insightPanelSurface(context),
-            borderRadius: BorderRadius.circular(HayPetRadius.full),
-            border: Border.all(
-              color: selected ? color : _insightPanelBorder(context),
-            ),
+          HayPetSegmentedControl<InsightType>(
+            compact: true,
+            value: type,
+            onChanged: onTypeChanged,
+            segments: [
+              for (final item in InsightType.values)
+                ButtonSegment(value: item, label: Text(item.label)),
+            ],
+            segmentKeys: {
+              for (final item in InsightType.values)
+                item: ValueKey('insights-filter-${item.name}'),
+            },
           ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-              color: selected ? color : _insightPanelTextSecondary(context),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _IconButton extends StatelessWidget {
-  const _IconButton({
-    required this.tooltip,
-    required this.icon,
-    required this.active,
-    required this.onTap,
-  });
-
-  final String tooltip;
-  final IconData icon;
-  final bool active;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
-          child: Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: active
-                  ? _insightPanelPrimaryBg(context)
-                  : _insightPanelSurface(context),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: active
-                    ? Theme.of(context).colorScheme.primary
-                    : _insightPanelBorder(context),
-              ),
-            ),
-            child: Icon(
-              icon,
-              size: 18,
-              color: active
-                  ? Theme.of(context).colorScheme.primary
-                  : _insightPanelTextSecondary(context),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _StepperButton extends StatelessWidget {
-  const _StepperButton({
-    required this.tooltip,
-    required this.icon,
-    required this.onPressed,
-  });
-
-  final String tooltip;
-  final Widget icon;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onPressed,
-          borderRadius: BorderRadius.circular(10),
-          child: Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: _insightPanelSurface(context),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: _insightPanelBorder(context)),
-            ),
-            child: IconTheme(
-              data: IconThemeData(
-                size: 18,
-                color: onPressed == null
-                    ? _insightPanelTextTertiary(context)
-                    : _insightPanelTextSecondary(context),
-              ),
-              child: icon,
-            ),
-          ),
-        ),
+        ],
       ),
     );
   }
@@ -479,6 +265,11 @@ class _SummarySection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final activeColor = _colorForType(type);
+    final hasRecords = switch (type) {
+      InsightType.weight => metrics.weight.hasData,
+      InsightType.expense => metrics.expense.hasData,
+      InsightType.event => metrics.event.hasData || metrics.event.taskCount > 0,
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -486,7 +277,9 @@ class _SummarySection extends StatelessWidget {
           icon: _iconForType(type),
           color: activeColor,
           title: '${type.label}摘要',
-          subtitle: '${metrics.period.label} · ${metrics.activeDays} 个活跃日',
+          subtitle: hasRecords
+              ? '${metrics.period.label} · ${metrics.activeDays} 个活跃日'
+              : '${metrics.period.label} · 本周期暂无${type.label}记录',
         ),
         const SizedBox(height: HayPetSpacing.md),
         InsightMetricGrid(metrics: _metricsForType(type, metrics)),
@@ -857,17 +650,3 @@ IconData _iconForType(InsightType type) {
 String _formatWeightValue(double grams, WeightUnit unit) {
   return formatWeight(grams, unit);
 }
-
-Color _insightPanelSurface(BuildContext context) =>
-    HayPetSurface.cardSecondary(context);
-Color _insightPanelBorder(BuildContext context) =>
-    HayPetBorder.divider(context);
-
-Color _insightPanelTextSecondary(BuildContext context) =>
-    HayPetText.secondary(context);
-
-Color _insightPanelTextTertiary(BuildContext context) =>
-    HayPetText.tertiary(context);
-
-Color _insightPanelPrimaryBg(BuildContext context) =>
-    Theme.of(context).colorScheme.primaryContainer;

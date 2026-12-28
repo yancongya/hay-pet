@@ -1,3 +1,4 @@
+import '../../widgets/common/miuix_segmented_control.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -115,34 +116,32 @@ class _FilterSection extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.all(12),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: SegmentedButton<LogCenterFilter>(
-              segments: const [
-                ButtonSegment(
-                  value: LogCenterFilter.all,
-                  label: Text('全部'),
-                  icon: Icon(Icons.all_inclusive),
-                ),
-                ButtonSegment(
-                  value: LogCenterFilter.system,
-                  label: Text('系统'),
-                  icon: Icon(Icons.settings_outlined),
-                ),
-                ButtonSegment(
-                  value: LogCenterFilter.sync,
-                  label: Text('同步'),
-                  icon: Icon(Icons.cloud_sync_outlined),
-                ),
-                ButtonSegment(
-                  value: LogCenterFilter.aiMcp,
-                  label: Text('AI/MCP'),
-                  icon: Icon(Icons.terminal_outlined),
-                ),
-              ],
-              selected: {selected},
-              onSelectionChanged: (values) => onChanged(values.first),
-            ),
+          child: HayPetSegmentedControl<LogCenterFilter>(
+            segments: const [
+              ButtonSegment(
+                value: LogCenterFilter.all,
+                label: Text('全部'),
+                icon: Icon(Icons.all_inclusive),
+              ),
+              ButtonSegment(
+                value: LogCenterFilter.system,
+                label: Text('系统'),
+                icon: Icon(Icons.settings_outlined),
+              ),
+              ButtonSegment(
+                value: LogCenterFilter.sync,
+                label: Text('同步'),
+                icon: Icon(Icons.cloud_sync_outlined),
+              ),
+              ButtonSegment(
+                value: LogCenterFilter.aiMcp,
+                label: Text('AI/MCP'),
+                icon: Icon(Icons.terminal_outlined),
+              ),
+            ],
+            value: selected,
+            onChanged: onChanged,
+            compact: true,
           ),
         ),
       ],

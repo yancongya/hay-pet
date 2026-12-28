@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haypet_mobile/providers/session_providers.dart';
+import 'package:haypet_mobile/services/session_credential_store.dart';
+import 'package:haypet_mobile/api/endpoints.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -20,7 +22,9 @@ void main() {
     );
     expect(notifier.state.token, 'old-token');
     final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString('access_token'), 'old-token');
+    expect((await SessionCredentialStore().read(hayPetApiBaseUrl)).token,
+        'old-token');
+    expect(prefs.getString('access_token'), isNull);
   });
 
   test('latest session mutation wins over pending load and token changes',
@@ -34,7 +38,9 @@ void main() {
     expect(await second, isTrue);
     expect(notifier.state.token, 'second-token');
     final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString('access_token'), 'second-token');
+    expect((await SessionCredentialStore().read(hayPetApiBaseUrl)).token,
+        'second-token');
+    expect(prefs.getString('access_token'), isNull);
   });
 
   test('sessionModeForToken maps empty tokens without preview flag', () {

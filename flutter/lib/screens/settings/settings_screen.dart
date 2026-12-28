@@ -6,6 +6,7 @@ import '../../providers/pet_providers.dart';
 import '../../providers/settings_providers.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/common/preference_group.dart';
+import '../../widgets/auth/demo_mode_button.dart';
 import '../../utils/weight_units.dart';
 import '../../utils/user_facing_error.dart';
 import '../pet_profile/pet_profile_screen.dart';
@@ -18,9 +19,12 @@ import 'developer_settings_screen.dart';
 import 'log_center_screen.dart';
 import 'sync_backup_screen.dart';
 import 'sync_detail_screen.dart';
+import 'theme_settings_screen.dart';
 
 class SettingsScreen extends ConsumerWidget {
-  const SettingsScreen({super.key});
+  const SettingsScreen({super.key, this.allowOpenLessons = false});
+
+  final bool allowOpenLessons;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -41,6 +45,10 @@ class SettingsScreen extends ConsumerWidget {
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                     children: [
+                      if (dataMode.isDemo) ...[
+                        const DemoModeExitCard(),
+                        const SizedBox(height: 12),
+                      ],
                       if (settings.error != null)
                         ListTile(
                           leading: const Icon(Icons.error_outline),
@@ -111,10 +119,20 @@ class SettingsScreen extends ConsumerWidget {
                             subtitle: pets.activePet == null
                                 ? '添加和管理宠物资料'
                                 : '当前 ${pets.activePet!.name} · 添加和管理资料',
-                            onTap: () => _push(
-                              context,
-                              const PetProfileScreen(),
-                            ),
+                            onTap: () async {
+                              final open =
+                                  await Navigator.of(context).push<bool>(
+                                MaterialPageRoute(
+                                    builder: (_) => PetProfileScreen(
+                                          allowOpenLessons: allowOpenLessons,
+                                        )),
+                              );
+                              if (context.mounted &&
+                                  open == true &&
+                                  allowOpenLessons) {
+                                Navigator.of(context).pop(true);
+                              }
+                            },
                           ),
                           _OptionTile(
                             testKey: const ValueKey('settings-ai'),
@@ -132,6 +150,14 @@ class SettingsScreen extends ConsumerWidget {
                       HayPetPreferenceGroup(
                         title: '个性化',
                         children: [
+                          _OptionTile(
+                            testKey: const ValueKey('settings-theme'),
+                            icon: Icons.style_outlined,
+                            title: '主题设置',
+                            subtitle: '外观模式、主题色、底部导航',
+                            onTap: () =>
+                                _push(context, const ThemeSettingsScreen()),
+                          ),
                           _OptionTile(
                             testKey: const ValueKey('settings-personalization'),
                             icon: Icons.palette_outlined,
@@ -357,7 +383,7 @@ Future<void> _showLanguageSheet(BuildContext context, WidgetRef ref) {
 
 String _cloudServiceSubtitle(DataModeInfo dataMode) {
   if (dataMode.isReal) return '账号云同步与备份服务';
-  if (dataMode.isDemo) return '演示模式，可体验同步与备份';
+  if (dataMode.isDemo) return '演示模式暂不连接真实备份与同步服务';
   return '默认模式（离线）';
 }
 

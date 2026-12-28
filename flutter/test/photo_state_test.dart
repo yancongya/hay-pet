@@ -80,6 +80,47 @@ void main() {
         state.tagsWithInfo(taxonomy).any((tag) => tag.name == 'song'), isFalse);
   });
 
+  test(
+      'period navigation advances whole quarters; latest ignores lessons and resets pagination',
+      () async {
+    final repository = _Repository();
+    await repository.createPhoto(
+        'pet-a', photo('old').copyWith(createdAt: DateTime(2025, 12, 1)));
+    await repository.createPhoto(
+        'pet-a', photo('recent').copyWith(createdAt: DateTime(2026, 2, 1)));
+    await repository.createPhoto(
+        'pet-a',
+        photo('lesson', type: 'audio')
+            .copyWith(createdAt: DateTime(2026, 7, 1)));
+    final container = ProviderContainer(overrides: [
+      photoRepositoryProvider.overrideWithValue(repository),
+    ]);
+    addTearDown(container.dispose);
+    final notifier = container.read(photoStateProvider.notifier);
+    await notifier.load('pet-a');
+    final initialDate = (
+      container.read(photoStateProvider).currentYear,
+      container.read(photoStateProvider).currentMonth
+    );
+    notifier.previousPeriod();
+    expect((
+      container.read(photoStateProvider).currentYear,
+      container.read(photoStateProvider).currentMonth
+    ), initialDate);
+    notifier.goToLatest();
+    PhotoState state() => container.read(photoStateProvider);
+    expect((state().currentYear, state().currentMonth), (2026, 2));
+    expect(state().timeScope, PhotoTimeScope.month);
+    notifier.setTimeScope(PhotoTimeScope.quarter);
+    notifier.loadMore();
+    expect(state().displayCount, 60);
+    notifier.previousPeriod();
+    expect((state().currentYear, state().currentMonth), (2025, 11));
+    expect(state().displayCount, 30);
+    notifier.nextPeriod();
+    expect((state().currentYear, state().currentMonth), (2026, 2));
+  });
+
   test('photo JSON preserves punctuation inside legacy tag arrays', () {
     final item = photo('item');
     final parsed = PetPhoto.fromJson({

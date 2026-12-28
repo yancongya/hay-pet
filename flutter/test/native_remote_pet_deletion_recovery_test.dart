@@ -997,14 +997,18 @@ void main() {
           'ALTER TABLE account_settings_rows DROP COLUMN field_versions_json');
       await h.db.customStatement('DROP TABLE native_media_rows');
       await h.db.customStatement('DROP TABLE native_media_states');
-      await h.db.customStatement('PRAGMA user_version = 12');
+      await h.db.customStatement('ALTER TABLE pet_rows DROP COLUMN acquisition_price');
+    await h.db.customStatement('ALTER TABLE pet_rows DROP COLUMN profile_field_order_json');
+    await h.db.customStatement('ALTER TABLE pet_rows DROP COLUMN hidden_profile_fields_json');
+    await h.db.customStatement('ALTER TABLE pet_rows DROP COLUMN custom_profile_fields_json');
+    await h.db.customStatement('PRAGMA user_version = 12');
     });
     await h.reopen();
     expect(
         (await h.db.customSelect('PRAGMA user_version').getSingle())
             .read<int>('user_version'),
-        18);
-    expect(h.db.schemaVersion, 18);
+        19);
+    expect(h.db.schemaVersion, 19);
     expect(await h.snapshot(), before);
     expect(await h.db.select(h.db.remotePetDeletionRows).get(), isEmpty);
     expect(await h.local.isSuppressed('pet-b'), isTrue);

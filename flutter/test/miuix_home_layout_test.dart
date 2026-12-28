@@ -56,7 +56,10 @@ void main() {
             final nav = find.byType(HayPetBottomBar);
             expect(tester.getRect(find.byKey(const ValueKey('body'))).bottom,
                 lessThanOrEqualTo(tester.getRect(nav).top));
-            for (var i = 0; i < 5; i++) {
+            expect(find.byKey(const ValueKey('bottom-tab-3')), findsNothing);
+            final add = find.byKey(const ValueKey('bottom-add-record'));
+            expect(tester.getCenter(add).dx, closeTo(width / 2, 0.5));
+            for (final i in [0, 1, 2, 4]) {
               final tab = find.byKey(ValueKey('bottom-tab-$i'));
               expect(tester.getSize(tab).width, greaterThanOrEqualTo(48));
               expect(tester.getSize(tab).height, greaterThanOrEqualTo(48));

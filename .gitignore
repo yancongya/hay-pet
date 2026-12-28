@@ -36,6 +36,7 @@ logs/
 /.omo/
 .playwright-cli/
 /output/playwright/
+/output/qa-runtime/
 /output/imagegen/
 
 # Temp
@@ -70,6 +71,9 @@ build/
 *.sqlite3
 
 # Server
+/server/data/
+**/.jwt_secret
+**/.initial_admin_password
 server/alembic/versions/*.py
 server/.env
 server/data/uploads/
@@ -94,3 +98,6 @@ key.properties
 /frontend/public/defaults/videos/
 **/supabase/.temp/
 /.playwright-cli/
+
+# Local signed build and Shorebird export; publish via release workflow only
+/output/release-candidates/

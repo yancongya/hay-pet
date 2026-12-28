@@ -88,7 +88,7 @@ and platform-specific acceptance gates apply with or without a planning tool.
 | Real account | Main development and acceptance path | Yes |
 | Guest account | Fixed backend account with resettable sample data | Yes, for guest-scoped features |
 | Visitor | Not logged in, local/empty fallback | No |
-| Demo/mock | Visual preview only | No |
+| Demo/mock | Explicitly labeled volatile sample sandbox (including record CRUD), never a real-account path | No |
 
 Guest mode should be implemented as a real backend account, not `demo-token`.
 
@@ -145,7 +145,7 @@ Before implementing a non-trivial feature:
 5. Implement backend API/model changes first when the feature crosses clients.
 6. Wire Web and Flutter to the same backend contract.
 7. Verify with the same real account across Web and Flutter.
-8. Keep mock/demo paths as visual fallback only.
+8. Keep mock/demo paths visibly labeled and isolated as a session-local sandbox, never a real-account acceptance path.
 
 ## Real Account Test Data
 
@@ -291,7 +291,7 @@ Use `scripts/smoke-sync-e2e.sh` as the canonical full-stack regression entry.
 Use `scripts/run-flutter-test.sh` for Flutter tests so native asset hook errors
 cannot be hidden by a zero exit code. Windows uses `flutter-dev.ps1` for live
 preview; macOS/Linux use the SDK command in `flutter/README.md`.
-Standalone static launchers and `test-full.py` are legacy entries. Build and
+Standalone static launchers are legacy entries. `python scripts/test-full.py --profile full` is the canonical cross-platform QA entry. Build and
 reuse decisions follow [Build and Cleanup](#build-and-cleanup).
 
 Keep current work in `docs/PLAN.md`; do not generate new GSD phase/state files.

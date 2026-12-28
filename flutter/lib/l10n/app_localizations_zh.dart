@@ -9,6 +9,24 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get lessonToolTitle => '语音训练 / 网课';
+
+  @override
+  String get lessonToolDescription => '音频课程、定时播放与训练记录';
+
+  @override
+  String get lessonNextPlayback => '下次播放';
+
+  @override
+  String get lessonShowOnHome => '首页网课快捷入口';
+
+  @override
+  String get lessonShowOnHomeHint => '仅显示或隐藏入口，不影响训练记录和定时播放。';
+
+  @override
+  String get lessonShortcutSaveFailed => '入口保存失败';
+
+  @override
   String get appTitle => 'HeyPet';
 
   @override
@@ -129,7 +147,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get profileBirthDate => '生日';
 
   @override
-  String get profileContractDate => '开始饲养';
+  String get profileContractDate => '签订契约时间';
 
   @override
   String get profileBandNumber => '脚环号';
@@ -145,6 +163,81 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get profileBasicInfo => '基础档案';
+
+  @override
+  String get profilePrice => '身价';
+
+  @override
+  String get profilePriceHelp => '购入或领养时实际支付金额，计入总花费。留空表示未知。';
+
+  @override
+  String get profilePriceInvalid => '请输入有效金额（最多两位小数）';
+
+  @override
+  String get profileNameRequired => '名字不能为空';
+
+  @override
+  String get profileEditLayout => '编辑档案布局';
+
+  @override
+  String get profileResetLayout => '重置';
+
+  @override
+  String get profileFinishLayout => '完成';
+
+  @override
+  String get profileLayoutHint => '拖动调整顺序，隐藏的字段移至下方自定义区。';
+
+  @override
+  String get profileLayoutEmpty => '没有显示的基础字段';
+
+  @override
+  String get profileCustom => '自定义';
+
+  @override
+  String get profileCustomHint => '添加文本字段，或将基础字段收纳到这里。';
+
+  @override
+  String get profileAddCustom => '添加自定义字段';
+
+  @override
+  String get profileEditCustom => '编辑自定义字段';
+
+  @override
+  String get profileDeleteCustom => '删除自定义字段';
+
+  @override
+  String get profileDeleteCustomQuestion => '删除自定义字段？';
+
+  @override
+  String get profileDeleteCustomHint => '保存档案布局后，此字段及内容将被删除。';
+
+  @override
+  String get profileMoveToBasic => '移至基础档案';
+
+  @override
+  String get profileMoveToCustom => '移至自定义';
+
+  @override
+  String get profileSaveLayout => '保存布局';
+
+  @override
+  String get profileFieldTitle => '标题';
+
+  @override
+  String get profileFieldContent => '内容';
+
+  @override
+  String get profileNeutered => '绝育';
+
+  @override
+  String get profileAllergies => '过敏信息';
+
+  @override
+  String get profileMedicalHistory => '病史';
+
+  @override
+  String get profileClearContractDate => '清除签订契约时间';
 
   @override
   String get profileNotFilled => '未填写';

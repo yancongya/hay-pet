@@ -10,6 +10,55 @@ import 'package:haypet_mobile/repositories/default_pet_config.dart';
 import 'package:haypet_mobile/utils/insights_metrics.dart';
 
 void main() {
+  test('latest insight date excludes other pets and invalid dates', () {
+    final now = DateTime(2026, 12, 28);
+    WeightRecord weight(String id, String petId, String date) => WeightRecord(
+        id: id,
+        petId: petId,
+        weight: 40,
+        date: date,
+        createdAt: now,
+        updatedAt: now);
+    final weights = WeightState(records: [
+      weight('a', 'p', '2026-05-01'),
+      weight('b', 'other', '2026-12-20'),
+      weight('c', 'p', 'invalid')
+    ]);
+    final expenses = ExpenseState(records: [
+      ExpenseRecord(
+          id: 'e',
+          petId: 'p',
+          amount: 12,
+          category: 'food',
+          date: '2026-07-02',
+          createdAt: now,
+          updatedAt: now)
+    ]);
+    const events = EventState(records: []);
+    expect(
+        latestInsightRecordDate(
+            weightState: weights,
+            expenseState: expenses,
+            eventState: events,
+            petId: 'p'),
+        DateTime(2026, 7, 2));
+    expect(
+        latestInsightRecordDate(
+            weightState: weights,
+            expenseState: expenses,
+            eventState: events,
+            petId: 'p',
+            type: InsightType.weight),
+        DateTime(2026, 5, 1));
+    expect(
+        latestInsightRecordDate(
+            weightState: weights,
+            expenseState: expenses,
+            eventState: events,
+            petId: 'missing'),
+        isNull);
+  });
+
   test('buildInsightMetrics uses pet config baselines', () {
     final now = DateTime(2026, 7, 1);
     final metrics = buildInsightMetrics(

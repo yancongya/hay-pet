@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { acquisitionExpense, acquisitionDate } from '@/utils/acquisitionExpense'
 import { computed, onMounted, ref } from 'vue'
 import { exportAndDownloadPng } from '@/utils/share'
 import { message } from 'ant-design-vue'
@@ -171,8 +172,14 @@ const breedRangeLabel = computed(() => {
 const expenseRecords = computed(() =>
   expensesStore.sortedRecords.value.filter((record) => inSelectedScope(record.date))
 )
+const periodAcquisition = computed(() => {
+  const pet = petStore.currentPet
+  if (route.query.scope === 'all') return acquisitionExpense(pet)
+  const date = acquisitionDate(pet)
+  return date && inSelectedScope(`${pet!.contract_date}T00:00:00`) ? acquisitionExpense(pet) : null
+})
 const totalExpense = computed(() =>
-  expenseRecords.value.reduce((sum, record) => sum + Number(record.amount || 0), 0)
+  expenseRecords.value.reduce((sum, record) => sum + Number(record.amount || 0), 0) + (periodAcquisition.value ?? 0)
 )
 const expenseBenchmark = computed(() => {
   void petConfig.value?.version
@@ -185,10 +192,11 @@ const expenseBenchmark = computed(() => {
 const topExpenseCategories = computed(() => {
   const map = new Map<string, number>()
   expenseRecords.value.forEach((record) => map.set(record.category, (map.get(record.category) || 0) + record.amount))
+  if (periodAcquisition.value !== null) map.set("acquisition_price", periodAcquisition.value)
   return [...map.entries()]
     .map(([category, amount]) => ({
       category,
-      label: getExpenseCategoryLabel(category),
+      label: category === "acquisition_price" ? "身价" : getExpenseCategoryLabel(category),
       amount,
       ratio: totalExpense.value ? Math.round((amount / totalExpense.value) * 100) : 0,
     }))

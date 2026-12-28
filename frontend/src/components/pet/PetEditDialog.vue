@@ -51,6 +51,7 @@ const form = ref({
   gender: 'unknown' as 'male' | 'female' | 'unknown',
   birth_date: '',
   contract_date: '',
+  acquisition_price: null as number | null,
   band_number: '',
   birthplace: '',
   breeder: '',
@@ -101,7 +102,8 @@ watch(() => props.visible, (newVal) => {
         customColor: isPresetColor ? '' : (props.pet as any).color || '',
         gender: props.pet.gender || 'unknown',
         birth_date: props.pet.birth_date || '',
-        contract_date: (props.pet as any).contract_date || '',
+        contract_date: props.pet.contract_date || '',
+        acquisition_price: props.pet.acquisition_price ?? null,
         band_number: (props.pet as any).band_number || '',
         birthplace: (props.pet as any).birthplace || '',
         breeder: (props.pet as any).breeder || '',
@@ -122,6 +124,7 @@ watch(() => props.visible, (newVal) => {
         gender: 'unknown',
         birth_date: '',
         contract_date: '',
+  acquisition_price: null as number | null,
         band_number: '',
         birthplace: '',
         breeder: '',
@@ -180,6 +183,7 @@ async function handleSubmit() {
       gender: form.value.gender,
       birth_date: form.value.birth_date,
       contract_date: form.value.contract_date,
+      acquisition_price: form.value.acquisition_price,
       band_number: form.value.band_number,
       birthplace: form.value.birthplace,
       breeder: form.value.breeder,
@@ -342,6 +346,9 @@ function handleClose() {
       </a-form-item>
 
       <!-- 开始饲养日期 -->
+      <a-form-item :label="t('petEdit.field.acquisitionPrice')">
+        <a-input-number v-model:value="form.acquisition_price" :min="0" :max="999999999" :precision="2" style="width: 100%" />
+      </a-form-item>
       <a-form-item :label="t('petEdit.field.contractDate')">
         <DatePickerInput
           v-model="form.contract_date"

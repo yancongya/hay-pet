@@ -1,3 +1,4 @@
+import '../utils/acquisition_expense.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -7,6 +8,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api/client.dart';
 import '../models/ai_chat.dart';
+import '../services/account_storage_scope.dart';
+import 'account_storage_providers.dart';
+import 'server_endpoints_provider.dart';
 import '../utils/taxonomy_resolver.dart';
 import 'ai_settings_provider.dart';
 import 'event_providers.dart';
@@ -55,7 +59,8 @@ final aiChatHttpClientProvider = Provider<http.Client>((ref) {
   return client;
 });
 
-final aiChatApiClientProvider = Provider<ApiClient>((ref) => apiClient);
+final aiChatApiClientProvider =
+    Provider<ApiClient>((ref) => ref.watch(accountApiClientProvider));
 
 final aiChatProvider =
     StateNotifierProvider<AIChatNotifier, AIChatState>((ref) {
@@ -63,6 +68,8 @@ final aiChatProvider =
     ref,
     ref.watch(aiChatHttpClientProvider),
     ref.watch(aiChatApiClientProvider),
+    ref.watch(accountStorageScopeProvider),
+    ref.watch(serverEndpointsProvider.select((value) => value.saved.isEmpty)),
   )..load();
 });
 
@@ -95,18 +102,28 @@ const aiQuickCommands = <AIQuickCommand>[
 ];
 
 class AIChatNotifier extends StateNotifier<AIChatState> {
-  AIChatNotifier(this._ref, this._client, this._apiClient)
+  AIChatNotifier(this._ref, this._client, this._apiClient, this._scope,
+      this._noConfiguredServers)
       : super(const AIChatState());
 
   final Ref _ref;
   final http.Client _client;
   final ApiClient _apiClient;
 
-  static const _storageKey = 'ai.chat.messages.v1';
+  final AccountStorageScope _scope;
+  final bool _noConfiguredServers;
+  static const _legacyStorageKey = 'ai.chat.messages.v1';
+  String get _storageKey => _scope.preferenceKey(_legacyStorageKey);
 
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
-    final stored = prefs.getString(_storageKey);
+    if (!mounted) return;
+    final stored = _scope.isUsable
+        ? prefs.getString(_storageKey) ??
+            (_scope.kind == 'visitor' && _noConfiguredServers
+                ? prefs.getString(_legacyStorageKey)
+                : null)
+        : null;
     final messages = <AIChatMessage>[];
     if (stored != null && stored.isNotEmpty) {
       try {
@@ -130,7 +147,7 @@ class AIChatNotifier extends StateNotifier<AIChatState> {
 
   Future<void> send(String rawText) async {
     final text = rawText.trim();
-    if (text.isEmpty || state.sending) return;
+    if (!mounted || !_scope.isUsable || text.isEmpty || state.sending) return;
 
     final userMessage = AIChatMessage(
       id: aiChatMessageId(),
@@ -151,6 +168,7 @@ class AIChatNotifier extends StateNotifier<AIChatState> {
       error: null,
     );
     await _persist();
+    if (!mounted) return;
 
     final provider = _boundTextProvider();
     final context = _buildContext();
@@ -166,6 +184,7 @@ class AIChatNotifier extends StateNotifier<AIChatState> {
         ),
       );
     } catch (backendError) {
+      if (!mounted) return;
       if (provider == null) {
         reply = _AIChatReply(
           content: _localReply(
@@ -182,6 +201,7 @@ class AIChatNotifier extends StateNotifier<AIChatState> {
             content: await _requestProvider(provider, text, context),
           );
         } catch (providerError) {
+          if (!mounted) return;
           reply = _AIChatReply(
             content: _localReply(text, context, reason: '模型请求失败，已使用本地摘要'),
           );
@@ -191,6 +211,7 @@ class AIChatNotifier extends StateNotifier<AIChatState> {
       }
     }
 
+    if (!mounted) return;
     final assistant = AIChatMessage(
       id: assistantId,
       role: AIChatRole.assistant,
@@ -211,6 +232,7 @@ class AIChatNotifier extends StateNotifier<AIChatState> {
   }
 
   Future<void> clear() async {
+    if (!mounted || !_scope.isUsable) return;
     state = state.copyWith(
       messages: [_welcomeMessage()],
       error: null,
@@ -241,6 +263,12 @@ class AIChatNotifier extends StateNotifier<AIChatState> {
     required void Function(String content) onDelta,
   }) async {
     final session = _ref.read(sessionProvider);
+    if (!session.isReal ||
+        session.token == null ||
+        !_ref.read(serverConfiguredProvider) ||
+        session.backendUrl != normalizeAccountBackend(_apiClient.baseUrl)) {
+      throw StateError('当前未连接自建服务端');
+    }
     final pet = _ref.read(petStateProvider).activePet;
     final context = _buildContext();
     final messages = state.messages
@@ -264,6 +292,7 @@ class AIChatNotifier extends StateNotifier<AIChatState> {
       'POST',
       Uri.parse('${_apiClient.baseUrl}/ai-chat/chat/stream'),
     )
+      ..followRedirects = false
       ..headers['Content-Type'] = 'application/json'
       ..body = jsonEncode({'messages': messages, 'pet_id': pet?.id});
     if (session.token != null) {
@@ -319,6 +348,7 @@ class AIChatNotifier extends StateNotifier<AIChatState> {
     required String content,
     List<AIToolCall> toolCalls = const [],
   }) {
+    if (!mounted) return;
     state = state.copyWith(
       messages: [
         for (final message in state.messages)
@@ -429,12 +459,12 @@ class AIChatNotifier extends StateNotifier<AIChatState> {
       '当前宠物：${pet?.name ?? '未选择'}',
       '类型/品种/颜色：${pet?.type ?? '-'} / ${pet?.species ?? '-'} / ${pet?.color ?? '-'}',
       '生日：${pet?.birthDate ?? '-'}；性别：${pet?.gender ?? '-'}',
-      '开始饲养：${pet?.contractDate ?? '-'}；脚环/编号：${pet?.bandNumber ?? '-'}',
+      '签订契约时间：${pet?.contractDate ?? '-'}；脚环/编号：${pet?.bandNumber ?? '-'}',
       '出生地：${pet?.birthplace ?? '-'}；繁育人：${pet?.breeder ?? '-'}',
       '档案备注：${pet?.notes ?? '-'}',
       '最新体重：${latestWeight == null ? '暂无' : '${latestWeight.weight}${latestWeight.unit}（${latestWeight.date}）'}',
       '最近体重：${recentWeights.isEmpty ? '暂无' : recentWeights}',
-      '花费：共 ${expense.records.length} 条，总计 ¥${expense.totalAmount.toStringAsFixed(2)}；主要类别：${topExpenses.isEmpty ? '暂无' : topExpenses}',
+      '花费：共 ${expense.records.length} 条，总计 ¥${(expense.totalAmount + (acquisitionExpense(pet) ?? 0)).toStringAsFixed(2)}；主要类别：${topExpenses.isEmpty ? '暂无' : topExpenses}',
       '事件：共 ${event.records.length} 条；待办：${pending.isEmpty ? '暂无' : pending}',
       '最近事件：${recentEvents.isEmpty ? '暂无' : recentEvents}',
       '相册：共 ${photo.photos.length} 个素材，视频 ${photo.photos.where((item) => item.isVideo).length} 个，收藏 ${photo.photos.where((item) => item.isFavorite).length} 个，记录附件 $recordAttachments 个。',
@@ -473,7 +503,7 @@ class AIChatNotifier extends StateNotifier<AIChatState> {
       }).join('、');
       return [
         '$reason。',
-        '$name 当前花费记录 ${expense.records.length} 条，总计 ¥${expense.totalAmount.toStringAsFixed(2)}。',
+        '$name 当前花费记录 ${expense.records.length} 条，总计 ¥${(expense.totalAmount + (acquisitionExpense(pet) ?? 0)).toStringAsFixed(2)}。',
         top.isEmpty ? '还没有可分析的花费类别。' : '主要类别是 $top。',
       ].join('\n');
     }
@@ -506,11 +536,12 @@ class AIChatNotifier extends StateNotifier<AIChatState> {
   }
 
   Future<void> _persist() async {
+    if (!mounted || !_scope.isUsable) return;
+    final value =
+        jsonEncode(state.messages.map((message) => message.toJson()).toList());
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-      _storageKey,
-      jsonEncode(state.messages.map((message) => message.toJson()).toList()),
-    );
+    if (!mounted) return;
+    await prefs.setString(_storageKey, value);
   }
 }
 

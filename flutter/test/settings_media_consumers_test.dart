@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' as ui;
+import 'package:flutter/rendering.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -31,6 +33,7 @@ import 'package:haypet_mobile/services/account_storage_scope.dart';
 import 'package:haypet_mobile/services/settings_field_protocol.dart';
 import 'package:haypet_mobile/services/sync_change_store.dart';
 import 'package:haypet_mobile/widgets/record/image_upload_widget.dart';
+import 'package:haypet_mobile/theme/theme.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -85,27 +88,79 @@ void main() {
   });
 
   String file(String name, {int? size}) {
-    final bytes = base64Decode(_pixel);
+    final bytes = name.endsWith('.mp4')
+        ? <int>[0, 0, 0, 24, ...'ftypisom'.codeUnits]
+        : base64Decode(_pixel);
     return (File(p.join(directory.path, name))
           ..writeAsBytesSync(size == null ? bytes : List<int>.filled(size, 0)))
         .path;
   }
 
+  Future<void> captureSheet(WidgetTester tester, String name) async {
+    final directory = Platform.environment['HAYPET_UNIFIED_ALBUM_QA_DIR'];
+    if (directory == null) return;
+    final boundary = tester.renderObject<RenderRepaintBoundary>(
+        find.byKey(const ValueKey('unified-album-qa')));
+    await tester.runAsync(() async {
+      final image = await boundary.toImage(pixelRatio: 1);
+      try {
+        final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+        await Directory(directory).create(recursive: true);
+        await File(p.join(directory, '$name.png'))
+            .writeAsBytes(bytes!.buffer.asUint8List());
+      } finally {
+        image.dispose();
+      }
+    });
+  }
+
+  setUpAll(() async {
+    if (Platform.environment['HAYPET_UNIFIED_ALBUM_QA_DIR'] == null) return;
+    for (final (name, env) in [
+      ('Noto Sans SC', 'HAYPET_ALBUM_QA_FONT'),
+      ('MaterialIcons', 'HAYPET_ALBUM_QA_ICON_FONT'),
+      (
+        'packages/lucide_icons_flutter/Lucide',
+        'HAYPET_UNIFIED_ALBUM_QA_LUCIDE_FONT'
+      )
+    ]) {
+      final path = Platform.environment[env];
+      if (path == null) continue;
+      final loader = FontLoader(name);
+      loader.addFont(File(path).readAsBytes().then(ByteData.sublistView));
+      await loader.load();
+    }
+  });
+
   Future<void> open(WidgetTester tester, Widget body) async {
     await tester.binding.setSurfaceSize(const Size(428, 882));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     const channel = MethodChannel('plugins.flutter.io/image_picker');
-    tester.binding.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, (call) => pick(call));
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel,
+        (call) async {
+      final result = await pick(call);
+      return ['pickMedia', 'pickMultiImage'].contains(call.method) &&
+              result != null
+          ? [result]
+          : result;
+    });
     addTearDown(() => tester.binding.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null));
     await tester.pumpWidget(UncontrolledProviderScope(
         container: container,
-        child: MaterialApp(
-            locale: const Locale('zh'),
-            supportedLocales: AppLocalizations.supportedLocales,
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            home: Scaffold(body: body))));
+        child: RepaintBoundary(
+            key: const ValueKey('unified-album-qa'),
+            child: MaterialApp(
+                theme:
+                    Platform.environment['HAYPET_UNIFIED_ALBUM_QA_DIR'] != null
+                        ? HayPetTheme.light.copyWith(
+                            textTheme: HayPetTheme.light.textTheme
+                                .apply(fontFamily: 'Noto Sans SC'))
+                        : null,
+                locale: const Locale('zh'),
+                supportedLocales: AppLocalizations.supportedLocales,
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                home: Scaffold(body: body)))));
     await tester.pumpAndSettle();
     await container.read(settingsProvider.notifier).load();
     await tester.pumpAndSettle();
@@ -119,7 +174,9 @@ void main() {
   Future<void> tapAndWait(
       WidgetTester tester, String label, bool Function() done) async {
     await tester.runAsync(() async {
-      await tester.tap(find.text(label));
+      await tester.tap(label == '相册'
+          ? find.byKey(const ValueKey('media-source-album'))
+          : find.text(label));
       for (var i = 0; i < 200 && !done(); i++) {
         await Future<void>.delayed(const Duration(milliseconds: 10));
         await tester.pump();
@@ -133,14 +190,88 @@ void main() {
   testWidgets('album source sheet observes allow-video while open',
       (tester) async {
     await open(tester, const PhotosScreen());
-    await tester.tap(find.byTooltip('上传照片'));
+    await tester.tap(find.byTooltip('添加到相册'));
     await tester.pumpAndSettle();
-    expect(find.text('从相册选择视频'), findsOneWidget);
+    expect(find.byKey(const ValueKey('media-source-album')), findsOneWidget);
+    expect(
+      find.byWidgetPredicate((widget) =>
+          widget is Semantics &&
+          widget.properties.identifier == 'media-source-album'),
+      findsOneWidget,
+    );
+    expect(find.text('录制视频'), findsOneWidget);
+    await captureSheet(tester, 'album-source-mixed');
     await settings(tester, const MediaSettings(allowVideo: false));
+    expect(find.byKey(const ValueKey('media-source-album')), findsOneWidget);
     expect(find.text('从相册选择视频'), findsNothing);
     expect(find.text('录制视频'), findsNothing);
+    await captureSheet(tester, 'album-source-image-only');
     await settings(tester, const MediaSettings());
-    expect(find.text('从相册选择视频'), findsOneWidget);
+    expect(find.byKey(const ValueKey('media-source-album')), findsOneWidget);
+    expect(find.text('录制视频'), findsOneWidget);
+  });
+
+  testWidgets('disabled video album selects images only through native picker',
+      (tester) async {
+    final path = file('photo.png');
+    await open(tester, const PhotosScreen());
+    await settings(tester, const MediaSettings(allowVideo: false));
+    pick = (call) async {
+      expect(call.method, 'pickImage');
+      return path;
+    };
+    await tester.tap(find.byTooltip('添加到相册'));
+    await tester.pumpAndSettle();
+    await tapAndWait(tester, '相册',
+        () => container.read(photoStateProvider).albumPhotos.isNotEmpty);
+    expect(photos.uploads, 1);
+  });
+
+  testWidgets('disabled record video selects multi-image through native picker',
+      (tester) async {
+    final path = file('photo.png');
+    final changes = <List<String>>[];
+    await open(
+        tester, ImageUploadWidget(images: const [], onChanged: changes.add));
+    await settings(tester, const MediaSettings(allowVideo: false));
+    pick = (call) async {
+      expect(call.method, 'pickMultiImage');
+      expect(call.arguments['limit'], 3);
+      return path;
+    };
+    await tester.tap(find.text('添加照片或视频'));
+    await tester.pumpAndSettle();
+    expect(
+      find.byWidgetPredicate((widget) =>
+          widget is Semantics &&
+          widget.properties.identifier == 'media-source-album'),
+      findsOneWidget,
+    );
+    await captureSheet(tester, 'record-source-image-only');
+    await tapAndWait(tester, '相册', () => changes.isNotEmpty);
+    expect(photos.uploads, 1);
+  });
+
+  testWidgets('last record attachment uses single mixed picker',
+      (tester) async {
+    final path = file('clip.mp4');
+    final changes = <List<String>>[];
+    await open(
+        tester,
+        ImageUploadWidget(
+            images: const ['mock://one.png', 'mock://two.png'],
+            onChanged: changes.add));
+    pick = (call) async {
+      expect(call.method, 'pickMedia');
+      expect(call.arguments['allowMultiple'], isFalse);
+      return path;
+    };
+    await tester.tap(find.byKey(const ValueKey('record-attachment-add')));
+    await tester.pumpAndSettle();
+    await captureSheet(tester, 'record-source-mixed');
+    await tapAndWait(tester, '相册', () => changes.isNotEmpty);
+    expect(photos.uploads, 1);
+    expect(changes.single.length, 3);
   });
 
   for (final video in [false, true]) {
@@ -156,11 +287,11 @@ void main() {
             .updateMedia(const MediaSettings(maxAlbumSize: 1, maxVideoSize: 1));
         return path;
       };
-      await tester.tap(find.byTooltip('上传照片'));
+      await tester.tap(find.byTooltip('添加到相册'));
       await tester.pumpAndSettle();
       final error = '${video ? '视频' : '照片'}不能超过 1 MB';
-      await tapAndWait(tester, video ? '从相册选择视频' : '从相册选择照片',
-          () => find.text(error).evaluate().isNotEmpty);
+      await tapAndWait(
+          tester, '相册', () => find.text(error).evaluate().isNotEmpty);
       expect(photos.uploads, 0);
       expect(await photos.listPhotos(pet.id), isEmpty);
     });
@@ -180,10 +311,10 @@ void main() {
         return path;
       };
       if (duringUpload) photos.onUpload = disable;
-      await tester.tap(find.byTooltip('上传照片'));
+      await tester.tap(find.byTooltip('添加到相册'));
       await tester.pumpAndSettle();
-      await tapAndWait(tester, '从相册选择视频',
-          () => find.text('设置已禁止上传视频').evaluate().isNotEmpty);
+      await tapAndWait(
+          tester, '相册', () => find.text('设置已禁止上传视频').evaluate().isNotEmpty);
       expect(photos.uploads, duringUpload ? 1 : 0);
       expect(await photos.listPhotos(pet.id), isEmpty);
     });
@@ -195,9 +326,9 @@ void main() {
     pick = (_) async => path;
     await open(tester, const PhotosScreen());
     await settings(tester, const MediaSettings(maxAlbumSize: 1));
-    await tester.tap(find.byTooltip('上传照片'));
+    await tester.tap(find.byTooltip('添加到相册'));
     await tester.pumpAndSettle();
-    await tapAndWait(tester, '从相册选择照片',
+    await tapAndWait(tester, '相册',
         () => container.read(photoStateProvider).albumPhotos.isNotEmpty);
     expect(photos.uploads, 1);
     expect((await photos.listPhotos(pet.id)).single.name, 'photo.png');
@@ -250,8 +381,8 @@ void main() {
       await tester.tap(find.text('添加照片或视频'));
       await tester.pumpAndSettle();
       final error = '${video ? '视频' : '照片'}不能超过 1 MB';
-      await tapAndWait(tester, video ? '选择视频' : '拍照',
-          () => find.text(error).evaluate().isNotEmpty);
+      await tapAndWait(
+          tester, '相册', () => find.text(error).evaluate().isNotEmpty);
       expect(photos.uploads, 0);
       expect(changes, isEmpty);
     });
@@ -276,7 +407,7 @@ void main() {
       await tester.tap(find.text('添加照片或视频'));
       await tester.pumpAndSettle();
       await tapAndWait(
-          tester, '选择视频', () => find.text('设置已禁止上传视频').evaluate().isNotEmpty);
+          tester, '相册', () => find.text('设置已禁止上传视频').evaluate().isNotEmpty);
       expect(photos.uploads, duringUpload ? 1 : 0);
       expect(changes, isEmpty);
     });

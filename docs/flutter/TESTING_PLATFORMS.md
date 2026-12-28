@@ -52,3 +52,11 @@ bash scripts/test-native.sh emulator-5554
 - https://patrol.leancode.co/
 - https://docs.flutter.dev/platform-integration/ios/setup
 - https://docs.flutter.dev/platform-integration/android/setup
+
+## 2026-12-28 Windows 实际验收与实体设备接续
+
+- 当前 Windows Flutter 3.44.4；已在隔离 Linux 容器执行真实 API/双 Web 旅程和 Windows 权限限制的原样补验，最新稳定全量回执见 `output/playwright/qa-full-stable-20261228/qa-report.json`。浏览器完整长旅程单独记录，不能混算物理验收。
+- 已签名 Android 2.0.0+1 候选实际 x86 模拟器验收成功，`qa-android-pet-tools-r7-20261228/result.json`；包名 `io.github.yancongya.heypet`，候选 SHA256 `06e5f6f542bf00c3f710b3067857cf91a419c4f8fa5ed0df28ea665f314b056a`。验证了三种模式、宠物专属工具入口、导航、多个服务器地址和重启持久化；没有发布/远程热更新证明。
+- 实体手机连接后先运行 `adb devices -l`，只读核对实际设备 ABI、SDK、目标包安装/版本及签名。必须排除模拟器；签名候选与 manifest 哈希一致。已有数据或旧签名时，不卸载、不清数据、不盲目覆盖。确认可安全测试的正式包/访客数据范围后才安装和启动。
+- 实体验收先验证首次/升级启动、首页及五格导航、实际系统文件选择/权限、离线记录及重启保留、三种模式界面和自托管地址切换。通过隔离测试数据验证，不复制真实凭据；日志只针对 HeyPet 进程，截图避免真实个人资料。后台音频/定时、网络切换和 iCloud 若缺前置权限或服务仍标记未验证。
+- `scripts/qa/android_ui.py` 仅用于全新专用模拟器，不得直接拿现有实体机替代其目标。真机凭证及实际截图独立保存，未取得前发行门禁仍 blocked。

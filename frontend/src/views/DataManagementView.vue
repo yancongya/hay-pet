@@ -587,7 +587,7 @@ onMounted(() => {
       <div class="backup-action">
         <div class="backup-info">
           <span class="backup-title">管理员实例级灾备</span>
-          <span class="backup-desc">配置 WebDAV、S3、Supabase、加密计划和完整实例恢复</span>
+          <span class="backup-desc">配置 WebDAV、S3、加密计划和完整实例恢复</span>
         </div>
         <button class="btn-backup" @click="router.push('/settings/backup')">
           <Cloud :size="16" />

@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'l10n/app_localizations.dart';
 import 'providers/settings_providers.dart';
+import 'providers/appearance_provider.dart';
 import 'providers/pet_config_provider.dart';
 import 'providers/sync_backup_provider.dart';
 import 'theme/theme.dart';
@@ -22,12 +23,15 @@ class HayPetApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(syncBackupProvider.notifier);
     final settings = ref.watch(settingsProvider);
+    final appearance = ref.watch(appearanceProvider);
 
     return MaterialApp(
       title: 'HeyPet',
       debugShowCheckedModeBanner: false,
-      theme: HayPetTheme.light,
-      darkTheme: HayPetTheme.dark,
+      theme:
+          HayPetTheme.forBrightness(Brightness.light, appearance: appearance),
+      darkTheme:
+          HayPetTheme.forBrightness(Brightness.dark, appearance: appearance),
       themeMode: settings.materialThemeMode,
       locale: settings.locale,
       supportedLocales: AppLocalizations.supportedLocales,

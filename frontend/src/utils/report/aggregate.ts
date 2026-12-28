@@ -1,3 +1,5 @@
+import { acquisitionExpense, acquisitionDate } from '@/utils/acquisitionExpense'
+import type { Pet } from '@/api/pets'
 import type {
   AnnualReportData,
   MonthBucket,
@@ -48,6 +50,7 @@ export function aggregate(
   photos: any[],
   prevYearExpenses: any[],
   prevYearEvents: any[],
+  pet?: Pet | null,
 ): AnnualReportData {
   const allRecords = [...weights, ...expenses, ...events]
   const totalRecords = allRecords.length
@@ -59,10 +62,14 @@ export function aggregate(
   const recordingDays = new Set(allRecords.map(r => r.date?.slice(0, 10))).size
   const totalDays = getDaysInYear(year)
 
+  const currentAcquisition = acquisitionExpense(pet, {start: new Date(year, 0, 1), end: new Date(year + 1, 0, 1)})
+  const previousAcquisition = acquisitionExpense(pet, {start: new Date(year - 1, 0, 1), end: new Date(year, 0, 1)})
   const monthlyData = computeMonthlyData(weights, expenses, events)
+  const date = acquisitionDate(pet)
+  if (date && currentAcquisition !== null) monthlyData[date.getMonth()].expenses += currentAcquisition
   const { peakMonth, troughMonth } = findPeakTrough(monthlyData)
 
-  const topCategories = computeTopCategories(expenses)
+  const topCategories = computeTopCategories(expenses, currentAcquisition)
 
   const hourBuckets = computeHourBuckets(expenses)
 
@@ -73,9 +80,7 @@ export function aggregate(
   const firstRecord = findFirstRecord(allRecords)
 
   const maxConsecutiveDays = computeMaxConsecutiveDays(allRecords)
-  const avgDailyExpense = expenses.length > 0
-    ? expenses.reduce((s, e) => s + (e.amount || 0), 0) / recordingDays
-    : 0
+  const avgDailyExpense = (expenses.reduce((s, e) => s + (e.amount || 0), 0) + (currentAcquisition ?? 0)) / Math.max(1, recordingDays)
   const recordsPerWeekAvg = totalRecords / (totalDays / 7)
 
   const prevYearTotalRecords = prevYearExpenses.length + prevYearEvents.length
@@ -83,8 +88,8 @@ export function aggregate(
     ? ((totalRecords - prevYearTotalRecords) / prevYearTotalRecords) * 100
     : 0
 
-  const currentYearExpenseTotal = expenses.reduce((s, e) => s + (e.amount || 0), 0)
-  const prevYearExpenseTotal = prevYearExpenses.reduce((s, e) => s + (e.amount || 0), 0)
+  const currentYearExpenseTotal = expenses.reduce((s, e) => s + (e.amount || 0), 0) + (currentAcquisition ?? 0)
+  const prevYearExpenseTotal = prevYearExpenses.reduce((s, e) => s + (e.amount || 0), 0) + (previousAcquisition ?? 0)
   const yoyExpenseChange = prevYearExpenseTotal > 0
     ? ((currentYearExpenseTotal - prevYearExpenseTotal) / prevYearExpenseTotal) * 100
     : 0
@@ -242,7 +247,7 @@ function findPeakTrough(monthlyData: MonthBucket[]): { peakMonth: number; trough
   return { peakMonth, troughMonth }
 }
 
-function computeTopCategories(expenses: any[]): CategoryStat[] {
+function computeTopCategories(expenses: any[], acquisition: number | null = null): CategoryStat[] {
   const map: Record<string, { amount: number; count: number }> = {}
 
   expenses.forEach(e => {
@@ -252,7 +257,8 @@ function computeTopCategories(expenses: any[]): CategoryStat[] {
     map[cat].count++
   })
 
-  const totalExpense = expenses.reduce((s, e) => s + (e.amount || 0), 0)
+  if (acquisition !== null) map.acquisition_price = { amount: acquisition, count: 0 }
+  const totalExpense = expenses.reduce((s, e) => s + (e.amount || 0), 0) + (acquisition ?? 0)
 
   return Object.entries(map)
     .map(([category, data]) => ({

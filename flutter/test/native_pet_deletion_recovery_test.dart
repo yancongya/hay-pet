@@ -475,14 +475,18 @@ void main() {
         'ALTER TABLE account_settings_rows DROP COLUMN field_versions_json');
     await db.customStatement('DROP TABLE native_media_rows');
     await db.customStatement('DROP TABLE native_media_states');
+    await db.customStatement('ALTER TABLE pet_rows DROP COLUMN acquisition_price');
+    await db.customStatement('ALTER TABLE pet_rows DROP COLUMN profile_field_order_json');
+    await db.customStatement('ALTER TABLE pet_rows DROP COLUMN hidden_profile_fields_json');
+    await db.customStatement('ALTER TABLE pet_rows DROP COLUMN custom_profile_fields_json');
     await db.customStatement('PRAGMA user_version = 11');
     await reopen();
-    expect(db.schemaVersion, 18);
+    expect(db.schemaVersion, 19);
     expect(await _snapshot(db), before);
     expect(
         (await db.customSelect('PRAGMA user_version').getSingle())
             .read<int>('user_version'),
-        18);
+        19);
     await reopen();
     expect(await _snapshot(db), before);
   });

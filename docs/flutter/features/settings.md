@@ -18,6 +18,7 @@ Trailing disabled controls must not disable the whole row's semantics.
 | Area | Required behavior | Flutter source |
 | --- | --- | --- |
 | Settings entry | Grouped navigation, unit/date/theme/language options, media preferences | [settings_screen.dart](../../../flutter/lib/screens/settings/settings_screen.dart) |
+| Theme settings | Live preview, mode, local accent and bottom navigation configuration | [theme_settings_screen.dart](../../../flutter/lib/screens/settings/theme_settings_screen.dart) |
 | Cloud services | Offline package, remote snapshot targets, HeyPet account login and session management | [sync_backup_screen.dart](../../../flutter/lib/screens/settings/sync_backup_screen.dart) |
 | Sync detail | Queue, current device, connection, push/pull results and manual sync; distinct from service setup | [sync_detail_screen.dart](../../../flutter/lib/screens/settings/sync_detail_screen.dart) |
 | Data management | Export/import, config migration, storage and confirmed cleanup actions | [data_management_screen.dart](../../../flutter/lib/screens/settings/data_management_screen.dart), [detail screens](../../../flutter/lib/screens/settings/data_management_detail_screens.dart) |
@@ -26,6 +27,54 @@ Trailing disabled controls must not disable the whole row's semantics.
 | Developer and logs | PAT creation/revocation, scoped API/MCP logs and system/sync history | [developer settings](../../../flutter/lib/screens/settings/developer_settings_screen.dart), [log center](../../../flutter/lib/screens/settings/log_center_screen.dart) |
 | App lock | Configurable biometric/resume lock behavior | [app_lock_settings_screen.dart](../../../flutter/lib/screens/settings/app_lock_settings_screen.dart), [native contract](native-runtime.md) |
 | About and help | Actual version, data mode and backend context | [about_help_screens.dart](../../../flutter/lib/screens/settings/about_help_screens.dart) |
+
+## Theme and Bottom Navigation
+
+Theme settings is a first-level entry under personalization. The existing
+appearance-mode quick entry still uses the same account setting. Theme mode
+(system/light/dark) remains the existing synchronized SettingsNotifier field;
+a demo mode change is temporary. The client-only style preferences use
+AppearanceNotifier and the existing account storage scope with a separate
+local preference key. They never become server fields, outbox changes,
+database rows or exported backup data, and demo choices are memory-only.
+Re-entering demo starts from defaults; switching accounts selects the new
+account's local preferences.
+
+- The default is the Miuix-inspired docked bar with all labels and colored
+  selection; choose a floating capsule, all/selected-only/icons-only labels,
+  and the optional selected capsule. The center add action never becomes a
+  selected destination, and always remains at the horizontal midpoint with
+  four existing functional tabs. The bar is a Scaffold bottom navigation
+  surface, not an overlay; safe insets are counted once.
+- The shared ThemeData and ColorScheme retain brand orange as the unchanged
+  default palette; Miuix blue, natural green, mist purple, berry rose, tidal teal and stone
+  slate provide curated primary role sets for light and dark. Seven direct
+  color dots show a selected ring/check and the current color name; the
+  responsive palette retains full accessible labels, 48dp touch targets and
+  applies the choice immediately without opening any selection sheet. Semantic weight/expense/event/status colors are not
+  replaced by a global accent. Primary foreground/container contrast is
+  verified for the alternative presets; text/icons use theme roles rather
+  than hardcoded orange fallback constants.
+- Theme choices apply to the real shell and theme widgets with no relaunch,
+  navigation reset, selected pet reset or record mutation. The settings page
+  contains a live navigation preview and non-interactive color samples.
+  Reset local appearance restores docked/all-label/brand defaults without
+  altering the synchronized light/dark/system mode.
+- All navigation destinations retain semantic labels and tooltip access when
+  visible labels are hidden; hit targets are at least 48 logical pixels.
+  Layout reserves stable max label height across selected destinations and
+  respects text scaling, reduced motion and viewport width. Narrow English
+  large-text layouts use compact visible captions while retaining the full
+  localized accessible names and tooltips.
+- Reference fixed Miuix source at the existing 11f6898ce364ff38a8b5f4bfb0e0c3a66094aa06
+  checkpoint (NavigationBar and FloatingNavigationBar). The local bar uses
+  Flutter native Material and layout, not Compose rendering or an unverified
+  glass/blur implementation.
+
+Focused regressions: appearance_theme_test.dart and miuix_home_layout_test.dart.
+Use opt-in HAYPET_THEME_QA_DIR and optional HAYPET_THEME_QA_FONT /
+HAYPET_THEME_QA_ICON_FONT for isolated widget screenshot fixtures; these are
+not authenticated native device screenshots.
 
 ## Shared Contracts
 
@@ -83,8 +132,13 @@ Trailing disabled controls must not disable the whole row's semantics.
 - Service selection, account login/switch/logout, and sync-result inspection
   are separate user actions. Reload and account switching must not expose the
   preceding account's cached records, queue or connection state.
+  A confirmed explicit cloud-account logout persists local mode, disables
+  automatic synchronization, and publishes the offline view as soon as the
+  session becomes a visitor. Reloading the newly scoped queue or device-only
+  backup credentials runs asynchronously and must not restore the old cloud
+  view or expose the former account's pending records.
 - [CloudBackupService](../../../flutter/lib/services/cloud_backup_service.dart)
-  owns WebDAV/S3/Supabase snapshot operations. Package backup is not realtime
+  owns WebDAV/S3 snapshot operations. Package backup is not realtime
   account synchronization. External-provider tests are a separate evidence level.
 
 ## Data Safety

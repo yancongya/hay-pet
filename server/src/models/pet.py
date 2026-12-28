@@ -1,4 +1,4 @@
-from sqlalchemy import JSON, Boolean, Column, String, DateTime, ForeignKey
+from sqlalchemy import JSON, Boolean, Float, Column, String, DateTime, ForeignKey
 from sqlalchemy.orm import relationship
 from datetime import datetime
 import uuid
@@ -18,6 +18,10 @@ class Pet(Base):
     gender = Column(String(10), default="unknown")
     birth_date = Column(String, nullable=True)
     contract_date = Column(String, nullable=True)  # 开始饲养日期
+    acquisition_price = Column(Float, nullable=True)
+    profile_field_order = Column(JSON, nullable=False, default=list)
+    hidden_profile_fields = Column(JSON, nullable=False, default=list)
+    custom_profile_fields = Column(JSON, nullable=False, default=list)
     band_number = Column(String(50), nullable=True)  # 脚环号/编号
     birthplace = Column(String(100), nullable=True)  # 出生地
     breeder = Column(String(100), nullable=True)  # 繁殖者/卖家

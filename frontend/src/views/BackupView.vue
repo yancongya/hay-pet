@@ -66,12 +66,7 @@ const providerFields = computed(() => ({
     ['secret_key', 'Secret Key', ''],
     ['path', '对象前缀', 'haypet-backups'],
   ],
-  supabase: [
-    ['url', 'Project URL', 'https://project.supabase.co'],
-    ['bucket', 'Bucket', 'haypet-backups'],
-    ['service_key', 'Service Role Key', ''],
-    ['path', '对象前缀', 'haypet-backups'],
-  ],
+
 }[remoteForm.provider]))
 
 function resetRemote(provider: BackupProvider = 'webdav') {
@@ -98,7 +93,7 @@ async function saveRemote() {
         name: remoteForm.name,
         provider: remoteForm.provider,
         is_enabled: remoteForm.is_enabled,
-        config: remoteForm.config,
+        config: Object.fromEntries(providerFields.value.map(([key]) => [key, remoteForm.config[key] ?? ""])),
       },
       editingRemoteId.value,
     )
@@ -151,7 +146,10 @@ function resetSchedule() {
 
 function editSchedule(schedule: typeof schedules.value[number]) {
   editingScheduleId.value = schedule.id
-  Object.assign(scheduleForm, { ...schedule, password: '' })
+  const available = new Set(remotes.value.map(remote => remote.id))
+  const selected = schedule.remote_ids.filter(id => available.has(id))
+  if (selected.length !== schedule.remote_ids.length) message.warning('旧远端已停用，请确认新的备份目标后保存')
+  Object.assign(scheduleForm, { ...schedule, remote_ids: selected, password: '' })
   scheduleOpen.value = true
 }
 
@@ -300,11 +298,11 @@ onMounted(async () => {
         <a-checkbox v-model:checked="backupForm.include_attachments">包含全部账号附件</a-checkbox></a-form>
     </a-modal>
 
-    <a-modal v-model:open="remoteOpen" :title="editingRemoteId ? '编辑远端' : '新增远端'" :confirm-loading="busy" @ok="saveRemote">
+    <a-modal wrap-class-name="backup-remote-modal" v-model:open="remoteOpen" :title="editingRemoteId ? '编辑远端' : '新增远端'" :confirm-loading="busy" @ok="saveRemote">
       <a-form layout="vertical"><a-form-item label="名称" required><a-input v-model:value="remoteForm.name" /></a-form-item>
-        <a-form-item label="提供商" required><a-segmented v-model:value="remoteForm.provider" :options="[{label:'WebDAV',value:'webdav'},{label:'S3',value:'s3'},{label:'Supabase',value:'supabase'}]" /></a-form-item>
+        <a-form-item label="提供商" required><a-segmented v-model:value="remoteForm.provider" :options="[{label:'WebDAV',value:'webdav'},{label:'S3',value:'s3'}]" /></a-form-item>
         <a-form-item v-for="field in providerFields" :key="field[0]" :label="field[1]" required>
-          <a-input-password v-if="['password','secret_key','service_key'].includes(field[0])" v-model:value="remoteForm.config[field[0]]" :placeholder="field[2]" />
+          <a-input-password v-if="['password','secret_key'].includes(field[0])" v-model:value="remoteForm.config[field[0]]" :placeholder="field[2]" />
           <a-input v-else v-model:value="remoteForm.config[field[0]]" :placeholder="field[2]" />
         </a-form-item><a-checkbox v-model:checked="remoteForm.is_enabled">启用此远端</a-checkbox></a-form>
     </a-modal>
@@ -332,4 +330,15 @@ p, .row span, .row small { color: var(--color-text-secondary); font-size: 13px; 
 .row:last-child { border-bottom: 0; } .success { color: var(--color-success); } .warning { color: var(--color-warning); }
 .icon-button { width: 36px; padding: 0; } :deep(.ant-btn) { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 @media (max-width: 700px) { .backup-page { padding: 14px; } .toolbar, .section-title { align-items: flex-start; flex-wrap: wrap; } .row { flex-wrap: wrap; } .row .grow { flex-basis: calc(100% - 40px); } }
+/* Keep form actions visible at desktop and phone heights. Only the body scrolls. */
+:global(.backup-remote-modal .ant-modal) { top: 24px; padding-bottom: 0; max-width: calc(100vw - 32px); }
+:global(.backup-remote-modal .ant-modal-content) { display: flex; flex-direction: column; max-height: calc(100dvh - 48px); }
+:global(.backup-remote-modal .ant-modal-header), :global(.backup-remote-modal .ant-modal-footer) { flex: 0 0 auto; }
+:global(.backup-remote-modal .ant-modal-body) { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+:global(.backup-remote-modal .ant-form-item) { margin-bottom: 14px; }
+@media (max-width: 700px) {
+  :global(.backup-remote-modal .ant-modal) { top: 12px; max-width: calc(100vw - 24px); }
+  :global(.backup-remote-modal .ant-modal-content) { max-height: calc(100dvh - 24px); }
+}
+
 </style>

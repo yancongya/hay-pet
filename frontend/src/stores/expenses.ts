@@ -1,4 +1,6 @@
 import { computed } from 'vue'
+import { usePetStore } from '@/stores/pet'
+import { acquisitionExpense } from '@/utils/acquisitionExpense'
 import { useRecordStore } from '@/composables/useRecordStore'
 import type { BaseRecord } from '@/composables/useRecordStore'
 import { MOCK_EXPENSES } from '@/mock/data'
@@ -11,6 +13,7 @@ export interface ExpenseRecord extends BaseRecord {
 }
 
 export const useExpensesStore = () => {
+  const petStore = usePetStore()
   const store = useRecordStore<ExpenseRecord>({
     type: 'expense',
     mockData: MOCK_EXPENSES as any,
@@ -25,7 +28,7 @@ export const useExpensesStore = () => {
 
   // 总花费
   const totalAmount = computed(() => {
-    return store.currentRecords.value.reduce((sum, r) => sum + r.amount, 0)
+    return store.currentRecords.value.reduce((sum, r) => sum + r.amount, 0) + (acquisitionExpense(petStore.currentPet) ?? 0)
   })
 
   // 按分类汇总
@@ -42,7 +45,7 @@ export const useExpensesStore = () => {
   // 平均花费
   const averageAmount = computed(() => {
     if (store.count.value === 0) return 0
-    return Math.round(totalAmount.value / store.count.value)
+    return Math.round(store.currentRecords.value.reduce((sum, r) => sum + r.amount, 0) / store.count.value)
   })
 
   return {

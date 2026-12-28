@@ -1,6 +1,6 @@
 import client from './client'
 
-export type BackupProvider = 'webdav' | 's3' | 'supabase'
+export type BackupProvider = 'webdav' | 's3'
 
 export interface BackupRun {
   id: string

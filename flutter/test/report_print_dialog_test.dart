@@ -5,12 +5,79 @@ import 'package:haypet_mobile/models/expense_record.dart';
 import 'package:haypet_mobile/models/pet.dart';
 import 'package:haypet_mobile/providers/media_access_provider.dart';
 import 'package:haypet_mobile/screens/reports/report_print_dialog.dart';
+import 'package:haypet_mobile/screens/reports/annual_report_story_screen.dart';
 import 'package:haypet_mobile/utils/insights_metrics.dart';
 import 'package:haypet_mobile/utils/weight_units.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'support/media_access_fixture.dart';
+import 'support/specialized_ui_fixture.dart';
 
 void main() {
+  setUpAll(loadSpecializedQaFonts);
+  for (final brightness in Brightness.values) {
+    for (final (width, scale) in [(390.0, 1.0), (320.0, 2.0)]) {
+      testWidgets('annual story outer navigation at $brightness $width $scale',
+          (tester) async {
+        tester.view.physicalSize = Size(width, 844);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final media = testMediaAccess();
+        addTearDown(media.dispose);
+        await tester.pumpWidget(ProviderScope(
+            overrides: [mediaAccessProvider.overrideWithValue(media)],
+            child: specialQaApp(
+                AnnualReportStoryScreen(
+                    pet: _pet, metrics: _metrics, year: 2026),
+                brightness,
+                scale: scale,
+                reduceMotion: true)));
+        await tester.pumpAndSettle();
+        final next = find.byTooltip('下一页');
+        expect(next.hitTestable(), findsOneWidget);
+        expect(tester.getSize(next).height, greaterThanOrEqualTo(48));
+        await captureSpecializedQa(
+            tester, 'annual-story-$brightness-$width-$scale');
+        await tester.tap(next);
+        await tester.pumpAndSettle();
+        expect(find.text('小脚印总览'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+      testWidgets(
+          'report outer actions and fixed paper at $brightness $width $scale',
+          (tester) async {
+        tester.view.physicalSize = Size(width, 844);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final media = testMediaAccess();
+        addTearDown(media.dispose);
+        await tester.pumpWidget(ProviderScope(
+            overrides: [mediaAccessProvider.overrideWithValue(media)],
+            child: specialQaApp(
+                ReportPrintDialog(
+                    kind: FlutterReportKind.weight,
+                    pet: _pet,
+                    metrics: _metrics,
+                    year: 2026),
+                brightness,
+                scale: scale,
+                reduceMotion: true)));
+        await tester.pumpAndSettle();
+        expect(find.text('下载图片').hitTestable(), findsOneWidget);
+        expect(find.text('系统分享').hitTestable(), findsOneWidget);
+        expect(
+            tester.getSize(find.byKey(const ValueKey('report-export-artwork'))),
+            const Size(372, 820));
+        final close = find.byTooltip('关闭报告预览');
+        expect(tester.getSize(close).height, greaterThanOrEqualTo(48));
+        await captureSpecializedQa(
+            tester, 'report-preview-$brightness-$width-$scale');
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
   testWidgets('narrow preview contains the full fixed-size report artwork',
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(320, 882));

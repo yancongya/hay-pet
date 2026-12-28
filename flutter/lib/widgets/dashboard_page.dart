@@ -1,7 +1,11 @@
+import '../utils/acquisition_expense.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/pet.dart';
+import '../l10n/app_localizations.dart';
+import '../providers/lesson_shortcut_provider.dart';
+import '../providers/session_providers.dart';
 import '../providers/expense_providers.dart';
 import '../providers/event_providers.dart';
 import '../providers/unified_records_provider.dart';
@@ -25,23 +29,33 @@ class DashboardPage extends ConsumerWidget {
     required this.onCreatePet,
     required this.onViewDetails,
     this.onViewProfile,
+    this.onOpenLessons,
   });
 
   final Pet? pet;
   final VoidCallback onCreatePet;
   final VoidCallback onViewDetails;
   final VoidCallback? onViewProfile;
+  final VoidCallback? onOpenLessons;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final currentPet = pet;
+    final scheme = Theme.of(context).colorScheme;
+    final accentLuminance = scheme.primary.computeLuminance();
+    final surfaceLuminance = HayPetSurface.scaffold(context).computeLuminance();
+    final accentContrast = accentLuminance > surfaceLuminance
+        ? (accentLuminance + .05) / (surfaceLuminance + .05)
+        : (surfaceLuminance + .05) / (accentLuminance + .05);
+    final linkColor = accentContrast >= 4.5 ? scheme.primary : scheme.onSurface;
+    final session = ref.watch(sessionProvider);
     final weightState = ref.watch(weightStateProvider);
     final expenseState = ref.watch(expenseStateProvider);
     final eventState = ref.watch(eventStateProvider);
 
-    final weightRecords = weightState.filteredRecords;
-    final latest = weightState.latestWeight;
-    final change = weightState.change;
+    final weightRecords = weightState.records;
+    final latest = weightState.latestWeightAcrossHistory;
+    final change = weightState.changeAcrossHistory;
     final pendingTasks = eventState.pendingTasks;
 
     final recentItems = ref.watch(unifiedRecordsProvider);
@@ -59,10 +73,6 @@ class DashboardPage extends ConsumerWidget {
 
     final content = currentPet == null
         ? <Widget>[
-            const AccountAuthButton(),
-            const SizedBox(height: HayPetSpacing.sm),
-            const DemoModeButton(variant: DemoModeButtonVariant.outlined),
-            const SizedBox(height: HayPetSpacing.md),
             const AppEmpty(
               icon: Icons.pets_outlined,
               title: '还没有添加宠物',
@@ -74,12 +84,27 @@ class DashboardPage extends ConsumerWidget {
               icon: const Icon(Icons.add),
               label: const Text('添加宠物'),
             ),
+            if (session.isVisitor && !session.loading) ...[
+              const SizedBox(height: HayPetSpacing.md),
+              const AccountAuthButton(),
+              const SizedBox(height: HayPetSpacing.sm),
+              const DemoModeButton(variant: DemoModeButtonVariant.outlined),
+            ],
           ]
         : <Widget>[
             ProfileCard(
               pet: currentPet,
               onTap: onViewProfile ?? onViewDetails,
             ),
+            if (onOpenLessons != null &&
+                (ref
+                        .watch(lessonShortcutProvider(
+                            lessonShortcutKey(currentPet)))
+                        .valueOrNull ??
+                    currentPet.type == 'parrot')) ...[
+              const SizedBox(height: HayPetSpacing.md),
+              _LessonShortcutCard(pet: currentPet, onTap: onOpenLessons!),
+            ],
             const SizedBox(height: HayPetSpacing.lg),
             LayoutBuilder(
               builder: (context, constraints) {
@@ -116,9 +141,10 @@ class DashboardPage extends ConsumerWidget {
                   ),
                   StatCard(
                     label: '花费总计',
-                    value: expenseState.records.isEmpty
+                    value: expenseState.records.isEmpty &&
+                            acquisitionExpense(currentPet) == null
                         ? '--'
-                        : '¥${expenseState.totalAmount.toStringAsFixed(0)}',
+                        : '¥${(expenseState.totalAmount + (acquisitionExpense(currentPet) ?? 0)).toStringAsFixed(0)}',
                     icon: Icons.payments_outlined,
                     color: const Color(0xFF8B5CF6),
                     change: expenseState.records.isEmpty ? null : '本月',
@@ -157,6 +183,9 @@ class DashboardPage extends ConsumerWidget {
                   child: Text('最近记录', style: HayPetTextStyles.title(context)),
                 ),
                 TextButton(
+                  style: TextButton.styleFrom(
+                    foregroundColor: linkColor,
+                  ),
                   onPressed: onViewDetails,
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
@@ -203,10 +232,42 @@ class DashboardPage extends ConsumerWidget {
     return ListView(
       padding: HayPetTabLayout.scrollPadding,
       children: [
+        if (session.isDemo) ...[
+          const DemoModeExitCard(),
+          const SizedBox(height: HayPetSpacing.sm),
+        ],
         WelcomeBanner(pet: pet),
         const SizedBox(height: HayPetSpacing.lg),
         ...content,
       ],
     );
+  }
+}
+
+class _LessonShortcutCard extends ConsumerWidget {
+  const _LessonShortcutCard({required this.pet, required this.onTap});
+  final Pet pet;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final schedule =
+        ref.watch(lessonShortcutScheduleProvider(pet.id)).valueOrNull;
+    final material = MaterialLocalizations.of(context);
+    final subtitle = schedule != null && schedule.isAfter(DateTime.now())
+        ? '${l10n.lessonNextPlayback}: ${material.formatShortDate(schedule)} ${material.formatTimeOfDay(TimeOfDay.fromDateTime(schedule))}'
+        : l10n.lessonToolDescription;
+    return HayPetPreferenceGroup(children: [
+      ListTile(
+        key: const ValueKey('dashboard-lesson-shortcut'),
+        leading: Icon(Icons.record_voice_over_outlined,
+            color: Theme.of(context).colorScheme.primary),
+        title: Text(l10n.lessonToolTitle),
+        subtitle: Text(subtitle),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: onTap,
+      ),
+    ]);
   }
 }

@@ -16,6 +16,7 @@ from ..services.backup.remotes import (
     redact_config,
     seal_config,
     validate_config,
+    SUPPORTED_PROVIDERS,
 )
 from ..services.backup.runner import backup_runner
 from ..utils.auth import get_current_user
@@ -204,6 +205,8 @@ def restore(
         )
         if not remote:
             raise HTTPException(404, "Backup remote not found")
+        if remote.provider not in SUPPORTED_PROVIDERS:
+            raise HTTPException(410, "Backup provider retired")
         archive = (
             backup_runner.backup_dir / "downloads" / Path(request.object_name).name
         )
@@ -232,7 +235,10 @@ def list_remotes(db: Session = Depends(get_db), current_user=Depends(get_current
             "is_enabled": r.is_enabled,
             "created_at": r.created_at.isoformat(),
         }
-        for r in db.query(BackupRemote).filter_by(user_id=current_user.id)
+        for r in db.query(BackupRemote).filter(
+            BackupRemote.user_id == current_user.id,
+            BackupRemote.provider.in_(SUPPORTED_PROVIDERS),
+        )
     ]
 
 
@@ -271,6 +277,8 @@ def update_remote(
     )
     if not remote:
         raise HTTPException(404, "Backup remote not found")
+    if remote.provider not in SUPPORTED_PROVIDERS:
+        raise HTTPException(410, "Backup provider retired")
     current = open_config(remote.config)
     config = {
         key: (current.get(key) if value == "********" else value)
@@ -301,6 +309,8 @@ def test_remote(
     )
     if not remote:
         raise HTTPException(404, "Backup remote not found")
+    if remote.provider not in SUPPORTED_PROVIDERS:
+        raise HTTPException(410, "Backup provider retired")
     try:
         RemoteClient(remote.provider, open_config(remote.config)).test()
         return {"success": True}
@@ -341,6 +351,19 @@ def _reload_scheduler():
         backup_scheduler.reload()
 
 
+def _validate_schedule_remotes(db: Session, user_id: str, remote_ids: list[str]) -> None:
+    if not remote_ids:
+        return
+    found = db.query(BackupRemote).filter(
+        BackupRemote.user_id == user_id,
+        BackupRemote.id.in_(remote_ids),
+        BackupRemote.provider.in_(SUPPORTED_PROVIDERS),
+        BackupRemote.is_enabled.is_(True),
+    ).all()
+    if set(remote_ids) != {remote.id for remote in found}:
+        raise HTTPException(422, "Backup remote unavailable or retired")
+
+
 @router.post("/schedules")
 def create_schedule(
     request: ScheduleInput,
@@ -353,6 +376,7 @@ def create_schedule(
         CronTrigger.from_crontab(request.cron_expression)
     except ValueError as exc:
         raise HTTPException(422, "Invalid cron expression") from exc
+    _validate_schedule_remotes(db, current_user.id, request.remote_ids)
     schedule = BackupSchedule(
         user_id=current_user.id,
         name=_stored_schedule(request),
@@ -381,6 +405,7 @@ def update_schedule(
     )
     if not schedule:
         raise HTTPException(404, "Backup schedule not found")
+    _validate_schedule_remotes(db, current_user.id, request.remote_ids)
     try:
         existing_options = json.loads(schedule.name).get("options", {})
     except (TypeError, ValueError, json.JSONDecodeError):

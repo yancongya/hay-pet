@@ -1,3 +1,4 @@
+import '../../widgets/common/miuix_segmented_control.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -231,7 +232,7 @@ class _DeviceControlsSection extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
           child: SizedBox(
             width: double.infinity,
-            child: SegmentedButton<DeviceViewMode>(
+            child: HayPetSegmentedControl<DeviceViewMode>(
               segments: const [
                 ButtonSegment(
                   value: DeviceViewMode.deduped,
@@ -244,13 +245,13 @@ class _DeviceControlsSection extends ConsumerWidget {
                   label: Text('会话'),
                 ),
               ],
-              selected: {state.viewMode},
-              onSelectionChanged: state.loading
+              value: state.viewMode,
+              onChanged: state.loading
                   ? null
                   : (selection) {
                       ref
                           .read(deviceManagementProvider.notifier)
-                          .setViewMode(selection.first);
+                          .setViewMode(selection);
                     },
             ),
           ),
