@@ -114,6 +114,7 @@ def plan(profile:str, scopes:set[str], output:Path, *, linux_image:str|None=None
             ["test","--no-pub","test/account_auth_screen_test.dart","test/home_shell_contract_test.dart","test/home_tab_swipe_test.dart",
              "test/sync_backup_screen_test.dart","test/server_endpoint_settings_test.dart",
              "test/miuix_details_layout_test.dart","test/details_period_navigation_test.dart",
+             "test/insights_toolbar_report_test.dart","test/lesson_subroute_test.dart",
              "test/demo_sandbox_test.dart",
                 "test/pet_acquisition_profile_test.dart",
              "test/miuix_insights_layout_test.dart","test/insights_metrics_baseline_test.dart",

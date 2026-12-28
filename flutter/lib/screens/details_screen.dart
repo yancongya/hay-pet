@@ -3,6 +3,7 @@ import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../widgets/common/miuix_select.dart';
 import '../widgets/common/miuix_segmented_control.dart';
+import '../widgets/common/directional_sub_tab_swipe.dart';
 import '../widgets/common/miuix_toolbar_search.dart';
 
 import '../providers/event_providers.dart';
@@ -127,161 +128,167 @@ class _DetailsScreenState extends ConsumerState<DetailsScreen> {
           ref.read(eventStateProvider.notifier).loadEvents(),
         ]);
       },
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              HayPetTabLayout.horizontal,
-              4,
-              HayPetTabLayout.horizontal,
-              0,
-            ),
-            child: _FilterPanel(
-              selectedFilter: _selectedFilter,
-              scope: _scope,
-              viewMode: _viewMode,
-              focusDate: _focusDate,
-              showSearch: _showSearch,
-              showSystemLogs: showSystemLogs,
-              onFilterChanged: (filter) {
-                setState(() {
-                  _selectedFilter = filter;
-                  if (_viewMode == _DetailsViewMode.list) {
-                    _resetTimeline(alignFilteredFocus: true);
-                  }
-                });
-              },
-              onScopeChanged: (scope) {
-                setState(() {
-                  _scope = scope;
-                  _didAutoAlignFocus = true;
-                  if (_viewMode == _DetailsViewMode.list) {
-                    _anchorFocusedPeriod();
-                  }
-                });
-              },
-              onViewModeChanged: (mode) {
-                setState(() {
-                  _viewMode = mode;
-                  if (mode == _DetailsViewMode.calendar &&
-                      _scope != _TimeScope.month) {
-                    _scope = _TimeScope.month;
-                  }
-                  if (mode == _DetailsViewMode.list) {
-                    _anchorFocusedPeriod();
-                  } else {
-                    _userBrowsingTimeline = false;
-                    _timelineRevision++;
-                  }
-                });
-              },
-              onPrevious:
-                  _scope == _TimeScope.all ? null : () => _shiftScope(-1),
-              onNext: _scope == _TimeScope.all ? null : () => _shiftScope(1),
-              onSearchToggle: () {
-                setState(() {
-                  _showSearch = !_showSearch;
-                  if (!_showSearch) {
-                    _searchQuery = '';
-                    _searchController.clear();
-                    if (_viewMode == _DetailsViewMode.list) {
-                      _resetTimeline(alignFilteredFocus: true);
-                    }
-                  }
-                });
-              },
-              onSystemLogsToggle: () => ref
-                  .read(settingsProvider.notifier)
-                  .setShowSystemLogs(!showSystemLogs),
-            ),
-          ),
-          if (_showSearch) ...[
-            const SizedBox(height: 10),
+      child: DirectionalSubTabSwipe(
+        index: _selectedFilter.index,
+        count: _RecordFilter.values.length,
+        onChanged: (index) => _setRecordFilter(_RecordFilter.values[index]),
+        header: Column(
+          children: [
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: HayPetToolbarSearch(
-                hint: '搜索记录、备注、分类',
-                clearTooltip: '清除',
-                controller: _searchController,
-                onChanged: (value) => setState(() {
-                  _searchQuery = value;
-                  if (_viewMode == _DetailsViewMode.list) {
-                    _resetTimeline(alignFilteredFocus: true);
-                  }
-                }),
-                onClear: () {
+              padding: const EdgeInsets.fromLTRB(
+                HayPetTabLayout.horizontal,
+                4,
+                HayPetTabLayout.horizontal,
+                0,
+              ),
+              child: _FilterPanel(
+                selectedFilter: _selectedFilter,
+                scope: _scope,
+                viewMode: _viewMode,
+                focusDate: _focusDate,
+                showSearch: _showSearch,
+                showSystemLogs: showSystemLogs,
+                onFilterChanged: _setRecordFilter,
+                onScopeChanged: (scope) {
                   setState(() {
-                    _searchQuery = '';
-                    _searchController.clear();
+                    _scope = scope;
+                    _didAutoAlignFocus = true;
                     if (_viewMode == _DetailsViewMode.list) {
-                      _resetTimeline(alignFilteredFocus: true);
+                      _anchorFocusedPeriod();
                     }
                   });
                 },
+                onViewModeChanged: (mode) {
+                  setState(() {
+                    _viewMode = mode;
+                    if (mode == _DetailsViewMode.calendar &&
+                        _scope != _TimeScope.month) {
+                      _scope = _TimeScope.month;
+                    }
+                    if (mode == _DetailsViewMode.list) {
+                      _anchorFocusedPeriod();
+                    } else {
+                      _userBrowsingTimeline = false;
+                      _timelineRevision++;
+                    }
+                  });
+                },
+                onPrevious:
+                    _scope == _TimeScope.all ? null : () => _shiftScope(-1),
+                onNext: _scope == _TimeScope.all ? null : () => _shiftScope(1),
+                onSearchToggle: () {
+                  setState(() {
+                    _showSearch = !_showSearch;
+                    if (!_showSearch) {
+                      _searchQuery = '';
+                      _searchController.clear();
+                      if (_viewMode == _DetailsViewMode.list) {
+                        _resetTimeline(alignFilteredFocus: true);
+                      }
+                    }
+                  });
+                },
+                onSystemLogsToggle: () => ref
+                    .read(settingsProvider.notifier)
+                    .setShowSystemLogs(!showSystemLogs),
               ),
             ),
+            if (_showSearch) ...[
+              const SizedBox(height: 10),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: HayPetToolbarSearch(
+                  hint: '搜索记录、备注、分类',
+                  clearTooltip: '清除',
+                  controller: _searchController,
+                  onChanged: (value) => setState(() {
+                    _searchQuery = value;
+                    if (_viewMode == _DetailsViewMode.list) {
+                      _resetTimeline(alignFilteredFocus: true);
+                    }
+                  }),
+                  onClear: () {
+                    setState(() {
+                      _searchQuery = '';
+                      _searchController.clear();
+                      if (_viewMode == _DetailsViewMode.list) {
+                        _resetTimeline(alignFilteredFocus: true);
+                      }
+                    });
+                  },
+                ),
+              ),
+            ],
+            const SizedBox(height: 6),
           ],
-          const SizedBox(height: 6),
-          Expanded(
-            child: Container(
-              key: _listViewportKey,
-              color: Colors.transparent,
-              child: _viewMode == _DetailsViewMode.calendar
-                  ? ListView(
-                      key: const ValueKey('details-calendar-list'),
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(
-                        HayPetTabLayout.horizontal,
-                        0,
-                        HayPetTabLayout.horizontal,
-                        HayPetTabLayout.bottom,
-                      ),
-                      children: [
-                        if (hasPendingTasks) const PendingTasksCard(),
-                        if (hasPendingTasks) const SizedBox(height: 8),
-                        _RecordCalendar(
-                          focusDate: _focusDate,
-                          records: filteredRecords,
-                          onDateSelected: (date) {
-                            setState(() {
-                              _focusDate = date;
-                              _didAutoAlignFocus = true;
-                              _scope = _TimeScope.month;
-                            });
-                          },
-                        ),
-                        const SizedBox(height: 14),
-                        _SectionHeader(
-                          title: '当天记录',
-                          subtitle: _dateScopeLabel(_focusDate),
-                        ),
-                        const SizedBox(height: 10),
-                        if (calendarDayRecords.isEmpty)
-                          const AppEmpty(
-                            icon: Icons.event_note_outlined,
-                            title: '当天暂无记录',
-                            description: '切换日期或点击底部按钮添加记录。',
-                          )
-                        else
-                          _RecordGroup(
-                            date: _focusDate,
-                            records: calendarDayRecords,
-                            onRecordTap: _openRecordEditor,
-                            onRecordDelete: _confirmDeleteRecord,
-                          ),
-                        const SizedBox(height: 12),
-                      ],
-                    )
-                  : _buildTimeline(
-                      groupedRecords,
-                      hasPendingTasks: hasPendingTasks,
-                      emptyDescription: dataMode.description,
+        ),
+        child: Container(
+          key: _listViewportKey,
+          color: Colors.transparent,
+          child: _viewMode == _DetailsViewMode.calendar
+              ? ListView(
+                  key: const ValueKey('details-calendar-list'),
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(
+                    HayPetTabLayout.horizontal,
+                    0,
+                    HayPetTabLayout.horizontal,
+                    HayPetTabLayout.bottom,
+                  ),
+                  children: [
+                    if (hasPendingTasks) const PendingTasksCard(),
+                    if (hasPendingTasks) const SizedBox(height: 8),
+                    _RecordCalendar(
+                      focusDate: _focusDate,
+                      records: filteredRecords,
+                      onDateSelected: (date) {
+                        setState(() {
+                          _focusDate = date;
+                          _didAutoAlignFocus = true;
+                          _scope = _TimeScope.month;
+                        });
+                      },
                     ),
-            ),
-          ),
-        ],
+                    const SizedBox(height: 14),
+                    _SectionHeader(
+                      title: '当天记录',
+                      subtitle: _dateScopeLabel(_focusDate),
+                    ),
+                    const SizedBox(height: 10),
+                    if (calendarDayRecords.isEmpty)
+                      const AppEmpty(
+                        icon: Icons.event_note_outlined,
+                        title: '当天暂无记录',
+                        description: '切换日期或点击底部按钮添加记录。',
+                      )
+                    else
+                      _RecordGroup(
+                        date: _focusDate,
+                        records: calendarDayRecords,
+                        onRecordTap: _openRecordEditor,
+                        onRecordDelete: _confirmDeleteRecord,
+                      ),
+                    const SizedBox(height: 12),
+                  ],
+                )
+              : _buildTimeline(
+                  groupedRecords,
+                  hasPendingTasks: hasPendingTasks,
+                  emptyDescription: dataMode.description,
+                ),
+        ),
       ),
     );
+  }
+
+  void _setRecordFilter(_RecordFilter filter) {
+    if (_selectedFilter == filter) return;
+    setState(() {
+      _selectedFilter = filter;
+      if (_viewMode == _DetailsViewMode.list) {
+        _resetTimeline(alignFilteredFocus: true);
+      }
+    });
   }
 
   void _syncFocusToLatestData(List<UnifiedRecord> records) {

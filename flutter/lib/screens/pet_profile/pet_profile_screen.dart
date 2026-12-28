@@ -20,11 +20,12 @@ import '../../utils/user_facing_error.dart';
 import '../../utils/uuid.dart';
 import '../../widgets/common/media_image.dart';
 import '../../widgets/common/pet_avatar.dart';
+import '../online_lessons/online_lessons_screen.dart';
 
 class PetProfileScreen extends ConsumerWidget {
-  const PetProfileScreen({super.key, this.allowOpenLessons = false});
+  const PetProfileScreen({super.key, this.lessonRuntime});
 
-  final bool allowOpenLessons;
+  final OnlineLessonsRuntime? lessonRuntime;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -67,7 +68,7 @@ class PetProfileScreen extends ConsumerWidget {
           const SizedBox(height: HayPetSpacing.lg),
           _StatsRow(pet: activePet),
           const SizedBox(height: HayPetSpacing.lg),
-          _PetLessonTools(allowOpen: allowOpenLessons),
+          _PetLessonTools(runtime: lessonRuntime),
           const SizedBox(height: HayPetSpacing.lg),
           _BasicInfoSection(pet: activePet),
           const SizedBox(height: HayPetSpacing.lg),
@@ -2574,8 +2575,8 @@ Future<void> _logProfileChanges(
 }
 
 class _PetLessonTools extends StatelessWidget {
-  const _PetLessonTools({required this.allowOpen});
-  final bool allowOpen;
+  const _PetLessonTools({required this.runtime});
+  final OnlineLessonsRuntime? runtime;
 
   @override
   Widget build(BuildContext context) {
@@ -2586,8 +2587,8 @@ class _PetLessonTools extends StatelessWidget {
         leading: const Icon(Icons.record_voice_over_outlined),
         title: Text(l10n.lessonToolTitle),
         subtitle: Text(l10n.lessonToolDescription),
-        trailing: allowOpen ? const Icon(Icons.chevron_right) : null,
-        onTap: allowOpen ? () => Navigator.of(context).pop(true) : null,
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => OnlineLessonsPage.show(context, runtime: runtime),
       ),
     ]);
   }

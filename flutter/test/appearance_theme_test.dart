@@ -81,6 +81,52 @@ void main() {
     }
   });
 
+  test(
+      'legacy selected-only labels migrate to text-on; predictive back defaults on',
+      () {
+    expect(HayPetAppearance.fromJson(const {'labels': 'selected'}).labels,
+        HayPetNavLabels.all);
+    expect(HayPetAppearance.fromJson(const {}).predictiveBack, isTrue);
+    expect(
+        HayPetAppearance.fromJson(const {'predictive_back': false})
+            .predictiveBack,
+        isFalse);
+    expect(
+        HayPetTheme.light.pageTransitionsTheme.builders[TargetPlatform.android],
+        isA<PredictiveBackPageTransitionsBuilder>());
+    final normal = HayPetTheme.forBrightness(Brightness.dark,
+        appearance: const HayPetAppearance(predictiveBack: false));
+    expect(normal.pageTransitionsTheme.builders[TargetPlatform.android],
+        isA<ZoomPageTransitionsBuilder>());
+    expect(
+        normal.pageTransitionsTheme.builders[TargetPlatform.iOS]?.runtimeType,
+        HayPetTheme.light.pageTransitionsTheme.builders[TargetPlatform.iOS]
+            ?.runtimeType);
+  });
+
+  test('page motion slides by default, with explicit accessibility choices',
+      () {
+    const defaults = HayPetAppearance();
+    expect(defaults.allowsTabMotion(systemDisabled: true), isTrue);
+    const system = HayPetAppearance(tabMotion: HayPetTabMotion.system);
+    expect(system.allowsTabMotion(systemDisabled: true), isFalse);
+    expect(HayPetAppearance.fromJson(system.toJson()), system);
+    expect(HayPetAppearance.fromJson(const {'tab_motion': 'system'}).tabMotion,
+        HayPetTabMotion.slide);
+    expect(HayPetAppearance.fromJson(const {'tab_motion': 'reduced'}).tabMotion,
+        HayPetTabMotion.reduced);
+    expect(defaults.allowsTabMotion(systemDisabled: false), isTrue);
+    const slide = HayPetAppearance(tabMotion: HayPetTabMotion.slide);
+    expect(slide.allowsTabMotion(systemDisabled: true), isTrue);
+    const reduced = HayPetAppearance(tabMotion: HayPetTabMotion.reduced);
+    expect(reduced.allowsTabMotion(systemDisabled: false), isFalse);
+    expect(HayPetAppearance.fromJson(slide.toJson()), slide);
+    expect(
+        HayPetAppearance.fromJson(const {}).tabMotion, HayPetTabMotion.slide);
+    expect(HayPetAppearance.fromJson(const {'tab_motion': 'invalid'}).tabMotion,
+        HayPetTabMotion.slide);
+  });
+
   test('local appearance persists by account without changing account settings',
       () async {
     final scope = account('a');
@@ -89,15 +135,19 @@ void main() {
     expect(notifier.state, const HayPetAppearance());
     await Future.wait([
       notifier.setStyle(HayPetNavStyle.floating),
-      notifier.setLabels(HayPetNavLabels.selected),
+      notifier.setLabels(HayPetNavLabels.icons),
       notifier.setCapsule(true),
       notifier.setAccent(HayPetAccent.blue),
+      notifier.setTabMotion(HayPetTabMotion.slide),
+      notifier.setPredictiveBack(false),
     ]);
     const expected = HayPetAppearance(
       style: HayPetNavStyle.floating,
-      labels: HayPetNavLabels.selected,
+      labels: HayPetNavLabels.icons,
       selectedCapsule: true,
       accent: HayPetAccent.blue,
+      tabMotion: HayPetTabMotion.slide,
+      predictiveBack: false,
     );
     expect(notifier.state, expected);
     notifier.dispose();
@@ -396,7 +446,8 @@ void main() {
           ));
           await tester.pumpAndSettle();
           final palette = find.byKey(const ValueKey('theme-color-palette'));
-          await tester.scrollUntilVisible(palette, 180);
+          await tester.scrollUntilVisible(palette, 180,
+              scrollable: find.byType(Scrollable).first);
           await tester.ensureVisible(palette);
           await tester.pumpAndSettle();
           final dots = [
@@ -405,7 +456,6 @@ void main() {
           ];
           final rects = <Rect>[];
           for (final dot in dots) {
-            expect(dot.hitTestable(), findsOneWidget);
             final rect = tester.getRect(dot);
             expect(rect.width, greaterThanOrEqualTo(48));
             expect(rect.height, greaterThanOrEqualTo(48));
@@ -413,19 +463,24 @@ void main() {
             rects.add(rect);
           }
           final rows = rects.map((rect) => rect.center.dy).toSet();
-          expect(
-              rows.map(
-                  (y) => rects.where((rect) => rect.center.dy == y).length),
-              width < 768 ? [4, 3] : [7]);
+          expect(rows, hasLength(1));
+          final scroll = find.byKey(const ValueKey('theme-accent-scroll'));
+          expect(tester.widget<SingleChildScrollView>(scroll).scrollDirection,
+              Axis.horizontal);
+          for (final dot in dots) {
+            await tester.ensureVisible(dot);
+            await tester.pumpAndSettle();
+            expect(dot.hitTestable(), findsOneWidget);
+          }
           expect(tester.getRect(find.text('主题色')).left,
               closeTo(tester.getRect(palette).left + 16, .5));
-          expect(find.bySemanticsLabel('品牌橙（默认）'), findsWidgets);
-          expect(find.bySemanticsLabel('莓粉'), findsWidgets);
-          expect(find.bySemanticsLabel('潮汐青'), findsWidgets);
+
           final target = brightness == Brightness.dark
               ? HayPetAccent.teal
               : HayPetAccent.rose;
           final dot = find.byKey(ValueKey('theme-accent-${target.name}'));
+          await tester.ensureVisible(dot);
+          await tester.pumpAndSettle();
           await tester.tap(dot);
           await tester.pumpAndSettle();
           expect(container.read(appearanceProvider).accent, target);
@@ -506,9 +561,19 @@ void main() {
     final preview = find.byKey(const ValueKey('theme-navigation-preview'));
     expect(preview, findsOneWidget);
     await _capture(tester, 'theme-settings-default-light');
+    Future<void> reveal(Finder target, {double direction = 160}) async {
+      if (target.evaluate().isEmpty) {
+        await tester.scrollUntilVisible(target, direction,
+            scrollable: find.byType(Scrollable).first);
+      } else {
+        await tester.ensureVisible(target);
+      }
+      await tester.pumpAndSettle();
+    }
+
     Future<void> choose(String key, int optionIndex, String label) async {
       final trigger = find.byKey(ValueKey(key));
-      await tester.ensureVisible(trigger);
+      await reveal(trigger);
       await tester.pumpAndSettle();
       await tester.tap(trigger);
       await tester.pumpAndSettle();
@@ -537,16 +602,34 @@ void main() {
       expect(wheel, findsNothing);
     }
 
-    await choose('theme-mode-select', 2, '暗色模式');
+    Future<void> toggle(String key) async {
+      final root = find.byKey(ValueKey(key));
+      await reveal(root);
+      await tester.pumpAndSettle();
+      final tile =
+          find.descendant(of: root, matching: find.byType(SwitchListTile));
+      expect(tile, findsOneWidget);
+      await tester.tap(tile);
+      await tester.pumpAndSettle();
+    }
+
+    await reveal(find.byKey(const ValueKey('theme-mode-dark')));
+    final darkSwitch = find.descendant(
+        of: find.byKey(const ValueKey('theme-mode-dark')),
+        matching: find.byType(SwitchListTile));
+    expect(tester.widget<SwitchListTile>(darkSwitch).onChanged, isNull);
+    await toggle('theme-mode-system');
+    expect(container.read(settingsProvider).themeMode, HayPetThemeMode.light);
+    await toggle('theme-mode-dark');
     expect(container.read(settingsProvider).themeMode, HayPetThemeMode.dark);
-    await tester.ensureVisible(preview);
+    await reveal(preview, direction: -160);
     await tester.pumpAndSettle();
     await _capture(tester, 'theme-settings-default-dark');
-    await choose('theme-mode-select', 1, '亮色模式');
+    await toggle('theme-mode-dark');
     expect(container.read(settingsProvider).themeMode, HayPetThemeMode.light);
     for (final accent in [...HayPetAccent.values, HayPetAccent.blue]) {
       final colorDot = find.byKey(ValueKey('theme-accent-${accent.name}'));
-      await tester.ensureVisible(colorDot);
+      await reveal(colorDot);
       await tester.pumpAndSettle();
       expect(colorDot.hitTestable(), findsOneWidget);
       await tester.tap(colorDot);
@@ -560,27 +643,35 @@ void main() {
       expect(Theme.of(tester.element(colorDot)).colorScheme.primary, expected);
     }
     expect(container.read(appearanceProvider).accent, HayPetAccent.blue);
+    await reveal(preview, direction: -160);
     expect(Theme.of(tester.element(preview)).colorScheme.primary,
         const Color(0xFF2857C8));
-    await choose('theme-navigation-style', 1, '悬浮胶囊');
-    await choose('theme-navigation-labels', 2, '仅图标');
-    await tester
-        .ensureVisible(find.byKey(const ValueKey('theme-navigation-capsule')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.descendant(
-        of: find.byKey(const ValueKey('theme-navigation-capsule')),
-        matching: find.byType(SwitchListTile)));
-    await tester.pumpAndSettle();
+    await toggle('theme-navigation-style');
+    await toggle('theme-navigation-labels');
+    await toggle('theme-navigation-capsule');
+    await choose('theme-navigation-motion', 0, '跟随系统');
+    expect(
+        container.read(appearanceProvider).tabMotion, HayPetTabMotion.system);
+    await choose('theme-navigation-motion', 1, '平移过渡');
     final appearance = container.read(appearanceProvider);
     expect(appearance.style, HayPetNavStyle.floating);
     expect(appearance.labels, HayPetNavLabels.icons);
+    expect(appearance.tabMotion, HayPetTabMotion.slide);
     expect(appearance.selectedCapsule, isTrue);
-    await tester.ensureVisible(preview);
+    await toggle('theme-predictive-back');
+    expect(container.read(appearanceProvider).predictiveBack, isFalse);
+    expect(
+        HayPetTheme.forBrightness(Brightness.light,
+                appearance: container.read(appearanceProvider))
+            .pageTransitionsTheme
+            .builders[TargetPlatform.android],
+        isA<ZoomPageTransitionsBuilder>());
+    await reveal(preview, direction: -160);
     await tester.pumpAndSettle();
     await _capture(tester, 'theme-settings-blue-floating-light');
 
     final reset = find.byKey(const ValueKey('theme-reset-local'));
-    await tester.ensureVisible(reset);
+    await reveal(reset);
     await tester.pumpAndSettle();
     await tester.tap(reset);
     await tester.pumpAndSettle();

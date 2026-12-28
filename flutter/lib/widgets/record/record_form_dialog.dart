@@ -24,6 +24,7 @@ import '../../providers/record_form_provider.dart';
 import '../../providers/user_tag_providers.dart';
 import '../../services/media_use.dart';
 import '../../theme/tokens.dart';
+import '../../theme/appearance.dart';
 import '../../utils/taxonomy_resolver.dart';
 import '../../utils/user_facing_error.dart';
 import '../../utils/weight_units.dart';
@@ -67,8 +68,8 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog>
   final _metaSwipeBlock = GlobalKey();
   final _keypadSwipeBlock = GlobalKey();
   final _recurrenceSwipeBlock = GlobalKey();
-  late final AnimationController _tabMotion =
-      AnimationController.unbounded(vsync: this);
+  late final AnimationController _tabMotion = AnimationController.unbounded(
+      vsync: this, animationBehavior: AnimationBehavior.preserve);
   double _tabSwipeDistance = 0;
   // Nullable/lazy so hot reload can update an already mounted composer.
   GlobalKey? _tabPanelKey;
@@ -492,7 +493,7 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog>
     _tabSwipeDistance = 0;
     _tabTravelWidth = _travelWidth;
     final snapshot =
-        MediaQuery.disableAnimationsOf(context) ? null : _captureTabPanel();
+        !HayPetAppearance.tabMotionEnabled(context) ? null : _captureTabPanel();
     setState(() {
       _tabSnapshot = snapshot;
       _tabDragging = dragging;
@@ -514,7 +515,7 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog>
   void _updateTabSwipe(DragUpdateDetails details) {
     if (!_canSwitchType || _tabDragging != true) return;
     _tabSwipeDistance += details.primaryDelta ?? 0;
-    if (MediaQuery.disableAnimationsOf(context)) return;
+    if (!HayPetAppearance.tabMotionEnabled(context)) return;
     final target = _adjacentTab(_tabSwipeDistance);
     final width = _travelWidth;
     final offset = target == null
@@ -566,7 +567,7 @@ class _RecordFormDialogState extends ConsumerState<RecordFormDialog>
 
   Future<void> _finishMotion(RecordType? target) async {
     if (!mounted || (_tabDragging != true && _tabSettling != true)) return;
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (!HayPetAppearance.tabMotionEnabled(context)) {
       _clearMotion(committed: target);
       return;
     }

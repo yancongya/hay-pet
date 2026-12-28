@@ -54,24 +54,13 @@ class _ThemeSettingsScreenState extends ConsumerState<ThemeSettingsScreen> {
       primaryTextTheme: activeTheme.primaryTextTheme,
     );
     final scheme = previewTheme.colorScheme;
-    final modes = [
+    final motions = [
       HayPetSelectOption(
-          HayPetThemeMode.system, _tr(context, '跟随系统', 'System')),
-      HayPetSelectOption(HayPetThemeMode.light, _tr(context, '亮色模式', 'Light')),
-      HayPetSelectOption(HayPetThemeMode.dark, _tr(context, '暗色模式', 'Dark')),
-    ];
-    final styles = [
-      HayPetSelectOption(HayPetNavStyle.docked, _tr(context, '贴底', 'Docked')),
+          HayPetTabMotion.system, _tr(context, '跟随系统', 'Follow system')),
       HayPetSelectOption(
-          HayPetNavStyle.floating, _tr(context, '悬浮胶囊', 'Floating capsule')),
-    ];
-    final labels = [
+          HayPetTabMotion.slide, _tr(context, '平移过渡', 'Slide transitions')),
       HayPetSelectOption(
-          HayPetNavLabels.all, _tr(context, '图标和文字', 'Icons and labels')),
-      HayPetSelectOption(HayPetNavLabels.selected,
-          _tr(context, '仅选中项文字', 'Selected label only')),
-      HayPetSelectOption(
-          HayPetNavLabels.icons, _tr(context, '仅图标', 'Icons only')),
+          HayPetTabMotion.reduced, _tr(context, '减少动态效果', 'Reduce motion')),
     ];
     return SettingsSubpageScaffold(
       title: _tr(context, '主题设置', 'Theme settings'),
@@ -139,14 +128,30 @@ class _ThemeSettingsScreenState extends ConsumerState<ThemeSettingsScreen> {
         HayPetPreferenceGroup(
           title: _tr(context, '主题', 'Theme'),
           children: [
-            _AppearanceChoice<HayPetThemeMode>(
-              key: const ValueKey('theme-mode-select'),
-              title: _tr(context, '外观模式', 'Appearance mode'),
-              options: modes,
-              value: settings.themeMode,
+            HayPetPreferenceSwitch(
+              key: const ValueKey('theme-mode-system'),
+              title: _tr(context, '跟随系统', 'Follow system'),
+              value: settings.themeMode == HayPetThemeMode.system,
               onChanged: canEdit
-                  ? (mode) => _save(() =>
-                      ref.read(settingsProvider.notifier).setThemeMode(mode))
+                  ? (enabled) => _save(() => ref
+                      .read(settingsProvider.notifier)
+                      .setThemeMode(enabled
+                          ? HayPetThemeMode.system
+                          : (activeTheme.brightness == Brightness.dark
+                              ? HayPetThemeMode.dark
+                              : HayPetThemeMode.light)))
+                  : null,
+            ),
+            HayPetPreferenceSwitch(
+              key: const ValueKey('theme-mode-dark'),
+              title: _tr(context, '深色模式', 'Dark mode'),
+              value: activeTheme.brightness == Brightness.dark,
+              onChanged: canEdit && settings.themeMode != HayPetThemeMode.system
+                  ? (enabled) => _save(() => ref
+                      .read(settingsProvider.notifier)
+                      .setThemeMode(enabled
+                          ? HayPetThemeMode.dark
+                          : HayPetThemeMode.light))
                   : null,
             ),
             _AccentPalette(
@@ -162,22 +167,23 @@ class _ThemeSettingsScreenState extends ConsumerState<ThemeSettingsScreen> {
         HayPetPreferenceGroup(
           title: _tr(context, '底部导航', 'Bottom navigation'),
           children: [
-            _AppearanceChoice<HayPetNavStyle>(
+            HayPetPreferenceSwitch(
               key: const ValueKey('theme-navigation-style'),
-              title: _tr(context, '导航栏样式', 'Navigation style'),
-              options: styles,
-              value: appearance.style,
+              title: _tr(context, '悬浮胶囊', 'Floating navigation'),
+              value: appearance.style == HayPetNavStyle.floating,
               onChanged: canEdit
-                  ? (style) => _save(() => notifier.setStyle(style))
+                  ? (enabled) => _save(() => notifier.setStyle(enabled
+                      ? HayPetNavStyle.floating
+                      : HayPetNavStyle.docked))
                   : null,
             ),
-            _AppearanceChoice<HayPetNavLabels>(
+            HayPetPreferenceSwitch(
               key: const ValueKey('theme-navigation-labels'),
-              title: _tr(context, '标签显示', 'Label display'),
-              options: labels,
-              value: appearance.labels,
+              title: _tr(context, '显示文字', 'Show labels'),
+              value: appearance.labels != HayPetNavLabels.icons,
               onChanged: canEdit
-                  ? (labels) => _save(() => notifier.setLabels(labels))
+                  ? (enabled) => _save(() => notifier.setLabels(
+                      enabled ? HayPetNavLabels.all : HayPetNavLabels.icons))
                   : null,
             ),
             HayPetPreferenceSwitch(
@@ -186,6 +192,32 @@ class _ThemeSettingsScreenState extends ConsumerState<ThemeSettingsScreen> {
               value: appearance.selectedCapsule,
               onChanged: canEdit
                   ? (value) => _save(() => notifier.setCapsule(value))
+                  : null,
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        HayPetPreferenceGroup(
+          title: _tr(context, '交互动效', 'Transitions'),
+          children: [
+            _AppearanceChoice<HayPetTabMotion>(
+              key: const ValueKey('theme-navigation-motion'),
+              title: _tr(context, '页面切换动画', 'Page transitions'),
+              options: motions,
+              value: appearance.effectiveTabMotion,
+              onChanged: canEdit
+                  ? (value) => _save(() => notifier.setTabMotion(value))
+                  : null,
+            ),
+            HayPetPreferenceSwitch(
+              key: const ValueKey('theme-predictive-back'),
+              title: _tr(context, '预测式返回', 'Predictive back'),
+              summary: _tr(context, '关闭时使用普通页面返回动效',
+                  'Use the standard page transition when off'),
+              value: appearance.predictiveBack,
+              onChanged: canEdit
+                  ? (enabled) =>
+                      _save(() => notifier.setPredictiveBack(enabled))
                   : null,
             ),
           ],
@@ -237,56 +269,62 @@ class _AccentPalette extends StatelessWidget {
     return SizedBox(
       width: double.infinity,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        padding: const EdgeInsets.symmetric(vertical: 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(_tr(context, '主题色', 'Accent color'),
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                )),
-            const SizedBox(height: 2),
-            Text(
-              _accentName(context, selected),
-              key: const ValueKey('theme-current-accent'),
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(_tr(context, '主题色', 'Accent color'),
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      )),
+                  const SizedBox(height: 2),
+                  Text(
+                    _accentName(context, selected),
+                    key: const ValueKey('theme-current-accent'),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 8),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final availableColumns = (constraints.maxWidth / 48).floor();
-                // Balance seven dots into 4+3 on phones instead of an orphan
-                // single dot. On wide layouts present one compact row.
-                final columns = availableColumns >= accents.length
-                    ? accents.length
-                    : availableColumns.clamp(1, 4);
-                final width = (constraints.maxWidth / columns)
-                    .floorToDouble()
-                    .clamp(48.0,
-                        columns == accents.length ? 64.0 : double.infinity);
-                return Wrap(
-                  spacing: 0,
-                  runSpacing: 4,
-                  children: [
-                    for (final accent in accents)
-                      SizedBox(
-                        width: width,
-                        height: 48,
-                        child: _AccentDot(
-                          key: ValueKey('theme-accent-${accent.name}'),
-                          label: _accentName(context, accent),
-                          accent: applyHayPetAccent(brandScheme, accent),
-                          selected: selected == accent,
-                          onTap: onChanged == null
-                              ? null
-                              : () => onChanged!(accent),
-                        ),
-                      ),
-                  ],
-                );
-              },
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 3),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final width =
+                      (constraints.maxWidth / accents.length).clamp(48.0, 76.0);
+                  return SingleChildScrollView(
+                    key: const ValueKey('theme-accent-scroll'),
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (final accent in accents)
+                          SizedBox(
+                            width: width,
+                            height: 48,
+                            child: _AccentDot(
+                              key: ValueKey('theme-accent-${accent.name}'),
+                              label: _accentName(context, accent),
+                              accent: applyHayPetAccent(brandScheme, accent),
+                              selected: selected == accent,
+                              onTap: onChanged == null
+                                  ? null
+                                  : () => onChanged!(accent),
+                            ),
+                          ),
+                      ],
+                    ),
+                  );
+                },
+              ),
             ),
           ],
         ),

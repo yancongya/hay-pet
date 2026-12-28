@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
 import 'package:haypet_mobile/theme/theme.dart';
+import 'package:haypet_mobile/theme/appearance.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:haypet_mobile/models/weight_record.dart';
 import 'package:haypet_mobile/api/client.dart';
@@ -95,6 +96,34 @@ void main() {
       loader.addFont(File(path).readAsBytes().then(ByteData.sublistView));
       await loader.load();
     }
+  });
+  testWidgets(
+      'slide override also moves the real record editor when system animation is off',
+      (tester) async {
+    tester.binding.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(
+        tester.binding.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await pumpComposer(tester,
+        reduceMotion: true,
+        theme: HayPetTheme.forBrightness(Brightness.light,
+            appearance:
+                const HayPetAppearance(tabMotion: HayPetTabMotion.slide)));
+    final rect = tester.getRect(_body);
+    final gesture =
+        await tester.startGesture(Offset(rect.center.dx, rect.top + 35));
+    await gesture.moveBy(const Offset(-110, 0));
+    await tester.pump();
+    expect(_translation(tester), closeTo(-110, 1));
+    await gesture.moveBy(const Offset(-80, 0));
+    await tester.pump();
+    await gesture.up();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(_translation(tester), isNot(0));
+    await tester.pumpAndSettle();
+    _expectTab(tester, 'expense');
+    expect(tester.takeException(), isNull);
   });
   testWidgets(
       'horizontal body drag previews movement, cancel restores, commit changes one tab',

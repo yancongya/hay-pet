@@ -2,11 +2,11 @@
 
 ## Goal
 
-Provide a first-class `网课` destination for audio training. It lists pet-scoped audio assets, plays selected audio, supports loop/timer controls, and writes completed playback sessions into the event timeline as `record_type = online_lesson`. Flutter no longer exposes it as a bottom navigation tab; the actual player destination remains mounted in the home indexed shell.
+Provide a first-class `网课` destination for audio training. It lists pet-scoped audio assets, plays selected audio, supports loop/timer controls, and writes completed playback sessions into the event timeline as `record_type = online_lesson`. Flutter exposes it as a genuine Navigator subroute, never a bottom tab. The Home-scoped runtime owner remains mounted offstage (not a fifth tab or a second lesson view), preserving the single player, in-process timers, account-bound media use and pending schedule result across route exit/re-entry.
 
 ## Home shortcut preference
 
-- Pet profile keeps the unconditional lesson entry; opening it follows the existing parent `allowOpenLessons`/pop(true) navigation. The visibility preference is inside the actual lesson page, in the Miuix preference row “首页网课快捷入口”.
+- Pet profile keeps the unconditional lesson entry. Dashboard, Profile and Settings each push OnlineLessonsPage from their own route; the page has its own AppBar and no main bottom bar. System Back, predictive Back and page Back return to the exact origin; Settings → Profile → lessons returns first to Profile, not Home. The visibility preference is inside the actual lesson page, in the Miuix preference row “首页网课快捷入口”.
 - The preference displays or hides only the current pet's Dashboard shortcut. Default is on for parrots and off for other pet types until a user explicitly overrides it. Changing type uses the new type default only when no override exists.
 - Visitor/verified account values are device-local SharedPreferences keys scoped by backend/account namespace and pet ID; no server sync fields. Loading/unverified sessions cannot write. A stale session cannot write the next session's namespace.
 - Demo sessions use a separate in-memory map keyed by pet ID and bound to the current session auth revision; leaving demo/re-entering or a process restart clears overrides. No storage, account or backup preference is changed by demo shortcut toggles.
@@ -37,7 +37,7 @@ Provide a first-class `网课` destination for audio training. It lists pet-scop
 ## Flutter Mapping
 
 - Main shell: `flutter/lib/screens/home/home_screen.dart`
-- Bottom tab: `flutter/lib/widgets/hay_pet_bottom_bar.dart`
+- Main tab order: Home, Details, Insights, Photos (the central Add action is not a tab); lessons are excluded from this order.
 - Screen: `flutter/lib/screens/online_lessons/online_lessons_screen.dart`
 - Media model/repository: `flutter/lib/models/photo.dart`, `flutter/lib/repositories/photo_repository.dart`
 - Playback event model/repository: `flutter/lib/models/event_record.dart`, `flutter/lib/providers/event_providers.dart`
@@ -133,3 +133,29 @@ Provide a first-class `网课` destination for audio training. It lists pet-scop
   Home before/after. Evidence: `output/qa-runtime/lesson-shortcut-20261228/`.
 - This is a local widget/provider verification, not a physical Android or
   live backend account acceptance test.
+
+### Subroute and retained runtime verification (2026-12-28)
+
+- Home owns only one runtime; a lesson route mounts the one visible widget view.
+  Back navigation does not dispose the player or cancel the schedule. Normal
+  Home teardown still stops the player and releases its media use. The
+  visible route uses its own context for dialogs, date/time picker and feedback.
+- The host publishes a view stamped with the current session object and active
+  pet ID. The route displays only a matching view, and audio/event items are
+  additionally checked against the active pet. On a pet change, old playback
+  and current local timers/selection are detached without deleting the saved
+  native schedule for the other pet; a matching pet can restore that schedule.
+- Actual Android predictive gesture cancel/commit through the Flutter
+  platform back channel, the page Back button and system Back were tested.
+  Returning to Dashboard, Profile, Settings, Settings/Profile and the
+  previously selected Photos tab preserves the origin. Tag sheet Back closes
+  the sheet first. Playback completes after route closure and creates exactly
+  one event; hidden active-pet switching stops old playback without a new
+  event. The first frame after visible pet switching contains no old audio.
+- Final five-file widget/provider verification: 33/33 passed (no font env),
+  33/33 in the preceding real-font run, six files analyzed with no issues.
+  Evidence: output/qa-runtime/lesson-subroute-20261228/stamp-tests.log,
+  final-tests.log and six actual widget PNGs. The screenshot
+  demo-lesson-parrot-before.png shows the standalone page header without the
+  Home bottom bar. No physical phone, live account, native exact-alarm or APK
+  validation is claimed by these tests.

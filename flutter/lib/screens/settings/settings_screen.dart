@@ -10,6 +10,8 @@ import '../../widgets/auth/demo_mode_button.dart';
 import '../../utils/weight_units.dart';
 import '../../utils/user_facing_error.dart';
 import '../pet_profile/pet_profile_screen.dart';
+import '../online_lessons/online_lessons_screen.dart';
+import '../../l10n/app_localizations.dart';
 import 'account_management_screens.dart';
 import 'about_help_screens.dart';
 import 'app_lock_settings_screen.dart';
@@ -22,9 +24,9 @@ import 'sync_detail_screen.dart';
 import 'theme_settings_screen.dart';
 
 class SettingsScreen extends ConsumerWidget {
-  const SettingsScreen({super.key, this.allowOpenLessons = false});
+  const SettingsScreen({super.key, this.lessonRuntime});
 
-  final bool allowOpenLessons;
+  final OnlineLessonsRuntime? lessonRuntime;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -119,20 +121,22 @@ class SettingsScreen extends ConsumerWidget {
                             subtitle: pets.activePet == null
                                 ? '添加和管理宠物资料'
                                 : '当前 ${pets.activePet!.name} · 添加和管理资料',
-                            onTap: () async {
-                              final open =
-                                  await Navigator.of(context).push<bool>(
-                                MaterialPageRoute(
-                                    builder: (_) => PetProfileScreen(
-                                          allowOpenLessons: allowOpenLessons,
-                                        )),
-                              );
-                              if (context.mounted &&
-                                  open == true &&
-                                  allowOpenLessons) {
-                                Navigator.of(context).pop(true);
-                              }
-                            },
+                            onTap: () => _push(context,
+                                PetProfileScreen(lessonRuntime: lessonRuntime)),
+                          ),
+                          _OptionTile(
+                            testKey: const ValueKey('settings-lesson-open'),
+                            icon: Icons.school_outlined,
+                            title: Localizations.of<AppLocalizations>(
+                                        context, AppLocalizations)
+                                    ?.lessonToolTitle ??
+                                '语音训练 / 网课',
+                            subtitle: Localizations.of<AppLocalizations>(
+                                        context, AppLocalizations)
+                                    ?.lessonToolDescription ??
+                                '音频学习、循环播放和播放记录',
+                            onTap: () => OnlineLessonsPage.show(context,
+                                runtime: lessonRuntime),
                           ),
                           _OptionTile(
                             testKey: const ValueKey('settings-ai'),

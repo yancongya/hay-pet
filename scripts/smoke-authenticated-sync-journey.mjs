@@ -336,6 +336,30 @@ async function submitFlutterCredentials(page, username, password, expectedUserId
   return persistedToken;
 }
 
+// Settings groups sit in a lazy Flutter ListView. A Playwright locator cannot
+// auto-scroll to semantics that Flutter has not built yet. Scroll the actual
+// list, not the offscreen semantics DOM, and require the exact real entry.
+async function findFlutterBuildSettingsEntry(page, title) {
+  await page.getByRole('button',{name:'设置',exact:true}).last().click();
+  await page.locator('flt-semantics',{hasText:/同步、数据、偏好和账号管理/}).last()
+    .waitFor({state:'visible',timeout:15000});
+  const entry=page.locator('flt-semantics[role="button"]',{
+    hasText:new RegExp(`^${escapeExactRegex(title)}(?:\\s|$)`),
+  }).last();
+  const viewport=page.viewportSize();
+  if(!viewport)throw Error('Settings viewport missing');
+  for(let step=0;step<=10;step++){
+    const bounds=await entry.count()?await entry.boundingBox():null;
+    if(bounds && bounds.width>0 && bounds.height>0
+      && bounds.y+bounds.height/2>85 && bounds.y+bounds.height/2<viewport.height-12) return entry;
+    if(step===10)break;
+    await page.mouse.move(viewport.width/2,viewport.height*0.65);
+    await page.mouse.wheel(0,Math.floor(viewport.height*0.55));
+    await page.waitForTimeout(400);
+  }
+  throw Error(`Flutter Settings entry not visible after bounded list scroll: ${title}`);
+}
+
 async function assertFlutterBuildIdentity(page, baseUrl, token, seededDevice, outputDir) {
   await mkdir(outputDir,{recursive:true});
   const manifestResponse=await page.request.get(new URL('version.json',baseUrl.endsWith('/')?baseUrl:baseUrl+'/').href);
@@ -351,8 +375,7 @@ async function assertFlutterBuildIdentity(page, baseUrl, token, seededDevice, ou
     await page.reload({waitUntil:'domcontentloaded',timeout:30000});
     await page.waitForSelector('flutter-view',{state:'attached',timeout:120000});
     await enableFlutterSemantics(page);
-    await page.getByRole('button',{name:'设置',exact:true}).last().click();
-    await page.locator('flt-semantics[role="button"]',{hasText:/^关于 HeyPet/}).last().click();
+    await (await findFlutterBuildSettingsEntry(page,'关于 HeyPet')).click();
     await page.locator('flt-semantics').filter({hasText:version}).last().waitFor({timeout:30000});
     await page.locator('flt-semantics').filter({hasText:/当前构建不支持签名热补丁/}).last().waitFor({timeout:15000});
     await page.screenshot({path:join(outputDir,'flutter-web-build-identity.png')});
@@ -361,10 +384,10 @@ async function assertFlutterBuildIdentity(page, baseUrl, token, seededDevice, ou
     await page.reload({waitUntil:'domcontentloaded',timeout:30000});
     await page.waitForSelector('flutter-view',{state:'attached',timeout:120000});
     await enableFlutterSemantics(page);
-    await page.getByRole('button',{name:'设置',exact:true}).last().click();
+    const deviceEntry=await findFlutterBuildSettingsEntry(page,'设备管理');
     const listing=await waitForActionResponse(page,response=>
       response.request().method()==='GET' && response.url().includes('/devices?view='),
-      ()=>page.locator('flt-semantics[role="button"]',{hasText:/^设备管理/}).first().click());
+      ()=>deviceEntry.click());
     if(!listing.ok())throw Error('Flutter device management did not load its real list');
     let matched=false;
     for(let i=0;i<40;i++){
@@ -378,6 +401,16 @@ async function assertFlutterBuildIdentity(page, baseUrl, token, seededDevice, ou
     if(otaRequests.length)throw Error('Unsupported Flutter Web build attempted an OTA service');
     if(runtimeErrors.length)throw Error('Flutter build identity raised runtime errors: '+runtimeErrors.join(', '));
     await writeFile(join(outputDir,'flutter-web-build-identity.json'),JSON.stringify({version,existingDeviceUpdated:true,unsupportedPatchNoNetwork:true,runtimeErrors:runtimeErrors.length},null,2));
+  }catch(error){
+    // Preserve the actual failing route before the mandatory cleanup reload.
+    try{
+      await page.screenshot({path:join(outputDir,'flutter-web-build-identity-failure.png')});
+      const labels=await page.locator('flt-semantics').evaluateAll(elements=>elements.map(element=>({
+        role:element.getAttribute('role'),label:element.getAttribute('aria-label'),text:element.textContent?.trim(),
+      })));
+      await writeFile(join(outputDir,'flutter-web-build-identity-failure.json'),JSON.stringify({message:error.message,labels},null,2));
+    }catch{ /* retain the original assertion failure */ }
+    throw error;
   }finally{
     page.off('request',observe);
     page.off('pageerror',onPageError);
@@ -450,7 +483,7 @@ async function assertRecordForms(vueClient, flutterPage, token, pet, outputDir) 
   await flutterPage.getByText('还可 2', { exact: true }).click();
   const [videoChooser] = await Promise.all([
     flutterPage.waitForEvent('filechooser'),
-    flutterPage.getByText('选择视频', { exact: true }).click(),
+    flutterVideoSource(flutterPage).click(),
   ]);
   const videoResponse = await waitForActionResponse(flutterPage, response =>
     response.request().method() === 'POST' && response.url().endsWith(`/pets/${pet.id}/media/upload`),
@@ -745,6 +778,12 @@ function flutterAlbumSource(page) {
   return page.locator('flt-semantics[flt-semantics-identifier="media-source-album"]')
     .or(page.getByText('从相册选择照片', { exact: true }));
 }
+// Video and photo now use the same mixed album selector. Retain only the
+// exact legacy video label as a compatibility fallback for old candidates.
+function flutterVideoSource(page) {
+  return page.locator('flt-semantics[flt-semantics-identifier="media-source-album"]')
+    .or(page.getByText('选择视频', { exact: true }));
+}
 
 async function assertCatalogPickerUploads(webPage, flutterPage, token, pet, audioFixture, outputDir) {
   await flutterPage.getByRole('button', { name: /^(添加到相册|上传照片)$/, exact: true }).click();
@@ -837,9 +876,20 @@ async function assertCatalogPickerUploads(webPage, flutterPage, token, pet, audi
       && photo.url === expected.url && photo.size_bytes === expected.size_bytes))) {
     throw new Error('Picker uploads did not survive REST catalog readback');
   }
+  // Voice training is now a real Navigator subroute. Return through its
+  // actual back control before the subsequent Settings journey; never
+  // reload the page to conceal a route or account-state regression.
+  const lessonBack = flutterPage.getByRole('button', { name: /^(返回|Back)$/, exact: true });
+  const mainHome = flutterPage.getByRole('button', { name: /^(首页|Home)$/, exact: true }).last();
+  await mainHome.waitFor({ state: 'hidden' });
+  await lessonBack.click();
+  await mainHome.waitFor({ state: 'visible' });
+  await lessonBack.waitFor({ state: 'hidden' });
+  await flutterPage.screenshot({ path: join(outputDir, 'lesson-return-home-flutter.png') });
   return { albumPhotoId: image.id, courseAudioId: audio.id, playbackEventId: event.id,
     actualFlutterPickers: true, webRealtimeReadback: true, webImageDecoded: true,
-    webAudioPlaybackRecorded: true, flutterPlaybackRealtimeReadback: true, restReadback: true };
+    webAudioPlaybackRecorded: true, flutterPlaybackRealtimeReadback: true, restReadback: true,
+    lessonReturnedToMain: true };
 }
 
 async function assertFlutterVideoPlayback(page, outputDir, name) {
@@ -1416,6 +1466,20 @@ async function assertProfileMediaJourney(browser, client, account, pet, outputDi
   }
 }
 
+// Profile chips expose the pet name through aria-label, while the active
+// editable field merges its label and value into one semantics button.
+// Inspect both text and accessibility labels so a stale account cannot hide
+// in a combined semantic node (or a chip with an empty textContent).
+async function flutterSemanticsContains(page, name) {
+  return page.locator('flt-semantics').evaluateAll((nodes, text) =>
+    nodes.some(node => (node.textContent || '').includes(text) ||
+      (node.getAttribute('aria-label') || '').includes(text)), name);
+}
+
+function escapeExactRegex(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 async function assertAccountPresetSwitch(existing, initialAccounts, outputDir) {
   const web = existing.vue.page;
   const flutter = existing.flutter.page;
@@ -1485,12 +1549,21 @@ async function assertAccountPresetSwitch(existing, initialAccounts, outputDir) {
     await flutter.locator('flt-semantics[role="button"]', { hasText: /^云服务\n/ }).first().waitFor();
     const profileEntry = flutter.locator('flt-semantics[role="button"]', { hasText: /^宠物档案\n/ }).first();
     await profileEntry.click();
-    await flutter.getByText(account.petName, { exact: true }).first().waitFor();
-    if (await flutter.getByText(absent.petName, { exact: true }).count()) throw new Error('Flutter exposes prior-account pet');
+    // A chip alone proves discovery, not which profile was selected; assert
+    // both the exact accessible chip and the exact active profile name field.
+    const currentPetChip = flutter.getByRole('checkbox', { name: account.petName, exact: true });
+    const currentProfileName = flutter.locator('flt-semantics[role="button"]', {
+      hasText: new RegExp(`^名字\\s+${escapeExactRegex(account.petName)}$`),
+    });
+    await currentPetChip.waitFor({ state: 'visible' });
+    await currentProfileName.waitFor({ state: 'visible' });
+    if (await flutterSemanticsContains(flutter, absent.petName)) {
+      throw new Error('Flutter exposes prior-account pet');
+    }
     await flutter.getByRole('checkbox', { name: '添加', exact: true }).first().click();
     const flutterPreset = flutter.getByText(account.preset.name, { exact: true });
     await flutterPreset.waitFor();
-    if (await flutter.getByText(absent.preset.name, { exact: true }).count()) {
+    if (await flutterSemanticsContains(flutter, absent.preset.name)) {
       throw new Error('Flutter exposes prior-account avatar preset');
     }
     // Flutter's canvas image is outside the text-only semantics bounds. The

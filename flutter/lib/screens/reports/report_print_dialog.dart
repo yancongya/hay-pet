@@ -11,6 +11,7 @@ import '../../providers/media_access_provider.dart';
 import '../../services/media_access_service.dart';
 import '../../utils/export_downloader.dart';
 import '../../theme/tokens.dart';
+import '../../theme/appearance.dart';
 import '../../utils/insights_metrics.dart';
 import '../../utils/report_summaries.dart';
 import '../../widgets/common/media_image.dart';
@@ -92,6 +93,9 @@ class _ReportPrintDialogState extends ConsumerState<ReportPrintDialog>
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 3800),
+      // The app's local motion choice is authoritative. Explicit slide must
+      // not be silently shortened by the platform's accessibility factor.
+      animationBehavior: AnimationBehavior.preserve,
     );
     _printerSlide = CurvedAnimation(
       parent: _controller,
@@ -119,7 +123,7 @@ class _ReportPrintDialogState extends ConsumerState<ReportPrintDialog>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (!HayPetAppearance.tabMotionEnabled(context)) {
       _controller.stop();
       _controller.value = 1;
     }
@@ -180,7 +184,7 @@ class _ReportPrintDialogState extends ConsumerState<ReportPrintDialog>
   }
 
   Future<void> _dismissPrinted() async {
-    if (!MediaQuery.disableAnimationsOf(context)) {
+    if (HayPetAppearance.tabMotionEnabled(context)) {
       await _controller.reverse();
     }
     if (mounted) Navigator.of(context).pop();
@@ -267,6 +271,7 @@ class _ReportPrintDialogState extends ConsumerState<ReportPrintDialog>
                               offset: Offset(0, _dragOffset),
                               child: ClipRect(
                                 child: SizedBox(
+                                  key: const ValueKey('report-visible-paper'),
                                   height: isPrinted ? maxPaper : visiblePaper,
                                   width: paperWidth,
                                   child: OverflowBox(
@@ -324,7 +329,7 @@ class _ReportPrintDialogState extends ConsumerState<ReportPrintDialog>
                     right: 14,
                     bottom: 10,
                     child: IgnorePointer(
-                      ignoring: !isPrinted,
+                      ignoring: !isPrinted || _actionsOpacity.value < 0.99,
                       child: FadeTransition(
                         opacity: _actionsOpacity,
                         child: _ReportActions(

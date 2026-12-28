@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../widgets/common/miuix_select.dart';
 import '../../widgets/common/miuix_segmented_control.dart';
+import '../../widgets/common/directional_sub_tab_swipe.dart';
 
 import '../../models/pet.dart';
 import '../../providers/event_providers.dart';
@@ -45,8 +46,25 @@ class _InsightsScreenState extends ConsumerState<InsightsPlaceholder> {
     });
   }
 
-  void _goLatest(DateTime date) {
-    setState(() => _focusDate = date);
+  void _goLatest(DateTime? latestRecord, DateTime currentFocus) {
+    final target = latestRecord ?? DateTime.now();
+    final currentPeriod = buildInsightPeriod(_scope, currentFocus);
+    final targetScope =
+        _scope == InsightScope.all ? InsightScope.month : _scope;
+    final alreadyLatest =
+        _scope == targetScope && currentPeriod.contains(target);
+    setState(() {
+      _scope = targetScope;
+      _focusDate = target;
+    });
+    // Returning to the same period is intentionally idempotent, but an
+    // apparently inert toolbar button should still explain its result.
+    if (alreadyLatest) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+        content: Text(latestRecord == null ? '暂无记录，已在当前周期' : '已在最新记录周期'),
+        duration: const Duration(milliseconds: 1400),
+      ));
+    }
   }
 
   @override
@@ -97,10 +115,18 @@ class _InsightsScreenState extends ConsumerState<InsightsPlaceholder> {
       petConfig: petConfig,
     );
 
-    return ListView(
-      padding: HayPetTabLayout.scrollPadding,
-      children: [
-        _InsightsControls(
+    return DirectionalSubTabSwipe(
+      index: _type.index,
+      count: InsightType.values.length,
+      onChanged: (index) => setState(() => _type = InsightType.values[index]),
+      header: Padding(
+        padding: EdgeInsets.fromLTRB(
+          HayPetTabLayout.scrollPadding.left,
+          HayPetTabLayout.scrollPadding.top,
+          HayPetTabLayout.scrollPadding.right,
+          6,
+        ),
+        child: _InsightsControls(
           type: _type,
           scope: _scope,
           periodLabel: metrics.period.label,
@@ -108,20 +134,29 @@ class _InsightsScreenState extends ConsumerState<InsightsPlaceholder> {
           onScopeChanged: _setScope,
           onPrevious: () => _shiftPeriod(-1, focusDate),
           onNext: () => _shiftPeriod(1, focusDate),
-          onLatest: () => _goLatest(latestForType ?? newest ?? DateTime.now()),
+          onLatest: () => _goLatest(latestForType ?? newest, focusDate),
           onShare: () => _openReport(context, pet, metrics),
         ),
-        const SizedBox(height: 6),
-        SectionCard(
-          child: _SummarySection(type: _type, metrics: metrics),
+      ),
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(
+          HayPetTabLayout.scrollPadding.left,
+          0,
+          HayPetTabLayout.scrollPadding.right,
+          HayPetTabLayout.scrollPadding.bottom,
         ),
-        SectionCard(
-          child: _TrendSection(type: _type, metrics: metrics),
-        ),
-        SectionCard(
-          child: _BreakdownSection(type: _type, metrics: metrics),
-        ),
-      ],
+        children: [
+          SectionCard(
+            child: _SummarySection(type: _type, metrics: metrics),
+          ),
+          SectionCard(
+            child: _TrendSection(type: _type, metrics: metrics),
+          ),
+          SectionCard(
+            child: _BreakdownSection(type: _type, metrics: metrics),
+          ),
+        ],
+      ),
     );
   }
 
@@ -226,8 +261,9 @@ class _InsightsControls extends StatelessWidget {
                 icon: const Icon(Icons.chevron_right),
               ),
               IconButton(
+                key: const ValueKey('insights-go-latest'),
                 tooltip: '最新',
-                onPressed: scope == InsightScope.all ? null : onLatest,
+                onPressed: onLatest,
                 icon: const Icon(Icons.today_outlined),
               ),
               IconButton(

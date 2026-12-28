@@ -22,6 +22,7 @@ import 'package:haypet_mobile/screens/insights/insights_placeholder.dart';
 import 'package:haypet_mobile/screens/online_lessons/online_lessons_screen.dart';
 import 'package:haypet_mobile/screens/photos/photos_screen.dart';
 import 'package:haypet_mobile/theme/theme.dart';
+import 'package:haypet_mobile/theme/appearance.dart';
 import 'package:haypet_mobile/widgets/dashboard_page.dart';
 import 'package:haypet_mobile/widgets/hay_pet_bottom_bar.dart';
 import 'package:haypet_mobile/widgets/insights/insight_trend_card.dart';
@@ -41,6 +42,7 @@ Future<ProviderContainer> _mount(
   double width = 390,
   double scale = 1,
   bool reduceMotion = false,
+  HayPetTabMotion tabMotion = HayPetTabMotion.slide,
 }) async {
   SharedPreferences.setMockInitialValues(
       demo ? {'access_token': 'demo-token'} : {});
@@ -58,7 +60,9 @@ Future<ProviderContainer> _mount(
     await db.close();
   });
   if (demo) await container.read(sessionProvider.notifier).load();
-  var theme = dark ? HayPetTheme.dark : HayPetTheme.light;
+  var theme = HayPetTheme.forBrightness(
+      dark ? Brightness.dark : Brightness.light,
+      appearance: HayPetAppearance(tabMotion: tabMotion));
   if (!kIsWeb && Platform.environment['HAYPET_TAB_MOTION_FONT'] != null) {
     theme = theme.copyWith(
       textTheme: theme.textTheme.apply(fontFamily: 'Noto Sans SC'),
@@ -257,9 +261,49 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+      'local slide override follows finger even when Android disables transitions',
+      (tester) async {
+    tester.binding.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(
+        tester.binding.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await _mount(tester, reduceMotion: true, tabMotion: HayPetTabMotion.slide);
+    final rect = tester.getRect(_body);
+    final gesture = await tester
+        .startGesture(Offset(rect.left + rect.width * .78, rect.center.dy));
+    await gesture.moveBy(Offset(-rect.width * .42, 0));
+    await tester.pump();
+    expect(find.byType(DetailsScreen), findsOneWidget);
+    expect(_offset(tester, 0), lessThan(-.15));
+    expect(_offset(tester, 1), greaterThan(0));
+    await gesture.up();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(_offset(tester, 0), isNot(0));
+    await tester.pumpAndSettle();
+    expect(_index(tester), 1);
+    expect(_offset(tester, 1), 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('explicit reduced choice applies even when system allows motion',
+      (tester) async {
+    await _mount(tester, tabMotion: HayPetTabMotion.reduced);
+    final rect = tester.getRect(_body);
+    final gesture = await tester
+        .startGesture(Offset(rect.left + rect.width * .78, rect.center.dy));
+    await gesture.moveBy(Offset(-rect.width * .45, 0));
+    await tester.pump();
+    expect(_offset(tester, 0), 0);
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(_index(tester), 1);
+  });
+
   testWidgets('reduced motion commits directly with no moving neighbor',
       (tester) async {
-    await _mount(tester, reduceMotion: true);
+    await _mount(tester, reduceMotion: true, tabMotion: HayPetTabMotion.system);
     final rect = tester.getRect(_body);
     final gesture = await tester.startGesture(
       Offset(rect.left + rect.width * .78, rect.center.dy),
@@ -356,6 +400,105 @@ void main() {
   });
 
   testWidgets(
+      'nested details and insights swipe children first and hand off only at edges',
+      (tester) async {
+    await _mount(tester, demo: true, reduceMotion: true);
+    await tester.tap(find.byKey(const ValueKey('bottom-tab-1')));
+    await tester.pumpAndSettle();
+    bool selected(String key) =>
+        tester
+            .widget<Semantics>(find.byKey(ValueKey(key)))
+            .properties
+            .selected ==
+        true;
+    final rect = tester.getRect(_body);
+    Offset start(int direction) =>
+        Offset(rect.center.dx + direction * rect.width * .26, rect.top + 18);
+    Future<void> swipe(int direction) =>
+        _swipe(tester, direction, start: start(direction));
+    expect(selected('details-filter-all'), isTrue);
+    final detailHeader = find.byKey(const ValueKey('details-filter-all'));
+    final bottom = find.byType(HayPetBottomBar);
+    final headerBefore = tester.getRect(detailHeader);
+    final bottomBefore = tester.getRect(bottom);
+    final touch = await tester.startGesture(start(1));
+    await touch.moveBy(Offset(-rect.width * .33, 0));
+    await tester.pump();
+    expect(_index(tester), 1);
+    final transform = find.byKey(const ValueKey('sub-tab-translation'));
+    expect(tester.widget<Transform>(transform).transform.getTranslation().x,
+        lessThan(0));
+    expect(tester.getRect(detailHeader), headerBefore);
+    expect(tester.getRect(bottom), bottomBefore);
+    await _capture(tester, 'details-content-only-drag');
+    await touch.cancel();
+    await tester.pumpAndSettle();
+    expect(selected('details-filter-all'), isTrue);
+    expect(tester.widget<Transform>(transform).transform.getTranslation().x, 0);
+    for (final filter in ['weight', 'expense', 'event']) {
+      await swipe(1);
+      expect(_index(tester), 1);
+      expect(selected('details-filter-$filter'), isTrue,
+          reason: 'expected detail $filter to be selected');
+    }
+    await swipe(1);
+    expect(_index(tester), 2);
+    expect(selected('insights-filter-weight'), isTrue);
+    final insightHeader = find.byKey(const ValueKey('insights-filter-toolbar'));
+    final insightBefore = tester.getRect(insightHeader);
+    final insightDrag = await tester.startGesture(start(1));
+    await insightDrag.moveBy(Offset(-rect.width * .33, 0));
+    await tester.pump();
+    expect(tester.widget<Transform>(transform).transform.getTranslation().x,
+        lessThan(0));
+    expect(tester.getRect(insightHeader), insightBefore);
+    expect(tester.getRect(bottom), bottomBefore);
+    await _capture(tester, 'insights-content-only-drag');
+    await insightDrag.cancel();
+    await tester.pumpAndSettle();
+    // Direct sub-tab tap also animates content, not the fixed controls.
+    await tester.tap(find.byKey(const ValueKey('insights-filter-expense')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(tester.widget<Transform>(transform).transform.getTranslation().x,
+        greaterThan(0));
+    expect(tester.getRect(insightHeader), insightBefore);
+    await _capture(tester, 'insights-content-only-tap');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('insights-filter-weight')));
+    await tester.pumpAndSettle();
+    for (final type in ['expense', 'event']) {
+      await swipe(1);
+      expect(_index(tester), 2);
+      expect(selected('insights-filter-$type'), isTrue,
+          reason: 'expected insight $type to be selected');
+    }
+    await swipe(1);
+    expect(_index(tester), 4);
+    await swipe(-1);
+    expect(_index(tester), 2);
+    expect(selected('insights-filter-event'), isTrue);
+    for (final type in ['expense', 'weight']) {
+      await swipe(-1);
+      expect(_index(tester), 2);
+      expect(selected('insights-filter-$type'), isTrue,
+          reason: 'expected insight $type to be selected');
+    }
+    await swipe(-1);
+    expect(_index(tester), 1);
+    expect(selected('details-filter-event'), isTrue);
+    for (final filter in ['expense', 'weight', 'all']) {
+      await swipe(-1);
+      expect(_index(tester), 1);
+      expect(selected('details-filter-$filter'), isTrue,
+          reason: 'expected detail $filter to be selected');
+    }
+    await swipe(-1);
+    expect(_index(tester), 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
       'live demo keeps chart touch, scroll position and lessons separate',
       (tester) async {
     final container = await _mount(tester, demo: true);
@@ -425,6 +568,13 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(_index(tester), 2, reason: 'The chart owns its scrub gesture');
+    // The lazy ListView may have removed its scrolled-off controls.
+    tester.state<ScrollableState>(insightsScrollable).position.jumpTo(0);
+    await tester.pumpAndSettle();
+    final selected = tester.widget<Semantics>(
+        find.byKey(const ValueKey('insights-filter-weight')));
+    expect(selected.properties.selected, isTrue,
+        reason: 'The chart does not switch child tabs either');
     await tester.tap(find.byKey(const ValueKey('bottom-tab-0')));
     await tester.pumpAndSettle();
     expect(scroll.pixels, closeTo(oldOffset, .5));
@@ -432,12 +582,12 @@ void main() {
     await tester.ensureVisible(shortcut);
     await tester.tap(shortcut);
     await tester.pumpAndSettle();
-    expect(_index(tester), 3);
-    await _swipe(tester, 1);
-    await _swipe(tester, -1);
-    expect(_index(tester), 3);
-    await tester.tap(find.byKey(const ValueKey('lesson-back-home')));
+    expect(find.byType(OnlineLessonsPage), findsOneWidget);
+    expect(find.byType(HayPetBottomBar), findsNothing);
+    expect(find.byKey(const ValueKey('lesson-route-back')), findsOneWidget);
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
+    expect(find.byType(OnlineLessonsPage), findsNothing);
     expect(_index(tester), 0);
     await tester.tap(find.byKey(const ValueKey('bottom-add-record')));
     await tester.pumpAndSettle();

@@ -4,6 +4,9 @@ enum HayPetNavStyle { docked, floating }
 
 enum HayPetNavLabels { all, selected, icons }
 
+/// Page gestures can opt into motion without changing system animation settings.
+enum HayPetTabMotion { system, slide, reduced }
+
 enum HayPetAccent { brand, blue, green, purple, rose, teal, slate }
 
 /// Client-only, device-local presentation preferences. The existing account
@@ -15,12 +18,38 @@ class HayPetAppearance extends ThemeExtension<HayPetAppearance> {
     this.labels = HayPetNavLabels.all,
     this.selectedCapsule = false,
     this.accent = HayPetAccent.brand,
-  });
+    this.tabMotion = HayPetTabMotion.slide,
+    bool? predictiveBack,
+  })  : _predictiveBack = predictiveBack,
+        _currentMotionPolicy = true;
 
   final HayPetNavStyle style;
   final HayPetNavLabels labels;
   final bool selectedCapsule;
   final HayPetAccent accent;
+  final HayPetTabMotion tabMotion;
+  // A live DEV instance from the earlier system-default version has no
+  // policy marker. A nullable field lets it migrate without reinitializing
+  // the session or losing an explicit reduced-motion choice.
+  final bool? _currentMotionPolicy;
+  HayPetTabMotion get effectiveTabMotion =>
+      tabMotion == HayPetTabMotion.system && _currentMotionPolicy != true
+          ? HayPetTabMotion.slide
+          : tabMotion;
+  // Nullable backing storage is safe when a running DEV instance predates
+  // this preference; newly introduced fields are null on those instances.
+  final bool? _predictiveBack;
+  bool get predictiveBack => _predictiveBack ?? true;
+
+  bool allowsTabMotion({required bool systemDisabled}) =>
+      switch (effectiveTabMotion) {
+        HayPetTabMotion.system => !systemDisabled,
+        HayPetTabMotion.slide => true,
+        HayPetTabMotion.reduced => false,
+      };
+
+  static bool tabMotionEnabled(BuildContext context) => of(context)
+      .allowsTabMotion(systemDisabled: MediaQuery.disableAnimationsOf(context));
 
   static HayPetAppearance of(BuildContext context) =>
       Theme.of(context).extension<HayPetAppearance>() ??
@@ -32,12 +61,16 @@ class HayPetAppearance extends ThemeExtension<HayPetAppearance> {
     HayPetNavLabels? labels,
     bool? selectedCapsule,
     HayPetAccent? accent,
+    HayPetTabMotion? tabMotion,
+    bool? predictiveBack,
   }) =>
       HayPetAppearance(
         style: style ?? this.style,
         labels: labels ?? this.labels,
         selectedCapsule: selectedCapsule ?? this.selectedCapsule,
         accent: accent ?? this.accent,
+        tabMotion: tabMotion ?? effectiveTabMotion,
+        predictiveBack: predictiveBack ?? this.predictiveBack,
       );
 
   @override
@@ -49,9 +82,19 @@ class HayPetAppearance extends ThemeExtension<HayPetAppearance> {
         values.where((item) => item.name == value).firstOrNull ?? fallback;
     return HayPetAppearance(
       style: read(HayPetNavStyle.values, raw['style'], HayPetNavStyle.docked),
-      labels: read(HayPetNavLabels.values, raw['labels'], HayPetNavLabels.all),
+      // The former selected-only option maps to the enabled text switch.
+      labels: raw['labels'] == HayPetNavLabels.icons.name
+          ? HayPetNavLabels.icons
+          : HayPetNavLabels.all,
       selectedCapsule: raw['selected_capsule'] == true,
       accent: read(HayPetAccent.values, raw['accent'], HayPetAccent.brand),
+      tabMotion: read(
+          HayPetTabMotion.values,
+          raw['tab_motion'] == 'system' && raw['tab_motion_explicit'] != true
+              ? null
+              : raw['tab_motion'],
+          HayPetTabMotion.slide),
+      predictiveBack: raw['predictive_back'] != false,
     );
   }
 
@@ -60,6 +103,9 @@ class HayPetAppearance extends ThemeExtension<HayPetAppearance> {
         'labels': labels.name,
         'selected_capsule': selectedCapsule,
         'accent': accent.name,
+        'tab_motion': effectiveTabMotion.name,
+        'tab_motion_explicit': true,
+        'predictive_back': predictiveBack,
       };
 
   @override
@@ -68,10 +114,13 @@ class HayPetAppearance extends ThemeExtension<HayPetAppearance> {
       style == other.style &&
       labels == other.labels &&
       selectedCapsule == other.selectedCapsule &&
-      accent == other.accent;
+      accent == other.accent &&
+      effectiveTabMotion == other.effectiveTabMotion &&
+      predictiveBack == other.predictiveBack;
 
   @override
-  int get hashCode => Object.hash(style, labels, selectedCapsule, accent);
+  int get hashCode => Object.hash(style, labels, selectedCapsule, accent,
+      effectiveTabMotion, predictiveBack);
 }
 
 /// Change only the primary color family; keep semantic success, error,

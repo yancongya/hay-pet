@@ -29,10 +29,118 @@ import '../../widgets/common/app_empty.dart';
 import '../../widgets/common/preference_group.dart';
 import '../../widgets/lesson_schedule_countdown.dart';
 
+/// Home owns one runtime while the lesson page is a real, disposable route.
+/// The retained State alone owns the player, timers and account-bound media use.
+/// The route mounts only its view; there is no second player/view in the tab tree.
+class OnlineLessonsRuntime extends ValueNotifier<Widget?> {
+  OnlineLessonsRuntime() : super(null);
+
+  BuildContext? _routeContext;
+  SessionState? _viewSession;
+  String? _viewPetId;
+  bool _disposed = false;
+
+  BuildContext? get _visibleContext =>
+      _routeContext?.mounted == true ? _routeContext : null;
+
+  void _attach(BuildContext context) => _routeContext = context;
+  void _detach(BuildContext context) {
+    if (identical(_routeContext, context)) _routeContext = null;
+  }
+
+  bool _matches(SessionState session, String? petId) =>
+      identical(_viewSession, session) && _viewPetId == petId;
+
+  void _publish(Widget view, SessionState session, String? petId) {
+    if (_disposed) return;
+    _viewSession = session;
+    _viewPetId = petId;
+    value = view;
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _routeContext = null;
+    super.dispose();
+  }
+}
+
+/// A normal Navigator subpage, not an additional destination in the bottom bar.
+class OnlineLessonsPage extends ConsumerStatefulWidget {
+  const OnlineLessonsPage({super.key, this.runtime});
+  final OnlineLessonsRuntime? runtime;
+
+  static Future<void> show(BuildContext context,
+          {OnlineLessonsRuntime? runtime}) =>
+      Navigator.of(context).push<void>(MaterialPageRoute(
+        settings: const RouteSettings(name: 'online-lessons'),
+        builder: (_) => OnlineLessonsPage(runtime: runtime),
+      ));
+
+  @override
+  ConsumerState<OnlineLessonsPage> createState() => _OnlineLessonsPageState();
+}
+
+class _OnlineLessonsPageState extends ConsumerState<OnlineLessonsPage> {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    widget.runtime?._attach(context);
+  }
+
+  @override
+  void dispose() {
+    widget.runtime?._detach(context);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final runtime = widget.runtime;
+    final session = ref.watch(sessionProvider);
+    final petId =
+        ref.watch(petStateProvider.select((state) => state.activePet?.id));
+    return PopScope(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop && mounted) {
+          final petId = ref.read(petStateProvider).activePet?.id;
+          if (petId != null) {
+            ref.invalidate(lessonShortcutScheduleProvider(petId));
+          }
+        }
+      },
+      child: Scaffold(
+        backgroundColor: HayPetSurface.scaffold(context),
+        appBar: AppBar(
+          leading: const BackButton(key: ValueKey('lesson-route-back')),
+          title: Text(
+              Localizations.of<AppLocalizations>(context, AppLocalizations)
+                      ?.lessonToolTitle ??
+                  '语音训练 / 网课'),
+        ),
+        body: SafeArea(
+          top: false,
+          child: runtime == null
+              ? const OnlineLessonsScreen()
+              : ValueListenableBuilder<Widget?>(
+                  valueListenable: runtime,
+                  builder: (_, view, __) =>
+                      runtime._matches(session, petId) && view != null
+                          ? view
+                          : const Center(child: CircularProgressIndicator()),
+                ),
+        ),
+      ),
+    );
+  }
+}
+
 class OnlineLessonsScreen extends ConsumerStatefulWidget {
-  const OnlineLessonsScreen({super.key, this.player});
+  const OnlineLessonsScreen({super.key, this.player, this.runtime});
 
   final AudioPlayer? player;
+  final OnlineLessonsRuntime? runtime;
 
   @override
   ConsumerState<OnlineLessonsScreen> createState() =>
@@ -97,12 +205,48 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
     super.dispose();
   }
 
+  // The runtime host may be offstage, but dialogs and visible feedback are
+  // anchored to the lesson's actual route when it is open.
+  BuildContext get _interactionContext =>
+      widget.runtime?._visibleContext ?? context;
+
   @override
   Widget build(BuildContext context) {
+    final content = _buildContent(context);
+    final runtime = widget.runtime;
+    if (runtime == null) return content;
+    // Do not publish an old pet/account view after a session replacement.
+    final session = ref.watch(sessionProvider);
+    final petId =
+        ref.watch(petStateProvider.select((state) => state.activePet?.id));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted &&
+          identical(widget.runtime, runtime) &&
+          identical(ref.read(sessionProvider), session) &&
+          ref.read(petStateProvider).activePet?.id == petId) {
+        runtime._publish(content, session, petId);
+      }
+    });
+    return const SizedBox.shrink();
+  }
+
+  Widget _buildContent(BuildContext context) {
     final pet = ref.watch(petStateProvider).activePet;
     ref.listen(petStateProvider.select((state) => state.activePet?.id),
         (_, next) {
       if (next != _playbackPetId) unawaited(_discardPlayback());
+      if (mounted && next != _loadedPetId) {
+        // Keep the persisted/native schedule intact; only detach this pet's
+        // local timer and visible selection until the matching pet is restored.
+        _scheduleTimer?.cancel();
+        _countdownTimer?.cancel();
+        setState(() {
+          _activeAudio = null;
+          _scheduledAt = null;
+          _scheduledAudioId = null;
+          _selectedLessonTagIds.clear();
+        });
+      }
     });
     final photoState = ref.watch(photoStateProvider);
     final eventState = ref.watch(eventStateProvider);
@@ -123,11 +267,15 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
     }
 
     final audioItems = photoState.photos
-        .where((item) => item.isAudio && item.category == 'course_audio')
+        .where((item) =>
+            item.petId == pet.id &&
+            item.isAudio &&
+            item.category == 'course_audio')
         .toList()
       ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     final lessonEvents = eventState.records
-        .where((item) => item.recordType == 'online_lesson')
+        .where((item) =>
+            item.petId == pet.id && item.recordType == 'online_lesson')
         .toList()
       ..sort((a, b) => b.date.compareTo(a.date));
     final totalSeconds = lessonEvents.fold<int>(
@@ -287,12 +435,14 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
   }
 
   Future<void> _showLessonTagManager() async {
+    final routeContext = _interactionContext;
+    if (!routeContext.mounted) return;
     final nameController = TextEditingController();
     var busy = false;
     var sheetOpen = true;
     ModalRoute<dynamic>? sheetRoute;
     await showModalBottomSheet<void>(
-      context: context,
+      context: routeContext,
       useSafeArea: true,
       showDragHandle: true,
       isScrollControlled: true,
@@ -318,17 +468,17 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
                 setSheetState(() => busy = true);
                 try {
                   await mutate(notifier);
-                  if (!mounted || !isCurrent()) return;
+                  if (!mounted || !isCurrent() || !routeContext.mounted) return;
                   if (clearInput) nameController.clear();
                   final warning = clearInput ? notifier.mutationWarning : null;
                   if (warning != null) {
-                    ScaffoldMessenger.of(this.context).showSnackBar(
+                    ScaffoldMessenger.of(routeContext).showSnackBar(
                       SnackBar(content: Text(warning)),
                     );
                   }
                 } catch (error) {
-                  if (!mounted || !isCurrent()) return;
-                  ScaffoldMessenger.of(this.context).showSnackBar(
+                  if (!mounted || !isCurrent() || !routeContext.mounted) return;
+                  ScaffoldMessenger.of(routeContext).showSnackBar(
                     SnackBar(
                         content: Text(
                             userFacingError(error, fallback: '标签保存失败，请重试'))),
@@ -457,7 +607,8 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
   }
 
   Future<void> _scheduleLocalPlayback() async {
-    if (_activeAudio == null) return;
+    final routeContext = _interactionContext;
+    if (_activeAudio == null || !routeContext.mounted) return;
     final media = ref.read(mediaAccessProvider);
     final audio = _activeAudio!;
     final account = _accountBinding();
@@ -467,18 +618,19 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
     }
     final now = DateTime.now();
     final date = await showDatePicker(
-      context: context,
+      context: routeContext,
       initialDate: now,
       firstDate: now,
       lastDate: now.add(const Duration(days: 365)),
     );
-    if (date == null || !mounted) return;
+    if (date == null || !mounted || !routeContext.mounted) return;
     final time = await showTimePicker(
-      context: context,
+      context: routeContext,
       initialTime: TimeOfDay.fromDateTime(now.add(const Duration(minutes: 1))),
     );
     if (time == null ||
         !mounted ||
+        !routeContext.mounted ||
         !media.isCurrentSession ||
         !_matchesAccount(account)) {
       return;
@@ -523,7 +675,7 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
     if (!scheduledInBackground &&
         LessonAlarmService.supportsBackgroundPlayback &&
         mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(_interactionContext).showSnackBar(
         const SnackBar(content: Text('系统闹钟创建失败，请检查精确闹钟权限')),
       );
     }
@@ -621,13 +773,15 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
   }
 
   Future<void> _editLessonTag(UserTag tag, UserTagNotifier notifier) async {
+    final routeContext = _interactionContext;
+    if (!routeContext.mounted) return;
     final controller = TextEditingController(text: tag.name);
     var saving = false;
     var completed = false;
     bool isCurrent() =>
         mounted && identical(ref.read(userTagsProvider.notifier), notifier);
     final route = DialogRoute<void>(
-      context: context,
+      context: routeContext,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
           title: const Text('编辑标签'),
@@ -667,7 +821,7 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
                             !dialogContext.mounted) {
                           return;
                         }
-                        ScaffoldMessenger.of(context).showSnackBar(
+                        ScaffoldMessenger.of(_interactionContext).showSnackBar(
                           SnackBar(
                               content: Text(userFacingError(error,
                                   fallback: '标签保存失败，请重试'))),
@@ -684,7 +838,7 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
         ),
       ),
     );
-    await Navigator.of(context).push(route);
+    await Navigator.of(routeContext).push(route);
     await route.completed;
     controller.dispose();
   }
@@ -727,7 +881,7 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
         if (file == null || bytes == null || !isCurrent()) return;
         if (file.size > _maxAudioBytes) {
           if (!mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
+          ScaffoldMessenger.of(_interactionContext).showSnackBar(
             const SnackBar(content: Text('音频不能超过 100 MB')),
           );
           return;
@@ -759,13 +913,13 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
         _selectAudio(created);
         final warning = ref.read(photoStateProvider).error;
         if (warning != null) {
-          ScaffoldMessenger.of(context)
+          ScaffoldMessenger.of(_interactionContext)
               .showSnackBar(SnackBar(content: Text(warning)));
         }
       });
     } catch (error) {
       if (!mounted || !isCurrent()) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      ScaffoldMessenger.of(_interactionContext).showSnackBar(SnackBar(
         content: Text(userFacingError(error, fallback: '音频上传失败，请检查网络后重试')),
       ));
     } finally {
@@ -793,7 +947,7 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
     final petId = ref.read(petStateProvider).activePet?.id;
     if (petId == null || audio.petId != petId) return;
     if (audio.url.startsWith('memory://') || audio.url.startsWith('local://')) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(_interactionContext).showSnackBar(
         const SnackBar(content: Text('本地预览音频暂不支持播放，请使用真实账号上传后播放')),
       );
       return;
@@ -945,7 +1099,7 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
       );
     } catch (_) {
       if (mounted && media!.isCurrentSession) {
-        ScaffoldMessenger.of(context)
+        ScaffoldMessenger.of(_interactionContext)
             .showSnackBar(const SnackBar(content: Text('播放记录保存失败，请重试')));
       }
     }
@@ -1052,7 +1206,7 @@ class _OnlineLessonsScreenState extends ConsumerState<OnlineLessonsScreen> {
 
   void _showPlaybackError() {
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(_interactionContext).showSnackBar(
           const SnackBar(content: Text('音频无法读取或播放，请检查登录状态和文件后重试')));
     }
   }

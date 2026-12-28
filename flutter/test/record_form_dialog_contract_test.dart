@@ -31,6 +31,7 @@ Future<void> pumpComposer(
   Future<void>? savePending,
   MediaAccessService? media,
   ThemeData? theme,
+  bool reduceMotion = false,
 }) async {
   SharedPreferences.setMockInitialValues({});
   tester.view.devicePixelRatio = 1;
@@ -59,6 +60,10 @@ Future<void> pumpComposer(
     child: MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: theme,
+      builder: (context, child) => MediaQuery(
+          data:
+              MediaQuery.of(context).copyWith(disableAnimations: reduceMotion),
+          child: child!),
       locale: const Locale('zh'),
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: const [

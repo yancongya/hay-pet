@@ -24,18 +24,58 @@ STRUCTURAL = re.compile(
 )
 
 
+# Allow presentation-only methods on the existing local preference notifier.
+# Its construction, state types, loading, persistence, and session bindings must
+# stay unchanged. An unknown edit is still gated for a restart.
+APPEARANCE_SETTER = re.compile(
+    r"\s*Future<void>\s+(?:set\w+\([^)]*\)|reset\(\))\s*=>\s*_save\("
+    r"\s*\((?:current|_)\)\s*=>\s*(?:current\.copyWith\([^;]*\)|const HayPetAppearance\(\))\s*\);"
+)
+FIELD = re.compile(r"^(?: {2})?(?:final|var)\s+[A-Za-z_]\w*(?:<[^>]+>)?\??\s+\w+\s*(?:[;=])")
+NULLABLE_PREF = re.compile(r"^ {2}final bool\? (_\w+);$")
+def _appearance_setters_only(old: str, new: str) -> bool:
+    def split(source):
+        first = source.find("  Future<void> setStyle(")
+        last = source.find("  Future<void> _save(")
+        if first < 0 or last <= first:
+            return None
+        return source[:first], source[first:last], source[last:]
+    before, after = split(old), split(new)
+    if not before or not after or before[0] != after[0] or before[2] != after[2]:
+        return False
+    return all(not APPEARANCE_SETTER.sub("", section).strip() for section in (before[1], after[1]))
+
+
 def classify(path: str, old: str | None, new: str | None) -> str:
     if not path.startswith("lib/") or not path.endswith(".dart"):
         return "rebuild"
-    if (path.startswith(("lib/database/", "lib/providers/"))
-            or path.endswith((".g.dart", ".freezed.dart")) or new is None):
+    if new is None or path.startswith("lib/database/") or path.endswith((".g.dart", ".freezed.dart")):
         return "restart"
-    # A newly introduced pure widget may be safe, but new classes and fields are
-    # classified conservatively instead of risking old live State instances.
+    if path.startswith("lib/providers/"):
+        if path == "lib/providers/appearance_provider.dart" and old is not None:
+            # A temporary comment save also makes Flutter recompile an explicitly
+            # reviewed library on reconnect without altering its runtime behavior.
+            if _appearance_setters_only(old, new):
+                return "reload"
+        return "restart"
     diff = difflib.unified_diff((old or "").splitlines(), new.splitlines(), n=0)
-    changed = (line[1:] for line in diff if line.startswith(("+", "-"))
-               and not line.startswith(("+++", "---")))
-    return "restart" if any(STRUCTURAL.search(line) for line in changed) else "reload"
+    for line in diff:
+        if not line.startswith(("+", "-")) or line.startswith(("+++", "---")):
+            continue
+        value = line[1:]
+        if not (STRUCTURAL.search(value) or FIELD.search(value)):
+            continue
+        # Existing immutable appearance instances get null for new fields during
+        # hot reload. Only a new nullable bool with an explicit default getter
+        # is automatically compatible; non-null, removed or initialized state
+        # remains restart-only.
+        nullable = NULLABLE_PREF.fullmatch(value)
+        if (path == "lib/theme/appearance.dart" and line.startswith("+") and old is not None
+                and nullable and nullable.group(1) not in old
+                and re.search(r"bool get \w+\s*=>\s*" + re.escape(nullable.group(1)) + r"\s*\?\?\s*(?:true|false)\s*;", new)):
+            continue
+        return "restart"
+    return "reload"
 
 
 def watched_files(root: Path):
@@ -198,8 +238,8 @@ def main():
                         app_id = params.get("appId")
                     elif event == "app.started":
                         started = True
-                        status("attached")
-                        log("Attached. Saves sync automatically; r = reload, R = explicit restart, d = detach.")
+                        status("attached", source_synchronized=False)
+                        log("Attached (device baseline not yet verified). Saves sync automatically; r = reload, R = explicit restart, d = detach.")
                     elif event == "app.stop":
                         started = False
                         status("disconnected")

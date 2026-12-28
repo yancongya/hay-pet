@@ -23,6 +23,8 @@ import 'package:haypet_mobile/screens/online_lessons/online_lessons_screen.dart'
 import 'package:haypet_mobile/providers/pet_providers.dart';
 import 'package:haypet_mobile/repositories/in_memory_pet_repository.dart';
 import 'package:haypet_mobile/screens/home/home_screen.dart';
+import 'package:haypet_mobile/screens/pet_profile/pet_profile_screen.dart';
+import 'package:haypet_mobile/widgets/hay_pet_bottom_bar.dart';
 import 'package:haypet_mobile/widgets/auth/demo_mode_button.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -125,10 +127,14 @@ void main() {
         tester.state(find.byType(OnlineLessonsScreen, skipOffstage: false));
     await tester.tap(shortcut);
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('lesson-back-home')), findsOneWidget);
-    expect(tester.state(find.byType(OnlineLessonsScreen)), same(mountedLesson));
+    expect(find.byKey(const ValueKey('lesson-route-back')), findsOneWidget);
+    expect(find.byType(OnlineLessonsPage), findsOneWidget);
+    expect(find.byType(HayPetBottomBar), findsNothing);
+    expect(tester.state(find.byType(OnlineLessonsScreen, skipOffstage: false)),
+        same(mountedLesson));
     await _toggleLessonShortcut(tester, from: true);
-    expect(tester.state(find.byType(OnlineLessonsScreen)), same(mountedLesson));
+    expect(tester.state(find.byType(OnlineLessonsScreen, skipOffstage: false)),
+        same(mountedLesson));
     await _backFromLessons(tester);
     expect(shortcut, findsNothing);
     expect(tester.state(find.byType(OnlineLessonsScreen, skipOffstage: false)),
@@ -139,9 +145,10 @@ void main() {
 
     // The always-available profile entry is no longer a preference setting.
     await _openLessonsFromProfile(tester);
-    expect(tester.state(find.byType(OnlineLessonsScreen)), same(mountedLesson));
+    expect(tester.state(find.byType(OnlineLessonsScreen, skipOffstage: false)),
+        same(mountedLesson));
     await _toggleLessonShortcut(tester, from: false);
-    await _backFromLessons(tester);
+    await _backFromLessons(tester, fromProfile: true);
     expect(shortcut, findsOneWidget);
     expect(prefs.getBool(scope.preferenceKey('lesson_shortcut.${parrot.id}')),
         isTrue);
@@ -151,7 +158,7 @@ void main() {
     expect(shortcut, findsNothing);
     await _openLessonsFromProfile(tester);
     await _toggleLessonShortcut(tester, from: false);
-    await _backFromLessons(tester);
+    await _backFromLessons(tester, fromProfile: true);
     expect(shortcut, findsOneWidget);
     expect(prefs.getBool(scope.preferenceKey('lesson_shortcut.${cat.id}')),
         isTrue);
@@ -230,7 +237,7 @@ void main() {
         captureProfile: 'demo-profile-cat-entry-only');
     await _toggleLessonShortcut(tester, from: false);
     await _captureLesson(tester, 'demo-lesson-cat-enabled');
-    await _backFromLessons(tester);
+    await _backFromLessons(tester, fromProfile: true);
     expect(shortcut, findsOneWidget);
     await _captureLesson(tester, 'demo-home-cat-enabled');
     container.read(petStateProvider.notifier).setActivePet('pet-mango');
@@ -369,9 +376,18 @@ Future<void> _toggleLessonShortcut(WidgetTester tester,
   expect(tester.widget<HayPetPreferenceSwitch>(preference).value, !from);
 }
 
-Future<void> _backFromLessons(WidgetTester tester) async {
-  await tester.tap(find.byKey(const ValueKey('lesson-back-home')));
+Future<void> _backFromLessons(WidgetTester tester,
+    {bool fromProfile = false}) async {
+  await tester.tap(find.byKey(const ValueKey('lesson-route-back')));
   await tester.pumpAndSettle();
+  expect(find.byType(OnlineLessonsPage), findsNothing);
+  if (fromProfile) {
+    expect(find.byType(PetProfileScreen), findsOneWidget);
+    expect(find.byType(HayPetBottomBar), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+  }
+  expect(find.byType(HayPetBottomBar), findsOneWidget);
 }
 
 Future<void> _openLessonsFromProfile(WidgetTester tester,

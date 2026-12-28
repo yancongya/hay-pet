@@ -47,11 +47,18 @@ class AppearanceNotifier extends StateNotifier<HayPetAppearance> {
   Future<void> setStyle(HayPetNavStyle value) =>
       _save((current) => current.copyWith(style: value));
   Future<void> setLabels(HayPetNavLabels value) =>
-      _save((current) => current.copyWith(labels: value));
+      _save((current) => current.copyWith(
+          labels: value == HayPetNavLabels.icons
+              ? HayPetNavLabels.icons
+              : HayPetNavLabels.all));
   Future<void> setCapsule(bool value) =>
       _save((current) => current.copyWith(selectedCapsule: value));
   Future<void> setAccent(HayPetAccent value) =>
       _save((current) => current.copyWith(accent: value));
+  Future<void> setTabMotion(HayPetTabMotion value) =>
+      _save((current) => current.copyWith(tabMotion: value));
+  Future<void> setPredictiveBack(bool value) =>
+      _save((current) => current.copyWith(predictiveBack: value));
   Future<void> reset() => _save((_) => const HayPetAppearance());
 
   Future<void> _save(HayPetAppearance Function(HayPetAppearance) transform) {

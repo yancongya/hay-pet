@@ -20,6 +20,29 @@ class AutoReloadTest(unittest.TestCase):
         for path in ("pubspec.yaml", "assets/picture.png", "android/app/src/Manifest.xml"):
             self.assertEqual(classify(path, None, None), "rebuild")
 
+    def test_local_appearance_setters_reload_but_persistence_remains_guarded(self):
+        path = "lib/providers/appearance_provider.dart"
+        source = """class AppearanceNotifier {
+  Future<void> setStyle(int value) => _save((current) => current.copyWith(style: value));
+  Future<void> _save(Object update) async {}
+}"""
+        edited = source.replace("  Future<void> _save(", "  Future<void> setPredictiveBack(bool value) => _save((current) => current.copyWith(predictiveBack: value));\n  Future<void> _save(")
+        self.assertEqual(classify(path, source, edited), "reload")
+        self.assertEqual(classify(path, source, edited.replace("async {}", "async { await load(); }")), "restart")
+        self.assertEqual(classify(path, source, edited.replace("=> _save", "=> destructiveOperation", 1)), "restart")
+        self.assertEqual(classify(path, source, source.replace("class AppearanceNotifier", "class OtherNotifier")), "restart")
+
+    def test_nullable_appearance_addition_requires_explicit_fallback(self):
+        path = "lib/theme/appearance.dart"
+        base = "class HayPetAppearance {\n  final bool existing;\n}"
+        added = base.replace("}", "  final bool? _predictiveBack;\n  bool get predictiveBack => _predictiveBack ?? true;\n}")
+        self.assertEqual(classify(path, base, added), "reload")
+        self.assertEqual(classify(path, base, added.replace("?? true", "!")), "restart")
+        self.assertEqual(classify(path, base, added.replace("bool? _predictiveBack", "bool _predictiveBack")), "restart")
+        self.assertEqual(classify("lib/ui.dart", base, added), "restart")
+        self.assertEqual(classify(path, added, base), "restart")
+        self.assertEqual(classify("lib/ui.dart", base, base.replace("}", "  final bool publicField;\n}")), "restart")
+
     def test_watcher_respects_baseline_and_does_not_reload_identical_content(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

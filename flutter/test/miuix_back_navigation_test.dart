@@ -24,6 +24,7 @@ import 'package:haypet_mobile/screens/photos/photos_screen.dart';
 import 'package:haypet_mobile/services/media_access_service.dart';
 import 'package:haypet_mobile/services/media_use.dart';
 import 'package:haypet_mobile/theme/theme.dart';
+import 'package:haypet_mobile/theme/appearance.dart';
 import 'package:haypet_mobile/widgets/hay_pet_bottom_bar.dart';
 import 'package:haypet_mobile/widgets/record/image_upload_widget.dart';
 import 'package:haypet_mobile/widgets/record/record_form_dialog.dart';
@@ -60,6 +61,7 @@ Future<ProviderContainer> _mount(
   VoidCallback? release,
   InMemoryPetRepository? pets,
   InMemoryPhotoRepository? photos,
+  bool predictiveBack = true,
 }) async {
   SharedPreferences.setMockInitialValues({});
   tester.view.devicePixelRatio = 1;
@@ -93,7 +95,8 @@ Future<ProviderContainer> _mount(
   await tester.pumpWidget(UncontrolledProviderScope(
     container: container,
     child: MaterialApp(
-      theme: HayPetTheme.light,
+      theme: HayPetTheme.forBrightness(Brightness.light,
+          appearance: HayPetAppearance(predictiveBack: predictiveBack)),
       debugShowCheckedModeBanner: false,
       locale: const Locale('zh'),
       supportedLocales: AppLocalizations.supportedLocales,
@@ -126,6 +129,25 @@ Future<void> _open(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets(
+      'ordinary back closes composer once with predictive animation switched off',
+      (tester) async {
+    final container =
+        await _mount(tester, home: _editorHome(), predictiveBack: false);
+    await _open(tester);
+    final editor = find.byType(RecordFormDialog);
+    expect(
+        Theme.of(tester.element(editor))
+            .pageTransitionsTheme
+            .builders[TargetPlatform.android],
+        isA<ZoomPageTransitionsBuilder>());
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(editor, findsNothing);
+    expect(container.read(recordFormProvider).isOpen, isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('composer predictive cancel keeps draft; commit pops once',
       (tester) async {
     var releases = 0;

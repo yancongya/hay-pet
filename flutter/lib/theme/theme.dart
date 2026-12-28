@@ -373,6 +373,14 @@ ThemeData _applyMiuix(ThemeData base, HayPetAppearance appearance) {
   return base.copyWith(
     colorScheme: scheme,
     extensions: [appearance],
+    // Only the Flutter page transition is selected; Android keeps its system
+    // gesture dispatcher and all PopScope cancellation/protection semantics.
+    pageTransitionsTheme: PageTransitionsTheme(builders: {
+      ...base.pageTransitionsTheme.builders,
+      TargetPlatform.android: appearance.predictiveBack
+          ? const PredictiveBackPageTransitionsBuilder()
+          : const ZoomPageTransitionsBuilder(),
+    }),
     scaffoldBackgroundColor: background,
     canvasColor: background,
     appBarTheme: AppBarTheme(

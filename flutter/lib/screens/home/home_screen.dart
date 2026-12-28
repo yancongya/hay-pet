@@ -3,10 +3,10 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:just_audio/just_audio.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../providers/event_providers.dart';
-import '../../providers/lesson_shortcut_provider.dart';
 import '../../providers/expense_providers.dart';
 import '../../providers/pet_config_provider.dart';
 import '../../providers/pet_providers.dart';
@@ -16,6 +16,7 @@ import '../../providers/session_providers.dart';
 import '../../providers/weight_providers.dart';
 import '../../models/record_type.dart';
 import '../../theme/tokens.dart';
+import '../../theme/appearance.dart';
 import '../../utils/insights_metrics.dart';
 import '../ai/ai_chat_screen.dart';
 import '../details_screen.dart';
@@ -53,7 +54,10 @@ DateTime? _parseReportDate(String value) {
 }
 
 class HomeScreen extends ConsumerStatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, this.lessonPlayer});
+
+  /// Optional test/host player; production owns exactly one lesson runtime.
+  final AudioPlayer? lessonPlayer;
 
   @override
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
@@ -63,6 +67,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     with SingleTickerProviderStateMixin {
   static const _swipeTabs = [0, 1, 2, 4];
   int _currentIndex = 0;
+  OnlineLessonsRuntime? _lessonRuntimeValue;
+  OnlineLessonsRuntime get _lessonRuntime =>
+      _lessonRuntimeValue ??= OnlineLessonsRuntime();
   late final AnimationController _tabController;
   int? _transitionTarget;
   // Nullable backing fields also give already-mounted DEV instances safe
@@ -92,11 +99,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     _tabController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 260),
+      // Tab motion is gated explicitly by the device-local appearance setting.
+      animationBehavior: AnimationBehavior.preserve,
     );
   }
 
   @override
   void dispose() {
+    _lessonRuntimeValue?.dispose();
     _tabController.dispose();
     super.dispose();
   }
@@ -104,7 +114,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   int? _neighbor(double distance) {
     if (distance == 0) return null;
     final position = _swipeTabs.indexOf(_currentIndex);
-    if (position < 0) return null; // Lessons are a separate destination.
+    if (position < 0) return null;
     final forward = Directionality.of(context) == TextDirection.ltr
         ? distance < 0
         : distance > 0;
@@ -119,7 +129,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   }
 
   void _updateDrag(double distance, double width) {
-    if (!_dragging || width <= 0 || MediaQuery.disableAnimationsOf(context)) {
+    if (!_dragging ||
+        width <= 0 ||
+        !HayPetAppearance.tabMotionEnabled(context)) {
       return;
     }
     final next = _neighbor(distance);
@@ -143,7 +155,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         velocity.sign == distance.sign;
     final commit = (travelled >= threshold || deliberateFling) &&
         _neighbor(distance) != null;
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (!HayPetAppearance.tabMotionEnabled(context)) {
       if (commit) _setIndex(_neighbor(distance)!, animate: false);
       return;
     }
@@ -203,16 +215,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       if (_transitionTarget != null) setState(_resetMovement);
       return;
     }
-    if (_currentIndex == 3 && index != 3) {
-      final pet = ref.read(petStateProvider).activePet;
-      if (pet != null) ref.invalidate(lessonShortcutScheduleProvider(pet.id));
-    }
     final currentPosition = _swipeTabs.indexOf(_currentIndex);
     final nextPosition = _swipeTabs.indexOf(index);
     final shouldAnimate = animate &&
         currentPosition >= 0 &&
         nextPosition >= 0 &&
-        !MediaQuery.disableAnimationsOf(context);
+        HayPetAppearance.tabMotionEnabled(context);
     setState(() {
       _resetMovement();
       if (!shouldAnimate) {
@@ -228,7 +236,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     if (shouldAnimate) _settle(commit: true);
   }
 
-  Widget _retainedTabs(List<Widget> pages) {
+  Widget _retainedTabs(Map<int, Widget> pages) {
     return ClipRect(
       child: AnimatedBuilder(
         animation: _tabController,
@@ -238,7 +246,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           return Stack(
             fit: StackFit.expand,
             children: [
-              for (var index = 0; index < pages.length; index++)
+              for (final index in _swipeTabs)
                 Positioned.fill(
                   key: ValueKey('retained-main-tab-$index'),
                   child: Offstage(
@@ -258,7 +266,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                                     : 0,
                             0,
                           ),
-                          child: pages[index],
+                          child: pages[index]!,
                         ),
                       ),
                     ),
@@ -271,23 +279,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     );
   }
 
-  Future<void> _openPetProfiles() async {
-    final open = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => const PetProfileScreen(allowOpenLessons: true),
-      ),
-    );
-    if (mounted && open == true) _setIndex(3);
-  }
+  Future<void> _openLessons() =>
+      OnlineLessonsPage.show(context, runtime: _lessonRuntime);
 
-  Future<void> _openSettings() async {
-    final open = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => const SettingsScreen(allowOpenLessons: true),
-      ),
-    );
-    if (mounted && open == true) _setIndex(3);
-  }
+  Future<void> _openPetProfiles() => Navigator.of(context).push<void>(
+        MaterialPageRoute(
+            builder: (_) => PetProfileScreen(lessonRuntime: _lessonRuntime)),
+      );
+
+  Future<void> _openSettings() => Navigator.of(context).push<void>(
+        MaterialPageRoute(
+            builder: (_) => SettingsScreen(lessonRuntime: _lessonRuntime)),
+      );
 
   Future<void> _openPetPicker() async {
     final state = ref.read(petStateProvider);
@@ -521,22 +524,27 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   @override
   Widget build(BuildContext context) {
+    if (!_swipeTabs.contains(_currentIndex)) {
+      _currentIndex = 0;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _openLessons();
+      });
+    }
     final state = ref.watch(petStateProvider);
     final activePet = state.activePet;
 
-    final pages = <Widget>[
-      DashboardPage(
+    final pages = <int, Widget>{
+      0: DashboardPage(
         pet: activePet,
         onCreatePet: _openPetProfiles,
         onViewDetails: () => _setIndex(1),
         onViewProfile: _openPetProfiles,
-        onOpenLessons: () => _setIndex(3),
+        onOpenLessons: _openLessons,
       ),
-      DetailsScreen(onAddWeight: _openWeightComposer),
-      const InsightsPlaceholder(),
-      const OnlineLessonsScreen(),
-      const PhotosScreen(),
-    ];
+      1: DetailsScreen(onAddWeight: _openWeightComposer),
+      2: const InsightsPlaceholder(),
+      4: const PhotosScreen(),
+    };
 
     return PopScope(
       // Tabs are sibling destinations, not separate Navigator pages.
@@ -564,19 +572,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 },
                 onSettingsTap: _openSettings,
               ),
-              if (_currentIndex == 3)
-                ListTile(
-                  dense: true,
-                  leading: IconButton(
-                    key: const ValueKey('lesson-back-home'),
-                    tooltip: MaterialLocalizations.of(
-                      context,
-                    ).backButtonTooltip,
-                    icon: const Icon(Icons.arrow_back),
-                    onPressed: () => _setIndex(0),
-                  ),
-                  title: Text(AppLocalizations.of(context).lessonToolTitle),
-                ),
+              // This zero-size owner is not a main tab and never mounts the
+              // lesson UI. The existing player/schedule lives here for Home's
+              // lifetime; OnlineLessonsPage mounts the one actual view.
+              Offstage(
+                offstage: true,
+                child: OnlineLessonsScreen(
+                    runtime: _lessonRuntime, player: widget.lessonPlayer),
+              ),
               Expanded(
                 child: _HomeTabSwipe(
                   enabled: _swipeTabs.contains(_currentIndex) && !_settling,
